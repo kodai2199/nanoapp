@@ -1,0 +1,24 @@
+[project]
+name = "nanoapp"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pyside6>=6.11.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15.22",
+]
+
+
+[tool.pyside6-project]
+files = [
+    "src/nanoapp/main.py",
+    "src/nanoapp/user_directory_manager.py",
+    "src/nanoapp/experiments_directory_manager.py",
+    "src/nanoapp/i18n/app_en.ts",
+    "src/nanoapp/i18n/app_it.ts"
+]

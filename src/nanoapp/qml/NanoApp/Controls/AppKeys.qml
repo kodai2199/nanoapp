@@ -2,7 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import NanoApp.Theme
 
-// Several key caps in a row: `AppKeys { keys: ["Ctrl", ","] }`.
+// Key caps in a row, one cap per entry: `AppKeys { keys: ["Ctrl ,", "\u21b5"] }` draws two. A chord is
+// written with spaces inside one entry ("Ctrl K"); arrows are separate entries.
 Row {
     id: root
 

@@ -17,11 +17,17 @@ Popup {
     // Shown under the field when a query has no result.
     property string emptyText
     property Item previousFocus
+    // The keyboard opened the finder, or the last thing used was a key (not a click).
+    property bool keyboard: false
     readonly property int maxRows: 6
     signal queryChanged(string text)
     signal activated(int index)
 
     // Opens with `query` in the field and the caret at its end.
+    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
+    function hasRing(item: var): bool {
+        return item?.visualFocus === true
+    }
     function openWith(query: string): void {
         text = query
         open()
@@ -32,6 +38,10 @@ Popup {
             currentIndex = Math.max(0, Math.min(results.length - 1, currentIndex + by))
     }
 
+    function keyedActivate(): void {
+        keyboard = true
+        activate()
+    }
     function activate(): void {
         if (currentIndex >= 0 && currentIndex < results.length) {
             const picked = currentIndex
@@ -52,6 +62,7 @@ Popup {
 
     onAboutToShow: {
         previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+        keyboard = hasRing(previousFocus)
         currentIndex = 0
     }
     onOpened: {
@@ -61,10 +72,17 @@ Popup {
     }
     onClosed: {
         if (previousFocus)
-            previousFocus.forceActiveFocus()
+            // The ring comes back if the keyboard opened the finder or closed it.
+            // Qt may have given the focus back already, with its own reason: take it and give it again.
+            previousFocus.focus = false
+            previousFocus.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
         previousFocus = null
     }
-    onResultsChanged: currentIndex = 0
+    onResultsChanged: {
+        currentIndex = 0
+        view.positionViewAtBeginning()
+    }
+    onCurrentIndexChanged: view.positionViewAtIndex(currentIndex, ListView.Contain)
 
     enter: Transition {
         NumberAnimation {
@@ -127,16 +145,21 @@ Popup {
                 Accessible.name: placeholderText
                 onTextEdited: root.queryChanged(text)
                 Keys.onUpPressed: event => {
+                    root.keyboard = true
                     root.move(-1)
                     event.accepted = true
                 }
                 Keys.onDownPressed: event => {
+                    root.keyboard = true
                     root.move(1)
                     event.accepted = true
                 }
-                Keys.onReturnPressed: root.activate()
-                Keys.onEnterPressed: root.activate()
-                Keys.onEscapePressed: root.close()
+                Keys.onReturnPressed: root.keyedActivate()
+                Keys.onEnterPressed: root.keyedActivate()
+                Keys.onEscapePressed: {
+                    root.keyboard = true
+                    root.close()
+                }
             }
             AppKeys {
                 keys: ["Esc"]
@@ -237,6 +260,7 @@ Popup {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: {
+                        root.keyboard = false
                         root.currentIndex = row.index
                         root.activate()
                     }

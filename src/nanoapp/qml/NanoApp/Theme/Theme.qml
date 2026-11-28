@@ -13,6 +13,7 @@ QtObject {
     readonly property color surfaceRaised: dark ? "#1a2029" : "#ffffff"
     readonly property color surfaceSunken: dark ? "#0b0e14" : "#f2f4f7"
     readonly property color surfaceHover: dark ? "#171d28" : "#eef0f4"
+    readonly property color surfacePressed: dark ? "#1e2635" : "#e3e6ec"
     readonly property color surfaceSelected: dark ? "#1e3360" : "#e3ecfd"
     readonly property color text: dark ? "#e8ebf2" : "#101828"
     readonly property color textMuted: dark ? "#98a2b3" : "#5b6577"

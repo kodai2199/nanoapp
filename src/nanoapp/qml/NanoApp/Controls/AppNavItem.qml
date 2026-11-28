@@ -24,7 +24,7 @@ RowControl {
 
     background: Rectangle {
         radius: Theme.radiusMediumFrame
-        color: root.selected ? Theme.accentSoft : root.hot ? Theme.surfaceHover : Theme.clear
+        color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.clear
         border.width: root.selected ? Theme.borderWidth : 0
         border.color: Theme.accentRing
 
@@ -48,7 +48,7 @@ RowControl {
             visible: root.initials === "" && root.iconName !== ""
             name: root.iconName
             size: Theme.iconMedium
-            color: root.selected ? Theme.accent : Theme.textMuted
+            color: !root.enabled ? Theme.textDisabled : root.selected ? Theme.accent : Theme.textMuted
             Layout.alignment: Qt.AlignVCenter
         }
         ColumnLayout {
@@ -61,13 +61,14 @@ RowControl {
                 text: root.title
                 role: root.small ? "body" : "strong"
                 font.weight: root.small ? Theme.weightMedium : Theme.weightBold
-                color: root.small && !root.selected ? Theme.textSecondary : Theme.text
+                color: !root.enabled ? Theme.textDisabled : root.small && !root.selected ? Theme.textSecondary : Theme.text
                 Layout.fillWidth: true
             }
             AppLabel {
                 visible: root.subtitle !== ""
                 text: root.subtitle
                 role: "detail"
+                color: root.enabled ? Theme.textMuted : Theme.textDisabled
                 Layout.fillWidth: true
             }
         }
@@ -75,18 +76,18 @@ RowControl {
             visible: root.trailingText !== ""
             text: root.trailingText
             role: "detail"
+            color: root.enabled ? Theme.textMuted : Theme.textDisabled
+            // The "more" button sits over this text while it is shown.
+            opacity: root.menuVisible ? 0 : 1
             Layout.maximumWidth: root.width * 0.3
             Layout.alignment: Qt.AlignVCenter
         }
         AppKeys {
             visible: root.keys.length > 0
+            opacity: root.menuVisible ? 0 : 1
             keys: root.keys
             small: root.small
             Layout.alignment: Qt.AlignVCenter
-        }
-        Item {
-            visible: root.hasMenu
-            implicitWidth: Theme.controlHeightSmall
         }
     }
 

@@ -14,6 +14,9 @@ Control {
     property Component trailing
     property Component emptyItem
     property int currentIndex: 0
+    // Optional: the role of an entry of `model` (an array) that tells cards apart. With it the selection follows
+    // a card when an earlier one is removed; without it the selection keeps its index.
+    property string keyRole
     property string label
     // Room round the cards for the selection and focus rings, which are drawn outside them.
     readonly property int margin: Theme.selectionRingWidth + Theme.focusWidth
@@ -26,6 +29,10 @@ Control {
     signal removeRequested(int index)
     signal menuRequested(int index, point where)
     signal leftEdge
+    // Bumped when cards come or go, so bindings that read `indexOfCard` look again.
+    property int layoutRevision: 0
+    property int knownCount: 0
+    property var knownKeys: []
 
     function cardAt(index: int): Item {
         return index < modelCount ? repeater.itemAt(index) : trailingLoader.item as Item
@@ -55,9 +62,10 @@ Control {
             return
         card.width = Qt.binding(() => root.cellWidth)
         if (card.selected !== undefined)
-            card.selected = Qt.binding(() => root.currentIndex === root.indexOfCard(card))
+            card.selected = Qt.binding(() => root.layoutRevision >= 0 && root.currentIndex === root.indexOfCard(card))
         if (card.focusShown !== undefined)
-            card.focusShown = Qt.binding(() => root.visualFocus && root.currentIndex === root.indexOfCard(card))
+            card.focusShown = Qt.binding(() => root.visualFocus && root.layoutRevision >= 0
+                                         && root.currentIndex === root.indexOfCard(card))
         if (card.focusPolicy !== undefined)
             card.focusPolicy = Qt.NoFocus
         if (card.clicked)
@@ -87,7 +95,36 @@ Control {
             menuRequested(currentIndex, Qt.point(card.width / 2, card.height))
     }
 
+    function keysOf(): var {
+        if (keyRole === "" || !Array.isArray(model))
+            return []
+        return model.map(entry => entry ? entry[keyRole] : undefined)
+    }
+    // The model changed: keep the selection valid. The trailing cell stays current if it was; else the card
+    // follows its key, or keeps its index (so the card that takes the place of a removed one is selected), and
+    // the index never leaves the cells.
+    function reconcile(): void {
+        const was = currentIndex
+        const wasCount = knownCount
+        const wasKeys = knownKeys
+        const n = repeater.count
+        const cells = n + (trailing ? 1 : 0)
+        knownCount = n
+        knownKeys = keysOf()
+        let to = was
+        if (trailing && wasCount > 0 && was === wasCount) {
+            to = n
+        } else if (was < wasKeys.length) {
+            const at = knownKeys.indexOf(wasKeys[was])
+            if (at >= 0)
+                to = at
+        }
+        layoutRevision++
+        currentIndex = Math.max(0, Math.min(to, cells - 1))
+        Qt.callLater(ensureVisible)
+    }
     onCurrentIndexChanged: ensureVisible()
+    onColumnsChanged: Qt.callLater(ensureVisible)
     padding: 0
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.List
@@ -174,6 +211,8 @@ Control {
                 model: root.model
                 delegate: root.delegate
                 onItemAdded: (index, item) => root.wire(item)
+                onCountChanged: root.reconcile()
+                onModelChanged: root.reconcile()
             }
             Loader {
                 id: trailingLoader
@@ -189,7 +228,7 @@ Control {
 
     Loader {
         anchors.fill: parent
-        active: root.count === 0
+        active: root.modelCount === 0
         sourceComponent: root.emptyItem
     }
 }

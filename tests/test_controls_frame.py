@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.test_theme import TOKENS
 from tests.test_controls import (
     LONG,
     MIN_WIDTH,
@@ -17,7 +18,7 @@ from tests.test_controls import (
 
 TARGET_HEIGHT = 28
 # Roughly the margin a card grid keeps round its cards: the selection ring and the focus ring.
-GRID_MARGIN = 5
+GRID_MARGIN = TOKENS["selectionRingWidth"] + TOKENS["focusWidth"]
 
 INTERACTIVE = """
 Column {
@@ -161,7 +162,11 @@ AppCardGrid {{
 
 
 def grid_width(columns: int) -> int:
-    return 2 * GRID_MARGIN + columns * 280 + (columns - 1) * 16
+    return (
+        2 * GRID_MARGIN
+        + columns * TOKENS["cardMinWidth"]
+        + (columns - 1) * TOKENS["gridGap"]
+    )
 
 
 def show_grid(
@@ -553,10 +558,8 @@ def test_the_shadow_is_darker_than_the_canvas_just_outside_and_nothing_inside(
     image = shown.grab()
     canvas = image.pixelColor(20, 20)
     body = shown.window.property("body")
-    for x, y in ((160, 164), (96, 130), (224, 130), (160, 96 + 8)):
+    for x, y in ((160, 164), (160, 172), (110, 166), (96, 130), (224, 130), (160, 96)):
         edge = image.pixelColor(x, y)
-        if (x, y) == (160, 104):
-            continue
         assert edge.lightness() < canvas.lightness(), f"no shadow at {x},{y}"
     assert image.pixelColor(160, 130).name() == body.name()
     assert image.pixelColor(110, 110).name() == body.name()
@@ -604,7 +607,8 @@ def test_the_mark_and_the_avatar_are_drawn_in_token_colours(
 
 def test_no_qml_file_uses_a_shader_effect() -> None:
     banned = re.compile(
-        r"MultiEffect|ShaderEffect|layer\.effect|DropShadow|GaussianBlur|QtQuick\.Effects"
+        r"MultiEffect|ShaderEffect|layer\.(effect|enabled)|DropShadow|GaussianBlur|QtQuick\.Effects"
+        r"|Qt5Compat|OpacityMask|Glow"
     )
     found = [
         p.name
@@ -619,8 +623,8 @@ LONGS = {
     "AppSelectCard": f'AppSelectCard {{ width: 300; title: "{LONG}"; subtitle: "{LONG}"; iconName: "folder"; tag: "Last used"; leftText: "{LONG}"; rightText: "{LONG}"; hasMenu: true }}',
     "AppSessionCard": f'AppSessionCard {{ width: 232; caption: "{LONG}"; initials: "AR"; userName: "{LONG}"; groupName: "{LONG}" }}',
     "AppContentHeader": f'AppContentHeader {{ width: {MIN_WIDTH}; initials: "AR"; crumbs: ["{LONG}", "{LONG}"]; title: "{LONG}"; subtitle: "{LONG}"; AppButton {{ text: "{LONG}"; variant: "accent"; keys: ["\\u21b5"] }} }}',
-    "AppStatusLine": f'AppStatusLine {{ width: {MIN_WIDTH}; stateText: "{LONG}"; hints: [{{ keys: ["Ctrl", "N"], label: "{LONG}" }}, {{ keys: ["Del"], label: "{LONG}" }}] }}',
-    "AppDashedCard": f'AppDashedCard {{ width: 300; text: "{LONG}"; keys: ["Ctrl", "N"] }}',
+    "AppStatusLine": f'AppStatusLine {{ width: {MIN_WIDTH}; stateText: "{LONG}"; hints: [{{ keys: ["Ctrl N"], label: "{LONG}" }}, {{ keys: ["Del"], label: "{LONG}" }}] }}',
+    "AppDashedCard": f'AppDashedCard {{ width: 300; text: "{LONG}"; keys: ["Ctrl N"] }}',
     "AppSteps": f'AppSteps {{ width: 300; steps: [{{ title: "{LONG}", text: "{LONG}", state: "current" }}] }}',
     "AppSettingRow": f'AppSettingRow {{ width: 400; title: "{LONG}"; note: "{LONG}"; AppButton {{ text: "{LONG}" }} }}',
     "AppNavLabel": f'AppNavLabel {{ width: 232; text: "{LONG}"; actionLabel: "New" }}',
@@ -648,8 +652,8 @@ def test_long_text_stays_inside_the_frame_components(
 
 
 POPUPS = {
-    "AppMenu": f'AppMenu {{ objectName: "subject"; items: [{{ id: "a", text: "{LONG}", iconName: "folder", keys: ["Ctrl", "N"] }}, {{ note: true, text: "{LONG}" }}] }}',
-    "AppFinder": f'AppFinder {{ objectName: "subject"; placeholderText: "{LONG}"; results: [{{ title: "{LONG}", subtitle: "{LONG}", trailing: "{LONG}", initials: "AR" }}]; hints: [{{ keys: ["Ctrl", "N"], label: "{LONG}" }}] }}',
+    "AppMenu": f'AppMenu {{ objectName: "subject"; items: [{{ id: "a", text: "{LONG}", iconName: "folder", keys: ["Ctrl N"] }}, {{ note: true, text: "{LONG}" }}] }}',
+    "AppFinder": f'AppFinder {{ objectName: "subject"; placeholderText: "{LONG}"; results: [{{ title: "{LONG}", subtitle: "{LONG}", trailing: "{LONG}", initials: "AR" }}]; hints: [{{ keys: ["Ctrl N"], label: "{LONG}" }}] }}',
 }
 
 
@@ -859,3 +863,417 @@ def test_the_find_field_has_the_reference_width_in_the_gallery(
         if i.property("placeholderText") == "Find a group" and i.property("clearLabel")
     )
     assert field.property("width") == 320
+
+
+# --- review fixes: the grid keeps a valid selection, the ring comes back, the states, the chord caps ----
+LETTERS = "abcdefghij"
+MUTABLE_GRID = """
+AppCardGrid {{
+    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Groups"; keyRole: "{key}"
+    model: "{letters}".split("").map(n => ({{ n: n, k: n }}))
+    delegate: AppSelectCard {{ required property var modelData; title: modelData.n }}
+    trailing: AppDashedCard {{ objectName: "trailingCard"; text: "New" }}
+    emptyItem: Item {{ objectName: "emptyMark" }}
+    function setNames(names) {{ model = names.split("").map(n => ({{ n: n, k: n }})) }}
+}}
+"""
+
+
+def show_mutable(
+    show_window: Callable[..., Any],
+    scheme: str,
+    letters: str = LETTERS,
+    key: str = "",
+    columns: int = 2,
+    height: int = 700,
+) -> Any:
+    shown = show_window(
+        MUTABLE_GRID.format(
+            width=grid_width(columns), height=height, key=key, letters=letters
+        ),
+        scheme=scheme,
+        width=grid_width(columns),
+        height=height,
+    )
+    shown.tab()
+    assert shown.focus_name() == "grid"
+    return shown
+
+
+def set_names(shown: Any, names: str) -> None:
+    from PySide6.QtCore import Q_ARG, QMetaObject
+
+    QMetaObject.invokeMethod(shown.find("grid"), "setNames", Q_ARG("QVariant", names))
+    shown.settle()
+
+
+def selected_titles(grid: Any) -> list[str]:
+    return [
+        i.property("title")
+        for i in walk(grid)
+        if i.property("selected") is True and i.property("title") is not None
+    ]
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_grid_keeps_a_valid_selection_when_the_model_shrinks_empties_and_regrows(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    from PySide6.QtCore import Qt
+
+    shown = show_mutable(show_window, scheme)
+    grid = shown.find("grid")
+    shown.key(Qt.Key.Key_End)
+    assert grid.property("currentIndex") == 10  # the trailing cell
+    set_names(shown, "ab")
+    assert grid.property("count") == 3
+    assert grid.property("currentIndex") == 2  # still the trailing cell
+    assert shown.find("trailingCard").property("selected") is True
+    set_names(shown, "abcd")  # the trailing cell stays current while the model grows
+    assert grid.property("currentIndex") == 4
+    set_names(shown, "")
+    assert grid.property("count") == 1
+    assert grid.property("currentIndex") == 0
+    assert shown.find("trailingCard").property("selected") is True
+    assert (
+        shown.find("emptyMark") is not None
+    )  # the empty state shows with a trailing cell
+    shown.key(Qt.Key.Key_Return)
+    set_names(shown, "abc")  # a model that was empty selects its first card
+    assert grid.property("currentIndex") == 0
+    assert selected_titles(grid) == ["a"]
+    assert shown.warnings == []
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("key", ["", "k"])
+def test_the_grid_selects_the_card_that_takes_the_place_of_a_removed_one(
+    show_window: Callable[..., Any], scheme: str, key: str
+) -> None:
+    from PySide6.QtCore import Qt
+
+    shown = show_mutable(show_window, scheme, letters="abcde", key=key)
+    grid = shown.find("grid")
+    shown.key(Qt.Key.Key_Right)
+    shown.key(Qt.Key.Key_Down)  # "d"
+    assert selected_titles(grid) == ["d"]
+    set_names(shown, "abce")  # "d" itself goes: "e" takes its place
+    assert grid.property("currentIndex") == 3
+    assert selected_titles(grid) == ["e"]
+    set_names(shown, "abc")  # the last card goes: the trailing cell is last
+    assert grid.property("currentIndex") == 3
+    assert shown.find("trailingCard").property("selected") is True
+    set_names(shown, "abcde")
+    shown.key(Qt.Key.Key_Home)
+    shown.key(Qt.Key.Key_Down)  # "c"
+    assert selected_titles(grid) == ["c"]
+    set_names(shown, "bcde")  # an earlier card goes
+    if key:
+        assert grid.property("currentIndex") == 1  # the selection follows "c"
+        assert selected_titles(grid) == ["c"]
+    else:
+        assert grid.property("currentIndex") == 2  # it keeps its index
+        assert selected_titles(grid) == ["d"]
+    assert shown.warnings == []
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_grid_keeps_the_current_card_in_view_when_a_resize_changes_the_columns(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    from PySide6.QtCore import Qt
+
+    shown = show_mutable(show_window, scheme, columns=2, height=300)
+    grid = shown.find("grid")
+    flick = grid.property("contentItem")
+    shown.key(Qt.Key.Key_End)
+    shown.wait_until(lambda: flick.property("contentY") > 0, "the grid did not scroll")
+    grid.setProperty("width", grid_width(4))
+    shown.wait_until(
+        lambda: (
+            0
+            <= child_named(grid, "trailingCard").mapToItem(grid, 0, 0).y()
+            <= grid.height() - 100
+        ),
+        "the current card left the view after the resize",
+    )
+
+
+def opener_with_ring(shown: Any) -> bool:
+    opener = shown.find("opener")
+    return opener.property("activeFocus") and opener.property("visualFocus")
+
+
+DIALOG = """
+Item {
+    id: stage
+    anchors.fill: parent
+    AppButton { objectName: "opener"; x: 40; y: 40; text: "Open"; onClicked: dialog.open() }
+    AppDialog {
+        id: dialog; objectName: "dialog"; title: "Sure?"
+        buttons: [AppButton { objectName: "no"; text: "No"; onClicked: dialog.close() },
+                  AppButton { objectName: "yes"; text: "Yes"; variant: "accent"; onClicked: dialog.close() }]
+        AppLabel { text: "Body" }
+    }
+}
+"""
+OUTSIDE = (620, 590)
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("how", ["keyboard", "mouse"])
+@pytest.mark.parametrize("overlay", ["menu", "finder", "dialog"])
+def test_focus_comes_back_with_its_ring_only_when_the_keyboard_was_used(
+    show_window: Callable[..., Any], scheme: str, how: str, overlay: str
+) -> None:
+    from PySide6.QtCore import QMetaObject, QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    source = {"menu": OVERLAY, "finder": FINDER, "dialog": DIALOG}[overlay]
+    shown = show_window(source, scheme=scheme, height=600)
+    name = {"menu": "menu", "finder": "finder", "dialog": "dialog"}[overlay]
+    opener = shown.find("opener")
+    if how == "keyboard":
+        shown.tab()
+        assert opener_with_ring(shown)
+    else:
+        shown.click(opener)
+    if overlay == "dialog":  # the button opens it
+        if how == "keyboard":
+            shown.key(Qt.Key.Key_Return)
+    else:
+        assert how == "keyboard" or not opener.property("visualFocus")
+        QMetaObject.invokeMethod(
+            shown.find("stage"), "openMenu" if overlay == "menu" else "openFinder"
+        )
+    popup = shown.find(name)
+    shown.wait_until(lambda: popup.property("opened"), f"the {overlay} did not open")
+    if how == "keyboard":
+        shown.key(Qt.Key.Key_Escape)
+    elif overlay == "dialog":
+        shown.click(shown.find("no"))
+    else:
+        QTest.mouseClick(
+            shown.window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            QPoint(*OUTSIDE),
+        )
+    shown.wait_until(lambda: not popup.property("opened"), f"the {overlay} stayed open")
+    shown.wait_until(
+        lambda: opener.property("activeFocus"), "the focus did not come back"
+    )
+    assert bool(opener.property("visualFocus")) == (how == "keyboard")
+    assert shown.ring_visible(opener) == (how == "keyboard")
+
+
+MANY = (
+    "["
+    + ", ".join(f'{{ title: "Row {i}", initials: "R{i}" }}' for i in range(10))
+    + "]"
+)
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_finder_scrolls_to_keep_the_current_row_in_view(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    from PySide6.QtCore import Qt
+
+    shown = show_window(
+        FINDER.replace(
+            FINDER[FINDER.index("results:") : FINDER.index("hints:")],
+            f"results: {MANY}\n        ",
+        ),
+        scheme=scheme,
+        height=600,
+    )
+    finder = open_finder(shown)
+    view = next(
+        i for i in walk(finder.property("contentItem")) if i.inherits("QQuickListView")
+    )
+    assert (
+        view.property("height") == finder.property("maxRows") * TOKENS["navRowHeight"]
+    )
+    for _ in range(9):
+        shown.key(Qt.Key.Key_Down)
+    assert finder.property("currentIndex") == 9
+    row = TOKENS["navRowHeight"]
+    shown.wait_until(
+        lambda: (
+            view.property("contentY") <= 9 * row
+            and 10 * row <= view.property("contentY") + view.property("height")
+        ),
+        "the current row is out of view",
+    )
+    for _ in range(9):
+        shown.key(Qt.Key.Key_Up)
+    shown.wait_until(
+        lambda: view.property("contentY") == 0, "the list did not scroll back"
+    )
+
+
+STATES = """
+property color pressedFill: Theme.surfacePressed
+property color disabledText: Theme.textDisabled
+Column {
+    x: 20; y: 20; spacing: 12; width: 400
+    AppNavItem { objectName: "nav"; title: "Anna Rossi"; subtitle: "3 runs"; initials: "AR"; width: 232 }
+    AppNavItem { objectName: "navOff"; title: "Anna Rossi"; subtitle: "3 runs"; initials: "AR"; width: 232; enabled: false }
+    AppSelectCard { objectName: "card"; title: "Transfer"; width: 300 }
+    AppSelectCard { objectName: "cardOff"; title: "Transfer"; width: 300; enabled: false }
+    AppDashedCard { objectName: "dashed"; text: "New group"; width: 300 }
+    AppDashedCard { objectName: "dashedOff"; text: "New group"; width: 300; enabled: false }
+}
+"""
+TITLES = {"nav": "Anna Rossi", "card": "Transfer", "dashed": "New group"}
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("name", sorted(TITLES))
+def test_rows_and_cards_have_a_pressed_and_a_disabled_look(
+    show_window: Callable[..., Any], scheme: str, name: str
+) -> None:
+    shown = show_window(STATES, scheme=scheme, height=600)
+    window = shown.window
+    pressed = window.property("pressedFill").name()
+    disabled = window.property("disabledText").name()
+    item = shown.find(name)
+
+    def fills(subject: Any) -> list[str]:
+        return [
+            i.property("color").name()
+            for i in walk(subject.property("background"))
+            if i.isVisible() and i.property("color") is not None
+        ]
+
+    assert find_text(item, TITLES[name]).property("color").name() != disabled
+    assert pressed not in fills(item)
+    shown.press(item)
+    assert item.property("down") is True
+    assert pressed in fills(item)
+    shown.release(item)
+    off = shown.find(name + "Off")
+    assert find_text(off, TITLES[name]).property("color").name() == disabled
+    shown.press(off)
+    assert off.property("down") is False
+    assert pressed not in fills(off)
+    shown.release(off)
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_tag_is_a_pill(show_window: Callable[..., Any], scheme: str) -> None:
+    shown = show_window(
+        'AppTag { objectName: "tag"; x: 20; y: 20; text: "Last used" }', scheme=scheme
+    )
+    tag = shown.find("tag")
+    assert tag.property("radius") * 2 >= tag.property("height")
+
+
+def test_one_cap_is_drawn_per_chord(show_window: Callable[..., Any]) -> None:
+    shown = show_window(
+        'AppKeys { objectName: "keys"; x: 20; y: 20; keys: ["Ctrl U", "\\u21b5"] }'
+    )
+    keys = shown.find("keys")
+    caps = sorted(
+        (
+            i
+            for i in walk(keys)
+            if i is not keys
+            and i.property("onAccent") is not None
+            and i.property("text") is not None
+        ),
+        key=lambda cap: cap.mapToItem(keys, 0, 0).x(),
+    )
+    assert [c.property("text") for c in caps] == ["Ctrl U", "↵"]
+    single = show_window('AppKey { objectName: "cap"; text: "Ctrl" }')
+    assert caps[0].property("width") > single.find("cap").property("width")
+
+
+ROW_PAIR = """
+Column {{
+    x: 20; y: 20; spacing: 12; width: 400
+    {kind} {{ objectName: "plain"; {props}; width: {width} }}
+    {kind} {{ objectName: "menu"; {props}; width: {width}; hasMenu: true; menuLabel: "More" }}
+}}
+"""
+PAIRS = {
+    "AppNavItem": (
+        232,
+        'title: "Anna Rossi"; subtitle: "14 measurements, last 21 May"; initials: "AR"; trailingText: "Today"',
+        ["Anna Rossi", "14 measurements, last 21 May"],
+    ),
+    "AppSelectCard": (
+        300,
+        'title: "A long enough group name"; subtitle: "Top level, 2 groups inside"; tag: "Last used"; leftText: "12 runs"; rightText: "21 May 2026"',
+        ["A long enough group name", "Top level, 2 groups inside"],
+    ),
+}
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("kind", sorted(PAIRS))
+def test_the_more_button_reserves_no_room_and_hides_the_trailing_text_while_shown(
+    show_window: Callable[..., Any], scheme: str, kind: str
+) -> None:
+    width, props, texts = PAIRS[kind]
+    shown = show_window(
+        ROW_PAIR.format(kind=kind, props=props, width=width), scheme=scheme, height=400
+    )
+    plain, menu = shown.find("plain"), shown.find("menu")
+    for text in texts:
+        assert find_text(menu, text).property("width") == find_text(
+            plain, text
+        ).property("width"), f"the menu button took room from {text!r}"
+    more = child_named(menu, "moreButton")
+    assert more.property("opacity") == 0
+    assert more.property("x") + more.property("width") <= menu.property("width")
+    assert more.property("x") > menu.property("width") - 60  # at the right end
+    trailing = "Today" if kind == "AppNavItem" else "21 May 2026"
+    shown.hover(menu)
+    assert more.property("opacity") == 1
+    if kind == "AppNavItem":
+        assert find_text(menu, trailing).property("opacity") == 0
+        assert find_text(plain, trailing).property("opacity") == 1
+    assert shown.warnings == []
+
+
+# The group name in the session card has 148 px beside the badge: the Italian "Curve di trasferimento" is
+# about 160 px wide, and any realistic name can be longer, so it elides (its full text is the accessible name).
+MEANT_TO_ELIDE = ["Curve di trasferimento"]
+
+
+def elided_texts(root: Any) -> list[str]:
+    return sorted(
+        item.property("text")
+        for item in walk(root)
+        if item.isVisible() and item.property("truncated") is True
+    )
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_nothing_elides_in_the_gallery_side_bar_and_cards_at_the_default_sizes(
+    qapp: Any, show_window: Callable[..., Any], scheme: str, language: str
+) -> None:
+    from PySide6.QtCore import QCoreApplication, QTranslator
+
+    translator = QTranslator()
+    if language == "it":
+        assert translator.load(str(QML_DIR.parents[1] / "i18n" / "app_it.qm"))
+        QCoreApplication.installTranslator(translator)
+    try:
+        url = (QML_DIR / "Dev" / "Gallery.qml").as_uri()
+        shown = show_window(
+            f'Loader {{ anchors.fill: parent; Component.onCompleted: setSource("{url}") }}',
+            scheme=scheme,
+            width=TOKENS["windowWidth"],
+            height=TOKENS["windowHeight"],
+        )
+        shown.wait_images()
+        found = elided_texts(shown.find("frameSidebar")) + elided_texts(
+            shown.find("frameGrid")
+        )
+    finally:
+        QCoreApplication.removeTranslator(translator)
+    assert [t for t in found if t not in MEANT_TO_ELIDE] == []

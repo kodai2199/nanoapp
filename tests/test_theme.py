@@ -25,7 +25,7 @@ COLOURS = {
 
 FRAME_SURFACES = ["surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay"]
 ROLES = [
-    "surface", "surfaceRaised", "surfaceSunken", "surfaceHover", "surfaceSelected",
+    "surface", "surfaceRaised", "surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected",
     "text", "textMuted", "textDisabled",
     "accent", "accentHover", "accentPressed", "accentContrast", "accentText",
     "divider", "outline", "focus",
@@ -61,7 +61,7 @@ SCHEMES = ["light", "dark"]
 SURFACES = ["surface", "surfaceRaised"]
 AT_LEAST_4_5 = (
     [(fg, bg) for fg in ("text", "textMuted", "accentText", "success", "warning", "danger") for bg in SURFACES]
-    + [("text", bg) for bg in ("surfaceSunken", "surfaceHover", "surfaceSelected")]
+    + [("text", bg) for bg in ("surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected")]
     + [("accentText", "surfaceSelected")]
     + [("accentContrast", bg) for bg in ("accent", "accentHover", "accentPressed")]
     + [("success", "successSurface"), ("warning", "warningSurface"), ("danger", "dangerSurface")]

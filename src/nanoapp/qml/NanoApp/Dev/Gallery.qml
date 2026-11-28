@@ -64,6 +64,7 @@ Item {
                 Layout.preferredHeight: Theme.windowHeight
 
                 AppSidebar {
+                    objectName: "frameSidebar"
                     name: qsTr("NanoApp")
                     Layout.fillHeight: true
                     Layout.preferredWidth: Theme.sidebarWidth
@@ -92,7 +93,7 @@ Item {
                         small: true
                         title: qsTr("New user")
                         iconName: "user-plus"
-                        keys: [qsTr("Ctrl"), "⇧", qsTr("N")]
+                        keys: [qsTr("Ctrl U")]
                     }
                     Item {
                         Layout.fillHeight: true
@@ -110,7 +111,7 @@ Item {
                             small: true
                             title: qsTr("Settings")
                             iconName: "settings"
-                            keys: [qsTr("Ctrl"), ","]
+                            keys: [qsTr("Ctrl ,")]
                         },
                         RowLayout {
                             spacing: Theme.space2
@@ -182,6 +183,7 @@ Item {
                         }
                         AppCardGrid {
                             id: frameGrid
+                            objectName: "frameGrid"
 
                             label: qsTr("Groups")
                             model: root.groups
@@ -204,7 +206,7 @@ Item {
                             }
                             trailing: AppDashedCard {
                                 text: qsTr("New group")
-                                keys: [qsTr("Ctrl"), qsTr("N")]
+                                keys: [qsTr("Ctrl N")]
                             }
                         }
                     }
@@ -213,7 +215,7 @@ Item {
                         hints: [
                             { keys: ["←", "→", "↑", "↓"], label: qsTr("move") },
                             { keys: ["↵"], label: qsTr("open") },
-                            { keys: [qsTr("Ctrl"), qsTr("N")], label: qsTr("new group") },
+                            { keys: [qsTr("Ctrl N")], label: qsTr("new group") },
                             { keys: ["/"], label: qsTr("find") },
                             { keys: ["Del"], label: qsTr("move to trash") }
                         ]
@@ -259,7 +261,7 @@ Item {
                         size: Theme.avatarSizeSmall
                     }
                     AppKeys {
-                        keys: [qsTr("Ctrl"), ","]
+                        keys: [qsTr("Ctrl ,")]
                     }
                     AppKeys {
                         keys: ["←", "→"]
@@ -313,7 +315,7 @@ Item {
                             small: true
                             title: qsTr("Quiet action")
                             iconName: "plus"
-                            keys: [qsTr("Ctrl"), qsTr("N")]
+                            keys: [qsTr("Ctrl N")]
                         }
                         AppNavItem {
                             enabled: false
@@ -356,7 +358,7 @@ Item {
                         }
                         AppDashedCard {
                             text: qsTr("New group")
-                            keys: [qsTr("Ctrl"), qsTr("N")]
+                            keys: [qsTr("Ctrl N")]
                             Layout.fillWidth: true
                         }
                     }
@@ -422,7 +424,7 @@ Item {
                     AppSearchField {
                         placeholderText: qsTr("Find")
                         clearLabel: qsTr("Clear")
-                        keys: [qsTr("Ctrl"), qsTr("K")]
+                        keys: [qsTr("Ctrl K")]
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignBottom
                     }

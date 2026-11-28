@@ -13,6 +13,8 @@ Control {
     // Set by a card grid, which holds the focus.
     property bool selected: false
     property bool focusShown: visualFocus
+    // True while the mouse button is down on the card.
+    readonly property bool down: area.pressed
     signal clicked
 
     implicitHeight: Theme.cardHeight
@@ -29,17 +31,17 @@ Control {
 
     background: Item {
         Rectangle {
-            visible: root.hovered || root.selected
+            visible: root.hovered || root.selected || root.down
             anchors.fill: parent
             radius: Theme.radiusLargeFrame
-            color: root.selected ? Theme.accentSoft : Theme.surfaceHover
+            color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : Theme.surfaceHover
         }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                strokeColor: root.selected ? Theme.accent : Theme.dividerStrong
+                strokeColor: !root.enabled ? Theme.divider : root.selected ? Theme.accent : Theme.dividerStrong
                 strokeWidth: Theme.borderWidth * 1.5
                 strokeStyle: ShapePath.DashLine
                 dashPattern: [3, 3]
@@ -69,14 +71,14 @@ Control {
             Icon {
                 name: "plus"
                 size: Theme.iconMedium
-                color: Theme.textMuted
+                color: root.enabled ? Theme.textMuted : Theme.textDisabled
                 Layout.alignment: Qt.AlignVCenter
             }
             AppLabel {
                 text: root.text
                 font.pixelSize: Theme.textName
                 font.weight: Theme.weightMedium
-                color: Theme.textMuted
+                color: root.enabled ? Theme.textMuted : Theme.textDisabled
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
             }
@@ -89,6 +91,8 @@ Control {
     }
 
     MouseArea {
+        id: area
+
         anchors.fill: parent
         onPressed: root.forceActiveFocus(Qt.MouseFocusReason)
         onClicked: root.clicked()

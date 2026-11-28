@@ -15,6 +15,10 @@ Popup {
     property Item previousFocus
     signal triggered(string itemId)
 
+    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
+    function hasRing(item: var): bool {
+        return item?.visualFocus === true
+    }
     function isAction(entry): bool {
         return entry !== undefined && !entry.separator && !entry.note
     }
@@ -48,8 +52,8 @@ Popup {
         const area = Overlay.overlay
         const spot = anchor.mapToItem(area, where.x, where.y)
         x = Math.max(Theme.space2, Math.min(spot.x, area.width - width - Theme.space2))
-        y = spot.y + implicitHeight + Theme.space2 > area.height
-            ? Math.max(Theme.space2, area.height - implicitHeight - Theme.space2) : spot.y
+        y = Math.max(Theme.space2, spot.y + implicitHeight + Theme.space2 > area.height
+                     ? area.height - implicitHeight - Theme.space2 : spot.y)
         open()
     }
 
@@ -64,12 +68,16 @@ Popup {
 
     onAboutToShow: {
         previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+        keyboard = hasRing(previousFocus)
         currentIndex = first()
     }
     onOpened: list.forceActiveFocus(Qt.PopupFocusReason)
     onClosed: {
         if (previousFocus)
-            previousFocus.forceActiveFocus()
+            // The ring comes back if the keyboard opened the menu or was the last thing used.
+            // Qt may have given the focus back already, with its own reason: take it and give it again.
+            previousFocus.focus = false
+            previousFocus.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
         previousFocus = null
     }
 

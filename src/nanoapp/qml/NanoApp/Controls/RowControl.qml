@@ -3,7 +3,9 @@ import QtQuick.Controls.Basic
 import NanoApp.Theme
 
 // What a selectable row or card does: hover, keyboard focus, click, activation (Enter, double click) and the
-// four ways of asking for its menu (the button, a right click, the Menu key, Shift+F10).
+// four ways of asking for its menu (the button, a right click, the Menu key, Shift+F10). The "more"
+// button reserves no room: it is laid over the right end of a row (the top right corner of a card)
+// while the pointer or the keyboard is on it.
 Control {
     id: root
 
@@ -16,6 +18,8 @@ Control {
     // True: the keyboard ring is drawn (the card grid, which holds the focus, sets it).
     property bool focusShown: visualFocus
     readonly property bool hot: hover.hovered
+    // True while the mouse button is down on the row or card.
+    readonly property bool down: area.pressed
     readonly property bool menuVisible: hasMenu && (hot || activeFocus || focusShown || moreAtTop && selected)
     // Where the "more" button sits: centred on the right edge, or at the top (a card).
     property bool moreAtTop: false
@@ -51,6 +55,8 @@ Control {
     }
 
     MouseArea {
+        id: area
+
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: root.forceActiveFocus(Qt.MouseFocusReason)

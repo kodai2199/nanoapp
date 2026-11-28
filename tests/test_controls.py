@@ -52,7 +52,7 @@ COMPONENTS: dict[str, str] = {
     "AppMark": "AppMark { }",
     "AppAvatar": 'AppAvatar { initials: "AR"; tone: "accent" }',
     "AppKey": 'AppKey { text: "Ctrl" }',
-    "AppKeys": 'AppKeys { keys: ["Ctrl", ","] }',
+    "AppKeys": 'AppKeys { keys: ["Ctrl ,"] }',
     "AppTag": 'AppTag { text: "Last used" }',
     "AppSidebar": (
         'AppSidebar { name: "NanoApp"; width: 232; height: 300\n'

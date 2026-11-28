@@ -26,7 +26,7 @@ RowControl {
 
     background: Rectangle {
         radius: Theme.radiusLargeFrame
-        color: root.selected ? Theme.accentSoft : root.hot ? Theme.surfaceHover : Theme.surfaceCard
+        color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.surfaceCard
         border.width: Theme.borderWidth
         border.color: root.selected ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
 
@@ -58,6 +58,7 @@ RowControl {
             AppLabel {
                 text: root.title
                 role: "card"
+                color: root.enabled ? Theme.text : Theme.textDisabled
                 Layout.fillWidth: true
                 Layout.maximumWidth: Math.ceil(implicitWidth)
                 Layout.alignment: Qt.AlignVCenter
@@ -70,10 +71,6 @@ RowControl {
             Item {
                 Layout.fillWidth: true
             }
-            Item {
-                visible: root.hasMenu
-                implicitWidth: Theme.controlHeightSmall
-            }
         }
         RowLayout {
             spacing: Theme.space2 - Theme.space1 / 2
@@ -83,12 +80,12 @@ RowControl {
                 visible: root.iconName !== ""
                 name: root.iconName
                 size: Theme.iconTiny
-                color: Theme.textMuted
+                color: root.enabled ? Theme.textMuted : Theme.textDisabled
                 Layout.alignment: Qt.AlignVCenter
             }
             AppLabel {
                 text: root.subtitle
-                color: Theme.textMuted
+                color: root.enabled ? Theme.textMuted : Theme.textDisabled
                 Layout.fillWidth: true
             }
         }
@@ -102,12 +99,14 @@ RowControl {
             AppLabel {
                 text: root.leftText
                 role: "strong"
+                color: root.enabled ? Theme.text : Theme.textDisabled
                 font.features: Theme.tabularDigits
                 Layout.fillWidth: true
             }
             AppLabel {
                 text: root.rightText
                 role: "detail"
+                color: root.enabled ? Theme.textMuted : Theme.textDisabled
                 horizontalAlignment: Text.AlignRight
                 Layout.fillWidth: true
             }

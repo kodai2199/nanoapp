@@ -23,6 +23,8 @@ Popup {
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.
     property Item initialFocus
     property Item previousFocus
+    // The ring comes back to the opener if the keyboard opened the dialog or is how it is left.
+    property bool keyboard: false
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -35,7 +37,20 @@ Popup {
                             parent ? parent.width - Theme.space6 * 2 : 0)
     implicitHeight: contentHeight + topPadding + bottomPadding
 
-    onAboutToShow: previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
+    function hasRing(item: var): bool {
+        return item?.visualFocus === true
+    }
+
+    onAboutToShow: {
+        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+        keyboard = hasRing(previousFocus)
+    }
+    onAboutToHide: {
+        const inside = root.parent ? root.parent.Window.activeFocusItem : null
+        if (hasRing(inside))
+            keyboard = true
+    }
     onOpened: {
         const first = initialFocus ? initialFocus : contentItem.nextItemInFocusChain(true)
         if (first)
@@ -43,7 +58,9 @@ Popup {
     }
     onClosed: {
         if (previousFocus)
-            previousFocus.forceActiveFocus()
+            // Qt may have given the focus back already, with its own reason: take it and give it again.
+            previousFocus.focus = false
+            previousFocus.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
         previousFocus = null
     }
 

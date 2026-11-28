@@ -11,12 +11,11 @@ Rectangle {
 
     implicitHeight: Theme.tagHeight
     implicitWidth: label.implicitWidth + Theme.space2 * 2
-    radius: Theme.radiusSmall
+    radius: Theme.radiusFull
     color: tone === "accent" ? Theme.surfaceCard : Theme.surfaceSide
     border.width: Theme.borderWidth
     border.color: tone === "accent" ? Theme.accentRing : Theme.divider
     // A tag never elides: it keeps its width and what sits beside it gives way.
-    Layout.fillWidth: false
     Layout.minimumWidth: implicitWidth
     Accessible.role: Accessible.StaticText
     Accessible.name: text

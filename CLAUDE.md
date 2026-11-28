@@ -7,8 +7,10 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
 
 ## Layout
 - One uv workspace: the app at the root (`src/nanoapp/`, today's stub), `packages/nanoapp-core`
-  (`nanoapp_core`) and `packages/nanoapp-sdk` (`nanoapp_sdk`). Both packages are empty until M1 and M2.
+  (`nanoapp_core`) and `packages/nanoapp-sdk` (`nanoapp_sdk`). The SDK holds the plugin author's interface
+  (M1); the core is empty until M2.
 - Plugins are NOT workspace members: each is a standalone project with its own lock file and environment.
+  The first one is `plugins/transfer-curve/`.
 - `spikes/plugin-ipc/` is the throwaway proof of the architecture; CI runs its tests. It goes when M2 lands.
 - `tests/` holds tests that cross packages; each package has its own `tests/`.
 
@@ -16,7 +18,8 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
 - Python 3.14 for the app and the core; the SDK must run on Python 3.11 and newer.
 - `uv` with `uv.lock` committed. Runtime dep: `pyside6`. Dev group: `ruff`, `pytest`, `nanoapp-sdk`.
 - CI: GitHub Actions, `.github/workflows/ci.yml`: tests on Windows, Linux and macOS, the SDK alone on
-  Python 3.11 to 3.13, lint on Linux.
+  Python 3.11 to 3.13, the plugin in its own environment on the three systems on Python 3.11 and 3.14,
+  lint on Linux.
 
 ## Commands
 - Install: `uv sync`.
@@ -24,6 +27,8 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
 - Spike suite: `uv run python -m unittest discover -s spikes/plugin-ipc/tests -t spikes/plugin-ipc`.
 - SDK on an older Python: `uv run --no-project --python 3.11 --with pytest --with-editable
   packages/nanoapp-sdk pytest packages/nanoapp-sdk/tests`.
+- Plugin tests: `uv run pytest` inside `plugins/transfer-curve/` (its own environment, not the workspace's).
+- SDK command, inside a plugin folder: `uv run python -m nanoapp_sdk sync | check | run`.
 - Lint / format: `uv run ruff check` and `uv run ruff format`. `src/nanoapp` and `tests/test_keithley.py`
   are excluded until M4 rebuilds the stub.
 - Run: entry point is not confirmed (`src/nanoapp/main.py`); check `[tool.pyside6-project]` in

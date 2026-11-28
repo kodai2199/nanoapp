@@ -1,0 +1,480 @@
+"""F12, F13, F14: the manifest is read without the plugin, written by sync, guarded by check."""
+
+import sys
+import tomllib
+
+import pytest
+
+from nanoapp_sdk import ParameterError, manifest
+from nanoapp_sdk.manifest import BEGIN, END, ManifestError
+from nanoapp_sdk.params import check_values
+
+AUTHOR_PART = """\
+[project]
+name = "transfer-curve"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+[tool.nanoapp]
+entries = ["transfer_curve:transfer_curve"]
+"""
+
+CODE = """\
+from nanoapp_sdk import Param, experiment, roles
+
+
+@experiment(
+    name="Transfer curve",
+    columns={"vg": "V", "vds": "V", "ids": "A"},
+    plots=[("vg", "ids")],
+)
+def transfer_curve(
+    run,
+    gate: roles.SourceMeter,
+    drain: roles.SourceMeter,
+    vds: float = Param(0.1, unit="V", min=-1, max=1),
+    vg_start: float = Param(-20, unit="V"),
+    vg_stop: float = Param(20, unit="V"),
+    step: float = Param(0.5, unit="V", min=0.001),
+    settle: float = Param(0.02, unit="s", min=0),
+):
+    pass
+"""
+
+DECLARED = {
+    "entry": "transfer_curve:transfer_curve",
+    "kind": "experiment",
+    "name": "Transfer curve",
+    "roles": [
+        {"name": "gate", "role": "SourceMeter"},
+        {"name": "drain", "role": "SourceMeter"},
+    ],
+    "columns": [
+        {"name": "vg", "unit": "V"},
+        {"name": "vds", "unit": "V"},
+        {"name": "ids", "unit": "A"},
+    ],
+    "plots": [["vg", "ids"]],
+    "parameters": [
+        {
+            "name": "vds",
+            "type": "float",
+            "unit": "V",
+            "default": 0.1,
+            "min": -1.0,
+            "max": 1.0,
+        },
+        {"name": "vg_start", "type": "float", "unit": "V", "default": -20.0},
+        {"name": "vg_stop", "type": "float", "unit": "V", "default": 20.0},
+        {"name": "step", "type": "float", "unit": "V", "default": 0.5, "min": 0.001},
+        {"name": "settle", "type": "float", "unit": "s", "default": 0.02, "min": 0.0},
+    ],
+}
+
+
+def plugin(tmp_path, toml=AUTHOR_PART, code=CODE, module="transfer_curve"):
+    (tmp_path / "pyproject.toml").write_text(toml, encoding="utf-8", newline="\n")
+    (tmp_path / f"{module}.py").write_text(code, encoding="utf-8", newline="\n")
+    return tmp_path
+
+
+def toml_bytes(folder):
+    return (folder / "pyproject.toml").read_bytes()
+
+
+# --- reading ---------------------------------------------------------------------------
+
+
+def test_read_gives_plain_data_with_the_defaults_filled_in(tmp_path):
+    data = manifest.read(plugin(tmp_path))
+    assert data == {
+        "name": "transfer-curve",
+        "version": "0.1.0",
+        "entries": ["transfer_curve:transfer_curve"],
+        "systems": ["windows", "linux", "macos"],
+        "requires": [],
+        "declared": [],
+    }
+
+
+def test_read_never_imports_the_plugin(tmp_path):
+    folder = plugin(tmp_path, code="raise RuntimeError('the plugin was imported')\n")
+    manifest.read(folder)
+    assert "transfer_curve" not in sys.modules
+
+
+def test_read_accepts_systems_and_requires(tmp_path):
+    toml = AUTHOR_PART + (
+        'systems = ["windows", "linux"]\n\n'
+        "[[tool.nanoapp.requires]]\n"
+        'name = "A VISA library"\nwhy = "talks to the instrument over GPIB"\nurl = "https://example.org/visa"\n'
+    )
+    data = manifest.read(plugin(tmp_path, toml=toml))
+    assert data["systems"] == ["windows", "linux"]
+    assert data["requires"] == [
+        {
+            "name": "A VISA library",
+            "why": "talks to the instrument over GPIB",
+            "url": "https://example.org/visa",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("toml", "word"),
+    [
+        ('[project]\nname = "x"\nversion = "1"\n', "tool.nanoapp"),
+        ('[project]\nname = "x"\nversion = "1"\n[tool.nanoapp]\n', "entries"),
+        (
+            '[project]\nname = "x"\nversion = "1"\n[tool.nanoapp]\nentries = []\n',
+            "entries",
+        ),
+        (
+            '[project]\nname = "x"\nversion = "1"\n[tool.nanoapp]\nentries = ["nocolon"]\n',
+            "nocolon",
+        ),
+        (AUTHOR_PART + 'systems = ["windows", "amiga"]\n', "amiga"),
+        (AUTHOR_PART + 'sistems = ["windows"]\n', "sistems"),
+        (AUTHOR_PART + '[[tool.nanoapp.requires]]\nwhy = "no name"\n', "name"),
+        (AUTHOR_PART + '[[tool.nanoapp.requires]]\nname = "x"\nlink = "y"\n', "link"),
+        ("this is not toml = = =\n", "pyproject.toml"),
+    ],
+)
+def test_a_mistaken_manifest_is_reported_by_key(tmp_path, toml, word):
+    with pytest.raises(ManifestError) as caught:
+        manifest.read(plugin(tmp_path, toml=toml))
+    assert word in str(caught.value)
+    assert "pyproject.toml" in str(caught.value)
+
+
+def test_a_folder_without_pyproject_is_reported(tmp_path):
+    with pytest.raises(ManifestError, match="pyproject.toml"):
+        manifest.read(tmp_path)
+
+
+# --- from the code ---------------------------------------------------------------------
+
+
+def test_the_declared_block_of_an_experiment(tmp_path):
+    declared = manifest.declared_from_code(plugin(tmp_path))
+    assert declared == [DECLARED]
+    assert list(declared[0]) == [
+        "entry",
+        "kind",
+        "name",
+        "roles",
+        "columns",
+        "plots",
+        "parameters",
+    ]
+
+
+def test_the_plugin_is_loaded_fresh_each_time_and_not_left_behind(tmp_path):
+    folder = plugin(tmp_path)
+    before = set(sys.path)
+    assert manifest.declared_from_code(folder)[0]["parameters"][0]["default"] == 0.1
+    (folder / "transfer_curve.py").write_text(
+        CODE.replace("Param(0.1,", "Param(0.2,"), encoding="utf-8"
+    )
+    assert manifest.declared_from_code(folder)[0]["parameters"][0]["default"] == 0.2
+    assert "transfer_curve" not in sys.modules
+    assert set(sys.path) == before
+
+
+def test_a_plugin_may_import_a_helper_file_of_its_own_folder(tmp_path):
+    folder = plugin(tmp_path, code="from sweeps import LIMIT\n" + CODE)
+    (folder / "sweeps.py").write_text("LIMIT = 20\n", encoding="utf-8")
+    assert manifest.declared_from_code(folder) == [DECLARED]
+    assert "sweeps" not in sys.modules
+
+
+def test_a_raw_role_shows_in_the_manifest(tmp_path):
+    code = (
+        "from nanoapp_sdk import experiment, roles\n"
+        "@experiment(name='Ask', columns={'idn': ''})\n"
+        "def ask(run, inst: roles.Raw):\n    pass\n"
+    )
+    toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "asker:ask")
+    declared = manifest.declared_from_code(
+        plugin(tmp_path, toml=toml, code=code, module="asker")
+    )
+    assert declared[0]["roles"] == [{"name": "inst", "role": "Raw"}]
+
+
+DRIVER_CODE = """\
+from nanoapp_sdk import driver, roles
+
+
+@driver(name="My source meter", channels=("1", "2"))
+class MySourceMeter(roles.SourceMeter):
+    def connect(self, address): pass
+    def set_voltage(self, channel, volts): pass
+    def measure_voltage(self, channel): return 0.0
+    def measure_current(self, channel): return 0.0
+    def write(self, command): pass
+    def query(self, command): return ""
+"""
+
+
+def test_the_declared_block_of_a_driver(tmp_path):
+    toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "meter:MySourceMeter")
+    declared = manifest.declared_from_code(
+        plugin(tmp_path, toml=toml, code=DRIVER_CODE, module="meter")
+    )
+    assert declared == [
+        {
+            "entry": "meter:MySourceMeter",
+            "kind": "driver",
+            "name": "My source meter",
+            "roles": ["SourceMeter", "Raw"],
+            "channels": ["1", "2"],
+        }
+    ]
+    assert list(declared[0]) == ["entry", "kind", "name", "roles", "channels"]
+
+
+@pytest.mark.parametrize(
+    ("entry", "code"),
+    [
+        ("missing_file:thing", CODE),
+        ("transfer_curve:missing_name", CODE),
+        ("transfer_curve:plain", "plain = 3\n"),
+        ("transfer_curve:broken", "import nothing_like_this_exists\n"),
+    ],
+)
+def test_an_entry_that_cannot_be_loaded_is_named(tmp_path, entry, code):
+    toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", entry)
+    with pytest.raises(ManifestError) as caught:
+        manifest.declared_from_code(plugin(tmp_path, toml=toml, code=code))
+    assert entry in str(caught.value)
+
+
+# --- writing ---------------------------------------------------------------------------
+
+
+def nanoapp_of(text):
+    return tomllib.loads(text)["tool"]["nanoapp"]
+
+
+def test_render_reads_back_as_the_same_data():
+    text = manifest.render([DECLARED])
+    assert text.startswith(BEGIN + "\n")
+    assert text.rstrip("\n").endswith(END)
+    assert nanoapp_of(text)["declared"] == [DECLARED]
+
+
+def test_render_writes_one_inline_table_per_line_as_on_the_spec_page():
+    lines = manifest.render([DECLARED]).splitlines()
+    assert "[[tool.nanoapp.declared]]" in lines
+    assert 'entry = "transfer_curve:transfer_curve"' in lines
+    assert '  { name = "gate", role = "SourceMeter" },' in lines
+    assert (
+        '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },'
+        in lines
+    )
+    assert (
+        '  { name = "vg_start", type = "float", unit = "V", default = -20.0 },' in lines
+    )
+    assert 'plots = [["vg", "ids"]]' in lines
+
+
+def test_render_survives_awkward_text_and_every_type():
+    awkward = {
+        "entry": "m:f",
+        "kind": "experiment",
+        "name": 'He said "hi" \\ µA\ttab\nnew line',
+        "roles": [],
+        "columns": [{"name": "t", "unit": "°C"}],
+        "plots": [],
+        "parameters": [
+            {"name": "n", "type": "int", "default": 3, "min": -5, "choices": [1, 3]},
+            {"name": "hold", "type": "bool", "default": False},
+            {
+                "name": "way",
+                "type": "str",
+                "default": "up",
+                "choices": ["up", "down"],
+                "help": 'a "quoted" word',
+            },
+            {"name": "tiny", "type": "float", "default": 1e-12, "max": 1e22},
+        ],
+    }
+    driver_block = {
+        "entry": "m:D",
+        "kind": "driver",
+        "name": "D",
+        "roles": ["Raw"],
+        "channels": ["1"],
+    }
+    assert nanoapp_of(manifest.render([awkward, driver_block]))["declared"] == [
+        awkward,
+        driver_block,
+    ]
+    assert (
+        nanoapp_of(manifest.render([]) + "[tool.nanoapp]\n").get("declared", []) == []
+    )
+
+
+def test_sync_adds_the_generated_part_and_leaves_the_authors_part_alone(tmp_path):
+    folder = plugin(tmp_path)
+    assert manifest.sync(folder) is True
+    after = toml_bytes(folder)
+    assert after.startswith(AUTHOR_PART.encode())
+    data = manifest.read(folder)
+    assert data["declared"] == [DECLARED]
+    assert data["entries"] == ["transfer_curve:transfer_curve"]
+    assert manifest.sync(folder) is False
+    assert toml_bytes(folder) == after
+
+
+def test_sync_replaces_only_what_is_between_the_markers(tmp_path):
+    head = AUTHOR_PART + "\n# my own comment, with tabs\t\tand trailing spaces   \n"
+    tail = '\n[tool.other]\nkeep = "this"   # exactly\n'
+    stale = f'{BEGIN}\n[[tool.nanoapp.declared]]\nentry = "old:old"\nkind = "experiment"\nname = "Old"\n{END}\n'
+    folder = plugin(tmp_path, toml=head + stale + tail)
+    assert manifest.sync(folder) is True
+    after = toml_bytes(folder).decode()
+    assert after.startswith(head) and after.endswith(tail)
+    assert manifest.read(folder)["declared"] == [DECLARED]
+    assert tomllib.loads(after)["tool"]["other"] == {"keep": "this"}
+
+
+def test_sync_keeps_windows_line_endings_outside_the_markers(tmp_path):
+    folder = plugin(tmp_path)
+    crlf = AUTHOR_PART.replace("\n", "\r\n").encode()
+    (folder / "pyproject.toml").write_bytes(crlf)
+    manifest.sync(folder)
+    assert toml_bytes(folder).startswith(crlf)
+    assert manifest.read(folder)["declared"] == [DECLARED]
+
+
+def test_sync_refuses_a_damaged_generated_part(tmp_path):
+    with pytest.raises(ManifestError, match="nanoapp"):
+        manifest.sync(plugin(tmp_path, toml=AUTHOR_PART + BEGIN + "\n"))
+    by_hand = (
+        AUTHOR_PART
+        + '\n[[tool.nanoapp.declared]]\nentry = "transfer_curve:transfer_curve"\n'
+    )
+    with pytest.raises(ManifestError, match="declared"):
+        manifest.sync(plugin(tmp_path, toml=by_hand))
+
+
+# --- checking --------------------------------------------------------------------------
+
+
+def test_check_passes_after_sync_and_changes_nothing(tmp_path):
+    folder = plugin(tmp_path)
+    manifest.sync(folder)
+    before = toml_bytes(folder)
+    assert manifest.check(folder) == []
+    assert toml_bytes(folder) == before
+    manifest.check_plugin(folder)
+
+
+def test_check_fails_before_the_first_sync(tmp_path):
+    folder = plugin(tmp_path)
+    before = toml_bytes(folder)
+    problems = manifest.check(folder)
+    assert problems and "python -m nanoapp_sdk sync" in problems[-1]
+    assert toml_bytes(folder) == before
+
+
+def test_check_says_what_differs_when_the_code_has_changed(tmp_path):
+    folder = plugin(tmp_path)
+    manifest.sync(folder)
+    (folder / "transfer_curve.py").write_text(
+        CODE.replace('Param(0.5, unit="V"', 'Param(0.25, unit="V"'), encoding="utf-8"
+    )
+    problems = manifest.check(folder)
+    text = " ".join(problems)
+    assert "transfer_curve:transfer_curve" in text
+    assert "step" in text
+    assert "python -m nanoapp_sdk sync" in problems[-1]
+    with pytest.raises(AssertionError, match="step"):
+        manifest.check_plugin(folder)
+    assert manifest.sync(folder) is True
+    assert manifest.check(folder) == []
+
+
+def test_check_reports_a_mistake_in_the_authors_part_and_an_entry_that_cannot_load(
+    tmp_path,
+):
+    assert "amiga" in " ".join(
+        manifest.check(plugin(tmp_path, toml=AUTHOR_PART + 'systems = ["amiga"]\n'))
+    )
+    toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "transfer_curve:nope")
+    assert "transfer_curve:nope" in " ".join(
+        manifest.check(plugin(tmp_path, toml=toml))
+    )
+
+
+def test_check_plugin_defaults_to_the_folder_of_the_calling_test(tmp_path):
+    folder = plugin(tmp_path)
+    manifest.sync(folder)
+    test_file = folder / "test_it.py"
+    test_file.write_text(
+        "from nanoapp_sdk import manifest\n\ndef call():\n    manifest.check_plugin()\n",
+        encoding="utf-8",
+    )
+    namespace = {"__file__": str(test_file)}
+    exec(
+        compile(test_file.read_text(encoding="utf-8"), str(test_file), "exec"),
+        namespace,
+    )
+    namespace["call"]()
+    (folder / "transfer_curve.py").write_text(
+        CODE.replace("Param(0.1,", "Param(0.3,"), encoding="utf-8"
+    )
+    with pytest.raises(AssertionError):
+        namespace["call"]()
+
+
+# --- F13: one set of rules, from the manifest alone -----------------------------------
+
+RULES_CODE = """\
+from nanoapp_sdk import Param, experiment
+
+
+@experiment(name="Rules", columns={"x": ""})
+def rules(
+    run,
+    vds: float = Param(0.1, min=-1, max=1),
+    count: int = Param(3, min=1),
+    hold: bool = Param(False),
+    way: str = Param("up", choices=["up", "down"]),
+    gain: float = Param(1, choices=[1, 10]),
+):
+    pass
+"""
+
+VALUES = [
+    ("vds", 0.5), ("vds", 1), ("vds", -1.0), ("vds", 1.5), ("vds", "0.5"), ("vds", True), ("vds", float("nan")),
+    ("count", 1), ("count", 0), ("count", 2.0), ("count", True),
+    ("hold", True), ("hold", 1), ("hold", "yes"),
+    ("way", "down"), ("way", "sideways"), ("way", 3),
+    ("gain", 10), ("gain", 5.0),
+    ("nothing", 1),
+]  # fmt: skip
+
+
+def verdict(parameters, name, value):
+    try:
+        return ("accepted", check_values(parameters, {name: value})[name])
+    except ParameterError:
+        return ("refused", None)
+
+
+def test_values_get_the_same_verdict_from_the_manifest_as_from_the_code(tmp_path):
+    toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "rules_plugin:rules")
+    folder = plugin(tmp_path, toml=toml, code=RULES_CODE, module="rules_plugin")
+    manifest.sync(folder)
+    from_manifest = manifest.read(folder)["declared"][0]["parameters"]
+    assert "rules_plugin" not in sys.modules
+    namespace = {}
+    exec(RULES_CODE, namespace)
+    from_code = list(namespace["rules"].__nanoapp__.parameters)
+    assert from_manifest == from_code
+    verdicts = [verdict(from_manifest, name, value) for name, value in VALUES]
+    assert verdicts == [verdict(from_code, name, value) for name, value in VALUES]
+    assert [v[0] for v in verdicts].count("accepted") == 7

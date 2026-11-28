@@ -71,6 +71,32 @@ jobs:
           --with pytest --with-editable packages/nanoapp-sdk
           pytest packages/nanoapp-sdk/tests
 
+  plugin:
+    name: Plugin (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.14"]
+    defaults:
+      run:
+        working-directory: plugins/transfer-curve
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      # A plugin is tested as an author would: in its own environment, from its own
+      # lock file, with nothing of the app installed.
+      - name: Build the plugin's own environment
+        run: uv sync --locked --python ${{ matrix.python }}
+      - name: The manifest matches the code
+        run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
+      - name: Plugin tests
+        run: uv run --locked --python ${{ matrix.python }} pytest
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

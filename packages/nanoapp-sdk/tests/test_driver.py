@@ -1,0 +1,130 @@
+"""F11: a class marked with @driver, and every way to mark it wrongly."""
+
+import pytest
+
+from nanoapp_sdk import DeclarationError, driver, roles
+from nanoapp_sdk.driver import DriverSpec
+
+
+class Meter(roles.SourceMeter):
+    def __init__(self, serial="none"):
+        self.serial = serial
+
+    def connect(self, address):
+        self.address = address
+
+    def set_voltage(self, channel, volts):
+        pass
+
+    def measure_voltage(self, channel):
+        return 0.0
+
+    def measure_current(self, channel):
+        return 0.0
+
+
+def test_the_class_is_returned_unchanged_and_carries_its_declaration():
+    marked = driver(name="My source meter", channels=("1", "2"))(Meter)
+    assert marked is Meter
+    assert Meter(serial="42").serial == "42"
+    spec = Meter.__nanoapp__
+    assert isinstance(spec, DriverSpec)
+    assert (spec.kind, spec.name, spec.cls) == ("driver", "My source meter", Meter)
+    assert spec.roles == (roles.SourceMeter,)
+    assert spec.channels == ("1", "2")
+
+
+def test_a_driver_with_write_and_query_also_plays_raw():
+    @driver(name="Talkative", channels=["1"])
+    class Talkative(Meter):
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    assert Talkative.__nanoapp__.roles == (roles.SourceMeter, roles.Raw)
+    assert Talkative.__nanoapp__.channels == ("1",)
+
+
+def test_a_driver_may_be_raw_only_or_play_a_role_from_outside_the_sdk():
+    class Thermometer(roles.Role):
+        methods = ("read_temperature",)
+
+    @driver(name="Box", channels=("1",))
+    class Box(roles.Raw):
+        def connect(self, address):
+            pass
+
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    @driver(name="Probe", channels=("stage",))
+    class Probe(Thermometer):
+        def connect(self, address):
+            pass
+
+        def read_temperature(self, channel):
+            return 4.2
+
+    assert Box.__nanoapp__.roles == (roles.Raw,)
+    assert Probe.__nanoapp__.roles == (Thermometer,)
+
+
+def refused(cls, **kwargs):
+    options = {"name": "Bad", "channels": ("1",)} | kwargs
+    with pytest.raises(DeclarationError) as caught:
+        driver(**options)(cls)
+    return str(caught.value)
+
+
+def test_the_message_starts_with_the_file_and_line_of_the_class():
+    class NoRole:
+        def connect(self, address):
+            pass
+
+    message = refused(NoRole)
+    assert message.startswith("test_driver.py:")
+    assert "roles." in message
+
+
+def test_a_missing_method_is_named():
+    class Incomplete(roles.SourceMeter):
+        def connect(self, address):
+            pass
+
+        def set_voltage(self, channel, volts):
+            pass
+
+        def measure_voltage(self, channel):
+            return 0.0
+
+    assert "measure_current" in refused(Incomplete)
+
+
+def test_connect_is_required():
+    class NoConnect(roles.Raw):
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    assert "connect" in refused(NoConnect)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "word"),
+    [
+        ({"channels": ()}, "channels"),
+        ({"channels": ("1", "1")}, "channels"),
+        ({"channels": (1, 2)}, "channels"),
+        ({"channels": "ab"}, "channels"),
+        ({"name": ""}, "name"),
+    ],
+)
+def test_wrong_names_and_channels_are_refused(kwargs, word):
+    assert word in refused(Meter, **kwargs)

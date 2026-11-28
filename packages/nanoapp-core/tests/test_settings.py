@@ -10,8 +10,11 @@ import pytest
 
 from nanoapp_core.settings import (
     LOG_FILE,
+    DAMAGED_SUFFIX,
     SETTINGS_FILE,
     AppSettings,
+    is_damaged,
+    keep_damaged_copy,
     load_settings,
     save_settings,
     setup_app_log,
@@ -314,3 +317,61 @@ def test_setup_creates_the_folder(tmp_path: Path, app_logger) -> None:
     folder = tmp_path / "x" / "y"
     setup_app_log(folder)
     assert (folder / LOG_FILE).exists()
+
+
+# --- a damaged file is never lost ---
+
+
+@pytest.mark.parametrize(
+    "content", [b"{not json", b"[1, 2]", b"\xff\xfe", b"", b"null"]
+)
+def test_a_file_that_is_not_a_json_object_is_damaged(
+    tmp_path: Path, content: bytes
+) -> None:
+    (tmp_path / SETTINGS_FILE).write_bytes(content)
+    assert is_damaged(tmp_path)
+
+
+def test_a_good_or_missing_file_is_not_damaged(tmp_path: Path) -> None:
+    assert not is_damaged(tmp_path)
+    assert not is_damaged(tmp_path / "no-such-folder")
+    save_settings(tmp_path, AppSettings(language="it"))
+    assert not is_damaged(tmp_path)
+    # A well-formed object with a wrong field is loaded with that field ignored: not damaged.
+    (tmp_path / SETTINGS_FILE).write_text('{"window": "wide"}', encoding="utf-8")
+    assert not is_damaged(tmp_path)
+
+
+def test_saving_over_a_damaged_file_keeps_its_bytes_beside_it(tmp_path: Path) -> None:
+    (tmp_path / SETTINGS_FILE).write_bytes(b'{"data_folder": "/lab/data", oops')
+    save_settings(tmp_path, AppSettings(language="it"))
+    kept = tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    assert kept.read_bytes() == b'{"data_folder": "/lab/data", oops'
+    assert load_settings(tmp_path).language == "it"
+    assert not is_damaged(tmp_path)
+
+
+def test_an_existing_damaged_copy_is_kept_not_overwritten(tmp_path: Path) -> None:
+    kept = tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    kept.write_bytes(b"the first one")
+    (tmp_path / SETTINGS_FILE).write_bytes(b"{second")
+    save_settings(tmp_path, AppSettings())
+    assert kept.read_bytes() == b"the first one"
+
+
+def test_saving_over_a_good_file_makes_no_copy(tmp_path: Path) -> None:
+    save_settings(tmp_path, AppSettings(language="it"))
+    save_settings(tmp_path, AppSettings(language="en"))
+    assert not (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
+
+
+def test_keep_damaged_copy_says_where_and_does_nothing_when_all_is_well(
+    tmp_path: Path,
+) -> None:
+    assert keep_damaged_copy(tmp_path) is None
+    (tmp_path / SETTINGS_FILE).write_bytes(b"{")
+    kept = keep_damaged_copy(tmp_path)
+    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    assert kept.read_bytes() == b"{"
+    assert (tmp_path / SETTINGS_FILE).read_bytes() == b"{"  # a copy, not a move
+    assert keep_damaged_copy(tmp_path) == kept  # again: the same copy, untouched

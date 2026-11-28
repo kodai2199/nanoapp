@@ -10,6 +10,10 @@ Rectangle {
     property string text
     // The accessible name of the close button; the button shows when this is not empty.
     property string closeLabel
+    // A button after the text when this is not empty; `action` is its click.
+    property string actionLabel
+    property alias actionButton: actionItem
+    signal action
     signal closed
 
     readonly property color toneColor: tone === "success" ? Theme.success
@@ -31,7 +35,7 @@ Rectangle {
     // and the button are centred on it.
     readonly property real lineBox: Math.max(message.implicitHeight / Math.max(1, message.lineCount),
                                              Theme.icon,
-                                             closeLabel !== "" ? Theme.controlHeightSmall : 0)
+                                             closeLabel !== "" || actionLabel !== "" ? Theme.controlHeightSmall : 0)
 
     RowLayout {
         id: row
@@ -58,6 +62,17 @@ Rectangle {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: (root.lineBox - implicitHeight / Math.max(1, lineCount)) / 2
         }
+        AppButton {
+            id: actionItem
+
+            visible: root.actionLabel !== ""
+            text: root.actionLabel
+            implicitHeight: Theme.controlHeightSmall
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: (root.lineBox - Theme.controlHeightSmall) / 2
+            onClicked: root.action()
+        }
+
         AppIconButton {
             visible: root.closeLabel !== ""
             label: root.closeLabel

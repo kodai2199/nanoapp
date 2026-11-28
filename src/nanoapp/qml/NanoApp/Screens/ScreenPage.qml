@@ -23,6 +23,8 @@ FocusScope {
     // The data this screen shows may be out of date: read it again (the window shows the screen, or
     // is active again).
     signal refresh
+    // The screen asks the window to show the settings.
+    signal openSettings
 
     function focusMain() {
         (mainItem ? mainItem : root).forceActiveFocus(Qt.TabFocusReason)

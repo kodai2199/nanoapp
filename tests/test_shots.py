@@ -38,8 +38,12 @@ def test_the_gallery_is_drawn_light_and_dark(qapp: object, tmp_path: Path) -> No
     assert images["light"] != images["dark"]
     assert sorted(p.name for p in out.iterdir()) == [
         "gallery-dark-en.png",
+        "gallery-dark-it.png",
         "gallery-light-en.png",
+        "gallery-light-it.png",
     ]
+    # the same view in the other language is another picture
+    assert QImage(str(out / "gallery-light-it.png")) != images["light"]
 
 
 def test_an_unknown_view_is_refused(tmp_path: Path) -> None:
@@ -75,9 +79,13 @@ def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
     names = sorted(p.name for p in out.iterdir())
     assert names == [
         "dialogs-dark-en.png",
+        "dialogs-dark-it.png",
         "dialogs-light-en.png",
+        "dialogs-light-it.png",
         "gallery-dark-en.png",
+        "gallery-dark-it.png",
         "gallery-light-en.png",
+        "gallery-light-it.png",
     ]
     for scheme in ("light", "dark"):
         with_dialogs = QImage(str(out / f"dialogs-{scheme}-en.png"))
@@ -108,7 +116,10 @@ def test_every_app_view_is_drawn_in_light_and_dark(
     done = run(str(out), "--only", *APP_VIEWS, "--size", "800x560", tmp_path=tmp_path)
     assert done.returncode == 0, done.stderr
     assert sorted(p.name for p in out.iterdir()) == sorted(
-        f"{view}-{scheme}-en.png" for view in APP_VIEWS for scheme in ("light", "dark")
+        f"{view}-{scheme}-{language}.png"
+        for view in APP_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
     )
     images = {}
     for view in APP_VIEWS:
@@ -117,6 +128,9 @@ def test_every_app_view_is_drawn_in_light_and_dark(
             assert (image.width(), image.height()) == (800, 560)
             images[view, scheme] = image
         assert images[view, "light"] != images[view, "dark"]
+        italian = QImage(str(out / f"{view}-light-it.png"))
+        assert italian.size() == images[view, "light"].size()
+        assert italian != images[view, "light"], f"{view} is not translated"
     # The views really show different screens and dialogs.
     for scheme in ("light", "dark"):
         shown = [images[view, scheme] for view in APP_VIEWS]

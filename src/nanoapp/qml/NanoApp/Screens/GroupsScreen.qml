@@ -295,7 +295,7 @@ ScreenPage {
         id: removeDialog
         objectName: "removeGroupDialog"
         title: qsTr("Remove group")
-        message: qsTr("Remove %1? It, with the groups inside it and %n run(s), moves to the trash. Nothing is deleted outright.", "", root.removeRuns)
+        message: qsTr("Remove %1? The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.", "", root.removeRuns)
             .arg(root.removeName)
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")

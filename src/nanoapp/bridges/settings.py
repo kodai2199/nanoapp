@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -35,10 +37,33 @@ def _prove_writable(folder: Path) -> None:
         probe.unlink(missing_ok=True)
 
 
+def folder_problem(folder: Path) -> tuple[str, str]:
+    """``(code, detail)`` when data cannot live in ``folder``, else ``("", "")``; makes nothing.
+
+    A folder that does not exist yet counts when the nearest parent that does is a folder one can
+    write in. Reading the permissions is not a proof (``_prove_writable`` is), but it is enough to
+    warn before the first thing is saved.
+    """
+    nearest = folder
+    try:
+        while not nearest.is_dir():
+            if nearest.exists():  # a file where a folder must be
+                return "not-writable", f"{folder}: {os.strerror(errno.ENOTDIR)}"
+            if nearest.parent == nearest:
+                return "not-writable", f"{folder}: {os.strerror(errno.ENOENT)}"
+            nearest = nearest.parent
+        if not os.access(nearest, os.R_OK | os.W_OK | os.X_OK):
+            return "not-writable", f"{folder}: {os.strerror(errno.EACCES)}"
+    except OSError as error:
+        return "not-writable", f"{folder}: {reason(error)}"
+    return "", ""
+
+
 class Settings(Bridge):
     """The data folder: where it is, moving it, opening it."""
 
     dataFolderChanged = Signal()
+    problemChanged = Signal()
 
     def __init__(
         self,
@@ -50,6 +75,7 @@ class Settings(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._users = users
+        self._problem = folder_problem(context.data_folder)
 
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder)
@@ -61,8 +87,20 @@ class Settings(Bridge):
         return self._context.data_folder == self._context.folders.data
 
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
+    # Whether the data folder can be used, said without making it: a failure code or "".
+    problem = Property(str, lambda self: self._problem[0], notify=problemChanged)
+    problemDetail = Property(str, lambda self: self._problem[1], notify=problemChanged)
     defaultDataFolder = Property(str, _get_default, constant=True)
     isDefault = Property(bool, _get_is_default, notify=dataFolderChanged)
+
+    @Slot()
+    @guarded()
+    def refreshProblem(self) -> None:
+        """Look at the data folder again (the Users screen calls it when it refreshes)."""
+        problem = folder_problem(self._context.data_folder)
+        if problem != self._problem:
+            self._problem = problem
+            self.problemChanged.emit()
 
     def _switch(self, folder: Path, chosen: Path | None) -> bool:
         """Use ``folder`` as the data folder (``chosen`` is what the settings keep)."""
@@ -75,11 +113,13 @@ class Settings(Bridge):
         self._context.settings.data_folder = chosen
         if same:
             self._context.save()
+            self.refreshProblem()
             return True
         self._context.settings.last_user = None  # the name belonged to the old folder
         self._context.save()
         self._shell.data_folder_changed()
         self._users.refresh()
+        self.refreshProblem()
         self.dataFolderChanged.emit()
         return True
 

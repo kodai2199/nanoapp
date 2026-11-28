@@ -151,6 +151,7 @@ ApplicationWindow {
         id: usersPage
         UsersScreen {
             onAdvance: stack.push(groupsPage)
+            onOpenSettings: win.openSettings()
         }
     }
 

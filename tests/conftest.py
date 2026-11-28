@@ -16,6 +16,19 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
 
+def require_exposed(exposed: bool) -> None:
+    """Pass when the window was drawn; else skip, or fail when NANOAPP_REQUIRE_DRAW is set.
+
+    CI sets the variable: there a window that never appears is a break, not a reason to skip.
+    """
+    if exposed:
+        return
+    message = "this system cannot draw a window off-screen"
+    if os.environ.get("NANOAPP_REQUIRE_DRAW"):
+        pytest.fail(f"{message} (NANOAPP_REQUIRE_DRAW is set, so drawing is required)")
+    pytest.skip(message)
+
+
 @pytest.fixture(scope="session")
 def qapp() -> Any:
     """The one QGuiApplication of the test process (an existing one is reused)."""
@@ -316,7 +329,7 @@ def show_window(qapp: Any, qml_engine: Any) -> Iterator[Callable[..., ShownWindo
             pytest.fail("QML object not created:\n" + component.errorString())
         made.append((component, window))
         window.show()
-        QTest.qWaitForWindowExposed(window)
+        require_exposed(QTest.qWaitForWindowExposed(window))
         window.requestActivate()
         QTest.qWaitForWindowActive(window)
         return ShownWindow(window, warnings)
@@ -407,7 +420,7 @@ def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
         assert running.window is not None, "\n".join(running.warnings)
         started.append(running)
         window = running.window
-        QTest.qWaitForWindowExposed(window)
+        require_exposed(QTest.qWaitForWindowExposed(window))
         window.requestActivate()
         QTest.qWaitForWindowActive(window)
         shown = ShownApp(running, context)

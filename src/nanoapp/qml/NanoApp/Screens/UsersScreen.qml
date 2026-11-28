@@ -19,6 +19,8 @@ ScreenPage {
         user => root.query === "" || user.name.toLowerCase().includes(root.query))
     // A failure outside a dialog, as a sentence.
     property string message
+    // The warning about the damaged settings file is closed for this session.
+    property bool settingsWarningClosed: false
     property string removeFolder
     property string removeName
     property int removeRuns
@@ -27,6 +29,7 @@ ScreenPage {
     // Read the data folder again, keeping the selected row where it still is.
     function refreshList() {
         const row = root.rows[usersList.currentIndex]
+        Settings.refreshProblem()
         Users.refresh()
         if (row)
             root.select(row.folder)
@@ -104,6 +107,27 @@ ScreenPage {
         function onFailed(code, detail) {
             root.message = Messages.text(code, detail)
         }
+    }
+
+    AppMessage {
+        objectName: "usersSettingsWarning"
+        visible: Shell.settingsProblem !== "" && !root.settingsWarningClosed
+        tone: "warning"
+        text: Messages.damagedSettings(Shell.settingsProblem)
+        closeLabel: qsTr("Close")
+        onClosed: root.settingsWarningClosed = true
+        Layout.fillWidth: true
+    }
+
+    AppMessage {
+        objectName: "usersFolderWarning"
+        visible: Settings.problem !== ""
+        tone: "warning"
+        text: Messages.text(Settings.problem, Settings.problemDetail)
+        actionLabel: qsTr("Open the settings")
+        actionButton.objectName: "usersFolderWarningAction"
+        onAction: root.openSettings()
+        Layout.fillWidth: true
     }
 
     AppMessage {

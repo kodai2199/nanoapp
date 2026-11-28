@@ -3,12 +3,16 @@
 Importing this module creates no QGuiApplication and loads no QML; `create` and `main` do both.
 """
 
+import logging
 import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from nanoapp_core.names import system_folders
+from nanoapp_core.settings import setup_app_log
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -30,6 +34,7 @@ class Running:
     bridges: Any
     window: Any
     warnings: list[str] = field(default_factory=list)
+    log_handler: Any = None
     _closed: bool = field(default=False, repr=False)
 
     def close(self) -> None:
@@ -44,6 +49,10 @@ class Running:
         if self._closed:
             return
         self._closed = True
+        if self.log_handler is not None:
+            logging.getLogger("nanoapp").removeHandler(self.log_handler)
+            self.log_handler.close()
+            self.log_handler = None
         if self.bridges is not None:
             self.bridges.language.close()
         self.engine.deleteLater()
@@ -67,6 +76,13 @@ def create(
     from nanoapp.bridges import AppContext, register
     from nanoapp.icons import IconProvider
 
+    # The log first, so that what loading the settings finds is written down too.
+    if context is None:
+        folders = system_folders()
+        log_handler = setup_app_log(folders.logs)
+        context = AppContext.load(folders)
+    else:
+        log_handler = setup_app_log(context.folders.logs)
     app = QGuiApplication.instance()
     if app is None:
         QQuickStyle.setStyle("Basic")
@@ -77,10 +93,12 @@ def create(
     engine.addImportPath(str(qml_dir or QML_DIR))
     engine.addImageProvider("icons", IconProvider())
     # The bridges live as long as the engine: QML holds their singletons.
-    bridges = register(context or AppContext.load(), i18n_dir or I18N_DIR, engine)
+    bridges = register(context, i18n_dir or I18N_DIR, engine)
     engine.loadFromModule("NanoApp.Screens", "Main")
     roots = engine.rootObjects()
-    return Running(app, engine, bridges, roots[0] if roots else None, warnings)
+    return Running(
+        app, engine, bridges, roots[0] if roots else None, warnings, log_handler
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -254,7 +254,7 @@ def test_nested_groups_are_indented_and_name_their_parent(
         "leftPadding"
     )
     assert "Curves" in rows["Device A"].property("subtitle")
-    assert "1 run" in rows["Device A"].property("subtitle")
+    assert "1 run, the last on" in rows["Device A"].property("subtitle")
     assert "No runs yet" in rows["Noise"].property("subtitle")
 
 
@@ -285,7 +285,7 @@ def test_removing_a_user_asks_first_and_moves_the_folder(
     app.key(Key.Key_Delete)
     app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
     message = app.find("removeUserDialog").property("message")
-    assert "Alice" in message and "2 run" in message
+    assert "Alice" in message and "with 2 runs," in message
     assert app.focus_name() != "" and (data / "Alice").is_dir()
 
     app.key(Key.Key_Return)  # focus starts on Cancel
@@ -320,7 +320,7 @@ def test_removing_a_user_with_the_icon_button(start_app: Start, tmp_path: Path) 
     app.click(max(buttons, key=lambda b: b.mapToScene(b.boundingRect().center()).y()))
     app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
     message = app.find("removeUserDialog").property("message")
-    assert "Carla" in message and "1 run" in message and "1 runs" not in message
+    assert "Carla" in message and "with 1 run," in message
 
 
 def test_a_refusing_trash_shows_the_sentence_and_the_row_stays(
@@ -352,7 +352,9 @@ def test_removing_a_group_names_the_runs_and_goes_to_the_trash(
     goto_groups(app)
     app.key(Key.Key_Delete)  # Curves: two runs, one inside Device A
     app.wait_until(lambda: app.opened("removeGroupDialog"), "the confirmation")
-    assert "2 run" in app.find("removeGroupDialog").property("message")
+    assert "its subgroups and 2 runs move" in app.find("removeGroupDialog").property(
+        "message"
+    )
     app.tab()
     app.key(Key.Key_Return)
     app.wait_until(lambda: app.row_titles("groupsList") == ["Noise"], "the groups go")
@@ -1024,3 +1026,205 @@ def test_the_language_choice_is_in_the_bottom_row_left_of_the_buttons(
         if i.property("text") == "Language" and i.isVisible()
     ]
     assert open_.isVisible()
+
+
+# --- translations: the texts on screen follow the language, with no restart ---
+
+
+def pick_language(app: ShownApp, box: str, code: str) -> None:
+    """Choose `code` in the language box `box` the way a person does: focus it, press Down or Up."""
+    Key, _ = keys()
+    entries = [e["code"] for e in app.bridges.language.languages]
+    now = entries.index(app.bridges.language.language)
+    app.find(box + "Input").forceActiveFocus()
+    app.settle()
+    for _ in range(abs(entries.index(code) - now)):
+        app.key(Key.Key_Down if entries.index(code) > now else Key.Key_Up)
+    app.wait_until(
+        lambda: app.bridges.language.language == code, f"{code} to be chosen"
+    )
+
+
+def test_the_texts_follow_the_language_without_a_restart(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    assert app.find("newUser").property("text") == "New user"
+    assert app.find("usersSearch").property("placeholderText") == "Search users"
+    assert subtitle(app, "Carla").startswith("1 run, the last on")
+    assert subtitle(app, "Alice").startswith("2 runs, the last on")
+
+    assert app.bridges.language.setLanguage("it")
+    app.wait_until(
+        lambda: app.find("newUser").property("text") == "Nuovo utente", "Italian"
+    )
+    assert app.find("openUser").property("text") == "Apri"
+    assert app.find("usersSearch").property("placeholderText") == "Cerca utenti"
+    assert subtitle(app, "Carla").startswith("1 misura, l’ultima il")
+    assert subtitle(app, "Alice").startswith("2 misure, l’ultima il")
+    assert app.find("pageHeader").property("title") == "Utenti"
+
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
+    dialog = app.find("removeUserDialog")
+    assert dialog.property("title") == "Rimuovi utente"
+    assert dialog.property("confirmText") == "Sposta nel cestino"
+    assert "con\u00a02\u00a0misure," in dialog.property("message")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not app.opened("removeUserDialog"), "the dialog to close")
+
+    assert app.bridges.language.setLanguage("en")
+    app.wait_until(
+        lambda: app.find("newUser").property("text") == "New user", "English again"
+    )
+    assert subtitle(app, "Alice").startswith("2 runs, the last on")
+    assert not app.warnings
+
+
+def test_the_screens_after_the_users_are_translated_too(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app()
+    goto_groups(app)  # choosing a user brings back that user's language
+    assert app.bridges.language.setLanguage("it")
+    app.wait_until(
+        lambda: app.find("pageHeader").property("title") == "Gruppi di esperimenti",
+        "the groups screen in Italian",
+    )
+    assert app.find("newGroup").property("text") == "Nuovo gruppo"
+    assert "1 misura, l’ultima il" in next(
+        r.property("subtitle")
+        for r in app.rows("groupsList")
+        if r.property("title") == "Device A"
+    )
+    assert (
+        next(
+            r.property("subtitle")
+            for r in app.rows("groupsList")
+            if r.property("title") == "Noise"
+        )
+        == "Ancora nessuna misura"
+    )
+    ctrl(app, keys()[0].Key_Comma)
+    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
+    assert app.find("pageHeader").property("title") == "Impostazioni"
+    assert app.find("openFolder").property("text") == "Apri nel gestore di file"
+    assert app.find("settingsLanguage").property("label") == "Lingua"
+
+
+def test_the_language_of_a_user_comes_back_when_that_user_is_chosen(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Return)  # Alice
+    app.wait_until(lambda: app.screen() == "groupsScreen", "the groups screen")
+    assert app.bridges.language.setLanguage("it")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
+    # the profile of the user left keeps Italian, and the window stays in it
+    app.key(Key.Key_Down)  # Bob: English
+    assert app.current_row("usersList") == "Bob"
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.screen() == "groupsScreen", "Bob's groups")
+    assert app.bridges.language.language == "en"
+    app.wait_until(
+        lambda: app.find("newGroup").property("text") == "New group", "English"
+    )
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
+    app.wait_until(lambda: app.focus_name() == "usersList", "focus on the list")
+    for _ in range(3):  # Alice again; the list puts the last user chosen first
+        if app.current_row("usersList") != "Alice":
+            app.key(Key.Key_Down)
+    assert app.current_row("usersList") == "Alice"
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.screen() == "groupsScreen", "Alice's groups")
+    assert app.bridges.language.language == "it"
+    app.wait_until(
+        lambda: app.find("newGroup").property("text") == "Nuovo gruppo", "Italian"
+    )
+
+
+def test_the_language_box_on_the_users_screen_changes_the_whole_window(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app()
+    pick_language(app, "languageBox", "it")
+    app.wait_until(
+        lambda: app.find("newUser").property("text") == "Nuovo utente",
+        "the buttons in Italian",
+    )
+    assert app.find("pageHeader").property("title") == "Utenti"
+    assert subtitle(app, "Alice").startswith("2 misure, l’ultima il")
+    assert app.find("languageBox").property("currentValue") == "it"
+    ctrl(app, keys()[0].Key_Comma)
+    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
+    assert app.find("settingsLanguage").property("currentValue") == "it"
+    assert app.find("pageHeader").property("title") == "Impostazioni"
+    assert not app.warnings
+
+
+# --- warnings at the start: an unusable data folder, a damaged settings file ---
+
+
+def test_no_warning_when_all_is_well(start_app: Start) -> None:
+    app = start_app()
+    assert not app.find("usersFolderWarning").isVisible()
+    assert not app.find("usersSettingsWarning").isVisible()
+
+
+def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
+    start_app: Start, tmp_path: Path
+) -> None:
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    app = start_app(data=tmp_path / "file" / "data")
+    warning = app.find("usersFolderWarning")
+    assert warning.isVisible()
+    assert warning.property("tone") == "warning"
+    assert "NanoApp may not write there" in warning.property("text")
+    assert "Not a directory" in warning.property("text")
+    assert not (tmp_path / "file" / "data").exists()  # saying it made nothing
+    app.click(app.find("usersFolderWarningAction"))
+    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
+    # Fixing the folder there clears the warning back on the Users screen.
+    good = tmp_path / "good"
+    assert app.bridges.settings.setDataFolder(str(good))
+    app.key(keys()[0].Key_Escape)
+    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
+    app.wait_until(lambda: not warning.isVisible(), "the warning to go")
+
+
+def test_the_warning_follows_the_folder_when_the_screen_refreshes(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = start_app()
+    assert not app.find("usersFolderWarning").isVisible()
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    app.context.settings.data_folder = tmp_path / "file" / "data"
+    app.find("usersScreen").refresh.emit()
+    app.wait_until(lambda: app.find("usersFolderWarning").isVisible(), "the warning")
+
+
+def test_a_damaged_settings_file_is_said_once_and_can_be_closed(
+    start_app: Start, tmp_path: Path
+) -> None:
+    from nanoapp_core.names import SystemFolders
+    from nanoapp_core.settings import DAMAGED_SUFFIX, SETTINGS_FILE
+
+    folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
+    folders.settings.mkdir()
+    (folders.settings / SETTINGS_FILE).write_text("{oops", encoding="utf-8")
+    app = start_app(context=AppContext.load(folders))
+    warning = app.find("usersSettingsWarning")
+    assert warning.isVisible()
+    kept = folders.settings / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    assert str(kept) in warning.property("text")
+    assert kept.read_text(encoding="utf-8") == "{oops"
+    warning.closed.emit()  # what its close button does
+    app.wait_until(lambda: not warning.isVisible(), "the warning to close")

@@ -95,6 +95,9 @@ class Shell(Bridge):
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
+    settingsProblem = Property(
+        str, lambda self: self._context.settings_problem, constant=True
+    )
 
     def _set_group(self, group: str) -> None:
         if group != self._group:

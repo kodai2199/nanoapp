@@ -7,7 +7,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_core.names import SystemFolders, system_folders
-from nanoapp_core.settings import AppSettings, load_settings, save_settings
+from nanoapp_core.settings import (
+    AppSettings,
+    is_damaged,
+    keep_damaged_copy,
+    load_settings,
+    save_settings,
+)
 from nanoapp_core.workspace import Workspace
 
 log = logging.getLogger("nanoapp.app")
@@ -19,13 +25,28 @@ class AppContext:
 
     folders: SystemFolders
     settings: AppSettings
+    # Where the damaged settings file is kept, or "" when the settings loaded without trouble.
+    settings_problem: str = ""
     _workspace: Workspace | None = field(default=None, init=False, repr=False)
 
     @classmethod
     def load(cls, folders: SystemFolders | None = None) -> AppContext:
         """Read the settings of ``folders`` (``system_folders()`` by default); nothing is created."""
         folders = folders or system_folders()
-        return cls(folders, load_settings(folders.settings))
+        settings = load_settings(folders.settings)
+        problem = ""
+        if is_damaged(
+            folders.settings
+        ):  # the one case where loading writes: keep what was there
+            try:
+                kept = keep_damaged_copy(folders.settings)
+            except OSError as error:
+                log.warning(
+                    "Damaged settings not copied in %s: %s", folders.settings, error
+                )
+                kept = None
+            problem = str(kept) if kept is not None else ""
+        return cls(folders, settings, problem)
 
     @property
     def data_folder(self) -> Path:

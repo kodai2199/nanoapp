@@ -277,44 +277,139 @@ def sources() -> list[Path]:
     return sorted(SRC.rglob("*.py"))
 
 
-def deleting_calls(source: str) -> list[str]:
-    """Every way the source could remove, move or replace a file other than by the trash."""
-    found = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Import | ast.ImportFrom):
-            modules = (
-                [node.module or ""]
-                if isinstance(node, ast.ImportFrom)
-                else [a.name for a in node.names]
-            )
-            found += [m for m in modules if m.split(".")[0] == "shutil"]
+FORBIDDEN_ATTRIBUTES = (
+    "rmtree",
+    "rmdir",
+    "rename",
+    "unlink",
+    "moveToTrash",
+    "removedirs",
+    "truncate",
+    "removeRecursively",
+    "write_text",
+    "write_bytes",
+)
+OS_FUNCTIONS = (
+    "remove",
+    "rename",
+    "replace",
+    "unlink",
+    "rmdir",
+    "removedirs",
+    "truncate",
+)
+WRITING = set("wxa+")
+
+
+def _is_writing_mode(node: ast.Call) -> bool:
+    """True when an `open(...)` call (builtin or `Path.open`) names a mode that writes."""
+    modes = [kw.value for kw in node.keywords if kw.arg == "mode"]
+    positions = (
+        1 if isinstance(node.func, ast.Name) else 0
+    )  # open(path, mode) / path.open(mode)
+    if len(node.args) > positions:
+        modes.append(node.args[positions])
+    return any(
+        isinstance(m, ast.Constant)
+        and isinstance(m.value, str)
+        and WRITING & set(m.value)
+        for m in modes
+    )
+
+
+def located_calls(source: str) -> list[tuple[str, str]]:
+    """(enclosing function, what) for every way `source` removes, moves, truncates, overwrites or
+    writes a file other than by the trash. The function is "" at module level."""
+    tree = ast.parse(source)
+    os_names = {"os"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            os_names |= {a.asname for a in node.names if a.name == "os" and a.asname}
+    found: list[tuple[str, str]] = []
+
+    def visit(node: ast.AST, function: str) -> None:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            function = node.name
+        add = lambda what: found.append((function, what))  # noqa: E731
+        if isinstance(node, ast.ImportFrom):
+            module = (node.module or "").split(".")[0]
+            if module == "shutil":
+                add(node.module or "shutil")
+            if module == "os":
+                add_all = [a.name for a in node.names if a.name in OS_FUNCTIONS]
+                for name in add_all:
+                    add(f"os.{name}")
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] == "shutil":
+                    add(alias.name)
         elif isinstance(node, ast.Attribute):
             owner = node.value.id if isinstance(node.value, ast.Name) else ""
-            if node.attr in ("rmtree", "rmdir", "rename", "unlink", "moveToTrash"):
-                found.append(node.attr)
-            elif node.attr in ("remove", "replace") and owner == "os":
-                found.append(f"os.{node.attr}")
-    for node in ast.walk(ast.parse(source)):
-        # Path.replace takes one argument; str.replace takes two.
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "replace"
-            and len(node.args) == 1
-        ):
-            found.append("Path.replace")
+            if node.attr in FORBIDDEN_ATTRIBUTES:
+                add(node.attr)
+            elif node.attr in OS_FUNCTIONS and owner in os_names:
+                add(f"os.{node.attr}")
+            elif node.attr == "remove" and (
+                owner == "QFile"
+                or (
+                    isinstance(node.value, ast.Call)
+                    and isinstance(node.value.func, ast.Name)
+                    and node.value.func.id == "QFile"
+                )
+            ):
+                add("QFile.remove")
+            if node.attr == "QSaveFile":
+                add("QSaveFile")
+        elif isinstance(node, ast.Name) and node.id == "QSaveFile":
+            add("QSaveFile")
+        elif isinstance(node, ast.alias) and node.name == "QSaveFile":
+            add("QSaveFile")
+        if isinstance(node, ast.Call):
+            named_open = isinstance(node.func, ast.Name) and node.func.id == "open"
+            method_open = (
+                isinstance(node.func, ast.Attribute) and node.func.attr == "open"
+            )
+            if (named_open or method_open) and _is_writing_mode(node):
+                add("open-write")
+            # Path.replace takes one argument; str.replace takes two.
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "replace"
+                and len(node.args) == 1
+            ):
+                add("Path.replace")
+        for child in ast.iter_child_nodes(node):
+            visit(child, function)
+
+    visit(tree, "")
     return found
 
 
+def deleting_calls(source: str) -> list[str]:
+    """Every way `source` removes, moves, truncates or writes a file, by name."""
+    return [what for _, what in located_calls(source)]
+
+
+# Where a flagged call is allowed: (file, function) -> what. Nothing else in src/nanoapp may.
+ALLOWED: dict[tuple[str, str], set[str]] = {
+    # The trash is the only way the app removes anything.
+    ("bridges/trash.py", "move_to_trash"): {"moveToTrash"},
+    # The writability probe makes a file with its own unique name inside the data folder and removes
+    # only that file.
+    ("bridges/settings.py", "_prove_writable"): {"unlink", "open-write"},
+}
+# shots.py needs no allowance: it saves pictures with QImage.save and the sample data with the core's
+# `write_json`, neither of which is flagged. A flagged call there would be reported.
+
+
 def test_nothing_in_the_app_deletes_or_moves_outright() -> None:
-    allowed = {"bridges/settings.py": {"unlink"}, "bridges/trash.py": {"moveToTrash"}}
     found = {}
     for path in sources():
         key = path.relative_to(SRC).as_posix()
         bad = [
-            w
-            for w in deleting_calls(path.read_text("utf-8"))
-            if w not in allowed.get(key, ())
+            f"{function or '<module>'}: {what}"
+            for function, what in located_calls(path.read_text("utf-8"))
+            if what not in ALLOWED.get((key, function), ())
         ]
         if bad:
             found[key] = bad
@@ -334,20 +429,77 @@ def test_nothing_in_the_app_deletes_or_moves_outright() -> None:
         "p.replace(q)",
         "p.rmdir()",
         "p.unlink()",
+        "from os import remove",
+        "from os import rename",
+        "from os import replace",
+        "from os import unlink",
+        "from os import rmdir",
+        "from os import removedirs",
+        "from os import truncate",
+        "import os as o\no.remove(p)",
+        "import os as o\no.unlink(p)",
+        "os.unlink(p)",
+        "os.removedirs(p)",
+        "os.truncate(p, 0)",
+        "QFile.remove(p)",
+        "QFile(p).remove()",
+        "QDir(p).removeRecursively()",
+        "QDir.removeRecursively(p)",
+        "QDir(p).rmdir('x')",
+        "from PySide6.QtCore import QSaveFile",
+        "QSaveFile(p)",
+        "x = QtCore.QSaveFile(p)",
+        "open(p, 'w')",
+        "open(p, 'wb')",
+        "open(p, mode='a')",
+        "open(p, 'r+')",
+        "open(p, 'xb')",
+        "p.open('w')",
+        "p.open(mode='wb')",
+        "p.write_text('x')",
+        "p.write_bytes(b'x')",
     ],
 )
 def test_the_source_check_sees_each_forbidden_call(line: str) -> None:
-    assert deleting_calls(line)
+    assert deleting_calls(line), line
 
 
-def test_the_source_check_leaves_string_replace_alone() -> None:
-    assert deleting_calls("x.replace('a', 'b')\nreplace(profile, a=1)") == []
+@pytest.mark.parametrize(
+    "line",
+    [
+        "x.replace('a', 'b')\nreplace(profile, a=1)",
+        "items.remove(3)",
+        "open(p)",
+        "open(p, 'r')",
+        "open(p, 'rb')",
+        "p.open()",
+        "p.open('rb')",
+        "p.read_text()",
+        "file.open(QIODevice.OpenModeFlag.ReadOnly)",
+        "import os\nos.path.join(a, b)\nos.environ.get('x')",
+        "from os import path",
+    ],
+)
+def test_the_source_check_leaves_harmless_calls_alone(line: str) -> None:
+    assert deleting_calls(line) == [], line
+
+
+def test_the_check_says_in_which_function_a_call_is() -> None:
+    source = (
+        "def probe():\n    p.unlink()\n\ndef other():\n    p.unlink()\nq.unlink()\n"
+    )
+    assert located_calls(source) == [
+        ("probe", "unlink"),
+        ("other", "unlink"),
+        ("", "unlink"),
+    ]
 
 
 def test_unlink_is_only_in_the_settings_probe() -> None:
     found = [
-        p.relative_to(SRC).as_posix()
+        (p.relative_to(SRC).as_posix(), function)
         for p in sources()
-        if "unlink" in deleting_calls(p.read_text("utf-8"))
+        for function, what in located_calls(p.read_text("utf-8"))
+        if what == "unlink"
     ]
-    assert found == ["bridges/settings.py"]
+    assert found == [("bridges/settings.py", "_prove_writable")]

@@ -3,6 +3,14 @@ import QtQuick
 
 // One translated sentence for every failure code of the bridges: what went wrong and what to do.
 QtObject {
+    // The sentence for a damaged settings file, whose copy is kept at `path`.
+    // Not a failure a bridge signals: `Shell.settingsProblem` says it.
+    readonly property string kind: "damaged-settings"
+
+    function damagedSettings(path) {
+        return text(kind, path)
+    }
+
     function text(code, detail) {
         switch (code) {
         case "empty-name":
@@ -14,7 +22,7 @@ QtObject {
                 ? qsTr("“%1” is not there any more. It was moved or removed outside NanoApp. The list is up to date now.").arg(detail)
                 : qsTr("That is not there any more. It was moved or removed outside NanoApp. The list is up to date now.")
         case "not-writable":
-            return qsTr("NanoApp may not write there (%1). Choose another folder, or change the folder's permissions.").arg(detail)
+            return qsTr("NanoApp may not write there (%1). Choose another folder, or change the folder’s permissions.").arg(detail)
         case "no-trash":
             return qsTr("This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.").arg(detail)
         case "count-changed":
@@ -22,7 +30,9 @@ QtObject {
         case "invalid":
             return qsTr("“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.").arg(detail)
         case "os-error":
-            return qsTr("The system reported a problem: %1. Nothing was changed.").arg(detail)
+            return qsTr("The system reported a problem: %1. Nothing was changed. Try again, or check the folder.").arg(detail)
+        case "damaged-settings":
+            return qsTr("The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.").arg(detail)
         case "damaged-profile":
             return qsTr("The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.").arg(detail)
         default:

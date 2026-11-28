@@ -31,12 +31,272 @@
         <translation>Anna Rossi</translation>
     </message>
     <message>
+        <source>AR</source>
+        <translation>AR</translation>
+    </message>
+    <message>
+        <source>BV</source>
+        <translation>BV</translation>
+    </message>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message>
+        <source>CN</source>
+        <translation>CN</translation>
+    </message>
+    <message>
+        <source>Transfer curves</source>
+        <translation>Curve di trasferimento</translation>
+    </message>
+    <message>
+        <source>in Graphene FETs</source>
+        <translation>in FET di grafene</translation>
+    </message>
+    <message>
+        <source>9 runs</source>
+        <translation>9 misure</translation>
+    </message>
+    <message>
+        <source>21 May 2026</source>
+        <translation>21 mag 2026</translation>
+    </message>
+    <message>
+        <source>Output curves</source>
+        <translation>Curve di uscita</translation>
+    </message>
+    <message>
+        <source>17 May 2026</source>
+        <translation>17 mag 2026</translation>
+    </message>
+    <message>
         <source>12 runs</source>
         <translation>12 misure</translation>
     </message>
     <message>
+        <source>Graphene FETs</source>
+        <translation>FET di grafene</translation>
+    </message>
+    <message>
+        <source>Top level</source>
+        <translation>Primo livello</translation>
+    </message>
+    <message>
+        <source>2 runs</source>
+        <translation>2 misure</translation>
+    </message>
+    <message>
+        <source>3 Apr 2026</source>
+        <translation>3 apr 2026</translation>
+    </message>
+    <message>
+        <source>tra</source>
+        <translation>tra</translation>
+    </message>
+    <message>
+        <source>NanoApp</source>
+        <translation>NanoApp</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation>Menu dell&apos;utente</translation>
+    </message>
+    <message>
+        <source>Ctrl</source>
+        <translation>Ctrl</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Sessione</translation>
+    </message>
+    <message>
+        <source>EN</source>
+        <translation>EN</translation>
+    </message>
+    <message>
+        <source>IT</source>
+        <translation>IT</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Aspetto</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Chiaro</translation>
+    </message>
+    <message>
+        <source>Open Transfer curves</source>
+        <translation>Apri Curve di trasferimento</translation>
+    </message>
+    <message>
+        <source>Find a group</source>
+        <translation>Cerca un gruppo</translation>
+    </message>
+    <message>
+        <source>Sorted by last opened</source>
+        <translation>In ordine di apertura</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Ultimo usato</translation>
+    </message>
+    <message>
+        <source>Group menu</source>
+        <translation>Menu del gruppo</translation>
+    </message>
+    <message>
+        <source>N</source>
+        <translation>N</translation>
+    </message>
+    <message>
+        <source>14 runs · 21 May</source>
+        <translation>14 misure · 21 mag</translation>
+    </message>
+    <message>
+        <source>Top level · 2 groups inside</source>
+        <translation>Primo livello · 2 gruppi dentro</translation>
+    </message>
+    <message>
+        <source>MoS₂ pilot</source>
+        <translation>Prova MoS₂</translation>
+    </message>
+    <message>
+        <source>4 groups · last opened Transfer curves, 21 May 2026</source>
+        <translation>4 gruppi · ultimo aperto Curve di trasferimento, 21 mag 2026</translation>
+    </message>
+    <message>
+        <source>No instruments in use</source>
+        <translation>Nessuno strumento in uso</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>sposta</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>new group</source>
+        <translation>nuovo gruppo</translation>
+    </message>
+    <message>
+        <source>find</source>
+        <translation>cerca</translation>
+    </message>
+    <message>
+        <source>move to trash</source>
+        <translation>nel cestino</translation>
+    </message>
+    <message>
+        <source>Loose parts</source>
+        <translation>Parti singole</translation>
+    </message>
+    <message>
+        <source>Mark, badges, keys and tags</source>
+        <translation>Marchio, badge, tasti ed etichette</translation>
+    </message>
+    <message>
+        <source>Neutral</source>
+        <translation>Neutra</translation>
+    </message>
+    <message>
+        <source>Rows and cards</source>
+        <translation>Righe e schede</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>Selezionata</translation>
+    </message>
+    <message>
+        <source>with a menu</source>
+        <translation>con un menu</translation>
+    </message>
+    <message>
         <source>Today</source>
         <translation>Oggi</translation>
+    </message>
+    <message>
+        <source>DB</source>
+        <translation>DB</translation>
+    </message>
+    <message>
+        <source>K</source>
+        <translation>K</translation>
+    </message>
+    <message>
+        <source>Remove group?</source>
+        <translation>Rimuovere il gruppo?</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>New group inside</source>
+        <translation>Nuovo gruppo dentro</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino di sistema. Niente viene eliminato.</translation>
+    </message>
+    <message>
+        <source>Find a user, a group or a command</source>
+        <translation>Cerca un utente, un gruppo o un comando</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nessun risultato</translation>
+    </message>
+    <message>
+        <source>Anna Rossi, Graphene FETs</source>
+        <translation>Anna Rossi, FET di grafene</translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation>gruppo</translation>
+    </message>
+    <message>
+        <source>Transport, cold</source>
+        <translation>Trasporto, a freddo</translation>
+    </message>
+    <message>
+        <source>14 runs</source>
+        <translation>14 misure</translation>
+    </message>
+    <message>
+        <source>user</source>
+        <translation>utente</translation>
+    </message>
+    <message>
+        <source>Move Transfer curves to the trash</source>
+        <translation>Sposta Curve di trasferimento nel cestino</translation>
+    </message>
+    <message>
+        <source>command</source>
+        <translation>comando</translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation>scegli</translation>
+    </message>
+    <message>
+        <source>go</source>
+        <translation>vai</translation>
+    </message>
+    <message>
+        <source>close</source>
+        <translation>chiudi</translation>
     </message>
     <message>
         <source>Bruno Verdi</source>
@@ -47,20 +307,60 @@
         <translation>3 misure</translation>
     </message>
     <message>
-        <source>Yesterday</source>
-        <translation>Ieri</translation>
-    </message>
-    <message>
         <source>Chiara Neri</source>
         <translation>Chiara Neri</translation>
     </message>
     <message>
-        <source>0 runs</source>
-        <translation>0 misure</translation>
-    </message>
-    <message>
         <source>Groups</source>
         <translation>Gruppi</translation>
+    </message>
+    <message>
+        <source>Dark appearance</source>
+        <translation>Aspetto scuro</translation>
+    </message>
+    <message>
+        <source>Kept for each user.</source>
+        <translation>Valido per ogni utente.</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <source>Data folder</source>
+        <translation>Cartella dei dati</translation>
+    </message>
+    <message>
+        <source>Everything you make is kept here.</source>
+        <translation>Tutto quello che fai è conservato qui.</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Cambia</translation>
+    </message>
+    <message>
+        <source>Messages, empty state and shadow</source>
+        <translation>Messaggi, stato vuoto e ombra</translation>
+    </message>
+    <message>
+        <source>Your settings are kept for each user.</source>
+        <translation>Le impostazioni sono valide per ogni utente.</translation>
+    </message>
+    <message>
+        <source>The data folder is almost full.</source>
+        <translation>La cartella dei dati è quasi piena.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Add the first one to begin.</source>
+        <translation>Aggiungi il primo per iniziare.</translation>
+    </message>
+    <message>
+        <source>Older parts</source>
+        <translation>Parti precedenti</translation>
     </message>
     <message>
         <source>Back</source>
@@ -71,44 +371,28 @@
         <translation>Nuovo gruppo</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>Testo</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Titolo grande</translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation>Titolo</translation>
-    </message>
-    <message>
-        <source>Body text, the default</source>
-        <translation>Testo base, quello predefinito</translation>
-    </message>
-    <message>
-        <source>Strong text</source>
-        <translation>Testo in evidenza</translation>
-    </message>
-    <message>
-        <source>Muted text for hints</source>
-        <translation>Testo attenuato per i suggerimenti</translation>
-    </message>
-    <message>
-        <source>Small text for details and captions</source>
-        <translation>Testo piccolo per dettagli e didascalie</translation>
-    </message>
-    <message>
-        <source>A long line that wraps instead of being cut, so that the whole sentence stays readable.</source>
-        <translation>Una riga lunga va a capo invece di essere tagliata, così la frase resta leggibile per intero.</translation>
-    </message>
-    <message>
-        <source>Buttons</source>
-        <translation>Pulsanti</translation>
-    </message>
-    <message>
         <source>Plain</source>
         <translation>Normale</translation>
+    </message>
+    <message>
+        <source>A name that is much too long to fit in the side bar at all</source>
+        <translation>Un nome troppo lungo per stare nella barra laterale</translation>
+    </message>
+    <message>
+        <source>A line under it that is just as long as the name above</source>
+        <translation>Una riga sotto, lunga quanto il nome sopra</translation>
+    </message>
+    <message>
+        <source>Quiet action</source>
+        <translation>Azione discreta</translation>
+    </message>
+    <message>
+        <source>A group with a name too long to fit on one line of a card</source>
+        <translation>Un gruppo con un nome troppo lungo per stare su una riga della scheda</translation>
+    </message>
+    <message>
+        <source>Buttons and fields</source>
+        <translation>Pulsanti e campi</translation>
     </message>
     <message>
         <source>Accent</source>
@@ -119,52 +403,20 @@
         <translation>Discreto</translation>
     </message>
     <message>
-        <source>Danger</source>
-        <translation>Pericolo</translation>
-    </message>
-    <message>
-        <source>With icon</source>
-        <translation>Icona</translation>
-    </message>
-    <message>
-        <source>Saving</source>
-        <translation>Salvataggio</translation>
-    </message>
-    <message>
         <source>Disabled</source>
         <translation>Disattivato</translation>
-    </message>
-    <message>
-        <source>Disabled accent</source>
-        <translation>Evidenziato disattivato</translation>
     </message>
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Aggiungi</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>Rimuovi</translation>
     </message>
     <message>
-        <source>Search</source>
-        <translation>Cerca</translation>
-    </message>
-    <message>
         <source>Dark</source>
         <translation>Scuro</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>Spento</translation>
-    </message>
-    <message>
-        <source>Fields</source>
-        <translation>Campi</translation>
     </message>
     <message>
         <source>Name</source>
@@ -175,28 +427,68 @@
         <translation>Scrivi un nome</translation>
     </message>
     <message>
-        <source>Folder</source>
-        <translation>Cartella</translation>
-    </message>
-    <message>
-        <source>A folder with this name already exists.</source>
-        <translation>Esiste già una cartella con questo nome.</translation>
-    </message>
-    <message>
-        <source>Cannot change</source>
-        <translation>Non modificabile</translation>
-    </message>
-    <message>
-        <source>rossi</source>
-        <translation>rossi</translation>
-    </message>
-    <message>
         <source>Clear</source>
         <translation>Cancella</translation>
     </message>
     <message>
         <source>Language</source>
         <translation>Lingua</translation>
+    </message>
+    <message>
+        <source>Busy</source>
+        <translation>Occupato</translation>
+    </message>
+    <message>
+        <source>With an error</source>
+        <translation>Con un errore</translation>
+    </message>
+    <message>
+        <source>Anna</source>
+        <translation>Anna</translation>
+    </message>
+    <message>
+        <source>That name is taken.</source>
+        <translation>Questo nome è già usato.</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <source>Choices, steps and settings</source>
+        <translation>Scelte, passi e impostazioni</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <source>Add yourself</source>
+        <translation>Aggiungiti</translation>
+    </message>
+    <message>
+        <source>Your measurements are kept in a folder of your own.</source>
+        <translation>Le tue misure sono conservate in una cartella tua.</translation>
+    </message>
+    <message>
+        <source>Make a group</source>
+        <translation>Crea un gruppo</translation>
+    </message>
+    <message>
+        <source>One per sample, device or study.</source>
+        <translation>Uno per campione, dispositivo o studio.</translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation>Prepara il banco</translation>
+    </message>
+    <message>
+        <source>Instruments and safety limits.</source>
+        <translation>Strumenti e limiti di sicurezza.</translation>
+    </message>
+    <message>
+        <source>Applied at once.</source>
+        <translation>Applicato subito.</translation>
     </message>
     <message>
         <source>English</source>
@@ -211,24 +503,12 @@
         <translation>Utenti</translation>
     </message>
     <message>
-        <source>No users</source>
-        <translation>Nessun utente</translation>
-    </message>
-    <message>
         <source>No users yet</source>
         <translation>Ancora nessun utente</translation>
     </message>
     <message>
-        <source>Add the first person who works here.</source>
-        <translation>Aggiungi la prima persona che lavora qui.</translation>
-    </message>
-    <message>
         <source>Add a user</source>
         <translation>Aggiungi un utente</translation>
-    </message>
-    <message>
-        <source>The data folder is in your Documents.</source>
-        <translation>La cartella dei dati è in Documenti.</translation>
     </message>
     <message>
         <source>Close</source>
@@ -237,10 +517,6 @@
     <message>
         <source>The group was created.</source>
         <translation>Il gruppo è stato creato.</translation>
-    </message>
-    <message>
-        <source>This group holds 12 runs.</source>
-        <translation>Questo gruppo contiene 12 misure.</translation>
     </message>
     <message>
         <source>The folder could not be moved to the trash.</source>
@@ -261,10 +537,6 @@
     <message>
         <source>Create</source>
         <translation>Crea</translation>
-    </message>
-    <message>
-        <source>Remove this group?</source>
-        <translation>Rimuovere questo gruppo?</translation>
     </message>
     <message>
         <source>It holds 12 runs. The folder goes to the trash.</source>

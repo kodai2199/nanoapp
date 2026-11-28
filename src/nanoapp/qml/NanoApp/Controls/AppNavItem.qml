@@ -1,0 +1,95 @@
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+
+// A row of the side bar: an icon or a person's badge, a title, a line under it, a trailing text and key caps.
+RowControl {
+    id: root
+
+    property string title
+    property string subtitle
+    property string iconName
+    property string initials
+    property string trailingText
+    property var keys: []
+    // 34 high instead of 44, for the quiet actions ("New user", "Settings").
+    property bool small: false
+
+    implicitHeight: small ? Theme.navRowHeightSmall : Theme.navRowHeight
+    implicitWidth: Theme.sidebarWidth
+    accessibleTitle: title
+    Accessible.description: subtitle
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+
+    background: Rectangle {
+        radius: Theme.radiusMediumFrame
+        color: root.selected ? Theme.accentSoft : root.hot ? Theme.surfaceHover : Theme.clear
+        border.width: root.selected ? Theme.borderWidth : 0
+        border.color: Theme.accentRing
+
+        FocusRing {
+            visible: root.focusShown
+            outside: false
+            controlRadius: Theme.radiusMediumFrame
+        }
+    }
+
+    contentItem: RowLayout {
+        spacing: Theme.space3
+
+        AppAvatar {
+            visible: root.initials !== ""
+            initials: root.initials
+            tone: root.selected ? "accent" : "neutral"
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Icon {
+            visible: root.initials === "" && root.iconName !== ""
+            name: root.iconName
+            size: Theme.iconMedium
+            color: root.selected ? Theme.accent : Theme.textMuted
+            Layout.alignment: Qt.AlignVCenter
+        }
+        ColumnLayout {
+            spacing: 0
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
+
+            AppLabel {
+                text: root.title
+                role: root.small ? "body" : "strong"
+                font.weight: root.small ? Theme.weightMedium : Theme.weightBold
+                color: root.small && !root.selected ? Theme.textSecondary : Theme.text
+                Layout.fillWidth: true
+            }
+            AppLabel {
+                visible: root.subtitle !== ""
+                text: root.subtitle
+                role: "detail"
+                Layout.fillWidth: true
+            }
+        }
+        AppLabel {
+            visible: root.trailingText !== ""
+            text: root.trailingText
+            role: "detail"
+            Layout.maximumWidth: root.width * 0.3
+            Layout.alignment: Qt.AlignVCenter
+        }
+        AppKeys {
+            visible: root.keys.length > 0
+            keys: root.keys
+            small: root.small
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Item {
+            visible: root.hasMenu
+            implicitWidth: Theme.controlHeightSmall
+        }
+    }
+
+    leftPadding: Theme.space2
+    rightPadding: Theme.space2
+}

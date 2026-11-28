@@ -47,8 +47,10 @@ class AppView:
 
 
 VIEWS: dict[str, View | AppView] = {
-    "gallery": View("NanoApp.Dev", "Gallery", 1100, 1300),
-    "dialogs": View("NanoApp.Dev", "Gallery", 1100, 900, 'openDialog: "both"'),
+    "gallery": View("NanoApp.Dev", "Gallery", 1120, 2300),
+    "dialogs": View("NanoApp.Dev", "Gallery", 1120, 900, 'openDialog: "both"'),
+    "menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
+    "finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
     "users-empty": AppView("empty"),
     "users": AppView("full"),
     "new-user": AppView(

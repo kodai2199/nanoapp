@@ -13,8 +13,8 @@ Rectangle {
 
     implicitWidth: column.implicitWidth + padding * 2
     implicitHeight: column.implicitHeight + padding * 2
-    radius: Theme.radiusLarge
-    color: Theme.surfaceRaised
+    radius: Theme.radiusLargeFrame
+    color: Theme.surfaceCard
 
     data: [
         ColumnLayout {

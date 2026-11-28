@@ -45,6 +45,55 @@ COMPONENTS: dict[str, str] = {
         ' AppButton { text: "Add" } }'
     ),
     "AppBusy": "AppBusy { }",
+    "AppShadow": (
+        "Item { width: 120; height: 80; Rectangle { id: r; x: 30; y: 20; width: 60; height: 30;"
+        " AppShadow { target: r } } }"
+    ),
+    "AppMark": "AppMark { }",
+    "AppAvatar": 'AppAvatar { initials: "AR"; tone: "accent" }',
+    "AppKey": 'AppKey { text: "Ctrl" }',
+    "AppKeys": 'AppKeys { keys: ["Ctrl", ","] }',
+    "AppTag": 'AppTag { text: "Last used" }',
+    "AppSidebar": (
+        'AppSidebar { name: "NanoApp"; width: 232; height: 300\n'
+        '  AppNavLabel { text: "Users"; actionLabel: "New user" }\n'
+        '  AppNavItem { title: "Anna"; subtitle: "3 runs"; initials: "AR" }\n'
+        '  foot: [AppNavItem { small: true; title: "Settings"; iconName: "settings" }] }'
+    ),
+    "AppNavItem": 'AppNavItem { title: "Anna"; subtitle: "3 runs"; initials: "AR"; width: 232; hasMenu: true }',
+    "AppNavLabel": 'AppNavLabel { text: "Users"; actionLabel: "New user"; width: 232 }',
+    "AppSessionCard": (
+        'AppSessionCard { caption: "Session"; initials: "AR"; userName: "Anna"; groupName: "Transfer";'
+        " width: 232 }"
+    ),
+    "AppContentHeader": (
+        'AppContentHeader { initials: "AR"; crumbs: ["Anna"]; title: "Groups"; subtitle: "4 groups";'
+        ' width: 600; AppButton { text: "Open"; variant: "accent"; keys: ["\u21b5"] } }'
+    ),
+    "AppStatusLine": (
+        'AppStatusLine { width: 600; stateText: "No instruments"; hints: [{ keys: ["Del"], label: "trash" }] }'
+    ),
+    "AppSelectCard": (
+        'AppSelectCard { title: "Transfer"; subtitle: "in Graphene"; iconName: "folder"; tag: "Last used";'
+        ' leftText: "9 runs"; rightText: "21 May"; hasMenu: true; width: 300 }'
+    ),
+    "AppDashedCard": 'AppDashedCard { text: "New group"; keys: ["N"]; width: 300 }',
+    "AppCardGrid": (
+        'AppCardGrid { width: 600; height: 300; model: [{ n: "a" }, { n: "b" }]\n'
+        "  delegate: AppSelectCard { required property var modelData; title: modelData.n }\n"
+        '  trailing: AppDashedCard { text: "New" } }'
+    ),
+    "AppMenu": (
+        'AppMenu { items: [{ id: "a", text: "Open" }, { separator: true }, { id: "b", text: "Trash",'
+        ' danger: true }, { note: true, text: "Careful" }] }'
+    ),
+    "AppSegmented": (
+        'AppSegmented { label: "Language"; currentValue: "en"; width: 160;'
+        ' model: [{ value: "en", text: "EN" }, { value: "it", text: "IT" }] }'
+    ),
+    "AppSteps": 'AppSteps { width: 300; steps: [{ title: "One", text: "First", state: "done" }, { title: "Two", state: "current" }] }',
+    "AppSettingRow": 'AppSettingRow { title: "Font"; note: "Inter"; width: 400; AppSwitch { text: "On" } }',
+    "AppFinder": 'AppFinder { placeholderText: "Find"; results: [{ title: "Anna", initials: "AR" }] }',
     "AppToolTip": 'AppToolTip { text: "Tip"; visible: true }',
 }
 

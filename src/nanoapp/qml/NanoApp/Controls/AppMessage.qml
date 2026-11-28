@@ -22,7 +22,7 @@ Rectangle {
 
     implicitWidth: row.implicitWidth + Theme.space3 * 2
     implicitHeight: row.implicitHeight + Theme.space3 * 2
-    radius: Theme.radiusMedium
+    radius: Theme.radiusMediumFrame
     color: tone === "success" ? Theme.successSurface
         : tone === "warning" ? Theme.warningSurface
         : tone === "error" ? Theme.dangerSurface : Theme.surfaceSelected

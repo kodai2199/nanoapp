@@ -31,11 +31,271 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>AR</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>BV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No runs yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transfer curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in Graphene FETs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>9 runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>21 May 2026</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>17 May 2026</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>12 runs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Graphene FETs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2 runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3 Apr 2026</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>tra</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>IT</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Transfer curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sorted by last opened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Group menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>14 runs · 21 May</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top level · 2 groups inside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MoS₂ pilot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>4 groups · last opened Transfer curves, 21 May 2026</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instruments in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move to trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loose parts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mark, badges, keys and tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Neutral</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rows and cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>with a menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Today</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>K</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove group?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New group inside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a user, a group or a command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Anna Rossi, Graphene FETs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transport, cold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>14 runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Transfer curves to the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>go</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -47,19 +307,59 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Yesterday</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Chiara Neri</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>0 runs</source>
+        <source>Groups</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Groups</source>
+        <source>Dark appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kept for each user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Everything you make is kept here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Messages, empty state and shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your settings are kept for each user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The data folder is almost full.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add the first one to begin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Older parts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -71,43 +371,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Body text, the default</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Strong text</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Muted text for hints</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Small text for details and captions</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A long line that wraps instead of being cut, so that the whole sentence stays readable.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Buttons</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Plain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A name that is much too long to fit in the side bar at all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A line under it that is just as long as the name above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quiet action</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A group with a name too long to fit on one line of a card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Buttons and fields</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -119,23 +403,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Danger</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>With icon</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Saving</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Disabled</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Disabled accent</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -143,27 +411,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Search</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Dark</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Fields</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -175,27 +427,67 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A folder with this name already exists.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cannot change</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>rossi</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Clear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Busy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With an error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Anna</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That name is taken.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choices, steps and settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add yourself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your measurements are kept in a folder of your own.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make a group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One per sample, device or study.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments and safety limits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Applied at once.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -211,23 +503,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No users</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No users yet</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add the first person who works here.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add a user</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The data folder is in your Documents.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -236,10 +516,6 @@
     </message>
     <message>
         <source>The group was created.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This group holds 12 runs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -260,10 +536,6 @@
     </message>
     <message>
         <source>Create</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove this group?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

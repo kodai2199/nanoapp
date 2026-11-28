@@ -11,6 +11,10 @@ Button {
     property string iconName
     property string variant: "plain"
     property bool busy: false
+    // Keys the button names, shown as key caps in it.
+    property var keys: []
+    // The one main action of a screen: taller.
+    property bool large: false
 
     readonly property bool dimmed: !enabled
     readonly property bool hot: hovered && !busy
@@ -19,10 +23,11 @@ Button {
     readonly property bool inverted: variant === "danger" && (hot || pushed)
     readonly property color foreground: dimmed ? Theme.textDisabled
         : inverted ? Theme.danger
-        : variant === "accent" || variant === "danger" ? Theme.accentContrast
+        : variant === "accent" ? Theme.accentContrast
+        : variant === "danger" ? Theme.dangerFillText
         : Theme.text
 
-    implicitHeight: Theme.controlHeight
+    implicitHeight: large ? Theme.controlHeightLarge : Theme.controlHeightFrame
     // In a layout a button is as wide as its text, but is squeezed (its text elides) when short of room.
     Layout.fillWidth: true
     Layout.maximumWidth: implicitWidth
@@ -36,10 +41,11 @@ Button {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.textBody
-    font.weight: Theme.weightMedium
+    font.pixelSize: large ? Theme.textName : Theme.textBodyFrame
+    font.weight: variant === "accent" || variant === "danger" ? Theme.weightBold : Theme.weightMedium
     Accessible.role: Accessible.Button
     Accessible.name: text
+    Accessible.description: keys.join(" ")
 
     // A busy button swallows the keys that would activate it.
     Keys.priority: Keys.BeforeItem
@@ -86,10 +92,17 @@ Button {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
         }
+        AppKeys {
+            visible: control.keys.length > 0
+            keys: control.keys
+            onAccent: control.variant === "accent" || control.variant === "danger"
+            Layout.alignment: Qt.AlignVCenter
+            Layout.leftMargin: Theme.space1
+        }
     }
 
     background: Rectangle {
-        radius: Theme.radiusMedium
+        radius: Theme.radiusMediumFrame
         color: {
             if (control.dimmed)
                 return control.variant === "quiet" ? Theme.clear : Theme.surfaceSunken
@@ -98,13 +111,13 @@ Button {
                 return control.pushed ? Theme.accentPressed
                     : control.hot ? Theme.accentHover : Theme.accent
             case "danger":
-                return control.inverted ? Theme.dangerSurface : Theme.danger
+                return control.inverted ? Theme.dangerSurface : Theme.dangerFill
             case "quiet":
                 return control.pushed ? Theme.surfaceSelected
                     : control.hot ? Theme.surfaceHover : Theme.clear
             default:
                 return control.pushed ? Theme.surfaceSelected
-                    : control.hot ? Theme.surfaceHover : Theme.surfaceRaised
+                    : control.hot ? Theme.surfaceHover : Theme.surfaceCard
             }
         }
         border.width: control.inverted ? Theme.focusWidth
@@ -115,6 +128,7 @@ Button {
     }
 
     FocusRing {
+        controlRadius: Theme.radiusMediumFrame
         visible: control.visualFocus
     }
 }

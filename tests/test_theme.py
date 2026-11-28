@@ -23,7 +23,6 @@ COLOURS = {
     for m in COLOUR_LINE.finditer(SOURCE)
 }
 
-AVATARS = [f"avatar{n}" for n in range(1, 9)]
 FRAME_SURFACES = ["surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay"]
 ROLES = [
     "surface", "surfaceRaised", "surfaceSunken", "surfaceHover", "surfaceSelected",
@@ -34,7 +33,7 @@ ROLES = [
     "scrim", "clear",
     "surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay", "dividerStrong",
     "textSecondary", "textFaint", "accentSoft", "accentRing", "keyFill", "keyLine",
-    *AVATARS, "shadowColor",
+    "badgeFill", "markStroke", "dangerFill", "dangerFillText", "segmentThumb", "shadowColor",
 ]  # fmt: skip
 
 TOKENS = {
@@ -45,13 +44,17 @@ TOKENS = {
     "weightRegular": 400, "weightMedium": 500, "weightBold": 600,
     "controlHeight": 36, "controlHeightSmall": 28, "rowHeight": 52, "iconSmall": 16, "icon": 20,
     "durationFast": 100, "durationNormal": 180,
-    "textCaps": 10.5, "textDetail": 11.5, "textBodyFrame": 13, "textName": 14, "textNumber": 18,
-    "textTitleFrame": 24,
+    "textCaps": 11, "textDetail": 12, "textBodyFrame": 13, "textName": 14, "textNumber": 18,
+    "textTitleFrame": 28, "textCardTitle": 16, "controlHeightLarge": 40, "findFieldWidth": 320,
     "radiusMediumFrame": 10, "radiusLargeFrame": 14,
-    "controlHeightFrame": 34, "navRowHeight": 44, "navRowHeightSmall": 34,
-    "sidebarWidth": 232, "contentPadding": 28, "gridGap": 14, "cardMinWidth": 280,
+    "controlHeightFrame": 34, "navRowHeight": 52, "navRowHeightSmall": 34,
+    "sidebarWidth": 232, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
     "windowWidth": 1120, "windowHeight": 720, "windowMinWidth": 960, "windowMinHeight": 600,
     "shadowOffset": 12, "shadowSpread": 32,
+    "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,
+    "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
+    "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
+    "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
 }  # fmt: skip
 
 SCHEMES = ["light", "dark"]
@@ -64,11 +67,16 @@ AT_LEAST_4_5 = (
     + [("success", "successSurface"), ("warning", "warningSurface"), ("danger", "dangerSurface")]
     + [(fg, bg) for fg in ("text", "textMuted") for bg in FRAME_SURFACES]
     + [("accentText", "accentSoft"), ("textSecondary", "surfaceSide")]
-    + [("#ffffff", avatar) for avatar in AVATARS]
+    + [("textSecondary", "badgeFill"), ("accentContrast", "accent")]
+    + [("dangerFillText", "dangerFill")]
+    + [(fg, "surfaceCard") for fg in ("danger", "success", "accentText")]
+    + [("danger", "surfaceOverlay"), ("text", "segmentThumb"), ("textMuted", "surfaceSunken")]
 )  # fmt: skip
-AT_LEAST_3 = [(fg, bg) for fg in ("outline", "focus", "accent") for bg in SURFACES] + [
-    ("textFaint", bg) for bg in FRAME_SURFACES
-]
+AT_LEAST_3 = (
+    [("dangerFill", "surfaceCard"), ("markStroke", "accent")]
+    + [(fg, bg) for fg in ("outline", "focus", "accent") for bg in SURFACES]
+    + [("textFaint", bg) for bg in FRAME_SURFACES]
+)
 # `dividerStrong` is left out on purpose: it draws card hovers, menu edges and dashed outlines,
 # never the edge that makes a control findable (fields and buttons keep `outline`, at least 3:1).
 
@@ -285,27 +293,6 @@ def test_the_system_scheme_follows_the_application_live(
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_clear_is_fully_transparent(scheme: str) -> None:
     assert COLOURS["clear"][scheme] == "#00000000"
-
-
-def test_the_avatars_are_eight_hues_well_apart() -> None:
-    import colorsys
-
-    hues = []
-    for name in AVATARS:
-        value = COLOURS[name]["light"]
-        r, g, b = (int(value[i : i + 2], 16) / 255 for i in (1, 3, 5))
-        hues.append(colorsys.rgb_to_hsv(r, g, b)[0] * 360)
-    hues.sort()
-    gaps = [(b - a) for a, b in zip(hues, hues[1:])] + [hues[0] + 360 - hues[-1]]
-    assert min(gaps) >= 25, gaps
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_first_avatar_is_the_blue_of_the_accent_family(scheme: str) -> None:
-    assert COLOURS["avatar1"]["light"] == COLOURS["accent"]["light"]
-    assert (
-        COLOURS["avatar1"][scheme] == "#2563eb"
-    )  # dark accent is too light for white text
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)

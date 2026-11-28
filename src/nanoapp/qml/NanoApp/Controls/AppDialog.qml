@@ -69,10 +69,14 @@ Popup {
     }
 
     background: Rectangle {
-        radius: Theme.radiusLarge
-        color: Theme.surfaceRaised
+        radius: Theme.radiusLargeFrame
+        color: Theme.surfaceOverlay
         border.width: Theme.borderWidth
-        border.color: Theme.divider
+        border.color: Theme.dividerStrong
+
+        AppShadow {
+            radius: parent.radius
+        }
     }
 
     contentItem: ColumnLayout {
@@ -82,7 +86,7 @@ Popup {
 
         AppLabel {
             text: root.title
-            role: "title"
+            role: "number"
             wrap: true
             Layout.fillWidth: true
             Layout.minimumWidth: 0

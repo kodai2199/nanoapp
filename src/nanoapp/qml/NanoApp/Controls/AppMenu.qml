@@ -1,0 +1,229 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import NanoApp.Theme
+
+// A floating menu. `items`: `{id, text, iconName, keys, danger, separator, note}`. Up, Down, Home, End,
+// Enter and Esc work; a letter jumps to the next item starting with it; a click outside closes it; focus
+// goes back to where it was.
+Popup {
+    id: root
+
+    property var items: []
+    property int currentIndex: -1
+    property Item previousFocus
+    signal triggered(string itemId)
+
+    function isAction(entry): bool {
+        return entry !== undefined && !entry.separator && !entry.note
+    }
+
+    function step(from: int, direction: int): int {
+        for (let i = from + direction; i >= 0 && i < items.length; i += direction) {
+            if (isAction(items[i]))
+                return i
+        }
+        return from
+    }
+
+    function first(): int {
+        return isAction(items[0]) ? 0 : step(0, 1)
+    }
+
+    function last(): int {
+        return isAction(items[items.length - 1]) ? items.length - 1 : step(items.length - 1, -1)
+    }
+
+    function choose(index: int): void {
+        if (!isAction(items[index]))
+            return
+        const picked = items[index].id
+        close()
+        triggered(picked)
+    }
+
+    // Opens the menu with its top left corner at `where` in `anchor`'s coordinates, kept inside the window.
+    function openAt(anchor: Item, where: point): void {
+        const area = Overlay.overlay
+        const spot = anchor.mapToItem(area, where.x, where.y)
+        x = Math.max(Theme.space2, Math.min(spot.x, area.width - width - Theme.space2))
+        y = spot.y + implicitHeight + Theme.space2 > area.height
+            ? Math.max(Theme.space2, area.height - implicitHeight - Theme.space2) : spot.y
+        open()
+    }
+
+    parent: Overlay.overlay
+    modal: true
+    dim: false
+    focus: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    padding: Theme.space2 - Theme.space1 / 2
+    width: Math.min(Theme.menuWidth, parent ? parent.width - Theme.space4 : Theme.menuWidth)
+    implicitHeight: contentHeight + topPadding + bottomPadding
+
+    onAboutToShow: {
+        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+        currentIndex = first()
+    }
+    onOpened: list.forceActiveFocus(Qt.PopupFocusReason)
+    onClosed: {
+        if (previousFocus)
+            previousFocus.forceActiveFocus()
+        previousFocus = null
+    }
+
+    background: Rectangle {
+        radius: Theme.radiusLargeFrame
+        color: Theme.surfaceOverlay
+        border.width: Theme.borderWidth
+        border.color: Theme.dividerStrong
+
+        AppShadow {
+            radius: parent.radius
+        }
+    }
+
+    contentItem: ColumnLayout {
+        id: list
+
+        spacing: 0
+        Accessible.role: Accessible.PopupMenu
+        Accessible.name: root.items.length > 0 ? root.items[0].text ?? "" : ""
+
+        Keys.onPressed: event => {
+            root.keyboard = true
+            event.accepted = true
+            switch (event.key) {
+            case Qt.Key_Down:
+                root.currentIndex = root.step(root.currentIndex, 1)
+                break
+            case Qt.Key_Up:
+                root.currentIndex = root.step(root.currentIndex, -1)
+                break
+            case Qt.Key_Home:
+                root.currentIndex = root.first()
+                break
+            case Qt.Key_End:
+                root.currentIndex = root.last()
+                break
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                root.choose(root.currentIndex)
+                break
+            default:
+                event.accepted = false
+                if (event.text.length === 1 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                    const letter = event.text.toLowerCase()
+                    const count = root.items.length
+                    for (let k = 1; k <= count; k++) {
+                        const i = (root.currentIndex + k) % count
+                        const entry = root.items[i]
+                        if (root.isAction(entry) && entry.text.toLowerCase().startsWith(letter)) {
+                            root.currentIndex = i
+                            event.accepted = true
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: root.items
+
+            ColumnLayout {
+                id: entry
+
+                required property int index
+                required property var modelData
+                readonly property bool action: root.isAction(modelData)
+                readonly property bool current: action && root.currentIndex === index
+                readonly property bool danger: modelData.danger === true
+                readonly property string icon: modelData.iconName ?? ""
+
+                spacing: 0
+                Layout.fillWidth: true
+                Accessible.role: action ? Accessible.MenuItem : Accessible.StaticText
+                Accessible.name: modelData.text ?? ""
+
+                Item {
+                    visible: entry.modelData.separator === true
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.space3 + Theme.borderWidth
+
+                    Rectangle {
+                        x: Theme.space1
+                        width: parent.width - Theme.space1 * 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: Theme.borderWidth
+                        color: Theme.divider
+                    }
+                }
+                AppLabel {
+                    visible: entry.modelData.note === true
+                    text: entry.modelData.text ?? ""
+                    role: "detail"
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space3 - Theme.space1 / 2
+                    Layout.rightMargin: Theme.space3 - Theme.space1 / 2
+                    Layout.topMargin: Theme.space1
+                    Layout.bottomMargin: Theme.space1
+                }
+                Rectangle {
+                    visible: entry.action
+                    radius: Theme.radiusMedium
+                    color: entry.current ? (entry.danger ? Theme.dangerSurface : Theme.accentSoft) : Theme.clear
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.menuItemHeight
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.space3 - Theme.space1 / 2
+                        anchors.rightMargin: Theme.space3 - Theme.space1 / 2
+                        spacing: Theme.space3 - Theme.borderWidth * 2
+
+                        Icon {
+                            visible: entry.icon !== ""
+                            name: entry.icon
+                            size: Theme.iconSmall
+                            color: entry.danger ? Theme.danger : Theme.textMuted
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                        AppLabel {
+                            text: entry.modelData.text ?? ""
+                            font.weight: Theme.weightMedium
+                            color: entry.danger ? Theme.danger : Theme.text
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                        AppKeys {
+                            visible: (entry.modelData.keys ?? []).length > 0
+                            keys: entry.modelData.keys ?? []
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                    }
+                    FocusRing {
+                        visible: entry.current && root.keyboard
+                        outside: false
+                        controlRadius: Theme.radiusMedium
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onPositionChanged: {
+                            root.keyboard = false
+                            root.currentIndex = entry.index
+                        }
+                        onClicked: root.choose(entry.index)
+                    }
+                }
+            }
+        }
+    }
+
+    // True once a key was used: the current item then shows the ring.
+    property bool keyboard: false
+}

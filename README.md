@@ -26,6 +26,25 @@ uv run ruff check
 | `src/nanoapp/` | The app: window, QML, the Qt bridge |
 | `packages/nanoapp-core/` | Run control, workers and data. Standard library only, no Qt |
 | `packages/nanoapp-sdk/` | What a plugin author imports. Standard library only, Python 3.11 and newer |
+| `plugins/` | The plugins that ship with the repository: a simulated source meter and the transfer curve |
 | `tests/` | Tests that cross packages |
-| `spikes/` | Throwaway experiments that informed the design |
 | `specs/` | Constitution, tech stack, roadmap, and a spec and plan per milestone |
+
+## Try it
+
+The command line of the core lists the plugins, connects the instruments of a bench and runs an experiment.
+Ctrl+C stops a run and brings the instruments to their safe state.
+
+```bash
+uv run python -m nanoapp_core plugins
+```
+
+```bash
+uv run python -m nanoapp_core bench bench.example.toml
+```
+
+```bash
+uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml
+```
+
+The run goes through separate worker processes on a simulated instrument; nothing real is touched.

@@ -6,6 +6,8 @@ import math
 
 from .errors import LimitError
 
+__all__ = ["Raw", "Role", "SourceMeter"]
+
 
 class Role:
     """The base of every role. A new role is a class on ``Role``.
@@ -31,6 +33,23 @@ class Role:
     ``link.sleep(seconds)``       a wait between two instructions
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log
+
+    Example:
+
+        >>> from nanoapp_sdk import driver, experiment, roles, testing
+        >>> class Thermometer(roles.Role):
+        ...     methods = ("read_temperature",)
+        >>> @driver(name="Toy thermometer", channels=("stage",))
+        ... class Toy(Thermometer):
+        ...     def connect(self, address):
+        ...         pass
+        ...     def read_temperature(self, channel):
+        ...         return 4.2
+        >>> @experiment(name="Cold", columns={"t": "K"})
+        ... def cold(run, stage: Thermometer):
+        ...     run.emit(t=stage.read_temperature())
+        >>> testing.run(cold, roles={"stage": Toy()}).points
+        [{'t': 4.2}]
     """
 
     methods: tuple = ()
@@ -63,6 +82,17 @@ class SourceMeter(Role):
     the driver is asked with ``measure_voltage``. Each step is a checkpoint.
 
     Safe state: the channel walks back to 0 V, under the same limits.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> @experiment(name="Up", columns={"v": "V"})
+        ... def up(run, out: roles.SourceMeter):
+        ...     out.set_voltage(2.0)
+        >>> meter = testing.SimSourceMeter(noise=0)
+        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0})
+        >>> meter.history
+        [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)]
     """
 
     methods = ("set_voltage", "measure_voltage", "measure_current")
@@ -126,6 +156,18 @@ class Raw(Role):
     these two methods can be bound. Nothing is checked: raw commands go around the
     limits. Each one is written to the run log as ``raw write: <command>`` or
     ``raw query: <command>``. There is no safe state.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> @experiment(name="Who", columns={"idn": ""})
+        ... def who(run, inst: roles.Raw):
+        ...     run.emit(idn=inst.query("*IDN?"))
+        >>> result = testing.run(who)
+        >>> result.points[0]["idn"].split(",")[:2]
+        ['NanoApp', 'SimSourceMeter']
+        >>> result.log
+        ['raw query: *IDN?']
     """
 
     methods = ("write", "query")

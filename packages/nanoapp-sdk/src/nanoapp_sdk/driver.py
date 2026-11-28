@@ -32,6 +32,24 @@ def driver(*, name: str, channels):
     file name and the class's line and naming what is missing. A class that is not
     written as a subclass of a role but has callable ``write`` and ``query`` plays
     ``roles.Raw`` all the same.
+
+    Example:
+
+        >>> from nanoapp_sdk import driver, roles
+        >>> @driver(name="Toy meter", channels=("a",))
+        ... class Toy(roles.SourceMeter):
+        ...     def connect(self, address):
+        ...         pass
+        ...     def set_voltage(self, channel, volts):
+        ...         pass
+        ...     def measure_voltage(self, channel):
+        ...         return 0.0
+        ...     def measure_current(self, channel):
+        ...         return 0.0
+        >>> Toy.__nanoapp__.channels
+        ('a',)
+        >>> Toy.__nanoapp__.roles == (roles.SourceMeter,)
+        True
     """
 
     def decorate(cls):

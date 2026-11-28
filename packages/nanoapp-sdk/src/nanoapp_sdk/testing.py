@@ -34,6 +34,21 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
 
     Drivers are used as given: ``connect`` and ``disconnect`` are not called. A refused
     parameter, binding or limit raises ``ParameterError`` before anything runs.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, testing
+        >>> @experiment(name="Line", columns={"x": "V", "y": "A"})
+        ... def line(run):
+        ...     for x in run.sweep(0, 1, 0.5):
+        ...         run.emit(x=x, y=2 * x)
+        >>> result = testing.run(line)
+        >>> result.state
+        'done'
+        >>> result.points[-1]
+        {'x': 1.0, 'y': 2.0}
+        >>> result.progress
+        (3, 3)
     """
     spec = _spec_of(experiment)
     roles = _with_defaults(spec, roles)
@@ -49,6 +64,19 @@ def start(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     run is not over after ``timeout`` seconds. ``handle.points`` is a copy of the points
     so far. A refused parameter, binding or limit raises ``ParameterError`` here, on
     the calling thread, before the thread starts.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, testing
+        >>> @experiment(name="Line", columns={"x": "V"})
+        ... def line(run):
+        ...     for x in run.sweep(0, 1, 0.5):
+        ...         run.emit(x=x)
+        >>> handle = testing.start(line)
+        >>> handle.wait(timeout=20).state
+        'done'
+        >>> len(handle.points)
+        3
     """
     spec = _spec_of(experiment)
     roles = _with_defaults(spec, roles)
@@ -161,6 +189,19 @@ class SimSourceMeter(_roles.SourceMeter):
     voltage above a threshold and with the drain voltage; the gate current is a small
     leak. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
     other raw command is a ``ValueError``.
+
+    Example:
+
+        >>> from nanoapp_sdk import testing
+        >>> meter = testing.SimSourceMeter(noise=0)
+        >>> meter.set_voltage("a", 20.0)
+        >>> meter.set_voltage("b", 0.1)
+        >>> meter.measure_current("b") > 1e-6
+        True
+        >>> meter.history
+        [('a', 20.0), ('b', 0.1)]
+        >>> meter.query("*IDN?").startswith("NanoApp,SimSourceMeter")
+        True
     """
 
     THRESHOLD = 0.5  # volts of gate voltage below which the channel does not conduct

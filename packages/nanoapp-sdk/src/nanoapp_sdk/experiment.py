@@ -43,6 +43,19 @@ def experiment(*, name: str, columns: dict, plots=()):
     with the file name and the function's line (``transfer.py:12``), names the argument
     or the column, and says what to write instead. Annotations written as text
     (``from __future__ import annotations``) are understood.
+
+    Example:
+
+        >>> from nanoapp_sdk import Param, experiment, roles, testing
+        >>> @experiment(name="Gate sweep", columns={"vg": "V", "i": "A"}, plots=[("vg", "i")])
+        ... def gate_sweep(run, gate: roles.SourceMeter, top: float = Param(1.0, unit="V")):
+        ...     for vg in run.sweep(0, top, 0.5):
+        ...         gate.set_voltage(vg)
+        ...         run.emit(vg=vg, i=gate.measure_current())
+        >>> gate_sweep.__nanoapp__.name
+        'Gate sweep'
+        >>> [point["vg"] for point in testing.run(gate_sweep).points]
+        [0.0, 0.5, 1.0]
     """
 
     def decorate(func):

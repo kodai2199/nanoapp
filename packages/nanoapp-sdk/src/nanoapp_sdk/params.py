@@ -20,6 +20,8 @@ import math
 
 from .errors import DeclarationError, ParameterError
 
+__all__ = ["Param", "check_value", "check_values"]
+
 TYPES = {"float": float, "int": int, "bool": bool, "str": str}
 
 
@@ -28,6 +30,17 @@ class Param:
 
     ``Param(default, unit=, min=, max=, choices=, label=, help=)``. The type comes from
     the argument's annotation (``float``, ``int``, ``bool`` or ``str``).
+
+    Example:
+
+        >>> from nanoapp_sdk import Param, experiment, testing
+        >>> @experiment(name="Offset", columns={"x": "V"})
+        ... def offset(run, level: float = Param(0.0, unit="V", min=-1, max=1)):
+        ...     run.emit(x=level)
+        >>> offset.__nanoapp__.parameters[0]["unit"]
+        'V'
+        >>> testing.run(offset, params={"level": 0.5}).points
+        [{'x': 0.5}]
     """
 
     def __init__(
@@ -144,6 +157,19 @@ def check_value(spec: dict, value):
     float accepts an int or a finite float and returns a float. int accepts an int only.
     bool accepts True or False only; a bool is never accepted as a number. str accepts
     text. Then ``min``, ``max`` (both inclusive) and ``choices`` are applied.
+
+    Example:
+
+        >>> from nanoapp_sdk import ParameterError
+        >>> from nanoapp_sdk.params import check_value
+        >>> vds = {"name": "vds", "type": "float", "default": 0.1, "min": -1.0, "max": 1.0}
+        >>> check_value(vds, 1)
+        1.0
+        >>> try:
+        ...     check_value(vds, 5.0)
+        ... except ParameterError:
+        ...     print("refused: above the maximum")
+        refused: above the maximum
     """
     name, kind = spec["name"], spec["type"]
     if _kind_of(value, kind) is None:
@@ -180,6 +206,15 @@ def check_values(specs, given: dict | None) -> dict:
     ``specs`` is a sequence of plain-data parameters. A name in ``given`` that no
     parameter has is refused with ``ParameterError`` naming it and listing the real names.
     The result keeps the order of ``specs``.
+
+    Example:
+
+        >>> from nanoapp_sdk.params import check_values
+        >>> vds = {"name": "vds", "type": "float", "default": 0.1, "min": -1.0, "max": 1.0}
+        >>> check_values([vds], None)
+        {'vds': 0.1}
+        >>> check_values([vds], {"vds": 0.5})
+        {'vds': 0.5}
     """
     given = {} if given is None else given
     names = [spec["name"] for spec in specs]

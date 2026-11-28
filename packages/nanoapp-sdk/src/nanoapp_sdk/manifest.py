@@ -13,6 +13,20 @@ import sys
 import tomllib
 from pathlib import Path
 
+__all__ = [
+    "BEGIN",
+    "END",
+    "ManifestError",
+    "check",
+    "check_plugin",
+    "declared_from_code",
+    "describe",
+    "load",
+    "read",
+    "render",
+    "sync",
+]
+
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 SYSTEMS = ("windows", "linux", "macos")
@@ -26,7 +40,38 @@ _ADVICE = (
 
 
 class ManifestError(ValueError):
-    """The manifest cannot be used. The message names the file and the key."""
+    """The manifest cannot be used. The message names the file and the key.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     try:
+        ...         manifest.read(folder)
+        ...     except manifest.ManifestError:
+        ...         print("no pyproject.toml in this folder")
+        no pyproject.toml in this folder
+    """
 
 
 def read(folder) -> dict:
@@ -40,6 +85,35 @@ def read(folder) -> dict:
     empty or not ``"module:object"`` text, an unknown system, a ``requires`` item without
     ``name``, any unknown or misspelt key (in ``[tool.nanoapp]`` or in a ``requires`` item).
     The plugin's code is not imported.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     make(folder)
+        ...     data = manifest.read(folder)
+        >>> data["name"], data["entries"]
+        ('demo', ['demo_plugin:demo'])
     """
     path = _pyproject(folder)
     try:
@@ -126,6 +200,18 @@ def describe(entry: str, obj) -> dict:
     role being the role class's name), ``columns`` (``[{"name", "unit"}]``), ``plots``
     (``[[x, y]]``), ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
     list of role class names) and ``channels``. Keys in that order.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, manifest
+        >>> @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        >>> block = manifest.describe("demo_plugin:demo", demo)
+        >>> list(block)
+        ['entry', 'kind', 'name', 'roles', 'columns', 'plots', 'parameters']
+        >>> block["columns"]
+        [{'name': 'x', 'unit': 'V'}]
     """
     spec = obj.__nanoapp__
     if spec.kind == "experiment":
@@ -153,6 +239,35 @@ def declared_from_code(folder) -> list:
     The folder is put first on ``sys.path`` for the import. ``ManifestError`` when a
     module cannot be imported, a name is not in it, or the object is neither an
     experiment nor a driver; the message names the entry.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     make(folder)
+        ...     blocks = manifest.declared_from_code(folder)
+        >>> [(block["entry"], block["kind"]) for block in blocks]
+        [('demo_plugin:demo', 'experiment')]
     """
     return [describe(entry, obj) for entry, obj in load(folder).items()]
 
@@ -163,6 +278,37 @@ def load(folder) -> dict:
     The import is fresh and leaves nothing behind: see ``declared_from_code``, which
     raises the same ``ManifestError``. Code the objects import later, while they run,
     no longer finds the plugin folder on ``sys.path``.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     make(folder)
+        ...     loaded = manifest.load(folder)
+        >>> list(loaded)
+        ['demo_plugin:demo']
+        >>> loaded["demo_plugin:demo"].__nanoapp__.name
+        'Demo'
     """
     path = _pyproject(folder)
     entries = read(folder)["entries"]
@@ -220,6 +366,21 @@ def render(declared: list) -> str:
     One ``[[tool.nanoapp.declared]]`` table per entry; lists of tables are written one
     inline table per line, as on the spec page. Reading the text back with ``tomllib``
     gives ``declared`` again.
+
+    Example:
+
+        >>> import tomllib
+        >>> from nanoapp_sdk import experiment, manifest
+        >>> @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        >>> block = manifest.describe("demo_plugin:demo", demo)
+        >>> text = manifest.render([block])
+        >>> lines = text.splitlines()
+        >>> lines[0] == manifest.BEGIN, lines[-1] == manifest.END
+        (True, True)
+        >>> tomllib.loads(text)["tool"]["nanoapp"]["declared"] == [block]
+        True
     """
     lines = [BEGIN]
     for number, block in enumerate(declared):
@@ -248,6 +409,36 @@ def sync(folder) -> bool:
     markers yet, the part is added at the end. Returns True if the file changed.
     ``ManifestError`` if only one marker is there, or a ``declared`` table is written
     outside the markers.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     make(folder)
+        ...     first = manifest.sync(folder)
+        ...     second = manifest.sync(folder)
+        >>> first, second
+        (True, False)
     """
     path = _pyproject(folder)
     text = _text(path)
@@ -274,6 +465,37 @@ def check(folder) -> list:
     Changes nothing. Reports a mistake in the author's part, an entry that cannot be
     loaded, and every difference between the generated part and the code (naming the
     entry and what differs), ending with the advice to run ``python -m nanoapp_sdk sync``.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     make(folder)
+        ...     before = manifest.check(folder)
+        ...     changed = manifest.sync(folder)
+        ...     after = manifest.check(folder)
+        >>> bool(before), after
+        (True, [])
     """
     path = _pyproject(folder)
     try:
@@ -312,6 +534,39 @@ def check_plugin(folder=None) -> None:
 
     ``folder`` defaults to the folder of the test file that calls it. Raises
     ``AssertionError`` listing the problems.
+
+    Example:
+
+        >>> import pathlib, tempfile
+        >>> from nanoapp_sdk import manifest
+        >>> code = '''
+        ... from nanoapp_sdk import experiment
+        ...
+        ... @experiment(name="Demo", columns={"x": "V"})
+        ... def demo(run):
+        ...     run.emit(x=1.0)
+        ... '''
+        >>> project = '''
+        ... [project]
+        ... name = "demo"
+        ... version = "0.1.0"
+        ...
+        ... [tool.nanoapp]
+        ... entries = ["demo_plugin:demo"]
+        ... '''
+        >>> def make(folder):
+        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+
+        >>> with tempfile.TemporaryDirectory() as folder:
+        ...     make(folder)
+        ...     try:
+        ...         manifest.check_plugin(folder)
+        ...     except AssertionError:
+        ...         print("the generated part is out of date")
+        ...     changed = manifest.sync(folder)
+        ...     manifest.check_plugin(folder)
+        the generated part is out of date
     """
     if folder is None:
         folder = Path(sys._getframe(1).f_code.co_filename).parent

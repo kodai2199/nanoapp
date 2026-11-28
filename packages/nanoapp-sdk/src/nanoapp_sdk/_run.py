@@ -26,6 +26,21 @@ class Run:
         ``ValueError`` naming it and listing the declared columns. A value must be a
         number, text, True or False; anything else raises ``TypeError`` naming the column.
         With ``stop_after=N``, Stop is requested once the N-th point is recorded.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Pair", columns={"x": "V", "y": "A"})
+            ... def pair(run):
+            ...     run.emit(x=1.0, y=2e-6)
+            >>> testing.run(pair).points
+            [{'x': 1.0, 'y': 2e-06}]
+            >>> @experiment(name="Short", columns={"x": "V", "y": "A"})
+            ... def short(run):
+            ...     run.emit(x=1.0)
+            >>> testing.run(short).error.type
+            'ValueError'
         """
         self._control.checkpoint()
         declared = ", ".join(self._columns)
@@ -58,6 +73,17 @@ class Run:
         If the steps do not land on ``stop``, a last shorter step does. Every value is a
         float. Progress is reported as ``(values finished, values in all)``: after each
         turn of the loop. A step of zero is refused at the call, before the loop starts.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Ramp", columns={"x": "V"})
+            ... def ramp(run):
+            ...     for x in run.sweep(0, 0.3, 0.1):
+            ...         run.emit(x=x)
+            >>> [point["x"] for point in testing.run(ramp).points]
+            [0.0, 0.1, 0.2, 0.3]
         """
         self._control.checkpoint()
         values = _sweep_values(start, stop, step)
@@ -71,21 +97,69 @@ class Run:
             self._sink.progress(done, total)
 
     def sleep(self, seconds) -> None:
-        """Wait. Stop cuts the wait short; Pause stops its clock."""
+        """Wait. Stop cuts the wait short; Pause stops its clock.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Settle", columns={"n": ""})
+            ... def settle(run):
+            ...     run.sleep(0)
+            ...     run.emit(n=1)
+            >>> testing.run(settle).state
+            'done'
+        """
         self._control.sleep(seconds)
 
     def progress(self, done, total) -> None:
-        """Report progress for a loop that does not use ``sweep``."""
+        """Report progress for a loop that does not use ``sweep``.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Count", columns={"n": ""})
+            ... def count(run):
+            ...     run.progress(3, 10)
+            >>> testing.run(count).progress
+            (3, 10)
+        """
         self._control.checkpoint()
         self._sink.progress(done, total)
 
     def log(self, message) -> None:
-        """Add a line to the run log."""
+        """Add a line to the run log.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Talk", columns={"n": ""})
+            ... def talk(run):
+            ...     run.log("warming up")
+            >>> testing.run(talk).log
+            ['warming up']
+        """
         self._control.checkpoint()
         self._sink.log(str(message))
 
     def check(self) -> None:
-        """A checkpoint and nothing else."""
+        """A checkpoint and nothing else.
+
+        Example:
+
+            >>> from nanoapp_sdk import experiment, testing
+
+            >>> @experiment(name="Spin", columns={"n": ""})
+            ... def spin(run):
+            ...     run.emit(n=0)
+            ...     run.check()
+            ...     run.log("never reached")
+            >>> result = testing.run(spin, stop_after=1)
+            >>> result.state, result.log
+            ('aborted', [])
+        """
         self._control.checkpoint()
 
 

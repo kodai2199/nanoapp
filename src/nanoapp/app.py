@@ -1,19 +1,65 @@
 """Entry point of the NanoApp shell.
 
-Importing this module creates no QGuiApplication and loads no QML; `main` does both.
+Importing this module creates no QGuiApplication and loads no QML; `create` and `main` do both.
 """
 
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from nanoapp.bridges import AppContext
 
 QML_DIR = Path(__file__).resolve().parent / "qml"
 I18N_DIR = Path(__file__).resolve().parent / "i18n"
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the app. With `--check`, load the window and return at once, without the event loop."""
+@dataclass
+class Running:
+    """The pieces of a running app: keep it alive as long as the window is used.
+
+    `window` is None when the QML did not load; `warnings` then holds why. The engine's
+    warnings go on being collected after loading.
+    """
+
+    app: Any
+    engine: Any
+    bridges: Any
+    window: Any
+    warnings: list[str] = field(default_factory=list)
+    _closed: bool = field(default=False, repr=False)
+
+    def close(self) -> None:
+        """Close the window, remove the translator and let the engine go.
+
+        Safe to call twice and after a failed load.
+        """
+        if self.window is not None:
+            self.window.close()
+            self.window.deleteLater()
+            self.window = None
+        if self._closed:
+            return
+        self._closed = True
+        if self.bridges is not None:
+            self.bridges.language.close()
+        self.engine.deleteLater()
+
+
+def create(
+    context: AppContext | None = None,
+    *,
+    qml_dir: Path | None = None,
+    i18n_dir: Path | None = None,
+) -> Running:
+    """Make the application, the engine, the bridges and load the main window.
+
+    With a `context` given nothing outside it is read or written. An application that
+    exists already is reused.
+    """
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
@@ -21,29 +67,34 @@ def main(argv: Sequence[str] | None = None) -> int:
     from nanoapp.bridges import AppContext, register
     from nanoapp.icons import IconProvider
 
+    app = QGuiApplication.instance()
+    if app is None:
+        QQuickStyle.setStyle("Basic")
+        app = QGuiApplication([sys.argv[0] if sys.argv else "nanoapp"])
+    engine = QQmlApplicationEngine()
+    warnings: list[str] = []
+    engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
+    engine.addImportPath(str(qml_dir or QML_DIR))
+    engine.addImageProvider("icons", IconProvider())
+    # The bridges live as long as the engine: QML holds their singletons.
+    bridges = register(context or AppContext.load(), i18n_dir or I18N_DIR, engine)
+    engine.loadFromModule("NanoApp.Screens", "Main")
+    roots = engine.rootObjects()
+    return Running(app, engine, bridges, roots[0] if roots else None, warnings)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the app. `--check` loads the window and returns at once, without an event loop."""
     args = list(sys.argv[1:] if argv is None else argv)
     check = "--check" in args
     if check:
         args.remove("--check")
-
-    # NANOAPP_QML_DIR points the app at another QML folder. Only the tests use it.
+    # NANOAPP_QML_DIR points the app at another QML folder. Only tests use it.
     qml_dir = Path(os.environ.get("NANOAPP_QML_DIR") or QML_DIR)
-
-    QQuickStyle.setStyle("Basic")
-    app = QGuiApplication([sys.argv[0] if sys.argv else "nanoapp", *args])
-    engine = QQmlApplicationEngine()
-    errors: list[str] = []
-    engine.warnings.connect(
-        lambda warnings: errors.extend(w.toString() for w in warnings)
-    )
-    engine.addImportPath(str(qml_dir))
-    engine.addImageProvider("icons", IconProvider())
-    # The bridges live as long as this function: the QML holds them as singletons.
-    _bridges = register(AppContext.load(), I18N_DIR, engine)
-    engine.loadFromModule("NanoApp.Screens", "Main")
-    if not engine.rootObjects():
-        print("\n".join(errors) or "the QML did not load", file=sys.stderr)
+    running = create(qml_dir=qml_dir)
+    if running.window is None:
+        print("\n".join(running.warnings) or "the QML did not load", file=sys.stderr)
         return 1
     if check:
         return 0
-    return app.exec()
+    return running.app.exec()

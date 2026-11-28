@@ -86,3 +86,59 @@ def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
         assert with_dialogs != plain
         # The scrim darkens the page: the corner of the picture is not the page colour any more.
         assert with_dialogs.pixelColor(2, 2) != plain.pixelColor(2, 2)
+
+
+APP_VIEWS = (
+    "users-empty",
+    "users",
+    "new-user",
+    "remove-user",
+    "groups",
+    "settings",
+    "bench",
+)
+
+
+def test_every_app_view_is_drawn_in_light_and_dark(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *APP_VIEWS, "--size", "800x560", tmp_path=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-en.png" for view in APP_VIEWS for scheme in ("light", "dark")
+    )
+    images = {}
+    for view in APP_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert (image.width(), image.height()) == (800, 560)
+            images[view, scheme] = image
+        assert images[view, "light"] != images[view, "dark"]
+    # The views really show different screens and dialogs.
+    for scheme in ("light", "dark"):
+        shown = [images[view, scheme] for view in APP_VIEWS]
+        assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+def test_the_sample_folder_has_users_with_different_runs_and_nested_groups(
+    qapp: object, tmp_path: Path
+) -> None:
+    from nanoapp.shots import _build_sample
+    from nanoapp_core.workspace import Workspace
+
+    _build_sample(tmp_path, "dark", "en")
+    workspace = Workspace(tmp_path)
+    users = workspace.users()
+    assert [u.profile.name for u in users] == [
+        "Anna Rossi",
+        "Bruno Verdi",
+        "Chiara Neri",
+    ]
+    assert {u.profile.theme for u in users} == {"dark"}
+    counts = [workspace.stats(u.folder).count for u in users]
+    assert len(set(counts)) == 3 and counts[2] == 0
+    groups = workspace.groups(users[0])
+    assert "Transfer curves/Device A" in groups and "Contacts" in groups

@@ -284,3 +284,21 @@ def test_the_session_scheme_survives_a_data_folder_change(
     assert bridges.shell.setScheme("dark")
     assert bridges.settings.setDataFolder(str(tmp_path / "elsewhere"))
     assert bridges.shell.scheme == "dark"
+
+
+def test_the_last_group_follows_the_chosen_user(bridges: Set) -> None:
+    folder = bridges.users.create("Anna")
+    bridges.shell.chooseUser(folder)
+    bridges.groups.create("x/y")
+    seen: list[str] = []
+    bridges.shell.lastGroupChanged.connect(lambda: seen.append(bridges.shell.lastGroup))
+    assert bridges.shell.lastGroup == ""
+    assert bridges.shell.chooseGroup("x/y")
+    assert bridges.shell.lastGroup == "x/y"
+    assert seen == ["x/y"]
+    bridges.shell.leaveGroup()
+    assert bridges.shell.lastGroup == "x/y"  # remembered in the profile
+    bridges.shell.chooseUser(folder)
+    assert bridges.shell.lastGroup == "x/y"
+    bridges.shell.leaveUser()
+    assert bridges.shell.lastGroup == ""

@@ -106,6 +106,13 @@ class Language(Bridge):
             self._language = code
             self.languageChanged.emit()
 
+    def close(self) -> None:
+        """Remove the translator this bridge installed; safe to call again."""
+        if self._translator is not None:
+            QCoreApplication.removeTranslator(self._translator)
+            self._translator.deleteLater()
+            self._translator = None
+
     def _on_user_chosen(self, _folder: str) -> None:
         user = self._shell.current_user()
         self._apply(user.profile.language if user is not None else "en")

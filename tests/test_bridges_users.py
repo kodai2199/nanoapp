@@ -289,3 +289,11 @@ def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(
     bridges.users.refresh()
     assert bridges.users.users[0]["runs"] == 1
     assert bridges.users.users[0]["lastRun"] == ""
+
+
+@pytest.mark.parametrize("name", [".", "..", "---", " / "])
+def test_a_name_without_a_letter_or_digit_is_invalid(bridges, name: str) -> None:
+    failures = collect(bridges.users)
+    assert bridges.users.create(name) == ""
+    assert failures == [("invalid", name.strip())]
+    assert bridges.users.users == []

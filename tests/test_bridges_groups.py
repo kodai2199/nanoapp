@@ -284,3 +284,58 @@ def test_a_user_folder_that_vanished_is_not_recreated(
     assert bridges.groups.create("x") == ""
     assert failures == [("not-found", chosen.name)]
     assert not chosen.exists()
+
+
+@pytest.mark.parametrize("name", [".", "..", "---", " / ", "…"])
+def test_a_name_without_a_letter_or_digit_is_invalid(
+    bridges: Set, chosen: Path, name: str
+) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.create(name) == ""
+    assert bridges.groups.createIn("", name) == ""
+    assert [code for code, _ in failures] == ["invalid", "invalid"]
+    assert names(bridges) == []
+
+
+def test_create_in_makes_one_group_at_the_top_or_inside_another(
+    bridges: Set, chosen: Path
+) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.createIn("", "curves") == "curves"
+    assert bridges.groups.createIn("curves", "device a") == "curves/device a"
+    assert names(bridges) == ["curves", "curves/device a"] or sorted(
+        names(bridges)
+    ) == [
+        "curves",
+        "curves/device a",
+    ]
+    assert not failures
+
+
+def test_create_in_makes_a_slash_one_safe_part_never_two_levels(
+    bridges: Set, chosen: Path
+) -> None:
+    assert bridges.groups.createIn("", "x/y") == "x_y"
+    assert bridges.groups.createIn("x_y", "a\\b") == "x_y/a_b"
+    assert sorted(names(bridges)) == ["x_y", "x_y/a_b"]
+    assert not (chosen / "x").exists()
+
+
+def test_create_in_refuses_what_create_refuses(bridges: Set, chosen: Path) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.createIn("", "  ") == ""
+    bridges.groups.createIn("", "Curves")
+    assert bridges.groups.createIn("", "curves") == ""
+    assert bridges.groups.createIn("nowhere", "x") == ""
+    assert failures == [
+        ("empty-name", ""),
+        ("exists", "curves"),
+        ("not-found", "nowhere"),
+    ]
+    assert names(bridges) == ["Curves"]
+
+
+def test_create_in_without_a_user_is_refused(bridges: Set) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.createIn("", "x") == ""
+    assert [code for code, _ in failures] == ["not-found"]

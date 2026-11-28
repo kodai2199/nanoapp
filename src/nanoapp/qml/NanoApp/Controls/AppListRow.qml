@@ -18,6 +18,12 @@ ItemDelegate {
 
     // The list the row is in, if any (untyped: AppList's view has a signal of its own, rowActivated).
     readonly property var owner: ListView.view
+    // The first and the last row take the list's corner radius, so that their fill and their focus
+    // ring follow the rounded corners of the card the list is in.
+    readonly property int position: owner && owner.count > 0 ? owner.indexAt(1, y + 1) : -1
+    readonly property real cornerRadius: owner && owner.cornerRadius ? owner.cornerRadius : 0
+    readonly property real topRadius: position === 0 ? cornerRadius : 0
+    readonly property real bottomRadius: owner && position === owner.count - 1 ? cornerRadius : 0
     readonly property bool listFocused: ListView.view !== null && ListView.view.activeFocus
 
     width: ListView.view ? ListView.view.width : implicitWidth
@@ -96,6 +102,10 @@ ItemDelegate {
     }
 
     background: Rectangle {
+        topLeftRadius: control.topRadius
+        topRightRadius: control.topRadius
+        bottomLeftRadius: control.bottomRadius
+        bottomRightRadius: control.bottomRadius
         color: control.selected ? Theme.surfaceSelected
             : control.hovered || control.down ? Theme.surfaceHover : Theme.surfaceRaised
 
@@ -106,10 +116,19 @@ ItemDelegate {
             height: Theme.borderWidth
             color: Theme.divider
         }
-        FocusRing {
+        // The focus ring, inside the row, with the row's corners.
+        Rectangle {
+            objectName: "focusRing"
             visible: control.visualFocus || control.selected && control.listFocused
-            outside: false
-            controlRadius: 0
+            anchors.fill: parent
+            topLeftRadius: control.topRadius
+            topRightRadius: control.topRadius
+            bottomLeftRadius: control.bottomRadius
+            bottomRightRadius: control.bottomRadius
+            color: Theme.clear
+            border.color: Theme.focus
+            border.width: Theme.focusWidth
+            antialiasing: true
         }
     }
 }

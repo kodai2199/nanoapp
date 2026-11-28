@@ -64,6 +64,9 @@ class Users(Bridge):
         if not name:
             self._fail("empty-name")
             return ""
+        if not any(char.isalnum() for char in name):
+            self._fail("invalid", name)
+            return ""
         workspace = self._context.workspace
         there = workspace.users()
         taken = {user.folder.name.casefold() for user in there}

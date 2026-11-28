@@ -7,6 +7,7 @@ fixtures only, so a test that needs no Qt pays nothing. The repository's root
 
 import os
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -325,3 +326,98 @@ def show_window(qapp: Any, qml_engine: Any) -> Iterator[Callable[..., ShownWindo
         window.close()
         window.deleteLater()
     made.clear()
+
+
+class ShownApp(ShownWindow):
+    """The whole app (`app.create`) on a temporary folder, off-screen, with helpers to read it."""
+
+    def __init__(self, running: Any, context: Any) -> None:
+        super().__init__(running.window, running.warnings)
+        self.running = running
+        self.context = context
+        self.bridges = running.bridges
+
+    def screen(self) -> str:
+        """The objectName of the screen on top of the stack."""
+        return self.find("stack").property("currentItem").objectName()
+
+    def depth(self) -> int:
+        return self.find("stack").property("depth")
+
+    def opened(self, dialog: str) -> bool:
+        return bool(self.find(dialog).property("opened"))
+
+    def rows(self, list_name: str) -> list[Any]:
+        """The row items a list shows, top to bottom."""
+        found = []
+        stack = [self.find(list_name)]
+        while stack:
+            item = stack.pop()
+            stack.extend(item.childItems())
+            if (
+                item.property("title") is not None
+                and item.property("subtitle") is not None
+            ):
+                found.append(item)
+        return sorted(
+            found, key=lambda row: row.mapToScene(row.boundingRect().topLeft()).y()
+        )
+
+    def row_titles(self, list_name: str) -> list[str]:
+        """The titles of the rows a list shows, top to bottom."""
+        return [row.property("title") for row in self.rows(list_name)]
+
+    def current_row(self, list_name: str) -> str:
+        titles = self.row_titles(list_name)
+        index = self.find(list_name).property("currentIndex")
+        return titles[index] if 0 <= index < len(titles) else ""
+
+
+@pytest.fixture
+def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
+    """Start the app on a temporary settings folder, off-screen.
+
+    `start(data=None, context=None, i18n=None)`: the data folder defaults to `tmp_path/data` (made by the
+    test when it needs users). Nothing outside `tmp_path` is read or written.
+    """
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtTest import QTest
+
+    from nanoapp.app import create
+    from nanoapp.bridges import AppContext
+    from nanoapp_core.names import SystemFolders
+    from nanoapp_core.settings import AppSettings
+
+    started: list[Any] = []
+
+    def start(
+        data: Path | None = None, context: Any = None, i18n: Path | None = None
+    ) -> ShownApp:
+        if context is None:
+            folders = SystemFolders(
+                settings=tmp_path / "cfg",
+                logs=tmp_path / "logs",
+                documents=tmp_path / "docs",
+            )
+            context = AppContext(
+                folders, AppSettings(data_folder=data or tmp_path / "data")
+            )
+        running = create(context, i18n_dir=i18n)
+        assert running.window is not None, "\n".join(running.warnings)
+        started.append(running)
+        window = running.window
+        QTest.qWaitForWindowExposed(window)
+        window.requestActivate()
+        QTest.qWaitForWindowActive(window)
+        shown = ShownApp(running, context)
+        shown.wait_until(
+            lambda: shown.focus_item() is not None, "no focus in the window"
+        )
+        return shown
+
+    yield start
+    for running in reversed(started):
+        running.close()
+    QGuiApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    started.clear()

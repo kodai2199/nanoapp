@@ -13,6 +13,8 @@ FocusScope {
     property alias currentIndex: view.currentIndex
     property alias count: view.count
     property alias view: view
+    // The corner radius of the card the list fills; its first and last rows are rounded to match.
+    property real cornerRadius: 0
     // Shown in place of the rows while the model is empty.
     property Component emptyItem
     signal activated(int index)
@@ -28,6 +30,8 @@ FocusScope {
 
         // Raised by a row that is double-clicked.
         signal rowActivated(int index)
+        // Read by the rows.
+        readonly property real cornerRadius: root.cornerRadius
 
         anchors.fill: parent
         focus: true

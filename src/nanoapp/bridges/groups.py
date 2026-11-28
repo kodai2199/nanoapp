@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from nanoapp_core.names import folder_name
-from nanoapp_core.workspace import RunStats, is_run
+from nanoapp_core.workspace import RunStats, User, is_run
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges import trash
@@ -109,9 +109,39 @@ class Groups(Bridge):
             self._fail("empty-name")
             return ""
         parts = _parts(path)
-        if parts is None:
+        if parts is None or not any(char.isalnum() for char in path):
             self._fail("invalid", path)
             return ""
+        return self._make(user, path, parts)
+
+    @Slot(str, str, result=str)
+    @guarded("")
+    def createIn(self, parent: str, name: str) -> str:
+        """Make the group ``name`` inside ``parent`` (``""``: top level); returns its path.
+
+        ``name`` is one folder name: a ``/`` in it is made safe, never a level. ``""`` and
+        ``not-found`` when ``parent`` is not one of the user's groups.
+        """
+        user = self._shell.current_user()
+        if user is None or not user.folder.is_dir():
+            self._fail("not-found", "" if user is None else user.folder.name)
+            return ""
+        name = name.strip()
+        if not name:
+            self._fail("empty-name")
+            return ""
+        if not any(char.isalnum() for char in name):
+            self._fail("invalid", name)
+            return ""
+        if parent and parent not in self._context.workspace.groups(user):
+            self._fail("not-found", parent)
+            return ""
+        part = folder_name(name)
+        path = f"{parent}/{part}" if parent else part
+        return self._make(user, name, path.split("/"))
+
+    def _make(self, user: User, shown: str, parts: list[str]) -> str:
+        """Make the group of ``parts`` and the groups above it; ``shown`` names it in a failure."""
         # A part that matches a group already there, ignoring case, uses its spelling.
         resolved: list[str] = []
         folder: Path | None = user.folder
@@ -120,12 +150,12 @@ class Groups(Bridge):
             resolved.append(part if found is None else found)
             folder = None if found is None or folder is None else folder / found
         if folder is not None:
-            self._fail("exists", path)
+            self._fail("exists", shown)
             return ""
         try:
             made = self._context.workspace.group_folder(user, "/".join(resolved))
         except ValueError:
-            self._fail("invalid", path)
+            self._fail("invalid", shown)
             return ""
         except OSError as error:
             self._os_failed(error)

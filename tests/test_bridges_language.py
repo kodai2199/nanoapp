@@ -228,3 +228,15 @@ def test_a_damaged_profile_is_never_overwritten_by_the_language(
     assert one.context.settings.language == "it"
     assert failures == [("damaged-profile", str(path))]
     assert path.read_bytes() == b'{"name": "Anna Maria", BROKEN'
+
+
+def test_closing_removes_the_translator_and_may_be_repeated(
+    make_set, tmp_path: Path
+) -> None:
+    compile_qm(tmp_path / "i18n", "it", "Ciao")
+    one = make_set(i18n=tmp_path / "i18n")
+    assert one.language.setLanguage("it")
+    assert hello() == "Ciao"
+    one.language.close()
+    one.language.close()
+    assert hello() == "Hello"

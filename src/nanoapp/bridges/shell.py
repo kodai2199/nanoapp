@@ -20,6 +20,7 @@ class Shell(Bridge):
     userChanged = Signal()
     userNameChanged = Signal()
     groupChanged = Signal()
+    lastGroupChanged = Signal()
     schemeChanged = Signal()
     windowSizeChanged = Signal()
     dataFolderChanged = Signal()
@@ -48,7 +49,10 @@ class Shell(Bridge):
         if self._user is None:
             return
         profile = replace(self._user.profile, **changes)
+        before = self._get_last_group()
         self._user = self._context.workspace.save_profile(self._user, profile)
+        if self._get_last_group() != before:
+            self.lastGroupChanged.emit()
 
     def data_folder_changed(self) -> None:
         """The data folder is another one: leave the user and tell the QML."""
@@ -62,6 +66,9 @@ class Shell(Bridge):
 
     def _get_user_name(self) -> str:
         return "" if self._user is None else self._user.profile.name
+
+    def _get_last_group(self) -> str:
+        return "" if self._user is None else self._user.profile.last_group or ""
 
     def _get_group(self) -> str:
         return self._group
@@ -83,6 +90,7 @@ class Shell(Bridge):
     user = Property(str, _get_user, notify=userChanged)
     userName = Property(str, _get_user_name, notify=userNameChanged)
     group = Property(str, _get_group, notify=groupChanged)
+    lastGroup = Property(str, _get_last_group, notify=lastGroupChanged)
     scheme = Property(str, _get_scheme, notify=schemeChanged)
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
@@ -119,6 +127,7 @@ class Shell(Bridge):
         self._set_group("")
         self._set_scheme(user.profile.theme)
         self.userChanged.emit()
+        self.lastGroupChanged.emit()
         self.userNameChanged.emit()
         self.userChosen.emit(folder)
         return True
@@ -130,6 +139,7 @@ class Shell(Bridge):
         if self._user is not None:
             self._user = None
             self.userChanged.emit()
+            self.lastGroupChanged.emit()
             self.userNameChanged.emit()
         self._set_group("")
         self._set_scheme(self._session_scheme)

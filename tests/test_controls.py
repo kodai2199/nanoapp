@@ -1081,3 +1081,53 @@ def test_no_component_spells_a_colour_as_a_word() -> None:
         text = path.read_text(encoding="utf-8")
         assert '"transparent"' not in text, path.name
         assert "lint-ok: colour keyword" not in text, path.name
+
+
+ROUNDED_LIST = """
+AppList {
+    id: list
+    objectName: "list"; label: "Items"; x: 20; y: 20; width: 300; height: 200
+    cornerRadius: Theme.radiusLarge
+    model: ["a", "b", "c"]
+    delegate: AppListRow { required property string modelData; objectName: "row_" + modelData; title: modelData }
+}
+"""
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_first_and_last_row_follow_the_corner_radius_of_their_list(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    shown = show_window(ROUNDED_LIST, scheme=scheme)
+    shown.tab()
+    radius = 12
+    first, middle, last = (shown.find(f"row_{name}") for name in "abc")
+
+    def corners(row: Any) -> tuple[float, float]:
+        background = row.property("background")
+        return background.property("topLeftRadius"), background.property(
+            "bottomLeftRadius"
+        )
+
+    assert corners(first) == (radius, 0)
+    assert corners(middle) == (0, 0)
+    assert corners(last) == (0, radius)
+    ring = shown.ring(first)
+    assert ring is not None and ring.property("topLeftRadius") == radius
+    assert (
+        ring.property("topRightRadius") == radius
+        and ring.property("bottomLeftRadius") == 0
+    )
+    # The ring lies inside the row: it never reaches beyond the row's edge.
+    assert ring.mapToItem(first, 0, 0).x() >= 0 and ring.width() <= first.width()
+
+
+def test_a_row_outside_a_rounded_list_stays_square(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(
+        'AppListRow { objectName: "row"; width: 200; title: "Anna" }', scheme="light"
+    )
+    background = shown.find("row").property("background")
+    assert background.property("topLeftRadius") == 0
+    assert background.property("bottomRightRadius") == 0

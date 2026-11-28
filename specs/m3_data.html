@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M3 Data</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5rem; padding: 1rem; overflow-x: auto; font-size: .8rem; line-height: 1.5; }
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M3</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M3 · Data</h1>
+  <p class="text-xl opacity-90 max-w-3xl">What a run leaves on disk, who it belongs to, and how it comes back out. After M3 every run is saved as a folder that describes it completely, can be reopened however it ended, and exports to CSV, Feather and PNG. Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Why now</h3><p class="opacity-80">M2 runs an experiment safely but keeps nothing. The run screen (M6) needs somewhere to put the points, and rule A9 needs it to be complete.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">A finished run can be reopened and exported. VDS is a column, and ramps are not saved as measurements (roadmap).</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M3</h3><p class="opacity-80">Any window (M4 to M6), the bench screen (M5), images and arrays (with the first instrument that makes them), exporter plugins, analyses (M8), reading old measurements.</p></div>
+  </div>
+  <p class="opacity-80 max-w-3xl" data-lavish-revision="r1">Your <a class="link" href="#open">five answers</a> are on record, with a reply to your question about the logbook. The steps are in <a class="link" href="m3_plan.html">m3_plan.html</a>.</p>
+</header>
+
+<section class="space-y-4" id="picture">
+  <h2 class="text-2xl font-bold">The picture</h2>
+  <p class="max-w-3xl">One data folder holds everything. A user is a folder with a profile in it. An experiment group is any folder inside a user. A run is a folder with a <code class="p">run.json</code> in it; that file, not the folder's name, is what makes it a run and what describes it. Nothing has to be laid out by hand: every folder is made when it is first needed.</p>
+<pre data-code>Documents/NanoApp/                      the data folder (changeable in the settings)
+├── Giulio/                             a user
+│   ├── profile.json                    name, language, theme, preferences
+│   ├── bench.toml                      the user's bench: instruments, limits, roles
+│   └── Graphene FETs/                  an experiment group (groups may nest)
+│       └── 2026-11-28_140213_transfer-curve_S12_vds=0.1V/     a run
+│           ├── run.json                everything about the run (below)
+│           ├── points.parquet          the emitted points, one row each
+│           ├── log.jsonl               the run log
+│           └── exports/                CSV, Feather, PNG made from it
+│               ├── points.csv
+│               └── vg-ids.png
+└── Anna/
+    └── ...</pre>
+  <p class="max-w-3xl opacity-85">The stub already uses <code class="p">Documents/NanoApp</code>; the old app used <code class="p">Documents/Users</code>, so the two never meet and old measurements stay untouched (choice T6). The app's own settings and log live in the system's per-user folders, not in the data folder.</p>
+</section>
+
+<section class="space-y-4" id="record">
+  <h2 class="text-2xl font-bold">The run record</h2>
+  <p class="max-w-3xl">The folder is the whole run: copy it anywhere and nothing is missing (rule A9). Three files, all in open formats.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>File</th><th>Holds</th></tr></thead>
+    <tbody>
+    <tr><th>run.json</th><td>Record format version; run id; the operator's run name, sample and notes (all optional); user and group; the experiment (plugin, version, entry, name, SDK version); every parameter with its value and unit, defaults included; each role and the instrument and channel it used; each instrument's driver plugin and version, address and identity as it answered; the limits in force; start and end time (UTC, with the local offset); how the run ended (done, aborted, failed, interrupted), whether it ended safe and what was not; the error; the no-limits acknowledgement when there was one; the app version and the system it ran on; the columns with their units, the declared plots and the number of points.</td></tr>
+    <tr><th>points.parquet</th><td>Exactly the points the experiment emitted, in order, one row each. One column per declared column, with its unit stored alongside it, plus <code class="p">elapsed</code> in seconds since the start (Q2). Ramps, limit walks and the safe-state return are never points. The file also carries a copy of <code class="p">run.json</code>, so even a lone Parquet file says what it is. Readable by pandas, polars, pyarrow and Origin's Python.</td></tr>
+    <tr><th>log.jsonl</th><td>One JSON object per line: time, level, source (the experiment, a driver, the core) and message. Holds the author's <code class="p">run.log</code> lines, everything the workers printed, state changes, warnings, crash recovery and the no-limits acknowledgement. An author's error keeps its file and line (rule A10).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl">For the transfer curve this means <code class="p">vds</code> is both a parameter in <code class="p">run.json</code> and a column of every row, which today's CSV files lack. The roadmap's two fixes come from M1 and M2: only <code class="p">run.emit</code> makes a point, and ramps happen inside the driver worker.</p>
+</section>
+
+<section class="space-y-4" id="during">
+  <h2 class="text-2xl font-bold">While a run is going</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-3xl">
+    <li>The run folder and its <code class="p">run.json</code> exist before the first instrument command. If the folder cannot be made, the run is refused with the reason and the path, and nothing is sent to an instrument.</li>
+    <li>Points go to disk as they arrive, in a plain journal next to the record. If the app is killed or the PC loses power, at most the last second of points is lost.</li>
+    <li>When the run ends, however it ends, the journal becomes <code class="p">points.parquet</code> and the record gets its end time and outcome. A run found later with a journal and no ending was <em>interrupted</em>: it is completed from the journal the first time it is opened, and says so.</li>
+    <li>If the data cannot be written during a run (disk full, folder removed, no permission), the run stops, the instruments are brought to their safe state, and the error says that the data could not be saved, where, and that the points up to then are kept.</li>
+    <li>Pause and Resume continue the same journal, so a paused run is still one data set.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="people">
+  <h2 class="text-2xl font-bold">Users, groups and settings</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>What</th><th>How</th></tr></thead>
+    <tbody>
+    <tr><th>User</th><td>A folder in the data folder with a <code class="p">profile.json</code>: the name as typed, language, theme, the last group used and the export preferences, plus <code class="p">bench.toml</code> beside it (the M2 format; M5 gives it a screen). A folder without a profile is still listed as a user and gets one the first time it is used. A name may hold any characters; the folder name is made safe for Windows, macOS and Linux.</td></tr>
+    <tr><th>Experiment group</th><td>Any folder inside a user that is not a run. Made when chosen, may nest, may be one made by hand.</td></tr>
+    <tr><th>Run folder name</th><td>Date and time, the experiment, the run name if given, then the parameters chosen in Q3, for example <code class="p">2026-11-28_140213_transfer-curve_S12_vds=0.1V</code>. Made safe and unique on all three systems. It is for people only: the record never relies on it.</td></tr>
+    <tr><th>App settings</th><td>The data folder, the last user: a JSON file in the system's per-user settings folder. Missing or damaged settings fall back to the defaults with a line in the app log, never a crash. This replaces the stub's QSettings store, which the core cannot use.</td></tr>
+    <tr><th>App log</th><td>One JSON-lines log in the system's per-user log folder, kept to a few files of limited size. For what is not a run: start-up, plugin problems, environment builds.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-85">Every one of these folders can be handed in from outside, so tests never touch a user's home folder.</p>
+</section>
+
+<section class="space-y-4" id="exports">
+  <h2 class="text-2xl font-bold">Getting data out</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Exporter</th><th>Writes</th></tr></thead>
+    <tbody>
+    <tr><th>CSV</th><td>One header row, names with units (<code class="p">vg [V],vds [V],ids [A],elapsed [s]</code>), commas and a decimal point as today's files, UTF-8. Opens in Origin, Excel and pandas.</td></tr>
+    <tr><th>Feather</th><td>The same table with units and the run record kept inside, for pandas and R.</td></tr>
+    <tr><th>PNG</th><td>One figure per plot the experiment declares, drawn for print at 300 dpi with matplotlib (choice T7): axis labels with units, a title with the experiment, run name and date. Works with no window.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl" data-lavish-revision="r1">The list of runs of a user or a group is read from the records themselves, and can be exported the same way, as CSV or Feather, when it is wanted outside the app.</p>
+  <p class="max-w-3xl">Any run can be exported however it ended, including an interrupted one, into its own <code class="p">exports/</code> folder or a folder chosen at the time. An existing file is never overwritten silently: a new name is chosen and reported. Exporters sit behind one small interface, so the exporter plugins of later milestones (Origin, for example) slot in beside the built-in three without the core knowing them.</p>
+</section>
+
+<section class="space-y-4" id="cli">
+  <h2 class="text-2xl font-bold">From the command line</h2>
+  <p class="max-w-3xl">No window yet, so the done-when is shown by the command of M2, grown by three sub-commands:</p>
+<pre data-code>python -m nanoapp_core run transfer-curve --bench bench.toml --data DIR --user Giulio --group "Graphene FETs" --name S12
+python -m nanoapp_core runs --data DIR [--user Giulio] [--group ...] [--to csv|feather --out FILE]
+                                                                          list runs, newest first, with how each ended
+python -m nanoapp_core show RUN_FOLDER                                    the record, the first points and the log's last lines
+python -m nanoapp_core export RUN_FOLDER --to csv|feather|png [--out DIR]</pre>
+</section>
+
+<section class="space-y-4" id="later">
+  <h2 class="text-2xl font-bold">Left for later, on purpose</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>What</th><th>When</th><th>Why not now</th></tr></thead>
+    <tbody>
+    <tr><th>Images and arrays (<code class="p">arrays/</code>, <code class="p">.npy</code>)</th><td>With the first instrument that makes them</td><td>The format is fixed in the tech stack (T5) and the record leaves room for it; nothing produces one yet.</td></tr>
+    <tr><th>Exporter plugins</th><td>With analyses (M8)</td><td>Needs a new plugin kind and its worker; the interface is shaped for it now.</td></tr>
+    <tr><th>Deleting, moving, renaming and searching runs</th><td>M6, in the window</td><td>A folder can already be moved by hand and still opens.</td></tr>
+    <tr><th>Reading the old app's measurements</th><td>Not planned</td><td>Choice T6: they stay as they are, read with the old tools.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">What M3 must deliver</h2>
+  <p class="opacity-80">Each line is checked by a test or a CI step. Any line can be annotated.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>No.</th><th>Requirement</th><th>Checked by</th><th>Rule</th></tr></thead>
+    <tbody>
+    <tr id="f1"><th>F1</th><td>Every run that starts has a run folder and a <code class="p">run.json</code> before the first instrument command. A folder that cannot be made refuses the run with the reason and the path.</td><td>A test with a read-only data folder, asserting no voltage was sent</td><td>A9, A10</td></tr>
+    <tr id="f2"><th>F2</th><td><code class="p">run.json</code> holds everything listed under <a class="link" href="#record">The run record</a>. Nothing is recorded only in a folder name.</td><td>A test that renames the folder and still reads every field</td><td>A9</td></tr>
+    <tr id="f3"><th>F3</th><td>The points table holds exactly the emitted points, in order, with the declared columns and their units. No ramp step, limit walk or safe-state step is a point. The transfer curve has a <code class="p">vds</code> column.</td><td>A test on the simulated source meter comparing the table with the points emitted, row by row</td><td>A9</td></tr>
+    <tr id="f4"><th>F4</th><td>Points are on disk within a second of arriving. A killed app or worker loses at most that second.</td><td>A test that kills the app's process mid-run, then opens the run</td><td>A9</td></tr>
+    <tr id="f5"><th>F5</th><td>Every ending (done, Stop, error, crash, not safe) leaves a complete record and a Parquet table. A run left with a journal and no ending opens as interrupted, with its points.</td><td>One test per ending</td><td>A8, A9</td></tr>
+    <tr id="f6"><th>F6</th><td>A run folder reopens into its record, its points table and its log, wherever it has been moved. A record of a newer format is refused with a message saying which app version reads it.</td><td>Tests on folders moved to another directory and on a made-up newer record</td><td>A9, A10</td></tr>
+    <tr id="f7"><th>F7</th><td>The run log holds the author's log lines, worker output, state changes, warnings, crash recovery and the no-limits acknowledgement, each with time, level and source. An author's error keeps its file and line.</td><td>Tests reading <code class="p">log.jsonl</code> after the M2 scenarios</td><td>A8, A10</td></tr>
+    <tr id="f8"><th>F8</th><td>A failed write during a run stops it, brings the instruments to their safe state and says the data could not be saved, where, and that the points up to then are kept.</td><td>A test whose data folder is removed mid-run</td><td>A8, A10</td></tr>
+    <tr id="f9"><th>F9</th><td>CSV, Feather and PNG exports of any run, however it ended, with units in every one. PNG is one figure per declared plot at 300 dpi. No file is overwritten silently.</td><td>Tests reading each export back; a PNG test checks size and resolution</td><td>A9</td></tr>
+    <tr id="f10"><th>F10</th><td>A user is a folder with a profile; a folder without one is listed and gets one on first use. Any typed name gives a folder name that is valid on all three systems.</td><td>Tests with names such as <code class="p">CON</code>, <code class="p">a/b</code>, <code class="p">Élodie</code> and trailing dots, on all three systems</td><td>A11</td></tr>
+    <tr id="f11"><th>F11</th><td>An experiment group is any folder in a user that is not a run, nested or not, made on first use. Run folder names are unique and valid on all three systems.</td><td>Tests that start two runs in the same second</td><td>A11</td></tr>
+    <tr id="f12"><th>F12</th><td>App settings and the app log live in the system's per-user folders. Missing or damaged settings fall back to the defaults with a log line.</td><td>Tests with a damaged settings file</td><td>A10</td></tr>
+    <tr id="f13"><th>F13</th><td>The command line offers <code class="p">run</code> with saving, <code class="p">runs</code>, <code class="p">show</code> and <code class="p">export</code>.</td><td>Tests that start the commands on the simulated source meter</td><td>A1</td></tr>
+    <tr id="f14"><th>F14</th><td>No test writes under a user's home folder: the test suite points home, the settings and the log folders at a temporary directory and fails if anything else is touched.</td><td>A check in the test set-up</td><td>A7</td></tr>
+    <tr id="f15"><th>F15</th><td>Still no Qt in the core, and all of it passes on Windows, Linux and macOS.</td><td>The boundary test and CI</td><td>A7, A12</td></tr>
+    <tr id="f16" data-lavish-revision="r1"><th>F16</th><td>The runs of a user or a group are listed from their records alone, newest first, with run name, sample, experiment, the parameters, how each ended and notes; a thousand runs list in under a second. The list exports to CSV and Feather.</td><td>A test on a thousand made-up records, timed, and one reading each export back</td><td>A9</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-6" id="open" data-lavish-revision="r1">
+  <h2 class="text-2xl font-bold">Your five answers, on record</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Question</th><th>Your answer</th><th>What it means for M3</th></tr></thead>
+    <tbody>
+    <tr><th>Q1 · Where may the data code use pyarrow and matplotlib?</th><td>In the core, imported only by its data and export modules</td><td>Both become dependencies of <code class="p">nanoapp-core</code>. The boundary test allows exactly these two, and only in those modules; the rest of the core stays standard library and SDK.</td></tr>
+    <tr><th>Q2 · Record when each point was taken?</th><td>Yes: the SDK stamps each point</td><td>SDK 0.3.0. Every point carries <code class="p">elapsed</code>, seconds since the start; an experiment that declares a column of that name is refused with a message. A plugin still on SDK 0.2 runs, with an empty <code class="p">elapsed</code>.</td></tr>
+    <tr><th>Q3 · Which parameters go into the run folder's name?</th><td>The ones the experiment lists</td><td>A new SDK option, <code class="p">@experiment(..., in_name=("vds",))</code>, checked against the parameters and written to the manifest. The transfer curve lists <code class="p">vds</code>.</td></tr>
+    <tr><th>Q4 · Export automatically when a run ends?</th><td>Yes: CSV and PNG after every run, a preference per user</td><td>On by default in a new profile. An export that fails never changes how the run ended; it is a line in the run log.</td></tr>
+    <tr><th>Q5 · Keep a logbook per experiment group?</th><td>No, with the question: what is the logbook for?</td><td>See below: no logbook file. The list of runs comes from the records (F16) and can be exported.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="rounded-box bg-base-200 p-5 space-y-3 max-w-4xl">
+    <h3 class="text-lg font-semibold">You asked: what is the logbook for?</h3>
+    <p>In the old app, <code class="p">logbook.txt</code> is the only place that says, in one view, what was measured in a folder: which sample, which sweep, with what settings and notes. The file names hold the rest, and the QCoDeS database is unreadable by hand. So it does two jobs: an index of the runs, and a record of settings that exists nowhere else.</p>
+    <p>In the new app the second job is done by <code class="p">run.json</code>, which holds every setting. What is left is the index, and you are right that the real goal is reading it in the app. The window can build that list from the records directly: each is a small file, so reading a thousand takes well under a second, and a list built this way can never disagree with the runs, even after a folder is copied, moved or deleted by hand. A <code class="p">logbook.parquet</code> would be a second copy that can go stale, and it would need to be written by every run of every group.</p>
+    <p>So: no logbook file. The core gives the list (F16), the run screen of M6 shows it, and it exports as CSV or Feather when you want it in Excel or Origin. If lists ever grow slow, a cache can be added behind the same function without changing anything you see.</p>
+  </div>
+
+  <p class="opacity-85" data-lavish-revision="r2">Approved by Giulio as version 1.0 on 2026-11-28.</p>
+</section>
+
+<section class="space-y-4" id="risks">
+  <h2 class="text-2xl font-bold">What could still go wrong</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-3xl">
+    <li><b>pyarrow's size.</b> About 40 MB in the app's environment. It installs on Python 3.14 on all three systems (tech stack dry run); M7's installer carries it.</li>
+    <li><b>Synced folders.</b> A Documents folder synced by OneDrive may hold a file open while the run writes. The journal is append-only and the Parquet file is written beside it and then renamed, so a slow sync delays, never corrupts.</li>
+    <li><b>Mixed values in one column.</b> An experiment that emits text in one row and numbers in another: the column is saved as text and the log says which column and why.</li>
+    <li><b>Not-a-number readings.</b> An instrument overflow can give NaN or infinity; they are kept as values, never dropped.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="after">
+  <h2 class="text-2xl font-bold">What happens next</h2>
+  <p class="max-w-3xl">Once you approve, a plan in <code class="p">m3_plan.html</code> splits this into steps, each with its failing tests first. The work happens on the branch <code class="p">m3-data</code>, and nothing is pushed without your word.</p>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr data-lavish-revision="r1"><td>0.2</td><td>2026-11-28</td><td>Q1 to Q4 answered as recommended. Q5: no logbook file; the list of runs is read from the records and can be exported (F16). Your question answered.</td></tr><tr data-lavish-revision="r2"><td>1.0</td><td>2026-11-28</td><td>Approved.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Draft 0.2", "timestamp": "2026-11-28T14:18:00Z", "summary": "Answers recorded; no logbook file, a run list from the records instead (F16)" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T14:27:00Z", "summary": "Approved" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

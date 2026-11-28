@@ -20,8 +20,8 @@ rules = importlib.util.module_from_spec(_spec)
 sys.modules["qml_rules"] = rules
 _spec.loader.exec_module(rules)
 
-# Step 10 of the M4 plan flips this when app_en.ts, app_it.ts and their .qm exist.
-TRANSLATIONS_READY = False
+# The translations exist (step 10 of the M4 plan): their checks are no longer optional.
+TRANSLATIONS_READY = True
 
 
 # --- strip_comments ---
@@ -728,17 +728,6 @@ def in_theme(path: Path) -> bool:
     return path.is_relative_to(rules.QML_DIR / "NanoApp" / rules.THEME_PART)
 
 
-def has_qml_texts() -> bool:
-    return bool(rules._qml_messages(rules.QML_DIR))
-
-
-# Until step 10 writes the translations, texts in the QML without an i18n folder are expected.
-WAITING = not TRANSLATIONS_READY and not rules.I18N_DIR.is_dir() and has_qml_texts()
-translations_wait = pytest.mark.xfail(
-    WAITING, strict=False, reason="translations arrive in step 10"
-)
-
-
 def test_the_real_files_are_where_the_checks_look():
     """Without this, a wrong QML_DIR would make every per-file test below pass with nothing to check."""
     assert rules.QML_DIR.is_dir(), rules.QML_DIR
@@ -768,17 +757,13 @@ def test_no_untranslated_text(path):
     assert found == [], f"{path.name}: wrap these texts in qsTr"
 
 
-@translations_wait
 def test_translations_are_complete():
     assert rules.translation_problems(rules.QML_DIR, rules.I18N_DIR) == []
 
 
 def test_compiled_translations_are_current():
-    if not TRANSLATIONS_READY and not rules.I18N_DIR.is_dir():
-        pytest.skip("translations arrive in step 10")
-    assert rules.I18N_DIR.is_dir(), (
-        "TRANSLATIONS_READY is set but there is no i18n folder"
-    )
+    assert TRANSLATIONS_READY
+    assert rules.I18N_DIR.is_dir(), "there is no i18n folder"
     try:
         problems = rules.stale_qm(rules.I18N_DIR)
     except rules.ToolMissing:

@@ -1,0 +1,4 @@
+# Generated files are compared byte for byte by the lint job: no line-ending conversion on any system.
+src/nanoapp/i18n/*.ts text eol=lf
+src/nanoapp/i18n/*.qm binary
+src/nanoapp/qml/NanoApp/Bridge/* text eol=lf

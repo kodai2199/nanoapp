@@ -617,7 +617,11 @@ def test_group_stats_reads_each_record_once(
 
 @pytest.fixture(scope="module")
 def thousand_runs(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("thousand")
+    # A data folder of its own, holding one user: the shared base folder would also
+    # hold every other test's folder, and `user_stats` would walk them all.
+    data = tmp_path_factory.mktemp("thousand")
+    root = data / "user"
+    root.mkdir()
     for g in range(10):
         for r in range(100):
             _make_run(
@@ -660,6 +664,7 @@ def test_stats_of_a_thousand_runs_in_under_a_second(thousand_runs: Path) -> None
     )
     assert total.count == 1000
     assert stats["group 3"].count == 100 and stats["group 3/sub 2"].count == 20
+    assert len(users) == 1
     assert users[thousand_runs.name].count == 1000
     assert elapsed < 3.0
     for call in (

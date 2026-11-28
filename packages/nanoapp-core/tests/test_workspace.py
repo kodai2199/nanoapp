@@ -18,7 +18,9 @@ from nanoapp_core.record import (
 from nanoapp_core.workspace import (
     BENCH,
     PROFILE,
+    THEMES,
     Profile,
+    RunStats,
     RunSummary,
     User,
     Workspace,
@@ -83,7 +85,7 @@ def test_profile_defaults_and_json() -> None:
         "format": 1,
         "name": "Giulio",
         "language": "en",
-        "theme": "dark",
+        "theme": "system",
         "last_group": None,
         "export_after_run": ["csv", "png"],
     }
@@ -129,6 +131,33 @@ def test_profile_from_json_bad_list_item(caplog: pytest.LogCaptureFixture) -> No
     data = Profile(name="a").to_json() | {"export_after_run": ["csv", 4]}
     assert Profile.from_json(data, name="a").export_after_run == ("csv", "png")
     assert len(_warnings(caplog)) == 1
+
+
+def test_themes_and_default() -> None:
+    assert THEMES == ("system", "light", "dark")
+    assert Profile(name="a").theme == "system"
+
+
+@pytest.mark.parametrize("theme", ["light", "dark", "system"])
+def test_profile_from_json_reads_every_theme(
+    theme: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=_LOGGER)
+    data = {"name": "a", "theme": theme}
+    assert Profile.from_json(data, name="a").theme == theme
+    assert _warnings(caplog) == []
+
+
+@pytest.mark.parametrize("theme", ["blue", "Dark", "", 3, None])
+def test_profile_from_json_other_theme_falls_back_and_is_listed(
+    theme: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=_LOGGER)
+    data = {"name": "a", "language": "fr", "theme": theme}
+    profile = Profile.from_json(data, name="a")
+    assert profile == Profile(name="a", language="fr", theme="system")
+    (warning,) = _warnings(caplog)
+    assert "theme" in warning.getMessage()
 
 
 # --- users -----------------------------------------------------------------------
@@ -445,6 +474,107 @@ def test_run_summary_row(tmp_path: Path) -> None:
     assert summary.row()["folder"] == (tmp_path / "g" / "r").as_posix()
 
 
+# --- stats -----------------------------------------------------------------------
+
+
+def _stats_tree(base: Path) -> None:
+    _make_run(base / "old", started="2026-01-01T10:00:00.000+00:00")
+    _make_run(base / "g" / "mid", started="2026-06-01T10:00:00.000+00:00")
+    _make_run(base / "g" / "h" / "new", started="2026-11-01T10:00:00.000+00:00")
+    _make_run(base / "g" / "mid" / "inner", started="2027-01-01T00:00:00.000+00:00")
+    (base / "empty").mkdir()
+    (base / ".hidden").mkdir()
+    _make_run(base / ".hidden" / "r", started="2028-01-01T00:00:00.000+00:00")
+
+
+def test_stats_counts_at_any_depth(workspace: Workspace) -> None:
+    base = workspace.create_user("Giulio").folder
+    _stats_tree(base)
+    assert workspace.stats(base) == RunStats(3, "2026-11-01T10:00:00.000+00:00")
+    assert workspace.stats(base / "g") == RunStats(2, "2026-11-01T10:00:00.000+00:00")
+    assert workspace.stats(base / "g" / "h") == RunStats(
+        1, "2026-11-01T10:00:00.000+00:00"
+    )
+    assert workspace.stats(base / "empty") == RunStats(0, None)
+    assert workspace.stats(base / "missing") == RunStats(0, None)
+    assert workspace.stats(base).count == len(workspace.runs(base))
+
+
+def test_stats_skips_a_broken_record_with_the_warning_of_runs(
+    workspace: Workspace, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=_LOGGER)
+    base = workspace.create_user("Giulio").folder
+    _make_run(base / "good")
+    bad = base / "g" / "bad"
+    bad.mkdir(parents=True)
+    (bad / RUN_FILE).write_text('{"run": ', encoding="utf-8")
+    nostart = base / "nostart"
+    nostart.mkdir()
+    write_json(nostart / RUN_FILE, {"format": 1, "run": "x"})
+    assert workspace.stats(base) == RunStats(1, "2026-11-28T13:02:13.512+00:00")
+    assert len(_warnings(caplog)) == 2
+    caplog.clear()
+    assert workspace.group_stats(workspace.user(base.name)) == {"g": RunStats(0, None)}
+    assert len(_warnings(caplog)) == 2
+
+
+def test_group_stats_keys_order_and_nesting(workspace: Workspace) -> None:
+    user = workspace.create_user("Giulio")
+    _stats_tree(user.folder)
+    _make_run(user.folder / "B" / "x", started="2026-03-01T10:00:00.000+00:00")
+    stats = workspace.group_stats(user)
+    assert list(stats) == workspace.groups(user)
+    assert list(stats) == ["B", "empty", "g", "g/h"]
+    assert stats["B"] == RunStats(1, "2026-03-01T10:00:00.000+00:00")
+    assert stats["empty"] == RunStats(0, None)
+    assert stats["g"] == RunStats(2, "2026-11-01T10:00:00.000+00:00")
+    assert stats["g/h"] == RunStats(1, "2026-11-01T10:00:00.000+00:00")
+
+
+def test_group_stats_of_a_fresh_user_is_empty(workspace: Workspace) -> None:
+    assert workspace.group_stats(workspace.create_user("Giulio")) == {}
+
+
+def test_user_stats_by_folder_name(workspace: Workspace) -> None:
+    giulio = workspace.create_user("Giulio")
+    _stats_tree(giulio.folder)
+    anna = workspace.create_user("Anna Maria")
+    _make_run(anna.folder / "a", started="2026-02-02T10:00:00.000+00:00")
+    workspace.create_user("Nobody")
+    (workspace.data_folder / ".hidden").mkdir()
+    stats = workspace.user_stats()
+    assert list(stats) == [u.folder.name for u in workspace.users()]
+    assert stats == {
+        giulio.folder.name: RunStats(3, "2026-11-01T10:00:00.000+00:00"),
+        anna.folder.name: RunStats(1, "2026-02-02T10:00:00.000+00:00"),
+        "Nobody": RunStats(0, None),
+    }
+
+
+def test_group_stats_reads_each_record_once(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp_core import workspace as module
+
+    user = workspace.create_user("Giulio")
+    _make_run(user.folder / "a" / "b" / "c" / "d" / "r1")
+    _make_run(user.folder / "a" / "b" / "r2")
+    _make_run(user.folder / "a" / "r3")
+    reads: list[Path] = []
+    real = module.read_json
+
+    def counting(path: Path) -> object:
+        reads.append(Path(path))
+        return real(path)
+
+    monkeypatch.setattr(module, "read_json", counting)
+    stats = workspace.group_stats(user)
+    assert stats["a"].count == 3 and stats["a/b/c/d"].count == 1
+    records = [p for p in reads if p.name == RUN_FILE]
+    assert len(records) == len(set(records)) == 3 + 4  # 3 runs, 4 groups probed
+
+
 # --- speed -----------------------------------------------------------------------
 
 
@@ -470,3 +600,25 @@ def test_a_thousand_runs_list_in_under_a_second(thousand_runs: Path) -> None:
     assert elapsed < 1.0
     starts = [r.started for r in runs]
     assert starts == sorted(starts, reverse=True)
+
+
+def test_stats_of_a_thousand_runs_in_under_a_second(thousand_runs: Path) -> None:
+    ws = Workspace(thousand_runs.parent)
+    user = ws.user(thousand_runs.name)
+    start = time.perf_counter()
+    total = ws.stats(thousand_runs)
+    stats = ws.group_stats(user)
+    users = ws.user_stats()
+    elapsed = time.perf_counter() - start
+    assert total.count == 1000
+    assert stats["group 3"].count == 100 and stats["group 3/sub 2"].count == 20
+    assert users[thousand_runs.name].count == 1000
+    assert elapsed < 3.0
+    for call in (
+        lambda: ws.stats(thousand_runs),
+        lambda: ws.group_stats(user),
+        ws.user_stats,
+    ):
+        begin = time.perf_counter()
+        call()
+        assert time.perf_counter() - begin < 1.0

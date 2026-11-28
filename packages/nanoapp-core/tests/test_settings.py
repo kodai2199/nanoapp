@@ -42,13 +42,15 @@ def app_logger():
 
 
 def test_round_trip(tmp_path: Path) -> None:
-    saved = AppSettings(data_folder=tmp_path / "data", last_user="elodie")
+    saved = AppSettings(
+        data_folder=tmp_path / "data", last_user="elodie", window=(1280, 800)
+    )
     save_settings(tmp_path / "cfg", saved)
     assert load_settings(tmp_path / "cfg") == saved
 
 
 def test_defaults_are_none() -> None:
-    assert AppSettings() == AppSettings(data_folder=None, last_user=None)
+    assert AppSettings() == AppSettings(data_folder=None, last_user=None, window=None)
 
 
 def test_missing_file_gives_defaults_without_a_log(tmp_path: Path, caplog) -> None:
@@ -60,10 +62,20 @@ def test_missing_file_gives_defaults_without_a_log(tmp_path: Path, caplog) -> No
 def test_save_writes_the_documented_shape(tmp_path: Path) -> None:
     save_settings(tmp_path, AppSettings(data_folder=tmp_path / "d", last_user="a"))
     data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data == {"format": 1, "data_folder": str(tmp_path / "d"), "last_user": "a"}
-    save_settings(tmp_path, AppSettings())
+    assert data == {
+        "format": 1,
+        "data_folder": str(tmp_path / "d"),
+        "last_user": "a",
+        "window": None,
+    }
+    save_settings(tmp_path, AppSettings(window=(1024, 768)))
     data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data == {"format": 1, "data_folder": None, "last_user": None}
+    assert data == {
+        "format": 1,
+        "data_folder": None,
+        "last_user": None,
+        "window": [1024, 768],
+    }
 
 
 def test_save_creates_missing_parents_and_leaves_no_temp_file(tmp_path: Path) -> None:
@@ -129,6 +141,49 @@ def test_unknown_keys_are_ignored(tmp_path: Path, caplog) -> None:
     (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
     assert load_settings(tmp_path) == AppSettings(last_user="a")
     assert not _warnings(caplog)
+
+
+def test_an_old_file_without_window_loads_silently(tmp_path: Path, caplog) -> None:
+    data = {"format": 1, "data_folder": None, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a")
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize("window", [[200, 200], [20000, 20000], [1280, 800]])
+def test_a_good_window_loads_as_a_tuple(tmp_path: Path, caplog, window) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"window": window}), encoding="utf-8"
+    )
+    assert load_settings(tmp_path).window == tuple(window)
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        [199, 800],
+        [800, 20001],
+        [800],
+        [800, 600, 400],
+        [],
+        [800.0, 600],
+        ["800", "600"],
+        [True, 600],
+        [None, 600],
+        "800x600",
+        {"w": 800, "h": 600},
+        800,
+    ],
+)
+def test_a_bad_window_is_dropped_with_one_warning(
+    tmp_path: Path, caplog, window
+) -> None:
+    data = {"window": window, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a", window=None)
+    (warning,) = _warnings(caplog)
+    assert SETTINGS_FILE in warning.getMessage() and "window" in warning.getMessage()
 
 
 def _lines(folder: Path) -> list[dict]:

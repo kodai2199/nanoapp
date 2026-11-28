@@ -22,11 +22,13 @@ class AppSettings:
     """What the app remembers between launches.
 
     ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
-    caller chooses. ``last_user`` is a user's folder name.
+    caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
+    (width, height), None until one is saved.
     """
 
     data_folder: Path | None = None
     last_user: str | None = None
+    window: tuple[int, int] | None = None
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -65,6 +67,18 @@ def load_settings(folder: Path) -> AppSettings:
         settings.last_user = last_user
     elif last_user is not None:
         bad.append("last_user (a string or null)")
+    window = data.get("window")
+    if (
+        isinstance(window, list)
+        and len(window) == 2
+        and all(
+            isinstance(n, int) and not isinstance(n, bool) and 200 <= n <= 20000
+            for n in window
+        )
+    ):
+        settings.window = (window[0], window[1])
+    elif window is not None:
+        bad.append("window (two sizes between 200 and 20000, or null)")
     if bad:
         log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
     return settings
@@ -81,6 +95,7 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
             if settings.data_folder is None
             else str(settings.data_folder),
             "last_user": settings.last_user,
+            "window": None if settings.window is None else list(settings.window),
         },
     )
 

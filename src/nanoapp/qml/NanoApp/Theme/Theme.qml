@@ -32,6 +32,7 @@ QtObject {
     readonly property color danger: dark ? "#ff9a9a" : "#b42323"
     readonly property color dangerSurface: dark ? "#3a1c1f" : "#fbeaea"
     readonly property color scrim: dark ? "#99000000" : "#66000000"
+    readonly property color clear: dark ? "#00000000" : "#00000000"
 
     // Spacing
     readonly property int space1: 4

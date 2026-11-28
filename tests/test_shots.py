@@ -1,0 +1,88 @@
+"""`python -m nanoapp.shots` draws named views off-screen to PNG files (M4 spec, F11)."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SIZE = "640x480"
+
+
+def run(*args: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    return subprocess.run(
+        [sys.executable, "-m", "nanoapp.shots", *args],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+
+
+def test_the_gallery_is_drawn_light_and_dark(qapp: object, tmp_path: Path) -> None:
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", "gallery", "--size", SIZE, tmp_path=tmp_path)
+    assert done.returncode == 0, done.stderr
+    images = {}
+    for scheme in ("light", "dark"):
+        path = out / f"gallery-{scheme}-en.png"
+        assert path.is_file()
+        image = QImage(str(path))
+        assert not image.isNull()
+        assert (image.width(), image.height()) == (640, 480)
+        images[scheme] = image
+    assert images["light"] != images["dark"]
+    assert sorted(p.name for p in out.iterdir()) == [
+        "gallery-dark-en.png",
+        "gallery-light-en.png",
+    ]
+
+
+def test_an_unknown_view_is_refused(tmp_path: Path) -> None:
+    done = run(str(tmp_path / "out"), "--only", "nothing", tmp_path=tmp_path)
+    assert done.returncode == 2
+    assert "nothing" in done.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_flat_picture_is_detected(qapp: object) -> None:
+    from PySide6.QtGui import QColor, QImage
+
+    from nanoapp.shots import _is_flat
+
+    flat = QImage(20, 20, QImage.Format.Format_ARGB32)
+    flat.fill(QColor("#123456"))
+    assert _is_flat(flat)
+    flat.setPixelColor(10, 10, QColor("#ffffff"))
+    assert not _is_flat(flat)
+    assert _is_flat(QImage())
+
+
+def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(
+        str(out), "--only", "dialogs", "gallery", "--size", SIZE, tmp_path=tmp_path
+    )
+    assert done.returncode == 0, done.stderr
+    names = sorted(p.name for p in out.iterdir())
+    assert names == [
+        "dialogs-dark-en.png",
+        "dialogs-light-en.png",
+        "gallery-dark-en.png",
+        "gallery-light-en.png",
+    ]
+    for scheme in ("light", "dark"):
+        with_dialogs = QImage(str(out / f"dialogs-{scheme}-en.png"))
+        plain = QImage(str(out / f"gallery-{scheme}-en.png"))
+        assert with_dialogs.size() == plain.size()
+        assert with_dialogs != plain
+        # The scrim darkens the page: the corner of the picture is not the page colour any more.
+        assert with_dialogs.pixelColor(2, 2) != plain.pixelColor(2, 2)

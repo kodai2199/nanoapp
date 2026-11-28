@@ -29,7 +29,7 @@ ROLES = [
     "accent", "accentHover", "accentPressed", "accentContrast", "accentText",
     "divider", "outline", "focus",
     "success", "successSurface", "warning", "warningSurface", "danger", "dangerSurface",
-    "scrim",
+    "scrim", "clear",
 ]  # fmt: skip
 
 TOKENS = {
@@ -84,10 +84,10 @@ def test_no_colour_line_is_extra() -> None:
     assert sorted(COLOURS) == sorted(ROLES)
 
 
-def test_the_alpha_form_is_for_the_scrim_only() -> None:
+def test_the_alpha_form_is_for_the_scrim_and_clear_only() -> None:
     for role, values in COLOURS.items():
         for value in values.values():
-            assert (len(value) == 9) == (role == "scrim"), role
+            assert (len(value) == 9) == (role in ("scrim", "clear")), role
 
 
 def test_the_accent_is_fixed() -> None:
@@ -254,3 +254,8 @@ def test_the_system_scheme_follows_the_application_live(
         assert probe.property("surface").name() == COLOURS["surface"]["light"]
     finally:
         hints.unsetColorScheme()
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_clear_is_fully_transparent(scheme: str) -> None:
+    assert COLOURS["clear"][scheme] == "#00000000"

@@ -74,3 +74,254 @@ def load_qml(qml_engine: Any) -> Iterator[Callable[..., Any]]:
         obj.deleteLater()
     QGuiApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     made.clear()
+
+
+_WINDOW_SOURCE = """
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import NanoApp.Controls
+import NanoApp.Theme
+
+ApplicationWindow {{
+    id: win
+    width: {width}
+    height: {height}
+    color: Theme.surface
+    Component.onCompleted: Theme.scheme = "{scheme}"
+{content}
+}}
+"""
+
+
+class ShownWindow:
+    """An ApplicationWindow shown off-screen, with helpers to send keys and read the focus."""
+
+    def __init__(self, window: Any, warnings: list[str]) -> None:
+        self.window = window
+        self.warnings = warnings
+
+    def settle(self) -> None:
+        """Deliver the queued events (bindings, signals); it never sleeps."""
+        from PySide6.QtGui import QGuiApplication
+
+        QGuiApplication.processEvents()
+        QGuiApplication.processEvents()
+
+    def wait_until(
+        self, predicate: Callable[[], Any], message: str, timeout: int = 5000
+    ) -> None:
+        """Run the event loop until `predicate()` is true; fail with `message` after `timeout` ms."""
+        from PySide6.QtCore import QElapsedTimer
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtTest import QTest
+
+        clock = QElapsedTimer()
+        clock.start()
+        while not predicate():
+            if clock.hasExpired(timeout):
+                pytest.fail(f"timeout after {timeout} ms: {message}")
+            QGuiApplication.processEvents()
+            QTest.qWait(1)
+
+    def wait_images(self) -> None:
+        """Wait until no Image of the window is still loading."""
+
+        def loading() -> bool:
+            stack = [self.window.contentItem()]
+            while stack:
+                item = stack.pop()
+                source = item.property("source")
+                # An Image: a source that is set and a picture that is not fully loaded yet.
+                if (
+                    source is not None
+                    and getattr(source, "toString", lambda: str(source))() != ""
+                    and item.property("progress") is not None
+                    and item.property("progress") < 1
+                ):
+                    return True
+                stack.extend(item.childItems())
+            return False
+
+        self.settle()
+        self.wait_until(lambda: not loading(), "an image is still loading")
+        self.settle()
+
+    def grab(self) -> Any:
+        """The window as a QImage, after the frame is drawn."""
+        self.settle()
+        return self.window.grabWindow()
+
+    def centre(self, item: Any) -> Any:
+        from PySide6.QtCore import QPointF
+
+        return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+
+    def hover(self, item: Any) -> None:
+        from PySide6.QtCore import QPoint
+        from PySide6.QtTest import QTest
+
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        QTest.mouseMove(self.window, self.centre(item))
+        self.settle()
+
+    def press(self, item: Any) -> None:
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        QTest.mousePress(
+            self.window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            self.centre(item),
+        )
+        self.settle()
+
+    def release(self, item: Any) -> None:
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        QTest.mouseRelease(
+            self.window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            self.centre(item),
+        )
+        self.settle()
+
+    def key(self, key: Any, modifier: Any = None) -> None:
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        QTest.keyClick(
+            self.window,
+            key,
+            Qt.KeyboardModifier.NoModifier if modifier is None else modifier,
+        )
+        self.settle()
+
+    def tab(self, times: int = 1) -> None:
+        from PySide6.QtCore import Qt
+
+        for _ in range(times):
+            self.key(Qt.Key.Key_Tab)
+
+    def type(self, text: str) -> None:
+        from PySide6.QtTest import QTest
+
+        for character in text:
+            QTest.keyClick(self.window, character)
+        self.settle()
+
+    def find(self, name: str) -> Any:
+        """The object named `name`: by object tree first, then by walking the visual items."""
+        from PySide6.QtCore import QObject
+
+        found = self.window.findChild(QObject, name)
+        stack = [self.window.contentItem()]
+        while found is None and stack:
+            item = stack.pop()
+            if item.objectName() == name:
+                found = item
+            stack.extend(item.childItems())
+        assert found is not None, f"no object named {name!r}"
+        return found
+
+    def focus_item(self) -> Any:
+        return self.window.activeFocusItem()
+
+    def focus_names(self) -> list[str]:
+        """The objectNames from the focused item upwards (focus rings left out)."""
+        names = []
+        item = self.focus_item()
+        while item is not None:
+            if item.objectName() and item.objectName() != "focusRing":
+                names.append(item.objectName())
+            item = item.parentItem()
+        return names
+
+    def focus_name(self) -> str:
+        """The nearest objectName from the focused item upwards."""
+        names = self.focus_names()
+        return names[0] if names else ""
+
+    def click(self, item: Any) -> None:
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtTest import QTest
+
+        centre = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+        QTest.mouseClick(
+            self.window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            centre,
+        )
+        self.settle()
+
+    @staticmethod
+    def ring_visible(item: Any) -> bool:
+        """True when `item` or one of its descendants is a visible focus ring with a size."""
+        return ShownWindow.ring(item) is not None
+
+    @staticmethod
+    def ring(item: Any) -> Any:
+        """The visible focus ring of `item` or of one of its descendants, or None."""
+        stack = [item]
+        while stack:
+            current = stack.pop()
+            if (
+                current.objectName() == "focusRing"
+                and current.isVisible()
+                and current.width() > 0
+                and current.height() > 0
+            ):
+                return current
+            stack.extend(current.childItems())
+        return None
+
+
+@pytest.fixture
+def show_window(qapp: Any, qml_engine: Any) -> Iterator[Callable[..., ShownWindow]]:
+    """Show an ApplicationWindow off-screen with the given QML children and the icon provider.
+
+    `show(content, scheme="light", width=640, height=480)`; the QML warnings of the engine are
+    collected in `.warnings`.
+    """
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent
+    from PySide6.QtTest import QTest
+
+    from nanoapp.icons import IconProvider
+
+    qml_engine.addImageProvider("icons", IconProvider())
+    warnings: list[str] = []
+    qml_engine.warnings.connect(
+        lambda found: warnings.extend(w.toString() for w in found)
+    )
+    made: list[tuple[Any, Any]] = []
+
+    def show(
+        content: str, scheme: str = "light", width: int = 640, height: int = 480
+    ) -> ShownWindow:
+        source = _WINDOW_SOURCE.format(
+            content=content, scheme=scheme, width=width, height=height
+        )
+        component = QQmlComponent(qml_engine)
+        component.setData(source.encode("utf-8"), QUrl("window.qml"))
+        if component.status() != QQmlComponent.Status.Ready:
+            pytest.fail("QML did not load:\n" + component.errorString())
+        window = component.create()
+        if window is None or component.isError():
+            pytest.fail("QML object not created:\n" + component.errorString())
+        made.append((component, window))
+        window.show()
+        QTest.qWaitForWindowExposed(window)
+        window.requestActivate()
+        QTest.qWaitForWindowActive(window)
+        return ShownWindow(window, warnings)
+
+    yield show
+    for _component, window in reversed(made):
+        window.close()
+        window.deleteLater()
+    made.clear()

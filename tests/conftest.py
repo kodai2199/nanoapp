@@ -39,6 +39,22 @@ def qapp() -> Any:
 
 
 @pytest.fixture
+def widen_font(qapp: Any) -> Iterator[Callable[[int], None]]:
+    """`widen(percent)` spaces the letters of the application font, as a wider font would."""
+    from PySide6.QtGui import QFont, QGuiApplication
+
+    original = QGuiApplication.font()
+
+    def widen(percent: int) -> None:
+        font = QGuiApplication.font()
+        font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, percent)
+        QGuiApplication.setFont(font)
+
+    yield widen
+    QGuiApplication.setFont(original)
+
+
+@pytest.fixture
 def qml_engine(qapp: Any) -> Iterator[Any]:
     """A QQmlEngine that finds the app's QML modules, deleted after the test."""
     import shiboken6

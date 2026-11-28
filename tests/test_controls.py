@@ -741,6 +741,9 @@ def test_the_components_import_only_the_basic_style(path: Path) -> None:
 
 LONG = "Questa \u00e8 un'etichetta molto lunga, di circa sessanta caratteri"
 MIN_WIDTH = 720
+# Letter spacing in percent: 100 is the font as it is, 160 a font much wider (Windows is wider than
+# Linux). Only the dialogs use it: Qt elides spaced text a pixel or two too long, which is no font's fault.
+SPACINGS = [100, 160]
 
 
 def paints_outside(root: Any) -> list[str]:
@@ -845,11 +848,17 @@ DIALOGS = {
 }
 
 
+@pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(DIALOGS))
 def test_a_dialog_with_long_text_stays_inside_the_window(
-    show_window: Callable[..., Any], name: str, scheme: str
+    show_window: Callable[..., Any],
+    widen_font: Callable[[int], None],
+    name: str,
+    scheme: str,
+    spacing: int,
 ) -> None:
+    widen_font(spacing)
     shown = show_window(DIALOGS[name], scheme=scheme, width=MIN_WIDTH)
     dialog = shown.find("subject")
     dialog.open()

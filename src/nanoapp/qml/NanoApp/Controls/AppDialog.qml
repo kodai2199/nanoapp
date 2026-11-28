@@ -102,6 +102,13 @@ Popup {
             Layout.alignment: Qt.AlignRight
             Layout.preferredWidth: Math.min(root.buttonsWidth, root.availableWidth)
             Layout.minimumWidth: 0
+            // A button wider than the row (a wide font) is squeezed to it; its text elides.
+            onChildrenChanged: {
+                for (let i = 0; i < children.length; i++) {
+                    const button = children[i]
+                    button.width = Qt.binding(() => Math.min(button.implicitWidth, buttonRow.width))
+                }
+            }
         }
     }
 }

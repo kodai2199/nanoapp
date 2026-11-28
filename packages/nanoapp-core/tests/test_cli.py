@@ -1,5 +1,6 @@
 """``python -m nanoapp_core``: plugins, bench and run, as a user starts them."""
 
+import csv
 import importlib.util
 import json
 import os
@@ -14,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
+from nanoapp_core.record import RUN_FILE, read_json
 from nanoapp_core.runstate import RunState
 from nanoapp_core.session import RunResult
 
@@ -499,3 +501,277 @@ def test_the_exit_code_follows_how_the_run_ended(capsys, state, safe, expected):
         assert "gate (m:a): did not answer" in line
         assert "m: lost" in line
         assert "safe state" not in err
+
+
+# saving, runs, show and export (M3)
+
+SWEEP = "scenarios:scenarios:sweep"
+
+
+def save_args(tmp_path, *more):
+    return ("--data", tmp_path / "data", "--user", "Giulio", "--group", "FETs", *more)
+
+
+def saved_run(env, tmp_path, *more):
+    """Run the sweep saved; return its folder and what it printed."""
+    path = write_bench(tmp_path)
+    code, out, err = cli_run(
+        env, "run", SWEEP, *common(path), *save_args(tmp_path), *more
+    )
+    assert code == 0, err
+    (folder,) = (tmp_path / "data" / "Giulio" / "FETs").iterdir()
+    return folder, out, err
+
+
+def read_csv(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.reader(f))
+
+
+def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
+    env, tmp_path
+):
+    data = tmp_path / "data"
+    code, out, err = cli_run(
+        env,
+        "run",
+        "transfer-curve",
+        "--bench",
+        "bench.example.toml",
+        "--data",
+        data,
+        "--user",
+        "Giulio",
+        "--group",
+        "FETs",
+        "--set",
+        "step=2",
+        "--set",
+        "vds=0.2",
+        cwd=REPO,
+    )
+    assert code == 0, err
+    assert "done: 21 points" in err
+    (folder,) = (data / "Giulio" / "FETs").iterdir()
+    assert "vds" in folder.name  # the experiment lists vds for the name
+    assert str(folder) in out
+    exported = sorted(p.suffix for p in (folder / "exports").iterdir())
+    assert exported == [".csv", ".png"]  # the profile's default
+    assert all(str(p) in out for p in (folder / "exports").iterdir())
+
+    code, out, err = cli_run(env, "show", folder)
+    assert code == 0, err
+    assert "Transfer curve" in out and "Giulio" in out and "FETs" in out
+    assert "vds" in out and "done" in out and "21" in out
+
+    code, out, err = cli_run(env, "export", folder, "--to", "csv", "--out", tmp_path)
+    assert code == 0, err
+    (written,) = [Path(line.strip()) for line in out.splitlines() if ".csv" in line]
+    header, *body = read_csv(written)
+    assert "vds [V]" in header
+    assert len(body) == 21  # -20 V to 20 V in steps of 2 V; ramps are not points
+    column = header.index("vds [V]")
+    assert {float(row[column]) for row in body} == {0.2}
+
+    code, out, err = cli_run(env, "runs", "--data", data)
+    assert code == 0, err
+    (line,) = out.splitlines()
+    assert "done" in line and "Transfer curve" in line and "21" in line
+    assert str(folder.relative_to(data).as_posix()) in line
+
+
+def test_run_with_data_saves_the_run_and_prints_its_folder_and_exports(env, tmp_path):
+    folder, out, err = saved_run(env, tmp_path, "--name", "S12", "--sample", "A1")
+    record = read_json(folder / RUN_FILE)
+    assert record["state"] == "done" and record["points"] == 5
+    assert record["name"] == "S12" and record["sample"] == "A1"
+    assert record["user"]["name"] == "Giulio" and record["group"] == "FETs"
+    assert (tmp_path / "data" / "Giulio" / "profile.json").is_file()
+    assert f"run folder: {folder}" in out.splitlines()
+    exports = sorted((folder / "exports").iterdir())
+    assert [p.suffix for p in exports] == [".csv"]  # the sweep declares no plot
+    assert all(f"exported: {p}" in out.splitlines() for p in exports)
+    assert len(rows(out)[1]) == 5 + 2  # the rows, the folder, the export
+
+
+def test_run_without_data_saves_nothing_and_prints_no_folder(env, tmp_path):
+    path = write_bench(tmp_path)
+    code, out, err = cli_run(env, "run", SWEEP, *common(path))
+    assert code == 0, err
+    assert len(rows(out)[1]) == 5
+    assert not (tmp_path / "data").exists()
+
+
+def test_run_with_data_needs_a_user_and_a_group(env, tmp_path):
+    path = write_bench(tmp_path)
+    for missing in ("--user", "--group"):
+        args = list(save_args(tmp_path))
+        at = args.index(missing)
+        del args[at : at + 2]
+        code, out, err = cli_run(env, "run", SWEEP, *common(path), *args)
+        assert code == 2
+        assert err.startswith("error: ") and missing in err
+        assert len(err.splitlines()) == 1
+        assert out == ""
+    assert not (tmp_path / "data").exists()
+
+
+def test_run_with_data_uses_the_bench_of_the_user_when_none_is_given(env, tmp_path):
+    user = tmp_path / "data" / "Giulio"
+    user.mkdir(parents=True)
+    write_bench(tmp_path).rename(user / "bench.toml")
+    code, out, err = cli_run(
+        env, "run", SWEEP, "--plugins", PLUGINS, *save_args(tmp_path)
+    )
+    assert code == 0, err
+    assert len(list((user / "FETs").iterdir())) == 1
+
+
+def test_run_with_data_and_no_bench_anywhere_says_so(env, tmp_path):
+    code, out, err = cli_run(
+        env, "run", SWEEP, "--plugins", PLUGINS, *save_args(tmp_path)
+    )
+    assert code == 1
+    assert err.startswith("error: ") and "bench" in err
+    assert len(err.splitlines()) == 1
+
+
+def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp_path):
+    from nanoapp_core.workspace import Profile, Workspace
+
+    workspace = Workspace(tmp_path / "data")
+    user = workspace.create_user("Giulio")
+    workspace.save_profile(user, Profile("Giulio", export_after_run=("bogus", "csv")))
+    folder, out, err = saved_run(env, tmp_path)
+    assert "Export to bogus failed" in err
+    assert [p.name for p in (folder / "exports").iterdir()] == ["points.csv"]
+    log = (folder / "log.jsonl").read_text(encoding="utf-8")
+    assert "Export to bogus failed: " in log
+
+
+def test_runs_says_so_when_there_are_none(env, tmp_path):
+    code, out, err = cli_run(env, "runs", "--data", tmp_path / "none")
+    assert code == 0, err
+    assert out.strip() == "No runs."
+
+
+def test_runs_lists_the_newest_first_one_line_each_and_exports_the_list(env, tmp_path):
+    first, _, _ = saved_run(env, tmp_path, "--name", "first")
+    time.sleep(1.1)
+    path = write_bench(tmp_path)
+    code, out, err = cli_run(
+        env, "run", SWEEP, *common(path), *save_args(tmp_path), "--name", "second"
+    )
+    assert code == 0, err
+    data = tmp_path / "data"
+    code, out, err = cli_run(env, "runs", "--data", data)
+    assert code == 0, err
+    lines = out.splitlines()
+    assert len(lines) == 2
+    assert "second" in lines[0] and "first" in lines[1]
+    assert all("done" in line and "Sweep" in line for line in lines)
+    assert first.relative_to(data).as_posix() in lines[1]
+
+    code, out, err = cli_run(env, "runs", "--data", data, "--group", "Nowhere")
+    assert (code, out.strip()) == (0, "No runs.")
+    code, out, err = cli_run(env, "runs", "--data", data, "--user", "Giulio")
+    assert len(out.splitlines()) == 2
+
+    target = tmp_path / "list.csv"
+    code, out, err = cli_run(
+        env, "runs", "--data", data, "--to", "csv", "--out", target
+    )
+    assert code == 0, err
+    assert str(target) in out
+    header, *body = read_csv(target)
+    assert "folder" in header and len(body) == 2
+    assert body[0][header.index("name")] == "second"
+
+
+def test_runs_to_a_file_needs_out(env, tmp_path):
+    code, out, err = cli_run(env, "runs", "--data", tmp_path, "--to", "csv")
+    assert code == 1
+    assert err.startswith("error: ") and "--out" in err
+
+
+def test_show_prints_the_record_the_first_points_and_the_last_log_lines(env, tmp_path):
+    folder, _, _ = saved_run(env, tmp_path, "--notes", "warm day")
+    code, out, err = cli_run(env, "show", folder)
+    assert code == 0, err
+    lines = out.splitlines()
+    assert any("Sweep" in line and "scenarios" in line for line in lines)
+    assert any("Giulio" in line and "FETs" in line for line in lines)
+    assert any(line.strip().startswith("stop = 2") for line in lines)
+    assert any("gate" in line and "m:a" in line for line in lines)
+    assert any("file-source-meter" in line for line in lines)
+    assert any(line.startswith("state") and "done" in line for line in lines)
+    assert any(line.startswith("safe") and "yes" in line for line in lines)
+    assert any(line.startswith("points") and "5" in line for line in lines)
+    assert "warm day" in out
+    assert "interrupted" not in out
+    at = next(n for n, line in enumerate(lines) if line.split()[:1] == ["vg"])
+    assert (
+        len(
+            [
+                x
+                for x in lines[at + 1 :]
+                if x.strip()[:1].isdigit() or x.strip()[:1] == "-"
+            ]
+        )
+        >= 5
+    )
+
+
+def test_show_completes_a_run_the_app_left_running(env, tmp_path):
+    folder, _, _ = saved_run(env, tmp_path)
+    record = read_json(folder / RUN_FILE)
+    record.update(state="running", ended=None, safe=None)
+    (folder / RUN_FILE).write_text(json.dumps(record), encoding="utf-8")
+    (folder / "points.parquet").unlink()
+    (folder / "points.jsonl").write_text(
+        '{"vg": 0, "vd": 0, "i": 0, "elapsed": 0.1}\n', encoding="utf-8"
+    )
+    code, out, err = cli_run(env, "show", folder)
+    assert code == 0, err
+    assert "interrupted: the app stopped before it ended" in out
+    assert read_json(folder / RUN_FILE)["state"] == "interrupted"
+
+
+def test_export_prints_every_file_written(env, tmp_path):
+    folder, _, _ = saved_run(env, tmp_path)
+    out_dir = tmp_path / "out"
+    code, out, err = cli_run(
+        env, "export", folder, "--to", "csv", "--to", "feather", "--out", out_dir
+    )
+    assert code == 0, err
+    assert sorted(out.split()) == sorted(str(p) for p in out_dir.iterdir())
+    assert sorted(p.suffix for p in out_dir.iterdir()) == [".csv", ".feather"]
+
+
+@pytest.mark.parametrize(
+    "argv, words",
+    [
+        (["show", "{tmp}"], "not a run"),
+        (["export", "{tmp}", "--to", "csv"], "not a run"),
+        (["export", "{run}", "--to", "docx"], "docx"),
+        (["show", "{newer}"], "newer"),
+        (["runs", "--data", "{tmp}", "--to", "docx", "--out", "x"], "docx"),
+    ],
+)
+def test_show_export_and_runs_errors_are_one_plain_line_and_exit_1(
+    env, tmp_path, argv, words
+):
+    folder, _, _ = saved_run(env, tmp_path)
+    newer = tmp_path / "newer"
+    newer.mkdir()
+    record = read_json(folder / RUN_FILE)
+    record["format"] = 99
+    (newer / RUN_FILE).write_text(json.dumps(record), encoding="utf-8")
+    values = {"tmp": tmp_path / "plain", "run": folder, "newer": newer}
+    values["tmp"].mkdir()
+    argv = [a.format(**values) for a in argv]
+    code, out, err = cli_run(env, *argv)
+    assert code == 1
+    assert err.startswith("error: ") and words in err
+    assert len(err.splitlines()) == 1
+    assert "Traceback" not in err

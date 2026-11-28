@@ -5,21 +5,32 @@ from __future__ import annotations
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 from nanoapp_sdk.cli import _cell, _CliError, _MIN_WIDTH, _one_line, _Parser, _params
 
 from nanoapp_core import bench as bench_module
+from nanoapp_core import export as export_module
 from nanoapp_core import plugins as plugins_module
+from nanoapp_core.names import folder_name
 from nanoapp_core.bench import Bench, BenchError
 from nanoapp_core.instruments import State
 from nanoapp_core.plugins import PluginNotFound
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Event, Refused, RunResult, Session
+from nanoapp_core.session import Event, Refused, RunResult, SaveTo, Session
+from nanoapp_core.table import RecordFormatError, StoredRun, append_log, open_run
+from nanoapp_core.workspace import User, Workspace
+
+
+class _Usage(_CliError):
+    """The command line asks for something it did not give: exit 2."""
+
 
 PROGRAM = "python -m nanoapp_core"
 _DEFAULT_PLUGINS = "plugins"
+_EXIT_USAGE = 2
 _EXIT_NOT_SAFE = 3
 _EXIT_ABORTED = 130
 
@@ -31,9 +42,17 @@ def main(argv=None) -> int:
     ``bench BENCH.toml``        connect every instrument of the bench, show, disconnect
     ``run EXPERIMENT --bench BENCH.toml [--set NAME=VALUE ...] [--accept-no-limits]``
                                 run an experiment; Ctrl+C is Stop
+    ``run ... --data DIR --user NAME --group GROUP [--name T] [--sample T] [--notes T]``
+                                the same, saved in the data folder, then exported
+    ``runs --data DIR [--user NAME] [--group GROUP] [--to csv|feather --out FILE]``
+                                list the runs, newest first
+    ``show RUN_FOLDER``         the record, the first points and the end of the log
+    ``export RUN_FOLDER --to KIND [--to KIND ...] [--out DIR]``
+                                write the points as csv, feather or png
 
-    Every command takes ``--plugins DIR`` (repeatable). A command that cannot do its
-    job prints one plain message to the error stream, with no traceback, and returns 1.
+    ``plugins``, ``bench`` and ``run`` take ``--plugins DIR`` (repeatable). A command
+    that cannot do its job prints one plain message to the error stream, with no
+    traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--group``).
     """
     parser = _parser()
     try:
@@ -41,6 +60,12 @@ def main(argv=None) -> int:
         if args.command is None:
             parser.print_help()
             return 1
+        if args.command == "runs":
+            return _runs(args.data, args.user, args.group, args.to, args.out)
+        if args.command == "show":
+            return _show(args.run_folder)
+        if args.command == "export":
+            return _export(args.run_folder, args.kinds, args.out)
         folders = [Path(p) for p in args.plugins or [_DEFAULT_PLUGINS]]
         if args.command == "plugins":
             return _plugins(folders)
@@ -52,12 +77,18 @@ def main(argv=None) -> int:
             args.bench,
             args.assignments,
             args.accept_no_limits,
+            data=args.data,
+            user=args.user,
+            group=args.group,
+            name=args.name,
+            sample=args.sample,
+            notes=args.notes,
         )
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
     except (_CliError, BenchError, Refused) as error:
         print(f"error: {_one_line(error)}", file=sys.stderr)
-        return 1
+        return _EXIT_USAGE if isinstance(error, _Usage) else 1
     except KeyboardInterrupt:
         return _EXIT_ABORTED
 
@@ -86,7 +117,9 @@ def _parser() -> _Parser:
         "experiment", help='a plugin name, or "plugin:module:object" to be exact'
     )
     run.add_argument(
-        "--bench", required=True, metavar="BENCH.toml", help="the bench file"
+        "--bench",
+        metavar="BENCH.toml",
+        help="the bench file (with --data: the user's bench.toml by default)",
     )
     run.add_argument(
         "--set",
@@ -100,6 +133,43 @@ def _parser() -> _Parser:
         "--accept-no-limits",
         action="store_true",
         help="run although a channel has no limits on this bench",
+    )
+    run.add_argument(
+        "--data", metavar="DIR", help="the data folder: save the run in it"
+    )
+    run.add_argument("--user", help="with --data: the user (made if missing)")
+    run.add_argument("--group", help='with --data: the experiment group, e.g. "FETs"')
+    run.add_argument("--name", default="", help="with --data: the run's name")
+    run.add_argument("--sample", default="", help="with --data: the sample")
+    run.add_argument("--notes", default="", help="with --data: notes")
+    runs = commands.add_parser(
+        "runs", help="list the runs of a data folder, newest first"
+    )
+    runs.add_argument("--data", required=True, metavar="DIR", help="the data folder")
+    runs.add_argument("--user", help="only this user's runs")
+    runs.add_argument("--group", help="only this experiment group's runs")
+    runs.add_argument(
+        "--to", choices=("csv", "feather"), help="write the list to a file"
+    )
+    runs.add_argument("--out", metavar="FILE", help="with --to: the file to write")
+    show = commands.add_parser(
+        "show", help="show a run: its record, first points and the end of its log"
+    )
+    show.add_argument("run_folder", metavar="RUN_FOLDER", help="the run's folder")
+    export = commands.add_parser(
+        "export", help="write a run's points as csv, feather or png"
+    )
+    export.add_argument("run_folder", metavar="RUN_FOLDER", help="the run's folder")
+    export.add_argument(
+        "--to",
+        dest="kinds",
+        action="append",
+        required=True,
+        metavar="KIND",
+        help="csv, feather or png (repeatable)",
+    )
+    export.add_argument(
+        "--out", metavar="DIR", help="where to write (default: exports/ in the run)"
     )
     return parser
 
@@ -240,7 +310,39 @@ class _Printer:
             print(f"run: {data['state']}", file=sys.stderr, flush=True)
 
 
-def _run(folders, experiment, bench_path, assignments, accept_no_limits) -> int:
+def _run(
+    folders,
+    experiment,
+    bench_path,
+    assignments,
+    accept_no_limits,
+    *,
+    data=None,
+    user=None,
+    group=None,
+    name="",
+    sample="",
+    notes="",
+) -> int:
+    workspace = None
+    found = None
+    if data is not None:
+        if not user or not group:
+            raise _Usage("--data needs --user and --group, to say whose run it is")
+        workspace = Workspace(Path(data))
+        try:
+            found = workspace.user(user)
+        except LookupError:
+            pass
+        if bench_path is None and found is not None and found.bench_path.is_file():
+            bench_path = found.bench_path
+        if bench_path is None:
+            raise _CliError(
+                "no bench: give --bench, or put a bench.toml in the user's folder "
+                f"{workspace.data_folder / folder_name(user)}"
+            )
+    elif bench_path is None:
+        raise _CliError("--bench is required unless --data is given")
     bench = _load_bench(bench_path)
     try:
         entry = plugins_module.resolve(
@@ -252,20 +354,61 @@ def _run(folders, experiment, bench_path, assignments, accept_no_limits) -> int:
     params = _params(
         SimpleNamespace(parameters=entry.declared["parameters"]), assignments
     )
+    save = None
+    if workspace is not None:
+        if found is None:
+            found = workspace.create_user(user)
+        found = workspace.use(found)
+        try:
+            folder = workspace.group_folder(found, group)
+        except ValueError as error:
+            raise _CliError(str(error)) from None
+        save = SaveTo(
+            folder,
+            {"folder": found.folder.name, "name": found.profile.name},
+            group,
+            name,
+            sample,
+            notes,
+        )
     printer = _Printer(entry.declared["columns"])
     session = Session(folders, bench, on_event=printer.event)
     try:
         try:
-            session.start(experiment, params, accept_no_limits=accept_no_limits)
+            session.start(
+                experiment, params, accept_no_limits=accept_no_limits, save=save
+            )
         except KeyboardInterrupt:
             print("interrupted before the run started", file=sys.stderr, flush=True)
             return _EXIT_ABORTED
         result = _wait(session)
         session.close()  # also delivers the events still queued, rows included
         printer.show_header()
-        return _report(result, printer.rows)
+        code = _report(result, printer.rows)
+        if result.folder is not None:
+            _after_save(result.folder, found)
+        return code
     finally:
         session.close()
+
+
+def _after_save(folder: Path, user: User) -> None:
+    """Export what the user's profile asks for, then say where everything is.
+
+    An export that fails is printed and logged; it never changes the exit code.
+    """
+    print(f"run folder: {folder}", flush=True)
+    for kind in user.profile.export_after_run:
+        try:
+            for path in export_module.export(open_run(folder), [kind]):
+                print(f"exported: {path}", flush=True)
+        except Exception as error:
+            text = f"Export to {kind} failed: {_one_line(error)}"
+            print(f"warning: {text}", file=sys.stderr, flush=True)
+            try:
+                append_log(folder, [text])
+            except OSError:
+                pass
 
 
 def _wait(session: Session) -> RunResult:
@@ -310,3 +453,147 @@ def _report(result: RunResult, rows: int) -> int:
     if state is RunState.DONE:
         return 0
     return _EXIT_ABORTED if state is RunState.ABORTED else 1
+
+
+# runs, show, export
+
+
+def _local(stamp, seconds=False) -> str:
+    """A record's UTC time as the machine's local time, to the minute (or second)."""
+    try:
+        moment = datetime.fromisoformat(stamp).astimezone()
+    except TypeError, ValueError:
+        return str(stamp or "")
+    return moment.strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
+
+
+def _runs(data, user, group, to, out) -> int:
+    if to is not None and not out:
+        raise _CliError("--to needs --out, the file to write")
+    data = Path(data)
+    workspace = Workspace(data)
+    bases = [data]
+    if user is not None:
+        try:
+            bases = [workspace.user(user).folder]
+        except LookupError as error:
+            raise _CliError(str(error)) from None
+    if group is not None:
+        if user is None:
+            bases = [u.folder for u in workspace.users()]
+        parts = group.replace("\\", "/").split("/")
+        bases = [base.joinpath(*map(folder_name, parts)) for base in bases]
+    found = [run for base in bases for run in workspace.runs(base)]
+    found.sort(key=lambda r: (r.started, r.folder.as_posix()), reverse=True)
+    if not found:
+        print("No runs.")
+        return 0
+    cells = [
+        (
+            _local(run.started),
+            run.state,
+            run.experiment,
+            run.name,
+            str(run.points),
+            run.folder.relative_to(data).as_posix(),
+        )
+        for run in found
+    ]
+    widths = [max(len(row[i]) for row in cells) for i in range(5)]
+    for row in cells:
+        head = [cell.ljust(width) for cell, width in zip(row, widths)]
+        print("  ".join([*head, row[5]]).rstrip())
+    if to is not None:
+        rows = [run.row(relative_to=data) for run in found]
+        print(export_module.export_run_list(rows, Path(out), to))
+    return 0
+
+
+def _open(folder) -> StoredRun:
+    try:
+        return open_run(Path(folder))
+    except (FileNotFoundError, RecordFormatError, ValueError) as error:
+        raise _CliError(str(error)) from None
+
+
+def _show(folder) -> int:
+    run = _open(folder)
+    record = run.record
+    experiment = record.get("experiment") or {}
+    user = record.get("user") or {}
+    out = []
+
+    def line(label, text) -> None:
+        out.append(f"{label.ljust(12)}{text}".rstrip())
+
+    line("run", run.folder)
+    line(
+        "experiment",
+        f"{experiment.get('name') or experiment.get('entry')}  "
+        f"({experiment.get('plugin')} {experiment.get('version')})",
+    )
+    line("user", user.get("name") or "")
+    line("group", record.get("group") or "")
+    for label in ("name", "sample", "notes"):
+        if record.get(label):
+            line(label, _one_line(record[label]))
+    line("parameters", "")
+    for item in record.get("parameters") or ():
+        unit = f" {item['unit']}" if item.get("unit") else ""
+        out.append(f"  {item['name']} = {item.get('value')}{unit}")
+    line("roles", "")
+    for item in record.get("roles") or ():
+        where = item["instrument"] + (
+            f":{item['channel']}" if item.get("channel") else ""
+        )
+        out.append(f"  {item['name']} ({item['role']}): {where}")
+    line("instruments", "")
+    for item in record.get("instruments") or ():
+        identity = item.get("identity") or "identity not read"
+        out.append(
+            f"  {item['name']}: {item['driver']} {item.get('version') or ''}, "
+            f"{item.get('address')}, {_one_line(identity)}".replace(" ,", ",")
+        )
+    line("started", _local(record.get("started"), seconds=True))
+    line("ended", _local(record.get("ended"), seconds=True))
+    line("state", record.get("state"))
+    if record.get("state") == "interrupted":
+        out.append("interrupted: the app stopped before it ended")
+    safe = record.get("safe")
+    if safe is True:
+        line("safe", "yes: the instruments were left at their safe state")
+    elif safe is False:
+        why = "; ".join(_one_line(x) for x in record.get("not_safe") or ())
+        line("safe", f"NO: {why or 'the instruments were not made safe'}")
+    else:
+        line("safe", "not known")
+    if record.get("error"):
+        line("error", _one_line(record["error"]))
+    table = run.table()
+    line("points", table.num_rows)
+    printer = _Printer(record["columns"])
+    out.append(printer.header)
+    for point in table.slice(0, 5).to_pylist():
+        cells = ["" if point.get(n) is None else _cell(point[n]) for n in printer.names]
+        out.append(printer._line(cells))
+    log = run.log()
+    if log:
+        out.append(f"log (last {min(len(log), 10)} of {len(log)} lines):")
+        for entry in log[-10:]:
+            out.append(
+                f"  {entry.get('time')} {entry.get('level')} {entry.get('source')}: "
+                f"{_one_line(entry.get('message'))}"
+            )
+    print("\n".join(out))
+    return 0
+
+
+def _export(folder, kinds, out) -> int:
+    run = _open(folder)
+    try:
+        written = export_module.export(run, kinds, Path(out) if out else None)
+    except ValueError as error:
+        raise _CliError(str(error)) from None
+    for path in written:
+        print(path)
+    return 0

@@ -17,6 +17,7 @@ import dataclasses
 import importlib
 import os
 import queue
+import signal
 import sys
 import threading
 import time
@@ -72,6 +73,9 @@ class Closing(Exception):
 
 def main(entry: str) -> int:
     """Serve the entry until ``shutdown`` or the end of input. Never returns normally."""
+    # A worker is controlled through its protocol only: the Ctrl+C of a terminal reaches
+    # the whole process group, and the core answers it by itself.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     out = os.fdopen(os.dup(1), "wb")  # the protocol keeps the real standard output
     os.dup2(2, 1)  # what the author prints, or a C library writes, goes to stderr
     sys.stdout = sys.stderr

@@ -8,6 +8,7 @@ only sleeps are the ones where the assertion is that nothing happens.
 import importlib.util
 import json
 import queue
+import signal
 import subprocess
 import sys
 import threading
@@ -357,6 +358,19 @@ def test_describe_is_what_the_manifest_computes(start, folder):
         core = start(entry)
         expected = json.loads(json.dumps(manifest.describe(entry, obj)))
         assert core.request("describe") == expected
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_a_worker_ignores_the_interrupt_of_the_terminal(start):
+    # Ctrl+C in a terminal reaches the whole process group; a worker is controlled
+    # through its protocol only.
+    for entry in ("file_meter:FileMeter", "exps:sweep"):
+        core = start(entry)
+        core.hello()
+        core.proc.send_signal(signal.SIGINT)
+        time.sleep(0.3)
+        assert core.proc.poll() is None
+        assert core.request("describe")["entry"] == entry
 
 
 def test_an_entry_that_raises_at_import_fails_without_hello(start):

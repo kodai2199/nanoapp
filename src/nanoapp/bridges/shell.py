@@ -70,7 +70,10 @@ class Shell(Bridge):
     @staticmethod
     def _family_of(font: str) -> str:
         """The family to use for ``font``; the system's when Inter cannot be loaded."""
-        return (fonts.load() if font == "inter" else "") or fonts.system_family()
+        system = (
+            fonts.system_family()
+        )  # first, before any font is set on the application
+        return (fonts.load() if font == "inter" else "") or system
 
     def apply_font(self) -> None:
         from PySide6.QtGui import QGuiApplication

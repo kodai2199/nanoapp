@@ -21,6 +21,8 @@ FILES = (
 
 # Font ids Qt gave each file added, so a second `load` adds nothing.
 _loaded: dict[Path, int] = {}
+# The system's family as first asked, before the app sets its own font on the application.
+_system: str | None = None
 
 
 def load() -> str:
@@ -55,7 +57,15 @@ def load() -> str:
 
 
 def system_family() -> str:
-    """The system's default UI family, whatever the application font was set to."""
-    from PySide6.QtGui import QFontDatabase
+    """The system's default UI family, read once: the first answer is kept.
 
-    return QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont).family()
+    The app asks it before it sets its own font, so what it gives is the system's, never ours.
+    """
+    global _system
+    if _system is None:
+        from PySide6.QtGui import QFontDatabase
+
+        _system = QFontDatabase.systemFont(
+            QFontDatabase.SystemFont.GeneralFont
+        ).family()
+    return _system

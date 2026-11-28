@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 from typing import Any
@@ -20,9 +21,27 @@ SEPARATOR = " › "
 _WORDS = re.compile(r"[\W_]+")
 
 
+# Letters that do not decompose into a base letter and a mark, folded to what one types without them.
+_LETTERS = str.maketrans(
+    {
+        "\u00f8": "o",
+        "\u0142": "l",
+        "\u0111": "d",
+        "\u00e6": "ae",
+        "\u0153": "oe",
+        "\u00df": "ss",
+        "\u0131": "i",
+        "\u00fe": "th",
+    }
+)
+MAX_AGE = (
+    2.0  # seconds an index may be used for the empty query before it is read again
+)
+
+
 def fold(text: str) -> str:
     """``text`` without case and accents, for matching."""
-    plain = unicodedata.normalize("NFKD", text.casefold())
+    plain = unicodedata.normalize("NFKD", text.casefold().translate(_LETTERS))
     return "".join(char for char in plain if not unicodedata.combining(char))
 
 
@@ -101,6 +120,7 @@ class Finder(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._index: list[Entry] | None = None
+        self._built = 0.0
         self._commands: list[Entry] = []
         users.usersChanged.connect(self._drop)
         groups.groupsChanged.connect(self._drop)
@@ -144,6 +164,7 @@ class Finder(Bridge):
     def _entries(self) -> list[Entry]:
         if self._index is None:
             self._index = self._build()
+            self._built = time.monotonic()
         return self._index
 
     @Slot()
@@ -177,6 +198,8 @@ class Finder(Bridge):
     def find(self, text: str) -> list:
         """At most 8 results: ``{kind, title, subtitle, user, group, command}``, best first."""
         query = fold(text).strip()
+        if not query and time.monotonic() - self._built > MAX_AGE:
+            self._index = None  # opened again: what changed outside the app shows
         entries = self._entries()
         if not query:
             return self._suggestions(entries)

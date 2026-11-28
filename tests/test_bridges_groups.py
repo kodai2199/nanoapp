@@ -362,15 +362,6 @@ def test_last_and_children(bridges: Set, chosen: Path) -> None:
     assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["e"]
 
 
-def test_choosing_a_group_does_not_rebuild_the_list(bridges: Set, chosen: Path) -> None:
-    bridges.groups.create("g")
-    rebuilt: list[int] = []
-    bridges.groups.groupsChanged.connect(lambda: rebuilt.append(1))
-    assert bridges.shell.chooseGroup("g")
-    assert not rebuilt
-    assert bridges.groups.groups[0]["last"] is True
-
-
 def test_last_follows_the_user_and_is_gone_with_the_group(
     bridges: Set, chosen: Path, trashed: list[Path]
 ) -> None:
@@ -407,3 +398,38 @@ def test_open_folder_without_a_user_is_not_found(bridges: Set) -> None:
     failures = collect(bridges.groups)
     assert not bridges.groups.openFolder("a")
     assert [code for code, _ in failures] == ["not-found"]
+
+
+def test_a_group_that_is_a_link_out_of_the_data_folder_is_not_opened(
+    bridges: Set, chosen: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr(
+        settings_module, "open_folder", lambda path: opened.append(path) or True
+    )
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    bridges.groups.create("real")
+    try:
+        (chosen / "escape").symlink_to(outside, target_is_directory=True)
+        (chosen / "inner").symlink_to(chosen / "real", target_is_directory=True)
+    except OSError, NotImplementedError:
+        pytest.skip("symlinks cannot be made here")
+    bridges.groups.refresh()
+    failures = collect(bridges.groups)
+    assert not bridges.groups.openFolder("escape")
+    assert [code for code, _ in failures] == ["not-found"]
+    assert bridges.groups.openFolder("inner")
+    assert opened == [chosen / "inner"]
+
+
+def test_last_is_live_but_does_not_rebuild_the_view(bridges: Set, chosen: Path) -> None:
+    bridges.groups.create("g")
+    bridges.groups.create("h")
+    told: list[int] = []
+    bridges.groups.groupsChanged.connect(lambda: told.append(1))
+    assert bridges.shell.chooseGroup("g")
+    assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["g"]
+    assert bridges.shell.chooseGroup("h")
+    assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["h"]
+    assert told == []  # the screen would lose its selection

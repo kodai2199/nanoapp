@@ -7,6 +7,8 @@ import pytest
 
 from nanoapp import fonts
 
+pytest_plugins = ("tests.bridges_support",)
+
 SHIPPED = [
     "Inter-Regular.ttf",
     "Inter-Medium.ttf",
@@ -151,3 +153,27 @@ def test_the_app_starts_in_inter_and_follows_the_setting(
     shown.settle()
     assert QGuiApplication.font().family() == fonts.system_family()
     assert _text_families(shown) == {fonts.system_family()}
+
+
+def test_the_system_family_is_kept_from_the_first_ask(
+    qapp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The fixture has forced Inter on the application; the system's own family is still asked.
+    monkeypatch.setattr(fonts, "_system", None)
+    first = fonts.system_family()
+    assert first and first != "Inter"
+    assert fonts._system == first
+    monkeypatch.setattr(fonts, "_system", "kept")
+    assert fonts.system_family() == "kept"  # read once, not again
+
+
+def test_the_shell_asks_the_system_family_even_for_inter(
+    qapp, make_set, folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[int] = []
+    real = fonts.system_family
+    monkeypatch.setattr(fonts, "system_family", lambda: asked.append(1) or real())
+    shell = make_set().shell
+    assert shell.font == "inter" and shell.fontFamily == "Inter"
+    assert asked  # before any setFont of the app
+    assert shell.fontFamily != real()

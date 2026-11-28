@@ -313,6 +313,8 @@ def test_a_name_without_a_letter_or_digit_is_invalid(bridges, name: str) -> None
         ("ada_lovelace", "AL"),
         ("  spaced   out  ", "SO"),
         ("ß", "ß"),
+        ("e\u0301lodie", "\u00c9"),  # decomposed
+        ("a\u0301na b\u0301", "\u00c1B"),
         ("(x) 42", "X"),
         ("42", "4"),
         ("-", "-"),
@@ -395,3 +397,29 @@ def test_open_folder_reports_a_file_manager_that_fails(
     failures = collect(bridges.users)
     assert not bridges.users.openFolder(folder)
     assert [code for code, _ in failures] == ["os-error"]
+
+
+def make_link(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError, NotImplementedError:
+        pytest.skip("symlinks cannot be made here")
+
+
+def test_a_user_that_is_a_link_out_of_the_data_folder_is_not_opened(
+    bridges: Set, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr(
+        settings_module, "open_folder", lambda path: opened.append(path) or True
+    )
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    inside = bridges.users.create("Inside")
+    make_link(data(bridges) / "Linked", outside)
+    make_link(data(bridges) / "Twin", data(bridges) / inside)
+    failures = collect(bridges.users)
+    assert not bridges.users.openFolder("Linked")
+    assert [code for code, _ in failures] == ["not-found"]
+    assert bridges.users.openFolder("Twin")  # resolves inside: allowed
+    assert opened == [data(bridges) / "Twin"]

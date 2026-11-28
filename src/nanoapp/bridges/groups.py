@@ -44,7 +44,11 @@ def _match(parent: Path, part: str) -> str | None:
 
 class Groups(Bridge):
     """One dict per group: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``, ``last``,
-    ``children``."""
+    ``children``.
+
+    ``last`` is for drawing a tag on the user's last group, not for selecting it: the window
+    selects with `Shell.lastGroup` and `Shell.startState`.
+    """
 
     groupsChanged = Signal()
 
@@ -106,8 +110,8 @@ class Groups(Bridge):
     def _mark_last(self) -> None:
         """The user's last group changed: move the ``last`` flag, without reading the folder.
 
-        No ``groupsChanged``: a view that rebuilds on it loses its place, and this one fires on
-        every choice of a group. A binding that must follow the flag reads `Shell.lastGroup`.
+        No ``groupsChanged``: the groups screen rebuilds its model on it and loses the selection,
+        and this fires on every choice of a group. The flag is live in `groups` all the same.
         """
         last = self._shell.lastGroup
         for row in self._groups:
@@ -121,7 +125,11 @@ class Groups(Bridge):
         if folder is None:
             self._fail("not-found", path)
             return False
-        if not show_folder(folder):
+        shown = show_folder(folder, self._context.data_folder)
+        if shown is None:
+            self._fail("not-found", path)
+            return False
+        if not shown:
             self._fail("os-error", str(folder))
             return False
         return True

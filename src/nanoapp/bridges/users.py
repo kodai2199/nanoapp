@@ -27,6 +27,7 @@ def initials(name: str) -> str:
     Words are split on spaces, hyphens and underscores; a name with no letter gives its first
     character, and an empty one ``?``.
     """
+    name = unicodedata.normalize("NFC", name)
     letters = []
     for word in _WORDS.split(name.strip()):
         found = next((char for char in word if char.isalpha()), "")
@@ -43,10 +44,23 @@ def avatar(folder: str) -> int:
     return int.from_bytes(digest.digest()[:8], "big") % AVATARS
 
 
-def show_folder(folder: Path) -> bool:
-    """Show ``folder`` through `Settings`'s replaceable `open_folder` (looked up at call time)."""
+def inside(folder: Path, data_folder: Path) -> bool:
+    """Whether ``folder``, once its links are resolved, is inside the resolved data folder."""
+    try:
+        return folder.resolve().is_relative_to(data_folder.resolve())
+    except OSError, RuntimeError:  # a loop of links, say
+        return False
+
+
+def show_folder(folder: Path, data_folder: Path) -> bool | None:
+    """Show ``folder`` through `Settings`'s replaceable `open_folder` (looked up at call time).
+
+    None, with nothing shown, when ``folder`` resolves outside ``data_folder`` (a link to elsewhere).
+    """
     from nanoapp.bridges import settings  # settings imports this module
 
+    if not inside(folder, data_folder):
+        return None
     return settings.open_folder(folder)
 
 
@@ -138,7 +152,11 @@ class Users(Bridge):
         except LookupError:
             self._fail("not-found", folder)
             return False
-        if not show_folder(user.folder):
+        shown = show_folder(user.folder, self._context.data_folder)
+        if shown is None:
+            self._fail("not-found", folder)
+            return False
+        if not shown:
             self._fail("os-error", str(user.folder))
             return False
         return True

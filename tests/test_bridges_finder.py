@@ -290,3 +290,46 @@ def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
         bridges.finder.find(text)
         spent.append(time.perf_counter() - start)
     assert statistics.median(spent) < 0.05, spent
+
+
+@pytest.mark.parametrize(
+    ("name", "query"),
+    [
+        ("Søren", "soren"),
+        ("Łukasz", "lukasz"),
+        ("Đorđe", "dorde"),
+        ("Æther", "aether"),
+        ("Œuvre", "oeuvre"),
+        ("Straße", "strasse"),
+        ("Iğdır ısı", "isi"),
+        ("Þór", "thor"),
+        ("SØREN", "SØREN"),
+        ("søren", "SOREN"),
+    ],
+)
+def test_letters_that_do_not_decompose_are_folded(
+    bridges: Set, name: str, query: str
+) -> None:
+    bridges.users.create(name)
+    assert [r["title"] for r in bridges.finder.find(query)] == [name]
+
+
+def test_the_index_is_rebuilt_when_it_is_old(
+    found: Set, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp.bridges import finder as finder_module
+
+    now = [1000.0]
+    monkeypatch.setattr(finder_module.time, "monotonic", lambda: now[0])
+    found.finder.refresh()
+    assert titles(found, "by hand") == []
+    (found.context.data_folder / "Zoe" / "by hand").mkdir()
+    now[0] += 1.9
+    found.finder.find("")
+    assert titles(found, "by hand") == []  # still young
+    now[0] += 0.2
+    found.finder.find("")  # the empty query, when opened, rebuilds an old index
+    assert titles(found, "by hand") == ["group:by hand"]
+    (found.context.data_folder / "Zoe" / "by hand 2").mkdir()
+    found.finder.refresh()
+    assert titles(found, "by hand 2") == ["group:by hand 2"]

@@ -10,10 +10,12 @@ REAL_HOME = Path(os.environ["NANOAPP_TEST_REAL_HOME"])
 
 
 def test_home_and_system_folders_are_not_the_real_ones() -> None:
-    assert Path.home() != REAL_HOME
+    fake = Path.home()
+    assert fake != REAL_HOME
     folders = system_folders()
+    # On Windows the temporary folder, and so the fake home, lies inside the real home.
     for folder in (folders.settings, folders.logs, folders.documents):
-        assert not str(folder).startswith(str(REAL_HOME) + os.sep)
+        assert folder.is_relative_to(fake), folder
 
 
 def test_writing_under_the_real_home_is_refused() -> None:

@@ -4,6 +4,7 @@ import json
 import os
 import queue
 import threading
+import time
 
 import pytest
 
@@ -501,6 +502,54 @@ def test_a_request_times_out_and_the_late_reply_is_dropped(pair):
     release.set()  # the late reply for "stuck" now arrives and must be ignored
     assert a.request("next", timeout=WAIT) == "next"
     assert not a.closed
+
+
+def test_quiet_allows_a_long_call_that_keeps_sending_notices(pair):
+    def handler(method, params):
+        for _ in range(20):
+            time.sleep(0.02)
+            channels["b"].notify("progress")
+        return "done"
+
+    channels = {}
+    a, b = pair.wire(b={"on_request": handler})
+    channels["b"] = b
+    started = time.monotonic()
+    assert a.request("long", quiet=0.2) == "done"
+    assert time.monotonic() - started >= 0.35
+
+
+def test_quiet_raises_when_the_other_side_stays_silent(pair):
+    release = threading.Event()
+
+    def handler(method, params):
+        release.wait(WAIT)
+
+    a, _ = pair.wire(b={"on_request": handler})
+    started = time.monotonic()
+    with pytest.raises(CallTimeout):
+        a.request("stuck", quiet=0.2)
+    release.set()
+    assert 0.15 <= time.monotonic() - started < 2.0
+
+
+def test_quiet_is_counted_from_the_last_frame_and_timeout_still_caps_the_total(pair):
+    release = threading.Event()
+
+    def handler(method, params):
+        for _ in range(100):
+            time.sleep(0.02)
+            channels["b"].notify("progress")
+        release.wait(WAIT)
+
+    channels = {}
+    a, b = pair.wire(b={"on_request": handler})
+    channels["b"] = b
+    started = time.monotonic()
+    with pytest.raises(CallTimeout):
+        a.request("long", timeout=0.3, quiet=0.2)
+    release.set()
+    assert 0.25 <= time.monotonic() - started < 1.0
 
 
 # closing

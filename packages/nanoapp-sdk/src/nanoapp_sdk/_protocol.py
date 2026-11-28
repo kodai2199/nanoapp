@@ -8,6 +8,7 @@ One JSON object per line (UTF-8), in three shapes: a request ``{"id", "method",
 import json
 import queue
 import threading
+import time
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
@@ -102,6 +103,9 @@ class Channel:
         self._pending: dict[int, _Call] = {}
         self._next_id = 1
         self._closed = False
+        self._last_frame = (
+            0.0  # time.monotonic() of the latest line from the other side
+        )
         self._jobs: queue.Queue[tuple[int, str, dict] | None] = queue.Queue()
 
     @property
@@ -122,11 +126,19 @@ class Channel:
         """Send a notice; raises ChannelClosed if the channel is gone."""
         self._send({"method": method, "params": params})
 
-    def request(self, method: str, timeout: float | None = None, **params: Any) -> Any:
+    def request(
+        self,
+        method: str,
+        timeout: float | None = None,
+        quiet: float | None = None,
+        **params: Any,
+    ) -> Any:
         """Call a method on the other side and block for its result.
 
         Raises RemoteError for an error reply, CallTimeout when no reply comes in ``timeout``
-        seconds, ChannelClosed when the channel is or goes away.
+        seconds in all, or when nothing at all (notice, request or reply) has arrived from the
+        other side for ``quiet`` seconds since the later of the request and the last frame,
+        ChannelClosed when the channel is or goes away.
         """
         call = _Call()
         with self._lock:
@@ -136,15 +148,41 @@ class Channel:
             self._next_id += 1
             self._pending[ident] = call
         try:
+            started = time.monotonic()
             self._send({"id": ident, "method": method, "params": params})
-            if not call.done.wait(timeout):
-                raise CallTimeout(f"no reply to {method!r} in {timeout} s")
+            self._wait(call, method, started, timeout, quiet)
         finally:
             with self._lock:
                 self._pending.pop(ident, None)
         if call.error is not None:
             raise call.error
         return call.result
+
+    def _wait(
+        self,
+        call: _Call,
+        method: str,
+        started: float,
+        timeout: float | None,
+        quiet: float | None,
+    ) -> None:
+        total = None if timeout is None else started + timeout
+        while True:
+            limits = []
+            if total is not None:
+                limits.append(total)
+            if quiet is not None:
+                limits.append(max(started, self._last_frame) + quiet)
+            if not limits:
+                call.done.wait()
+                return
+            if call.done.wait(max(0.0, min(limits) - time.monotonic())):
+                return
+            now = time.monotonic()
+            if total is not None and now >= total:
+                raise CallTimeout(f"no reply to {method!r} in {timeout} s")
+            if quiet is not None and now >= max(started, self._last_frame) + quiet:
+                raise CallTimeout(f"nothing heard for {quiet} s waiting for {method!r}")
 
     def close(self) -> None:
         """Close the writer and fail every waiting call. Safe to call more than once."""
@@ -200,6 +238,7 @@ class Channel:
                     break
                 if not line.strip():
                     continue
+                self._last_frame = time.monotonic()
                 try:
                     self._dispatch(decode(line))
                 except ProtocolError as exc:

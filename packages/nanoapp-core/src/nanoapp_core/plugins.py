@@ -72,7 +72,7 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     found: list[Plugin] = []
     seen: dict[str, Plugin] = {}
     for root in folders:
-        root = Path(root)
+        root = Path(root).resolve()  # workers start in the plugin folder
         if not root.is_dir():
             continue
         for folder in sorted(root.iterdir(), key=lambda path: path.name):

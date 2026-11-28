@@ -41,8 +41,7 @@ def main(argv=None) -> int:
         if args.command is None:
             parser.print_help()
             return 1
-        # absolute: a worker starts in its plugin folder, where a relative path breaks
-        folders = [Path(p).resolve() for p in args.plugins or [_DEFAULT_PLUGINS]]
+        folders = [Path(p) for p in args.plugins or [_DEFAULT_PLUGINS]]
         if args.command == "plugins":
             return _plugins(folders)
         if args.command == "bench":
@@ -114,16 +113,39 @@ def _plugins(folders) -> int:
         print(f"no plugins found in {', '.join(str(f) for f in folders)}")
         return 0
     width = max(len(plugin.name) for plugin in found)
+    versions = max(len(plugin.version or "-") for plugin in found)
     for plugin in found:
+        head = (
+            f"{plugin.name.ljust(width)}  {(plugin.version or '-').ljust(versions)}  "
+        )
         if plugin.problem is not None:
-            what = f"problem: {_one_line(plugin.problem)}"
+            lines = [f"problem: {_one_line(plugin.problem)}"]
         else:
-            what = ", ".join(f"{e.kind}: {e.name}" for e in plugin.entries)
-        line = f"{plugin.name.ljust(width)}  {plugin.version or '-'}  {what}"
-        print(line.rstrip())
+            lines = _entry_lines(plugin)
+        # a plugin with several entries goes on: one entry per line, under the first
+        for number, text in enumerate(lines or [""]):
+            prefix = head if number == 0 else " " * len(head)
+            print((prefix + text).rstrip())
         for text in plugin.warnings:
             print(f"warning: {_one_line(text)}", file=sys.stderr)
     return 0
+
+
+def _entry_lines(plugin) -> list[str]:
+    """``kind: title  (what to give run)`` for each entry of the plugin."""
+    kinds = [entry.kind for entry in plugin.entries]
+    titles = [f"{entry.kind}: {entry.name}" for entry in plugin.entries]
+    width = max(map(len, titles), default=0)
+    lines = []
+    for entry, title in zip(plugin.entries, titles):
+        # the plain name is enough when it names exactly one entry of that kind
+        ref = (
+            plugin.name
+            if kinds.count(entry.kind) == 1
+            else f"{plugin.name}:{entry.ref}"
+        )
+        lines.append(f"{title.ljust(width)}  ({ref})")
+    return lines
 
 
 # bench

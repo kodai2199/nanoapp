@@ -193,3 +193,10 @@ def test_python_path_on_posix(tmp_path, monkeypatch):
 def test_python_path_on_windows(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     assert python_path(tmp_path) == tmp_path / ".venv" / "Scripts" / "python.exe"
+
+
+def test_python_path_is_absolute_for_a_relative_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = python_path(Path("plug"))
+    assert path.is_absolute()
+    assert path.parent.parent.parent == (tmp_path / "plug").resolve()

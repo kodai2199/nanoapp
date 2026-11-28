@@ -312,3 +312,13 @@ def test_real_repository_lists_transfer_curve() -> None:
     assert entry.ref == "transfer_curve:transfer_curve"
     assert entry.name == "Transfer curve"
     assert resolve(list(found.values()), "transfer-curve", "experiment") is entry
+
+
+def test_find_stores_absolute_folders_for_relative_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(tmp_path / "roots", "alpha")
+    monkeypatch.chdir(tmp_path)
+    found = find([Path("roots")])
+    assert [p.folder for p in found] == [(tmp_path / "roots" / "alpha").resolve()]
+    assert found[0].folder.is_absolute()

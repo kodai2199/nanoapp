@@ -23,8 +23,12 @@ class EnvironmentProblem(Exception):
 
 
 def python_path(folder: Path) -> Path:
-    """The environment's interpreter, whether or not it exists yet."""
-    venv = Path(folder) / ".venv"
+    """The environment's interpreter, whether or not it exists yet; always absolute.
+
+    Workers start with the plugin folder as their working directory, so a path
+    relative to the current directory would not lead to the interpreter there.
+    """
+    venv = Path(folder).resolve() / ".venv"
     if sys.platform == "win32":
         return venv / "Scripts" / "python.exe"
     return venv / "bin" / "python"

@@ -131,12 +131,40 @@ def rows(out):
 def test_plugins_lists_every_plugin_and_its_entries(env):
     code, out, err = cli_run(env, "plugins", "--plugins", PLUGINS)
     assert code == 0, err
-    by_name = {line.split()[0]: line for line in out.splitlines()}
+    lines = out.splitlines()
+    by_name = {line.split()[0]: line for line in lines if not line.startswith(" ")}
     assert set(by_name) == {"file-source-meter", "scenarios"}
     assert "driver: File source meter" in by_name["file-source-meter"]
     assert "0.1.0" in by_name["scenarios"]
     for title in ("Sweep", "Divides", "Asks"):
-        assert f"experiment: {title}" in by_name["scenarios"]
+        assert sum(f"experiment: {title}" in line for line in lines) == 1
+
+
+def test_plugins_shows_what_to_give_run(env):
+    code, out, err = cli_run(env, "plugins", "--plugins", PLUGINS)
+    assert code == 0, err
+    lines = out.splitlines()
+    # one entry of its kind: the plain name; several: plugin:module:object
+    (single,) = [line for line in lines if line.startswith("file-source-meter")]
+    assert single.endswith("(file-source-meter)")
+    (sweep,) = [line for line in lines if "experiment: Sweep" in line]
+    assert sweep.split()[:5] == [
+        "scenarios",
+        "0.1.0",
+        "experiment:",
+        "Sweep",
+        "(scenarios:scenarios:sweep)",
+    ]
+    (asks,) = [line for line in lines if "experiment: Asks" in line]
+    assert asks.startswith(" ")  # under the plugin
+    assert asks.endswith("(scenarios:scenarios:asks)")
+
+
+def test_plugins_shows_the_plain_name_of_an_experiment_plugin_with_one_entry(env):
+    code, out, err = cli_run(env, "plugins", cwd=REPO)
+    assert code == 0, err
+    (line,) = [line for line in out.splitlines() if "Transfer curve" in line]
+    assert line.endswith("(transfer-curve)")
 
 
 def test_plugins_shows_the_problem_of_a_broken_plugin_and_lists_the_others(
@@ -305,6 +333,47 @@ def test_run_stopped_with_ctrl_c_ends_aborted_at_zero_volts(env, tmp_path):
     assert "NOT SAFE" not in err
     assert "Traceback" not in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups are POSIX")
+def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
+    env, tmp_path
+):
+    # A terminal sends SIGINT to the whole foreground process group: the command and
+    # its workers. The workers ignore it; the command stops the run cleanly.
+    path = write_bench(tmp_path, limits=SLOW)
+    proc = spawn(
+        env,
+        "run",
+        "scenarios:scenarios:sweep",
+        *common(path),
+        "--set",
+        "stop=30",
+        "--set",
+        "step=1",
+        start_new_session=True,
+    )
+    timer = threading.Timer(WAIT, proc.kill)
+    timer.start()
+    try:
+        assert "vg" in proc.stdout.readline()  # the header
+        assert proc.stdout.readline().strip()  # the first row
+        os.killpg(proc.pid, signal.SIGINT)
+        out, err = proc.communicate()
+    finally:
+        timer.cancel()
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)  # nothing of the group is left behind
+        except ProcessLookupError:
+            pass
+    assert proc.returncode == 130, err
+    assert len(out.splitlines()) < 30
+    assert "stopped:" in err
+    assert "NOT SAFE" not in err
+    assert "Python runtime state" not in err
+    assert "stopped answering" not in err
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+    assert filemeter.connects(tmp_path / "m") == 1
 
 
 def test_run_without_limits_needs_the_flag(env, tmp_path):

@@ -184,6 +184,31 @@ def test_an_unknown_name_raises_keyerror_listing_the_names(make):
             call()
 
 
+def test_a_relative_plugins_folder_connects_an_instrument(tmp_path, monkeypatch):
+    # Workers start in the plugin folder, so what leads to them must not depend on
+    # the current folder.
+    monkeypatch.chdir(HERE)
+    spec = {
+        "driver": "file-source-meter",
+        "address": str(tmp_path / "m"),
+        **DEFAULTS,
+    }
+    found = plugins.find([Path("plugins")])
+    assert not Path("plugins").is_absolute()
+    rig = Instruments(
+        bench.parse({"instruments": {"m": spec}}),
+        found,
+        on_change=lambda status: None,
+        on_notice=lambda name, method, params: None,
+        env={"offline": True},
+    )
+    try:
+        assert rig.connect("m").state is State.CONNECTED
+        assert filemeter.connects(tmp_path / "m") == 1
+    finally:
+        rig.close()
+
+
 def test_connect_reports_connecting_then_connected(make):
     rig = make()
     status = rig.instruments.connect("m")

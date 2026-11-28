@@ -1,0 +1,286 @@
+"""The groups bridge: the groups of the chosen user (M4 spec, F5, F6)."""
+
+from pathlib import Path
+
+import pytest
+from nanoapp_core.workspace import Workspace
+
+from tests.bridges_support import Set, collect, make_run
+
+pytest_plugins = ("tests.bridges_support",)
+
+
+@pytest.fixture
+def chosen(bridges: Set) -> Path:
+    """A chosen user, ``elodie``; the path is the user's folder."""
+    folder = bridges.users.create("elodie")
+    assert bridges.shell.chooseUser(folder)
+    return bridges.context.data_folder / folder
+
+
+def names(bridges: Set) -> list[str]:
+    return [g["path"] for g in bridges.groups.groups]
+
+
+def test_no_user_no_groups(bridges: Set) -> None:
+    assert bridges.groups.groups == []
+
+
+def test_a_created_group_is_found_by_the_core(bridges: Set, chosen: Path) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.create("Samples 1") == "Samples 1"
+    assert not failures
+    user = Workspace(bridges.context.data_folder).user(chosen.name)
+    assert Workspace(bridges.context.data_folder).groups(user) == ["Samples 1"]
+    (row,) = bridges.groups.groups
+    assert row == {
+        "path": "Samples 1",
+        "name": "Samples 1",
+        "parent": "",
+        "depth": 0,
+        "runs": 0,
+        "lastRun": "",
+    }
+
+
+def test_nested_groups_are_made_and_listed(bridges: Set, chosen: Path) -> None:
+    assert bridges.groups.create("a/b/c") == "a/b/c"
+    assert (chosen / "a" / "b" / "c").is_dir()
+    assert sorted(names(bridges)) == ["a", "a/b", "a/b/c"]
+    by_path = {g["path"]: g for g in bridges.groups.groups}
+    assert by_path["a/b/c"]["name"] == "c"
+    assert by_path["a/b/c"]["parent"] == "a/b"
+    assert by_path["a/b/c"]["depth"] == 2
+    assert by_path["a"]["parent"] == "" and by_path["a"]["depth"] == 0
+
+
+def test_groups_made_by_hand_or_by_the_core_appear_after_refresh(
+    bridges: Set, chosen: Path
+) -> None:
+    (chosen / "by hand" / "deep").mkdir(parents=True)
+    ws = Workspace(bridges.context.data_folder)
+    ws.group_folder(ws.user(chosen.name), "by core/x")
+    assert bridges.groups.groups == []
+    bridges.groups.refresh()
+    assert sorted(names(bridges)) == [
+        "by core",
+        "by core/x",
+        "by hand",
+        "by hand/deep",
+    ]
+
+
+def test_the_groups_follow_the_chosen_user(bridges: Set, chosen: Path) -> None:
+    bridges.groups.create("mine")
+    other = bridges.users.create("other")
+    (bridges.context.data_folder / other / "theirs").mkdir()
+    assert bridges.shell.chooseUser(other)
+    assert names(bridges) == ["theirs"]
+    bridges.shell.leaveUser()
+    assert bridges.groups.groups == []
+    bridges.shell.chooseUser(chosen.name)
+    assert names(bridges) == ["mine"]
+
+
+@pytest.mark.parametrize("path", ["Élodie's", "CON", "a/CON", "trailing.. "])
+def test_awkward_names_become_valid_folders(
+    bridges: Set, chosen: Path, path: str
+) -> None:
+    failures = collect(bridges.groups)
+    made = bridges.groups.create(path)
+    assert made and not failures
+    assert (chosen / made).is_dir()
+    assert not any(part.endswith((".", " ")) for part in made.split("/"))
+
+
+@pytest.mark.parametrize("path", ["", "   "])
+def test_a_blank_path_is_refused(bridges: Set, chosen: Path, path: str) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.create(path) == ""
+    assert failures == [("empty-name", "")]
+
+
+@pytest.mark.parametrize("path", ["a//b", "/a", "a/", "../x", "a/../b", "./a", "C:\\x"])
+def test_a_path_the_workspace_refuses_is_invalid(
+    bridges: Set, chosen: Path, path: str
+) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.create(path) == ""
+    assert [code for code, _ in failures] == ["invalid"]
+    assert sorted(p.name for p in chosen.iterdir()) == ["profile.json"]
+
+
+def test_a_part_that_is_a_run_is_invalid(bridges: Set, chosen: Path) -> None:
+    make_run(chosen / "r1")
+    failures = collect(bridges.groups)
+    assert bridges.groups.create("r1") == ""
+    assert bridges.groups.create("r1/inside") == ""
+    assert [code for code, _ in failures] == ["invalid", "invalid"]
+    assert not (chosen / "r1" / "inside").exists()
+
+
+@pytest.mark.parametrize("again", ["Samples", "SAMPLES", " samples "])
+def test_the_same_name_in_another_case_exists(
+    bridges: Set, chosen: Path, again: str
+) -> None:
+    assert bridges.groups.create("Samples")
+    failures = collect(bridges.groups)
+    assert bridges.groups.create(again) == ""
+    assert [code for code, _ in failures] == ["exists"]
+    assert sorted(p.name for p in chosen.iterdir()) == ["Samples", "profile.json"]
+
+
+def test_an_existing_group_cannot_be_made_again_and_a_new_one_uses_the_parent_as_is(
+    bridges: Set, chosen: Path
+) -> None:
+    assert bridges.groups.create("Top/inner")
+    failures = collect(bridges.groups)
+    assert bridges.groups.create("top/inner") == ""
+    assert bridges.groups.create("TOP") == ""
+    assert [code for code, _ in failures] == ["exists", "exists"]
+    assert bridges.groups.create("TOP/other") == "Top/other"
+    assert sorted(p.name for p in chosen.iterdir()) == ["Top", "profile.json"]
+
+
+def test_a_group_without_a_user_is_refused(bridges: Set) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.create("a") == ""
+    assert [code for code, _ in failures] == ["not-found"]
+    assert not bridges.context.data_folder.exists()
+
+
+def test_order_is_most_recent_run_first_then_empty_groups_by_path(
+    bridges: Set, chosen: Path
+) -> None:
+    for path in ("zeta", "Beta", "alpha", "old", "new/inner"):
+        bridges.groups.create(path)
+    make_run(chosen / "old" / "r1", "2026-01-01T10:00:00+00:00")
+    make_run(chosen / "new" / "inner" / "r2", "2026-06-01T10:00:00+00:00")
+    bridges.groups.refresh()
+    assert names(bridges) == ["new", "new/inner", "old", "alpha", "Beta", "zeta"]
+
+
+def test_runs_count_in_the_group_and_below(bridges: Set, chosen: Path) -> None:
+    bridges.groups.create("a/b")
+    make_run(chosen / "a" / "r1", "2026-02-01T10:00:00+00:00")
+    make_run(chosen / "a" / "b" / "r2", "2026-03-01T10:00:00+00:00")
+    make_run(chosen / "a" / "b" / "r3", "2026-02-15T10:00:00+00:00")
+    bridges.groups.refresh()
+    by_path = {g["path"]: g for g in bridges.groups.groups}
+    assert (by_path["a"]["runs"], by_path["a"]["lastRun"]) == (
+        3,
+        "2026-03-01T10:00:00+00:00",
+    )
+    assert (by_path["a/b"]["runs"], by_path["a/b"]["lastRun"]) == (
+        2,
+        "2026-03-01T10:00:00+00:00",
+    )
+    assert bridges.groups.runCount("a") == 3
+    assert bridges.groups.runCount("a/b") == 2
+
+
+def test_run_count_of_an_unknown_group(bridges: Set, chosen: Path) -> None:
+    failures = collect(bridges.groups)
+    assert bridges.groups.runCount("nope") == 0
+    assert bridges.groups.runCount("../elodie") == 0
+    assert [code for code, _ in failures] == ["not-found", "not-found"]
+
+
+def test_remove_needs_the_right_count_and_moves_to_the_trash(
+    bridges: Set, chosen: Path, trashed: list[Path]
+) -> None:
+    bridges.groups.create("a/b")
+    make_run(chosen / "a" / "b" / "r1")
+    failures = collect(bridges.groups)
+    assert bridges.groups.remove("a", 1)
+    assert not failures
+    assert not (chosen / "a").exists()
+    assert (trashed[0] / "b" / "r1" / "run.json").is_file()
+    assert bridges.groups.groups == []
+
+
+def test_a_stale_count_refuses(bridges: Set, chosen: Path, trashed: list[Path]) -> None:
+    bridges.groups.create("a")
+    make_run(chosen / "a" / "r1")
+    make_run(chosen / "a" / "r2")
+    failures = collect(bridges.groups)
+    assert not bridges.groups.remove("a", 1)
+    assert failures == [("count-changed", "2")]
+    assert (chosen / "a").is_dir() and trashed == []
+
+
+def test_removing_an_unknown_group(
+    bridges: Set, chosen: Path, trashed: list[Path]
+) -> None:
+    failures = collect(bridges.groups)
+    assert not bridges.groups.remove("nope", 0)
+    assert not bridges.groups.remove("../elodie", 0)
+    assert [code for code, _ in failures] == ["not-found", "not-found"]
+    assert trashed == [] and chosen.is_dir()
+
+
+def test_a_refusing_trash_leaves_everything_in_place(
+    bridges: Set, chosen: Path, refusing_trash: list[Path]
+) -> None:
+    bridges.groups.create("a")
+    assert bridges.shell.chooseGroup("a")
+    failures = collect(bridges.groups)
+    assert not bridges.groups.remove("a", 0)
+    assert failures == [("no-trash", "no trash here")]
+    assert (chosen / "a").is_dir()
+    assert bridges.shell.group == "a"
+    assert names(bridges) == ["a"]
+
+
+@pytest.mark.parametrize(
+    ("removed", "stays"),
+    [("a", False), ("a/b", False), ("a/b/c", True), ("x", True), ("a/y", True)],
+)
+def test_removing_the_chosen_group_or_one_above_it_leaves_it_not_one_below(
+    bridges: Set,
+    chosen: Path,
+    trashed: list[Path],
+    removed: str,
+    stays: bool,
+) -> None:
+    for path in ("a/b/c", "x", "a/y"):
+        bridges.groups.create(path)
+    assert bridges.shell.chooseGroup("a/b")
+    assert bridges.groups.remove(removed, 0)
+    assert bridges.shell.group == ("a/b" if stays else "")
+
+
+def test_a_group_whose_name_starts_like_the_removed_one_stays(
+    bridges: Set, chosen: Path, trashed: list[Path]
+) -> None:
+    bridges.groups.create("ab")
+    bridges.groups.create("a")
+    assert bridges.shell.chooseGroup("ab")
+    assert bridges.groups.remove("a", 0)
+    assert bridges.shell.group == "ab"
+
+
+def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(
+    bridges: Set, chosen: Path, trashed: list[Path]
+) -> None:
+    bridges.groups.create("g")
+    bad = chosen / "g" / "run1"
+    bad.mkdir()
+    (bad / "run.json").write_text("garbage{", encoding="utf-8")
+    failures = collect(bridges.groups)
+    assert bridges.groups.runCount("g") == 1
+    assert not bridges.groups.remove("g", 0)
+    assert failures == [("count-changed", "1")]
+    assert trashed == [] and (chosen / "g").is_dir()
+
+
+def test_a_user_folder_that_vanished_is_not_recreated(
+    bridges: Set, chosen: Path
+) -> None:
+    import shutil
+
+    shutil.rmtree(chosen)
+    failures = collect(bridges.groups)
+    assert bridges.groups.create("x") == ""
+    assert failures == [("not-found", chosen.name)]
+    assert not chosen.exists()

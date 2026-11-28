@@ -20,6 +20,7 @@ __all__ = [
     "BENCH",
     "PROFILE",
     "Profile",
+    "ProfileDamaged",
     "THEMES",
     "RunStats",
     "RunSummary",
@@ -113,6 +114,17 @@ class Profile:
         )
 
 
+class ProfileDamaged(Exception):
+    """A ``profile.json`` exists but cannot be read or is not an object; ``path`` is the file.
+
+    Raised instead of overwriting it: what is in it may be worth more than the defaults.
+    """
+
+    def __init__(self, path: Path, reason: object) -> None:
+        super().__init__(f"Profile {path} is unusable: {reason}")
+        self.path = path
+
+
 @dataclass(frozen=True)
 class User:
     """A user: the folder in the data folder and the profile read from it."""
@@ -177,7 +189,11 @@ class RunSummary:
 
 @dataclass(frozen=True)
 class RunStats:
-    """How many runs a folder holds and when the newest started (as stored; None if none)."""
+    """How many runs a folder holds and when the newest started (as stored; None if none).
+
+    ``count`` counts every run folder, readable or not; ``last_started`` comes from the
+    readable ones.
+    """
 
     count: int
     last_started: str | None
@@ -304,7 +320,21 @@ class Workspace:
         return self._load(user.folder)
 
     def save_profile(self, user: User, profile: Profile) -> User:
-        """Write ``profile`` into the user's folder and return the user with it."""
+        """Write ``profile`` into the user's folder and return the user with it.
+
+        ProfileDamaged, with nothing written, when the folder already holds a ``profile.json``
+        that cannot be read or is not an object. A missing one is written.
+        """
+        path = user.folder / PROFILE
+        try:
+            current = read_json(path)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as error:  # includes JSONDecodeError
+            raise ProfileDamaged(path, error) from error
+        else:
+            if not isinstance(current, dict):
+                raise ProfileDamaged(path, "not a JSON object")
         write_json(user.folder / PROFILE, profile.to_json())
         return User(user.folder, profile)
 
@@ -382,6 +412,8 @@ class Workspace:
     ) -> tuple[int, str | None]:
         """Count the runs under ``parent`` with the rules of ``runs``, reading each record once.
 
+        A run folder whose record cannot be read still counts (with no start time).
+
         When ``groups`` is given, each group below ``parent`` is added to it by relative path,
         counting the runs in it and in the groups below it.
         """
@@ -399,11 +431,13 @@ class Workspace:
                 continue
             except (OSError, ValueError) as error:
                 log.warning("Run %s skipped, record unreadable: %s", path, error)
+                total = _merge(total, (1, None))  # still a run folder: it counts
                 continue
             try:
                 started = _summary(path, record).started
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 log.warning("Run %s skipped, record unusable: %s", path, error)
+                total = _merge(total, (1, None))
                 continue
             total = _merge(total, (1, started))
         return total

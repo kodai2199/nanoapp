@@ -20,6 +20,7 @@ from nanoapp_core.workspace import (
     PROFILE,
     THEMES,
     Profile,
+    ProfileDamaged,
     RunStats,
     RunSummary,
     User,
@@ -284,6 +285,27 @@ def test_save_profile(workspace: Workspace) -> None:
     assert read_json(user.folder / PROFILE)["last_group"] == "a/b"
 
 
+def test_save_profile_never_overwrites_a_profile_it_cannot_read(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    path = user.folder / PROFILE
+    for content in (b'{"name": "Anna Maria", BROKEN', b"[1, 2]", b"\xff\xfe\x00"):
+        path.write_bytes(content)
+        before = path.read_bytes()
+        with pytest.raises(ProfileDamaged) as caught:
+            workspace.save_profile(user, Profile(name="Giulio", theme="dark"))
+        assert caught.value.path == path
+        assert path.read_bytes() == before
+
+
+def test_save_profile_still_writes_a_missing_profile(workspace: Workspace) -> None:
+    user = workspace.create_user("Giulio")
+    (user.folder / PROFILE).unlink()
+    workspace.save_profile(user, Profile(name="Giulio", theme="dark"))
+    assert workspace.user("Giulio").profile.theme == "dark"
+
+
 # --- groups ----------------------------------------------------------------------
 
 
@@ -500,7 +522,7 @@ def test_stats_counts_at_any_depth(workspace: Workspace) -> None:
     assert workspace.stats(base).count == len(workspace.runs(base))
 
 
-def test_stats_skips_a_broken_record_with_the_warning_of_runs(
+def test_stats_counts_a_broken_record_and_warns_as_runs_does(
     workspace: Workspace, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.WARNING, logger=_LOGGER)
@@ -512,11 +534,25 @@ def test_stats_skips_a_broken_record_with_the_warning_of_runs(
     nostart = base / "nostart"
     nostart.mkdir()
     write_json(nostart / RUN_FILE, {"format": 1, "run": "x"})
-    assert workspace.stats(base) == RunStats(1, "2026-11-28T13:02:13.512+00:00")
+    # A folder holding a run.json is a run, readable or not: it counts, with no start.
+    assert workspace.stats(base) == RunStats(3, "2026-11-28T13:02:13.512+00:00")
     assert len(_warnings(caplog)) == 2
     caplog.clear()
-    assert workspace.group_stats(workspace.user(base.name)) == {"g": RunStats(0, None)}
+    assert workspace.group_stats(workspace.user(base.name)) == {"g": RunStats(1, None)}
     assert len(_warnings(caplog)) == 2
+    assert len(workspace.runs(base)) == 1  # the list shows readable runs only
+
+
+def test_a_group_whose_only_run_is_damaged_still_has_a_run(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    bad = user.folder / "g" / "bad"
+    bad.mkdir(parents=True)
+    (bad / RUN_FILE).write_text("garbage{", encoding="utf-8")
+    assert workspace.stats(user.folder / "g") == RunStats(1, None)
+    assert workspace.group_stats(user) == {"g": RunStats(1, None)}
+    assert workspace.user_stats() == {"Giulio": RunStats(1, None)}
 
 
 def test_group_stats_keys_order_and_nesting(workspace: Workspace) -> None:

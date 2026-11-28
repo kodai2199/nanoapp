@@ -186,6 +186,45 @@ def test_a_bad_window_is_dropped_with_one_warning(
     assert SETTINGS_FILE in warning.getMessage() and "window" in warning.getMessage()
 
 
+def test_language_defaults_to_none_and_round_trips(tmp_path: Path) -> None:
+    assert AppSettings().language is None
+    saved = AppSettings(language="it")
+    save_settings(tmp_path, saved)
+    assert load_settings(tmp_path) == saved
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["language"] == "it"
+
+
+def test_an_old_file_without_language_loads_silently(tmp_path: Path, caplog) -> None:
+    data = {"format": 1, "last_user": "a", "window": [800, 600]}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path).language is None
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize("code", ["en", "it", "pt_BR", "zh-Hans", "abcdefgh"])
+def test_a_good_language_loads(tmp_path: Path, caplog, code) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"language": code}), encoding="utf-8"
+    )
+    assert load_settings(tmp_path).language == code
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize(
+    "code", ["e", "abcdefghi", "", "en us", "it/x", "../x", "en1", 5, ["en"], True]
+)
+def test_a_bad_language_is_dropped_with_one_warning(
+    tmp_path: Path, caplog, code
+) -> None:
+    data = {"language": code, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a", language=None)
+    (warning,) = _warnings(caplog)
+    assert SETTINGS_FILE in warning.getMessage()
+    assert "language" in warning.getMessage()
+
+
 def _lines(folder: Path) -> list[dict]:
     text = (folder / LOG_FILE).read_text(encoding="utf-8")
     return [json.loads(line) for line in text.splitlines()]

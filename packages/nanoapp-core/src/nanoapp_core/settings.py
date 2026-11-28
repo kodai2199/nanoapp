@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import logging.handlers
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ from nanoapp_core.record import RECORD_FORMAT, read_json, write_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
+_LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 
 log = logging.getLogger("nanoapp.core.settings")
 
@@ -23,12 +25,14 @@ class AppSettings:
 
     ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
     caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
-    (width, height), None until one is saved.
+    (width, height), None until one is saved. ``language`` is a language code of 2 to 8
+    letters, ``_`` or ``-``; None until one is chosen.
     """
 
     data_folder: Path | None = None
     last_user: str | None = None
     window: tuple[int, int] | None = None
+    language: str | None = None
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -79,6 +83,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.window = (window[0], window[1])
     elif window is not None:
         bad.append("window (two sizes between 200 and 20000, or null)")
+    language = data.get("language")
+    if isinstance(language, str) and _LANGUAGE.fullmatch(language):
+        settings.language = language
+    elif language is not None:
+        bad.append("language (a code of 2 to 8 letters, _ or -, or null)")
     if bad:
         log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
     return settings
@@ -87,17 +96,17 @@ def load_settings(folder: Path) -> AppSettings:
 def save_settings(folder: Path, settings: AppSettings) -> None:
     """Write ``settings`` to ``folder`` (made, with parents, if missing), whole or not at all."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / SETTINGS_FILE,
-        {
-            "format": RECORD_FORMAT,
-            "data_folder": None
-            if settings.data_folder is None
-            else str(settings.data_folder),
-            "last_user": settings.last_user,
-            "window": None if settings.window is None else list(settings.window),
-        },
-    )
+    data = {
+        "format": RECORD_FORMAT,
+        "data_folder": None
+        if settings.data_folder is None
+        else str(settings.data_folder),
+        "last_user": settings.last_user,
+        "window": None if settings.window is None else list(settings.window),
+    }
+    if settings.language is not None:  # absent until chosen, as in older files
+        data["language"] = settings.language
+    write_json(folder / SETTINGS_FILE, data)
 
 
 class _JsonLinesFormatter(logging.Formatter):

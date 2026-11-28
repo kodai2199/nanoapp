@@ -1,0 +1,109 @@
+"""No slot of any bridge lets an exception reach the QML, whatever it is given (M4 spec, step 5)."""
+
+import itertools
+from pathlib import Path
+from typing import Any
+
+import pytest
+from nanoapp.bridges import settings as settings_module
+from PySide6.QtCore import QMetaMethod
+
+from tests.bridges_support import Set, collect, make_run
+
+pytest_plugins = ("tests.bridges_support",)
+
+
+def slots(bridge: Any) -> list[tuple[str, list[str]]]:
+    """``(name, parameter types)`` of every slot the bridge itself declares."""
+    meta = type(bridge).staticMetaObject
+    found = []
+    for index in range(meta.methodOffset(), meta.methodCount()):
+        method = meta.method(index)
+        if method.methodType() == QMetaMethod.MethodType.Slot:
+            found.append(
+                (
+                    bytes(method.name().data()).decode(),
+                    [bytes(t.data()).decode() for t in method.parameterTypes()],
+                )
+            )
+    return found
+
+
+def test_every_slot_is_covered(bridges: Set) -> None:
+    names = {
+        type(bridge).__name__: {name for name, _ in slots(bridge)}
+        for bridge in vars(bridges).values()
+        if hasattr(bridge, "metaObject")
+    }
+    assert {"chooseUser", "saveWindowSize", "setScheme"} <= names["Shell"]
+    assert {"create", "remove", "runCount", "refresh"} <= names["Users"]
+    assert {"setDataFolder", "pathFromUrl", "openDataFolder"} <= names["Settings"]
+    assert {"setLanguage"} <= names["Language"]
+
+
+def test_no_slot_raises_and_none_fails_more_than_once(
+    bridges: Set,
+    tmp_path: Path,
+    trashed: list[Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings_module, "open_folder", lambda path: True)
+    afile = tmp_path / "afile"
+    afile.write_text("x", encoding="utf-8")
+    hostile_text = [
+        "",
+        "\0",
+        "a\0b",
+        "/\0",
+        "/tmp/a\0b",
+        "x" * 5000,
+        "/" + "x" * 5000,
+        "../..",
+        "..",
+        ".",
+        "/",
+        str(afile),
+        str(afile / "inside"),
+        "file:///\0",
+        "C:\\x",
+    ]
+    hostile_int = [-1, 0, 5, 2**31 - 1, -(2**31)]
+
+    # A user, a group and a run to give the slots something real to work on.
+    folder = bridges.users.create("Anna")
+    assert bridges.shell.chooseUser(folder)
+    bridges.groups.create("g")
+    make_run(bridges.context.data_folder / folder / "g" / "r1")
+    bridges.shell.chooseGroup("g")
+    all_bridges = [b for b in vars(bridges).values() if hasattr(b, "metaObject")]
+    seen: list[tuple[str, str]] = []
+    for bridge in all_bridges:
+        bridge.failed.connect(lambda code, detail: seen.append((code, detail)))
+
+    calls = 0
+    for bridge in all_bridges:
+        for name, types in slots(bridge):
+            if name in ("remove",):
+                continue  # covered below, with a user worth keeping
+            pools = [hostile_text if t == "QString" else hostile_int for t in types]
+            for args in itertools.product(*pools):
+                seen.clear()
+                getattr(bridge, name)(*args)
+                calls += 1
+                assert len(seen) <= 1, (type(bridge).__name__, name, args, seen)
+    assert calls > 100
+
+    # remove is given hostile names; the right user and group are put back each time.
+    for bridge, name in ((bridges.users, "remove"), (bridges.groups, "remove")):
+        for text, count in itertools.product(hostile_text, hostile_int):
+            seen.clear()
+            assert getattr(bridge, name)(text, count) is False
+            assert len(seen) == 1 and seen[0][0] in ("not-found", "invalid")
+    assert trashed == []
+    assert (bridges.context.data_folder / folder / "g" / "r1" / "run.json").is_file()
+
+
+def test_a_nul_in_a_name_is_invalid_not_an_exception(bridges: Set) -> None:
+    failures = collect(bridges.shell)
+    assert not bridges.shell.chooseUser("a\0b")
+    assert [code for code, _ in failures] in (["not-found"], ["invalid"])

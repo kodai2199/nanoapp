@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M2 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M2 plan</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Started</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M2 · Core · the plan</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Fourteen steps that deliver <a class="link" href="m2_core.html">the M2 spec</a> (version 1.0). Each step starts with tests that fail, then the code that makes them pass, then one commit. F numbers are the spec's requirements.</p>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Where</h3><p class="opacity-80">Branch <code class="p">m2-core</code>, one pull request. Commits authored by you alone.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">What I ask you during the work</h3><p class="opacity-80">Before the push (step 14), and before changing CLAUDE.md (step 13). Otherwise only if a step shows the spec is wrong.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">What cannot be tested here</h3><p class="opacity-80">Windows and macOS: only CI can, after the push. Real instruments: not before M9.</p></div>
+  </div>
+</header>
+
+<section class="space-y-4" id="steps">
+  <h2 class="text-2xl font-bold">The steps</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Step</th><th>What happens</th><th>Proven by</th><th>Serves</th><th>Needs</th></tr></thead>
+    <tbody>
+    <tr id="s1"><th>1</th><td><strong>The core may use the SDK.</strong> <code class="p">nanoapp-core</code> depends on <code class="p">nanoapp-sdk</code>. The boundary test allows that one import and still refuses everything else.</td><td class="opacity-85">The boundary test, with new cases: the core importing the SDK passes; importing a plugin, Qt or the app fails</td><td>Q1, F4, F20</td><td></td></tr>
+    <tr id="s2"><th>2</th><td><strong>Protocol version 2.</strong> One private module in the SDK, used by both sides: the lines, request and reply numbers, errors, and the <a class="link" href="#messages">messages below</a>.</td><td class="opacity-85">Tests over in-memory pipes: a reply finds its request; a malformed line and an unknown message get an error reply; text outside ASCII survives</td><td>F7</td><td></td></tr>
+    <tr id="s3"><th>3</th><td><strong>The worker.</strong> <code class="p">python -m nanoapp_sdk worker</code>, not shown to authors. A driver worker applies limits and ramps around the driver, holds or stops in the middle of a ramp, and brings its instrument to the safe state when its input closes. An experiment worker runs the author's function; its roles send their calls to the core. The run code of M1 gets one seam for this and is otherwise unchanged.</td><td class="opacity-85">Tests that start a worker and speak the protocol by hand: hello, describe, a call beyond the limit refused, ramp steps, Stop and Pause inside a ramp, safe state on closed input, a <code class="p">print</code> ending in the log. All M1 tests still pass</td><td>F7, F10, F15</td><td>2</td></tr>
+    <tr id="s4"><th>4</th><td><strong>Two instruments to test with.</strong> <code class="p">plugins/sim-source-meter/</code>, the simulated source meter as a first-party plugin with its own lock file. And, in the tests only, a fake source meter that writes its voltages to a file, so a test can read them after its worker was killed.</td><td class="opacity-85">The plugin's own tests in its own environment; <code class="p">check</code> passes; the file-backed fake keeps every voltage it was sent</td><td>A5, F11</td><td></td></tr>
+    <tr id="s5"><th>5</th><td><strong>Finding plugins.</strong> From a list of folders, using the manifests only. Mistaken plugins are listed with their problem. The warning for another operating system.</td><td class="opacity-85">Tests on folders made in a temporary directory; no plugin module loaded afterwards; an empty folder gives an empty list</td><td>F1, F19</td><td>1</td></tr>
+    <tr id="s6"><th>6</th><td><strong>Environments.</strong> <code class="p">uv sync --locked</code> per plugin on first use, the path of the environment's Python, and a plain message for uv missing, a failed build and an outdated lock file.</td><td class="opacity-85">Two plugins needing two versions of one throwaway local package both import their own; one test per failure message</td><td>F2, F3</td><td>1</td></tr>
+    <tr id="s7"><th>7</th><td><strong>The run's states,</strong> as plain code with no process: the transitions of the spec's picture and nothing else, each one an event.</td><td class="opacity-85">A table of allowed and refused transitions; Stop accepted in every state</td><td>F16</td><td></td></tr>
+    <tr id="s8"><th>8</th><td><strong>Starting and watching one worker.</strong> Start, hello with both versions checked, the manifest compared with the code, a death before hello reported with exit code and last output, a time limit on every call, kill.</td><td class="opacity-85">Tests with small fake workers: wrong protocol, stale manifest, death before hello, a call that never returns</td><td>F5, F6</td><td>2, 3</td></tr>
+    <tr id="s9"><th>9</th><td><strong>The bench and the instruments' states.</strong> Reading the bench file; connect and identify; not reachable after the time limit; the check every 5 seconds while idle; not responding. A run with no limits refused unless accepted.</td><td class="opacity-85">Fake instruments that answer, never answer, and stop answering; a bench of two with one switched off; both cases of the no-limits rule</td><td>F17, F22, F23</td><td>4, 6, 8</td></tr>
+    <tr id="s10"><th>10</th><td><strong>A run through workers.</strong> Start, the calls passed from the experiment to the right driver worker, Stop, Pause, Resume, the grace time, the safe state at every ending, one run at a time.</td><td class="opacity-85">The transfer curve gives the same points as dev mode with one seed. One set of scenarios (Stop, Pause and Resume, refused limit, ramp steps, error with the author's line) run both ways with equal outcomes. An experiment that ignores Stop. 0 V read from the file-backed fake after each ending</td><td>F4, F8, F9, F11, F14, Q2, Q3</td><td>5, 7, 9</td></tr>
+    <tr id="s11"><th>11</th><td><strong>Crashes.</strong> The experiment worker killed; a driver worker killed or hung: restart, reconnect once, safe state; NOT safe when that fails; the app killed.</td><td class="opacity-85">Each kill done for real on the file-backed fake, reading 0 V afterwards; an instrument that cannot be reconnected gives NOT safe and the core keeps running; the M0 orphan test, moved here, also reads the voltages</td><td>F12, F13, F15</td><td>10</td></tr>
+    <tr id="s12"><th>12</th><td><strong>The command line.</strong> <code class="p">python -m nanoapp_core plugins</code>, <code class="p">bench</code> and <code class="p">run</code>, with Ctrl+C as Stop and <code class="p">--accept-no-limits</code>.</td><td class="opacity-85">Tests that start each command on the repository's two plugins; exit codes for done, aborted and failed; a real Ctrl+C on Linux</td><td>F18</td><td>10</td></tr>
+    <tr id="s13"><th>13</th><td><strong>CI, and the spike goes.</strong> The core's tests on the three systems, with the plugin environments built first. <code class="p">spikes/plugin-ipc/</code> and its CI steps are deleted. The README is updated. I show you the new CLAUDE.md wording and change it only on your yes.</td><td class="opacity-85">The whole suite green here on Linux; lint clean</td><td>F20, F21</td><td>11, 12</td></tr>
+    <tr id="s14"><th>14</th><td><strong>Push and pull request,</strong> on your word in the chat. I fix what Windows and macOS show. The call time across two processes is printed in the CI log.</td><td class="opacity-85">CI green on the three systems</td><td>F20</td><td>13</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">What runs side by side</h3><p class="opacity-85">Steps 1, 2, 4 and 7 touch different files and start together. So do 5 and 6 after step 1. Steps 8 to 12 build on one another and go in order. I write the tests and the interfaces; helper agents write the code against them; I review each step before it is committed.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">One thing that changes for the repository's rule</h3><p class="opacity-85">The rule on <code class="p">master</code> names the eight M0 checks. Step 13 renames or removes none of them, but the spike suite inside the three Tests jobs is replaced by the core's tests. Adding the newer jobs to the rule is a change of a repository setting, so I will ask you, not do it.</p></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="files">
+  <h2 class="text-2xl font-bold">Where the code lands</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Place</th><th>What</th></tr></thead>
+    <tbody>
+    <tr><th><code class="p">packages/nanoapp-sdk</code></th><td>Two private modules, the protocol and the worker, and the seam in the run code. No public name is added or changed, so no plugin has to change. The version becomes 0.2.0 and the plugins' lock files are refreshed.</td></tr>
+    <tr><th><code class="p">packages/nanoapp-core</code></th><td>Plugins, environments, one worker, the bench with instrument states, the run's states, the session that ties them, the command line. Each is one module with its own test file.</td></tr>
+    <tr><th><code class="p">plugins/sim-source-meter</code></th><td>New. A few lines, public SDK names only.</td></tr>
+    <tr><th><code class="p">plugins/transfer-curve</code></th><td>Untouched, apart from its lock file.</td></tr>
+    <tr><th><code class="p">spikes/</code></th><td>Deleted in step 13.</td></tr>
+    <tr><th><code class="p">src/nanoapp</code></th><td>Untouched. The window meets the core in M4 to M6.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="messages">
+  <h2 class="text-2xl font-bold">The messages of protocol version 2</h2>
+  <p class="max-w-3xl opacity-85">The spec left the exact list to the plan. A request has a number and gets one reply, a result or an error with its type, message and the author's file and line. A notice has no number and gets no reply. Everything that belongs to a run carries the run's id.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>From → to</th><th>Message</th><th>Kind</th><th>What it carries</th></tr></thead>
+    <tbody>
+    <tr><th>worker → core</th><td><code class="p">hello</code></td><td>notice, first line</td><td>protocol number, SDK version, kind of worker, process id</td></tr>
+    <tr><th>core → any worker</th><td><code class="p">describe</code>, <code class="p">shutdown</code></td><td>requests</td><td>The answer to describe is what the code declares, in the manifest's own shape, so the two can be compared.</td></tr>
+    <tr><th>core → driver</th><td><code class="p">connect</code>, <code class="p">identify</code>, <code class="p">disconnect</code></td><td>requests</td><td>The address; the identity text in the answer.</td></tr>
+    <tr><th>core → driver</th><td><code class="p">run.begin</code>, <code class="p">run.end</code></td><td>requests</td><td>The run id and the limits for each channel the run uses.</td></tr>
+    <tr><th>core → driver</th><td><code class="p">call</code></td><td>request</td><td>Run id, channel, role, method, arguments. The limits and the ramp are applied here.</td></tr>
+    <tr><th>core → driver</th><td><code class="p">safe</code></td><td>request</td><td>Which channels; the answer says, channel by channel, whether the safe state was reached.</td></tr>
+    <tr><th>core → experiment</th><td><code class="p">start</code></td><td>request</td><td>Run id and parameter values, already checked.</td></tr>
+    <tr><th>core → experiment and drivers in use</th><td><code class="p">run.stop</code>, <code class="p">run.pause</code>, <code class="p">run.resume</code></td><td>notices</td><td>Run id.</td></tr>
+    <tr><th>experiment → core</th><td><code class="p">role.call</code></td><td>request</td><td>Run id, the role's name in the experiment, method, arguments. The core finds the instrument and channel and passes it on as <code class="p">call</code>.</td></tr>
+    <tr><th>experiment → core</th><td><code class="p">run.points</code>, <code class="p">run.progress</code>, <code class="p">run.state</code></td><td>notices</td><td>Points in small batches; done and total; the ending with its error.</td></tr>
+    <tr><th>any worker → core</th><td><code class="p">run.log</code></td><td>notice</td><td>A line for the run log: the author's own, a raw command sent, a failed safe state.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="limits">
+  <h2 class="text-2xl font-bold">Time limits, all settings</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>What</th><th>Default</th><th>When it passes</th></tr></thead>
+    <tbody>
+    <tr><th>A worker's hello</th><td>20 s</td><td>The worker is killed and the reason reported.</td></tr>
+    <tr><th>Connecting an instrument</th><td>10 s</td><td>Not reachable.</td></tr>
+    <tr><th>One call to a driver</th><td>30 s</td><td>The driver counts as hung: killed, restarted, safe state.</td></tr>
+    <tr><th>An experiment ignoring Stop</th><td>5 s</td><td>Its worker is killed, then safe state.</td></tr>
+    <tr><th>Check of an idle instrument</th><td>every 5 s</td><td>Not responding.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-85">A ramp is not one call: every step of it answers within the limit, however long the whole ramp takes.</p>
+</section>
+
+<section class="space-y-4" id="go" data-lavish-revision="r1">
+  <h2 class="text-2xl font-bold">Your go-ahead, on record</h2>
+  <p class="max-w-3xl">&ldquo;Start&rdquo;, given by Giulio on 2026-11-28. The work is on the branch <code class="p">m2-core</code>, one commit per step. Nothing is pushed until you say so in the chat.</p>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for your go-ahead.</td></tr><tr data-lavish-revision="r1"><td>1.0</td><td>2026-11-28</td><td>Go-ahead given: Start.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T08:55:00Z", "summary": "Go-ahead recorded: Start" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

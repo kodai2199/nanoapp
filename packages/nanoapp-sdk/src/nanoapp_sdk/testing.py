@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import random
 import threading
 
 from nanoapp_sdk import roles as _roles
@@ -161,23 +163,54 @@ class SimSourceMeter(_roles.SourceMeter):
     other raw command is a ``ValueError``.
     """
 
+    THRESHOLD = 0.5  # volts of gate voltage below which the channel does not conduct
+    GAIN = 1.3e-7  # amperes per volt squared
+    LEAK = 1e-12  # amperes of gate current per volt
+
     def __init__(self, seed=0, noise=1e-9):
-        raise NotImplementedError
+        self.voltages = {"a": 0.0, "b": 0.0}
+        self.history = []
+        self._noise = noise
+        self._random = random.Random(seed)
 
     def connect(self, address=None):
         return None
 
+    def identify(self):
+        from nanoapp_sdk import __version__
+
+        return f"NanoApp,SimSourceMeter,0,{__version__}"
+
+    def _channel(self, channel):
+        if channel not in self.voltages:
+            raise ValueError(
+                f"the simulated source meter has no channel {channel!r}; "
+                f"its channels are: a, b"
+            )
+        return channel
+
     def set_voltage(self, channel, volts):
-        raise NotImplementedError
+        volts = float(volts)
+        self.voltages[self._channel(channel)] = volts
+        self.history.append((channel, volts))
 
     def measure_voltage(self, channel):
-        raise NotImplementedError
+        return self.voltages[self._channel(channel)]
 
     def measure_current(self, channel):
-        raise NotImplementedError
+        if self._channel(channel) == "a":
+            current = self.LEAK * self.voltages["a"]
+        else:
+            overdrive = max(self.voltages["a"] - self.THRESHOLD, 0.0)
+            current = self.GAIN * overdrive**2 * math.tanh(self.voltages["b"] / 0.5)
+        if self._noise:
+            current += self._random.gauss(0.0, self._noise)
+        return float(current)
 
     def write(self, command):
-        raise NotImplementedError
+        raise ValueError(f"the simulated source meter accepts no write: {command!r}")
 
     def query(self, command):
-        raise NotImplementedError
+        if command == "*IDN?":
+            return self.identify()
+        raise ValueError(f"the simulated source meter does not know {command!r}")

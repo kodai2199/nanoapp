@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from nanoapp_core.settings import FONTS
 from nanoapp_core.workspace import THEMES, ProfileDamaged, User
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from nanoapp import fonts
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 
@@ -23,7 +25,10 @@ class Shell(Bridge):
     lastGroupChanged = Signal()
     schemeChanged = Signal()
     windowSizeChanged = Signal()
+    fontChanged = Signal()
+    fontFamilyChanged = Signal()
     dataFolderChanged = Signal()
+    startStateChanged = Signal()
     userChosen = Signal(str)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -33,6 +38,9 @@ class Shell(Bridge):
         self._scheme = "system"
         # The scheme chosen with no user: it is what shows whenever no user is chosen.
         self._session_scheme = "system"
+        self.lastGroupChanged.connect(self.startStateChanged)
+        self._font_family = self._family_of(context.settings.font)
+        self.fontFamilyChanged.connect(self.apply_font)
 
     # Python side, for the other bridges.
 
@@ -59,6 +67,18 @@ class Shell(Bridge):
         self.leaveUser()
         self.dataFolderChanged.emit()
 
+    @staticmethod
+    def _family_of(font: str) -> str:
+        """The family to use for ``font``; the system's when Inter cannot be loaded."""
+        return (fonts.load() if font == "inter" else "") or fonts.system_family()
+
+    def apply_font(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        font = QGuiApplication.font()
+        font.setFamily(self._font_family)
+        QGuiApplication.setFont(font)
+
     # Properties.
 
     def _get_user(self) -> str:
@@ -76,6 +96,12 @@ class Shell(Bridge):
     def _get_scheme(self) -> str:
         return self._scheme
 
+    def _get_font(self) -> str:
+        return self._context.settings.font
+
+    def _get_font_family(self) -> str:
+        return self._font_family
+
     def _get_width(self) -> int:
         window = self._context.settings.window
         return (window or DEFAULT_SIZE)[0]
@@ -83,6 +109,37 @@ class Shell(Bridge):
     def _get_height(self) -> int:
         window = self._context.settings.window
         return (window or DEFAULT_SIZE)[1]
+
+    def _start(self) -> tuple[str, str]:
+        """The user and group to start in (folder, path), each ``""`` when there is none.
+
+        The last user of the settings if still there, else the first user; and that user's last
+        group if still there. Nothing is written.
+        """
+        workspace = self._context.workspace
+        try:
+            user = None
+            last = self._context.settings.last_user
+            if last:
+                try:
+                    user = workspace.user(last)
+                except LookupError:
+                    pass
+            if user is None:
+                found = workspace.users()
+                user = found[0] if found else None
+            if user is None:
+                return "", ""
+            group = user.profile.last_group or ""
+            if group and group not in workspace.groups(user):
+                group = ""
+            return user.folder.name, group
+        except OSError, ValueError:
+            return "", ""
+
+    def _get_start_state(self) -> dict:
+        user, group = self._start()
+        return {"user": user, "group": group}
 
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder)
@@ -92,9 +149,12 @@ class Shell(Bridge):
     group = Property(str, _get_group, notify=groupChanged)
     lastGroup = Property(str, _get_last_group, notify=lastGroupChanged)
     scheme = Property(str, _get_scheme, notify=schemeChanged)
+    font = Property(str, _get_font, notify=fontChanged)
+    fontFamily = Property(str, _get_font_family, notify=fontFamilyChanged)
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
+    startState = Property("QVariantMap", _get_start_state, notify=startStateChanged)
     settingsProblem = Property(
         str, lambda self: self._context.settings_problem, constant=True
     )
@@ -110,6 +170,13 @@ class Shell(Bridge):
             self.schemeChanged.emit()
 
     # Slots.
+
+    @Slot(result=bool)
+    @guarded(False)
+    def restore(self) -> bool:
+        """Choose the user `startState` names (not its group); whether one was chosen."""
+        user, _ = self._start()
+        return bool(user) and self.chooseUser(user)
 
     @Slot(str, result=bool)
     @guarded(False)
@@ -182,6 +249,23 @@ class Shell(Bridge):
         if self._user is None:
             self._session_scheme = value
         self._set_scheme(value)
+        return True
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def setFont(self, value: str) -> bool:
+        """Use ``"inter"`` or ``"system"`` as the typeface; saved in the app settings."""
+        if value not in FONTS:
+            self._fail("invalid", value)
+            return False
+        if value != self._context.settings.font:
+            self._context.settings.font = value
+            self._context.save()
+            self.fontChanged.emit()
+        family = self._family_of(value)
+        if family != self._font_family:
+            self._font_family = family
+            self.fontFamilyChanged.emit()
         return True
 
     @Slot(int, int)

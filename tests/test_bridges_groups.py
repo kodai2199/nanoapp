@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from nanoapp.bridges import settings as settings_module
 from nanoapp_core.workspace import Workspace
 
 from tests.bridges_support import Set, collect, make_run
@@ -40,6 +41,8 @@ def test_a_created_group_is_found_by_the_core(bridges: Set, chosen: Path) -> Non
         "depth": 0,
         "runs": 0,
         "lastRun": "",
+        "last": False,
+        "children": 0,
     }
 
 
@@ -338,4 +341,69 @@ def test_create_in_refuses_what_create_refuses(bridges: Set, chosen: Path) -> No
 def test_create_in_without_a_user_is_refused(bridges: Set) -> None:
     failures = collect(bridges.groups)
     assert bridges.groups.createIn("", "x") == ""
+    assert [code for code, _ in failures] == ["not-found"]
+
+
+def test_last_and_children(bridges: Set, chosen: Path) -> None:
+    for path in ("a/b/c", "a/d", "e"):
+        bridges.groups.create(path)
+    rows = {g["path"]: g for g in bridges.groups.groups}
+    assert {p: g["children"] for p, g in rows.items()} == {
+        "a": 2,
+        "a/b": 1,
+        "a/b/c": 0,
+        "a/d": 0,
+        "e": 0,
+    }
+    assert not any(g["last"] for g in rows.values())
+    assert bridges.shell.chooseGroup("a/b")
+    assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["a/b"]
+    assert bridges.shell.chooseGroup("e")
+    assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["e"]
+
+
+def test_choosing_a_group_does_not_rebuild_the_list(bridges: Set, chosen: Path) -> None:
+    bridges.groups.create("g")
+    rebuilt: list[int] = []
+    bridges.groups.groupsChanged.connect(lambda: rebuilt.append(1))
+    assert bridges.shell.chooseGroup("g")
+    assert not rebuilt
+    assert bridges.groups.groups[0]["last"] is True
+
+
+def test_last_follows_the_user_and_is_gone_with_the_group(
+    bridges: Set, chosen: Path, trashed: list[Path]
+) -> None:
+    bridges.groups.create("g")
+    assert bridges.shell.chooseGroup("g")
+    other = bridges.users.create("Other")
+    bridges.shell.chooseUser(other)
+    assert bridges.groups.groups == []
+    bridges.shell.chooseUser(chosen.name)
+    assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["g"]
+    assert bridges.groups.remove("g", 0)
+    assert bridges.groups.groups == []
+
+
+def test_open_folder_opens_a_group_of_the_user_only(
+    bridges: Set, chosen: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr(
+        settings_module, "open_folder", lambda path: opened.append(path) or True
+    )
+    bridges.groups.create("a/b")
+    failures = collect(bridges.groups)
+    assert bridges.groups.openFolder("a/b")
+    assert opened == [chosen / "a" / "b"] and not failures
+    for bad in ("", "..", "../..", "/", str(tmp_path), "a/../..", "nope", "a\0b"):
+        failures.clear()
+        assert not bridges.groups.openFolder(bad)
+        assert [code for code, _ in failures] in (["not-found"], ["invalid"])
+    assert opened == [chosen / "a" / "b"]
+
+
+def test_open_folder_without_a_user_is_not_found(bridges: Set) -> None:
+    failures = collect(bridges.groups)
+    assert not bridges.groups.openFolder("a")
     assert [code for code, _ in failures] == ["not-found"]

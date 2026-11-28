@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.context import AppContext, log
+from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.groups import Groups
 from nanoapp.bridges.language import Language
 from nanoapp.bridges.settings import Settings
@@ -26,7 +27,7 @@ __all__ = ["AppContext", "Bridges", "register"]
 
 URI = "NanoApp.Bridge"
 
-# The bridges each engine was given, by the token `register` stamps on the engine. The five QML singleton types are
+# The bridges each engine was given, by the token `register` stamps on the engine. The six QML singleton types are
 # registered once per process (see `_register_types`); their factory looks the engine up here.
 _by_engine: dict[int, dict[str, QObject]] = {}
 _tokens = count(1)
@@ -39,13 +40,14 @@ _factories: list[Callable[[Any], Any]] = []
 
 @dataclass
 class Bridges:
-    """The five bridges, kept alive together."""
+    """The six bridges, kept alive together."""
 
     shell: Shell
     users: Users
     groups: Groups
     settings: Settings
     language: Language
+    finder: Finder
 
 
 def _factory(name: str) -> Callable[[Any], Any]:
@@ -67,7 +69,7 @@ def _factory(name: str) -> Callable[[Any], Any]:
 
 
 def _register_types() -> None:
-    """Register the five singleton types, once per process.
+    """Register the six singleton types, once per process.
 
     Never use `qmlRegisterSingletonInstance` or the typed `qmlRegisterSingletonType` here: PySide
     registers those under the metatype of `QObject*`, and once any QQmlEngine exists that makes
@@ -84,7 +86,7 @@ def _register_types() -> None:
     _types_registered = True
 
 
-_NAMES = ("Shell", "Users", "Groups", "Settings", "Language")
+_NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder")
 
 
 def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges:
@@ -105,11 +107,12 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     groups = Groups(context, shell)
     settings = Settings(context, shell, users)
     language = Language(context, shell, Path(i18n_dir))
+    finder = Finder(context, shell, users, groups)
     language.engine = engine
-    made = Bridges(shell, users, groups, settings, language)
+    made = Bridges(shell, users, groups, settings, language, finder)
     if engine is not None:
         _register_types()
-        bridges = dict(zip(_NAMES, (shell, users, groups, settings, language)))
+        bridges = dict(zip(_NAMES, (shell, users, groups, settings, language, finder)))
         for bridge in bridges.values():
             QQmlEngine.setObjectOwnership(
                 bridge, QQmlEngine.ObjectOwnership.CppOwnership

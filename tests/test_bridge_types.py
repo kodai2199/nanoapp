@@ -48,10 +48,19 @@ def test_every_bridge_is_described_with_its_members() -> None:
     text = (QML_DIR / "NanoApp" / "Bridge" / "bridge.qmltypes").read_text(
         encoding="utf-8"
     )
-    for name in ("Shell", "Users", "Groups", "Settings", "Language"):
+    for name in ("Shell", "Users", "Groups", "Settings", "Language", "Finder"):
         assert f'exports: ["NanoApp.Bridge/{name} 1.0"]' in text
     assert 'name: "chooseUser"' in text
     assert 'name: "languages"; type: "QVariantList"' in text
+    for member in (
+        'name: "find"',
+        'name: "go"',
+        'name: "setCommands"',
+        'name: "restore"',
+        'name: "startState"; type: "QVariantMap"',
+    ):
+        assert member in text
+    assert text.count('name: "openFolder"') == 2  # Users and Groups
     assert 'name: "failed"' in text  # the signal every bridge has from its base
     assert (
         (QML_DIR / "NanoApp" / "Bridge" / "qmldir")
@@ -61,7 +70,15 @@ def test_every_bridge_is_described_with_its_members() -> None:
 
 
 @pytest.mark.parametrize(
-    "member", ['Users.creat("x")', "Shell.usr", "Language.langauge", "Groups.remov()"]
+    "member",
+    [
+        'Users.creat("x")',
+        "Shell.usr",
+        "Language.langauge",
+        "Groups.remov()",
+        'Finder.fnd("x")',
+        "Shell.startSate",
+    ],
 )
 def test_a_misspelt_member_is_reported(tmp_path: Path, member: str) -> None:
     qml = tmp_path / "Bad.qml"
@@ -80,11 +97,18 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
         "import QtQuick\nimport NanoApp.Bridge\n\nItem {\n"
         "    property string who: Shell.userName\n"
         "    property var all: Users.users\n"
+        "    property var start: Shell.startState\n"
         "    Component.onCompleted: {\n"
         '        Users.create("x")\n'
         '        Language.setLanguage("it")\n'
         '        Groups.createIn("a", "b")\n'
         "        Settings.openDataFolder()\n"
+        '        Users.openFolder("x")\n'
+        '        Groups.openFolder("x")\n'
+        '        Finder.setCommands([{"id": "a", "title": "b"}])\n'
+        '        Finder.find("x")\n'
+        '        Finder.go({"kind": "user"})\n'
+        "        Shell.restore()\n"
         "    }\n"
         "    Connections {\n"
         "        target: Users\n"

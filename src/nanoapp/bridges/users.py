@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
+import unicodedata
 from dataclasses import replace
+from pathlib import Path
 
 from nanoapp_core.workspace import RunStats
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -13,8 +17,42 @@ from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
 
+AVATARS = 8
+_WORDS = re.compile(r"[\s\-_]+")
+
+
+def initials(name: str) -> str:
+    """One or two upper-case letters: the first of the first and of the last word of ``name``.
+
+    Words are split on spaces, hyphens and underscores; a name with no letter gives its first
+    character, and an empty one ``?``.
+    """
+    letters = []
+    for word in _WORDS.split(name.strip()):
+        found = next((char for char in word if char.isalpha()), "")
+        if found:
+            letters.append(found.upper() if len(found.upper()) == 1 else found)
+    if not letters:
+        return name.strip()[:1] or "?"
+    return letters[0] if len(letters) == 1 else letters[0] + letters[-1]
+
+
+def avatar(folder: str) -> int:
+    """A number 0..7 that stays the same for ``folder`` on every run and system (not ``hash``)."""
+    digest = hashlib.sha256(unicodedata.normalize("NFC", folder).encode("utf-8"))
+    return int.from_bytes(digest.digest()[:8], "big") % AVATARS
+
+
+def show_folder(folder: Path) -> bool:
+    """Show ``folder`` through `Settings`'s replaceable `open_folder` (looked up at call time)."""
+    from nanoapp.bridges import settings  # settings imports this module
+
+    return settings.open_folder(folder)
+
+
 class Users(Bridge):
-    """One dict per user: ``folder``, ``name``, ``runs``, ``lastRun``, ``language``, ``last``."""
+    """One dict per user: ``folder``, ``name``, ``initials``, ``avatar``, ``runs``, ``lastRun``,
+    ``language``, ``last``."""
 
     usersChanged = Signal()
 
@@ -46,6 +84,8 @@ class Users(Bridge):
                 {
                     "folder": user.folder.name,
                     "name": user.profile.name,
+                    "initials": initials(user.profile.name),
+                    "avatar": avatar(user.folder.name),
                     "runs": found.count,
                     "lastRun": found.last_started or "",
                     "language": user.profile.language,
@@ -55,6 +95,7 @@ class Users(Bridge):
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
         self._users = rows
         self.usersChanged.emit()
+        self._shell.startStateChanged.emit()
 
     @Slot(str, result=str)
     @guarded("")
@@ -87,6 +128,20 @@ class Users(Bridge):
             return ""
         self.refresh()
         return user.folder.name
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def openFolder(self, folder: str) -> bool:
+        """Show the folder of user ``folder`` in the file manager; ``not-found`` when absent."""
+        try:
+            user = self._context.workspace.user(folder)
+        except LookupError:
+            self._fail("not-found", folder)
+            return False
+        if not show_folder(user.folder):
+            self._fail("os-error", str(user.folder))
+            return False
+        return True
 
     @Slot(str, result=int)
     @guarded(0)

@@ -1,4 +1,4 @@
-"""``register``: the five bridges as QML singletons, and the no-deletion rule."""
+"""``register``: the six bridges as QML singletons, and the no-deletion rule."""
 
 import ast
 from pathlib import Path
@@ -13,10 +13,10 @@ from nanoapp_core.names import SystemFolders
 pytest_plugins = ("tests.bridges_support",)
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "nanoapp"
-NAMES = ("Shell", "Users", "Groups", "Settings", "Language")
+NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder")
 
 
-def test_register_builds_and_wires_the_five(
+def test_register_builds_and_wires_the_six(
     qapp, context: AppContext, tmp_path: Path
 ) -> None:
     made = register(context, tmp_path / "i18n")

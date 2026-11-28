@@ -302,3 +302,144 @@ def test_the_last_group_follows_the_chosen_user(bridges: Set) -> None:
     assert bridges.shell.lastGroup == "x/y"
     bridges.shell.leaveUser()
     assert bridges.shell.lastGroup == ""
+
+
+def test_the_font_starts_as_inter(bridges: Set) -> None:
+    assert (bridges.shell.font, bridges.shell.fontFamily) == ("inter", "Inter")
+
+
+def test_set_font_applies_at_once_and_is_saved(bridges: Set, keep_app_font) -> None:
+    from PySide6.QtGui import QGuiApplication
+
+    from nanoapp import fonts
+
+    shell = bridges.shell
+    failures = collect(shell)
+    changed: list[str] = []
+    shell.fontFamilyChanged.connect(lambda: changed.append(shell.fontFamily))
+    assert shell.setFont("system")
+    assert (shell.font, shell.fontFamily) == ("system", fonts.system_family())
+    assert QGuiApplication.font().family() == fonts.system_family()
+    assert AppContext.load(bridges.context.folders).settings.font == "system"
+    assert shell.setFont("inter")
+    assert (shell.font, shell.fontFamily) == ("inter", "Inter")
+    assert QGuiApplication.font().family() == "Inter"
+    assert AppContext.load(bridges.context.folders).settings.font == "inter"
+    assert changed[-1] == "Inter" and not failures
+
+
+@pytest.mark.parametrize("value", ["", "Inter", "arial", "system "])
+def test_set_font_refuses_anything_else(bridges: Set, value: str) -> None:
+    failures = collect(bridges.shell)
+    assert not bridges.shell.setFont(value)
+    assert failures == [("invalid", value)]
+    assert bridges.shell.font == "inter"
+    assert not (bridges.context.folders.settings / "settings.json").exists()
+
+
+def test_a_saved_system_font_starts_as_the_system_family(make_set, folders) -> None:
+    from nanoapp import fonts
+    from nanoapp_core.settings import save_settings
+
+    save_settings(folders.settings, AppSettings(font="system"))
+    shell = make_set().shell
+    assert (shell.font, shell.fontFamily) == ("system", fonts.system_family())
+
+
+def test_a_missing_inter_falls_back_to_the_system_family(
+    make_set, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp import fonts
+
+    monkeypatch.setattr(fonts, "load", lambda: "")
+    shell = make_set().shell
+    assert (shell.font, shell.fontFamily) == ("inter", fonts.system_family())
+
+
+def start_of(bridges: Set) -> dict:
+    return bridges.shell.startState
+
+
+def test_where_to_start_with_nothing(bridges: Set) -> None:
+    assert start_of(bridges) == {"user": "", "group": ""}
+    assert not bridges.shell.restore()
+    assert bridges.shell.user == ""
+
+
+def test_where_to_start_in_an_empty_data_folder(bridges: Set) -> None:
+    bridges.context.data_folder.mkdir(parents=True)
+    assert start_of(bridges) == {"user": "", "group": ""}
+    assert not bridges.shell.restore()
+
+
+def test_where_to_start_without_settings_is_the_first_user(bridges: Set) -> None:
+    bridges.users.create("Zoe")
+    bridges.users.create("anna")
+    assert bridges.context.settings.last_user is None
+    assert start_of(bridges) == {"user": "anna", "group": ""}
+    assert bridges.shell.restore()
+    assert bridges.shell.user == "anna"
+    assert bridges.shell.group == ""
+
+
+def test_where_to_start_is_the_last_user_and_its_last_group(
+    bridges: Set, make_set
+) -> None:
+    bridges.users.create("anna")
+    zoe = bridges.users.create("Zoe")
+    bridges.shell.chooseUser(zoe)
+    bridges.groups.create("a/b")
+    bridges.shell.chooseGroup("a/b")
+    again = make_set(AppContext.load(bridges.context.folders))
+    assert start_of(again) == {"user": zoe, "group": "a/b"}
+    assert again.shell.restore()
+    # The group is selected by the window, not opened here.
+    assert again.shell.user == zoe and again.shell.group == ""
+    assert again.shell.lastGroup == "a/b"
+
+
+def test_where_to_start_when_the_last_user_was_removed(
+    bridges: Set, make_set, trashed: list[Path]
+) -> None:
+    bridges.users.create("anna")
+    zoe = bridges.users.create("Zoe")
+    bridges.shell.chooseUser(zoe)
+    import shutil
+
+    shutil.rmtree(bridges.context.data_folder / zoe)
+    again = make_set(AppContext.load(bridges.context.folders))
+    assert again.context.settings.last_user == zoe
+    assert start_of(again) == {"user": "anna", "group": ""}
+    assert again.shell.restore() and again.shell.user == "anna"
+
+
+def test_where_to_start_when_the_last_group_was_removed(bridges: Set, make_set) -> None:
+    import shutil
+
+    zoe = bridges.users.create("Zoe")
+    bridges.shell.chooseUser(zoe)
+    bridges.groups.create("g")
+    bridges.shell.chooseGroup("g")
+    shutil.rmtree(bridges.context.data_folder / zoe / "g")
+    again = make_set(AppContext.load(bridges.context.folders))
+    assert start_of(again) == {"user": zoe, "group": ""}
+    assert again.shell.restore() and again.shell.user == zoe
+
+
+def test_the_start_state_follows_the_data(bridges: Set) -> None:
+    seen: list[int] = []
+    bridges.shell.startStateChanged.connect(lambda: seen.append(1))
+    anna = bridges.users.create("anna")
+    assert seen and start_of(bridges)["user"] == anna
+    bridges.shell.chooseUser(anna)
+    bridges.groups.create("g")
+    seen.clear()
+    bridges.shell.chooseGroup("g")
+    assert seen and start_of(bridges)["group"] == "g"
+
+
+def test_restore_changes_nothing_on_disk(bridges: Set) -> None:
+    anna = bridges.users.create("anna")
+    before = sorted(p.name for p in bridges.context.data_folder.iterdir())
+    assert bridges.shell.restore() and bridges.shell.user == anna
+    assert sorted(p.name for p in bridges.context.data_folder.iterdir()) == before

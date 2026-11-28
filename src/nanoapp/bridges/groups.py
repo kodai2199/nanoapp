@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from nanoapp_core.names import folder_name
@@ -12,6 +13,7 @@ from nanoapp.bridges import trash
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.users import show_folder
 
 
 def _parts(path: str) -> list[str] | None:
@@ -41,7 +43,8 @@ def _match(parent: Path, part: str) -> str | None:
 
 
 class Groups(Bridge):
-    """One dict per group: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``."""
+    """One dict per group: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``, ``last``,
+    ``children``."""
 
     groupsChanged = Signal()
 
@@ -53,6 +56,7 @@ class Groups(Bridge):
         self._groups: list[dict] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
+        shell.lastGroupChanged.connect(self._mark_last)
 
     def _get_groups(self) -> list:
         return self._groups
@@ -65,6 +69,7 @@ class Groups(Bridge):
         """Read the chosen user's folder again."""
         user = self._shell.current_user()
         rows: list[dict] = []
+        last = self._shell.lastGroup
         if user is not None:
             workspace = self._context.workspace
             stats = workspace.group_stats(user)
@@ -79,8 +84,13 @@ class Groups(Bridge):
                         "depth": path.count("/"),
                         "runs": found.count,
                         "lastRun": found.last_started or "",
+                        "last": path == last,
+                        "children": 0,
                     }
                 )
+            below = Counter(row["parent"] for row in rows)
+            for row in rows:
+                row["children"] = below[row["path"]]
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
         self._groups = rows
@@ -92,6 +102,29 @@ class Groups(Bridge):
         if user is None or path not in self._context.workspace.groups(user):
             return None
         return user.folder / path
+
+    def _mark_last(self) -> None:
+        """The user's last group changed: move the ``last`` flag, without reading the folder.
+
+        No ``groupsChanged``: a view that rebuilds on it loses its place, and this one fires on
+        every choice of a group. A binding that must follow the flag reads `Shell.lastGroup`.
+        """
+        last = self._shell.lastGroup
+        for row in self._groups:
+            row["last"] = row["path"] == last
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def openFolder(self, path: str) -> bool:
+        """Show the folder of group ``path`` of the user in the file manager."""
+        folder = self._folder(path)
+        if folder is None:
+            self._fail("not-found", path)
+            return False
+        if not show_folder(folder):
+            self._fail("os-error", str(folder))
+            return False
+        return True
 
     @Slot(str, result=str)
     @guarded("")

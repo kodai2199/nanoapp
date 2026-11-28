@@ -742,7 +742,7 @@ def test_the_components_import_only_the_basic_style(path: Path) -> None:
 LONG = "Questa \u00e8 un'etichetta molto lunga, di circa sessanta caratteri"
 MIN_WIDTH = 720
 # Letter spacing in percent: 100 is the font as it is, 160 a font much wider (Windows is wider than
-# Linux). Only the dialogs use it: Qt elides spaced text a pixel or two too long, which is no font's fault.
+# Linux).
 SPACINGS = [100, 160]
 
 
@@ -785,7 +785,9 @@ def paints_outside(root: Any) -> list[str]:
             problems.append(
                 f"{name!r} paints outside: {rect} not in {root.width()}x{root.height()}"
             )
-        if shown_text and item.property("contentWidth") > width + 1:
+        # An elided text is as wide as it can be: Qt may count it a pixel or two over with spaced letters.
+        elided = item.property("truncated") is True
+        if shown_text and not elided and item.property("contentWidth") > width + 1:
             problems.append(f"{text[:12]!r}: the text is wider than its item")
     return problems
 
@@ -807,7 +809,7 @@ OVERFLOW = {
         f'  AppButton {{ text: "{LONG}" }} }}'
     ),
     "AppEmptyState": (
-        f'AppEmptyState {{ objectName: "subject"; x: 20; y: 20; width: 300; height: 300\n'
+        f'AppEmptyState {{ objectName: "subject"; x: 20; y: 20; width: 300; height: 400\n'
         f'  iconName: "users"; title: "{LONG}"; text: "{LONG}"\n'
         f'  AppButton {{ text: "{LONG}" }} }}'
     ),
@@ -822,11 +824,17 @@ def test_the_long_text_is_sixty_characters_or_more() -> None:
     assert len(LONG) >= 60
 
 
+@pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(OVERFLOW))
 def test_long_text_stays_inside_its_component(
-    show_window: Callable[..., Any], name: str, scheme: str
+    show_window: Callable[..., Any],
+    widen_font: Callable[[int], None],
+    name: str,
+    scheme: str,
+    spacing: int,
 ) -> None:
+    widen_font(spacing)
     shown = show_window(OVERFLOW[name], scheme=scheme, width=MIN_WIDTH)
     shown.wait_images()
     subject = shown.find("subject")

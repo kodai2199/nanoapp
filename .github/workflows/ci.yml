@@ -36,6 +36,10 @@ jobs:
         run: uv sync --locked
       - name: Tests
         run: uv run pytest
+      # Informative: a slow runner must not fail the build.
+      - name: Call time across processes
+        continue-on-error: true
+        run: uv run python packages/nanoapp-core/tests/call_time.py
 
   sdk:
     name: SDK (Python ${{ matrix.python }}, ${{ matrix.os }})
@@ -87,6 +91,16 @@ jobs:
       - name: The manifest matches the code
         run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
       - name: Plugin tests
+        run: uv run --locked --python ${{ matrix.python }} pytest
+      # The simulated source meter is a plugin too: the same, in its own folder.
+      - name: Build the simulated source meter's own environment
+        working-directory: plugins/sim-source-meter
+        run: uv sync --locked --python ${{ matrix.python }}
+      - name: The simulated source meter's manifest matches the code
+        working-directory: plugins/sim-source-meter
+        run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
+      - name: Simulated source meter tests
+        working-directory: plugins/sim-source-meter
         run: uv run --locked --python ${{ matrix.python }} pytest
 
   lint:

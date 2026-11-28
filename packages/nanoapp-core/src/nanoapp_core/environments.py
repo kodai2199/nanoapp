@@ -88,7 +88,17 @@ def ensure(
             "lock-missing",
             f"Plugin {plugin} has no uv.lock; run `uv lock` in {folder}.",
         )
-    command = [uv, "sync", "--locked", "--project", str(folder)]
+    # Only what the plugin needs to run is installed, so no network is needed for
+    # the author's test tools; --inexact leaves them alone when they are there.
+    command = [
+        uv,
+        "sync",
+        "--locked",
+        "--no-dev",
+        "--inexact",
+        "--project",
+        str(folder),
+    ]
     if python is not None:
         command += ["--python", python]
     if offline:

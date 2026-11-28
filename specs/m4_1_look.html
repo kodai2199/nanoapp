@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M4.1 The look</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="spec.css">
+<style>
+.api th { white-space: nowrap; font-weight: 600; } .api th, .api td { vertical-align: top; }
+.frame { overflow-x: auto; padding: 4px; } .cap2 { font-size: .85rem; opacity: .8; margin-top: .35rem; }
+/* The mockups: these colours and sizes are the proposal itself. */
+.mk { --canvas:#f5f7fa; --side:#eceff5; --card:#ffffff; --over:#ffffff; --line:#dfe4ec; --line2:#c9d1dd; --text:#141a25; --muted:#5f6b7c; --faint:#8b95a5;
+  --accent:#2563eb; --soft:#e5edff; --atext:#1d4fd8; --on:#ffffff; --danger:#b42323; --dsoft:#fdecec; --ok:#197c49; --oksoft:#e3f4ea; --scrim:rgba(15,20,30,.38);
+  --sh:0 1px 2px rgba(16,24,40,.06),0 12px 32px rgba(16,24,40,.12);
+  position:relative; display:grid; grid-template-columns:232px 1fr; width:980px; height:600px; border-radius:14px; overflow:hidden; border:1px solid var(--line);
+  font:400 13px/1.38 Inter,system-ui,sans-serif; font-feature-settings:"tnum","cv11"; color:var(--text); background:var(--canvas); text-align:left; }
+.mk.dark { --canvas:#0f1318; --side:#0a0d11; --card:#161b23; --over:#1b212b; --line:#232a35; --line2:#343d4b; --text:#e9edf3; --muted:#98a3b3; --faint:#6c7686;
+  --accent:#5b8cff; --soft:#19294f; --atext:#a9c3ff; --on:#0b1220; --danger:#ff9a9a; --dsoft:#3a1c1f; --ok:#4cc38a; --oksoft:#15301f; --scrim:rgba(0,0,0,.55);
+  --sh:0 1px 2px rgba(0,0,0,.5),0 16px 40px rgba(0,0,0,.5); }
+.mk * { box-sizing:border-box; } .mk svg { display:block; }
+.mk .sb { background:var(--side); border-right:1px solid var(--line); padding:14px 10px 10px; display:flex; flex-direction:column; gap:2px; min-height:0; }
+.mk .brand { display:flex; align-items:center; gap:9px; padding:2px 8px 14px; font-weight:600; font-size:14px; letter-spacing:-.01em; }
+.mk .lbl { font-size:10.5px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--faint); padding:10px 8px 6px; }
+.mk .it { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:10px; min-height:44px; }
+.mk .it.sm { min-height:34px; } .mk .it.on { background:var(--card); box-shadow:0 0 0 1px var(--line); } .mk .it.dim { opacity:.45; }
+.mk .it b { font-weight:500; } .mk .it small { display:block; color:var(--muted); font-size:11.5px; }
+.mk .it .tr { margin-left:auto; color:var(--faint); font-size:11.5px; }
+.mk .av { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-weight:600; font-size:11px; color:#fff; flex:none; }
+.mk .ic { width:28px; height:28px; display:grid; place-items:center; color:var(--muted); flex:none; font-size:15px; }
+.mk .ic.dash { border:1.5px dashed var(--line2); border-radius:50%; font-size:14px; }
+.mk .ctx { margin:2px 0 4px; padding:10px; border-radius:12px; background:var(--card); box-shadow:0 0 0 1px var(--line); display:flex; gap:10px; align-items:center; }
+.mk .ctx small { color:var(--muted); font-size:11.5px; display:block; } .mk .ctx b { font-weight:600; }
+.mk .foot { margin-top:auto; display:flex; gap:6px; align-items:center; padding:8px 6px 2px; border-top:1px solid var(--line); }
+.mk .chip { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:4px 9px; font-size:11.5px; font-weight:500; display:flex; gap:6px; align-items:center; }
+.mk .ct { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.mk .hd { padding:20px 28px 0; display:flex; align-items:flex-end; gap:10px; }
+.mk .crumb { color:var(--muted); font-size:12px; margin-bottom:3px; display:flex; gap:6px; } .mk .crumb i { color:var(--faint); font-style:normal; }
+.mk h4 { font-size:24px; line-height:1.15; font-weight:700; letter-spacing:-.022em; margin:0; }
+.mk .sr { margin-left:auto; display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:0 10px; height:34px; width:220px; color:var(--faint); }
+.mk kbd { font:500 10.5px/1 Inter,sans-serif; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:3px 5px; color:var(--muted); background:var(--canvas); white-space:nowrap; }
+.mk .sr kbd { margin-left:auto; }
+.mk .bt { height:34px; display:inline-flex; align-items:center; gap:7px; background:var(--accent); color:var(--on); font-weight:600; border-radius:10px; padding:0 14px; white-space:nowrap; }
+.mk .bt.pl { background:var(--card); color:var(--text); border:1px solid var(--line2); font-weight:500; } .mk .bt.dg { background:var(--dsoft); color:var(--danger); }
+.mk .bd { padding:18px 28px; display:flex; flex-direction:column; gap:18px; flex:1; min-height:0; }
+.mk .stats { display:flex; gap:32px; color:var(--muted); font-size:12px; } .mk .stats b { display:block; color:var(--text); font-size:18px; font-weight:600; letter-spacing:-.012em; }
+.mk .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.mk .g { position:relative; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 14px 12px; display:flex; flex-direction:column; min-height:112px; }
+.mk .g.on { border-color:var(--accent); box-shadow:0 0 0 3px var(--soft); }
+.mk .g b { font-size:14px; font-weight:600; letter-spacing:-.005em; } .mk .g small { color:var(--muted); font-size:11.5px; }
+.mk .g .row { margin-top:auto; display:flex; align-items:center; gap:8px; color:var(--muted); font-size:11.5px; white-space:nowrap; }
+.mk .tag { background:var(--soft); color:var(--atext); border-radius:6px; padding:2px 7px; font-weight:600; font-size:11.5px; } .mk .tag.z { background:var(--canvas); color:var(--muted); }
+.mk .go { margin-left:auto; color:var(--atext); font-weight:600; display:flex; gap:6px; align-items:center; }
+.mk .dots { position:absolute; top:10px; right:10px; width:24px; height:24px; border-radius:7px; display:grid; place-items:center; color:var(--muted); background:var(--canvas); }
+.mk .g.new { border-style:dashed; border-color:var(--line2); background:transparent; align-items:center; justify-content:center; color:var(--muted); font-weight:500; gap:6px; }
+.mk .st { margin-top:auto; display:flex; gap:16px; align-items:center; color:var(--muted); font-size:11.5px; border-top:1px solid var(--line); padding:9px 28px; }
+.mk .st span { display:flex; gap:6px; align-items:center; } .mk .st .r { margin-left:auto; }
+.mk .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.mk .step { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; } .mk .step.dim { opacity:.5; } .mk .step.on { border-color:var(--accent); box-shadow:0 0 0 3px var(--soft); }
+.mk .step i { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--soft); color:var(--atext); font-style:normal; font-weight:700; margin-bottom:10px; } .mk .step i.ok { background:var(--oksoft); color:var(--ok); }
+.mk .step span { color:var(--muted); display:block; margin-top:2px; }
+.mk .ov { position:absolute; inset:0; background:var(--scrim); display:flex; justify-content:center; align-items:flex-start; padding-top:86px; } .mk .ov.c { align-items:center; padding:0; }
+.mk .pop { background:var(--over); border:1px solid var(--line); border-radius:14px; box-shadow:var(--sh); overflow:hidden; }
+.mk .pal { width:520px; } .mk .pal .in { display:flex; gap:10px; align-items:center; padding:13px 16px; font-size:15px; border-bottom:1px solid var(--line); }
+.mk .pal .r { display:flex; gap:10px; align-items:center; padding:8px 12px; margin:4px 6px; border-radius:10px; } .mk .pal .r.on { background:var(--soft); } .mk .pal .r small { color:var(--muted); } .mk .pal .r .tr { margin-left:auto; color:var(--faint); font-size:11.5px; }
+.mk .pal .ft { display:flex; gap:14px; padding:9px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:11.5px; } .mk .pal .ft span { display:flex; gap:6px; align-items:center; }
+.mk .set { width:540px; padding:20px 22px; } .mk .set h5 { font-size:18px; font-weight:700; letter-spacing:-.015em; margin:0 0 14px; }
+.mk .set .rw { display:flex; align-items:center; gap:12px; padding:11px 0; border-top:1px solid var(--line); } .mk .set .rw > div:first-child { flex:1; } .mk .set .rw small { color:var(--muted); display:block; font-size:11.5px; }
+.mk .seg { display:flex; background:var(--canvas); border:1px solid var(--line); border-radius:10px; padding:2px; } .mk .seg span { padding:5px 11px; border-radius:8px; font-weight:500; color:var(--muted); } .mk .seg .on { background:var(--card); color:var(--text); box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(16,24,40,.08); }
+.mk .menu { position:absolute; left:498px; top:206px; width:226px; padding:5px; } .mk .menu div { display:flex; gap:9px; align-items:center; padding:7px 9px; border-radius:8px; } .mk .menu .on { background:var(--soft); } .mk .menu .dg { color:var(--danger); } .mk .menu kbd { margin-left:auto; } .mk .menu hr { border:0; border-top:1px solid var(--line); margin:5px 0; }
+.mk .dlg { width:420px; padding:20px 22px; } .mk .dlg h5 { font-size:17px; font-weight:700; margin:0 0 8px; letter-spacing:-.01em; } .mk .dlg p { color:var(--muted); margin:0 0 16px; } .mk .dlg .bs { display:flex; gap:8px; justify-content:flex-end; }
+.mk .ring { box-shadow:0 0 0 2px var(--over),0 0 0 4px var(--accent); }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M4.1</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Direction chosen: Frame</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M4.1 · The look</h1>
+  <p class="text-xl opacity-90 max-w-3xl">The window, designed as one thing: a frame that every screen of the app will live in, from choosing who you are to watching a measurement run. It builds on your three choices in <a class="link" href="m4_look.html">m4_look.html</a>, and replaces the screens of M4 without touching what is under them.</p>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Why now</h3><p class="opacity-80">M5 and M6 add the bench and the run screen. Whatever frame exists then is the frame they are built in; changing it later costs every screen.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">Starting the app, one Enter opens the bench of the group you used last. Every state below exists, in both languages and both schemes, and reads as one product.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M4.1</h3><p class="opacity-80">The bench itself (M5), experiments and runs (M6). The frame leaves their places ready; nothing is shown for them yet.</p></div>
+  </div>
+</header>
+
+<section class="space-y-4" id="reference" data-lavish-revision="r1">
+  <h2 class="text-2xl font-bold">The reference: Frame</h2>
+  <p class="max-w-3xl">Seven directions were drawn (Frame, Instrument, Notebook, Launcher, Columns, Home, Flow). You chose <b>Frame</b>. The picture below is the reference for the look: sizes, colours, spacing and type are taken from its sources, <a class="link" href="m4_1_frame/start.html">start.html</a> and <a class="link" href="m4_1_frame/run.html">run.html</a>. Where the older mockups further down differ from it, the reference wins. The lower half shows a run, which is M6: it is here to fix where things will live, and is not built now.</p>
+  <figure class="rounded-box bg-base-200 p-3"><img src="m4_1_frame/sheet.png" alt="The Frame direction: the start screen in light, a run in dark" style="max-width:100%;border-radius:8px"></figure>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Taken from the reference</th><th>Decision</th></tr></thead>
+    <tbody>
+    <tr><th>The main action</th><td>At the top right, the one accent button continues: "Open Transfer curves ↵". New group is the dashed card and Ctrl+N, not the main button.</td></tr>
+    <tr><th>The header</th><td>The user's badge and name, the title, and one line under it ("4 groups · last opened Transfer curves, 21 May 2026") instead of separate number tiles.</td></tr>
+    <tr><th>Finding</th><td>A field under the title ("Find a group", key /) filters the cards; Ctrl+K opens the finder for anything by name.</td></tr>
+    <tr><th>Cards</th><td>Two to four columns by width, never narrower than 280. The group used last carries a "Last used" tag and is selected at start.</td></tr>
+    <tr><th>The side bar's foot</th><td>Settings with its key, then two small switches: EN / IT and light / dark.</td></tr>
+    <tr><th>The mark</th><td>The reference's mark: a white V-shaped transfer curve, as graphene gives, on the accent square.</td></tr>
+    <tr><th>Badges and sizes</th><td>Where this page said otherwise before, the reference wins: badges are neutral with the chosen user's in the accent (not a colour per person), and sizes are the reference's.</td></tr>
+    <tr><th>Not taken</th><td>"Rename" and "Move into another group" in the card's menu: renaming and moving folders that hold measurements is its own piece of work, planned with the run list in M6. The menu has Open, New group inside, Show in the file manager, Move to the trash. The side bar's label stays "Users".</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="principles">
+  <h2 class="text-2xl font-bold">Six rules the design answers to</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <tbody>
+    <tr><th>1 · One frame, always</th><td>Navigation is always at the left, the title and the one main action always at the top, the keys and the state of the lab always at the bottom. Nothing moves between screens, so nothing has to be found twice.</td></tr>
+    <tr><th>2 · The work is the hero</th><td>Names, numbers and states are the largest and darkest things on screen. Chrome is grey and thin.</td></tr>
+    <tr><th>3 · Calm, loud only for danger</th><td>One accent colour, for the selection and the one main action. Red means "this goes to the trash" or "this is not safe", and nothing else. Green and amber are kept for instruments and runs.</td></tr>
+    <tr><th>4 · Keyboard first, mouse equal</th><td>Everything has a key, the keys that work right now are shown, and Ctrl+K reaches anything by name. Everything also has a visible target for the mouse.</td></tr>
+    <tr><th>5 · No surprise</th><td>The app opens where you left it. Nothing is deleted. A confirmation says what will happen, with numbers.</td></tr>
+    <tr><th>6 · Readable from the bench</th><td>The state of things is legible at arm's length, in a dim room, in either scheme: generous sizes for what matters, digits that line up, contrast that is measured, not guessed.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-5" id="frame">
+  <h2 class="text-2xl font-bold">The frame</h2>
+  <p class="max-w-3xl">Three parts, the same on every screen. The <b>side bar</b> answers "where can I go from here"; the <b>header</b> answers "where am I, and what is the main thing to do"; the <b>status line</b> shows the keys that work now and, from M5, the state of the instruments and of the run.</p>
+  <div class="frame"><div data-mk='{"side":"users","content":"groups"}'></div></div>
+  <p class="cap2">Start. The last user is chosen and the last group is selected: Enter opens its bench, and the selected card says so. The bin has left the rows; a card shows its menu button on hover and on focus.</p>
+  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"groups"}'></div></div>
+  <p class="cap2">The same, dark and in Italian.</p>
+</section>
+
+<section class="space-y-5" id="inside">
+  <h2 class="text-2xl font-bold">Inside a group</h2>
+  <p class="max-w-3xl">Opening a group steps <em>into</em> it. The side bar keeps its three zones but its middle now lists what the group holds: today the bench, later experiments and past runs. The card at its top says whose session this is and in which group, which matters on a shared PC. Esc, or "Groups", steps back out.</p>
+  <div class="frame"><div data-mk='{"side":"group","content":"bench"}'></div></div>
+  <p class="cap2">The bench placeholder in the frame. Experiments and Runs are dimmed here only to show where M6 puts them; M4.1 ships the Bench entry alone.</p>
+</section>
+
+<section class="space-y-5" id="states">
+  <h2 class="text-2xl font-bold">Every state</h2>
+  <div class="frame"><div data-mk='{"side":"none","content":"first"}'></div></div>
+  <p class="cap2">First start, empty data folder. The three steps of your example flow; the live one is ringed. The header's crumb shows where the data will go.</p>
+  <div class="frame"><div data-mk='{"side":"users","sel":2,"content":"nogroups"}'></div></div>
+  <p class="cap2">A user with no group yet: step 1 is done, step 2 is live.</p>
+  <div class="frame"><div data-mk='{"side":"users","content":"groups","over":"palette"}'></div></div>
+  <p class="cap2">Ctrl+K, or just start typing: users, groups and a few commands by name. Enter goes there. Later it also finds experiments and runs.</p>
+  <div class="frame"><div data-mk='{"dark":1,"side":"users","content":"groups","over":"menu"}'></div></div>
+  <p class="cap2">The menu of a card: the button on the card, a right click, or the Menu key. The same menu exists on a user. The red line is the only red on screen.</p>
+  <div class="frame"><div data-mk='{"side":"users","content":"groups","over":"settings"}'></div></div>
+  <p class="cap2">Settings is a sheet over the frame, not a screen. Choices are visible switches, not drop-downs, and apply at once. "Font" is your addition to L2.</p>
+  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"groups","over":"remove"}'></div></div>
+  <p class="cap2">Removing: unchanged in what it does (trash, after the count), new in look. Focus starts on Cancel.</p>
+</section>
+
+<section class="space-y-4" id="keys">
+  <h2 class="text-2xl font-bold">Keys</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+    <tr><th>Enter</th><td>On a user: choose and move to their groups. On a group: open its bench. At start, focus is already on the last group.</td></tr>
+    <tr><th>Arrows</th><td>Move inside the side bar or the grid. Left from the grid's first column goes to the side bar; Right from the side bar goes to the grid. Tab also walks the regions: side bar, header, grid, foot.</td></tr>
+    <tr><th>Ctrl+K, or typing</th><td>Opens the finder with what was typed.</td></tr>
+    <tr><th>Ctrl+N · Ctrl+U</th><td>New group for the chosen user · new user.</td></tr>
+    <tr><th>Delete · Menu key, Shift+F10</th><td>Move the focused user or group to the trash (after the confirmation) · open its menu.</td></tr>
+    <tr><th>Esc · Alt+Left</th><td>Close what is open; otherwise step out of the group.</td></tr>
+    <tr><th>Ctrl+,</th><td>Settings.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="language">
+  <h2 class="text-2xl font-bold">The visual language</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Part</th><th>Decision</th></tr></thead>
+    <tbody>
+    <tr><th>Typeface</th><td>Inter, shipped with the app (four weights, SIL OFL licence kept with the files), with digits of equal width so counts and dates line up. Settings can switch to the system's font; everything follows at once. Sizes, as in the reference: 28 bold for the page title, 16 for a card's title, 14 for names, 13 for text, 12 for details, 11 capitals for section labels.</td></tr>
+    <tr><th>Colour</th><td>Lab blue stays the only accent. Four surfaces: side bar, canvas, card, overlay. Three text levels. A soft accent for selection rings and tags. People's badges are neutral, and the chosen user's is the accent, as in the reference. Every pair that carries text is tested for contrast in both schemes, as now.</td></tr>
+    <tr><th>Shape</th><td>Radius 6 for tags and keys, 10 for buttons, fields and rows, 14 for cards and overlays. Controls are 34 high, the header's main button 40, a user's row in the side bar 52. A 4-pixel grid; 28 around the content, 14 between cards.</td></tr>
+    <tr><th>Selection and focus</th><td>Selected: an accent border with a soft 3-pixel ring. Keyboard focus: a solid 2-pixel accent ring with a gap, on anything, and never on a mouse click. The two never look alike.</td></tr>
+    <tr><th>Depth</th><td>Cards are flat with a hairline. Only things that float (finder, menus, sheets, dialogs) cast a shadow, over a dimmed frame. Shadows are drawn from plain shapes, so the off-screen tests and any graphics card show the same thing.</td></tr>
+    <tr><th>Motion</th><td>120 ms for hover and press, 180 ms for an overlay to fade and rise 8 pixels. Selection moves at once: the keyboard must never wait for an animation.</td></tr>
+    <tr><th>The mark</th><td>A rounded square in the accent with a white transfer curve. It is in the side bar and becomes the window's and, in M7, the desktop icon (Q2).</td></tr>
+    <tr><th>Window</th><td>Opens at 1120 × 720, never smaller than 960 × 600. The grid shows two to five columns by width. Long names end in an ellipsis and show in full in a tooltip.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="built">
+  <h2 class="text-2xl font-bold">What is built, kept and removed</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th></th><th>What</th></tr></thead>
+    <tbody>
+    <tr><th>New components</th><td>The frame (side bar, header, status line), side-bar row, person badge, selectable card and its keyboard grid, tag, key cap, number with label, steps, menu, segmented switch, finder, shadow.</td></tr>
+    <tr><th>Restyled</th><td>Button, text field, dialog, confirmation, message, tooltip, busy indicator: new radii, heights and type; same behaviour and the same tests.</td></tr>
+    <tr><th>New in the bridges</th><td>Initials and a badge colour for each user; a finder that ranks users and groups by name; "show in the file manager" for a user and a group; the font setting. Generated types and both languages follow.</td></tr>
+    <tr><th>Kept as it is</th><td>The theme as the only place for colours and sizes, the lint checks, the rule that nothing is deleted, the confirmations with their counts, the warnings for an unusable data folder and damaged settings, the picture tool, the tests' way of driving the window.</td></tr>
+    <tr><th>Removed</th><td>The Users, Groups and Settings screens of M4 and the components only they used (list, list row, page header, combo box if nothing else needs it), with their tests. No dead code stays.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">What M4.1 must deliver</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>No.</th><th>Requirement</th><th>Checked by</th></tr></thead>
+    <tbody>
+    <tr><th>L1</th><td>One frame: the side bar, header and status line have the same place and size on every screen and in every state.</td><td>A test comparing their geometry across all states</td></tr>
+    <tr><th>L2</th><td>The app opens with the last user chosen and the last group focused; one Enter opens that bench. With no history, the first user and no group; with no user, the welcome.</td><td>Screen tests from each starting point</td></tr>
+    <tr><th>L3</th><td>The side bar lists users at start and the group's contents inside a group, with the session card; Esc steps out.</td><td>Screen tests</td></tr>
+    <tr><th>L4</th><td>Every action has a key (the table above), focus is always visible and never lost, and the status line shows exactly the keys that work in the current state.</td><td>Screen tests walking each state by keyboard; a test that each hinted key does what it says</td></tr>
+    <tr><th>L5</th><td>The finder opens on Ctrl+K or on typing, finds users, groups and commands by name, best match first, and Enter goes there.</td><td>Bridge tests for ranking; screen tests</td></tr>
+    <tr><th>L6</th><td>Each user and group has a menu, reachable by button, right click and Menu key, with the same entries as its keys.</td><td>Screen tests</td></tr>
+    <tr><th>L7</th><td>Settings: language, appearance, font and data folder, on one sheet, applied at once and kept. The sheet opens from anywhere and returns focus where it was.</td><td>Screen and bridge tests</td></tr>
+    <tr><th>L8</th><td>Inter ships with its licence and is used on all three systems; the font setting switches the whole window; digits are of equal width.</td><td>A test that the family resolves and weights differ; a width test on digits</td></tr>
+    <tr><th>L9</th><td>Every colour, size, radius and duration is a token; the contrast tests cover the new pairs, badges included; no shader is used.</td><td>The lint and theme tests, extended</td></tr>
+    <tr><th>L10</th><td>Every state in this page exists and is drawn by the picture tool, light and dark, English and Italian. Nothing is clipped at 960 × 600 or with a 60-character name.</td><td>Picture and overflow tests</td></tr>
+    <tr><th>L11</th><td>Nothing under the look regresses: the no-deletion guard, the bridges' tests, qmllint with the generated types, translations complete, drawing required in CI on three systems.</td><td>The existing checks</td></tr>
+    <tr><th>L12</th><td>Every control has an accessible name and role, a target at least 28 pixels high, and is reachable by Tab.</td><td>A test over every interactive item of every state</td></tr>
+    <tr><th>L13</th><td>No component, token, icon or bridge member is left unused.</td><td>A test that lists them and searches for their use</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="open" data-lavish-revision="r1">
+  <h2 class="text-2xl font-bold">Your choices, on record</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+    <tr><th>The direction</th><td>"Let's go for the Frame look." (chat, 2026-11-28), after seeing seven directions.</td></tr>
+    <tr><th>Q1 · The side bar inside a group</th><td>The group's contents under the session card, as Frame draws it.</td></tr>
+    <tr><th>Q2 · The mark</th><td>The V-shaped transfer curve of the reference.</td></tr>
+    <tr><th>From <a class="link" href="m4_look.html">m4_look.html</a></th><td>One start screen; Inter shipped, with a setting to use the system font; built as its own step after M4.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="risks">
+  <h2 class="text-2xl font-bold">What could still go wrong</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-3xl">
+    <li><b>Mockups are HTML, the app is QML.</b> Spacing and type will match; hairlines and shadows may differ slightly. The picture tool shows the real thing, and you get those pictures before anything is pushed.</li>
+    <li><b>The font on three systems.</b> Each system draws Inter with its own text engine, so text may be a pixel wider or narrower. Tests measure relations (fits, does not overlap), never exact widths.</li>
+    <li><b>Arrow keys across regions.</b> Moving from the grid to the side bar with Left is natural but unusual in Qt; if it fights the toolkit, Tab alone carries it and the status line says so.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr data-lavish-revision="r1"><td>1.0</td><td>2026-11-28</td><td>Seven directions drawn; Frame chosen. The reference picture and its sources added; Q1 and Q2 settled by the choice.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T18:36:00Z", "summary": "Frame chosen after seven directions; reference added" }]
+</script>
+<script>
+(function () {
+  const P = [["AR", "Anna Rossi", 14, "#2563eb"], ["BV", "Bruno Verdi", 3, "#0f766e"], ["CN", "Chiara Neri", 0, "#b45309"]];
+  const G = [["Transfer curves", "Graphene FETs", 9, 21, 4], ["Output curves", "Graphene FETs", 3, 17, 4], ["Graphene FETs", "", 12, 21, 4], ["MoS₂ pilot", "", 2, 3, 3]];
+  const MARK = '<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="var(--accent)"/><path d="M5.5 16.5C11 16.5 12 7.5 18.5 7.5" stroke="#fff" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg>';
+  function mk(o) {
+    const T = (e, i) => (o.it ? i : e), sel = o.sel || 0;
+    const date = (d, m) => d + " " + (o.it ? ["", "gen", "feb", "mar", "apr", "mag"][m + 1] : ["", "Jan", "Feb", "Mar", "Apr", "May"][m + 1]) + " 2026";
+    const runs = (n) => (n === 0 ? T("No runs yet", "Ancora nessuna misura") : n + " " + (o.it ? (n === 1 ? "misura" : "misure") : n === 1 ? "run" : "runs"));
+    const foot = '<div class="foot"><span class="chip">' + T("EN", "IT") + ' ▾</span><span class="chip">' + (o.dark ? "☾" : "☀") + '</span><span class="chip" style="margin-left:auto">⚙ ' + T("Settings", "Impostazioni") + "</span></div>";
+    let side = '<div class="brand">' + MARK + "NanoApp</div>";
+    if (o.side === "group") {
+      side += '<div class="it sm" style="color:var(--muted)"><span class="ic">‹</span>' + T("Groups", "Gruppi") + '<span class="tr"><kbd>Esc</kbd></span></div>' +
+        '<div class="ctx"><span class="av" style="background:' + P[0][3] + '">AR</span><div><small>Anna Rossi</small><b>Transfer curves</b></div></div>' +
+        '<div class="lbl">' + T("In this group", "In questo gruppo") + "</div>" +
+        '<div class="it sm on"><span class="ic">⚗</span><b>' + T("Bench", "Banco") + "</b></div>" +
+        '<div class="it sm dim"><span class="ic">▷</span><b>' + T("Experiments", "Esperimenti") + "</b></div>" +
+        '<div class="it sm dim"><span class="ic">≡</span><b>' + T("Runs", "Misure") + '</b><span class="tr">9</span></div>';
+    } else {
+      side += '<div class="lbl">' + T("Users", "Utenti") + "</div>";
+      if (o.side !== "none") side += P.map((p, i) => '<div class="it' + (i === sel ? " on" : "") + '"><span class="av" style="background:' + p[3] + '">' + p[0] + "</span><div><b>" + p[1] + "</b><small>" + runs(p[2]) + "</small></div></div>").join("");
+      side += '<div class="it" style="color:var(--muted)"><span class="ic dash">+</span>' + T("New user", "Nuovo utente") + "</div>";
+    }
+    const search = '<div class="sr">⌕ ' + T("Find", "Cerca") + "<kbd>Ctrl K</kbd></div>";
+    const hints = (a) => '<div class="st">' + a.map((h) => "<span><kbd>" + h[0] + "</kbd>" + h[1] + "</span>").join("") + '<span class="r">' + (o.content === "bench" ? '<span style="color:var(--faint)">' + T("No instruments yet", "Ancora nessuno strumento") + "</span>" : "") + "</span></div>";
+    let ct = "";
+    if (o.content === "groups") {
+      ct = '<div class="hd"><div><div class="crumb">' + P[sel][1] + "</div><h4>" + T("Experiment groups", "Gruppi di esperimenti") + "</h4></div>" + search + '<div class="bt">+ ' + T("New group", "Nuovo gruppo") + "</div></div>" +
+        '<div class="bd"><div class="stats"><div><b>14</b>' + T("runs", "misure") + "</div><div><b>4</b>" + T("groups", "gruppi") + "</div><div><b>" + date(21, 4) + "</b>" + T("last run", "ultima misura") + '</div></div><div class="grid">' +
+        G.map((g, i) => '<div class="g' + (i === 0 ? " on" : "") + '">' + (i === 0 || (o.over === "menu" && i === 1) ? '<span class="dots">⋯</span>' : "") + "<b>" + g[0] + "</b><small>" + (g[1] ? T("in ", "in ") + g[1] : T("Top level", "Primo livello")) + '</small><div class="row"><span class="tag">' + runs(g[2]) + "</span>" + date(g[3], g[4]) + (i === 0 ? '<span class="go">' + T("Open", "Apri") + " <kbd>↵</kbd></span>" : "") + "</div></div>").join("") +
+        '<div class="g new">+ ' + T("New group", "Nuovo gruppo") + "</div></div></div>" +
+        hints([["↑↓←→", T("move", "sposta")], ["↵", T("open", "apri")], ["Ctrl N", T("new group", "nuovo gruppo")], ["Del", T("to the trash", "nel cestino")]]);
+    } else if (o.content === "first" || o.content === "nogroups") {
+      const first = o.content === "first";
+      ct = '<div class="hd"><div><div class="crumb">' + (first ? "Documents <i>›</i> NanoApp" : P[sel][1]) + "</div><h4>" + (first ? T("Welcome to NanoApp", "Benvenuti in NanoApp") : T("Experiment groups", "Gruppi di esperimenti")) + "</h4></div>" + (first ? "" : search) + '<div class="bt" style="' + (first ? "margin-left:auto" : "") + '">+ ' + (first ? T("New user", "Nuovo utente") : T("New group", "Nuovo gruppo")) + "</div></div>" +
+        '<div class="bd"><div style="color:var(--muted);max-width:520px">' + (first ? T("Three steps to the first measurement. Everything you make is kept in the data folder above; nothing is ever deleted from here.", "") : T("Chiara has no experiment group yet. A group holds the runs of one sample, device or study.", "")) + '</div><div class="steps">' +
+        '<div class="step' + (first ? " on" : "") + '"><i class="' + (first ? "" : "ok") + '">' + (first ? "1" : "✓") + "</i><b>" + T("Add yourself", "") + "</b><span>" + T("Your measurements are kept in a folder of your own.", "") + "</span></div>" +
+        '<div class="step' + (first ? " dim" : " on") + '"><i>2</i><b>' + T("Make an experiment group", "") + "</b><span>" + T("One per sample, device or study.", "") + "</span></div>" +
+        '<div class="step dim"><i>3</i><b>' + T("Set up the bench", "") + "</b><span>" + T("Instruments, channels and safety limits.", "") + "</span></div></div></div>" +
+        hints(first ? [["↵", T("new user", "")], ["Ctrl ,", T("settings", "")]] : [["Ctrl N", T("new group", "")], ["←", T("users", "")]]);
+    } else if (o.content === "bench") {
+      ct = '<div class="hd"><div><div class="crumb">Anna Rossi <i>›</i> Transfer curves</div><h4>' + T("Bench", "Banco") + "</h4></div>" + search + "</div>" +
+        '<div class="bd"><div style="color:var(--muted);max-width:520px">' + T("The bench comes with the next milestone: instruments, channels and safety limits will be set up here.", "") + '</div><div class="steps">' +
+        '<div class="step"><i class="ok">✓</i><b>Anna Rossi</b><span>' + T("User", "") + '</span></div><div class="step"><i class="ok">✓</i><b>Transfer curves</b><span>' + T("Experiment group, 9 runs", "") + '</span></div><div class="step on"><i>3</i><b>' + T("Set up the bench", "") + "</b><span>" + T("Coming next.", "") + "</span></div></div></div>" +
+        hints([["Esc", T("groups", "")], ["Ctrl K", T("find", "")]]);
+    }
+    let ov = "";
+    if (o.over === "palette") ov = '<div class="ov"><div class="pop pal"><div class="in">⌕ <span>tra</span><span style="color:var(--faint)">|</span></div>' +
+      '<div class="r on"><span class="ic">▦</span><div><b>Transfer curves</b> <small>· Anna Rossi › Graphene FETs</small></div><span class="tr">' + T("group", "") + '</span></div>' +
+      '<div class="r"><span class="ic">▦</span><div><b>Transport, cold</b> <small>· Bruno Verdi</small></div><span class="tr">' + T("group", "") + '</span></div>' +
+      '<div class="r"><span class="ic">🗑</span><div>' + T("Move “Transfer curves” to the trash", "") + '</div><span class="tr">' + T("command", "") + '</span></div>' +
+      '<div class="ft"><span><kbd>↑↓</kbd>' + T("choose", "") + "</span><span><kbd>↵</kbd>" + T("go", "") + "</span><span><kbd>Esc</kbd>" + T("close", "") + "</span></div></div></div>";
+    if (o.over === "menu") ov = '<div class="pop menu"><div class="on">' + T("Open bench", "") + "<kbd>↵</kbd></div><div>" + T("New group inside", "") + "</div><div>" + T("Show in the file manager", "") + '</div><hr><div class="dg">' + T("Move to the trash", "") + "<kbd>Del</kbd></div></div>";
+    if (o.over === "settings") ov = '<div class="ov c"><div class="pop set"><h5>' + T("Settings", "") + "</h5>" +
+      '<div class="rw"><div><b>' + T("Language", "") + '</b></div><div class="seg"><span class="on">English</span><span>Italiano</span></div></div>' +
+      '<div class="rw"><div><b>' + T("Appearance", "") + "</b><small>" + T("Kept for each user.", "") + '</small></div><div class="seg"><span>' + T("System", "") + '</span><span class="on">☀ ' + T("Light", "") + "</span><span>☾ " + T("Dark", "") + "</span></div></div>" +
+      '<div class="rw"><div><b>' + T("Font", "") + "</b><small>" + T("Inter looks the same on every computer.", "") + '</small></div><div class="seg"><span class="on">Inter</span><span>' + T("System", "") + "</span></div></div>" +
+      '<div class="rw"><div><b>' + T("Data folder", "") + "</b><small>/home/lab/Documents/NanoApp</small></div><span class=\"bt pl\">" + T("Change…", "") + '</span><span class="bt pl">' + T("Open", "") + "</span></div></div></div>";
+    if (o.over === "remove") ov = '<div class="ov c"><div class="pop dlg"><h5>' + T("Remove the group", "Rimuovi il gruppo") + "</h5><p>" + T("", "Rimuovere Transfer curves? La cartella, con 9 misure, va nel cestino. Niente viene eliminato in modo definitivo.") + '</p><div class="bs"><span class="bt pl ring">' + T("Cancel", "Annulla") + '</span><span class="bt dg">' + T("Move to the trash", "Sposta nel cestino") + "</span></div></div></div>";
+    return '<div class="mk' + (o.dark ? " dark" : "") + '"><aside class="sb">' + side + foot + '</aside><section class="ct">' + ct + "</section>" + ov + "</div>";
+  }
+  document.querySelectorAll("[data-mk]").forEach((el) => { el.innerHTML = mk(JSON.parse(el.dataset.mk)); });
+})();
+function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+  const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+    const note = form.querySelector("textarea").value.trim();
+    const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+    if (!answer) return setState(state, "Choose or type something first", false);
+    if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+    window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+    setState(state, "Queued: " + answer, true);
+  });
+  form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+});
+</script>
+</body>
+</html>

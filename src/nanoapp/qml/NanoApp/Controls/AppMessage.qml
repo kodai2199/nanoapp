@@ -8,6 +8,8 @@ Rectangle {
 
     property string tone: "info"
     property string text
+    // A second, muted line: the reason as the system gave it.
+    property string detail
     // The accessible name of the close button; the button shows when this is not empty.
     property string closeLabel
     // A button after the text when this is not empty; `action` is its click.
@@ -52,15 +54,30 @@ Rectangle {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: (root.lineBox - size) / 2
         }
-        AppLabel {
-            id: message
-
-            text: root.text
-            wrap: true
+        ColumnLayout {
+            spacing: Theme.space1
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
-            Layout.topMargin: (root.lineBox - implicitHeight / Math.max(1, lineCount)) / 2
+            Layout.topMargin: (root.lineBox - message.implicitHeight / Math.max(1, message.lineCount)) / 2
+
+            AppLabel {
+                id: message
+                text: root.text
+                wrap: true
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppLabel {
+                objectName: "messageDetail"
+                visible: root.detail !== ""
+                text: root.detail
+                role: "detail"
+                color: Theme.textMuted
+                wrap: true
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
         }
         AppButton {
             id: actionItem
@@ -68,6 +85,7 @@ Rectangle {
             visible: root.actionLabel !== ""
             text: root.actionLabel
             implicitHeight: Theme.controlHeightSmall
+            Layout.minimumWidth: implicitWidth
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: (root.lineBox - Theme.controlHeightSmall) / 2
             onClicked: root.action()

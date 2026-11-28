@@ -107,7 +107,7 @@ def _component(cls: type, base: type | None, exported: bool) -> list[str]:
 
 def build() -> dict[str, str]:
     """The text of each file of the module, by file name."""
-    from nanoapp.bridges import Groups, Language, Settings, Shell, Users
+    from nanoapp.bridges import Finder, Groups, Language, Settings, Shell, Users
     from nanoapp.bridges.base import Bridge
 
     lines = [
@@ -117,7 +117,7 @@ def build() -> dict[str, str]:
         "Module {",
     ]
     lines += _component(Bridge, None, False)
-    for cls in (Shell, Users, Groups, Settings, Language):
+    for cls in (Shell, Users, Groups, Settings, Language, Finder):
         lines += _component(cls, Bridge, True)
     lines.append("}")
     return {"qmldir": QMLDIR, "bridge.qmltypes": "\n".join(lines) + "\n"}

@@ -7,7 +7,7 @@ ToolTip {
     delay: Theme.durationNormal * 2
     padding: Theme.space2
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.textSmall
+    font.pixelSize: Theme.textDetail
 
     contentItem: Text {
         text: control.text

@@ -1,10 +1,12 @@
 """The users bridge: the list, creating and removing users (M4 spec, F2, F3)."""
 
+import json
 import os
 import sys
 from pathlib import Path
 
 import pytest
+from nanoapp.bridges import settings as settings_module
 from nanoapp_core.record import RecordWriter, write_json
 from nanoapp_core.workspace import PROFILE, Workspace
 
@@ -297,3 +299,113 @@ def test_a_name_without_a_letter_or_digit_is_invalid(bridges, name: str) -> None
     assert bridges.users.create(name) == ""
     assert failures == [("invalid", name.strip())]
     assert bridges.users.users == []
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Anna Rossi", "AR"),
+        ("Chiara De Luca", "CL"),
+        ("bruno", "B"),
+        ("Élodie", "É"),
+        ("李 雷", "李雷"),
+        ("jean-luc picard", "JP"),
+        ("ada_lovelace", "AL"),
+        ("  spaced   out  ", "SO"),
+        ("ß", "ß"),
+        ("e\u0301lodie", "\u00c9"),  # decomposed
+        ("a\u0301na b\u0301", "\u00c1B"),
+        ("(x) 42", "X"),
+        ("42", "4"),
+        ("-", "-"),
+        ("", "?"),
+        ("   ", "?"),
+    ],
+)
+def test_initials(name: str, expected: str) -> None:
+    from nanoapp.bridges.users import initials
+
+    assert initials(name) == expected
+
+
+def test_each_user_has_initials(bridges: Set) -> None:
+    folder = bridges.users.create("Chiara De Luca")
+    (row,) = bridges.users.users
+    assert row["folder"] == folder and row["initials"] == "CL"
+
+
+def test_initials_are_the_same_in_another_process() -> None:
+    import subprocess
+    import sys
+
+    names = ["Anna Rossi", "Chiara De Luca", "bruno", "Élodie", "李 雷", ""]
+    code = (
+        "import json,sys;from nanoapp.bridges.users import initials;"
+        "names=json.loads(sys.argv[1]);"
+        "print(json.dumps([initials(n) for n in names]))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, json.dumps(names)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+        env={**os.environ, "PYTHONHASHSEED": "123", "QT_QPA_PLATFORM": "offscreen"},
+    )
+    from nanoapp.bridges.users import initials
+
+    assert json.loads(done.stdout) == [initials(n) for n in names]
+
+
+def test_open_folder_opens_the_users_folder_only(
+    bridges: Set, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr(
+        settings_module, "open_folder", lambda path: opened.append(path) or True
+    )
+    failures = collect(bridges.users)
+    folder = bridges.users.create("Anna")
+    assert bridges.users.openFolder(folder)
+    assert opened == [data(bridges) / folder] and not failures
+    for bad in ("", "..", ".", "/", str(tmp_path), "../x", "a\0b", "missing"):
+        failures.clear()
+        assert not bridges.users.openFolder(bad)
+        assert [code for code, _ in failures] in (["not-found"], ["invalid"])
+    assert opened == [data(bridges) / folder]
+
+
+def test_open_folder_reports_a_file_manager_that_fails(
+    bridges: Set, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings_module, "open_folder", lambda path: False)
+    folder = bridges.users.create("Anna")
+    failures = collect(bridges.users)
+    assert not bridges.users.openFolder(folder)
+    assert [code for code, _ in failures] == ["os-error"]
+
+
+def make_link(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError, NotImplementedError:
+        pytest.skip("symlinks cannot be made here")
+
+
+def test_a_user_that_is_a_link_out_of_the_data_folder_is_not_opened(
+    bridges: Set, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr(
+        settings_module, "open_folder", lambda path: opened.append(path) or True
+    )
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    inside = bridges.users.create("Inside")
+    make_link(data(bridges) / "Linked", outside)
+    make_link(data(bridges) / "Twin", data(bridges) / inside)
+    failures = collect(bridges.users)
+    assert not bridges.users.openFolder("Linked")
+    assert [code for code, _ in failures] == ["not-found"]
+    assert bridges.users.openFolder("Twin")  # resolves inside: allowed
+    assert opened == [data(bridges) / "Twin"]

@@ -57,7 +57,7 @@ ColumnLayout {
 
         background: Rectangle {
             radius: Theme.radiusMedium
-            color: input.enabled ? Theme.surfaceRaised : Theme.surfaceSunken
+            color: input.enabled ? Theme.surfaceCard : Theme.surfaceSunken
             border.width: root.errorText !== "" ? Theme.focusWidth : Theme.borderWidth
             border.color: root.errorText !== "" ? Theme.danger
                 : !input.enabled ? Theme.divider
@@ -74,6 +74,7 @@ ColumnLayout {
             FocusRing {
                 visible: input.activeFocus
                 outside: false
+                controlRadius: Theme.radiusMedium
             }
         }
 

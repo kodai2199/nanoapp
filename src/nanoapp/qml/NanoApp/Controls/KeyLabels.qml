@@ -1,0 +1,17 @@
+pragma Singleton
+import QtQuick
+
+// The label of each key, in one place: the menus, the status line and the cards show the same
+// caps in every language. Arrows, Enter and the slash are glyphs and stay as they are.
+QtObject {
+    readonly property string enter: "↵"
+    readonly property string slash: "/"
+    readonly property string esc: qsTr("Esc")
+    readonly property string del: qsTr("Del")
+    readonly property string ctrlK: qsTr("Ctrl K")
+    readonly property string ctrlN: qsTr("Ctrl N")
+    readonly property string ctrlU: qsTr("Ctrl U")
+    readonly property string ctrlComma: qsTr("Ctrl ,")
+    readonly property var arrows: ["←", "→", "↑", "↓"]
+    readonly property var vertical: ["↑", "↓"]
+}

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from collections import Counter
+from pathlib import Path
 
 from nanoapp_core.names import folder_name
 from nanoapp_core.workspace import RunStats, User, is_run
@@ -12,19 +13,7 @@ from nanoapp.bridges import trash
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
-
-
-def _parts(path: str) -> list[str] | None:
-    """The parts of a group path, or None when it is empty, absolute or has a ``.``/``..`` part."""
-    parts = path.replace("\\", "/").split("/")
-    if (
-        PurePosixPath(path).is_absolute()
-        or PureWindowsPath(path).is_absolute()
-        or PureWindowsPath(path).drive
-        or any(part in ("", ".", "..") for part in parts)
-    ):
-        return None
-    return parts
+from nanoapp.bridges.users import show_folder
 
 
 def _match(parent: Path, part: str) -> str | None:
@@ -41,7 +30,12 @@ def _match(parent: Path, part: str) -> str | None:
 
 
 class Groups(Bridge):
-    """One dict per group: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``."""
+    """One dict per group: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``, ``last``,
+    ``children``.
+
+    ``last`` is for drawing a tag on the user's last group, not for selecting it: the window
+    selects with `Shell.lastGroup` and `Shell.startState`.
+    """
 
     groupsChanged = Signal()
 
@@ -53,6 +47,7 @@ class Groups(Bridge):
         self._groups: list[dict] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
+        shell.lastGroupChanged.connect(self._mark_last)
 
     def _get_groups(self) -> list:
         return self._groups
@@ -65,6 +60,7 @@ class Groups(Bridge):
         """Read the chosen user's folder again."""
         user = self._shell.current_user()
         rows: list[dict] = []
+        last = self._shell.lastGroup
         if user is not None:
             workspace = self._context.workspace
             stats = workspace.group_stats(user)
@@ -79,10 +75,17 @@ class Groups(Bridge):
                         "depth": path.count("/"),
                         "runs": found.count,
                         "lastRun": found.last_started or "",
+                        "last": path == last,
+                        "children": 0,
                     }
                 )
+            below = Counter(row["parent"] for row in rows)
+            for row in rows:
+                row["children"] = below[row["path"]]
+        # Last used first, then the newest run, then by path (stable sorts, last key first).
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
+        rows.sort(key=lambda row: not row["last"])
         self._groups = rows
         self.groupsChanged.emit()
 
@@ -93,33 +96,39 @@ class Groups(Bridge):
             return None
         return user.folder / path
 
-    @Slot(str, result=str)
-    @guarded("")
-    def create(self, path: str) -> str:
-        """Make a group and the groups above it; returns its path, ``""`` when it fails."""
-        user = self._shell.current_user()
-        if user is None:
-            self._fail("not-found")
-            return ""
-        if not user.folder.is_dir():  # gone outside the app: never made again
-            self._fail("not-found", user.folder.name)
-            return ""
-        path = path.strip()
-        if not path:
-            self._fail("empty-name")
-            return ""
-        parts = _parts(path)
-        if parts is None or not any(char.isalnum() for char in path):
-            self._fail("invalid", path)
-            return ""
-        return self._make(user, path, parts)
+    def _mark_last(self) -> None:
+        """The user's last group changed: move the ``last`` flag, without reading the folder.
+
+        No ``groupsChanged``: the groups screen rebuilds its model on it and loses the selection,
+        and this fires on every choice of a group. The flag is live in `groups` all the same.
+        """
+        last = self._shell.lastGroup
+        for row in self._groups:
+            row["last"] = row["path"] == last
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def openFolder(self, path: str) -> bool:
+        """Show the folder of group ``path`` of the user in the file manager."""
+        folder = self._folder(path)
+        if folder is None:
+            self._fail("not-found", path)
+            return False
+        shown = show_folder(folder, self._context.data_folder)
+        if shown is None:
+            self._fail("not-found", path)
+            return False
+        if not shown:
+            self._fail("os-error", str(folder))
+            return False
+        return True
 
     @Slot(str, str, result=str)
     @guarded("")
     def createIn(self, parent: str, name: str) -> str:
         """Make the group ``name`` inside ``parent`` (``""``: top level); returns its path.
 
-        ``name`` is one folder name: a ``/`` in it is made safe, never a level. ``""`` and
+        ``name`` is one folder name: a ``/`` or a backslash in it is refused (``separator``). ``""`` and
         ``not-found`` when ``parent`` is not one of the user's groups.
         """
         user = self._shell.current_user()
@@ -129,6 +138,11 @@ class Groups(Bridge):
         name = name.strip()
         if not name:
             self._fail("empty-name")
+            return ""
+        if (
+            "/" in name or "\\" in name
+        ):  # one folder name; nesting is `parent`, never renamed
+            self._fail("separator", name)
             return ""
         if not any(char.isalnum() for char in name):
             self._fail("invalid", name)

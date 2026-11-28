@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from nanoapp_core.settings import FONTS
 from nanoapp_core.workspace import THEMES, ProfileDamaged, User
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from nanoapp import fonts
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 
-DEFAULT_SIZE = (960, 640)
+DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
 
 
@@ -23,6 +25,8 @@ class Shell(Bridge):
     lastGroupChanged = Signal()
     schemeChanged = Signal()
     windowSizeChanged = Signal()
+    fontChanged = Signal()
+    fontFamilyChanged = Signal()
     dataFolderChanged = Signal()
     userChosen = Signal(str)
 
@@ -33,6 +37,8 @@ class Shell(Bridge):
         self._scheme = "system"
         # The scheme chosen with no user: it is what shows whenever no user is chosen.
         self._session_scheme = "system"
+        self._font_family = self._family_of(context.settings.font)
+        self.fontFamilyChanged.connect(self.apply_font)
 
     # Python side, for the other bridges.
 
@@ -59,6 +65,21 @@ class Shell(Bridge):
         self.leaveUser()
         self.dataFolderChanged.emit()
 
+    @staticmethod
+    def _family_of(font: str) -> str:
+        """The family to use for ``font``; the system's when Inter cannot be loaded."""
+        system = (
+            fonts.system_family()
+        )  # first, before any font is set on the application
+        return (fonts.load() if font == "inter" else "") or system
+
+    def apply_font(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        font = QGuiApplication.font()
+        font.setFamily(self._font_family)
+        QGuiApplication.setFont(font)
+
     # Properties.
 
     def _get_user(self) -> str:
@@ -76,6 +97,12 @@ class Shell(Bridge):
     def _get_scheme(self) -> str:
         return self._scheme
 
+    def _get_font(self) -> str:
+        return self._context.settings.font
+
+    def _get_font_family(self) -> str:
+        return self._font_family
+
     def _get_width(self) -> int:
         window = self._context.settings.window
         return (window or DEFAULT_SIZE)[0]
@@ -83,6 +110,33 @@ class Shell(Bridge):
     def _get_height(self) -> int:
         window = self._context.settings.window
         return (window or DEFAULT_SIZE)[1]
+
+    def _start(self) -> tuple[str, str]:
+        """The user and group to start in (folder, path), each ``""`` when there is none.
+
+        The last user of the settings if still there, else the first user; and that user's last
+        group if still there. Nothing is written.
+        """
+        workspace = self._context.workspace
+        try:
+            user = None
+            last = self._context.settings.last_user
+            if last:
+                try:
+                    user = workspace.user(last)
+                except LookupError:
+                    pass
+            if user is None:
+                found = workspace.users()
+                user = found[0] if found else None
+            if user is None:
+                return "", ""
+            group = user.profile.last_group or ""
+            if group and group not in workspace.groups(user):
+                group = ""
+            return user.folder.name, group
+        except OSError, ValueError:
+            return "", ""
 
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder)
@@ -92,6 +146,8 @@ class Shell(Bridge):
     group = Property(str, _get_group, notify=groupChanged)
     lastGroup = Property(str, _get_last_group, notify=lastGroupChanged)
     scheme = Property(str, _get_scheme, notify=schemeChanged)
+    font = Property(str, _get_font, notify=fontChanged)
+    fontFamily = Property(str, _get_font_family, notify=fontFamilyChanged)
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
@@ -111,10 +167,21 @@ class Shell(Bridge):
 
     # Slots.
 
+    @Slot(result=bool)
+    @guarded(False)
+    def restore(self) -> bool:
+        """Choose the user `_start` names (not its group); whether one was chosen."""
+        user, _ = self._start()
+        return bool(user) and self._choose(user, remember=False)
+
     @Slot(str, result=bool)
     @guarded(False)
     def chooseUser(self, folder: str) -> bool:
         """Work as the user in ``folder``: first use writes the profile, the group is cleared."""
+        return self._choose(folder, remember=True)
+
+    def _choose(self, folder: str, remember: bool) -> bool:
+        """`chooseUser`; ``remember`` False (the start) leaves the settings file alone."""
         workspace = self._context.workspace
         try:
             user = workspace.use(workspace.user(folder))
@@ -124,8 +191,9 @@ class Shell(Bridge):
         except OSError as error:
             self._os_failed(error)
             return False
-        self._context.settings.last_user = folder
-        self._context.save()
+        if remember and self._context.settings.last_user != folder:
+            self._context.settings.last_user = folder
+            self._context.save()
         self._user = user
         self._set_group("")
         self._set_scheme(user.profile.theme)
@@ -182,6 +250,23 @@ class Shell(Bridge):
         if self._user is None:
             self._session_scheme = value
         self._set_scheme(value)
+        return True
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def setFont(self, value: str) -> bool:
+        """Use ``"inter"`` or ``"system"`` as the typeface; saved in the app settings."""
+        if value not in FONTS:
+            self._fail("invalid", value)
+            return False
+        if value != self._context.settings.font:
+            self._context.settings.font = value
+            self._context.save()
+            self.fontChanged.emit()
+        family = self._family_of(value)
+        if family != self._font_family:
+            self._font_family = family
+            self.fontFamilyChanged.emit()
         return True
 
     @Slot(int, int)

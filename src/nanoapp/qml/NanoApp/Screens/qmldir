@@ -1,8 +1,9 @@
 module NanoApp.Screens
 Main 1.0 Main.qml
-ScreenPage 1.0 ScreenPage.qml
-UsersScreen 1.0 UsersScreen.qml
-GroupsScreen 1.0 GroupsScreen.qml
-SettingsScreen 1.0 SettingsScreen.qml
+Navigation 1.0 Navigation.qml
+StartScreen 1.0 StartScreen.qml
 BenchScreen 1.0 BenchScreen.qml
+NewUserDialog 1.0 NewUserDialog.qml
+NewGroupDialog 1.0 NewGroupDialog.qml
+SettingsSheet 1.0 SettingsSheet.qml
 singleton Messages 1.0 Messages.qml

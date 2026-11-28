@@ -9,6 +9,8 @@ AppTextField {
     required property string clearLabel
 
     iconName: "search"
+    // Keys that reach the field, shown as key caps while it is empty.
+    property var keys: []
     Keys.onEscapePressed: event => {
         if (text === "") {
             event.accepted = false
@@ -22,12 +24,19 @@ AppTextField {
         field.forceActiveFocus()
     }
 
-    trailing: AppIconButton {
-        visible: root.text !== ""
-        label: root.clearLabel
-        iconName: "x"
-        focusPolicy: Qt.NoFocus
-        implicitHeight: Theme.controlHeightSmall
-        onClicked: root.clear()
-    }
+    trailing: [
+        AppKeys {
+            visible: root.text === "" && root.keys.length > 0
+            keys: root.keys
+            anchors.verticalCenter: parent.verticalCenter
+        },
+        AppIconButton {
+            visible: root.text !== ""
+            label: root.clearLabel
+            iconName: "x"
+            focusPolicy: Qt.NoFocus
+            implicitHeight: Theme.controlHeightSmall
+            onClicked: root.clear()
+        }
+    ]
 }

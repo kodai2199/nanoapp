@@ -8,7 +8,7 @@ import pytest
 from nanoapp.bridges import settings as settings_module
 from PySide6.QtCore import QMetaMethod
 
-from tests.bridges_support import Set, collect, make_run
+from tests.bridges_support import Set, collect, make_group, make_run
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -39,6 +39,9 @@ def test_every_slot_is_covered(bridges: Set) -> None:
     assert {"create", "remove", "runCount", "refresh"} <= names["Users"]
     assert {"setDataFolder", "pathFromUrl", "openDataFolder"} <= names["Settings"]
     assert {"setLanguage"} <= names["Language"]
+    assert {"openFolder"} <= names["Users"] & names["Groups"]
+    assert {"find", "go", "setCommands", "refresh"} <= names["Finder"]
+    assert {"restore"} <= names["Shell"]
 
 
 def test_no_slot_raises_and_none_fails_more_than_once(
@@ -68,11 +71,39 @@ def test_no_slot_raises_and_none_fails_more_than_once(
         "C:\\x",
     ]
     hostile_int = [-1, 0, 5, 2**31 - 1, -(2**31)]
+    hostile_list = [
+        [],
+        [None],
+        [1],
+        ["x"],
+        [[]],
+        [{}],
+        [{"id": "a"}],
+        [{"id": 1, "title": 2}],
+        [{"id": "a\0", "title": "b\0"}],
+        [{"id": "ok", "title": "fine"}],
+    ]
+    hostile_map = [
+        {},
+        {"kind": "user"},
+        {"kind": 5, "user": 3},
+        {"kind": "user", "user": "\0"},
+        {"kind": "user", "user": "../.."},
+        {"kind": "group", "user": "x", "group": "../.."},
+        {"kind": "group", "user": "a\0", "group": "a\0"},
+        {"kind": "group", "user": 1, "group": 2},
+        {"kind": "command", "command": "x"},
+    ]
+    pool_of = {
+        "QString": hostile_text,
+        "QVariantList": hostile_list,
+        "QVariantMap": hostile_map,
+    }
 
     # A user, a group and a run to give the slots something real to work on.
     folder = bridges.users.create("Anna")
     assert bridges.shell.chooseUser(folder)
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     make_run(bridges.context.data_folder / folder / "g" / "r1")
     bridges.shell.chooseGroup("g")
     all_bridges = [b for b in vars(bridges).values() if hasattr(b, "metaObject")]
@@ -85,7 +116,7 @@ def test_no_slot_raises_and_none_fails_more_than_once(
         for name, types in slots(bridge):
             if name in ("remove",):
                 continue  # covered below, with a user worth keeping
-            pools = [hostile_text if t == "QString" else hostile_int for t in types]
+            pools = [pool_of.get(t, hostile_int) for t in types]
             for args in itertools.product(*pools):
                 seen.clear()
                 getattr(bridge, name)(*args)

@@ -34,7 +34,14 @@ def qapp() -> Any:
     """The one QGuiApplication of the test process (an existing one is reused)."""
     from PySide6.QtGui import QGuiApplication
 
+    from nanoapp import fonts
+
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-tests"])
+    # Inter everywhere, so tests measure the font the app ships.
+    if family := fonts.load():
+        font = app.font()
+        font.setFamily(family)
+        app.setFont(font)
     yield app
 
 
@@ -51,6 +58,16 @@ def widen_font(qapp: Any) -> Iterator[Callable[[int], None]]:
         QGuiApplication.setFont(font)
 
     yield widen
+    QGuiApplication.setFont(original)
+
+
+@pytest.fixture
+def keep_app_font(qapp: Any) -> Iterator[None]:
+    """Put the application font back after a test that changes it."""
+    from PySide6.QtGui import QGuiApplication
+
+    original = QGuiApplication.font()
+    yield
     QGuiApplication.setFont(original)
 
 
@@ -292,6 +309,22 @@ class ShownWindow:
     def ring_visible(item: Any) -> bool:
         """True when `item` or one of its descendants is a visible focus ring with a size."""
         return ShownWindow.ring(item) is not None
+
+    @staticmethod
+    def selection_ring(item: Any) -> Any:
+        """The visible soft ring (selection look of a card or row with the keyboard on it), or None."""
+        stack = [item]
+        while stack:
+            current = stack.pop()
+            if (
+                current.objectName() == "selectionRing"
+                and current.isVisible()
+                and current.width() > 0
+                and current.height() > 0
+            ):
+                return current
+            stack.extend(current.childItems())
+        return None
 
     @staticmethod
     def ring(item: Any) -> Any:

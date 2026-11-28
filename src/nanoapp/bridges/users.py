@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import replace
+from pathlib import Path
 
 from nanoapp_core.workspace import RunStats
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -13,8 +16,49 @@ from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
 
+_WORDS = re.compile(r"[\s\-_]+")
+
+
+def initials(name: str) -> str:
+    """One or two upper-case letters: the first of the first and of the last word of ``name``.
+
+    Words are split on spaces, hyphens and underscores; a name with no letter gives its first
+    character, and an empty one ``?``.
+    """
+    name = unicodedata.normalize("NFC", name)
+    letters = []
+    for word in _WORDS.split(name.strip()):
+        found = next((char for char in word if char.isalpha()), "")
+        if found:
+            letters.append(found.upper() if len(found.upper()) == 1 else found)
+    if not letters:
+        return name.strip()[:1] or "?"
+    return letters[0] if len(letters) == 1 else letters[0] + letters[-1]
+
+
+def inside(folder: Path, data_folder: Path) -> bool:
+    """Whether ``folder``, once its links are resolved, is inside the resolved data folder."""
+    try:
+        return folder.resolve().is_relative_to(data_folder.resolve())
+    except OSError, RuntimeError:  # a loop of links, say
+        return False
+
+
+def show_folder(folder: Path, data_folder: Path) -> bool | None:
+    """Show ``folder`` through `Settings`'s replaceable `open_folder` (looked up at call time).
+
+    None, with nothing shown, when ``folder`` resolves outside ``data_folder`` (a link to elsewhere).
+    """
+    from nanoapp.bridges import settings  # settings imports this module
+
+    if not inside(folder, data_folder):
+        return None
+    return settings.open_folder(folder)
+
+
 class Users(Bridge):
-    """One dict per user: ``folder``, ``name``, ``runs``, ``lastRun``, ``language``, ``last``."""
+    """One dict per user: ``folder``, ``name``, ``initials``, ``runs``, ``lastRun``,
+    ``language``, ``last``."""
 
     usersChanged = Signal()
 
@@ -46,6 +90,7 @@ class Users(Bridge):
                 {
                     "folder": user.folder.name,
                     "name": user.profile.name,
+                    "initials": initials(user.profile.name),
                     "runs": found.count,
                     "lastRun": found.last_started or "",
                     "language": user.profile.language,
@@ -87,6 +132,24 @@ class Users(Bridge):
             return ""
         self.refresh()
         return user.folder.name
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def openFolder(self, folder: str) -> bool:
+        """Show the folder of user ``folder`` in the file manager; ``not-found`` when absent."""
+        try:
+            user = self._context.workspace.user(folder)
+        except LookupError:
+            self._fail("not-found", folder)
+            return False
+        shown = show_folder(user.folder, self._context.data_folder)
+        if shown is None:
+            self._fail("not-found", folder)
+            return False
+        if not shown:
+            self._fail("os-error", str(user.folder))
+            return False
+        return True
 
     @Slot(str, result=int)
     @guarded(0)

@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SIZE = "640x480"
 
 
@@ -97,13 +99,22 @@ def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
 
 
 APP_VIEWS = (
-    "users-empty",
-    "users",
+    "start",
+    "start-empty",
+    "start-nogroups",
+    "start-filter-none",
+    "group",
+    "finder",
+    "card-menu",
+    "user-menu",
+    "settings",
+    "new-group",
+    "remove-group",
+    "warning",
     "new-user",
     "remove-user",
-    "groups",
-    "settings",
-    "bench",
+    "finder-query",
+    "settings-message",
 )
 
 
@@ -113,7 +124,7 @@ def test_every_app_view_is_drawn_in_light_and_dark(
     from PySide6.QtGui import QImage
 
     out = tmp_path / "pictures"
-    done = run(str(out), "--only", *APP_VIEWS, "--size", "800x560", tmp_path=tmp_path)
+    done = run(str(out), "--only", *APP_VIEWS, "--size", "960x600", tmp_path=tmp_path)
     assert done.returncode == 0, done.stderr
     assert sorted(p.name for p in out.iterdir()) == sorted(
         f"{view}-{scheme}-{language}.png"
@@ -125,7 +136,7 @@ def test_every_app_view_is_drawn_in_light_and_dark(
     for view in APP_VIEWS:
         for scheme in ("light", "dark"):
             image = QImage(str(out / f"{view}-{scheme}-en.png"))
-            assert (image.width(), image.height()) == (800, 560)
+            assert (image.width(), image.height()) == (960, 600)
             images[view, scheme] = image
         assert images[view, "light"] != images[view, "dark"]
         italian = QImage(str(out / f"{view}-light-it.png"))
@@ -155,4 +166,47 @@ def test_the_sample_folder_has_users_with_different_runs_and_nested_groups(
     counts = [workspace.stats(u.folder).count for u in users]
     assert len(set(counts)) == 3 and counts[2] == 0
     groups = workspace.groups(users[0])
-    assert "Transfer curves/Device A" in groups and "Contacts" in groups
+    assert "Graphene FETs/Transfer curves" in groups and "MoS₂ pilot" in groups
+    assert counts[0] == 14
+
+
+def test_the_pictures_are_drawn_with_the_shipped_inter(
+    qapp: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
+
+    from nanoapp import shots
+
+    seen: list[str] = []
+
+    def draw(*_: object, **__: object) -> None:
+        seen.append(QFontInfo(QFont("Inter")).family())
+        seen.append(str("Inter" in QFontDatabase.families()))
+
+    monkeypatch.setattr(shots, "_draw_app", draw)
+    shots.main([str(tmp_path), "--only", "start"])
+    assert seen[:2] == ["Inter", "True"]
+
+
+def test_the_user_menu_picture_shows_a_users_menu() -> None:
+    from nanoapp import shots
+
+    view = shots.VIEWS["user-menu"]
+    assert (
+        "focus:userRow" in view.steps
+        and view.steps[-1] == "menu"
+        and view.dialog == "menu"
+    )
+
+
+def test_the_new_pictures_say_what_they_show() -> None:
+    from nanoapp import shots
+
+    new_user = shots.VIEWS["new-user"]
+    assert new_user.dialog == "newUserDialog" and "ctrl+u" in new_user.steps
+    remove = shots.VIEWS["remove-user"]
+    assert remove.dialog == "removeUserDialog" and remove.steps[-1] == "delete"
+    query = shots.VIEWS["finder-query"]
+    assert query.dialog == "finder" and any(s.startswith("type:") for s in query.steps)
+    message = shots.VIEWS["settings-message"]
+    assert message.dialog == "settingsSheet" and "refuse-folder" in message.steps

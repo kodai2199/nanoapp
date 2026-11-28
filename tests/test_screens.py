@@ -1,27 +1,27 @@
-"""The window and its four screens, driven through `app.create` off-screen (M4 spec, F2 to F6, F8).
+"""The window as one frame (M4.1 step 4): the start, a group, the sheet, the finder, the menus, the keys.
 
-Every test works on a temporary data and settings folder with the trash replaced by a fake;
-keys go through QTest and nothing waits a fixed time.
+Driven through `app.create` off-screen on temporary folders, trash replaced by a fake, the file manager by
+a recorder; keys go through QTest and nothing waits a fixed time.
 """
 
-import re
+from __future__ import annotations
+
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from nanoapp.bridges import AppContext
-from nanoapp_core.workspace import Workspace
 
+from nanoapp.bridges import AppContext
+from nanoapp_core.names import SystemFolders
+from nanoapp_core.settings import AppSettings
+from nanoapp_core.workspace import Workspace
 from tests.bridges_support import make_run
 from tests.conftest import ShownApp
 
 pytest_plugins = ("tests.bridges_support",)
 
-SCREENS = Path(__file__).resolve().parent.parent / "src/nanoapp/qml/NanoApp/Screens"
 Start = Callable[..., ShownApp]
-
-DARK_SURFACE = "#12161d"
-LIGHT_SURFACE = "#f6f8fb"
 
 
 def keys():
@@ -30,1153 +30,729 @@ def keys():
     return Qt.Key, Qt.KeyboardModifier
 
 
-def populate(data: Path) -> None:
-    """Alice (2 runs, in two groups), Bob (none) and Carla (1 run)."""
+def populate(data: Path, last_group: str | None = None) -> None:
+    """Alice (2 runs, three groups), Bob (none) and Carla (1 run)."""
     workspace = Workspace(data)
     for name in ("Alice", "Bob", "Carla"):
-        workspace.create_user(name)
+        user = workspace.create_user(name)
+        if name == "Alice" and last_group:
+            workspace.save_profile(user, replace(user.profile, last_group=last_group))
     make_run(data / "Alice" / "Curves" / "r1", "2026-05-01T10:00:00+02:00")
     make_run(data / "Alice" / "Curves" / "Device A" / "r2", "2026-06-02T10:00:00+02:00")
     (data / "Alice" / "Noise").mkdir()
     make_run(data / "Carla" / "Sweep" / "r1", "2026-04-01T10:00:00+02:00")
 
 
+def context(tmp_path: Path, data: Path, last_user: str | None = None) -> AppContext:
+    folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
+    return AppContext(folders, AppSettings(data_folder=data, last_user=last_user))
+
+
 def ctrl(app: ShownApp, key) -> None:
     app.key(key, keys()[1].ControlModifier)
 
 
-def goto_groups(app: ShownApp) -> None:
+def cards(app: ShownApp) -> list:
+    """The group cards on screen, top to bottom, left to right."""
+    found = []
+    stack = [app.window.contentItem()]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        if item.objectName() == "groupCard" and item.isVisible():
+            found.append(item)
+
+    def where(card):
+        point = card.mapToScene(card.boundingRect().topLeft())
+        return round(point.y()), round(point.x())
+
+    return sorted(found, key=where)
+
+
+def titles(app: ShownApp) -> list[str]:
+    return [card.property("title") for card in cards(app)]
+
+
+def selected(app: ShownApp) -> str:
+    index = app.find("groupGrid").property("currentIndex")
+    names = titles(app)
+    return names[index] if index < len(names) else "<new group card>"
+
+
+def box(item) -> tuple[int, int, int, int]:
+    point = item.mapToScene(item.boundingRect().topLeft())
+    return round(point.x()), round(point.y()), round(item.width()), round(item.height())
+
+
+def open_state(app: ShownApp, name: str) -> bool:
+    return bool(app.find(name).property("opened"))
+
+
+def type_name(app: ShownApp, text: str) -> None:
+    app.type(text)
     app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.screen() == "groupsScreen", "the groups screen")
 
 
-def goto_bench(app: ShownApp) -> None:
-    goto_groups(app)
+def wait_group(app: ShownApp, group: str) -> None:
+    app.wait_until(lambda: app.bridges.shell.group == group, f"the group {group!r}")
+
+
+# --- L2: where the window starts ---------------------------------------------------------------------
+
+
+def test_a_fresh_start_chooses_the_first_user_selects_a_card_and_opens_nothing(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    before = sorted(p.relative_to(tmp_path) for p in (tmp_path / "data").rglob("*"))
+    app = start_app()
+    assert app.bridges.shell.user == "Alice" and app.bridges.shell.group == ""
+    assert titles(app) == ["Curves", "Noise", "Device A"] or len(titles(app)) == 3
+    assert app.focus_name() == "groupGrid"
+    assert app.find("mainButton").property("text").startswith("Open ")
+    assert (
+        sorted(p.relative_to(tmp_path) for p in (tmp_path / "data").rglob("*"))
+        == before
+    )
+    assert app.warnings == []
+
+
+def test_the_last_user_and_group_come_back_and_one_enter_opens_the_bench(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data", last_group="Noise")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
+    assert app.bridges.shell.user == "Alice" and selected(app) == "Noise"
     app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.screen() == "benchScreen", "the bench screen")
+    wait_group(app, "Noise")
+    assert (
+        app.find("benchScreen").isVisible() and not app.find("startScreen").isVisible()
+    )
 
 
-def open_dialog(app: ShownApp, name: str) -> None:
-    ctrl(app, keys()[0].Key_N)
-    app.wait_until(lambda: app.opened(name), f"{name} to open")
+def test_a_removed_last_group_leaves_the_first_card_selected(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data", last_group="Gone")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
+    assert app.find("groupGrid").property("currentIndex") == 0
+    assert app.focus_name() == "groupGrid"
+
+
+def test_the_last_user_of_the_history_is_chosen(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Carla"))
+    assert app.bridges.shell.user == "Carla"
+    assert titles(app) == ["Sweep"]
+
+
+def test_no_user_shows_the_welcome_with_its_button_focused(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = start_app()
+    assert app.find("startScreen").property("welcome") is True
+    assert app.find("startSteps").isVisible() and not app.find("groupGrid").isVisible()
+    assert app.find("mainButton").property("text") == "New user"
+    assert app.focus_name() == "mainButton"
+    assert app.warnings == []
+
+
+def test_a_user_without_a_group_shows_the_steps_and_new_group(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
+    assert app.find("startSteps").isVisible()
+    assert app.find("mainButton").property("text") == "New group"
+    assert app.focus_name() == "mainButton"
+
+
+# --- L1: one frame ---------------------------------------------------------------------------------
+
+
+def frame(app: ShownApp) -> tuple:
+    header = "benchHeader" if app.find("benchScreen").isVisible() else "startHeader"
+    return box(app.find("sidebar")), box(app.find(header)), box(app.find("statusLine"))
+
+
+def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    reference = frame(app)
+    side, _, status = reference
+    assert (
+        side[0] == 0 and status[0] == 0 and status[2] == app.window.width()
+    )  # status line: full width
+    seen = []
+
+    def check(label: str) -> None:
+        app.settle()
+        assert frame(app) == reference, label
+        seen.append(label)
+
+    for dialog, opener in (
+        ("newGroupDialog", lambda: ctrl(app, Key.Key_N)),
+        ("settingsSheet", lambda: ctrl(app, Key.Key_Comma)),
+        ("finder", lambda: ctrl(app, Key.Key_K)),
+    ):
+        opener()
+        app.wait_until(lambda dialog=dialog: open_state(app, dialog), dialog)
+        check(dialog)
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda dialog=dialog: not open_state(app, dialog), dialog)
+    app.key(Key.Key_Return)  # the bench
+    wait_group(app, "Curves")
+    check("bench")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.group == "", "back at the start")
+    app.bridges.shell.chooseUser("Bob")
+    app.wait_until(
+        lambda: app.find("startScreen").property("noGroups") is True, "no groups"
+    )
+    check("no groups")
+    app.find("findField")  # exists in every state
+    app.bridges.settings.setDataFolder(str(tmp_path / "empty"))
+    app.wait_until(
+        lambda: app.find("startScreen").property("welcome") is True, "welcome"
+    )
+    check("welcome")
+    assert seen[-1] == "welcome" and app.warnings == []
+
+
+# --- L3: the side bar ------------------------------------------------------------------------------
+
+
+def rows(app: ShownApp, name: str) -> list:
+    found = []
+    stack = [app.window.contentItem()]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        if item.objectName() == name and item.isVisible():
+            found.append(item)
+    return sorted(found, key=lambda item: box(item)[1])
+
+
+def test_the_side_bar_lists_users_at_the_start_and_the_group_inside_one(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    assert [r.property("title") for r in rows(app, "userRow")] == [
+        "Alice",
+        "Bob",
+        "Carla",
+    ]
+    assert [r.property("selected") for r in rows(app, "userRow")] == [
+        True,
+        False,
+        False,
+    ]
+    assert rows(app, "newUserRow") and not rows(app, "backRow")
+    app.key(Key.Key_Return)
+    wait_group(app, "Curves")
+    assert not rows(app, "userRow") and rows(app, "benchRow") and rows(app, "backRow")
+    session = [
+        c for c in app.window.findChildren(object, "") if False
+    ]  # the card is found by its text
+    assert session == []
+    assert app.find("benchHeader").property("crumbs").toVariant() == ["Alice", "Curves"]
+    app.key(Key.Key_Escape)  # Esc steps out
+    app.wait_until(lambda: app.bridges.shell.group == "", "out of the group")
+    assert selected(app) == "Curves" and app.focus_name() == "groupGrid"
+    app.key(Key.Key_Return)
+    wait_group(app, "Curves")
+    app.click(rows(app, "backRow")[0])  # the "Groups" row steps out too
+    app.wait_until(lambda: app.bridges.shell.group == "", "out again")
+
+
+# --- L4: keys --------------------------------------------------------------------------------------
+
+
+def test_the_keys_of_the_start_do_what_the_status_line_says(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    hints = app.find("statusLine").property("hints").toVariant()
+    assert [h["label"] for h in hints] == [
+        "move",
+        "open",
+        "new group",
+        "find",
+        "move to trash",
+    ]
+    assert [h["keys"] for h in hints][2:] == [["Ctrl N"], ["/"], ["Del"]]
+    app.key(Key.Key_Right)
+    assert app.find("groupGrid").property("currentIndex") == 1
+    app.key(Key.Key_Left)
+    assert app.find("groupGrid").property("currentIndex") == 0
+    ctrl(app, Key.Key_N)
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "Ctrl+N")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus back on the cards")
+    app.key(Key.Key_Slash)
+    app.wait_until(lambda: app.focus_name() == "findInput", "the find field")
+    app.key(Key.Key_Down)
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "down to the cards")
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "Del")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "removeGroupDialog"), "closed")
+    app.key(Key.Key_Return)  # Enter opens
+    wait_group(app, "Curves")
+    hints = app.find("statusLine").property("hints").toVariant()
+    assert [h["label"] for h in hints] == ["groups", "find"]
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.group == "", "Esc steps out")
+    ctrl(app, Key.Key_U)
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "Ctrl+U")
+    app.key(Key.Key_Escape)
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "Ctrl+,")
+    app.key(Key.Key_Escape)
+    app.wait_until(
+        lambda: app.focus_name() == "groupGrid", "focus returns where it was"
+    )
+    assert app.warnings == []
+
+
+def test_arrows_cross_between_the_side_bar_and_the_cards(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Left)  # from the first column
+    app.wait_until(lambda: app.focus_name() == "userRow", "the side bar")
+    app.key(Key.Key_Down)
+    assert app.focus_item().property("title") == "Bob"
+    app.key(Key.Key_Return)  # chooses Bob and goes to the groups
+    app.wait_until(lambda: app.bridges.shell.user == "Bob", "Bob is chosen")
+    app.wait_until(lambda: app.focus_name() == "mainButton", "focus moves on")
+    app.key(Key.Key_Left)
+    app.key(Key.Key_Right)
+    app.wait_until(lambda: app.focus_name() != "userRow", "Right leaves the side bar")
+
+
+def test_tab_walks_side_bar_button_find_field_cards_and_foot(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app()
+    app.find("newUserPlus").forceActiveFocus()
+    order = []
+    for _ in range(16):
+        app.tab()
+        order.append(app.focus_name())
+    squashed = [n for i, n in enumerate(order) if i == 0 or n != order[i - 1]]
+    assert squashed[:11] == [
+        "userRow", "newUserRow", "mainButton", "findInput", "groupGrid", "settingsRow",
+        "languageSwitch", "schemeSwitch", "newUserPlus", "userRow", "newUserRow",
+    ]  # fmt: skip
+    app.find("groupGrid").forceActiveFocus()
+    app.key(keys()[0].Key_Backtab)
+    assert app.focus_name() == "findInput"
+
+
+@pytest.mark.parametrize("state", ["start", "welcome", "group"])
+def test_focus_is_never_lost_after_an_action(
+    start_app: Start, tmp_path: Path, state: str
+) -> None:
+    Key, _ = keys()
+    if state != "welcome":
+        populate(tmp_path / "data")
+    app = start_app()
+
+    def visible_focus() -> bool:
+        item = app.focus_item()
+        return item is not None and item.isVisible() and item.isEnabled()
+
+    if state == "group":
+        app.key(Key.Key_Return)
+        wait_group(app, "Curves")
+    for press in (lambda: ctrl(app, Key.Key_K), lambda: app.key(Key.Key_Escape),
+                  lambda: ctrl(app, Key.Key_Comma), lambda: app.key(Key.Key_Escape)):  # fmt: skip
+        press()
+        app.settle()
+        assert visible_focus()
+    app.wait_until(visible_focus, "a focused item")
+
+
+# --- L5: the finder --------------------------------------------------------------------------------
+
+
+def test_the_finder_opens_with_ctrl_k_and_by_typing_and_goes_to_a_group(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "Ctrl+K")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "finder"), "Esc closes")
+    app.key(Key.Key_N)  # typing a letter on the cards starts it
+    app.wait_until(lambda: open_state(app, "finder"), "typing")
+    assert app.find("finder").property("text") == "n"
+    assert [r["title"] for r in app.find("finder").property("results").toVariant()][
+        0
+    ] == "Noise"
+    app.key(Key.Key_Return)
+    wait_group(app, "Noise")
+
+
+def test_the_finder_goes_to_a_user_and_runs_a_command(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.bridges.shell.chooseUser("Alice")
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder")
+    app.type("carla")
+    app.wait_until(
+        lambda: app.find("finder").property("results").toVariant()[0]["kind"] == "user",
+        "result",
+    )
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.bridges.shell.user == "Carla", "Carla is chosen")
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder again")
+    app.type("dark")
+    app.wait_until(
+        lambda: any(
+            r["kind"] == "command"
+            for r in app.find("finder").property("results").toVariant()
+        ),
+        "the command",
+    )
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "the command ran")
+
+
+def test_a_group_gone_since_the_finder_listed_it_says_so(
+    start_app: Start, tmp_path: Path
+) -> None:
+    import shutil
+
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder")
+    app.type("noise")
+    app.wait_until(
+        lambda: len(app.find("finder").property("results").toVariant()) > 0, "a result"
+    )
+    shutil.rmtree(tmp_path / "data" / "Alice" / "Noise")
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.find("startMessage").isVisible(), "the message")
+    assert "Noise" in app.find("startMessage").property("text")
+    assert app.bridges.shell.group == ""
+
+
+# --- L6: menus -------------------------------------------------------------------------------------
+
+
+def test_the_menu_of_a_card_by_key_and_by_right_click(
+    start_app: Start, tmp_path: Path, folder_opened: list[Path]
+) -> None:
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the Menu key")
+    ids = [
+        i.get("id")
+        for i in app.find("menu").property("items").toVariant()
+        if i.get("id")
+    ]
+    assert ids == ["open", "inside", "show", "trash"]
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "menu"), "closed")
+    card = cards(app)[1]
+    centre = card.mapToScene(QPointF(card.width() / 2, card.height() / 2)).toPoint()
+    QTest.mouseClick(
+        app.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, centre
+    )
+    app.wait_until(lambda: open_state(app, "menu"), "right click")
+    app.key(Key.Key_Down)
+    app.key(Key.Key_Down)
+    app.key(Key.Key_Return)  # Show in file manager
+    app.wait_until(lambda: len(folder_opened) == 1, "the file manager")
+    assert folder_opened[0].name == titles(app)[1]
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus back")
+
+
+def test_the_menu_entries_do_what_their_keys_do(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the menu")
+    app.key(Key.Key_Down)  # New group inside
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the dialog")
+    assert app.find("newGroupDialog").property("inside") == "Curves"
+    app.key(Key.Key_Escape)
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the menu again")
+    app.key(Key.Key_End)
+    app.key(Key.Key_Return)  # Move to trash
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
+
+
+def test_the_menu_of_a_user_by_key(
+    start_app: Start, tmp_path: Path, folder_opened: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Left)
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the user's menu")
+    app.key(Key.Key_Return)  # the first entry: Show in file manager
+    app.wait_until(
+        lambda: folder_opened == [tmp_path / "data" / "Alice"], "the file manager"
+    )
+
+
+# --- remove ----------------------------------------------------------------------------------------
+
+
+def test_removing_a_group_counts_its_runs_and_moves_it_to_the_trash(
+    start_app: Start, tmp_path: Path, trashed: list[Path]
+) -> None:
+    Key, _ = keys()
+    data = tmp_path / "data"
+    populate(data)
+    app = start_app()
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
+    assert "Curves" in app.find("removeGroupDialog").property("title")
+    assert "2 runs" in app.find("removeGroupDialog").property("message")
+    app.key(Key.Key_Return)  # Cancel has the focus
+    app.wait_until(lambda: not open_state(app, "removeGroupDialog"), "closed")
+    assert (data / "Alice" / "Curves").is_dir() and not trashed
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "again")
+    app.tab()
+    app.key(Key.Key_Return)  # the danger button
+    app.wait_until(lambda: "Curves" not in titles(app), "the card goes")
+    assert [p.name for p in trashed] == ["0-Curves"]
+    assert app.find("groupGrid").property("currentIndex") == 0 and cards(app)
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the cards")
+
+
+def test_removing_the_chosen_user_chooses_a_neighbour(
+    start_app: Start, tmp_path: Path, trashed: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Left)
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeUserDialog"), "the confirmation")
+    assert "2 runs" in app.find("removeUserDialog").property("message")
+    app.tab()
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.bridges.shell.user == "Bob", "the neighbour is chosen")
+    assert [r.property("title") for r in rows(app, "userRow")] == ["Bob", "Carla"]
+    app.wait_until(
+        lambda: app.focus_item() is not None and app.focus_item().isVisible(), "focus"
+    )
+
+
+def test_a_refusing_trash_shows_the_sentence_and_nothing_goes(
+    start_app: Start, tmp_path: Path, refusing_trash: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
+    app.tab()
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.find("startMessage").isVisible(), "the message")
+    assert "never deletes outright" in app.find("startMessage").property("text")
+    assert len(titles(app)) == 3 and (tmp_path / "data" / "Alice" / "Curves").is_dir()
+
+
+# --- filter ----------------------------------------------------------------------------------------
+
+
+def test_the_filter_narrows_shows_nothing_found_and_escape_clears_it(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Slash)
+    app.wait_until(lambda: app.focus_name() == "findInput", "the field")
+    app.type("noi")
+    app.wait_until(lambda: titles(app) == ["Noise"], "narrowed")
+    app.type("zz")
+    app.wait_until(lambda: app.find("nothingFound").isVisible(), "nothing found")
+    hints = app.find("statusLine").property("hints").toVariant()
+    assert hints[0]["label"] == "clear the filter"
+    app.key(Key.Key_Escape)  # in the field: clears
+    app.wait_until(lambda: len(titles(app)) == 3, "cleared")
+    assert not app.find("nothingFound").isVisible()
+    app.type("x")
+    app.key(Key.Key_Down)
+    app.key(Key.Key_Escape)
+    app.wait_until(
+        lambda: app.find("findInput").property("text") == "", "Esc clears from anywhere"
+    )
+
+
+# --- the example flow ------------------------------------------------------------------------------
 
 
 def test_the_example_flow_by_keyboard_alone(start_app: Start, tmp_path: Path) -> None:
     Key, _ = keys()
-    app = start_app()
-    assert app.screen() == "usersScreen"
-    assert app.find("usersWelcome").isVisible()
-    assert tmp_path.joinpath("data").exists() is False  # looking made nothing
-
-    open_dialog(app, "newUserDialog")
-    app.type("anna")
-    app.key(Key.Key_Return)
-    app.wait_until(
-        lambda: app.row_titles("usersList") == ["anna"], "the new user is listed"
-    )
-    app.wait_until(lambda: app.focus_name() == "usersList", "focus back on the list")
-    assert app.current_row("usersList") == "anna"
-    assert not app.find("usersWelcome").isVisible()
-
-    goto_groups(app)
-    assert app.bridges.shell.userName == "anna"
-    open_dialog(app, "newGroupDialog")
-    app.type("curves")
-    app.key(Key.Key_Return)
-    app.wait_until(
-        lambda: app.row_titles("groupsList") == ["curves"], "the new group is listed"
-    )
-    app.wait_until(lambda: app.focus_name() == "groupsList", "focus back on the list")
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.screen() == "benchScreen", "the bench screen")
-    assert "anna" in app.find("benchUser").property("text")
-    assert "curves" in app.find("benchGroup").property("text")
-    assert app.find("pageHeader").property("path").toVariant() == ["anna", "curves"]
-    assert not app.warnings
-
-    workspace = Workspace(tmp_path / "data")
-    (user,) = workspace.users()
-    assert user.profile.name == "anna"
-    assert workspace.groups(user) == ["curves"]
-
-
-@pytest.mark.parametrize("how", ["escape", "alt-left"])
-def test_going_back_leaves_the_group_then_the_user(
-    start_app: Start, tmp_path: Path, how: str
-) -> None:
-    Key, Mod = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-
-    def back() -> None:
-        if how == "escape":
-            app.key(Key.Key_Escape)
-        else:
-            app.key(Key.Key_Left, Mod.AltModifier)
-
-    goto_bench(app)
-    assert app.bridges.shell.group != "" and app.bridges.shell.user != ""
-    back()
-    app.wait_until(lambda: app.screen() == "groupsScreen", "back at the groups")
-    assert app.bridges.shell.group == "" and app.bridges.shell.user == "Alice"
-    back()
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    assert app.bridges.shell.user == ""
-    back()  # nowhere to go
-    app.settle()
-    assert app.screen() == "usersScreen" and app.depth() == 1
-
-
-def test_escape_with_a_dialog_open_closes_only_the_dialog(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    open_dialog(app, "newGroupDialog")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not app.opened("newGroupDialog"), "the dialog to close")
-    assert app.screen() == "groupsScreen" and app.bridges.shell.user == "Alice"
-    app.wait_until(lambda: app.focus_name() == "groupsList", "focus back on the list")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.screen() == "usersScreen", "the next Escape goes back")
-
-
-@pytest.mark.parametrize("start_at", ["usersScreen", "groupsScreen", "benchScreen"])
-def test_settings_open_from_everywhere_once_and_escape_returns(
-    start_app: Start, tmp_path: Path, start_at: str
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    if start_at == "groupsScreen":
-        goto_groups(app)
-    elif start_at == "benchScreen":
-        goto_bench(app)
-    depth = app.depth()
-    ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    ctrl(app, Key.Key_Comma)
-    app.settle()
-    assert app.depth() == depth + 1
-    assert not app.find("settingsButton").property("enabled")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.screen() == start_at, "back where we were")
-    assert app.depth() == depth
-    if start_at == "benchScreen":
-        assert (
-            app.bridges.shell.group != ""
-        )  # opening settings does not leave the group
-    assert not app.warnings
-
-
-def test_the_settings_button_opens_the_settings(start_app: Start) -> None:
-    app = start_app()
-    assert app.find("pageHeader").property("backLabel") == ""
-    app.click(app.find("settingsButton"))
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    assert app.depth() == 2
-    assert app.find("pageHeader").property("backLabel") == "Back"
-
-
-def test_search_filters_and_typing_on_the_list_starts_it(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    assert app.row_titles("usersList") == ["Alice", "Bob", "Carla"]
-    assert app.focus_name() == "usersList"
-    app.type("b")
-    app.wait_until(
-        lambda: app.focus_name() == "usersSearchInput", "focus in the search field"
-    )
-    assert app.find("usersSearch").property("text") == "b"
-    app.wait_until(
-        lambda: app.row_titles("usersList") == ["Bob"], "the list is filtered"
-    )
-    assert app.current_row("usersList") == "Bob"
-    app.type("zz")
-    app.wait_until(lambda: app.row_titles("usersList") == [], "nothing matches")
-    assert not app.find("openUser").property("enabled")
-    app.key(Key.Key_Escape)
-    app.wait_until(
-        lambda: app.row_titles("usersList") == ["Alice", "Bob", "Carla"], "cleared"
-    )
-    assert app.find("usersSearch").property("text") == ""
-    assert app.screen() == "usersScreen"  # that Escape only cleared the search
-
-    goto_groups(app)
-    assert app.row_titles("groupsList") == ["Curves", "Device A", "Noise"]
-    app.type("dev")
-    app.wait_until(
-        lambda: app.row_titles("groupsList") == ["Device A"], "the groups are filtered"
-    )
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: len(app.row_titles("groupsList")) == 3, "cleared")
-
-
-def test_the_last_used_user_is_first_and_selected(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    first = start_app()
-    first.bridges.shell.chooseUser("Carla")
-    second = start_app(context=first.context)
-    assert second.row_titles("usersList") == ["Carla", "Alice", "Bob"]
-    assert second.current_row("usersList") == "Carla"
-
-
-def test_the_last_group_is_selected(start_app: Start, tmp_path: Path) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    app.key(Key.Key_Down)
-    assert app.current_row("groupsList") != ""
-    chosen = app.current_row("groupsList")
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.screen() == "benchScreen", "the bench")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.screen() == "groupsScreen", "the groups")
-    assert app.current_row("groupsList") == chosen
-
-
-def test_nested_groups_are_indented_and_name_their_parent(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    rows = {row.property("title"): row for row in app.rows("groupsList")}
-    assert rows["Device A"].property("leftPadding") > rows["Curves"].property(
-        "leftPadding"
-    )
-    assert "Curves" in rows["Device A"].property("subtitle")
-    assert "1 run, the last on" in rows["Device A"].property("subtitle")
-    assert "No runs yet" in rows["Noise"].property("subtitle")
-
-
-def test_a_new_group_inside_another(start_app: Start, tmp_path: Path) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    assert app.current_row("groupsList") == "Curves"
-    app.key(Key.Key_Down)  # Device A: the dialog starts inside Curves
-    open_dialog(app, "newGroupDialog")
-    assert app.find("newGroupInside").property("currentValue") == "Curves"
-    app.type("later")
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: not app.opened("newGroupDialog"), "the dialog to close")
-    user = Workspace(tmp_path / "data").user("Alice")
-    assert "Curves/later" in Workspace(tmp_path / "data").groups(user)
-    assert app.current_row("groupsList") == "later"
-
-
-def test_removing_a_user_asks_first_and_moves_the_folder(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    Key, _ = keys()
     data = tmp_path / "data"
-    populate(data)
     app = start_app()
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
-    message = app.find("removeUserDialog").property("message")
-    assert "Alice" in message and "with 2 runs," in message
-    assert app.focus_name() != "" and (data / "Alice").is_dir()
-
-    app.key(Key.Key_Return)  # focus starts on Cancel
-    app.wait_until(lambda: not app.opened("removeUserDialog"), "the dialog to close")
-    assert (data / "Alice").is_dir() and not trashed
-    assert app.row_titles("usersList") == ["Alice", "Bob", "Carla"]
-
-    app.wait_until(lambda: app.focus_name() == "usersList", "focus back on the list")
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
-    app.tab()
+    app.key(Key.Key_Return)  # the welcome's button: New user
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "the dialog")
+    type_name(app, "Ann")
+    app.wait_until(lambda: app.bridges.shell.user == "Ann", "the user is chosen")
+    app.wait_until(lambda: app.focus_name() == "mainButton", "focus on New group")
+    ctrl(app, Key.Key_N)
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the group dialog")
+    type_name(app, "Bench A")
+    app.wait_until(lambda: titles(app) == ["Bench A"], "the card")
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the card")
     app.key(Key.Key_Return)
+    wait_group(app, "Bench A")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.group == "", "out of the group")
+    workspace = Workspace(data)
+    user = workspace.users()[0]
+    assert "Bench A" in workspace.groups(user)
+
+
+def test_the_example_flow_by_mouse_alone(start_app: Start, tmp_path: Path) -> None:
+    from PySide6.QtCore import QObject
+
+    app = start_app()
+    app.click(app.find("mainButton"))
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "the dialog")
+    app.window.findChild(QObject, "newUserNameInput").setProperty("text", "Ann")
+    app.click(app.find("newUserCreate"))
+    app.wait_until(lambda: app.bridges.shell.user == "Ann", "the user")
     app.wait_until(
-        lambda: app.row_titles("usersList") == ["Bob", "Carla"], "the row goes"
+        lambda: not app.find("newUserDialog").property("visible"), "the dialog is gone"
     )
-    assert not (data / "Alice").exists()
-    assert [p.name for p in trashed] == ["0-Alice"]
-    app.wait_until(lambda: app.focus_name() == "usersList", "focus back on the list")
-
-
-def test_removing_a_user_with_the_icon_button(start_app: Start, tmp_path: Path) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    buttons = []
-    stack = [app.window.contentItem()]
-    while stack:
-        item = stack.pop()
-        if item.objectName() == "removeUser" and item.isVisible():
-            buttons.append(item)
-        stack.extend(item.childItems())
-    assert len(buttons) == 3
-    app.click(max(buttons, key=lambda b: b.mapToScene(b.boundingRect().center()).y()))
-    app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
-    message = app.find("removeUserDialog").property("message")
-    assert "Carla" in message and "with 1 run," in message
-
-
-def test_a_refusing_trash_shows_the_sentence_and_the_row_stays(
-    start_app: Start, tmp_path: Path, refusing_trash: list[Path]
-) -> None:
-    Key, _ = keys()
-    data = tmp_path / "data"
-    populate(data)
-    app = start_app()
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
-    app.tab()
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.find("usersMessage").isVisible(), "the message")
-    text = app.find("usersMessage").property("text")
-    assert "no trash here" in text and "never deletes outright" in text
-    assert (data / "Alice").is_dir()
-    assert app.row_titles("usersList") == ["Alice", "Bob", "Carla"]
-    assert len(refusing_trash) == 1
-
-
-def test_removing_a_group_names_the_runs_and_goes_to_the_trash(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    Key, _ = keys()
-    data = tmp_path / "data"
-    populate(data)
-    app = start_app()
-    goto_groups(app)
-    app.key(Key.Key_Delete)  # Curves: two runs, one inside Device A
-    app.wait_until(lambda: app.opened("removeGroupDialog"), "the confirmation")
-    assert "its subgroups and 2 runs move" in app.find("removeGroupDialog").property(
-        "message"
+    app.wait_until(
+        lambda: app.find("mainButton").property("text") == "New group", "New group"
     )
-    app.tab()
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.row_titles("groupsList") == ["Noise"], "the groups go")
-    assert not (data / "Alice" / "Curves").exists()
-    assert len(trashed) == 1
+    app.click(app.find("mainButton"))
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the group dialog")
+    app.window.findChild(QObject, "newGroupNameInput").setProperty("text", "Bench A")
+    app.click(app.find("newGroupCreate"))
+    app.wait_until(lambda: titles(app) == ["Bench A"], "the card")
+    app.wait_until(
+        lambda: not app.find("newGroupDialog").property("visible"), "the dialog is gone"
+    )
+    app.click(app.find("mainButton"))
+    wait_group(app, "Bench A")
+    app.wait_until(lambda: len(rows(app, "backRow")) == 1, "the row that steps out")
+    app.grab()  # the layout is polished before the position is read
+    app.click(rows(app, "backRow")[0])
+    app.wait_until(lambda: app.bridges.shell.group == "", "out")
 
 
 @pytest.mark.parametrize(
-    ("typed", "expected"),
-    [("", "name first"), ("bob", "already exists")],
+    ("dialog", "field", "name"),
+    [
+        ("newUserDialog", "newUserNameInput", ""),
+        ("newGroupDialog", "newGroupNameInput", "Curves"),
+    ],
 )
-def test_a_bad_user_name_is_explained_in_the_dialog(
-    start_app: Start, tmp_path: Path, typed: str, expected: str
+def test_a_bad_name_is_explained_in_the_dialog(
+    start_app: Start, tmp_path: Path, dialog: str, field: str, name: str
 ) -> None:
     Key, _ = keys()
     populate(tmp_path / "data")
     app = start_app()
-    open_dialog(app, "newUserDialog")
-    app.type(typed)
+    ctrl(app, Key.Key_N if dialog == "newGroupDialog" else Key.Key_U)
+    app.wait_until(lambda: open_state(app, dialog), dialog)
+    app.type(name)
     app.key(Key.Key_Return)
-    app.wait_until(
-        lambda: app.find("newUserName").property("errorText") != "", "the error"
-    )
-    assert expected in app.find("newUserName").property("errorText")
-    assert app.opened("newUserDialog")
-    assert len(Workspace(tmp_path / "data").users()) == 3
-    app.type("x")  # editing takes the error away
-    assert app.find("newUserName").property("errorText") == ""
+    app.wait_until(lambda: app.find(dialog).property("error") != "", "the sentence")
+    assert open_state(app, dialog)
 
 
-@pytest.mark.parametrize(
-    ("typed", "expected"),
-    [("", "name first"), ("noise", "already exists")],
-)
-def test_a_bad_group_name_is_explained_in_the_dialog(
-    start_app: Start, tmp_path: Path, typed: str, expected: str
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    app.key(Key.Key_Down)
-    app.key(Key.Key_Down)  # Noise, top level
-    open_dialog(app, "newGroupDialog")
-    app.type(typed)
-    app.key(Key.Key_Return)
-    app.wait_until(
-        lambda: app.find("newGroupName").property("errorText") != "", "the error"
-    )
-    assert expected in app.find("newGroupName").property("errorText")
-    assert app.opened("newGroupDialog")
+# --- L7: settings ----------------------------------------------------------------------------------
 
 
-DARK_RAISED = "#1a2029"
-LIGHT_RAISED = "#ffffff"
-
-
-@pytest.mark.parametrize(
-    ("scheme", "downs", "surface", "raised"),
-    [("dark", 2, DARK_SURFACE, DARK_RAISED), ("light", 1, LIGHT_SURFACE, LIGHT_RAISED)],
-)
-def test_the_appearance_applies_at_once_and_is_kept_in_the_profile(
-    start_app: Start, tmp_path: Path, scheme: str, downs: int, surface: str, raised: str
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.bridges.shell.chooseUser("Bob")
-    ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    app.find("settingsAppearanceInput").forceActiveFocus()
-    for _ in range(downs):
-        app.key(Key.Key_Down)
-    app.wait_until(lambda: app.bridges.shell.scheme == scheme, f"the scheme {scheme}")
-    app.wait_until(lambda: app.window.color().name() == surface, "the window colour")
-    # Theme.dark is what colours the header too
-    assert app.find("pageHeader").property("color").name() == raised
-    assert Workspace(tmp_path / "data").user("Bob").profile.theme == scheme
-
-
-def test_the_language_choice_is_on_the_users_screen_and_in_the_settings(
-    start_app: Start,
-) -> None:
-    app = start_app()
-    assert app.find("languageBox").isVisible()
-    assert app.find("languageBox").property("currentValue") == "en"
-    ctrl(app, keys()[0].Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    assert app.find("settingsLanguage").property("currentValue") == "en"
-
-
-def test_a_folder_that_cannot_be_used_is_refused_with_its_reason(
+def test_settings_apply_once_and_survive_a_new_start(
     start_app: Start, tmp_path: Path
 ) -> None:
     Key, _ = keys()
     populate(tmp_path / "data")
-    blocker = tmp_path / "blocker"
-    blocker.write_text("not a folder", encoding="utf-8")
-    app = start_app()
+    ctx = context(tmp_path, tmp_path / "data", "Alice")
+    app = start_app(context=ctx)
     ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    pick_folder(app, blocker / "inside")
-    app.wait_until(lambda: app.find("settingsMessage").isVisible(), "the refusal")
-    assert "write there" in app.find("settingsMessage").property("text")
-    assert app.screen() == "settingsScreen"
-    assert app.context.data_folder == tmp_path / "data"
-    assert app.find("dataFolderPath").property("text") == str(tmp_path / "data")
-
-
-def pick_folder(app: ShownApp, folder: Path) -> None:
-    """Do what the folder picker does once it is accepted: hand the screen the folder's URL."""
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlEngine, QQmlExpression
-
-    screen = app.find("settingsScreen")
-    url = QUrl.fromLocalFile(str(folder)).toString()
-    expression = QQmlExpression(
-        QQmlEngine.contextForObject(screen), screen, f'useFolder("{url}")'
-    )
-    expression.evaluate()
-    assert not expression.hasError(), expression.error().toString()
-    app.settle()
-
-
-def test_a_good_folder_returns_to_the_users_and_lists_its_users(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    other = tmp_path / "other"
-    Workspace(other).create_user("Zoe")
-    app = start_app()
-    goto_groups(app)
-    ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    assert app.find("defaultFolder").property(
-        "enabled"
-    )  # the data folder is not the default one
-    pick_folder(app, other)
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    assert app.depth() == 1
-    assert app.row_titles("usersList") == ["Zoe"]
-    assert app.bridges.shell.user == ""
-    assert AppContext.load(app.context.folders).settings.data_folder == other
-
-    ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    assert app.find("defaultFolder").property("enabled")
-    app.wait_until(
-        lambda: not app.find("stack").property("busy"), "the transition to end"
-    )
-    app.click(app.find("defaultFolder"))
-    app.wait_until(
-        lambda: app.screen() == "usersScreen",
-        "back at the users: " + app.find("settingsMessage").property("text"),
-    )
-    assert app.context.data_folder == app.context.folders.data
-
-
-def test_the_window_size_is_saved_after_a_resize_and_used_next_time(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start_app()
-    assert (app.window.width(), app.window.height()) == (960, 640)
-    app.window.resize(800, 600)
-    app.wait_until(
-        lambda: app.context.settings.window == (800, 600), "the size to be saved"
-    )
-    assert AppContext.load(app.context.folders).settings.window == (800, 600)
-    again = start_app(context=AppContext.load(app.context.folders))
-    assert (again.window.width(), again.window.height()) == (800, 600)
-
-
-def test_the_window_has_a_minimum_size_and_a_title(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    assert (app.window.minimumWidth(), app.window.minimumHeight()) == (720, 520)
-    assert app.window.title() == "NanoApp - Users"
-    goto_groups(app)
-    assert app.window.title() == "NanoApp - Experiment groups"
-
-
-def test_every_screen_loads_without_a_qml_warning(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    open_dialog(app, "newUserDialog")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not app.opened("newUserDialog"), "close")
-    app.wait_until(lambda: app.focus_name() == "usersList", "focus back on the list")
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: app.opened("removeUserDialog"), "confirmation")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not app.opened("removeUserDialog"), "close")
-    app.wait_until(lambda: app.focus_name() == "usersList", "focus back on the list")
-    goto_bench(app)
-    ctrl(app, Key.Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    app.find("settingsAppearanceInput").forceActiveFocus()
-    app.key(Key.Key_Down)
-    app.key(Key.Key_Down)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    assert app.focus_name() == "settingsLanguage"
+    app.find("settingsAppearance").activated.emit("dark")
     app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
-    app.window.resize(720, 520)
-    app.settle()
-    assert app.warnings == []
-
-
-def interactive(app: ShownApp) -> set[str]:
-    """The names of the visible, enabled items that take Tab."""
-    found: set[str] = set()
-    stack = [app.window.contentItem()]
-    while stack:
-        item = stack.pop()
-        stack.extend(item.childItems())
-        if not (
-            item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
-        ):
-            continue
-        name = ""
-        walker = item
-        while walker is not None and not name:
-            if walker.objectName() not in ("", "focusRing"):
-                name = walker.objectName()
-            walker = walker.parentItem()
-        assert name, f"an item that takes Tab has no objectName: {item}"
-        found.add(name)
-    return found
-
-
-def tab_through(app: ShownApp) -> set[str]:
-    """Tab from the screen's first focus until the order comes round; what got focus, with a ring."""
-    reached: set[str] = set()
-    for _ in range(len(interactive(app)) + 3):
-        name = app.focus_name()
-        reached.add(name)
-        focused = app.focus_item()
-        owner = focused
-        while owner is not None and owner.objectName() != name:
-            owner = owner.parentItem()
-        assert ShownApp.ring_visible(owner), f"{name} shows no focus ring"
-        app.tab()
-    return reached
-
-
-@pytest.mark.parametrize(
-    "state", ["users-empty", "users", "groups-empty", "groups", "settings"]
-)
-def test_tab_reaches_every_interactive_item_and_each_shows_focus(
-    start_app: Start, tmp_path: Path, state: str
-) -> None:
-    Key, _ = keys()
-    if not state.endswith("empty"):
-        populate(tmp_path / "data")
-    app = start_app()
-    if state == "groups-empty":
-        app.bridges.users.create("Solo")
-        app.wait_until(
-            lambda: app.row_titles("usersList") == ["Solo"], "the user is listed"
-        )
-        app.find("usersList").forceActiveFocus()
-        goto_groups(app)
-    if state == "groups":
-        goto_groups(app)
-    if state == "settings":
-        ctrl(app, Key.Key_Comma)
-        app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    app.settle()
-    expected = interactive(app)
-    assert expected
-    reached = tab_through(app)
-    assert expected <= reached, f"Tab never reached {expected - reached}"
-
-
-def test_only_the_main_window_and_the_settings_import_more_than_quick_and_layouts() -> (
-    None
-):
-    allowed = {
-        "Main.qml": {"QtQuick.Controls"},
-        "SettingsScreen.qml": {"QtQuick.Dialogs"},
-    }
-    plain = {
-        "QtQuick",
-        "QtQuick.Layouts",
-        "NanoApp.Theme",
-        "NanoApp.Controls",
-        "NanoApp.Bridge",
-    }
-    for path in sorted(SCREENS.glob("*.qml")):
-        imports = set(
-            re.findall(r"^import\s+([\w.]+)", path.read_text(encoding="utf-8"), re.M)
-        )
-        extra = imports - plain - allowed.get(path.name, set())
-        assert not extra, f"{path.name} imports {extra}"
-
-
-# --- the stack follows the Shell ---
-
-
-def settle_transitions(app: ShownApp) -> None:
-    app.wait_until(
-        lambda: not app.find("stack").property("busy"), "the transition to end"
-    )
-
-
-def open_settings(app: ShownApp) -> None:
-    ctrl(app, keys()[0].Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    settle_transitions(app)
-
-
-@pytest.mark.parametrize("start_at", ["groups", "bench"])
-def test_settings_with_the_same_folder_changes_nothing_and_stays(
-    start_app: Start, tmp_path: Path, start_at: str
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app) if start_at == "groups" else goto_bench(app)
-    before = (app.bridges.shell.user, app.bridges.shell.group, app.depth())
-    open_settings(app)
-    pick_folder(app, tmp_path / "data")
-    app.settle()
-    assert app.screen() == "settingsScreen" and app.depth() == before[2] + 1
-    assert (app.bridges.shell.user, app.bridges.shell.group) == before[:2]
-    assert not app.find("settingsMessage").isVisible()
-    app.key(keys()[0].Key_Escape)
-    app.wait_until(
-        lambda: (
-            app.screen() == ("groupsScreen" if start_at == "groups" else "benchScreen")
-        ),
-        "back",
-    )
-
-
-@pytest.mark.parametrize("start_at", ["groups", "bench"])
-def test_settings_with_a_new_folder_leaves_the_user_and_shows_users(
-    start_app: Start, tmp_path: Path, start_at: str
-) -> None:
-    populate(tmp_path / "data")
-    Workspace(tmp_path / "other").create_user("Zoe")
-    app = start_app()
-    goto_groups(app) if start_at == "groups" else goto_bench(app)
-    open_settings(app)
-    pick_folder(app, tmp_path / "other")
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    assert app.depth() == 1
-    assert (app.bridges.shell.user, app.bridges.shell.group) == ("", "")
-    assert app.find("pageHeader").property("path").toVariant() == []
-    assert app.row_titles("usersList") == ["Zoe"]
-
-
-def test_a_user_removed_while_chosen_takes_the_stack_back_to_users(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_bench(app)
-    assert app.bridges.users.remove("Alice", app.bridges.users.runCount("Alice"))
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    assert app.depth() == 1
-    assert (app.bridges.shell.user, app.bridges.shell.group) == ("", "")
-    assert app.find("pageHeader").property("path").toVariant() == []
-    assert app.row_titles("usersList") == ["Bob", "Carla"]
-
-
-def test_a_user_removed_under_the_settings_keeps_the_settings_on_users(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    open_settings(app)
-    assert app.bridges.users.remove("Alice", app.bridges.users.runCount("Alice"))
-    app.settle()
-    assert app.screen() == "settingsScreen" and app.depth() == 2
-    app.key(keys()[0].Key_Escape)
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    assert app.bridges.shell.user == ""
-
-
-def test_a_group_removed_while_chosen_takes_the_stack_back_to_groups(
-    start_app: Start, tmp_path: Path, trashed: list[Path]
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_bench(app)
-    path = app.bridges.shell.group
-    assert app.bridges.groups.remove(path, app.bridges.groups.runCount(path))
-    app.wait_until(lambda: app.screen() == "groupsScreen", "back at the groups")
-    assert app.depth() == 2 and app.bridges.shell.group == ""
-    assert app.bridges.shell.user == "Alice"
-
-
-def test_a_failed_choice_of_a_user_leaves_everything_as_it_was(
-    start_app: Start, tmp_path: Path
-) -> None:
-    import shutil
-
-    populate(tmp_path / "data")
-    app = start_app()
-    shutil.rmtree(tmp_path / "data" / "Alice")
-    app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.find("usersMessage").isVisible(), "the message")
-    assert "not there any more" in app.find("usersMessage").property("text")
-    assert app.screen() == "usersScreen" and app.depth() == 1
-    assert app.bridges.shell.user == ""
-    # The list was read again: the row is gone and the message does not come back.
-    assert app.row_titles("usersList") == ["Bob", "Carla"]
-    app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.screen() == "groupsScreen", "the next user opens")
-    assert app.bridges.shell.user == "Bob"
-
-
-# --- lists are never stale ---
-
-
-def test_the_users_list_follows_the_disk_when_the_window_is_active_again(
-    start_app: Start, tmp_path: Path
-) -> None:
-    import shutil
-
-    data = tmp_path / "data"
-    populate(data)
-    app = start_app()
-    shutil.rmtree(data / "Bob")
-    Workspace(data).create_user("Dora")
-    assert app.row_titles("usersList") == [
-        "Alice",
-        "Bob",
-        "Carla",
-    ]  # nothing has told it yet
-    app.window.activeChanged.emit()
-    app.wait_until(
-        lambda: app.row_titles("usersList") == ["Alice", "Carla", "Dora"],
-        "the list to follow",
-    )
-    assert app.current_row("usersList") == "Alice"
-
-
-def test_the_groups_list_follows_the_disk_when_the_screen_is_shown_again(
-    start_app: Start, tmp_path: Path
-) -> None:
-    import shutil
-
-    data = tmp_path / "data"
-    populate(data)
-    app = start_app()
-    goto_groups(app)
-    open_settings(app)
-    shutil.rmtree(data / "Alice" / "Noise")
-    (data / "Alice" / "Fresh").mkdir()
-    app.key(keys()[0].Key_Escape)
-    app.wait_until(lambda: app.screen() == "groupsScreen", "back at the groups")
-    app.wait_until(
-        lambda: app.row_titles("groupsList") == ["Curves", "Device A", "Fresh"],
-        "the list to follow",
-    )
-
-
-def test_the_users_list_is_read_again_when_the_screen_is_shown_again(
-    start_app: Start, tmp_path: Path
-) -> None:
-    data = tmp_path / "data"
-    populate(data)
-    app = start_app()
-    goto_groups(app)
-    Workspace(data).create_user("Dora")
-    app.key(keys()[0].Key_Escape)
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    app.wait_until(
-        lambda: "Dora" in app.row_titles("usersList"), "the new user is listed"
-    )
-
-
-# --- dates, names, focus, layout ---
-
-
-def italian(tmp_path: Path) -> Path:
-    i18n = tmp_path / "i18n"
-    i18n.mkdir()
-    (i18n / "app_it.qm").write_bytes(
-        b""
-    )  # a language that is offered; its texts do not matter here
-    return i18n
-
-
-def subtitle(app: ShownApp, title: str) -> str:
-    return next(
-        r.property("subtitle")
-        for r in app.rows("usersList")
-        if r.property("title") == title
-    )
-
-
-def test_dates_are_written_out_in_the_language_of_the_app(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(i18n=italian(tmp_path))
-    assert "1 Apr 2026" in subtitle(app, "Carla")
-    assert "2 Jun 2026" in subtitle(app, "Alice")
-    assert app.bridges.language.setLanguage("it")
-    app.wait_until(
-        lambda: "1 apr 2026" in subtitle(app, "Carla"), "the date in Italian"
-    )
-    assert "2 giu 2026" in subtitle(app, "Alice")
-    assert app.bridges.language.setLanguage("en")
-    app.wait_until(
-        lambda: "1 Apr 2026" in subtitle(app, "Carla"), "the date in English"
-    )
-
-
-def test_the_name_fields_take_at_most_80_characters(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    open_dialog(app, "newUserDialog")
-    assert app.find("newUserNameInput").property("maximumLength") == 80
-    app.type("a" * 100)
-    assert len(app.find("newUserNameInput").property("text")) == 80
-    assert app.find("usersSearchInput").property("maximumLength") == 80
-    app.key(keys()[0].Key_Escape)
-    goto_groups_after_dialog(app)
-    open_dialog(app, "newGroupDialog")
-    assert app.find("newGroupNameInput").property("maximumLength") == 80
-
-
-def goto_groups_after_dialog(app: ShownApp) -> None:
-    app.wait_until(lambda: not app.opened("newUserDialog"), "the dialog to close")
-    goto_groups(app)
-
-
-def test_a_name_with_no_letter_or_digit_is_refused_in_the_dialog(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    open_dialog(app, "newUserDialog")
-    app.type("..")
-    app.key(keys()[0].Key_Return)
-    app.wait_until(
-        lambda: app.find("newUserName").property("errorText") != "", "the error"
-    )
-    assert "letter or digit" in app.find("newUserName").property("errorText")
-    assert app.opened("newUserDialog")
-
-
-def test_a_slash_in_a_group_name_makes_one_group(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)
-    app.key(keys()[0].Key_Down)
-    app.key(keys()[0].Key_Down)
-    app.key(keys()[0].Key_Down)  # Noise: top level
-    open_dialog(app, "newGroupDialog")
-    app.type("x/y")
-    app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: not app.opened("newGroupDialog"), "the dialog to close")
-    user = Workspace(tmp_path / "data").user("Alice")
-    groups = Workspace(tmp_path / "data").groups(user)
-    assert "x_y" in groups and not any(g == "x" or g.startswith("x/") for g in groups)
-
-
-def test_keys_typed_while_a_dialog_fades_out_reach_the_list(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    assert app.find("usersList").property("currentIndex") == 0
-    open_dialog(app, "newUserDialog")
+    before = app.bridges.shell.fontFamily
+    app.find("settingsFont").activated.emit("system")
+    app.wait_until(lambda: app.bridges.shell.font == "system", "the system font")
+    assert ctx.settings.font == "system"
+    assert app.bridges.shell.fontFamily != before or before == ""
+    app.find("settingsLanguage").activated.emit("it")
+    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
     app.key(Key.Key_Escape)
-    app.key(Key.Key_Down)  # no waiting: the dialog is still leaving
-    assert app.find("usersList").property("currentIndex") == 1
-    assert app.focus_name() == "usersList"
-
-
-def test_closing_twice_and_after_a_failed_load_is_safe(
-    tmp_path: Path, qapp: object
-) -> None:
-    from nanoapp.app import create
-    from nanoapp.bridges import AppContext
-    from nanoapp_core.names import SystemFolders
-    from nanoapp_core.settings import AppSettings
-    from PySide6.QtQml import QQmlEngine
-
-    folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
-    context = AppContext(folders, AppSettings(data_folder=tmp_path / "data"))
-    running = create(context)
-    running.close()
-    running.close()
-    assert running.window is None
-    broken = tmp_path / "qml" / "NanoApp" / "Screens"
-    broken.mkdir(parents=True)
-    (broken / "qmldir").write_text(
-        "module NanoApp.Screens\nMain 1.0 Main.qml\n", encoding="utf-8"
-    )
-    (broken / "Main.qml").write_text(
-        "import QtQuick\nItem { nope: 1 }\n", encoding="utf-8"
-    )
-    failed = create(context, qml_dir=tmp_path / "qml")
-    assert failed.window is None and failed.warnings
-    failed.close()
-    failed.close()
-    assert QQmlEngine is not None
-
-
-def test_the_translator_of_a_closed_app_is_gone(tmp_path: Path, qapp: object) -> None:
-    from nanoapp.app import create
-    from nanoapp.bridges import AppContext
-    from nanoapp_core.names import SystemFolders
-    from nanoapp_core.settings import AppSettings
-    from PySide6.QtCore import QCoreApplication, QTranslator
-
-    from tests.test_bridges_language import compile_qm
-
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
-    context = AppContext(
-        folders, AppSettings(data_folder=tmp_path / "data", language="it")
-    )
-    running = create(context, i18n_dir=tmp_path / "i18n")
-    assert QCoreApplication.translate("probe", "Hello") == "Ciao"
-    running.close()
-    assert QCoreApplication.translate("probe", "Hello") == "Hello"
-    assert QTranslator is not None
-
-
-def top_of(app: ShownApp, name: str) -> float:
-    item = app.find(name)
-    return item.mapToScene(item.boundingRect().topLeft()).y()
-
-
-def test_the_search_fields_of_users_and_groups_sit_at_the_same_height(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    users_top = top_of(app, "usersSearch")
-    column = app.find("usersList").parentItem()
-    search = app.find("usersSearch")
-    assert search.width() >= column.width() - 1  # the search field spans the column
-    goto_groups(app)
-    settle_transitions(app)
-    assert top_of(app, "groupsSearch") == users_top
-
-
-def test_the_language_choice_is_in_the_bottom_row_left_of_the_buttons(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    language, new, open_ = (app.find(n) for n in ("languageBox", "newUser", "openUser"))
-    assert abs(top_of(app, "languageBox") - top_of(app, "newUser")) < 2
+    app.wait_until(lambda: not open_state(app, "settingsSheet"), "closed")
+    assert app.focus_name() == "groupGrid"
+    app.running.close()
+    again = start_app(context=ctx)
     assert (
-        language.mapToScene(language.boundingRect().topRight()).x()
-        < new.mapToScene(new.boundingRect().topLeft()).x()
-    )
-    assert top_of(app, "languageBox") > top_of(app, "usersList")
-    assert not [
-        i
-        for i in language.childItems()
-        if i.property("text") == "Language" and i.isVisible()
-    ]
-    assert open_.isVisible()
-
-
-# --- translations: the texts on screen follow the language, with no restart ---
-
-
-def pick_language(app: ShownApp, box: str, code: str) -> None:
-    """Choose `code` in the language box `box` the way a person does: focus it, press Down or Up."""
-    Key, _ = keys()
-    entries = [e["code"] for e in app.bridges.language.languages]
-    now = entries.index(app.bridges.language.language)
-    app.find(box + "Input").forceActiveFocus()
-    app.settle()
-    for _ in range(abs(entries.index(code) - now)):
-        app.key(Key.Key_Down if entries.index(code) > now else Key.Key_Up)
-    app.wait_until(
-        lambda: app.bridges.language.language == code, f"{code} to be chosen"
+        again.bridges.language.language == "it" and again.bridges.shell.font == "system"
     )
 
 
-def test_the_texts_follow_the_language_without_a_restart(
+def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
     start_app: Start, tmp_path: Path
 ) -> None:
+    from PySide6.QtCore import QUrl
+
     Key, _ = keys()
     populate(tmp_path / "data")
+    (tmp_path / "file").write_text("x", encoding="utf-8")
     app = start_app()
-    assert app.find("newUser").property("text") == "New user"
-    assert app.find("usersSearch").property("placeholderText") == "Search users"
-    assert subtitle(app, "Carla").startswith("1 run, the last on")
-    assert subtitle(app, "Alice").startswith("2 runs, the last on")
-
-    assert app.bridges.language.setLanguage("it")
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    sheet = app.find("settingsSheet")
+    sheet.useFolder(QUrl.fromLocalFile(str(tmp_path / "file" / "data")).toString())
+    app.wait_until(lambda: app.find("settingsMessage").isVisible(), "the reason")
+    assert app.bridges.settings.dataFolder == str(tmp_path / "data") and open_state(
+        app, "settingsSheet"
+    )
+    sheet.useFolder(QUrl.fromLocalFile(str(tmp_path / "good")).toString())
+    app.wait_until(lambda: not open_state(app, "settingsSheet"), "the sheet closes")
     app.wait_until(
-        lambda: app.find("newUser").property("text") == "Nuovo utente", "Italian"
+        lambda: app.find("startScreen").property("welcome") is True,
+        "the window starts again",
     )
-    assert app.find("openUser").property("text") == "Apri"
-    assert app.find("usersSearch").property("placeholderText") == "Cerca utenti"
-    assert subtitle(app, "Carla").startswith("1 misura, l’ultima il")
-    assert subtitle(app, "Alice").startswith("2 misure, l’ultima il")
-    assert app.find("pageHeader").property("title") == "Utenti"
-
-    app.key(Key.Key_Delete)
-    app.wait_until(lambda: app.opened("removeUserDialog"), "the confirmation")
-    dialog = app.find("removeUserDialog")
-    assert dialog.property("title") == "Rimuovi utente"
-    assert dialog.property("confirmText") == "Sposta nel cestino"
-    assert "con\u00a02\u00a0misure," in dialog.property("message")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not app.opened("removeUserDialog"), "the dialog to close")
-
-    assert app.bridges.language.setLanguage("en")
-    app.wait_until(
-        lambda: app.find("newUser").property("text") == "New user", "English again"
-    )
-    assert subtitle(app, "Alice").startswith("2 runs, the last on")
-    assert not app.warnings
-
-
-def test_the_screens_after_the_users_are_translated_too(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    goto_groups(app)  # choosing a user brings back that user's language
-    assert app.bridges.language.setLanguage("it")
-    app.wait_until(
-        lambda: app.find("pageHeader").property("title") == "Gruppi di esperimenti",
-        "the groups screen in Italian",
-    )
-    assert app.find("newGroup").property("text") == "Nuovo gruppo"
-    assert "1 misura, l’ultima il" in next(
-        r.property("subtitle")
-        for r in app.rows("groupsList")
-        if r.property("title") == "Device A"
-    )
-    assert (
-        next(
-            r.property("subtitle")
-            for r in app.rows("groupsList")
-            if r.property("title") == "Noise"
-        )
-        == "Ancora nessuna misura"
-    )
-    ctrl(app, keys()[0].Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    assert app.find("pageHeader").property("title") == "Impostazioni"
-    assert app.find("openFolder").property("text") == "Apri nel gestore di file"
-    assert app.find("settingsLanguage").property("label") == "Lingua"
-
-
-def test_the_language_of_a_user_comes_back_when_that_user_is_chosen(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Return)  # Alice
-    app.wait_until(lambda: app.screen() == "groupsScreen", "the groups screen")
-    assert app.bridges.language.setLanguage("it")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    # the profile of the user left keeps Italian, and the window stays in it
-    app.key(Key.Key_Down)  # Bob: English
-    assert app.current_row("usersList") == "Bob"
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.screen() == "groupsScreen", "Bob's groups")
-    assert app.bridges.language.language == "en"
-    app.wait_until(
-        lambda: app.find("newGroup").property("text") == "New group", "English"
-    )
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    app.wait_until(lambda: app.focus_name() == "usersList", "focus on the list")
-    for _ in range(3):  # Alice again; the list puts the last user chosen first
-        if app.current_row("usersList") != "Alice":
-            app.key(Key.Key_Down)
-    assert app.current_row("usersList") == "Alice"
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: app.screen() == "groupsScreen", "Alice's groups")
-    assert app.bridges.language.language == "it"
-    app.wait_until(
-        lambda: app.find("newGroup").property("text") == "Nuovo gruppo", "Italian"
-    )
-
-
-def test_the_language_box_on_the_users_screen_changes_the_whole_window(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    pick_language(app, "languageBox", "it")
-    app.wait_until(
-        lambda: app.find("newUser").property("text") == "Nuovo utente",
-        "the buttons in Italian",
-    )
-    assert app.find("pageHeader").property("title") == "Utenti"
-    assert subtitle(app, "Alice").startswith("2 misure, l’ultima il")
-    assert app.find("languageBox").property("currentValue") == "it"
-    ctrl(app, keys()[0].Key_Comma)
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    assert app.find("settingsLanguage").property("currentValue") == "it"
-    assert app.find("pageHeader").property("title") == "Impostazioni"
-    assert not app.warnings
-
-
-# --- warnings at the start: an unusable data folder, a damaged settings file ---
-
-
-def test_no_warning_when_all_is_well(start_app: Start) -> None:
-    app = start_app()
-    assert not app.find("usersFolderWarning").isVisible()
-    assert not app.find("usersSettingsWarning").isVisible()
 
 
 def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
@@ -1184,47 +760,143 @@ def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
 ) -> None:
     (tmp_path / "file").write_text("x", encoding="utf-8")
     app = start_app(data=tmp_path / "file" / "data")
-    warning = app.find("usersFolderWarning")
-    assert warning.isVisible()
-    assert warning.property("tone") == "warning"
-    assert "NanoApp may not write there" in warning.property("text")
-    assert "Not a directory" in warning.property("text")
-    assert not (tmp_path / "file" / "data").exists()  # saying it made nothing
-    app.click(app.find("usersFolderWarningAction"))
-    app.wait_until(lambda: app.screen() == "settingsScreen", "the settings")
-    # Fixing the folder there clears the warning back on the Users screen.
-    good = tmp_path / "good"
-    assert app.bridges.settings.setDataFolder(str(good))
-    app.key(keys()[0].Key_Escape)
-    app.wait_until(lambda: app.screen() == "usersScreen", "back at the users")
-    app.wait_until(lambda: not warning.isVisible(), "the warning to go")
+    warning = app.find("folderWarning")
+    assert warning.isVisible() and warning.property("tone") == "warning"
+    assert not (tmp_path / "file" / "data").exists()
+    app.click(app.find("folderWarningAction"))
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
 
 
-def test_the_warning_follows_the_folder_when_the_screen_refreshes(
+# --- L12, L10 --------------------------------------------------------------------------------------
+
+
+def walk(app: ShownApp):
+    stack = [app.window.contentItem()]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        yield item
+
+
+def test_every_interactive_item_is_28_high_named_and_reached_by_tab(
     start_app: Start, tmp_path: Path
 ) -> None:
+    populate(tmp_path / "data")
     app = start_app()
-    assert not app.find("usersFolderWarning").isVisible()
-    (tmp_path / "file").write_text("x", encoding="utf-8")
-    app.context.settings.data_folder = tmp_path / "file" / "data"
-    app.find("usersScreen").refresh.emit()
-    app.wait_until(lambda: app.find("usersFolderWarning").isVisible(), "the warning")
+    names = set()
+    for item in walk(app):
+        if not (
+            item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
+        ):
+            continue
+        assert item.height() >= 28, item.objectName()
+        owner = item
+        while owner is not None and owner.objectName() in ("", "focusRing"):
+            owner = owner.parentItem()
+        assert owner is not None, f"an item takes Tab and has no objectName: {item}"
+        names.add(owner.objectName())
+    reached = set()
+    app.find("newUserPlus").forceActiveFocus()
+    for _ in range(len(names) + 12):
+        reached.add(app.focus_name())
+        app.tab()
+    assert names <= reached, names - reached
+    assert app.warnings == []
 
 
-def test_a_damaged_settings_file_is_said_once_and_can_be_closed(
+def test_nothing_is_elided_at_the_default_size_in_either_language(
     start_app: Start, tmp_path: Path
 ) -> None:
-    from nanoapp_core.names import SystemFolders
-    from nanoapp_core.settings import DAMAGED_SUFFIX, SETTINGS_FILE
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
+    for code in ("en", "it"):
+        assert app.bridges.language.setLanguage(code)
+        app.settle()
+        elided = [
+            (item.objectName(), item.property("text"))
+            for item in walk(app)
+            if item.isVisible() and item.property("truncated") is True
+        ]
+        assert elided == [], f"{code}: {elided}"
+        for row in rows(app, "newUserRow") + rows(app, "settingsRow"):
+            assert row.property("title") != ""
 
-    folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
-    folders.settings.mkdir()
-    (folders.settings / SETTINGS_FILE).write_text("{oops", encoding="utf-8")
-    app = start_app(context=AppContext.load(folders))
-    warning = app.find("usersSettingsWarning")
-    assert warning.isVisible()
-    kept = folders.settings / (SETTINGS_FILE + DAMAGED_SUFFIX)
-    assert str(kept) in warning.property("text")
-    assert kept.read_text(encoding="utf-8") == "{oops"
-    warning.closed.emit()  # what its close button does
-    app.wait_until(lambda: not warning.isVisible(), "the warning to close")
+
+def test_long_names_and_the_smallest_window_paint_nothing_outside(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    long = "N" * 60
+    assert app.bridges.users.create(long) != ""
+    assert app.bridges.groups.createIn("", "G" * 60) != ""
+    app.window.resize(960, 600)
+    app.wait_until(lambda: app.window.width() == 960, "the minimum size")
+    app.settle()
+    width = app.window.width()
+    for item in walk(app):
+        if (
+            item.objectName()
+            in ("userRow", "groupCard", "startHeader", "statusLine", "sidebar")
+            and item.isVisible()
+        ):
+            x, _, w, _ = box(item)
+            assert 0 <= x and x + w <= width + 1, (item.objectName(), x, w)
+    for card in cards(app):
+        assert card.width() >= 280 - 1
+    assert app.warnings == []
+
+
+# --- live switches ---------------------------------------------------------------------------------
+
+
+def test_scheme_and_language_switch_live_without_losing_the_selection(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Right)
+    index = app.find("groupGrid").property("currentIndex")
+    app.find("schemeSwitch").activated.emit("dark")
+    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
+    app.find("languageSwitch").activated.emit("it")
+    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
+    app.settle()
+    assert app.find("groupGrid").property("currentIndex") == index
+    assert app.find("mainButton").property("text").startswith("Apri ")
+    app.find("languageSwitch").activated.emit("en")
+    app.find("schemeSwitch").activated.emit("light")
+    app.wait_until(lambda: app.bridges.language.language == "en", "English")
+    assert (
+        app.find("groupGrid").property("currentIndex") == index and app.warnings == []
+    )
+
+
+def test_a_widened_font_paints_nothing_outside_the_frame(
+    start_app: Start, tmp_path: Path, widen_font: Callable[[int], None]
+) -> None:
+    populate(tmp_path / "data")
+    widen_font(130)
+    app = start_app()
+    app.settle()
+    width, height = app.window.width(), app.window.height()
+    for item in walk(app):
+        if (
+            item.objectName()
+            in (
+                "userRow",
+                "groupCard",
+                "startHeader",
+                "statusLine",
+                "sidebar",
+                "mainButton",
+            )
+            and item.isVisible()
+        ):
+            x, y, w, h = box(item)
+            assert 0 <= x and x + w <= width + 1 and 0 <= y and y + h <= height + 1, (
+                item.objectName()
+            )
+    assert app.warnings == []

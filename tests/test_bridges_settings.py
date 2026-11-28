@@ -9,21 +9,20 @@ from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.settings import load_settings
 
-from tests.bridges_support import Set, collect
+from tests.bridges_support import Set, collect, make_group
 
 pytest_plugins = ("tests.bridges_support",)
 
 
 def test_the_defaults(bridges: Set) -> None:
     assert bridges.settings.dataFolder == str(bridges.context.folders.data)
-    assert bridges.settings.defaultDataFolder == str(bridges.context.folders.data)
     assert bridges.settings.isDefault
 
 
 def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None:
     bridges.users.create("old")
     bridges.shell.chooseUser("old")
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     assert bridges.shell.chooseGroup("g")
     old_workspace = bridges.context.workspace
     target = tmp_path / "new data" / "deeper"

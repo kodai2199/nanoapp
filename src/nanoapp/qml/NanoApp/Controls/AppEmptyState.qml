@@ -34,7 +34,7 @@ Item {
             AppLabel {
                 visible: root.title !== ""
                 text: root.title
-                role: "title"
+                role: "number"
                 wrap: true
                 horizontalAlignment: Text.AlignHCenter
                 Layout.fillWidth: true

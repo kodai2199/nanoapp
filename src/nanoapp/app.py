@@ -73,6 +73,7 @@ def create(
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
 
+    from nanoapp import fonts
     from nanoapp.bridges import AppContext, register
     from nanoapp.icons import IconProvider
 
@@ -93,7 +94,9 @@ def create(
     engine.addImportPath(str(qml_dir or QML_DIR))
     engine.addImageProvider("icons", IconProvider())
     # The bridges live as long as the engine: QML holds their singletons.
+    fonts.load()  # before the bridges, which choose the family from it
     bridges = register(context, i18n_dir or I18N_DIR, engine)
+    bridges.shell.apply_font()  # the application font starts as the setting says
     engine.loadFromModule("NanoApp.Screens", "Main")
     roots = engine.rootObjects()
     return Running(

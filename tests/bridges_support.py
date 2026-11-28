@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from nanoapp.bridges import trash
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.groups import Groups
 from nanoapp.bridges.language import Language
 from nanoapp.bridges.settings import Settings
@@ -33,6 +34,7 @@ class Set:
     groups: Groups
     settings: Settings
     language: Language
+    finder: Finder
 
 
 def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
@@ -40,6 +42,15 @@ def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     write_json(folder / "run.json", {"format": 1, "started": started, "state": "done"})
     return folder
+
+
+def make_group(bridges: Set, path: str) -> str:
+    """Make a group (and those above it) for the chosen user through the core, as a fixture."""
+    workspace = bridges.context.workspace
+    user = workspace.user(bridges.shell.user)
+    made = workspace.group_folder(user, path)
+    bridges.groups.refresh()
+    return made.relative_to(user.folder).as_posix()
 
 
 def collect(bridge: Any) -> list[tuple[str, str]]:
@@ -63,7 +74,7 @@ def context(folders: SystemFolders) -> AppContext:
 
 @pytest.fixture
 def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[..., Set]:
-    """Build the five bridges on a context; the language's translator is removed at the end."""
+    """Build the six bridges on a context; the language's translator is removed at the end."""
     made: list[Set] = []
 
     def build(context: AppContext | None = None, i18n: Path | None = None) -> Set:
@@ -73,7 +84,8 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
         groups = Groups(context, shell)
         settings = Settings(context, shell, users)
         language = Language(context, shell, i18n or tmp_path / "no-i18n")
-        made.append(Set(context, shell, users, groups, settings, language))
+        finder = Finder(context, shell, users, groups)
+        made.append(Set(context, shell, users, groups, settings, language, finder))
         return made[-1]
 
     yield build
@@ -112,4 +124,15 @@ def refusing_trash(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         return False, "no trash here"
 
     monkeypatch.setattr(trash, "move_to_trash", refuse)
+    return asked
+
+
+@pytest.fixture
+def folder_opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    from nanoapp.bridges import settings
+
+    asked: list[Path] = []
+    monkeypatch.setattr(
+        settings, "open_folder", lambda folder: asked.append(Path(folder))
+    )
     return asked

@@ -17,6 +17,7 @@ SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
 DAMAGED_SUFFIX = ".damaged"
 _LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
+FONTS = ("inter", "system")
 
 log = logging.getLogger("nanoapp.core.settings")
 
@@ -28,13 +29,15 @@ class AppSettings:
     ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
     caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
     (width, height), None until one is saved. ``language`` is a language code of 2 to 8
-    letters, ``_`` or ``-``; None until one is chosen.
+    letters, ``_`` or ``-``; None until one is chosen. ``font`` is ``"inter"`` (the typeface
+    the app ships) or ``"system"``.
     """
 
     data_folder: Path | None = None
     last_user: str | None = None
     window: tuple[int, int] | None = None
     language: str | None = None
+    font: str = "inter"
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -90,6 +93,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.language = language
     elif language is not None:
         bad.append("language (a code of 2 to 8 letters, _ or -, or null)")
+    font = data.get("font")
+    if font in FONTS:
+        settings.font = font
+    elif font is not None:
+        bad.append('font ("inter" or "system")')
     if bad:
         log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
     return settings
@@ -134,6 +142,8 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
     }
     if settings.language is not None:  # absent until chosen, as in older files
         data["language"] = settings.language
+    if settings.font != "inter":  # absent when it is the default, as in older files
+        data["font"] = settings.font
     write_json(folder / SETTINGS_FILE, data)
 
 

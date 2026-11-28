@@ -27,14 +27,6 @@ COMPONENTS: dict[str, str] = {
         'AppComboBox { label: "Language"; currentValue: 2;'
         ' model: [{ value: 1, text: "One" }, { value: 2, text: "Two" }] }'
     ),
-    "AppSwitch": 'AppSwitch { text: "Dark"; checked: true }',
-    "AppCard": 'AppCard { AppLabel { text: "Inside" } }',
-    "AppList": (
-        'AppList { label: "Items"; width: 200; height: 100; model: ["a", "b"];'
-        ' delegate: AppListRow { required property string modelData; title: modelData; iconName: "user" } }'
-    ),
-    "AppListRow": 'AppListRow { title: "Anna"; subtitle: "3 runs"; trailingText: "Today"; iconName: "user" }',
-    "AppPageHeader": 'AppPageHeader { title: "Groups"; path: ["Anna"]; backLabel: "Back"; width: 300 }',
     "AppDialog": 'AppDialog { title: "Title"; AppLabel { text: "Body" } }',
     "AppConfirmDialog": (
         'AppConfirmDialog { title: "Remove?"; message: "Sure?"; confirmText: "Yes"; cancelText: "No" }'
@@ -45,6 +37,55 @@ COMPONENTS: dict[str, str] = {
         ' AppButton { text: "Add" } }'
     ),
     "AppBusy": "AppBusy { }",
+    "AppShadow": (
+        "Item { width: 120; height: 80; Rectangle { id: r; x: 30; y: 20; width: 60; height: 30;"
+        " AppShadow { target: r } } }"
+    ),
+    "AppMark": "AppMark { }",
+    "AppAvatar": 'AppAvatar { initials: "AR"; tone: "accent" }',
+    "AppKey": 'AppKey { text: "Ctrl" }',
+    "AppKeys": 'AppKeys { keys: ["Ctrl ,"] }',
+    "AppTag": 'AppTag { text: "Last used" }',
+    "AppSidebar": (
+        'AppSidebar { name: "NanoApp"; width: 232; height: 300\n'
+        '  AppNavLabel { text: "Users"; actionLabel: "New user" }\n'
+        '  AppNavItem { title: "Anna"; subtitle: "3 runs"; initials: "AR" }\n'
+        '  foot: [AppNavItem { small: true; title: "Settings"; iconName: "settings" }] }'
+    ),
+    "AppNavItem": 'AppNavItem { title: "Anna"; subtitle: "3 runs"; initials: "AR"; width: 232; hasMenu: true }',
+    "AppNavLabel": 'AppNavLabel { text: "Users"; actionLabel: "New user"; width: 232 }',
+    "AppSessionCard": (
+        'AppSessionCard { caption: "Session"; initials: "AR"; userName: "Anna"; groupName: "Transfer";'
+        " width: 232 }"
+    ),
+    "AppContentHeader": (
+        'AppContentHeader { initials: "AR"; crumbs: ["Anna"]; title: "Groups"; subtitle: "4 groups";'
+        ' width: 600; AppButton { text: "Open"; variant: "accent"; keys: ["\u21b5"] } }'
+    ),
+    "AppStatusLine": (
+        'AppStatusLine { width: 600; stateText: "No instruments"; hints: [{ keys: ["Del"], label: "trash" }] }'
+    ),
+    "AppSelectCard": (
+        'AppSelectCard { title: "Transfer"; subtitle: "in Graphene"; iconName: "folder"; tag: "Last used";'
+        ' leftText: "9 runs"; rightText: "21 May"; hasMenu: true; width: 300 }'
+    ),
+    "AppDashedCard": 'AppDashedCard { text: "New group"; keys: ["N"]; width: 300 }',
+    "AppCardGrid": (
+        'AppCardGrid { width: 600; height: 300; model: [{ n: "a" }, { n: "b" }]\n'
+        "  delegate: AppSelectCard { required property var modelData; title: modelData.n }\n"
+        '  trailing: AppDashedCard { text: "New" } }'
+    ),
+    "AppMenu": (
+        'AppMenu { items: [{ id: "a", text: "Open" }, { separator: true }, { id: "b", text: "Trash",'
+        ' danger: true }, { note: true, text: "Careful" }] }'
+    ),
+    "AppSegmented": (
+        'AppSegmented { label: "Language"; currentValue: "en"; width: 160;'
+        ' model: [{ value: "en", text: "EN" }, { value: "it", text: "IT" }] }'
+    ),
+    "AppSteps": 'AppSteps { width: 300; steps: [{ title: "One", text: "First", state: "done" }, { title: "Two", state: "current" }] }',
+    "AppSettingRow": 'AppSettingRow { title: "Font"; note: "Inter"; width: 400; AppButton { text: "On" } }',
+    "AppFinder": 'AppFinder { placeholderText: "Find"; results: [{ title: "Anna", initials: "AR" }] }',
     "AppToolTip": 'AppToolTip { text: "Tip"; visible: true }',
 }
 
@@ -81,11 +122,6 @@ ORDER = """
             objectName: "combo"; label: "Language"; currentValue: 1
             model: [{ value: 1, text: "One" }, { value: 2, text: "Two" }]
         }
-        AppSwitch { objectName: "switch"; text: "Dark" }
-        AppList {
-            objectName: "list"; label: "Items"; width: 300; height: 104; model: ["a", "b"]
-            delegate: AppListRow { required property string modelData; title: modelData }
-        }
     }
 """
 ORDER_NAMES = [
@@ -94,8 +130,6 @@ ORDER_NAMES = [
     "textField",
     "searchField",
     "combo",
-    "switch",
-    "list",
 ]
 
 
@@ -130,7 +164,6 @@ ACTIVATION = """
             objectName: "iconButton"; label: "Settings"; iconName: "settings"
             property int clicks: 0; onClicked: clicks++
         }
-        AppSwitch { objectName: "switch"; text: "Dark"; property int toggles: 0; onToggled: toggles++ }
         AppButton {
             objectName: "busy"; text: "Saving"; busy: true; property int clicks: 0; onClicked: clicks++
         }
@@ -143,8 +176,8 @@ ACTIVATION = """
 
 @pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("key_name", ["Key_Space", "Key_Return", "Key_Enter"])
-@pytest.mark.parametrize("name", ["button", "iconButton", "switch"])
-def test_buttons_and_switches_activate_with_space_and_enter(
+@pytest.mark.parametrize("name", ["button", "iconButton"])
+def test_buttons_activate_with_space_and_enter(
     show_window: Callable[..., Any], name: str, key_name: str, scheme: str
 ) -> None:
     from PySide6.QtCore import Qt
@@ -152,7 +185,7 @@ def test_buttons_and_switches_activate_with_space_and_enter(
     shown = show_window(ACTIVATION, scheme=scheme)
     shown.find(name).forceActiveFocus(Qt.FocusReason.TabFocusReason)
     shown.settle()
-    counter = "toggles" if name == "switch" else "clicks"
+    counter = "clicks"
     assert shown.find(name).property(counter) == 0
     shown.key(getattr(Qt.Key, key_name))
     assert shown.find(name).property(counter) == 1
@@ -178,7 +211,7 @@ def test_a_busy_or_disabled_button_takes_no_click_and_a_disabled_one_no_focus(
         assert item.property("clicks") == 0
     # Tab skips the disabled one: the live controls and the busy one, then it wraps round.
     shown.window.contentItem().forceActiveFocus()
-    for name in ("button", "iconButton", "switch", "busy", "button"):
+    for name in ("button", "iconButton", "busy", "button"):
         shown.tab()
         assert shown.focus_name() == name
 
@@ -191,109 +224,6 @@ def test_a_click_activates_a_button(
     button = shown.find("button")
     shown.click(button)
     assert button.property("clicks") == 1
-
-
-LIST = """
-    AppList {
-        id: list
-        objectName: "list"; label: "Items"; x: 20; y: 20; width: 300; height: 120
-        property int activatedIndex: -1
-        property int activations: 0
-        model: ["a", "b", "c", "d", "e", "f"]
-        onActivated: index => { activatedIndex = index; activations++ }
-        delegate: AppListRow {
-            required property string modelData
-            objectName: "row_" + modelData
-            title: modelData
-        }
-    }
-    property real scrolled: list.view.contentY
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_list_moves_with_the_keys_and_activates_on_enter(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(LIST, scheme=scheme)
-    items = shown.find("list")
-    shown.tab()
-    assert "list" in shown.focus_names()
-    assert items.property("currentIndex") == 0
-    for key, expected in [
-        (Qt.Key.Key_Down, 1),
-        (Qt.Key.Key_Down, 2),
-        (Qt.Key.Key_Up, 1),
-        (Qt.Key.Key_Up, 0),
-        (Qt.Key.Key_Up, 0),
-        (Qt.Key.Key_End, 5),
-        (Qt.Key.Key_Down, 5),
-        (Qt.Key.Key_Home, 0),
-    ]:
-        shown.key(key)
-        assert items.property("currentIndex") == expected
-    shown.key(Qt.Key.Key_Down)
-    shown.key(Qt.Key.Key_Return)
-    assert items.property("activatedIndex") == 1
-    assert items.property("activations") == 1
-    shown.key(Qt.Key.Key_Enter)
-    assert items.property("activations") == 2
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_list_scrolls_the_current_row_into_view(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(LIST, scheme=scheme)
-    shown.tab()
-    shown.key(Qt.Key.Key_End)
-    assert shown.window.property("scrolled") > 0
-    shown.key(Qt.Key.Key_Home)
-    assert shown.window.property("scrolled") == 0
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_clicking_a_row_selects_it_and_a_double_click_activates_it(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
-
-    shown = show_window(LIST, scheme=scheme)
-    items = shown.find("list")
-    row = shown.find("row_b")
-    shown.click(row)
-    assert items.property("currentIndex") == 1
-    point = row.mapToScene(QPointF(row.width() / 2, row.height() / 2)).toPoint()
-    QTest.mouseDClick(
-        shown.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
-    assert items.property("activatedIndex") == 1
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_an_empty_list_shows_its_empty_item(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(
-        """
-        AppList {
-            objectName: "list"; label: "Items"; x: 20; y: 20; width: 300; height: 200; model: []
-            emptyItem: AppEmptyState { objectName: "empty"; title: "Nothing here" }
-        }
-        """,
-        scheme=scheme,
-    )
-    empty = shown.find("empty")
-    assert empty.isVisible()
-    shown.tab()
-    assert shown.focus_name() == "list"
-    assert shown.ring_visible(shown.find("list"))
 
 
 FIELDS = """
@@ -603,7 +533,7 @@ def test_cancelling_with_the_button_emits_cancelled_once(
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_message_and_the_header_emit_their_signals(
+def test_the_message_emits_its_signal(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
     shown = show_window(
@@ -614,20 +544,13 @@ def test_the_message_and_the_header_emit_their_signals(
                 objectName: "message"; tone: "error"; text: "Failed"; closeLabel: "Close"
                 property int closes: 0; onClosed: closes++
             }
-            AppPageHeader {
-                objectName: "header"; title: "Groups"; path: ["Anna", "Lab"]; backLabel: "Back"
-                property int backs: 0; onBack: backs++
-            }
         }
         """,
         scheme=scheme,
     )
     from PySide6.QtQuick import QQuickItem
 
-    for name, label, counter in (
-        ("message", "Close", "closes"),
-        ("header", "Back", "backs"),
-    ):
+    for name, label, counter in (("message", "Close", "closes"),):
         owner = shown.find(name)
         button = [
             i for i in owner.findChildren(QQuickItem) if i.property("label") == label
@@ -645,9 +568,6 @@ INTERACTIVE = {
     "AppComboBox": (
         'AppComboBox { label: "Language"; currentValue: 1; model: [{ value: 1, text: "One" }] }'
     ),
-    "AppSwitch": 'AppSwitch { text: "Dark" }',
-    "AppList": 'AppList { label: "Items"; width: 100; height: 100; model: [] }',
-    "AppListRow": 'AppListRow { title: "Anna"; subtitle: "3 runs" }',
 }
 
 
@@ -797,17 +717,6 @@ OVERFLOW = {
         f'Item {{ objectName: "subject"; x: 20; y: 20; width: 300; height: 40\n'
         f'  AppButton {{ anchors.fill: parent; text: "{LONG}"; iconName: "plus" }} }}'
     ),
-    "AppListRow": (
-        f'Item {{ objectName: "subject"; x: 20; y: 20; width: 500; height: 60\n'
-        f'  AppListRow {{ width: parent.width; title: "{LONG}"; subtitle: "{LONG}"\n'
-        f'    trailingText: "{LONG}"; iconName: "user"\n'
-        f'    AppIconButton {{ label: "Remove"; iconName: "trash-2" }} }} }}'
-    ),
-    "AppPageHeader": (
-        f'AppPageHeader {{ objectName: "subject"; x: 0; y: 0; width: {MIN_WIDTH}\n'
-        f'  title: "{LONG}"; path: ["{LONG}", "{LONG}"]; backLabel: "Indietro"\n'
-        f'  AppButton {{ text: "{LONG}" }} }}'
-    ),
     "AppEmptyState": (
         f'AppEmptyState {{ objectName: "subject"; x: 20; y: 20; width: 300; height: 400\n'
         f'  iconName: "users"; title: "{LONG}"; text: "{LONG}"\n'
@@ -887,48 +796,12 @@ def test_the_overflow_check_sees_a_wide_item(show_window: Callable[..., Any]) ->
     assert paints_outside(shown.find("subject")) != []
 
 
-# --- the card keeps its border ---------------------------------------------------------------------
-
-CARD = """
-    AppCard {
-        id: card
-        objectName: "card"
-        x: 20; y: 20; width: 300; height: 220; padding: 0
-        AppList {
-            label: "Rows"; model: ["a", "b", "c"]
-            Layout.fillWidth: true; Layout.fillHeight: true
-            delegate: AppListRow { required property string modelData; title: modelData }
-        }
-    }
-    property color divider: Theme.divider
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_list_in_a_card_does_not_cover_its_border(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CARD, scheme=scheme)
-    shown.wait_images()
-    image = shown.grab()
-    card = shown.find("card")
-    right = int(card.x() + card.width()) - 1
-    expected = shown.window.property("divider")
-    for row_y in (card.y() + 26, card.y() + 78, card.y() + 130):
-        got = image.pixelColor(right, int(row_y))
-        assert got.name() == expected.name(), (
-            f"row at {row_y}: {got.name()} is not the border"
-        )
-    assert image.pixelColor(int(card.x()), int(card.y() + 26)).name() == expected.name()
-
-
 # --- the ring, hover, pressed ----------------------------------------------------------------------
 
 RING = """
     Column {
         x: 30; y: 30; spacing: 20
         AppButton { objectName: "button"; text: "Save" }
-        AppSwitch { objectName: "switch"; text: "Dark" }
         AppIconButton { objectName: "iconButton"; label: "Settings"; iconName: "settings" }
     }
     property color focusColour: Theme.focus
@@ -936,7 +809,7 @@ RING = """
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("name", ["button", "switch", "iconButton"])
+@pytest.mark.parametrize("name", ["button", "iconButton"])
 def test_a_mouse_click_shows_no_ring_and_tab_does(
     show_window: Callable[..., Any], name: str, scheme: str
 ) -> None:
@@ -956,7 +829,7 @@ def test_a_mouse_click_shows_no_ring_and_tab_does(
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("name", ["button", "switch", "iconButton"])
+@pytest.mark.parametrize("name", ["button", "iconButton"])
 def test_the_ring_has_a_size_and_the_focus_colour(
     show_window: Callable[..., Any], name: str, scheme: str
 ) -> None:
@@ -1087,7 +960,7 @@ def test_a_missing_accessible_name_is_a_load_error(
 
 
 def test_every_scroll_bar_is_the_one_from_the_tokens() -> None:
-    for name in ("AppList", "AppComboBox"):
+    for name in ("AppComboBox",):
         text = (QML_DIR / "Controls" / f"{name}.qml").read_text(encoding="utf-8")
         assert "AppScrollBar" in text, name
         assert re.search(r"ScrollBar\.vertical:\s*ScrollBar\b", text) is None, name
@@ -1098,53 +971,3 @@ def test_no_component_spells_a_colour_as_a_word() -> None:
         text = path.read_text(encoding="utf-8")
         assert '"transparent"' not in text, path.name
         assert "lint-ok: colour keyword" not in text, path.name
-
-
-ROUNDED_LIST = """
-AppList {
-    id: list
-    objectName: "list"; label: "Items"; x: 20; y: 20; width: 300; height: 200
-    cornerRadius: Theme.radiusLarge
-    model: ["a", "b", "c"]
-    delegate: AppListRow { required property string modelData; objectName: "row_" + modelData; title: modelData }
-}
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_first_and_last_row_follow_the_corner_radius_of_their_list(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(ROUNDED_LIST, scheme=scheme)
-    shown.tab()
-    radius = 12
-    first, middle, last = (shown.find(f"row_{name}") for name in "abc")
-
-    def corners(row: Any) -> tuple[float, float]:
-        background = row.property("background")
-        return background.property("topLeftRadius"), background.property(
-            "bottomLeftRadius"
-        )
-
-    assert corners(first) == (radius, 0)
-    assert corners(middle) == (0, 0)
-    assert corners(last) == (0, radius)
-    ring = shown.ring(first)
-    assert ring is not None and ring.property("topLeftRadius") == radius
-    assert (
-        ring.property("topRightRadius") == radius
-        and ring.property("bottomLeftRadius") == 0
-    )
-    # The ring lies inside the row: it never reaches beyond the row's edge.
-    assert ring.mapToItem(first, 0, 0).x() >= 0 and ring.width() <= first.width()
-
-
-def test_a_row_outside_a_rounded_list_stays_square(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(
-        'AppListRow { objectName: "row"; width: 200; title: "Anna" }', scheme="light"
-    )
-    background = shown.find("row").property("background")
-    assert background.property("topLeftRadius") == 0
-    assert background.property("bottomRightRadius") == 0

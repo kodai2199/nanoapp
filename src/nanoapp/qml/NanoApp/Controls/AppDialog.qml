@@ -23,6 +23,8 @@ Popup {
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.
     property Item initialFocus
     property Item previousFocus
+    // The ring comes back to the opener if the keyboard opened the dialog or is how it is left.
+    property bool keyboard: false
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -35,16 +37,36 @@ Popup {
                             parent ? parent.width - Theme.space6 * 2 : 0)
     implicitHeight: contentHeight + topPadding + bottomPadding
 
-    onAboutToShow: previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
+    function hasRing(item: var): bool {
+        return item?.visualFocus === true
+    }
+
+    onAboutToShow: {
+        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
+        keyboard = hasRing(previousFocus)
+    }
+    onAboutToHide: {
+        const inside = root.parent ? root.parent.Window.activeFocusItem : null
+        if (hasRing(inside))
+            keyboard = true
+    }
     onOpened: {
         const first = initialFocus ? initialFocus : contentItem.nextItemInFocusChain(true)
-        if (first)
+        if (first) {
+            // The popup may have given the item its focus back already, with its own reason.
+            first.focus = false
             first.forceActiveFocus(Qt.TabFocusReason)
+        }
     }
     onClosed: {
-        if (previousFocus)
-            previousFocus.forceActiveFocus()
-        previousFocus = null
+        const back = root.previousFocus
+        root.previousFocus = null
+        if (back) {
+            // Qt may have given the focus back already, with its own reason: take it and give it again.
+            back.focus = false
+            back.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
+        }
     }
 
     enter: Transition {
@@ -70,9 +92,13 @@ Popup {
 
     background: Rectangle {
         radius: Theme.radiusLarge
-        color: Theme.surfaceRaised
+        color: Theme.surfaceOverlay
         border.width: Theme.borderWidth
-        border.color: Theme.divider
+        border.color: Theme.dividerStrong
+
+        AppShadow {
+            radius: parent.radius
+        }
     }
 
     contentItem: ColumnLayout {
@@ -82,7 +108,7 @@ Popup {
 
         AppLabel {
             text: root.title
-            role: "title"
+            role: "number"
             wrap: true
             Layout.fillWidth: true
             Layout.minimumWidth: 0

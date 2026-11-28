@@ -11,27 +11,52 @@ QtObject {
 
     readonly property color surface: dark ? "#12161d" : "#f6f8fb"
     readonly property color surfaceRaised: dark ? "#1a2029" : "#ffffff"
-    readonly property color surfaceSunken: dark ? "#0d1016" : "#eef1f5"
-    readonly property color surfaceHover: dark ? "#222a35" : "#eef2f8"
+    readonly property color surfaceSunken: dark ? "#0b0e14" : "#f2f4f7"
+    readonly property color surfaceHover: dark ? "#171d28" : "#eef0f4"
+    readonly property color surfacePressed: dark ? "#1e2635" : "#e3e6ec"
     readonly property color surfaceSelected: dark ? "#1e3360" : "#e3ecfd"
-    readonly property color text: dark ? "#e6eaf0" : "#1b2330"
-    readonly property color textMuted: dark ? "#9aa5b5" : "#5a6578"
+    readonly property color text: dark ? "#e8ebf2" : "#101828"
+    readonly property color textMuted: dark ? "#98a2b3" : "#5b6577"
     readonly property color textDisabled: dark ? "#5d6878" : "#9aa3b2"
     readonly property color accent: dark ? "#5b8cff" : "#2563eb"
     readonly property color accentHover: dark ? "#7aa2ff" : "#1d54cf"
     readonly property color accentPressed: dark ? "#4a78e6" : "#1847b0"
     readonly property color accentContrast: dark ? "#0b1220" : "#ffffff"
-    readonly property color accentText: dark ? "#9dbcff" : "#1f5fd6"
-    readonly property color divider: dark ? "#2b3340" : "#dde3ec"
+    readonly property color accentText: dark ? "#7aa0ff" : "#1d4fd8"
+    readonly property color divider: dark ? "#202734" : "#e4e7ec"
     readonly property color outline: dark ? "#6f7b8e" : "#8490a3"
     readonly property color focus: dark ? "#8fb2ff" : "#2563eb"
-    readonly property color success: dark ? "#4cc38a" : "#197c49"
-    readonly property color successSurface: dark ? "#15301f" : "#e3f4ea"
+    readonly property color success: dark ? "#3ddc97" : "#117a58"
+    readonly property color successSurface: dark ? "#10291f" : "#e6f6ef"
     readonly property color warning: dark ? "#f0b34a" : "#9a5b00"
     readonly property color warningSurface: dark ? "#3a2b0e" : "#fdf0d9"
-    readonly property color danger: dark ? "#ff9a9a" : "#b42323"
-    readonly property color dangerSurface: dark ? "#3a1c1f" : "#fbeaea"
+    readonly property color danger: dark ? "#ff9a9a" : "#b42318"
+    readonly property color dangerSurface: dark ? "#2a1214" : "#fef3f2"
     readonly property color scrim: dark ? "#99000000" : "#66000000"
+    // The Frame look (M4.1), named by role; values from specs/m4_1_frame/start.html (light) and
+    // run.html (dark).
+    readonly property color surfaceSide: dark ? "#0f131a" : "#f6f7f9"
+    readonly property color surfaceCanvas: dark ? "#0b0e14" : "#ffffff"
+    readonly property color surfaceCard: dark ? "#111620" : "#ffffff"
+    readonly property color surfaceOverlay: dark ? "#111620" : "#ffffff"
+    readonly property color dividerStrong: dark ? "#2c3546" : "#d0d5dd"
+    readonly property color textSecondary: dark ? "#b4bccb" : "#475467"
+    readonly property color textFaint: dark ? "#6b7587" : "#848d9f"
+    readonly property color accentSoft: dark ? "#16203a" : "#eef3ff"
+    readonly property color accentRing: dark ? "#293e71" : "#c2d3fb"
+    readonly property color keyFill: dark ? "#161c27" : "#ffffff"
+    readonly property color keyLine: dark ? "#2c3546" : "#d0d5dd"
+    // A person's badge: the chosen one in the accent (initials in `accentContrast`), the others on a
+    // neutral fill (initials in `textSecondary`).
+    readonly property color badgeFill: dark ? "#0b0e14" : "#e9edf3"
+    // Red as a fill (the stop and remove buttons) with its text; `danger` is the text colour on a surface.
+    readonly property color dangerFill: dark ? "#dc2626" : "#d92d20"
+    readonly property color dangerFillText: dark ? "#ffffff" : "#ffffff"
+    // The thumb of a segmented control (its track is `surfaceSunken`).
+    readonly property color segmentThumb: dark ? "#1d2431" : "#ffffff"
+    // The curve of the mark.
+    readonly property color markStroke: dark ? "#ffffff" : "#ffffff"
+    readonly property color shadowColor: dark ? "#80000000" : "#24101828"
     readonly property color clear: dark ? "#00000000" : "#00000000"
 
     // Spacing
@@ -45,29 +70,71 @@ QtObject {
 
     // Radii and borders
     readonly property int radiusSmall: 6
-    readonly property int radiusMedium: 8
-    readonly property int radiusLarge: 12
     readonly property int radiusFull: 999
+    readonly property int radiusMedium: 10
+    readonly property int radiusLarge: 14
     readonly property int borderWidth: 1
     readonly property int focusWidth: 2
 
     // Type, in pixels
-    readonly property string fontFamily: Application.font.family
-    readonly property int textSmall: 12
-    readonly property int textBody: 14
-    readonly property int textLarge: 16
-    readonly property int textTitle: 20
+    // Bound from outside like `scheme` (the window binds it to Shell.fontFamily, and does not
+    // when that is empty, so the application font's family stays).
+    property string fontFamily: Application.font.family
     readonly property int textDisplay: 28
+    readonly property int textCaps: 11
+    readonly property int textDetail: 12
+    readonly property int textBody: 13
+    readonly property int textName: 14
+    readonly property int textNumber: 18
+    readonly property int textCardTitle: 16
+    readonly property int textTitle: 28
+    // Letter spacing of the small capitals, in pixels.
+    readonly property real letterSpacingCaps: 0.6
+    // Equal-width digits, for `font.features`.
+    readonly property var tabularDigits: ({ tnum: 1 })
     readonly property int weightRegular: 400
     readonly property int weightMedium: 500
     readonly property int weightBold: 600
 
     // Sizes
-    readonly property int controlHeight: 36
     readonly property int controlHeightSmall: 28
+    readonly property int controlHeight: 34
+    readonly property int controlHeightLarge: 40
+    readonly property int navRowHeight: 52
+    readonly property int navRowHeightSmall: 34
+    readonly property int sidebarWidth: 232
+    readonly property int contentPadding: 28
+    readonly property int gridGap: 16
+    readonly property int cardMinWidth: 280
+    readonly property int gridMaxColumns: 4
+    readonly property int contentMaxWidth: 1280
+    readonly property int windowMinWidth: 960
+    readonly property int windowMinHeight: 600
+    // Width of every segmented switch of the settings sheet: they share one right edge.
+    readonly property int settingChoiceWidth: 216
+    readonly property int shadowOffset: 12
+    readonly property int shadowSpread: 32
     readonly property int rowHeight: 52
     readonly property int iconSmall: 16
     readonly property int icon: 20
+    readonly property int iconTiny: 14
+    readonly property int iconMedium: 18
+    readonly property int markSize: 24
+    readonly property int avatarSize: 32
+    readonly property int avatarSizeSmall: 20
+    readonly property int keyHeight: 20
+    readonly property int keyHeightSmall: 18
+    readonly property int tagHeight: 20
+    readonly property int statusLineHeight: 32
+    readonly property int segmentedHeight: 32
+    readonly property int cardHeight: 120
+    readonly property int menuWidth: 264
+    readonly property int menuItemHeight: 32
+    readonly property int finderWidth: 560
+    readonly property int findFieldWidth: 320
+    // The soft ring around a selected card, and the dots of a "more" button.
+    readonly property int selectionRingWidth: 3
+    readonly property int dotSize: 3
 
     // Motion, in milliseconds
     readonly property int durationFast: 100

@@ -80,9 +80,6 @@ class Settings(Bridge):
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder)
 
-    def _get_default(self) -> str:
-        return str(self._context.folders.data)
-
     def _get_is_default(self) -> bool:
         return self._context.data_folder == self._context.folders.data
 
@@ -90,7 +87,6 @@ class Settings(Bridge):
     # Whether the data folder can be used, said without making it: a failure code or "".
     problem = Property(str, lambda self: self._problem[0], notify=problemChanged)
     problemDetail = Property(str, lambda self: self._problem[1], notify=problemChanged)
-    defaultDataFolder = Property(str, _get_default, constant=True)
     isDefault = Property(bool, _get_is_default, notify=dataFolderChanged)
 
     @Slot()

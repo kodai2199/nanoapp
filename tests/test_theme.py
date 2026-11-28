@@ -23,35 +23,62 @@ COLOURS = {
     for m in COLOUR_LINE.finditer(SOURCE)
 }
 
+FRAME_SURFACES = ["surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay"]
 ROLES = [
-    "surface", "surfaceRaised", "surfaceSunken", "surfaceHover", "surfaceSelected",
+    "surface", "surfaceRaised", "surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected",
     "text", "textMuted", "textDisabled",
     "accent", "accentHover", "accentPressed", "accentContrast", "accentText",
     "divider", "outline", "focus",
     "success", "successSurface", "warning", "warningSurface", "danger", "dangerSurface",
     "scrim", "clear",
+    "surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay", "dividerStrong",
+    "textSecondary", "textFaint", "accentSoft", "accentRing", "keyFill", "keyLine",
+    "badgeFill", "markStroke", "dangerFill", "dangerFillText", "segmentThumb", "shadowColor",
 ]  # fmt: skip
 
 TOKENS = {
     "space1": 4, "space2": 8, "space3": 12, "space4": 16, "space5": 24, "space6": 32, "space7": 48,
-    "radiusSmall": 6, "radiusMedium": 8, "radiusLarge": 12, "radiusFull": 999,
+    "radiusSmall": 6, "radiusFull": 999,
     "borderWidth": 1, "focusWidth": 2,
-    "textSmall": 12, "textBody": 14, "textLarge": 16, "textTitle": 20, "textDisplay": 28,
+    "textDisplay": 28,
     "weightRegular": 400, "weightMedium": 500, "weightBold": 600,
-    "controlHeight": 36, "controlHeightSmall": 28, "rowHeight": 52, "iconSmall": 16, "icon": 20,
+    "controlHeightSmall": 28, "rowHeight": 52, "iconSmall": 16, "icon": 20,
     "durationFast": 100, "durationNormal": 180,
+    "textCaps": 11, "textDetail": 12, "textBody": 13, "textName": 14, "textNumber": 18,
+    "textTitle": 28, "textCardTitle": 16, "controlHeightLarge": 40, "findFieldWidth": 320,
+    "radiusMedium": 10, "radiusLarge": 14,
+    "controlHeight": 34, "navRowHeight": 52, "navRowHeightSmall": 34,
+    "sidebarWidth": 232, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
+    "gridMaxColumns": 4, "contentMaxWidth": 1280, "windowMinWidth": 960, "windowMinHeight": 600, "settingChoiceWidth": 216,
+    "shadowOffset": 12, "shadowSpread": 32,
+    "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,
+    "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
+    "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
+    "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
 }  # fmt: skip
 
 SCHEMES = ["light", "dark"]
 SURFACES = ["surface", "surfaceRaised"]
 AT_LEAST_4_5 = (
     [(fg, bg) for fg in ("text", "textMuted", "accentText", "success", "warning", "danger") for bg in SURFACES]
-    + [("text", bg) for bg in ("surfaceSunken", "surfaceHover", "surfaceSelected")]
+    + [("text", bg) for bg in ("surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected")]
     + [("accentText", "surfaceSelected")]
     + [("accentContrast", bg) for bg in ("accent", "accentHover", "accentPressed")]
     + [("success", "successSurface"), ("warning", "warningSurface"), ("danger", "dangerSurface")]
+    + [(fg, bg) for fg in ("text", "textMuted") for bg in FRAME_SURFACES]
+    + [("accentText", "accentSoft"), ("textSecondary", "surfaceSide")]
+    + [("textSecondary", "badgeFill"), ("accentContrast", "accent")]
+    + [("dangerFillText", "dangerFill")]
+    + [(fg, "surfaceCard") for fg in ("danger", "success", "accentText")]
+    + [("danger", "surfaceOverlay"), ("text", "segmentThumb"), ("textMuted", "surfaceSunken")]
 )  # fmt: skip
-AT_LEAST_3 = [(fg, bg) for fg in ("outline", "focus", "accent") for bg in SURFACES]
+AT_LEAST_3 = (
+    [("dangerFill", "surfaceCard"), ("markStroke", "accent")]
+    + [(fg, bg) for fg in ("outline", "focus", "accent") for bg in SURFACES]
+    + [("textFaint", bg) for bg in FRAME_SURFACES]
+)
+# `dividerStrong` is left out on purpose: it draws card hovers, menu edges and dashed outlines,
+# never the edge that makes a control findable (fields and buttons keep `outline`, at least 3:1).
 
 
 def luminance(colour: str) -> float:
@@ -84,10 +111,12 @@ def test_no_colour_line_is_extra() -> None:
     assert sorted(COLOURS) == sorted(ROLES)
 
 
-def test_the_alpha_form_is_for_the_scrim_and_clear_only() -> None:
+def test_the_alpha_form_is_for_the_scrim_the_shadow_and_clear_only() -> None:
     for role, values in COLOURS.items():
         for value in values.values():
-            assert (len(value) == 9) == (role in ("scrim", "clear")), role
+            assert (len(value) == 9) == (role in ("scrim", "clear", "shadowColor")), (
+                role
+            )
 
 
 def test_the_accent_is_fixed() -> None:
@@ -100,16 +129,21 @@ def test_every_other_token_has_its_value(name: str, value: int) -> None:
     assert re.search(pattern, SOURCE, re.MULTILINE), name
 
 
-def test_the_font_family_follows_the_application_font() -> None:
+def test_the_font_family_is_set_from_outside_and_defaults_to_the_application_font() -> (
+    None
+):
     assert re.search(
-        r"readonly property string fontFamily: Application\.font\.family", SOURCE
+        r"^\s*property string fontFamily: Application\.font\.family",
+        SOURCE,
+        re.MULTILINE,
     )
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize(("fg", "bg"), AT_LEAST_4_5)
 def test_text_contrast_is_at_least_4_5(scheme: str, fg: str, bg: str) -> None:
-    ratio = contrast(COLOURS[fg][scheme], COLOURS[bg][scheme])
+    fore = fg if fg.startswith("#") else COLOURS[fg][scheme]
+    ratio = contrast(fore, COLOURS[bg][scheme])
     assert ratio >= 4.5, f"{scheme}: {fg} on {bg} is {ratio:.2f}"
 
 
@@ -259,3 +293,42 @@ def test_the_system_scheme_follows_the_application_live(
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_clear_is_fully_transparent(scheme: str) -> None:
     assert COLOURS["clear"][scheme] == "#00000000"
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_shadow_has_alpha_and_the_selection_ring_has_none(scheme: str) -> None:
+    assert len(COLOURS["shadowColor"][scheme]) == 9
+    assert len(COLOURS["accentRing"][scheme]) == 7
+
+
+def test_the_tabular_digits_token_is_the_tnum_feature() -> None:
+    assert re.search(r"readonly property var tabularDigits: \(\{ tnum: 1 \}\)", SOURCE)
+
+
+FONT_PROBE = """
+import QtQuick
+import NanoApp.Theme
+QtObject {
+    property string want: ""
+    property Binding link: Binding {
+        target: Theme; property: "fontFamily"; value: want; when: want !== ""
+    }
+    readonly property string family: Theme.fontFamily
+}
+"""
+
+
+def test_the_font_family_is_bound_from_outside_and_empty_keeps_the_application_font(
+    load_qml, process_events
+) -> None:
+    from PySide6.QtGui import QGuiApplication
+
+    probe = load_qml(FONT_PROBE)
+    process_events()
+    assert probe.property("family") == QGuiApplication.font().family()
+    probe.setProperty("want", "Some Family")
+    process_events()
+    assert probe.property("family") == "Some Family"
+    probe.setProperty("want", "")
+    process_events()
+    assert probe.property("family") == QGuiApplication.font().family()

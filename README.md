@@ -46,14 +46,23 @@ nor an assignment to a member that does not exist.
 
 ## Try it
 
-The window: users, experiment groups and settings (the bench comes in a later milestone). It speaks English or Italian;
-each user keeps their own choice.
+The window is one frame: a side bar (the users, or inside a group its session card and rows, then Settings, the language
+and the colour scheme), a header with one title and one action, the cards of the experiment groups, and a status line
+with the keys that work now. It speaks English or Italian; each user keeps their own choice. The look (colours, sizes,
+fonts, the reference picture) is specified in `specs/m4_1_look.html`; the sizes and colours live in one place,
+`Theme.qml`. The font is Inter, or the system font (Settings, Font; Inter's licence is in `src/nanoapp/fonts/`).
+
 
 ```bash
 uv run nanoapp
 ```
 
-Keys: Esc (or Alt+Left) goes back one screen, Ctrl+, opens the settings, Ctrl+N makes a new user or group.
+
+Keys, all shown in the status line when they apply: Enter opens the chosen group, the arrows move between the side bar
+and the cards, Ctrl+K (or just typing) finds a group, a user or a command, `/` goes to the find field, Ctrl+N makes a
+group, Ctrl+U a user, Delete moves the chosen group or user to the trash (after asking; nothing is deleted), the Menu key
+(or a right click, or the three dots) opens the menu of a card or a user, Esc goes back one step and Ctrl+, opens the
+settings. Single keys never act while you type in a text field.
 `uv run nanoapp --check` opens the window once and closes it, to see that it loads. To see the screens without
 opening it, draw them off-screen into pictures, one per view, colour scheme and language:
 

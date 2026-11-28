@@ -25,21 +25,26 @@ Module {
         Property { name: "group"; type: "QString"; notify: "groupChanged"; index: 2; isReadonly: true }
         Property { name: "lastGroup"; type: "QString"; notify: "lastGroupChanged"; index: 3; isReadonly: true }
         Property { name: "scheme"; type: "QString"; notify: "schemeChanged"; index: 4; isReadonly: true }
-        Property { name: "windowWidth"; type: "int"; notify: "windowSizeChanged"; index: 5; isReadonly: true }
-        Property { name: "windowHeight"; type: "int"; notify: "windowSizeChanged"; index: 6; isReadonly: true }
-        Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 7; isReadonly: true }
-        Property { name: "settingsProblem"; type: "QString"; index: 8; isReadonly: true; isConstant: true }
+        Property { name: "font"; type: "QString"; notify: "fontChanged"; index: 5; isReadonly: true }
+        Property { name: "fontFamily"; type: "QString"; notify: "fontFamilyChanged"; index: 6; isReadonly: true }
+        Property { name: "windowWidth"; type: "int"; notify: "windowSizeChanged"; index: 7; isReadonly: true }
+        Property { name: "windowHeight"; type: "int"; notify: "windowSizeChanged"; index: 8; isReadonly: true }
+        Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 9; isReadonly: true }
+        Property { name: "settingsProblem"; type: "QString"; index: 10; isReadonly: true; isConstant: true }
         Signal { name: "userChanged" }
         Signal { name: "userNameChanged" }
         Signal { name: "groupChanged" }
         Signal { name: "lastGroupChanged" }
         Signal { name: "schemeChanged" }
         Signal { name: "windowSizeChanged" }
+        Signal { name: "fontChanged" }
+        Signal { name: "fontFamilyChanged" }
         Signal { name: "dataFolderChanged" }
         Signal {
             name: "userChosen"
             Parameter { name: "arg1"; type: "QString" }
         }
+        Method { name: "restore"; type: "bool" }
         Method {
             name: "chooseUser"
             type: "bool"
@@ -54,6 +59,11 @@ Module {
         Method { name: "leaveGroup" }
         Method {
             name: "setScheme"
+            type: "bool"
+            Parameter { name: "value"; type: "QString" }
+        }
+        Method {
+            name: "setFont"
             type: "bool"
             Parameter { name: "value"; type: "QString" }
         }
@@ -80,6 +90,11 @@ Module {
             Parameter { name: "name"; type: "QString" }
         }
         Method {
+            name: "openFolder"
+            type: "bool"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
             name: "runCount"
             type: "int"
             Parameter { name: "folder"; type: "QString" }
@@ -103,8 +118,8 @@ Module {
         Signal { name: "groupsChanged" }
         Method { name: "refresh" }
         Method {
-            name: "create"
-            type: "QString"
+            name: "openFolder"
+            type: "bool"
             Parameter { name: "path"; type: "QString" }
         }
         Method {
@@ -136,8 +151,7 @@ Module {
         Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 0; isReadonly: true }
         Property { name: "problem"; type: "QString"; notify: "problemChanged"; index: 1; isReadonly: true }
         Property { name: "problemDetail"; type: "QString"; notify: "problemChanged"; index: 2; isReadonly: true }
-        Property { name: "defaultDataFolder"; type: "QString"; index: 3; isReadonly: true; isConstant: true }
-        Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 4; isReadonly: true }
+        Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 3; isReadonly: true }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
         Method { name: "refreshProblem" }
@@ -170,6 +184,30 @@ Module {
             name: "setLanguage"
             type: "bool"
             Parameter { name: "code"; type: "QString" }
+        }
+    }
+    Component {
+        name: "Finder"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Finder 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Method { name: "refresh" }
+        Method {
+            name: "setCommands"
+            Parameter { name: "commands"; type: "QVariantList" }
+        }
+        Method {
+            name: "find"
+            type: "QVariantList"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "go"
+            type: "bool"
+            Parameter { name: "result"; type: "QVariantMap" }
         }
     }
 }

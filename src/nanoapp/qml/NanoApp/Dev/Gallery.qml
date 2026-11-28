@@ -3,355 +3,617 @@ import QtQuick.Layouts
 import NanoApp.Controls
 import NanoApp.Theme
 
-// Every component of NanoApp.Controls in its states: for pictures (shots.py) and for tests.
+// Every component of NanoApp.Controls in its states: pictures (shots.py) and tests. The top is a believable
+// frame (side bar, header, grid of cards, status line); the loose parts follow.
 Item {
     id: root
 
-    // "dialog", "confirm" or "both" opens that dialog (or the two, side by side) once the page is
-    // shown (used for pictures).
+    // "dialog", "confirm" or "both" opens a dialog (or two, side by side), "menu" a card's menu and
+    // "finder" the finder, once the page is shown (used by the pictures).
     property string openDialog
-    // False while a dialog asked for by openDialog is still opening.
+    // False while what openDialog asks for is still opening.
     readonly property bool ready: (openDialog !== "dialog" && openDialog !== "both" || plainDialog.opened)
         && (openDialog !== "confirm" && openDialog !== "both" || confirmDialog.opened)
+        && (openDialog !== "menu" || cardMenu.opened)
+        && (openDialog !== "finder" || finder.opened)
     readonly property bool side: openDialog === "both"
-    readonly property var sampleRows: [
-        { title: qsTr("Anna Rossi"), subtitle: qsTr("12 runs"), trailing: qsTr("Today") },
-        { title: qsTr("Bruno Verdi"), subtitle: qsTr("3 runs"), trailing: qsTr("Yesterday") },
-        { title: qsTr("Chiara Neri"), subtitle: qsTr("0 runs"), trailing: "" }
+    readonly property var people: [
+        { name: qsTr("Anna Rossi"), initials: qsTr("AR"), info: qsTr("14 runs · 21 May"), when: "" },
+        { name: qsTr("Bruno Verdi"), initials: qsTr("BV"), info: qsTr("3 runs"), when: "" },
+        { name: qsTr("Chiara Neri"), initials: qsTr("CN"), info: qsTr("No runs yet"), when: "" }
+    ]
+    readonly property var groups: [
+        { name: qsTr("Transfer curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("9 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("Output curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("3 runs"), when: qsTr("17 May 2026") },
+        { name: qsTr("Graphene FETs"), parent: qsTr("Top level · 2 groups inside"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("MoS₂ pilot"), parent: qsTr("Top level"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
     ]
 
-    implicitWidth: Theme.space7 * 2 * 2 * 2
-    implicitHeight: page.implicitHeight + Theme.space5 * 2
-
+    implicitWidth: Theme.windowMinWidth
+    implicitHeight: page.implicitHeight
     Component.onCompleted: {
         if (openDialog === "dialog" || openDialog === "both")
             plainDialog.open()
         if (openDialog === "confirm" || openDialog === "both")
             confirmDialog.open()
+        if (openDialog === "finder")
+            finder.openWith(qsTr("tra"))
     }
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.surface
+        color: Theme.surfaceCanvas
     }
 
     Flickable {
         anchors.fill: parent
         contentWidth: width
-        contentHeight: page.implicitHeight + Theme.space5 * 2
+        contentHeight: page.implicitHeight
         clip: true
 
         ColumnLayout {
             id: page
 
-            x: Theme.space5
-            y: Theme.space5
-            width: parent.width - Theme.space5 * 2
-            spacing: Theme.space4
+            width: parent.width
+            spacing: 0
 
-            AppPageHeader {
-                title: qsTr("Groups")
-                path: [qsTr("Anna Rossi")]
-                backLabel: qsTr("Back")
+            // --- the frame ---------------------------------------------------------------------
+            RowLayout {
+                spacing: 0
                 Layout.fillWidth: true
+                Layout.preferredHeight: Theme.windowMinHeight
 
-                AppButton {
-                    text: qsTr("New group")
-                    iconName: "folder-plus"
-                    variant: "accent"
+                AppSidebar {
+                    objectName: "frameSidebar"
+                    name: qsTr("NanoApp")
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Theme.sidebarWidth
+
+                    AppNavLabel {
+                        text: qsTr("Users")
+                        actionLabel: qsTr("New user")
+                    }
+                    Repeater {
+                        model: root.people
+
+                        AppNavItem {
+                            required property int index
+                            required property var modelData
+
+                            title: modelData.name
+                            subtitle: modelData.info
+                            initials: modelData.initials
+                            trailingText: modelData.when
+                            selected: index === 0
+                            hasMenu: true
+                            menuLabel: qsTr("User menu")
+                        }
+                    }
+                    AppNavItem {
+                        small: true
+                        title: qsTr("New user")
+                        iconName: "user-plus"
+                        keys: [qsTr("Ctrl U")]
+                    }
+                    Item {
+                        Layout.fillHeight: true
+                    }
+                    AppSessionCard {
+                        caption: qsTr("Session")
+                        initials: qsTr("AR")
+                        userName: qsTr("Anna Rossi")
+                        groupName: qsTr("Transfer curves")
+                        Layout.fillWidth: true
+                    }
+
+                    foot: [
+                        AppNavItem {
+                            small: true
+                            title: qsTr("Settings")
+                            iconName: "settings"
+                            keys: [qsTr("Ctrl ,")]
+                        },
+                        RowLayout {
+                            spacing: Theme.space2
+
+                            AppSegmented {
+                                label: qsTr("Language")
+                                currentValue: 0
+                                model: [{ value: 0, text: qsTr("EN") },
+                                        { value: 1, text: qsTr("IT") }]
+                                Layout.fillWidth: true
+                            }
+                            AppSegmented {
+                                label: qsTr("Appearance")
+                                currentValue: Theme.dark ? 1 : 0
+                                model: [{ value: 0, text: qsTr("Light"), iconName: "sun" },
+                                        { value: 1, text: qsTr("Dark"), iconName: "moon" }]
+                                Layout.fillWidth: true
+                            }
+                        }
+                    ]
+                }
+                ColumnLayout {
+                    spacing: 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.leftMargin: Theme.space6
+                        Layout.rightMargin: Theme.space6
+                        Layout.topMargin: Theme.contentPadding
+
+                        AppContentHeader {
+                            initials: qsTr("AR")
+                            crumbs: [qsTr("Anna Rossi")]
+                            title: qsTr("Groups")
+                            subtitle: qsTr("4 groups · last opened Transfer curves, 21 May 2026")
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: Theme.space5
+
+                            AppButton {
+                                text: qsTr("Open Transfer curves")
+                                variant: "accent"
+                                large: true
+                                keys: ["↵"]
+                            }
+                        }
+                        RowLayout {
+                            spacing: Theme.space4
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: Theme.space4
+
+                            AppSearchField {
+                                placeholderText: qsTr("Find a group")
+                                clearLabel: qsTr("Clear")
+                                keys: ["/"]
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: Theme.findFieldWidth
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                            AppLabel {
+                                text: qsTr("Sorted by last opened")
+                                color: Theme.textMuted
+                            }
+                        }
+                        AppCardGrid {
+                            id: frameGrid
+                            objectName: "frameGrid"
+
+                            label: qsTr("Groups")
+                            model: root.groups
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.leftMargin: -margin
+                            Layout.rightMargin: -margin
+                            delegate: AppSelectCard {
+                                required property int index
+                                required property var modelData
+
+                                title: modelData.name
+                                subtitle: modelData.parent
+                                iconName: "folder"
+                                tag: index === 0 ? qsTr("Last used") : ""
+                                leftText: modelData.runs
+                                rightText: modelData.when
+                                hasMenu: true
+                                menuLabel: qsTr("Group menu")
+                            }
+                            trailing: AppDashedCard {
+                                text: qsTr("New group")
+                                keys: [qsTr("Ctrl N")]
+                            }
+                        }
+                    }
+                    AppStatusLine {
+                        stateText: qsTr("No instruments in use")
+                        hints: [
+                            { keys: ["←", "→", "↑", "↓"], label: qsTr("move") },
+                            { keys: ["↵"], label: qsTr("open") },
+                            { keys: [qsTr("Ctrl N")], label: qsTr("new group") },
+                            { keys: ["/"], label: qsTr("find") },
+                            { keys: ["Del"], label: qsTr("move to trash") }
+                        ]
+                        Layout.fillWidth: true
+                    }
                 }
             }
 
-            GridLayout {
-                columns: 2
-                columnSpacing: Theme.space4
-                rowSpacing: Theme.space4
+            // --- loose parts -------------------------------------------------------------------
+            ColumnLayout {
+                spacing: Theme.space4
                 Layout.fillWidth: true
+                Layout.margins: Theme.contentPadding
 
-                AppCard {
+                AppLabel {
+                    text: qsTr("Loose parts")
+                    role: "title"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
+                }
+                AppLabel {
+                    text: qsTr("Mark, badges, keys and tags")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    spacing: Theme.space3
+                    Layout.fillWidth: true
 
-                    AppLabel {
-                        text: qsTr("Text")
-                        role: "strong"
+                    AppMark {}
+                    AppMark {
+                        size: Theme.avatarSize
                     }
-                    AppLabel {
-                        text: qsTr("Display")
-                        role: "display"
+                    AppAvatar {
+                        initials: qsTr("AR")
+                        tone: "accent"
                     }
-                    AppLabel {
-                        text: qsTr("Title")
-                        role: "title"
+                    AppAvatar {
+                        initials: qsTr("BV")
                     }
-                    AppLabel {
-                        text: qsTr("Body text, the default")
+                    AppAvatar {
+                        initials: qsTr("AR")
+                        tone: "accent"
+                        size: Theme.avatarSizeSmall
                     }
-                    AppLabel {
-                        text: qsTr("Strong text")
-                        role: "strong"
+                    AppKeys {
+                        keys: [qsTr("Ctrl ,")]
                     }
-                    AppLabel {
-                        text: qsTr("Muted text for hints")
-                        role: "muted"
+                    AppKeys {
+                        keys: ["←", "→"]
+                        small: true
                     }
-                    AppLabel {
-                        text: qsTr("Small text for details and captions")
-                        role: "small"
+                    AppTag {
+                        text: qsTr("Last used")
                     }
-                    AppLabel {
-                        text: qsTr("A long line that wraps instead of being cut, so that the whole sentence stays readable.")
-                        wrap: true
+                    AppTag {
+                        text: qsTr("Neutral")
+                        tone: "neutral"
+                    }
+                    Item {
                         Layout.fillWidth: true
                     }
-                    RowLayout {
-                        spacing: Theme.space3
-
-                        Icon {
-                            name: "settings"
-                        }
-                        Icon {
-                            name: "folder"
-                            color: Theme.accent
-                        }
-                        Icon {
-                            name: "trash-2"
-                            color: Theme.danger
-                        }
-                        Icon {
-                            name: "flask-conical"
-                            color: Theme.textMuted
-                            size: Theme.icon * 2
-                        }
-                        AppBusy {
-                        }
-                    }
                 }
-
-                AppCard {
+                AppLabel {
+                    text: qsTr("Rows and cards")
+                    role: "caps"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
+                }
+                RowLayout {
+                    spacing: Theme.space4
+                    Layout.fillWidth: true
 
-                    AppLabel {
-                        text: qsTr("Buttons")
-                        role: "strong"
-                    }
-                    RowLayout {
-                        spacing: Theme.space2
+                    ColumnLayout {
+                        spacing: Theme.space1
+                        Layout.preferredWidth: Theme.sidebarWidth
+                        Layout.alignment: Qt.AlignTop
 
-                        AppButton {
-                            text: qsTr("Plain")
+                        AppNavItem {
+                            title: qsTr("Selected")
+                            subtitle: qsTr("with a menu")
+                            initials: qsTr("BV")
+                            selected: true
+                            hasMenu: true
+                            menuLabel: qsTr("User menu")
                         }
-                        AppButton {
-                            text: qsTr("Accent")
-                            variant: "accent"
+                        AppNavItem {
+                            title: qsTr("Plain")
+                            subtitle: qsTr("3 runs")
+                            initials: qsTr("CN")
+                            trailingText: qsTr("Today")
                         }
-                        AppButton {
-                            text: qsTr("Quiet")
-                            variant: "quiet"
+                        AppNavItem {
+                            title: qsTr("A name that is much too long to fit in the side bar at all")
+                            subtitle: qsTr("A line under it that is just as long as the name above")
+                            initials: qsTr("DB")
                         }
-                        AppButton {
-                            text: qsTr("Danger")
-                            variant: "danger"
-                        }
-                    }
-                    RowLayout {
-                        spacing: Theme.space2
-
-                        AppButton {
-                            text: qsTr("With icon")
+                        AppNavItem {
+                            small: true
+                            title: qsTr("Quiet action")
                             iconName: "plus"
+                            keys: [qsTr("Ctrl N")]
                         }
-                        AppButton {
-                            text: qsTr("Saving")
-                            variant: "accent"
-                            busy: true
-                        }
-                        AppButton {
-                            text: qsTr("Disabled")
+                        AppNavItem {
                             enabled: false
-                        }
-                        AppButton {
-                            text: qsTr("Disabled accent")
-                            variant: "accent"
-                            enabled: false
-                        }
-                    }
-                    RowLayout {
-                        spacing: Theme.space2
-
-                        AppIconButton {
-                            label: qsTr("Settings")
+                            small: true
+                            title: qsTr("Disabled")
                             iconName: "settings"
                         }
-                        AppIconButton {
-                            label: qsTr("Add")
-                            iconName: "plus"
-                            variant: "plain"
-                        }
-                        AppIconButton {
-                            label: qsTr("Remove")
-                            iconName: "trash-2"
-                            variant: "danger"
-                        }
-                        AppIconButton {
-                            label: qsTr("Search")
-                            iconName: "search"
-                            enabled: false
-                        }
                     }
-                    RowLayout {
-                        spacing: Theme.space5
+                    ColumnLayout {
+                        spacing: Theme.space4
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
 
-                        AppSwitch {
-                            text: qsTr("Dark")
-                            checked: true
+                        RowLayout {
+                            spacing: Theme.space4
+                            Layout.fillWidth: true
+
+                            AppSelectCard {
+                                title: qsTr("Selected")
+                                subtitle: qsTr("in Graphene FETs")
+                                iconName: "folder"
+                                tag: qsTr("Last used")
+                                leftText: qsTr("9 runs")
+                                rightText: qsTr("21 May 2026")
+                                selected: true
+                                hasMenu: true
+                                menuLabel: qsTr("Group menu")
+                                Layout.fillWidth: true
+                            }
+                            AppSelectCard {
+                                title: qsTr("A group with a name too long to fit on one line of a card")
+                                subtitle: qsTr("Top level")
+                                iconName: "folder"
+                                leftText: qsTr("2 runs")
+                                rightText: qsTr("3 Apr 2026")
+                                hasMenu: true
+                                menuLabel: qsTr("Group menu")
+                                Layout.fillWidth: true
+                            }
                         }
-                        AppSwitch {
-                            text: qsTr("Off")
-                        }
-                        AppSwitch {
-                            text: qsTr("Disabled")
-                            enabled: false
+                        AppDashedCard {
+                            text: qsTr("New group")
+                            keys: [qsTr("Ctrl N")]
+                            Layout.fillWidth: true
                         }
                     }
                 }
-
-                AppCard {
+                AppLabel {
+                    text: qsTr("Buttons and fields")
+                    role: "caps"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
+                }
+                RowLayout {
+                    spacing: Theme.space3
+                    Layout.fillWidth: true
 
-                    AppLabel {
-                        text: qsTr("Fields")
-                        role: "strong"
+                    AppButton {
+                        text: qsTr("Plain")
                     }
+                    AppButton {
+                        text: qsTr("Accent")
+                        variant: "accent"
+                        iconName: "plus"
+                        keys: ["↵"]
+                    }
+                    AppButton {
+                        text: qsTr("Remove")
+                        variant: "danger"
+                    }
+                    AppButton {
+                        text: qsTr("Quiet")
+                        variant: "quiet"
+                    }
+                    AppButton {
+                        text: qsTr("Busy")
+                        busy: true
+                    }
+                    AppButton {
+                        text: qsTr("Disabled")
+                        enabled: false
+                    }
+                    AppIconButton {
+                        label: qsTr("Settings")
+                        iconName: "settings"
+                    }
+                    AppBusy {}
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+                RowLayout {
+                    spacing: Theme.space4
+                    Layout.fillWidth: true
+
                     AppTextField {
                         label: qsTr("Name")
                         placeholderText: qsTr("Type a name")
                         Layout.fillWidth: true
                     }
                     AppTextField {
-                        label: qsTr("Folder")
-                        text: qsTr("Anna Rossi")
-                        errorText: qsTr("A folder with this name already exists.")
-                        iconName: "folder"
-                        Layout.fillWidth: true
-                    }
-                    AppTextField {
-                        label: qsTr("Disabled")
-                        text: qsTr("Cannot change")
-                        enabled: false
+                        label: qsTr("With an error")
+                        text: qsTr("Anna")
+                        errorText: qsTr("That name is taken.")
                         Layout.fillWidth: true
                     }
                     AppSearchField {
-                        placeholderText: qsTr("Search")
-                        text: qsTr("rossi")
+                        placeholderText: qsTr("Find")
                         clearLabel: qsTr("Clear")
+                        keys: [qsTr("Ctrl K")]
                         Layout.fillWidth: true
-                    }
-                    AppComboBox {
-                        label: qsTr("Language")
-                        model: [
-                            { value: 1, text: qsTr("English") },
-                            { value: 2, text: qsTr("Italiano") }
-                        ]
-                        currentValue: 2
-                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignBottom
                     }
                 }
-
-                AppCard {
+                AppLabel {
+                    text: qsTr("Choices, steps and settings")
+                    role: "caps"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
-                    padding: 0
+                }
+                RowLayout {
+                    spacing: Theme.space5
+                    Layout.fillWidth: true
 
-                    AppLabel {
-                        text: qsTr("Users")
-                        role: "strong"
-                        Layout.margins: Theme.space4
+                    ColumnLayout {
+                        spacing: Theme.space4
+                        Layout.preferredWidth: Theme.cardMinWidth
+                        Layout.alignment: Qt.AlignTop
+
+                        AppSegmented {
+                            label: qsTr("Appearance")
+                            currentValue: 0
+                            model: [{ value: 0, text: qsTr("System") },
+                                    { value: 1, text: qsTr("Light") },
+                                    { value: 2, text: qsTr("Dark") }]
+                            Layout.fillWidth: true
+                        }
+                        AppSteps {
+                            Layout.fillWidth: true
+                            steps: [
+                                { title: qsTr("Add yourself"), text: qsTr("Your measurements are kept in a folder of your own."), state: "done" },
+                                { title: qsTr("Make a group"), text: qsTr("One per sample, device or study."), state: "current" },
+                                { title: qsTr("Set up the bench"), text: qsTr("Instruments and safety limits."), state: "todo" }
+                            ]
+                        }
                     }
-                    AppList {
-                        label: qsTr("Users")
-                        model: root.sampleRows
-                        currentIndex: 1
-                                        Layout.fillWidth: true
-                        delegate: AppListRow {
-                            required property var modelData
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
 
-                            title: modelData.title
-                            subtitle: modelData.subtitle
-                            trailingText: modelData.trailing
-                            iconName: "user"
+                        AppSettingRow {
+                            title: qsTr("Language")
+                            note: qsTr("Applied at once.")
 
-                            AppIconButton {
-                                label: qsTr("Remove")
-                                iconName: "trash-2"
+                            AppSegmented {
+                                label: qsTr("Language")
+                                currentValue: 1
+                                model: [{ value: 0, text: qsTr("English") }, { value: 1, text: qsTr("Italiano") }]
+                                Layout.preferredWidth: Theme.cardMinWidth / 2 + Theme.space6
+                            }
+                        }
+                        AppSettingRow {
+                            title: qsTr("Dark appearance")
+                            note: qsTr("Kept for each user.")
+
+                            AppButton {
+                                text: qsTr("On")
+                            }
+                        }
+                        AppSettingRow {
+                            title: qsTr("Data folder")
+                            note: qsTr("Everything you make is kept here.")
+
+                            AppButton {
+                                text: qsTr("Change")
                             }
                         }
                     }
-                    AppList {
-                        label: qsTr("No users")
-                        model: []
+                }
+                AppLabel {
+                    text: qsTr("Messages, empty state and shadow")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    spacing: Theme.space4
+                    Layout.fillWidth: true
+
+                    ColumnLayout {
+                        spacing: Theme.space2
                         Layout.fillWidth: true
-                        emptyItem: AppEmptyState {
+                        Layout.alignment: Qt.AlignTop
+
+                        AppMessage {
+                            tone: "info"
+                            text: qsTr("Your settings are kept for each user.")
+                            Layout.fillWidth: true
+                        }
+                        AppMessage {
+                            tone: "success"
+                            text: qsTr("The group was created.")
+                            closeLabel: qsTr("Close")
+                            Layout.fillWidth: true
+                        }
+                        AppMessage {
+                            tone: "warning"
+                            text: qsTr("The data folder is almost full.")
+                            actionLabel: qsTr("Open")
+                            Layout.fillWidth: true
+                        }
+                        AppMessage {
+                            tone: "error"
+                            text: qsTr("The folder could not be moved to the trash.")
+                            closeLabel: qsTr("Close")
+                            Layout.fillWidth: true
+                        }
+                        RowLayout {
+                            spacing: Theme.space2
+
+                            AppButton {
+                                text: qsTr("Open a dialog")
+                                onClicked: plainDialog.open()
+                            }
+                            AppButton {
+                                text: qsTr("Open a confirmation")
+                                variant: "danger"
+                                onClicked: confirmDialog.open()
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.preferredWidth: Theme.cardMinWidth
+                        Layout.alignment: Qt.AlignTop
+
+                        AppEmptyState {
                             iconName: "users"
                             title: qsTr("No users yet")
-                            text: qsTr("Add the first person who works here.")
+                            text: qsTr("Add the first one to begin.")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
 
                             AppButton {
                                 text: qsTr("Add a user")
-                                iconName: "user-plus"
                                 variant: "accent"
                             }
                         }
                     }
+                    Item {
+                        Layout.preferredWidth: Theme.cardMinWidth / 2 + Theme.space6
+                        Layout.preferredHeight: Theme.cardHeight
+                        Layout.alignment: Qt.AlignTop
+
+                        Rectangle {
+                            id: shadowed
+
+                            anchors.centerIn: parent
+                            width: Theme.cardMinWidth / 2
+                            height: Theme.avatarSize * 2
+                            radius: Theme.radiusLarge
+                            color: Theme.surfaceOverlay
+                            border.width: Theme.borderWidth
+                            border.color: Theme.dividerStrong
+
+                            AppShadow {
+                                radius: parent.radius
+                            }
+                        }
+                    }
                 }
-            }
-
-            AppMessage {
-                tone: "info"
-                text: qsTr("The data folder is in your Documents.")
-                closeLabel: qsTr("Close")
-                Layout.fillWidth: true
-            }
-            AppMessage {
-                tone: "success"
-                text: qsTr("The group was created.")
-                Layout.fillWidth: true
-            }
-            AppMessage {
-                tone: "warning"
-                text: qsTr("This group holds 12 runs.")
-                closeLabel: qsTr("Close")
-                Layout.fillWidth: true
-            }
-            AppMessage {
-                tone: "error"
-                text: qsTr("The folder could not be moved to the trash.")
-                closeLabel: qsTr("Close")
-                Layout.fillWidth: true
-            }
-
-            RowLayout {
-                spacing: Theme.space2
-
-                AppButton {
-                    text: qsTr("Open a dialog")
-                    onClicked: plainDialog.open()
+                AppLabel {
+                    text: qsTr("Older parts")
+                    role: "caps"
+                    Layout.fillWidth: true
                 }
-                AppButton {
-                    text: qsTr("Open a confirmation")
-                    variant: "danger"
-                    onClicked: confirmDialog.open()
+                RowLayout {
+                    spacing: Theme.space4
+                    Layout.fillWidth: true
+
+                    AppComboBox {
+                        label: qsTr("Language")
+                        currentValue: 1
+                        model: [{ value: 1, text: qsTr("English") }, { value: 2, text: qsTr("Italiano") }]
+                        Layout.fillWidth: true
+                    }
                 }
             }
         }
     }
 
+    // The picture of a card's menu waits until the second card has its place.
+    Timer {
+        interval: 1
+        repeat: true
+        running: root.openDialog === "menu" && !cardMenu.opened
+        onTriggered: {
+            const card = frameGrid.cardAt(1)
+            if (card && card.width > 0 && card.mapToItem(root, 0, 0).x > 0)
+                cardMenu.openAt(card, Qt.point(card.width - Theme.menuWidth, card.height - Theme.space5))
+        }
+    }
     AppDialog {
         id: plainDialog
 
@@ -377,17 +639,45 @@ Item {
             Layout.fillWidth: true
         }
     }
-
     AppConfirmDialog {
         id: confirmDialog
 
         anchors.centerIn: root.side ? null : parent
         x: root.width - width - Theme.space6
         y: Theme.space7 * 3
-        title: qsTr("Remove this group?")
+        title: qsTr("Remove group?")
         message: qsTr("It holds 12 runs. The folder goes to the trash.")
-        confirmText: qsTr("Remove")
+        confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
         danger: true
+    }
+    AppMenu {
+        id: cardMenu
+
+        items: [
+            { id: "open", text: qsTr("Open"), keys: ["↵"], iconName: "folder-open" },  // lint-ok: the id of a menu entry, not shown
+            { id: "inside", text: qsTr("New group inside"), iconName: "folder-plus" },  // lint-ok: the id of a menu entry, not shown
+            { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
+            { separator: true },
+            { id: "trash", text: qsTr("Move to trash"), keys: ["Del"], danger: true, iconName: "trash-2" },  // lint-ok: the id of a menu entry, not shown
+            { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
+        ]
+    }
+    AppFinder {
+        id: finder
+
+        placeholderText: qsTr("Find a user, a group or a command")
+        emptyText: qsTr("Nothing found")
+        results: [
+            { kind: "group", title: qsTr("Transfer curves"), subtitle: qsTr("Anna Rossi, Graphene FETs"), trailing: qsTr("group"), iconName: "folder" },
+            { kind: "group", title: qsTr("Transport, cold"), subtitle: qsTr("Bruno Verdi"), trailing: qsTr("group"), iconName: "folder" },
+            { kind: "user", title: qsTr("Anna Rossi"), subtitle: qsTr("14 runs"), trailing: qsTr("user"), initials: qsTr("AR") },
+            { kind: "command", title: qsTr("Move Transfer curves to the trash"), trailing: qsTr("command"), iconName: "trash-2" }
+        ]
+        hints: [
+            { keys: ["↑", "↓"], label: qsTr("choose") },
+            { keys: ["↵"], label: qsTr("go") },
+            { keys: ["Esc"], label: qsTr("close") }
+        ]
     }
 }

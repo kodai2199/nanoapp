@@ -95,10 +95,35 @@ Add `--no-isolation` to the second command to run workers in the app's own envir
 
 ### Not proven
 
-- Windows and macOS. Known risk: on Windows `uv run` starts Python as a child, so killing the `uv` process
-  may leave the worker; the worker exits on stdin EOF to cover that, untested.
+- On Windows, a worker launched through `uv run` when its host is killed. `uv run` starts Python as a
+  child there, so killing the host may leave the worker; the worker exits on stdin EOF to cover that. The
+  first CI run could not answer this (see below); CI has tested it on every run since.
 - A cold install: the build backend was already in uv's cache, so first-run network time was not measured.
 - Real hardware, large payloads (images, arrays), several experiments at once.
+
+### Windows and macOS (CI, 2026-11-28)
+
+The suite ran on GitHub's Windows and macOS runners for the first time in milestone M0.
+
+- macOS passed everything on the first run.
+- Windows passed everything on the first run except one test: the protocol, a run across three processes,
+  Stop, a killed experiment worker, and "no worker outlives a killed host" with workers in the app's
+  environment. The pipes, the threads and the UTF-8 handling needed no change.
+- The one failure was not about Windows. With workers in their own plugin environments, the driver worker
+  exited before its first message. The runner had built that environment on an older Python than the
+  app's, and `nanoapp_sdk/worker.py` held syntax that only Python 3.14 accepts: `except OSError, ValueError:`
+  without parentheses, which `ruff format` writes when it targets 3.14. Linux and macOS had built the same
+  environment on 3.14, so they never saw it.
+- The host first reported only "exited before hello". It now adds the worker's exit code and the last
+  lines of its stderr, which is how the cause was found.
+
+What this adds to the real design:
+
+- Code that runs in a plugin environment (the SDK, every plugin) is linted for, and tested on, the oldest
+  Python a plugin may use, not the app's. The root `pyproject.toml` sets this per folder, CI builds the
+  plugin environments on 3.12 on every system, and the SDK package is tested alone on 3.11 to 3.13.
+- A worker that dies at start-up must say why: exit code and stderr, in the error the operator sees.
+- The app and a plugin running on different Python versions is a normal case and needs its own tests.
 
 ### What the spike says to change in the real design
 

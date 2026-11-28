@@ -1,0 +1,238 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// The side bar of the frame. At start it lists the users; inside a group it shows the session and what the
+// group holds. The foot (Settings, language, appearance) is the same in every state.
+AppSidebar {
+    id: root
+    objectName: "sidebar"
+
+    name: qsTr("NanoApp")
+    property bool inGroup: false
+    readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
+
+    // The user's row was activated: Enter or double click.
+    signal userOpened(string folder)
+    // The user's row was clicked.
+    signal userPicked(string folder)
+    signal newUser
+    signal removeUser(var row)
+    signal userMenu(var row, Item anchor, point where)
+    signal settings
+    signal back
+    // Right leaves the side bar for the content.
+    signal enterContent
+    // Tab order across the frame: the item Tab goes to from the last row of the top part (the start's first
+    // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a group.
+    property Item afterTop
+    property Item beforeFoot
+    readonly property Item lastTop: root.inGroup ? backRow : newUserRow
+    readonly property Item firstFoot: settingsRow
+
+    function dateOf(text, format) {
+        return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
+    }
+
+    function runsText(runs, last) {
+        if (runs === 0)
+            return qsTr("No runs yet")
+        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(root.dateOf(last, "d MMM"))  // lint-ok: a code or a format, not shown
+                           : qsTr("%n run(s)", "", runs)
+    }
+
+    // Rows of one zone that can take the focus, top to bottom.
+    function zone(names) {
+        const found = []
+        const stack = [root]
+        while (stack.length > 0) {
+            const item = stack.pop()
+            for (const child of item.children) {
+                stack.push(child)
+                if (names.includes(child.objectName) && child.visible && child.enabled)
+                    found.push(child)
+            }
+        }
+        return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
+    }
+
+    readonly property var topNames: ["userRow", "newUserRow", "benchRow", "backRow"]  // lint-ok: a code or a format, not shown
+    readonly property var footNames: ["settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
+
+    function focusRow(index) {
+        const rows = root.zone(root.topNames)
+        if (rows.length > 0)
+            rows[Math.max(0, Math.min(index, rows.length - 1))].forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // The chosen user's row, the first one when none is chosen.
+    function focusChosen() {
+        const rows = root.zone(["userRow"])
+        const row = rows.find(item => item.selected) ?? rows[0]
+        if (row)
+            row.forceActiveFocus(Qt.TabFocusReason)
+        else
+            root.focusRow(0)
+    }
+
+    function focusBench() {
+        const rows = root.zone(["benchRow"])
+        if (rows.length > 0)
+            rows[0].forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // Move the focus up or down the rows of the zone it is in.
+    function step(by) {
+        const current = Window.window.activeFocusItem
+        for (const names of [root.topNames, root.footNames]) {
+            const items = root.zone(names)
+            const at = items.indexOf(current)
+            if (at >= 0) {
+                items[Math.max(0, Math.min(items.length - 1, at + by))].forceActiveFocus(Qt.TabFocusReason)
+                return
+            }
+        }
+    }
+
+    Keys.onPressed: event => {
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
+            return
+        const user = Window.window.activeFocusItem
+        if (event.key === Qt.Key_Up) {
+            root.step(-1)
+        } else if (event.key === Qt.Key_Down) {
+            root.step(1)
+        } else if (event.key === Qt.Key_Right && user.objectName !== "schemeSwitch"
+                   && user.objectName !== "languageSwitch") {
+            root.enterContent()
+        } else {
+            return
+        }
+        event.accepted = true
+    }
+
+    AppNavLabel {
+        id: usersLabel
+        visible: !root.inGroup
+        text: qsTr("Users")
+        actionLabel: qsTr("New user")
+        onActionClicked: root.newUser()
+        // The small "+" is the label's last child; it is the first stop of the Tab order.
+        readonly property Item plus: children[children.length - 1] as Item
+        Component.onCompleted: plus.objectName = "newUserPlus"
+    }
+    Repeater {
+        model: root.inGroup ? [] : Users.users
+
+        AppNavItem {
+            id: row
+
+            required property var modelData
+
+            objectName: "userRow"
+            title: modelData.name
+            subtitle: root.runsText(modelData.runs, modelData.lastRun)
+            initials: modelData.initials
+            selected: modelData.folder === Shell.user
+            hasMenu: true
+            menuLabel: qsTr("User menu")
+            onClicked: root.userPicked(modelData.folder)
+            onActivated: root.userOpened(modelData.folder)
+            onMenuRequested: where => root.userMenu(modelData, row, where)
+            Keys.onDeletePressed: root.removeUser(modelData)
+        }
+    }
+    AppNavItem {
+        id: newUserRow
+        objectName: "newUserRow"
+        visible: !root.inGroup
+        small: true
+        title: qsTr("New user")
+        iconName: "user-plus"
+        keys: [qsTr("Ctrl U")]
+        KeyNavigation.tab: root.afterTop
+        onClicked: root.newUser()
+        onActivated: root.newUser()
+    }
+
+    AppSessionCard {
+        visible: root.inGroup
+        caption: qsTr("Session")
+        initials: root.chosen?.initials ?? ""
+        userName: Shell.userName
+        groupName: Shell.group.split("/").pop()
+        Layout.fillWidth: true
+    }
+    AppNavLabel {
+        visible: root.inGroup
+        text: qsTr("In group")
+        Layout.topMargin: Theme.space3
+    }
+    AppNavItem {
+        objectName: "benchRow"
+        visible: root.inGroup
+        title: qsTr("Bench")
+        iconName: "flask-conical"
+        selected: true
+    }
+    Item {
+        visible: root.inGroup
+        Layout.fillHeight: true
+    }
+    AppNavItem {
+        id: backRow
+        objectName: "backRow"
+        visible: root.inGroup
+        small: true
+        title: qsTr("Groups")
+        iconName: "arrow-left"
+        keys: [qsTr("Esc")]
+        onClicked: root.back()
+        onActivated: root.back()
+    }
+
+    foot: [
+        AppNavItem {
+            id: settingsRow
+            objectName: "settingsRow"
+            KeyNavigation.backtab: root.beforeFoot
+            small: true
+            title: qsTr("Settings")
+            iconName: "settings"
+            keys: [qsTr("Ctrl ,")]
+            onClicked: root.settings()
+            onActivated: root.settings()
+        },
+        RowLayout {
+            spacing: Theme.space2
+
+            AppSegmented {
+                objectName: "languageSwitch"
+                label: qsTr("Language")
+                currentValue: Language.language
+                model: Language.languages.map(entry => ({ value: entry.code, text: entry.code.toUpperCase() }))
+                onActivated: value => Language.setLanguage(value)
+                Layout.fillWidth: true
+            }
+            AppSegmented {
+                objectName: "schemeSwitch"
+                Keys.onTabPressed: event => {
+                    if (usersLabel.visible)
+                        usersLabel.plus.forceActiveFocus(Qt.TabFocusReason)
+                    else
+                        root.focusRow(0)
+                    event.accepted = true
+                }
+                label: qsTr("Appearance")
+                currentValue: Theme.dark ? "dark" : "light"  // lint-ok: a code or a format, not shown
+                model: [{ value: "light", text: qsTr("Light"), iconName: "sun" },  // lint-ok: a code or a format, not shown
+                        { value: "dark", text: qsTr("Dark"), iconName: "moon" }]  // lint-ok: a code or a format, not shown
+                onActivated: value => Shell.setScheme(value)
+                Layout.fillWidth: true
+            }
+        }
+    ]
+}

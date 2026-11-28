@@ -8,19 +8,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The bench comes next</source>
+        <source>Instruments, channels and safety limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Instruments, channels and safety limits arrive with the next milestone.</source>
+        <source>The bench, with its instruments, channels and safety limits, comes with the next milestone. Until then this is where it will live.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>User: %1</source>
+        <source>Add yourself</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Group: %1</source>
+        <source>Make an experiment group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments, channels and safety limits.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -107,10 +115,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ctrl</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Session</source>
         <translation type="unfinished"></translation>
     </message>
@@ -151,10 +155,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>N</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>14 runs · 21 May</source>
         <translation type="unfinished"></translation>
     </message>
@@ -167,7 +167,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ctrl U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl ,</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>4 groups · last opened Transfer curves, 21 May 2026</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -224,10 +236,6 @@
     </message>
     <message>
         <source>DB</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>K</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -455,6 +463,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ctrl K</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choices, steps and settings</source>
         <translation type="unfinished"></translation>
     </message>
@@ -544,49 +556,17 @@
     </message>
 </context>
 <context>
-    <name>GroupsScreen</name>
+    <name>Main</name>
     <message>
-        <source>Experiment groups</source>
+        <source>Show in file manager</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Top level</source>
+        <source>Move to trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Search groups</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clear the search</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No experiment groups yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A group holds the runs of one experiment. Create the first one to begin.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No group matches</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Try another name, or clear the search.</source>
+        <source>Goes to the system trash. Nothing is deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -594,23 +574,106 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Name</source>
+        <source>New group inside</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>For example Transfer curves</source>
+        <source>New group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Inside</source>
+        <source>New user</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow the system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp - %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instruments in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>groups</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl K</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>clear the filter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move to trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %1? The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>Remove %1? The folder, with %n run, moves to the trash. Nothing is deleted outright.</numerusform>
+            <numerusform>Remove %1? The folder, with %n runs, moves to the trash. Nothing is deleted outright.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -625,22 +688,35 @@
         </translation>
     </message>
     <message>
-        <source>Move to trash</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>Main</name>
-    <message>
-        <source>NanoApp - %1</source>
+        <source>Find a user, a group or a command</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>NanoApp</source>
+        <source>Nothing found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Back</source>
+        <source>user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>go</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -704,39 +780,71 @@
     </message>
 </context>
 <context>
-    <name>ScreenPage</name>
+    <name>Navigation</name>
+    <message>
+        <source>NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>No runs yet</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>%n run(s), the last on %1</source>
+        <source>%n run(s) · %1</source>
         <translation>
-            <numerusform>%n run, the last on %1</numerusform>
-            <numerusform>%n runs, the last on %1</numerusform>
+            <numerusform>%n run · %1</numerusform>
+            <numerusform>%n runs · %1</numerusform>
         </translation>
     </message>
-</context>
-<context>
-    <name>SettingsScreen</name>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n run</numerusform>
+            <numerusform>%n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Users</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Follow the system</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Close</source>
+        <source>Ctrl ,</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -748,78 +856,49 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Data folder</source>
+        <source>Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Change…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Use the default</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open in the file manager</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose the data folder</source>
+        <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>UsersScreen</name>
+    <name>NewGroupDialog</name>
     <message>
-        <source>Users</source>
+        <source>Top level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Close</source>
+        <source>New group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open the settings</source>
+        <source>Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Search users</source>
+        <source>For example Transfer curves</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Clear the search</source>
+        <source>Inside</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Welcome to NanoApp</source>
+        <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Create the first user to begin. Your data is kept in %1.</source>
+        <source>Create</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>NewUserDialog</name>
     <message>
         <source>New user</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No user matches</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Try another name, or clear the search.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Language</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -838,19 +917,224 @@
         <source>Create</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>SettingsSheet</name>
     <message>
-        <source>Remove user</source>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kept for each user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inter looks the same on every computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>StartScreen</name>
+    <message>
+        <source>No runs yet</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>Remove %1? Their folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <source>%n run(s)</source>
         <translation>
-            <numerusform>Remove %1? Their folder, with %n run, moves to the trash. Nothing is deleted outright.</numerusform>
-            <numerusform>Remove %1? Their folder, with %n runs, moves to the trash. Nothing is deleted outright.</numerusform>
+            <numerusform>%n run</numerusform>
+            <numerusform>%n runs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Top level · %n group(s) inside</source>
+        <translation>
+            <numerusform>Top level · %n group inside</numerusform>
+            <numerusform>Top level · %n groups inside</numerusform>
         </translation>
     </message>
     <message>
-        <source>Move to trash</source>
+        <source>Top level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>in %1 · %n group(s) inside</source>
+        <translation>
+            <numerusform>in %1 · %n group inside</numerusform>
+            <numerusform>in %1 · %n groups inside</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>in %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Three steps to your first measurement.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No groups yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s)</source>
+        <translation>
+            <numerusform>%n group</numerusform>
+            <numerusform>%n groups</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s) · last opened %1, %2</source>
+        <translation>
+            <numerusform>%n group · last opened %1, %2</numerusform>
+            <numerusform>%n groups · last opened %1, %2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s) · last opened %1</source>
+        <translation>
+            <numerusform>%n group · last opened %1</numerusform>
+            <numerusform>%n groups · last opened %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Welcome to NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sorted by last opened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add yourself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your measurements are kept in a folder of your own.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make an experiment group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One for each sample, device or study.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments, channels and safety limits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No group matches “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Group menu</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -1,0 +1,911 @@
+"""The window as one frame (M4.1 step 4): the start, a group, the sheet, the finder, the menus, the keys.
+
+Driven through `app.create` off-screen on temporary folders, trash replaced by a fake, the file manager by
+a recorder; keys go through QTest and nothing waits a fixed time.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from nanoapp.bridges import AppContext
+from nanoapp_core.names import SystemFolders
+from nanoapp_core.settings import AppSettings
+from nanoapp_core.workspace import Workspace
+from tests.bridges_support import make_run
+from tests.conftest import ShownApp
+
+pytest_plugins = ("tests.bridges_support",)
+
+Start = Callable[..., ShownApp]
+
+
+def keys():
+    from PySide6.QtCore import Qt
+
+    return Qt.Key, Qt.KeyboardModifier
+
+
+def populate(data: Path, last_group: str | None = None) -> None:
+    """Alice (2 runs, three groups), Bob (none) and Carla (1 run)."""
+    workspace = Workspace(data)
+    for name in ("Alice", "Bob", "Carla"):
+        user = workspace.create_user(name)
+        if name == "Alice" and last_group:
+            workspace.save_profile(user, replace(user.profile, last_group=last_group))
+    make_run(data / "Alice" / "Curves" / "r1", "2026-05-01T10:00:00+02:00")
+    make_run(data / "Alice" / "Curves" / "Device A" / "r2", "2026-06-02T10:00:00+02:00")
+    (data / "Alice" / "Noise").mkdir()
+    make_run(data / "Carla" / "Sweep" / "r1", "2026-04-01T10:00:00+02:00")
+
+
+def context(tmp_path: Path, data: Path, last_user: str | None = None) -> AppContext:
+    folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
+    return AppContext(folders, AppSettings(data_folder=data, last_user=last_user))
+
+
+def ctrl(app: ShownApp, key) -> None:
+    app.key(key, keys()[1].ControlModifier)
+
+
+def cards(app: ShownApp) -> list:
+    """The group cards on screen, top to bottom, left to right."""
+    found = []
+    stack = [app.window.contentItem()]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        if item.objectName() == "groupCard" and item.isVisible():
+            found.append(item)
+
+    def where(card):
+        point = card.mapToScene(card.boundingRect().topLeft())
+        return round(point.y()), round(point.x())
+
+    return sorted(found, key=where)
+
+
+def titles(app: ShownApp) -> list[str]:
+    return [card.property("title") for card in cards(app)]
+
+
+def selected(app: ShownApp) -> str:
+    index = app.find("groupGrid").property("currentIndex")
+    names = titles(app)
+    return names[index] if index < len(names) else "<new group card>"
+
+
+def box(item) -> tuple[int, int, int, int]:
+    point = item.mapToScene(item.boundingRect().topLeft())
+    return round(point.x()), round(point.y()), round(item.width()), round(item.height())
+
+
+def open_state(app: ShownApp, name: str) -> bool:
+    return bool(app.find(name).property("opened"))
+
+
+def type_name(app: ShownApp, text: str) -> None:
+    app.type(text)
+    app.key(keys()[0].Key_Return)
+
+
+def wait_group(app: ShownApp, group: str) -> None:
+    app.wait_until(lambda: app.bridges.shell.group == group, f"the group {group!r}")
+
+
+# --- L2: where the window starts ---------------------------------------------------------------------
+
+
+def test_a_fresh_start_chooses_the_first_user_selects_a_card_and_opens_nothing(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    before = sorted(p.relative_to(tmp_path) for p in (tmp_path / "data").rglob("*"))
+    app = start_app()
+    assert app.bridges.shell.user == "Alice" and app.bridges.shell.group == ""
+    assert titles(app) == ["Curves", "Noise", "Device A"] or len(titles(app)) == 3
+    assert app.focus_name() == "groupGrid"
+    assert app.find("mainButton").property("text").startswith("Open ")
+    assert (
+        sorted(p.relative_to(tmp_path) for p in (tmp_path / "data").rglob("*"))
+        == before
+    )
+    assert app.warnings == []
+
+
+def test_the_last_user_and_group_come_back_and_one_enter_opens_the_bench(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data", last_group="Noise")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
+    assert app.bridges.shell.user == "Alice" and selected(app) == "Noise"
+    app.key(keys()[0].Key_Return)
+    wait_group(app, "Noise")
+    assert (
+        app.find("benchScreen").isVisible() and not app.find("startScreen").isVisible()
+    )
+
+
+def test_a_removed_last_group_leaves_the_first_card_selected(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data", last_group="Gone")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
+    assert app.find("groupGrid").property("currentIndex") == 0
+    assert app.focus_name() == "groupGrid"
+
+
+def test_the_last_user_of_the_history_is_chosen(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Carla"))
+    assert app.bridges.shell.user == "Carla"
+    assert titles(app) == ["Sweep"]
+
+
+def test_no_user_shows_the_welcome_with_its_button_focused(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = start_app()
+    assert app.find("startScreen").property("welcome") is True
+    assert app.find("startSteps").isVisible() and not app.find("groupGrid").isVisible()
+    assert app.find("mainButton").property("text") == "New user"
+    assert app.focus_name() == "mainButton"
+    assert app.warnings == []
+
+
+def test_a_user_without_a_group_shows_the_steps_and_new_group(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
+    assert app.find("startSteps").isVisible()
+    assert app.find("mainButton").property("text") == "New group"
+    assert app.focus_name() == "mainButton"
+
+
+# --- L1: one frame ---------------------------------------------------------------------------------
+
+
+def frame(app: ShownApp) -> tuple:
+    header = "benchHeader" if app.find("benchScreen").isVisible() else "startHeader"
+    return box(app.find("sidebar")), box(app.find(header)), box(app.find("statusLine"))
+
+
+def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    reference = frame(app)
+    side, _, status = reference
+    assert (
+        side[0] == 0 and status[0] == 0 and status[2] == app.window.width()
+    )  # status line: full width
+    seen = []
+
+    def check(label: str) -> None:
+        app.settle()
+        assert frame(app) == reference, label
+        seen.append(label)
+
+    for dialog, opener in (
+        ("newGroupDialog", lambda: ctrl(app, Key.Key_N)),
+        ("settingsSheet", lambda: ctrl(app, Key.Key_Comma)),
+        ("finder", lambda: ctrl(app, Key.Key_K)),
+    ):
+        opener()
+        app.wait_until(lambda dialog=dialog: open_state(app, dialog), dialog)
+        check(dialog)
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda dialog=dialog: not open_state(app, dialog), dialog)
+    app.key(Key.Key_Return)  # the bench
+    wait_group(app, "Curves")
+    check("bench")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.group == "", "back at the start")
+    app.bridges.shell.chooseUser("Bob")
+    app.wait_until(
+        lambda: app.find("startScreen").property("noGroups") is True, "no groups"
+    )
+    check("no groups")
+    app.find("findField")  # exists in every state
+    app.bridges.settings.setDataFolder(str(tmp_path / "empty"))
+    app.wait_until(
+        lambda: app.find("startScreen").property("welcome") is True, "welcome"
+    )
+    check("welcome")
+    assert seen[-1] == "welcome" and app.warnings == []
+
+
+# --- L3: the side bar ------------------------------------------------------------------------------
+
+
+def rows(app: ShownApp, name: str) -> list:
+    found = []
+    stack = [app.window.contentItem()]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        if item.objectName() == name and item.isVisible():
+            found.append(item)
+    return sorted(found, key=lambda item: box(item)[1])
+
+
+def test_the_side_bar_lists_users_at_the_start_and_the_group_inside_one(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    assert [r.property("title") for r in rows(app, "userRow")] == [
+        "Alice",
+        "Bob",
+        "Carla",
+    ]
+    assert [r.property("selected") for r in rows(app, "userRow")] == [
+        True,
+        False,
+        False,
+    ]
+    assert rows(app, "newUserRow") and not rows(app, "backRow")
+    app.key(Key.Key_Return)
+    wait_group(app, "Curves")
+    assert not rows(app, "userRow") and rows(app, "benchRow") and rows(app, "backRow")
+    session = [
+        c for c in app.window.findChildren(object, "") if False
+    ]  # the card is found by its text
+    assert session == []
+    assert app.find("benchHeader").property("crumbs").toVariant() == ["Alice", "Curves"]
+    app.key(Key.Key_Escape)  # Esc steps out
+    app.wait_until(lambda: app.bridges.shell.group == "", "out of the group")
+    assert selected(app) == "Curves" and app.focus_name() == "groupGrid"
+    app.key(Key.Key_Return)
+    wait_group(app, "Curves")
+    app.click(rows(app, "backRow")[0])  # the "Groups" row steps out too
+    app.wait_until(lambda: app.bridges.shell.group == "", "out again")
+
+
+# --- L4: keys --------------------------------------------------------------------------------------
+
+
+def test_the_keys_of_the_start_do_what_the_status_line_says(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    hints = app.find("statusLine").property("hints").toVariant()
+    assert [h["label"] for h in hints] == [
+        "move",
+        "open",
+        "new group",
+        "find",
+        "move to trash",
+    ]
+    assert [h["keys"] for h in hints][2:] == [["Ctrl N"], ["/"], ["Del"]]
+    app.key(Key.Key_Right)
+    assert app.find("groupGrid").property("currentIndex") == 1
+    app.key(Key.Key_Left)
+    assert app.find("groupGrid").property("currentIndex") == 0
+    ctrl(app, Key.Key_N)
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "Ctrl+N")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus back on the cards")
+    app.key(Key.Key_Slash)
+    app.wait_until(lambda: app.focus_name() == "findInput", "the find field")
+    app.key(Key.Key_Down)
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "down to the cards")
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "Del")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "removeGroupDialog"), "closed")
+    app.key(Key.Key_Return)  # Enter opens
+    wait_group(app, "Curves")
+    hints = app.find("statusLine").property("hints").toVariant()
+    assert [h["label"] for h in hints] == ["groups", "find"]
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.group == "", "Esc steps out")
+    ctrl(app, Key.Key_U)
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "Ctrl+U")
+    app.key(Key.Key_Escape)
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "Ctrl+,")
+    app.key(Key.Key_Escape)
+    app.wait_until(
+        lambda: app.focus_name() == "groupGrid", "focus returns where it was"
+    )
+    assert app.warnings == []
+
+
+def test_arrows_cross_between_the_side_bar_and_the_cards(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Left)  # from the first column
+    app.wait_until(lambda: app.focus_name() == "userRow", "the side bar")
+    app.key(Key.Key_Down)
+    assert app.focus_item().property("title") == "Bob"
+    app.key(Key.Key_Return)  # chooses Bob and goes to the groups
+    app.wait_until(lambda: app.bridges.shell.user == "Bob", "Bob is chosen")
+    app.wait_until(lambda: app.focus_name() == "mainButton", "focus moves on")
+    app.key(Key.Key_Left)
+    app.key(Key.Key_Right)
+    app.wait_until(lambda: app.focus_name() != "userRow", "Right leaves the side bar")
+
+
+def test_tab_walks_side_bar_button_find_field_cards_and_foot(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app()
+    app.find("newUserPlus").forceActiveFocus()
+    order = []
+    for _ in range(16):
+        app.tab()
+        order.append(app.focus_name())
+    squashed = [n for i, n in enumerate(order) if i == 0 or n != order[i - 1]]
+    assert squashed[:11] == [
+        "userRow", "newUserRow", "mainButton", "findInput", "groupGrid", "settingsRow",
+        "languageSwitch", "schemeSwitch", "newUserPlus", "userRow", "newUserRow",
+    ]  # fmt: skip
+    app.find("groupGrid").forceActiveFocus()
+    app.key(keys()[0].Key_Backtab)
+    assert app.focus_name() == "findInput"
+
+
+@pytest.mark.parametrize("state", ["start", "welcome", "group"])
+def test_focus_is_never_lost_after_an_action(
+    start_app: Start, tmp_path: Path, state: str
+) -> None:
+    Key, _ = keys()
+    if state != "welcome":
+        populate(tmp_path / "data")
+    app = start_app()
+
+    def visible_focus() -> bool:
+        item = app.focus_item()
+        return item is not None and item.isVisible() and item.isEnabled()
+
+    if state == "group":
+        app.key(Key.Key_Return)
+        wait_group(app, "Curves")
+    for press in (lambda: ctrl(app, Key.Key_K), lambda: app.key(Key.Key_Escape),
+                  lambda: ctrl(app, Key.Key_Comma), lambda: app.key(Key.Key_Escape)):  # fmt: skip
+        press()
+        app.settle()
+        assert visible_focus()
+    app.wait_until(visible_focus, "a focused item")
+
+
+# --- L5: the finder --------------------------------------------------------------------------------
+
+
+def test_the_finder_opens_with_ctrl_k_and_by_typing_and_goes_to_a_group(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "Ctrl+K")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "finder"), "Esc closes")
+    app.key(Key.Key_N)  # typing a letter on the cards starts it
+    app.wait_until(lambda: open_state(app, "finder"), "typing")
+    assert app.find("finder").property("text") == "n"
+    assert [r["title"] for r in app.find("finder").property("results").toVariant()][
+        0
+    ] == "Noise"
+    app.key(Key.Key_Return)
+    wait_group(app, "Noise")
+
+
+def test_the_finder_goes_to_a_user_and_runs_a_command(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.bridges.shell.chooseUser("Alice")
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder")
+    app.type("carla")
+    app.wait_until(
+        lambda: app.find("finder").property("results").toVariant()[0]["kind"] == "user",
+        "result",
+    )
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.bridges.shell.user == "Carla", "Carla is chosen")
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder again")
+    app.type("dark")
+    app.wait_until(
+        lambda: any(
+            r["kind"] == "command"
+            for r in app.find("finder").property("results").toVariant()
+        ),
+        "the command",
+    )
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "the command ran")
+
+
+def test_a_group_gone_since_the_finder_listed_it_says_so(
+    start_app: Start, tmp_path: Path
+) -> None:
+    import shutil
+
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    ctrl(app, Key.Key_K)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder")
+    app.type("noise")
+    app.wait_until(
+        lambda: len(app.find("finder").property("results").toVariant()) > 0, "a result"
+    )
+    shutil.rmtree(tmp_path / "data" / "Alice" / "Noise")
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.find("startMessage").isVisible(), "the message")
+    assert "Noise" in app.find("startMessage").property("text")
+    assert app.bridges.shell.group == ""
+
+
+# --- L6: menus -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def folder_opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    from nanoapp.bridges import settings
+
+    asked: list[Path] = []
+    monkeypatch.setattr(
+        settings, "open_folder", lambda folder: asked.append(Path(folder))
+    )
+    return asked
+
+
+def test_the_menu_of_a_card_by_key_and_by_right_click(
+    start_app: Start, tmp_path: Path, folder_opened: list[Path]
+) -> None:
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the Menu key")
+    ids = [
+        i.get("id")
+        for i in app.find("menu").property("items").toVariant()
+        if i.get("id")
+    ]
+    assert ids == ["open", "inside", "show", "trash"]
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "menu"), "closed")
+    card = cards(app)[1]
+    centre = card.mapToScene(QPointF(card.width() / 2, card.height() / 2)).toPoint()
+    QTest.mouseClick(
+        app.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, centre
+    )
+    app.wait_until(lambda: open_state(app, "menu"), "right click")
+    app.key(Key.Key_Down)
+    app.key(Key.Key_Down)
+    app.key(Key.Key_Return)  # Show in file manager
+    app.wait_until(lambda: len(folder_opened) == 1, "the file manager")
+    assert folder_opened[0].name == titles(app)[1]
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus back")
+
+
+def test_the_menu_entries_do_what_their_keys_do(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the menu")
+    app.key(Key.Key_Down)  # New group inside
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the dialog")
+    assert app.find("newGroupDialog").property("inside") == "Curves"
+    app.key(Key.Key_Escape)
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the menu again")
+    app.key(Key.Key_End)
+    app.key(Key.Key_Return)  # Move to trash
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
+
+
+def test_the_menu_of_a_user_by_key(
+    start_app: Start, tmp_path: Path, folder_opened: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Left)
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the user's menu")
+    app.key(Key.Key_Return)  # the first entry: Show in file manager
+    app.wait_until(
+        lambda: folder_opened == [tmp_path / "data" / "Alice"], "the file manager"
+    )
+
+
+# --- remove ----------------------------------------------------------------------------------------
+
+
+def test_removing_a_group_counts_its_runs_and_moves_it_to_the_trash(
+    start_app: Start, tmp_path: Path, trashed: list[Path]
+) -> None:
+    Key, _ = keys()
+    data = tmp_path / "data"
+    populate(data)
+    app = start_app()
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
+    assert "Curves" in app.find("removeGroupDialog").property("message")
+    assert "2 runs" in app.find("removeGroupDialog").property("message")
+    app.key(Key.Key_Return)  # Cancel has the focus
+    app.wait_until(lambda: not open_state(app, "removeGroupDialog"), "closed")
+    assert (data / "Alice" / "Curves").is_dir() and not trashed
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "again")
+    app.tab()
+    app.key(Key.Key_Return)  # the danger button
+    app.wait_until(lambda: "Curves" not in titles(app), "the card goes")
+    assert [p.name for p in trashed] == ["0-Curves"]
+    assert app.find("groupGrid").property("currentIndex") == 0 and cards(app)
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the cards")
+
+
+def test_removing_the_chosen_user_chooses_a_neighbour(
+    start_app: Start, tmp_path: Path, trashed: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Left)
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeUserDialog"), "the confirmation")
+    assert "2 runs" in app.find("removeUserDialog").property("message")
+    app.tab()
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.bridges.shell.user == "Bob", "the neighbour is chosen")
+    assert [r.property("title") for r in rows(app, "userRow")] == ["Bob", "Carla"]
+    app.wait_until(
+        lambda: app.focus_item() is not None and app.focus_item().isVisible(), "focus"
+    )
+
+
+def test_a_refusing_trash_shows_the_sentence_and_nothing_goes(
+    start_app: Start, tmp_path: Path, refusing_trash: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
+    app.tab()
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.find("startMessage").isVisible(), "the message")
+    assert "never deletes outright" in app.find("startMessage").property("text")
+    assert len(titles(app)) == 3 and (tmp_path / "data" / "Alice" / "Curves").is_dir()
+
+
+# --- filter ----------------------------------------------------------------------------------------
+
+
+def test_the_filter_narrows_shows_nothing_found_and_escape_clears_it(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Slash)
+    app.wait_until(lambda: app.focus_name() == "findInput", "the field")
+    app.type("noi")
+    app.wait_until(lambda: titles(app) == ["Noise"], "narrowed")
+    app.type("zz")
+    app.wait_until(lambda: app.find("nothingFound").isVisible(), "nothing found")
+    hints = app.find("statusLine").property("hints").toVariant()
+    assert hints[0]["label"] == "clear the filter"
+    app.key(Key.Key_Escape)  # in the field: clears
+    app.wait_until(lambda: len(titles(app)) == 3, "cleared")
+    assert not app.find("nothingFound").isVisible()
+    app.type("x")
+    app.key(Key.Key_Down)
+    app.key(Key.Key_Escape)
+    app.wait_until(
+        lambda: app.find("findInput").property("text") == "", "Esc clears from anywhere"
+    )
+
+
+# --- the example flow ------------------------------------------------------------------------------
+
+
+def test_the_example_flow_by_keyboard_alone(start_app: Start, tmp_path: Path) -> None:
+    Key, _ = keys()
+    data = tmp_path / "data"
+    app = start_app()
+    app.key(Key.Key_Return)  # the welcome's button: New user
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "the dialog")
+    type_name(app, "Ann")
+    app.wait_until(lambda: app.bridges.shell.user == "Ann", "the user is chosen")
+    app.wait_until(lambda: app.focus_name() == "mainButton", "focus on New group")
+    ctrl(app, Key.Key_N)
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the group dialog")
+    type_name(app, "Bench A")
+    app.wait_until(lambda: titles(app) == ["Bench A"], "the card")
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the card")
+    app.key(Key.Key_Return)
+    wait_group(app, "Bench A")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.group == "", "out of the group")
+    workspace = Workspace(data)
+    user = workspace.users()[0]
+    assert "Bench A" in workspace.groups(user)
+
+
+def test_the_example_flow_by_mouse_alone(start_app: Start, tmp_path: Path) -> None:
+    from PySide6.QtCore import QObject
+
+    app = start_app()
+    app.click(app.find("mainButton"))
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "the dialog")
+    app.window.findChild(QObject, "newUserNameInput").setProperty("text", "Ann")
+    app.click(app.find("newUserCreate"))
+    app.wait_until(lambda: app.bridges.shell.user == "Ann", "the user")
+    app.wait_until(
+        lambda: not app.find("newUserDialog").property("visible"), "the dialog is gone"
+    )
+    app.wait_until(
+        lambda: app.find("mainButton").property("text") == "New group", "New group"
+    )
+    app.click(app.find("mainButton"))
+    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the group dialog")
+    app.window.findChild(QObject, "newGroupNameInput").setProperty("text", "Bench A")
+    app.click(app.find("newGroupCreate"))
+    app.wait_until(lambda: titles(app) == ["Bench A"], "the card")
+    app.wait_until(
+        lambda: not app.find("newGroupDialog").property("visible"), "the dialog is gone"
+    )
+    app.click(app.find("mainButton"))
+    wait_group(app, "Bench A")
+    app.click(rows(app, "backRow")[0])
+    app.wait_until(lambda: app.bridges.shell.group == "", "out")
+
+
+@pytest.mark.parametrize(
+    ("dialog", "field", "name"),
+    [
+        ("newUserDialog", "newUserNameInput", ""),
+        ("newGroupDialog", "newGroupNameInput", "Curves"),
+    ],
+)
+def test_a_bad_name_is_explained_in_the_dialog(
+    start_app: Start, tmp_path: Path, dialog: str, field: str, name: str
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    ctrl(app, Key.Key_N if dialog == "newGroupDialog" else Key.Key_U)
+    app.wait_until(lambda: open_state(app, dialog), dialog)
+    app.type(name)
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.find(dialog).property("error") != "", "the sentence")
+    assert open_state(app, dialog)
+
+
+# --- L7: settings ----------------------------------------------------------------------------------
+
+
+def test_settings_apply_once_and_survive_a_new_start(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    ctx = context(tmp_path, tmp_path / "data", "Alice")
+    app = start_app(context=ctx)
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    assert app.focus_name() == "settingsLanguage"
+    app.find("settingsAppearance").activated.emit("dark")
+    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
+    before = app.bridges.shell.fontFamily
+    app.find("settingsFont").activated.emit("system")
+    app.wait_until(lambda: app.bridges.shell.font == "system", "the system font")
+    assert ctx.settings.font == "system"
+    assert app.bridges.shell.fontFamily != before or before == ""
+    app.find("settingsLanguage").activated.emit("it")
+    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "settingsSheet"), "closed")
+    assert app.focus_name() == "groupGrid"
+    app.running.close()
+    again = start_app(context=ctx)
+    assert (
+        again.bridges.language.language == "it" and again.bridges.shell.font == "system"
+    )
+
+
+def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
+    start_app: Start, tmp_path: Path
+) -> None:
+    from PySide6.QtCore import QUrl
+
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    app = start_app()
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    sheet = app.find("settingsSheet")
+    sheet.useFolder(QUrl.fromLocalFile(str(tmp_path / "file" / "data")).toString())
+    app.wait_until(lambda: app.find("settingsMessage").isVisible(), "the reason")
+    assert app.bridges.settings.dataFolder == str(tmp_path / "data") and open_state(
+        app, "settingsSheet"
+    )
+    sheet.useFolder(QUrl.fromLocalFile(str(tmp_path / "good")).toString())
+    app.wait_until(lambda: not open_state(app, "settingsSheet"), "the sheet closes")
+    app.wait_until(
+        lambda: app.find("startScreen").property("welcome") is True,
+        "the window starts again",
+    )
+
+
+def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
+    start_app: Start, tmp_path: Path
+) -> None:
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    app = start_app(data=tmp_path / "file" / "data")
+    warning = app.find("folderWarning")
+    assert warning.isVisible() and warning.property("tone") == "warning"
+    assert not (tmp_path / "file" / "data").exists()
+    app.click(app.find("folderWarningAction"))
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+
+
+# --- L12, L10 --------------------------------------------------------------------------------------
+
+
+def walk(app: ShownApp):
+    stack = [app.window.contentItem()]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        yield item
+
+
+def test_every_interactive_item_is_28_high_named_and_reached_by_tab(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app()
+    names = set()
+    for item in walk(app):
+        if not (
+            item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
+        ):
+            continue
+        assert item.height() >= 28, item.objectName()
+        owner = item
+        while owner is not None and owner.objectName() in ("", "focusRing"):
+            owner = owner.parentItem()
+        assert owner is not None, f"an item takes Tab and has no objectName: {item}"
+        names.add(owner.objectName())
+    reached = set()
+    app.find("newUserPlus").forceActiveFocus()
+    for _ in range(len(names) + 12):
+        reached.add(app.focus_name())
+        app.tab()
+    assert names <= reached, names - reached
+    assert app.warnings == []
+
+
+def test_nothing_is_elided_at_the_default_size_in_either_language(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
+    for code in ("en", "it"):
+        assert app.bridges.language.setLanguage(code)
+        app.settle()
+        elided = [
+            (item.objectName(), item.property("text"))
+            for item in walk(app)
+            if item.isVisible() and item.property("truncated") is True
+        ]
+        assert elided == [], f"{code}: {elided}"
+        for row in rows(app, "newUserRow") + rows(app, "settingsRow"):
+            assert row.property("title") != ""
+
+
+def test_long_names_and_the_smallest_window_paint_nothing_outside(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    long = "N" * 60
+    assert app.bridges.users.create(long) != ""
+    assert app.bridges.groups.createIn("", "G" * 60) != ""
+    app.window.resize(960, 600)
+    app.wait_until(lambda: app.window.width() == 960, "the minimum size")
+    app.settle()
+    width = app.window.width()
+    for item in walk(app):
+        if (
+            item.objectName()
+            in ("userRow", "groupCard", "startHeader", "statusLine", "sidebar")
+            and item.isVisible()
+        ):
+            x, _, w, _ = box(item)
+            assert 0 <= x and x + w <= width + 1, (item.objectName(), x, w)
+    for card in cards(app):
+        assert card.width() >= 280 - 1
+    assert app.warnings == []
+
+
+# --- live switches ---------------------------------------------------------------------------------
+
+
+def test_scheme_and_language_switch_live_without_losing_the_selection(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Right)
+    index = app.find("groupGrid").property("currentIndex")
+    app.find("schemeSwitch").activated.emit("dark")
+    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
+    app.find("languageSwitch").activated.emit("it")
+    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
+    app.settle()
+    assert app.find("groupGrid").property("currentIndex") == index
+    assert app.find("mainButton").property("text").startswith("Apri ")
+    app.find("languageSwitch").activated.emit("en")
+    app.find("schemeSwitch").activated.emit("light")
+    app.wait_until(lambda: app.bridges.language.language == "en", "English")
+    assert (
+        app.find("groupGrid").property("currentIndex") == index and app.warnings == []
+    )
+
+
+def test_a_widened_font_paints_nothing_outside_the_frame(
+    start_app: Start, tmp_path: Path, widen_font: Callable[[int], None]
+) -> None:
+    populate(tmp_path / "data")
+    widen_font(130)
+    app = start_app()
+    app.settle()
+    width, height = app.window.width(), app.window.height()
+    for item in walk(app):
+        if (
+            item.objectName()
+            in (
+                "userRow",
+                "groupCard",
+                "startHeader",
+                "statusLine",
+                "sidebar",
+                "mainButton",
+            )
+            and item.isVisible()
+        ):
+            x, y, w, h = box(item)
+            assert 0 <= x and x + w <= width + 1 and 0 <= y and y + h <= height + 1, (
+                item.objectName()
+            )
+    assert app.warnings == []

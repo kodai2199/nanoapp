@@ -34,6 +34,7 @@ Item {
 
             RowLayout {
                 visible: root.initials !== "" || root.crumbs.length > 0
+                Layout.minimumHeight: Theme.avatarSizeSmall
                 spacing: Theme.space2
                 Layout.fillWidth: true
                 Layout.bottomMargin: Theme.space2

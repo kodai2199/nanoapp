@@ -8,20 +8,28 @@
         <translation>Banco</translation>
     </message>
     <message>
-        <source>The bench comes next</source>
-        <translation>Il banco arriva nel prossimo passo</translation>
+        <source>Instruments, channels and safety limits</source>
+        <translation>Strumenti, canali e limiti di sicurezza</translation>
     </message>
     <message>
-        <source>Instruments, channels and safety limits arrive with the next milestone.</source>
-        <translation>Strumenti, canali e limiti di sicurezza arriveranno nel prossimo passo.</translation>
+        <source>The bench, with its instruments, channels and safety limits, comes with the next milestone. Until then this is where it will live.</source>
+        <translation>Il banco, con i suoi strumenti, canali e limiti di sicurezza, arriva con la prossima tappa. Fino ad allora vivrà qui.</translation>
     </message>
     <message>
-        <source>User: %1</source>
-        <translation>Utente: %1</translation>
+        <source>Add yourself</source>
+        <translation>Aggiungiti</translation>
     </message>
     <message>
-        <source>Group: %1</source>
-        <translation>Gruppo: %1</translation>
+        <source>Make an experiment group</source>
+        <translation>Crea un gruppo di esperimenti</translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation>Prepara il banco</translation>
+    </message>
+    <message>
+        <source>Instruments, channels and safety limits.</source>
+        <translation>Strumenti, canali e limiti di sicurezza.</translation>
     </message>
 </context>
 <context>
@@ -107,10 +115,6 @@
         <translation>Menu dell&apos;utente</translation>
     </message>
     <message>
-        <source>Ctrl</source>
-        <translation>Ctrl</translation>
-    </message>
-    <message>
         <source>Session</source>
         <translation>Sessione</translation>
     </message>
@@ -151,10 +155,6 @@
         <translation>Menu del gruppo</translation>
     </message>
     <message>
-        <source>N</source>
-        <translation>N</translation>
-    </message>
-    <message>
         <source>14 runs · 21 May</source>
         <translation>14 misure · 21 mag</translation>
     </message>
@@ -167,8 +167,20 @@
         <translation>Prova MoS₂</translation>
     </message>
     <message>
+        <source>Ctrl U</source>
+        <translation>Ctrl U</translation>
+    </message>
+    <message>
+        <source>Ctrl ,</source>
+        <translation>Ctrl ,</translation>
+    </message>
+    <message>
         <source>4 groups · last opened Transfer curves, 21 May 2026</source>
         <translation>4 gruppi · ultimo aperto Curve di trasferimento, 21 mag 2026</translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
+        <translation>Ctrl N</translation>
     </message>
     <message>
         <source>No instruments in use</source>
@@ -225,10 +237,6 @@
     <message>
         <source>DB</source>
         <translation>DB</translation>
-    </message>
-    <message>
-        <source>K</source>
-        <translation>K</translation>
     </message>
     <message>
         <source>Remove group?</source>
@@ -455,6 +463,10 @@
         <translation>Cerca</translation>
     </message>
     <message>
+        <source>Ctrl K</source>
+        <translation>Ctrl K</translation>
+    </message>
+    <message>
         <source>Choices, steps and settings</source>
         <translation>Scelte, passi e impostazioni</translation>
     </message>
@@ -544,74 +556,125 @@
     </message>
 </context>
 <context>
-    <name>GroupsScreen</name>
+    <name>Main</name>
     <message>
-        <source>Experiment groups</source>
-        <translation>Gruppi di esperimenti</translation>
+        <source>Show in file manager</source>
+        <translation>Mostra nel gestore file</translation>
     </message>
     <message>
-        <source>Top level</source>
-        <translation>Primo livello</translation>
+        <source>Move to trash</source>
+        <translation>Sposta nel cestino</translation>
     </message>
     <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>Search groups</source>
-        <translation>Cerca gruppi</translation>
-    </message>
-    <message>
-        <source>Clear the search</source>
-        <translation>Cancella la ricerca</translation>
-    </message>
-    <message>
-        <source>No experiment groups yet</source>
-        <translation>Ancora nessun gruppo di esperimenti</translation>
-    </message>
-    <message>
-        <source>A group holds the runs of one experiment. Create the first one to begin.</source>
-        <translation>Un gruppo raccoglie le misure di un esperimento. Crea il primo per iniziare.</translation>
-    </message>
-    <message>
-        <source>New group</source>
-        <translation>Nuovo gruppo</translation>
-    </message>
-    <message>
-        <source>Remove %1</source>
-        <translation>Rimuovi %1</translation>
-    </message>
-    <message>
-        <source>No group matches</source>
-        <translation>Nessun gruppo corrisponde</translation>
-    </message>
-    <message>
-        <source>Try another name, or clear the search.</source>
-        <translation>Prova un altro nome o cancella la ricerca.</translation>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
     </message>
     <message>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Nome</translation>
+        <source>New group inside</source>
+        <translation>Nuovo gruppo all&apos;interno</translation>
     </message>
     <message>
-        <source>For example Transfer curves</source>
-        <translation>Ad esempio Curve di trasferimento</translation>
+        <source>New group</source>
+        <translation>Nuovo gruppo</translation>
     </message>
     <message>
-        <source>Inside</source>
-        <translation>Dentro il gruppo</translation>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Chiaro</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Scuro</translation>
+    </message>
+    <message>
+        <source>Follow the system</source>
+        <translation>Segui il sistema</translation>
+    </message>
+    <message>
+        <source>NanoApp - %1</source>
+        <translation>NanoApp - %1</translation>
+    </message>
+    <message>
+        <source>NanoApp</source>
+        <translation>NanoApp</translation>
+    </message>
+    <message>
+        <source>No instruments in use</source>
+        <translation>Nessuno strumento in uso</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>groups</source>
+        <translation>gruppi</translation>
+    </message>
+    <message>
+        <source>find</source>
+        <translation>cerca</translation>
+    </message>
+    <message>
+        <source>new user</source>
+        <translation>nuovo utente</translation>
+    </message>
+    <message>
+        <source>Ctrl K</source>
+        <translation>Ctrl K</translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation>Ctrl U</translation>
+    </message>
+    <message>
+        <source>new group</source>
+        <translation>nuovo gruppo</translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
+        <translation>Ctrl N</translation>
+    </message>
+    <message>
+        <source>clear the filter</source>
+        <translation>svuota il filtro</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>muovi</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Canc</translation>
+    </message>
+    <message>
+        <source>move to trash</source>
+        <translation>cestino</translation>
+    </message>
+    <message>
+        <source>Remove user</source>
+        <translation>Rimuovi utente</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %1? The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>Rimuovere %1? La cartella, con %n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>Rimuovere %1? La cartella, con %n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Crea</translation>
     </message>
     <message>
         <source>Remove group</source>
@@ -625,23 +688,36 @@
         </translation>
     </message>
     <message>
-        <source>Move to trash</source>
-        <translation>Sposta nel cestino</translation>
-    </message>
-</context>
-<context>
-    <name>Main</name>
-    <message>
-        <source>NanoApp - %1</source>
-        <translation>NanoApp - %1</translation>
+        <source>Find a user, a group or a command</source>
+        <translation>Cerca un utente, un gruppo o un comando</translation>
     </message>
     <message>
-        <source>NanoApp</source>
-        <translation>NanoApp</translation>
+        <source>Nothing found</source>
+        <translation>Nessun risultato</translation>
     </message>
     <message>
-        <source>Back</source>
-        <translation>Indietro</translation>
+        <source>user</source>
+        <translation>utente</translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation>gruppo</translation>
+    </message>
+    <message>
+        <source>command</source>
+        <translation>comando</translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation>scegli</translation>
+    </message>
+    <message>
+        <source>go</source>
+        <translation>vai</translation>
+    </message>
+    <message>
+        <source>close</source>
+        <translation>chiudi</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -704,28 +780,80 @@
     </message>
 </context>
 <context>
-    <name>ScreenPage</name>
+    <name>Navigation</name>
+    <message>
+        <source>NanoApp</source>
+        <translation>NanoApp</translation>
+    </message>
     <message>
         <source>No runs yet</source>
         <translation>Ancora nessuna misura</translation>
     </message>
     <message numerus="yes">
-        <source>%n run(s), the last on %1</source>
+        <source>%n run(s) · %1</source>
         <translation>
-            <numerusform>%n misura, l’ultima il %1</numerusform>
-            <numerusform>%n misure, l’ultima il %1</numerusform>
+            <numerusform>%n&#xa0;misura · %1</numerusform>
+            <numerusform>%n&#xa0;misure · %1</numerusform>
         </translation>
     </message>
-</context>
-<context>
-    <name>SettingsScreen</name>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Users</source>
+        <translation>Utenti</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation>Menu utente</translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation>Ctrl U</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>Sessione</translation>
+    </message>
+    <message>
+        <source>In group</source>
+        <translation>Nel gruppo</translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation>Banco</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppi</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <source>Follow the system</source>
-        <translation>Segui il sistema</translation>
+        <source>Ctrl ,</source>
+        <translation>Ctrl ,</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Lingua</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Aspetto</translation>
     </message>
     <message>
         <source>Light</source>
@@ -734,6 +862,67 @@
     <message>
         <source>Dark</source>
         <translation>Scuro</translation>
+    </message>
+</context>
+<context>
+    <name>NewGroupDialog</name>
+    <message>
+        <source>Top level</source>
+        <translation>Livello principale</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nuovo gruppo</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>For example Transfer curves</source>
+        <translation>Per esempio Curve di trasferimento</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>Dentro</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
+</context>
+<context>
+    <name>NewUserDialog</name>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>For example Anna Rossi</source>
+        <translation>Per esempio Anna Rossi</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsSheet</name>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
     </message>
     <message>
         <source>Close</source>
@@ -748,6 +937,34 @@
         <translation>Aspetto</translation>
     </message>
     <message>
+        <source>Kept for each user.</source>
+        <translation>Salvato per ogni utente.</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Chiaro</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Scuro</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Carattere</translation>
+    </message>
+    <message>
+        <source>Inter looks the same on every computer.</source>
+        <translation>Inter ha lo stesso aspetto su ogni computer.</translation>
+    </message>
+    <message>
+        <source>Inter</source>
+        <translation>Inter</translation>
+    </message>
+    <message>
         <source>Data folder</source>
         <translation>Cartella dei dati</translation>
     </message>
@@ -756,12 +973,12 @@
         <translation>Cambia…</translation>
     </message>
     <message>
-        <source>Use the default</source>
-        <translation>Usa la cartella predefinita</translation>
+        <source>Use default</source>
+        <translation>Usa quella predefinita</translation>
     </message>
     <message>
-        <source>Open in the file manager</source>
-        <translation>Apri nel gestore di file</translation>
+        <source>Open</source>
+        <translation>Apri</translation>
     </message>
     <message>
         <source>Choose the data folder</source>
@@ -769,89 +986,156 @@
     </message>
 </context>
 <context>
-    <name>UsersScreen</name>
+    <name>StartScreen</name>
     <message>
-        <source>Users</source>
-        <translation>Utenti</translation>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Top level · %n group(s) inside</source>
+        <translation>
+            <numerusform>Livello principale · %n&#xa0;gruppo all&apos;interno</numerusform>
+            <numerusform>Livello principale · %n&#xa0;gruppi all&apos;interno</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
+        <source>Top level</source>
+        <translation>Livello principale</translation>
+    </message>
+    <message numerus="yes">
+        <source>in %1 · %n group(s) inside</source>
+        <translation>
+            <numerusform>in %1 · %n&#xa0;gruppo all&apos;interno</numerusform>
+            <numerusform>in %1 · %n&#xa0;gruppi all&apos;interno</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Open the settings</source>
-        <translation>Apri le impostazioni</translation>
+        <source>in %1</source>
+        <translation>in %1</translation>
     </message>
     <message>
-        <source>Search users</source>
-        <translation>Cerca utenti</translation>
+        <source>Three steps to your first measurement.</source>
+        <translation>Tre passi verso la tua prima misura.</translation>
     </message>
     <message>
-        <source>Clear the search</source>
-        <translation>Cancella la ricerca</translation>
+        <source>No groups yet</source>
+        <translation>Ancora nessun gruppo</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;gruppo</numerusform>
+            <numerusform>%n&#xa0;gruppi</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s) · last opened %1, %2</source>
+        <translation>
+            <numerusform>%n&#xa0;gruppo · ultimo aperto: %1, %2</numerusform>
+            <numerusform>%n&#xa0;gruppi · ultimo aperto: %1, %2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s) · last opened %1</source>
+        <translation>
+            <numerusform>%n&#xa0;gruppo · ultimo aperto: %1</numerusform>
+            <numerusform>%n&#xa0;gruppi · ultimo aperto: %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Welcome to NanoApp</source>
-        <translation>Benvenuti in NanoApp</translation>
+        <translation>Benvenuto in NanoApp</translation>
     </message>
     <message>
-        <source>Create the first user to begin. Your data is kept in %1.</source>
-        <translation>Crea il primo utente per iniziare. I tuoi dati sono conservati in %1.</translation>
+        <source>Groups</source>
+        <translation>Gruppi</translation>
     </message>
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
     </message>
     <message>
-        <source>Remove %1</source>
-        <translation>Rimuovi %1</translation>
+        <source>New group</source>
+        <translation>Nuovo gruppo</translation>
     </message>
     <message>
-        <source>No user matches</source>
-        <translation>Nessun utente corrisponde</translation>
+        <source>Open %1</source>
+        <translation>Apri %1</translation>
     </message>
     <message>
-        <source>Try another name, or clear the search.</source>
-        <translation>Prova un altro nome o cancella la ricerca.</translation>
+        <source>Ctrl U</source>
+        <translation>Ctrl U</translation>
     </message>
     <message>
-        <source>Language</source>
-        <translation>Lingua</translation>
+        <source>Ctrl N</source>
+        <translation>Ctrl N</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Apri</translation>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Nome</translation>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
     </message>
     <message>
-        <source>For example Anna Rossi</source>
-        <translation>Ad esempio Anna Rossi</translation>
+        <source>Find a group</source>
+        <translation>Cerca un gruppo</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
     </message>
     <message>
-        <source>Create</source>
-        <translation>Crea</translation>
+        <source>Sorted by last opened</source>
+        <translation>Ordinati per ultimo aperto</translation>
     </message>
     <message>
-        <source>Remove user</source>
-        <translation>Rimuovi utente</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove %1? Their folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>Rimuovere %1? La sua cartella, con&#xa0;%n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-            <numerusform>Rimuovere %1? La sua cartella, con&#xa0;%n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-        </translation>
+        <source>Add yourself</source>
+        <translation>Aggiungiti</translation>
     </message>
     <message>
-        <source>Move to trash</source>
-        <translation>Sposta nel cestino</translation>
+        <source>Your measurements are kept in a folder of your own.</source>
+        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
+    </message>
+    <message>
+        <source>Make an experiment group</source>
+        <translation>Crea un gruppo di esperimenti</translation>
+    </message>
+    <message>
+        <source>One for each sample, device or study.</source>
+        <translation>Uno per ogni campione, dispositivo o studio.</translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation>Prepara il banco</translation>
+    </message>
+    <message>
+        <source>Instruments, channels and safety limits.</source>
+        <translation>Strumenti, canali e limiti di sicurezza.</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nessun risultato</translation>
+    </message>
+    <message>
+        <source>No group matches “%1”.</source>
+        <translation>Nessun gruppo corrisponde a “%1”.</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Ultimo usato</translation>
+    </message>
+    <message>
+        <source>Group menu</source>
+        <translation>Menu del gruppo</translation>
     </message>
 </context>
 </TS>

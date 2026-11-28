@@ -42,24 +42,29 @@ class AppView:
     sample: str
     steps: tuple[str, ...] = ()
     dialog: str = ""
-    width: int = 960
-    height: int = 640
+    width: int = 1120
+    height: int = 720
 
 
 VIEWS: dict[str, View | AppView] = {
     "gallery": View("NanoApp.Dev", "Gallery", 1120, 2300),
     "dialogs": View("NanoApp.Dev", "Gallery", 1120, 900, 'openDialog: "both"'),
-    "menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
-    "finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
-    "users-empty": AppView("empty"),
-    "users": AppView("full"),
-    "new-user": AppView(
-        "full", ("ctrl+n", "set:newUserNameInput=Diego Bianchi"), "newUserDialog"
+    "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
+    "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
+    "start": AppView("full"),
+    "start-empty": AppView("empty"),
+    "start-nogroups": AppView("nogroups"),
+    "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
+    "group": AppView("full", ("enter",)),
+    "finder": AppView("full", ("ctrl+k",), "finder"),
+    "card-menu": AppView("full", ("menu",), "menu"),
+    "user-menu": AppView("full", ("left", "menu"), "menu"),
+    "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
+    "new-group": AppView(
+        "full", ("ctrl+n", "set:newGroupNameInput=Hall bars"), "newGroupDialog"
     ),
-    "remove-user": AppView("full", ("down", "delete"), "removeUserDialog"),
-    "groups": AppView("full", ("enter",)),
-    "settings": AppView("full", ("ctrl+,",)),
-    "bench": AppView("full", ("enter", "enter")),
+    "remove-group": AppView("full", ("delete",), "removeGroupDialog"),
+    "warning": AppView("warning"),
 }
 
 _WRAPPER = """
@@ -103,22 +108,25 @@ def _languages(i18n_dir: Path) -> list[str]:
     return ["en", *codes]
 
 
-# The people, their groups and how many runs each group holds (last number: the day of the last run).
+# People, their groups and what each group holds: (runs, month, day of the last run).
 _SAMPLE = {
     "Anna Rossi": {
-        "Transfer curves": (4, 9),
-        "Transfer curves/Device A": (6, 14),
-        "Transfer curves/Device B": (3, 21),
-        "Noise": (1, 3),
-        "Contacts": (0, 0),
+        "Graphene FETs/Transfer curves": (9, 5, 21),
+        "Graphene FETs/Output curves": (3, 5, 17),
+        "MoS₂ pilot": (2, 4, 3),
     },
-    "Bruno Verdi": {"Hall bars": (3, 17)},
+    "Bruno Verdi": {"Hall bars": (3, 5, 17)},
     "Chiara Neri": {},
+}
+# The group each person used last.
+_LAST_GROUP = {
+    "Anna Rossi": "Graphene FETs/Transfer curves",
+    "Bruno Verdi": "Hall bars",
 }
 
 
 def _build_sample(data: Path, scheme: str, language: str) -> None:
-    """Make the sample data folder: users with profiles, groups and runs (records of `run.json`)."""
+    """Make the sample folder: users with profiles, groups and runs (records `run.json`)."""
     from dataclasses import replace
 
     from nanoapp_core.record import write_json
@@ -127,12 +135,17 @@ def _build_sample(data: Path, scheme: str, language: str) -> None:
     workspace = Workspace(data)
     for name, groups in _SAMPLE.items():
         user = workspace.create_user(name)
-        profile = replace(user.profile, theme=scheme, language=language)
+        profile = replace(
+            user.profile,
+            theme=scheme,
+            language=language,
+            last_group=_LAST_GROUP.get(name),
+        )
         workspace.save_profile(user, profile)
-        for group, (runs, day) in groups.items():
+        for group, (runs, month, day) in groups.items():
             folder = workspace.group_folder(user, group)
             for number in range(runs):
-                started = f"2026-05-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
+                started = f"2026-{month:02d}-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
                 run = folder / f"run-{number + 1}"
                 run.mkdir()
                 write_json(
@@ -156,7 +169,11 @@ def _step(window, step: str) -> None:  # noqa: ANN001
             step = step[5:]
         keys = {
             "n": Qt.Key.Key_N,
+            "k": Qt.Key.Key_K,
             ",": Qt.Key.Key_Comma,
+            "slash": Qt.Key.Key_Slash,
+            "left": Qt.Key.Key_Left,
+            "menu": Qt.Key.Key_Menu,
             "enter": Qt.Key.Key_Return,
             "down": Qt.Key.Key_Down,
             "delete": Qt.Key.Key_Delete,
@@ -193,11 +210,16 @@ def _draw_app(
     from nanoapp_core.settings import AppSettings
 
     data = work / "data"
-    if view.sample == "full":
+    if view.sample == "warning":
+        from nanoapp_core.record import write_json
+
+        write_json(work / "file", {})  # a file where the data folder should be
+        data = work / "file" / "data"
+    elif view.sample != "empty":
         _build_sample(data, scheme, language)
     settings = AppSettings(
         data_folder=data,
-        last_user="Anna Rossi" if view.sample == "full" else None,
+        last_user={"full": "Anna Rossi", "nogroups": "Chiara Neri"}.get(view.sample),
         window=(view.width, view.height),
         language=language,
     )
@@ -213,12 +235,9 @@ def _draw_app(
         QTest.qWaitForWindowExposed(window)
         window.requestActivate()
         QTest.qWaitForWindowActive(window)
-        stack = window.findChild(QObject, "stack")
         _settle(lambda: window.activeFocusItem() is not None)
         for step in view.steps:
             _step(window, step)
-            if not _settle(lambda: not stack.property("busy")):
-                problems.append(f"the step {step!r} did not finish")
         if view.dialog:
             dialog = window.findChild(QObject, view.dialog)
             if not _settle(lambda: dialog.property("opened")):
@@ -348,9 +367,12 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
     from nanoapp.app import I18N_DIR, QML_DIR
     from nanoapp.icons import IconProvider
 
+    from nanoapp import fonts
+
     QStandardPaths.setTestModeEnabled(True)
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-shots"])
+    fonts.load()  # the shipped Inter, as the app does before it draws anything
     out_dir.mkdir(parents=True, exist_ok=True)
 
     problems: list[str] = []

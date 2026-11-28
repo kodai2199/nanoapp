@@ -344,9 +344,13 @@ def test_hello_of_a_driver_and_of_an_experiment(start):
             "protocol": PROTOCOL,
             "sdk": __version__,
             "kind": kind,
-            "pid": core.proc.pid,
+            "pid": hello["pid"],
             "entry": entry,
         }
+        # On Windows a venv's python.exe is a launcher that starts the real
+        # interpreter as its child, so the worker's own pid differs there.
+        if sys.platform != "win32":
+            assert hello["pid"] == core.proc.pid
 
 
 def test_describe_is_what_the_manifest_computes(start, folder):

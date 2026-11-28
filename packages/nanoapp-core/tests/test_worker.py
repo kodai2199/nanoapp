@@ -136,9 +136,13 @@ def test_a_good_worker(make, tmp_path):
         protocol=_protocol.PROTOCOL,
         sdk="9.9.9",
         kind="driver",
-        pid=worker.pid,
+        pid=hello.pid,
         entry="fake:Entry",
     )
+    # On Windows a venv's python.exe is a launcher that starts the real
+    # interpreter as its child, so the worker's own pid differs there.
+    if sys.platform != "win32":
+        assert hello.pid == worker.pid
     assert worker.hello == hello and worker.alive and worker.exit_code is None
     assert notices.empty()  # the hello was consumed
     assert worker.request("echo", timeout=WAIT, x=[1, 2]) == {"x": [1, 2]}

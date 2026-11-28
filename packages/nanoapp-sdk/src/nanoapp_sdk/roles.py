@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import math
+
+from .errors import LimitError
+
 
 class Role:
     """The base of every role. A new role is a class on ``Role``.
@@ -66,11 +70,53 @@ class SourceMeter(Role):
 
     @classmethod
     def call(cls, link, method, *args):
-        raise NotImplementedError
+        if method == "set_voltage":
+            if len(args) != 1:
+                raise TypeError(
+                    f"{link.name}.set_voltage() takes one value, the voltage; "
+                    f"got {len(args)}"
+                )
+            return cls._walk(link, args[0])
+        return link.send(method, *args)
 
     @classmethod
     def make_safe(cls, link):
-        raise NotImplementedError
+        cls._walk(link, 0.0)
+
+    @classmethod
+    def _walk(cls, link, volts):
+        """Go to ``volts`` under the limits, in steps if ``max_step`` asks for them."""
+        if (
+            isinstance(volts, bool)
+            or not isinstance(volts, (int, float))
+            or not math.isfinite(volts)
+        ):
+            raise TypeError(
+                f"{link.name}: a voltage must be a finite number, in volts; got {volts!r}"
+            )
+        volts = float(volts)
+        largest = link.limits.get("max_voltage")
+        if largest is not None and abs(volts) > largest:
+            raise LimitError(
+                f"{link.name}: {volts} V is beyond the limit of {largest} V (max_voltage)"
+            )
+        start = link.state.get("voltage")
+        if start is None:
+            start = float(link.send("measure_voltage"))
+        delta = volts - start
+        biggest = link.limits.get("max_step")
+        steps = 1
+        if biggest is not None:
+            steps = max(1, math.ceil(abs(delta) / biggest - 1e-9))
+        delay = link.limits.get("step_delay", 0)
+        for i in range(1, steps + 1):
+            if i > 1:
+                link.checkpoint()
+                if delay > 0:
+                    link.sleep(delay)
+            value = volts if i == steps else start + delta * i / steps
+            link.send("set_voltage", value)
+            link.state["voltage"] = value
 
 
 class Raw(Role):
@@ -88,4 +134,5 @@ class Raw(Role):
 
     @classmethod
     def call(cls, link, method, *args):
-        raise NotImplementedError
+        link.log(f"raw {method}: {args[0] if args else ''}")
+        return link.send(method, *args)

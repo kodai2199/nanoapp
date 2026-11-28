@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M2 Core</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5rem; padding: 1rem; overflow-x: auto; font-size: .8rem; line-height: 1.5; }
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M2</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M2 · Core</h1>
+  <p class="text-xl opacity-90 max-w-3xl">The part of the app that finds plugins, starts them as separate processes and runs an experiment safely: <code class="p">nanoapp_core</code>. After M2 one command runs the transfer curve of M1 through real worker processes, and killing any of them still ends with the outputs at zero. Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Why now</h3><p class="opacity-80">M1 fixed what an author writes. M2 puts the process boundary behind it (rule A6) without changing a line of the author's code.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">A command-line run drives the simulated experiment through real worker processes. Killing a worker mid-run ends with outputs at zero (roadmap).</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M2</h3><p class="opacity-80">Stored data (M3), any window (M4 to M6), the saved bench and its screen (M5), installing uv and plugins (M7), the Keithley (M9).</p></div>
+  </div>
+  <p class="opacity-80 max-w-3xl">Your <a class="link" href="#open">three answers</a> are on record. The steps are in <a class="link" href="m2_plan.html">m2_plan.html</a>.</p>
+</header>
+
+<section class="space-y-4" id="picture">
+  <h2 class="text-2xl font-bold">The picture</h2>
+  <p class="max-w-3xl">Three kinds of process. The core never loads plugin code; it only passes messages. Every instrument call of an experiment goes through the core to the worker that owns the instrument, and the limits are applied there, next to the driver.</p>
+  <figure class="fig rounded-box bg-base-200 p-4">
+    <svg viewBox="0 0 900 250" role="img" aria-label="The core between an experiment worker and one driver worker per instrument">
+      <rect class="box" x="20" y="70" width="240" height="110" rx="10"/>
+      <text class="lbl" x="140" y="100" text-anchor="middle" font-size="15" font-weight="600">Experiment worker</text>
+      <text class="muted" x="140" y="124" text-anchor="middle" font-size="12">the author's function</text>
+      <text class="muted" x="140" y="144" text-anchor="middle" font-size="12">its own environment</text>
+      <text class="muted" x="140" y="164" text-anchor="middle" font-size="12">one per run</text>
+      <rect class="hot" x="330" y="50" width="240" height="150" rx="10"/>
+      <text class="hot-t" x="450" y="82" text-anchor="middle" font-size="16">nanoapp_core</text>
+      <text class="hot-t" x="450" y="108" text-anchor="middle" font-size="12" font-weight="400">finds plugins, builds environments</text>
+      <text class="hot-t" x="450" y="128" text-anchor="middle" font-size="12" font-weight="400">starts and watches workers</text>
+      <text class="hot-t" x="450" y="148" text-anchor="middle" font-size="12" font-weight="400">run state, Stop, Pause, safe state</text>
+      <text class="hot-t" x="450" y="168" text-anchor="middle" font-size="12" font-weight="400">no Qt, no plugin code</text>
+      <rect class="box" x="640" y="30" width="240" height="85" rx="10"/>
+      <text class="lbl" x="760" y="58" text-anchor="middle" font-size="15" font-weight="600">Driver worker · smu1</text>
+      <text class="muted" x="760" y="80" text-anchor="middle" font-size="12">limits and ramps, then the driver</text>
+      <text class="muted" x="760" y="98" text-anchor="middle" font-size="12">lives while connected</text>
+      <rect class="box" x="640" y="135" width="240" height="85" rx="10"/>
+      <text class="lbl" x="760" y="163" text-anchor="middle" font-size="15" font-weight="600">Driver worker · …</text>
+      <text class="muted" x="760" y="185" text-anchor="middle" font-size="12">one per connected instrument</text>
+      <path class="thin" d="M260 125 H330 M570 90 H640 M570 170 H640"/>
+      <text class="muted" x="295" y="116" text-anchor="middle" font-size="11">pipes</text>
+      <text class="muted" x="605" y="82" text-anchor="middle" font-size="11">pipes</text>
+      <text class="muted" x="450" y="232" text-anchor="middle" font-size="12">The window (M4 to M6) and the command line both sit on top of the core.</text>
+    </svg>
+  </figure>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">What the author notices</h3><p class="opacity-85">Nothing. <code class="p">transfer_curve.py</code> and its tests stay as they are. The run object, the roles and the limits are the same code as in dev mode; only what is behind them changes.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Where the code goes</h3><p class="opacity-85">The worker side (what runs inside a plugin's environment) is added to <code class="p">nanoapp_sdk</code> as private modules. Everything else is <code class="p">nanoapp_core</code>. The spike is deleted when M2 lands, as agreed; its tests that still matter move to the core.</p></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="plugins">
+  <h2 class="text-2xl font-bold">Finding plugins and building their environments</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Step</th><th>What the core does</th><th>When it goes wrong</th></tr></thead>
+    <tbody>
+    <tr><th>Find</th><td>It is given a list of folders. Every sub-folder with a <code class="p">pyproject.toml</code> that has a <code class="p">[tool.nanoapp]</code> table is a plugin. It reads the manifest only: no plugin code runs and nothing is installed.</td><td>A plugin with a mistaken manifest is listed with its problem. The others are not affected. With no plugin at all the core still starts (A5).</td></tr>
+    <tr><th>Build</th><td>The first time a plugin is used, <code class="p">uv sync --locked</code> builds its environment from its own lock file, in the plugin's own folder. This is the same environment the author's tests use. uv fetches the right Python if the machine lacks it.</td><td>A plain message naming the plugin: uv not found, no network, or the lock file out of date. M2 expects uv on the machine; installing it is M7.</td></tr>
+    <tr><th>Start</th><td>The core starts the environment's own Python as a worker. The worker says hello with its protocol version and SDK version, then describes what its code declares.</td><td>A protocol the app does not speak is refused with both version numbers. A manifest that no longer matches the code is refused, and the message says to run <code class="p">python -m nanoapp_sdk sync</code>. A worker that dies first is reported with its exit code and last lines of output.</td></tr>
+    <tr><th>Warn</th><td>A plugin that does not list this operating system in <code class="p">systems</code> gives a warning, and the core carries on (A12).</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-85">Which folders are searched by default, and where plugins from outside are kept, is decided with the install (M7). In M2 the folders are given on the command line, and the repository's own <code class="p">plugins/</code> is the default.</p>
+  <p class="max-w-3xl opacity-85">A second first-party plugin joins <code class="p">plugins/transfer-curve/</code>: <code class="p">plugins/sim-source-meter/</code>, the simulated source meter as a driver plugin. In M1 it existed only inside the test helpers.</p>
+</section>
+
+<section class="space-y-4" id="bench">
+  <h2 class="text-2xl font-bold">The bench: which instrument plays which role</h2>
+  <p class="max-w-3xl">The core must be told which instruments exist, their limits, and which channel plays each role of the experiment. The window for this is M5. In M2 it is a small file, used by the command line and by the tests. Its format is provisional and M5 may change it.</p>
+<pre data-code><code>[instruments.smu1]
+driver  = "sim-source-meter"        # a plugin found above
+address = "SIM::1"
+
+[instruments.smu1.limits]           # per instrument, or per channel
+max_voltage = 25.0                  # V
+max_step    = 1.0                   # V
+step_delay  = 0.01                  # s
+
+[roles]                             # role of the experiment = instrument:channel
+gate  = "smu1:a"
+drain = "smu1:b"</code></pre>
+<pre data-code><code>$ python -m nanoapp_core plugins
+$ python -m nanoapp_core run transfer-curve --bench bench.toml --set step=0.5
+</code></pre>
+  <p class="max-w-3xl opacity-85">The run prints progress and the points as a table, as <code class="p">python -m nanoapp_sdk run</code> does today. Ctrl+C is Stop. Nothing is saved yet: that is M3.</p>
+  <div id="reach" data-lavish-revision="r1" class="space-y-3">
+  <h3 class="text-xl font-semibold">Is the instrument there?</h3>
+  <p class="max-w-3xl">Your question: can the app check that a machine is reachable and responding, and show it? Yes. The core keeps a state for every instrument of the bench and reports each change as an event. The Bench screen (M5) only has to show it. In M2 the command line prints it.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+    <tbody>
+    <tr><th>not connected</th><td>Nothing was tried yet. No process runs for this instrument.</td></tr>
+    <tr><th>connecting</th><td>The driver worker is starting and opening the link.</td></tr>
+    <tr><th>connected</th><td>The driver's <code class="p">connect</code> returned, and the instrument answered <code class="p">identify</code> if the driver has one. The answer is shown, for example the model and serial number.</td></tr>
+    <tr><th>not reachable</th><td>Connecting failed or took longer than 10 seconds (a setting). The reason is kept, in the driver's own words: nothing at that address, a timeout, a missing vendor driver.</td></tr>
+    <tr><th>not responding</th><td>It was connected and then stopped answering. Found by a failed call during a run, or by the check below.</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="list-disc pl-6 space-y-1 max-w-3xl opacity-90">
+    <li>Installing a driver plugin starts nothing. Only instruments listed in the bench are tried.</li>
+    <li>A run needs only the instruments its roles point at. Another instrument of the bench that is switched off does not stop the run and is not an error. The spike refused to open unless every instrument answered.</li>
+    <li>While an instrument is connected and no run uses it, the core asks it to identify itself every 5 seconds (a setting, and it can be switched off per instrument). During a run the run's own calls tell.</li>
+    <li>A driver without <code class="p">identify</code> still works: connected then means only that <code class="p">connect</code> succeeded, and there is no periodic check.</li>
+  </ul>
+<pre data-code><code>$ python -m nanoapp_core bench bench.toml
+smu1   sim-source-meter   SIM::1     connected       Simulated source meter
+smu2   keithley-2612      GPIB0::26  not reachable   no answer within 10 s
+</code></pre>
+  </div>
+  <div class="rounded-box bg-base-200 p-4 max-w-3xl"><h3 class="font-semibold">An instrument with no limits</h3><p class="opacity-85">The core refuses to start a run on it unless the caller states that the operator accepted (rule A8). The 10-second warning screen is M5. On the M2 command line the acceptance is a flag that has to be typed in full: <code class="p">--accept-no-limits</code>.</p></div>
+</section>
+
+<section class="space-y-4" id="run">
+  <h2 class="text-2xl font-bold">A run, from start to safe</h2>
+  <figure class="fig rounded-box bg-base-200 p-4">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Run states: starting, running, paused, stopping, making safe, then done, aborted or failed">
+      <rect class="box" x="20" y="60" width="120" height="50" rx="8"/><text class="lbl" x="80" y="90" text-anchor="middle" font-size="14">starting</text>
+      <rect class="hot" x="190" y="60" width="120" height="50" rx="8"/><text class="hot-t" x="250" y="90" text-anchor="middle" font-size="14">running</text>
+      <rect class="box" x="190" y="130" width="120" height="44" rx="8"/><text class="lbl" x="250" y="157" text-anchor="middle" font-size="14">paused</text>
+      <rect class="box" x="360" y="60" width="120" height="50" rx="8"/><text class="lbl" x="420" y="90" text-anchor="middle" font-size="14">stopping</text>
+      <rect class="box" x="530" y="60" width="140" height="50" rx="8"/><text class="lbl" x="600" y="90" text-anchor="middle" font-size="14">making safe</text>
+      <rect class="box" x="730" y="14" width="150" height="40" rx="8"/><text class="lbl" x="805" y="39" text-anchor="middle" font-size="14">done</text>
+      <rect class="box" x="730" y="65" width="150" height="40" rx="8"/><text class="lbl" x="805" y="90" text-anchor="middle" font-size="14">aborted</text>
+      <rect class="box" x="730" y="116" width="150" height="40" rx="8"/><text class="lbl" x="805" y="141" text-anchor="middle" font-size="14">failed</text>
+      <path class="thin" d="M140 85 H190 M310 85 H360 M480 85 H530 M670 85 H730 M700 85 V34 H730 M700 85 V136 H730 M230 110 V130 M270 130 V110 M310 152 H420 V110 M250 60 V36 H600 V60"/>
+      <text class="muted" x="425" y="28" text-anchor="middle" font-size="11">finished, error or crash</text>
+      <text class="muted" x="335" y="77" text-anchor="middle" font-size="11">Stop</text>
+      <text class="muted" x="368" y="168" text-anchor="middle" font-size="11">Stop</text>
+      <text class="muted" x="805" y="176" text-anchor="middle" font-size="11">each says: safe, or NOT safe</text>
+    </svg>
+  </figure>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>What happens</th><th>What the core does</th><th>The run ends as</th></tr></thead>
+    <tbody>
+    <tr><th>The experiment finishes</th><td>Brings every instrument of the run to its safe state, in steps no larger than the safe step.</td><td>done</td></tr>
+    <tr><th>Stop</th><td>Tells the experiment and the instruments in use. The run ends at the next checkpoint, also in the middle of a ramp. Then safe state. Stop works while starting and while paused.</td><td>aborted</td></tr>
+    <tr><th>The experiment ignores Stop</th><td>After 5 seconds (a setting) its worker is killed. Then safe state.</td><td>aborted</td></tr>
+    <tr><th>Pause, Resume</th><td>As in M1: no instrument call, no new point, outputs held. Resume continues the same run. The finished data equals that of a run never paused.</td><td></td></tr>
+    <tr><th>An error in the experiment</th><td>Reports the author's own file and line. Then safe state.</td><td>failed</td></tr>
+    <tr><th>The experiment worker dies</th><td>The instruments are in other processes and are still reachable. Safe state.</td><td>failed</td></tr>
+    <tr><th>A driver worker dies, or a call to it never returns</th><td>The run ends. A call that takes longer than its time limit (30 seconds unless set otherwise) counts as hung, and that worker is killed. The core starts the driver again, reconnects once, and brings the instrument to its safe state.</td><td>failed</td></tr>
+    <tr><th>The safe state cannot be reached</th><td>The run is marked <b>NOT safe</b>, naming the instrument and the reason. The other instruments are still made safe. The app keeps running. The window (M6) must show this so that it cannot be missed.</td><td>failed, not safe</td></tr>
+    <tr><th>The app itself is killed</th><td>Every worker notices and exits (already proven in M0). New in M2: a driver worker first brings its own instrument to the safe state, then exits. No instrument is left with an output on because the app crashed.</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-85">Limits and ramps are applied in the driver's process (rule A8). An experiment process that misbehaves, or a bug in the core, cannot send a voltage beyond the limit: the driver worker refuses it. Limits are sent with each run, so they can change between two runs without reconnecting.</p>
+</section>
+
+<section class="space-y-4" id="protocol">
+  <h2 class="text-2xl font-bold">Protocol version 2</h2>
+  <p class="max-w-3xl">Still one JSON object per line over the worker's stdin and stdout, in UTF-8, as the spike proved on the three systems. The exact fields are fixed in the plan; this is what changes.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Change</th><th>Why</th></tr></thead>
+    <tbody>
+    <tr><th>Every message of a run carries the run's id</th><td>A late message from a run that has ended is dropped instead of landing in the next run (spike finding).</td></tr>
+    <tr><th>Hello states the protocol version and the SDK version, and the core checks them</th><td>A plugin locks its own SDK, so its version can differ from the app's. The spike sent the number and never checked it.</td></tr>
+    <tr><th>Stop, Pause and Resume reach the driver workers too</th><td>A ramp runs in the driver's process, and it must stop or hold in the middle.</td></tr>
+    <tr><th>Limits travel with the start of each run</th><td>M1, F7: two runs in a row on one driver each obey their own limits.</td></tr>
+    <tr><th>A driver worker answers one call at a time</th><td>An instrument is a serial thing. Calls from two sides never interleave.</td></tr>
+    <tr><th>Anything a plugin prints goes to the run log</th><td>A stray <code class="p">print</code> can never corrupt the protocol (kept from the spike).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-85">What the core offers the window later, and the command line now: the list of plugins, connect and disconnect an instrument, start a run and get its id, Stop, Pause, Resume, and a stream of events (state, points, progress, log), each with its run id. No Qt anywhere in it (rule A7).</p>
+</section>
+
+<section class="space-y-4" id="later">
+  <h2 class="text-2xl font-bold">Deliberately left out</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>What</th><th>Where it goes</th><th>What M2 does so it fits later</th></tr></thead>
+    <tbody>
+    <tr><th>Saving runs</th><td>M3</td><td>Events carry the run id, the plugin's name and version, the parameters and the limits in force.</td></tr>
+    <tr><th>The saved bench, its screen, the 10-second warning</th><td>M5</td><td>The core takes the bench as plain data; the file is only one way to give it.</td></tr>
+    <tr data-lavish-revision="r1"><th>Searching the buses for instruments nobody listed</th><td>M5, with the first real driver (M9)</td><td>M2 checks the addresses written in the bench. Finding new ones needs each driver to say how to search, which is an addition to the SDK.</td></tr>
+    <tr><th>Installing uv, plugins from outside, updates, the Doctor page</th><td>M7</td><td>Every failure to build an environment has a plain message with a cause.</td></tr>
+    <tr><th>A sequence of runs that holds outputs between its steps</th><td>Later (rule A8 allows it)</td><td>The safe state is a step of its own in the run, so a sequence can ask to skip it.</td></tr>
+    <tr><th>Analyses and exporters as workers</th><td>M8</td><td>A worker's kind is a field of hello.</td></tr>
+    <tr><th>A plugin that builds on another plugin</th><td>When a real case appears</td><td>Nothing forbids it: each folder has its own lock file. M2 does not test it.</td></tr>
+    <tr><th>Arrays and images in a point</th><td>Later (tech stack T5)</td><td>Unchanged from M1.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">What M2 must deliver</h2>
+  <p class="opacity-80">Each line is checked by a test or a CI step. Any line can be annotated.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>No.</th><th>Requirement</th><th>Checked by</th><th>Rule</th></tr></thead>
+    <tbody>
+    <tr id="f1"><th>F1</th><td>Given folders, the core lists every plugin from the manifests alone. Nothing is imported or installed. A mistaken manifest is listed with its problem and the others still load. With no plugin, the core starts.</td><td>Tests on plugin folders made in a temporary directory, asserting no plugin module was loaded</td><td>A5, A6</td></tr>
+    <tr id="f2"><th>F2</th><td>A plugin's environment is built on first use from its own lock file. Two plugins that need different versions of the same package both run.</td><td>A test with two throwaway local packages, so no network is needed</td><td>A6, A11</td></tr>
+    <tr id="f3"><th>F3</th><td>uv missing, a failed build or an outdated lock file gives a plain message naming the plugin and the cause.</td><td>Tests of each case</td><td>A10</td></tr>
+    <tr id="f4"><th>F4</th><td>The core process never imports plugin code.</td><td>After a full run, a test finds no plugin module loaded in the core; the M0 boundary test</td><td>A6</td></tr>
+    <tr id="f5"><th>F5</th><td>A worker with another protocol version is refused, with both numbers in the message. A worker that dies before hello is reported with its exit code and last output.</td><td>Tests with a fake worker</td><td>A10</td></tr>
+    <tr id="f6"><th>F6</th><td>A manifest that no longer matches the code is refused when the worker starts, and the message says how to fix it.</td><td>A test that edits the code after <code class="p">sync</code></td><td>A2, A10</td></tr>
+    <tr id="f7"><th>F7</th><td>Every event of a run carries its id. An event from a run that has ended is dropped. A malformed or unknown message gets an error reply and breaks nothing.</td><td>Tests on the protocol with a fake worker</td><td>A8</td></tr>
+    <tr id="f8"><th>F8</th><td>The transfer curve run through workers gives the same points as in dev mode with the same seed.</td><td>One test comparing the two</td><td>A7</td></tr>
+    <tr id="f9"><th>F9</th><td>Stop, Pause and Resume, a refused limit, the ramp steps and an error with the author's line behave the same in dev mode and through workers.</td><td>One set of scenarios run both ways, with equal outcomes required</td><td>A8</td></tr>
+    <tr id="f10"><th>F10</th><td>Limits are enforced in the driver's process. A call beyond <code class="p">max_voltage</code> sent straight over the protocol is refused and nothing reaches the instrument.</td><td>A test that speaks the protocol by hand</td><td>A8</td></tr>
+    <tr id="f11"><th>F11</th><td>However a run ends (finish, Stop, error, experiment worker killed), every channel it used is at 0 V, reached in steps no larger than <code class="p">max_step</code>.</td><td>One test per ending, on a test instrument whose state lives outside the workers</td><td>A8</td></tr>
+    <tr id="f12"><th>F12</th><td>A driver worker that is killed, or hangs in a call, ends the run as failed. The core restarts it, reconnects once and brings the instrument to its safe state.</td><td>A test that kills the driver worker mid-run, and one with a driver that never returns; both read 0 V afterwards</td><td>A6, A8</td></tr>
+    <tr id="f13"><th>F13</th><td>When the safe state cannot be reached, the run says NOT safe and names the instrument. The other instruments are still made safe and the core keeps running.</td><td>A test with an instrument that cannot be reconnected</td><td>A8</td></tr>
+    <tr id="f14"><th>F14</th><td>An experiment that ignores Stop is killed after the grace time, and the run still ends safe.</td><td>A test with an experiment stuck in a loop with no checkpoint</td><td>A8</td></tr>
+    <tr id="f15"><th>F15</th><td>When the app is killed, no worker outlives it, and every instrument is brought to its safe state by its own driver worker.</td><td>The M0 orphan test, moved to the core and extended to read the voltages</td><td>A8</td></tr>
+    <tr id="f16"><th>F16</th><td>Only the transitions in the picture happen. Every change of state is an event. A start that needs a busy instrument is refused with a message. Stop works in every state.</td><td>Tests of the state machine, with no process involved</td><td>A8</td></tr>
+    <tr id="f17"><th>F17</th><td>A run on an instrument with no limits is refused unless the caller states the operator accepted.</td><td>A test of both cases</td><td>A8</td></tr>
+    <tr id="f18" data-lavish-revision="r1"><th>F18</th><td><code class="p">python -m nanoapp_core</code> offers <code class="p">plugins</code>, <code class="p">bench</code> and <code class="p">run</code>. A run prints progress and points; Ctrl+C is Stop; the exit code tells done, aborted and failed apart.</td><td>Tests that start the command on the repository's two plugins</td><td>A1, A10</td></tr>
+    <tr id="f19"><th>F19</th><td>A plugin not declared for this operating system gives a warning, and the run carries on.</td><td>A test with a manifest listing another system</td><td>A12</td></tr>
+    <tr id="f20"><th>F20</th><td>The core has no Qt and no instrument name in it. Its tests need no display, no instrument and no network, and write only in temporary folders. They pass on Linux, Windows and macOS.</td><td>The boundary test; CI on the three systems</td><td>A5, A7, A12</td></tr>
+    <tr id="f21"><th>F21</th><td>The spike is removed from the repository, with its CI steps. The README and CLAUDE.md describe what replaces it.</td><td>Review; I ask you before touching CLAUDE.md</td><td>A15</td></tr>
+    <tr id="f22" data-lavish-revision="r1"><th>F22</th><td>Every instrument of the bench has a state: not connected, connecting, connected, not reachable or not responding, with the reason. Every change is an event. An instrument that does not answer within the time limit is reported as not reachable and blocks nothing.</td><td>Tests with a fake instrument that answers, one that never answers and one that stops answering</td><td>A10</td></tr>
+    <tr id="f23" data-lavish-revision="r1"><th>F23</th><td>A run starts when the instruments its roles use are connected, whatever the state of the others. A run that needs an unreachable instrument is refused before anything is sent, naming it.</td><td>A test with a bench of two instruments, one switched off</td><td>A8, A10</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="open" data-lavish-revision="r2">
+  <h2 class="text-2xl font-bold">Your three answers, on record</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Question</th><th>Your answer</th><th>What it means for M2</th></tr></thead>
+    <tbody>
+    <tr><th>Q1 · May the core use the SDK's code?</th><td>Yes: the core may import <code class="p">nanoapp_sdk</code>. You asked what I recommend: this one.</td><td>Manifests, parameter checks and the protocol exist once, in the SDK. The boundary test changes: the core may import the standard library and <code class="p">nanoapp_sdk</code>, and still no plugin and no Qt. Hello carries the SDK version of each plugin, because a plugin locks its own.</td></tr>
+    <tr><th>Q2 · A new experiment process for every run?</th><td>A new process for every run</td><td>An edited experiment file is used by the next run. Driver workers still live as long as the instrument is connected.</td></tr>
+    <tr><th>Q3 · Several runs at the same time?</th><td>One run at a time in M2</td><td>A second start while a run is active is refused with a message. Run ids and one worker per instrument are kept, so the limit can be lifted later.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>You asked</th><th>Short answer</th><th>In full</th></tr></thead>
+    <tbody><tr><th>Can the app check that a machine is reachable and responding, and show it?</th><td>Yes</td><td><a class="link" href="#reach">Is the instrument there?</a>, F22 and F23.</td></tr></tbody>
+  </table></div>
+  <p class="opacity-85">Approved by Giulio as version 1.0 on 2026-11-28.</p>
+</section>
+
+<section class="space-y-4" id="risks">
+  <h2 class="text-2xl font-bold">What could go wrong</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <tbody>
+    <tr><th>Dev mode and the real thing drift apart</th><td>Then an author's tests prove nothing. F8 and F9 run the same scenarios both ways and require equal results.</td></tr>
+    <tr><th>A dead driver cannot switch its instrument off</th><td>The safe state after a driver crash depends on reconnecting. With real hardware that can fail (a locked GPIB bus, a cable). M2 then says NOT safe and names the instrument; it never claims a safe end it could not check. M9 tests this on the Keithley.</td></tr>
+    <tr><th>Tests with processes depend on timing</th><td>They wait for events, never for fixed delays, and CI runs them on the three systems. The state machine is tested alone, with no process (F16).</td></tr>
+    <tr><th>Killing processes differs on Windows</th><td>The spike's kill and orphan tests passed there in M0. M2 starts the environment's Python directly instead of through uv, which removes one process in between; the same tests guard it.</td></tr>
+    <tr><th>The simulated instrument forgets its voltages when its worker dies</th><td>So it cannot show that a crash ended at 0 V. The tests use a fake instrument whose state lives outside the worker.</td></tr>
+    <tr><th>Speed</th><td>The spike measured about 0.15 ms for a call that crosses two processes. M2 measures it again and prints it in CI; it is not a pass or fail line.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="after">
+  <h2 class="text-2xl font-bold">What happens next</h2>
+  <p class="max-w-3xl">The steps are in <a class="link" href="m2_plan.html">m2_plan.html</a>, each with its failing tests first. After your go-ahead the work happens on the branch <code class="p">m2-core</code>, and nothing is pushed without your word.</p>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr data-lavish-revision="r1"><td>0.2</td><td>2026-11-28</td><td>From your question: the state of each instrument (reachable, responding), the <code class="p">bench</code> command, F22 and F23; searching the buses is left for later.</td></tr><tr data-lavish-revision="r2"><td>1.0</td><td>2026-11-28</td><td>Q1 to Q3 answered, all as recommended. Approved.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Draft 0.2", "timestamp": "2026-11-28T08:23:00Z", "summary": "Instrument states: reachable and responding, shown by a bench command (F22, F23)" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T08:40:00Z", "summary": "Q1 to Q3 recorded; approved" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[project]
+name = "file-source-meter"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+# A test plugin: its state lives in a folder, so a test can read it after the worker is killed.
+# No dev group, so its environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = ["file_source_meter:FileSourceMeter"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "file_source_meter:FileSourceMeter"
+kind = "driver"
+name = "File source meter"
+roles = ["SourceMeter", "Raw"]
+channels = ["a", "b"]
+# <<< nanoapp

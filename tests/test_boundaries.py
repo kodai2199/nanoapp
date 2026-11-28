@@ -1,6 +1,6 @@
 """Import boundaries between the packages (M0 spec, F3).
 
-The core and the SDK may import the standard library and themselves, nothing else.
+The SDK may import the standard library and itself, nothing else; the core may also import the SDK.
 A plugin may import whatever its own environment holds, but of NanoApp only the SDK
 (M1 spec, F18).
 The check reads `import` statements, wherever they are in a file. It does not see
@@ -18,8 +18,10 @@ PLUGINS = PACKAGES.parent / "plugins"
 NANOAPP = {"nanoapp", "nanoapp_core", "nanoapp_sdk"}
 
 
-def foreign_imports(source: str, own: str) -> list[str]:
-    """Top-level names imported by `source` that are neither standard library nor `own`."""
+def foreign_imports(
+    source: str, own: str, allowed: frozenset[str] | set[str] = frozenset()
+) -> list[str]:
+    """Top-level names imported by `source` that are not standard library, `own` or `allowed`."""
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -30,16 +32,18 @@ def foreign_imports(source: str, own: str) -> list[str]:
             continue
         for name in names:
             top = name.split(".")[0]
-            if top != own and top not in sys.stdlib_module_names:
+            if top != own and top not in allowed and top not in sys.stdlib_module_names:
                 found.append(top)
     return found
 
 
-def violations(package_dir: Path, own: str) -> list[str]:
+def violations(
+    package_dir: Path, own: str, allowed: frozenset[str] | set[str] = frozenset()
+) -> list[str]:
     """One `path: module` line for every foreign import under `package_dir`."""
     lines = []
     for path in sorted(package_dir.rglob("*.py")):
-        for name in foreign_imports(path.read_text(encoding="utf-8"), own):
+        for name in foreign_imports(path.read_text(encoding="utf-8"), own, allowed):
             lines.append(f"{path.relative_to(PACKAGES)}: {name}")
     return lines
 
@@ -62,13 +66,40 @@ def test_checker_tells_foreign_imports_apart(source: str, expected: list[str]) -
 
 
 @pytest.mark.parametrize(
-    ("folder", "own"),
-    [("nanoapp-core", "nanoapp_core"), ("nanoapp-sdk", "nanoapp_sdk")],
+    ("folder", "own", "allowed"),
+    [
+        ("nanoapp-core", "nanoapp_core", {"nanoapp_sdk"}),
+        ("nanoapp-sdk", "nanoapp_sdk", set()),
+    ],
 )
-def test_package_imports_only_the_standard_library(folder: str, own: str) -> None:
+def test_package_imports_only_what_it_may(
+    folder: str, own: str, allowed: set[str]
+) -> None:
     source_dir = PACKAGES / folder / "src" / own
     assert source_dir.is_dir(), f"{source_dir} is missing"
-    assert violations(source_dir, own) == []
+    assert violations(source_dir, own, allowed) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import nanoapp_sdk.manifest\nfrom nanoapp_sdk import manifest", []),
+        ("import json\nfrom nanoapp_core import runs", []),
+        ("import PySide6.QtCore", ["PySide6"]),
+        ("from numpy import array", ["numpy"]),
+        ("from nanoapp.main import main", ["nanoapp"]),
+        ("import transfer_curve", ["transfer_curve"]),
+    ],
+)
+def test_core_may_import_the_sdk_and_nothing_else(
+    source: str, expected: list[str]
+) -> None:
+    found = foreign_imports(source, own="nanoapp_core", allowed={"nanoapp_sdk"})
+    assert found == expected
+
+
+def test_sdk_may_not_import_the_core() -> None:
+    assert foreign_imports("import nanoapp_core", own="nanoapp_sdk") == ["nanoapp_core"]
 
 
 def nanoapp_imports(source: str) -> list[str]:

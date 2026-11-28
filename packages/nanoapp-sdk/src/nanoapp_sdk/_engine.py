@@ -84,10 +84,11 @@ class Link:
 class Port:
     """What an experiment gets for a role argument: the role's methods, positional only."""
 
-    def __init__(self, role, link, control):
+    def __init__(self, role, link, control, carry=None):
         self._role = role
         self._link = link
         self._control = control
+        self._carry = carry  # how a call is carried out; None: ``role.call`` here
 
     def __getattr__(self, method):
         role = self._role
@@ -104,6 +105,8 @@ class Port:
                     f"write the values without names ({', '.join(kwargs)})"
                 )
             self._control.checkpoint()
+            if self._carry is not None:
+                return self._carry(method, args)
             return role.call(self._link, method, *args)
 
         return call
@@ -269,6 +272,26 @@ def _run_error(exc: BaseException) -> RunError:
     )
 
 
+def play(spec, values, ports, control, sink, result, stop_after=None) -> None:
+    """Run ``spec.func`` on the calling thread and settle ``result.state`` and ``.error``.
+
+    The part of a run that is the same in one process and in a worker. ``ports`` maps each
+    role argument to its ``Port`` (the worker's ports carry their calls to the app core);
+    the ending rules are those of ``execute``.
+    """
+    error = None
+    try:
+        spec.func(Run(control, spec.columns, sink, stop_after), **ports, **values)
+    except Aborted:
+        pass
+    except Exception as exc:
+        error = _run_error(exc)
+    if control.stop_requested:
+        result.state = "aborted"
+    elif error is not None:
+        result.state, result.error = "failed", error
+
+
 def execute(
     spec,
     params: dict | None,
@@ -307,17 +330,7 @@ def execute(
             binding.argument: Port(binding.role, link, control)
             for binding, link in zip(bindings, links)
         }
-        error = None
-        try:
-            spec.func(Run(control, spec.columns, sink, stop_after), **ports, **values)
-        except Aborted:
-            pass
-        except Exception as exc:
-            error = _run_error(exc)
-        if control.stop_requested:
-            result.state = "aborted"
-        elif error is not None:
-            result.state, result.error = "failed", error
+        play(spec, values, ports, control, sink, result, stop_after)
 
         control.disarm()
         for binding, link in zip(bindings, links):

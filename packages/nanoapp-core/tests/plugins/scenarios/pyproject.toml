@@ -1,0 +1,159 @@
+[project]
+name = "scenarios"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+# test plugin: experiments for the session tests, each a few lines.
+# No dev group, so its environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = [
+  "scenarios:sweep",
+  "scenarios:divides",
+  "scenarios:beyond",
+  "scenarios:catches_limit",
+  "scenarios:swallows",
+  "scenarios:ignores_stop",
+  "scenarios:prints",
+  "scenarios:asks",
+  "scenarios:needs_stage",
+]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "scenarios:sweep"
+kind = "experiment"
+name = "Sweep"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+  { name = "vd", unit = "V" },
+  { name = "i", unit = "A" },
+]
+plots = []
+parameters = [
+  { name = "start", type = "float", unit = "V", default = 0.0 },
+  { name = "stop", type = "float", unit = "V", default = 2.0 },
+  { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001 },
+  { name = "drain_v", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:divides"
+kind = "experiment"
+name = "Divides"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:beyond"
+kind = "experiment"
+name = "Beyond"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:catches_limit"
+kind = "experiment"
+name = "Catches limit"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "caught", unit = "" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:swallows"
+kind = "experiment"
+name = "Swallows"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:ignores_stop"
+kind = "experiment"
+name = "Ignores stop"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:prints"
+kind = "experiment"
+name = "Prints"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:asks"
+kind = "experiment"
+name = "Asks"
+roles = [
+  { name = "inst", role = "Raw" },
+]
+columns = [
+  { name = "idn", unit = "" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:needs_stage"
+kind = "experiment"
+name = "Needs a stage"
+roles = [
+  { name = "stage", role = "Thermometer" },
+]
+columns = [
+  { name = "t", unit = "K" },
+]
+plots = []
+parameters = []
+# <<< nanoapp

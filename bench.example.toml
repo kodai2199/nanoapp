@@ -1,0 +1,18 @@
+# An example bench: the instruments of the lab and the roles an experiment can play.
+# Try it with:  uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml
+
+# One table per instrument; its name (smu1) is yours to choose.
+[instruments.smu1]
+driver = "sim-source-meter"  # the plugin that talks to it (see: python -m nanoapp_core plugins)
+address = "SIM::1"           # where to reach it: a VISA resource name for a real instrument
+
+# Limits are enforced by the driver's process, whatever the experiment asks for.
+[instruments.smu1.limits]
+max_voltage = 25  # volts; no channel may be set beyond it, in either direction
+max_step = 1.0    # volts; a larger change is walked in steps of at most this
+step_delay = 0.01 # seconds; the wait between two steps of such a walk
+
+# The roles: the names an experiment uses for what it needs -> "instrument:channel".
+[roles]
+gate = "smu1:a"  # the transfer-curve experiment drives the gate ...
+drain = "smu1:b" # ... and reads the current at the drain

@@ -6,7 +6,7 @@ from nanoapp_sdk.errors import Aborted, DeclarationError, LimitError, ParameterE
 from nanoapp_sdk.experiment import experiment
 from nanoapp_sdk.params import Param
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Aborted",

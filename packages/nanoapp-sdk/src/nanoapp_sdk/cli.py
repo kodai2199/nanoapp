@@ -7,7 +7,7 @@ import sys
 import threading
 from pathlib import Path
 
-from nanoapp_sdk import manifest
+from nanoapp_sdk import _worker, manifest
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _run_error, bind, execute
 from nanoapp_sdk.errors import ParameterError
@@ -43,7 +43,12 @@ def main(argv=None, folder=None) -> int:
     """
     parser = _parser()
     folder = Path.cwd() if folder is None else Path(folder)
+    words = sys.argv[1:] if argv is None else list(argv)
     try:
+        if words[:1] == ["worker"]:  # the app core's, not the author's: no help text
+            if len(words) != 2:
+                raise _CliError("worker needs one argument, module:object")
+            return _worker.main(words[1])
         args = parser.parse_args(argv)
         if args.command is None:
             parser.print_help()

@@ -1,0 +1,184 @@
+"""Find the plugins in some folders, from their manifests alone.
+
+Nothing is imported or installed: a plugin is known by the ``[tool.nanoapp]`` table of its
+``pyproject.toml`` and the generated part written there by ``python -m nanoapp_sdk sync``.
+"""
+
+import dataclasses
+import sys
+import tomllib
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from nanoapp_sdk import manifest
+
+__all__ = ["Entry", "Plugin", "PluginNotFound", "current_system", "find", "resolve"]
+
+_SYSTEMS = {
+    "linux": "linux",
+    "win32": "windows",
+    "cygwin": "windows",
+    "darwin": "macos",
+}
+_KINDS = ("experiment", "driver")
+_SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated part.'
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One experiment or driver a plugin offers, as its manifest declares it."""
+
+    plugin: str
+    ref: str
+    kind: str
+    name: str
+    declared: Mapping[str, object]
+
+
+@dataclass(frozen=True)
+class Plugin:
+    """A plugin folder. ``problem`` is a plain sentence when it cannot be used."""
+
+    name: str
+    version: str
+    folder: Path
+    entries: tuple[Entry, ...]
+    systems: tuple[str, ...]
+    requires: tuple[Mapping[str, object], ...]
+    problem: str | None
+    warnings: tuple[str, ...]
+
+
+class PluginNotFound(LookupError):
+    """A reference names no usable plugin or entry. The message says what exists."""
+
+
+def current_system() -> str:
+    """Return ``"linux"``, ``"windows"`` or ``"macos"``, from ``sys.platform``."""
+    if sys.platform.startswith("linux"):
+        return "linux"
+    return _SYSTEMS.get(sys.platform, sys.platform)
+
+
+def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
+    """Return the plugins in the sub-folders of ``folders``, sorted by name.
+
+    A sub-folder is a plugin when its ``pyproject.toml`` has a ``[tool.nanoapp]`` table; a
+    plugin that cannot be used is listed with its ``problem`` set. The plugin's code is
+    never imported.
+    """
+    system = system or current_system()
+    found: list[Plugin] = []
+    seen: dict[str, Plugin] = {}
+    for root in folders:
+        root = Path(root).resolve()  # workers start in the plugin folder
+        if not root.is_dir():
+            continue
+        for folder in sorted(root.iterdir(), key=lambda path: path.name):
+            if folder.name.startswith(".") or not folder.is_dir():
+                continue
+            if not _is_plugin(folder):
+                continue
+            plugin = _read(folder, system)
+            other = seen.get(plugin.name)
+            if other is not None:
+                plugin = dataclasses.replace(
+                    plugin,
+                    entries=(),
+                    problem=(
+                        f"{plugin.name} is already provided by {other.folder}; "
+                        f"this folder is ignored"
+                    ),
+                )
+            else:
+                seen[plugin.name] = plugin
+            found.append(plugin)
+    return sorted(found, key=lambda plugin: plugin.name)
+
+
+def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> Entry:
+    """Return the entry ``ref`` names, or raise ``PluginNotFound`` saying why not.
+
+    ``ref`` is a plugin name (it must have exactly one entry of ``kind``) or
+    ``"<plugin name>:<module>:<object>"``.
+    """
+    name, _, entry_ref = ref.partition(":")
+    plugin = next((p for p in plugins if p.name == name and p.problem is None), None)
+    if plugin is None:
+        broken = next((p for p in plugins if p.name == name), None)
+        if broken is not None:
+            raise PluginNotFound(f"The plugin {name} cannot be used: {broken.problem}")
+        names = ", ".join(sorted({p.name for p in plugins})) or "none"
+        raise PluginNotFound(
+            f"There is no plugin named {name}. Plugins found: {names}."
+        )
+    matching = [
+        entry
+        for entry in plugin.entries
+        if entry.kind == kind and (not entry_ref or entry.ref == entry_ref)
+    ]
+    if len(matching) == 1:
+        return matching[0]
+    if not matching:
+        wanted = f" '{entry_ref}'" if entry_ref else ""
+        have = ", ".join(f"{e.ref} ({e.kind})" for e in plugin.entries) or "none"
+        raise PluginNotFound(
+            f"The plugin {name} has no {kind} entry{wanted}. Its entries: {have}."
+        )
+    refs = ", ".join(entry.ref for entry in matching)
+    raise PluginNotFound(
+        f"The plugin {name} has several {kind} entries; name one as "
+        f"{name}:<module>:<object>. They are: {refs}."
+    )
+
+
+def _is_plugin(folder: Path) -> bool:
+    path = folder / "pyproject.toml"
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except OSError, UnicodeDecodeError:
+        return False
+    try:
+        tool = tomllib.loads(text).get("tool")
+    except tomllib.TOMLDecodeError:
+        # Cannot tell from the data; a mention of the table is enough to report it.
+        return "tool.nanoapp" in text
+    return isinstance(tool, dict) and "nanoapp" in tool
+
+
+def _read(folder: Path, system: str) -> Plugin:
+    try:
+        data = manifest.read(folder)
+    except manifest.ManifestError as error:
+        return Plugin(folder.name, "", folder, (), (), (), str(error), ())
+    name = str(data["name"]) or folder.name
+    version = str(data["version"])
+    systems = tuple(data["systems"])
+    requires = tuple(data["requires"])
+    warnings = ()
+    if system not in systems:
+        warnings = (f"{name} is not declared for {system}; it may not work here",)
+
+    def unusable(problem: str) -> Plugin:
+        return Plugin(name, version, folder, (), systems, requires, problem, warnings)
+
+    blocks = {b.get("entry"): b for b in data["declared"]}
+    entries = []
+    for ref in data["entries"]:
+        block = blocks.get(ref)
+        if block is None:
+            return unusable(
+                f"{folder / 'pyproject.toml'}: {ref} is not in the generated part. "
+                + _SYNC.format(folder=folder)
+            )
+        kind, title = block.get("kind"), block.get("name")
+        if kind not in _KINDS or not isinstance(title, str):
+            return unusable(
+                f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged. "
+                + _SYNC.format(folder=folder)
+            )
+        entries.append(Entry(name, ref, kind, title, block))
+    return Plugin(
+        name, version, folder, tuple(entries), systems, requires, None, warnings
+    )

@@ -4,6 +4,7 @@ import json
 import queue
 import subprocess
 import threading
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -62,6 +63,7 @@ class WorkerProcess:
         self._next_id = 0
         self._dead = threading.Event()
         self._hello = threading.Event()
+        self._stderr_tail: deque[str] = deque(maxlen=20)
         self._requests: queue.Queue[tuple[int, str, dict] | None] = queue.Queue()
         self._proc = subprocess.Popen(
             argv,
@@ -98,8 +100,18 @@ class WorkerProcess:
         if self.hello is None:
             if deadline_hit:
                 raise WorkerTimeout(f"{self.name}: no hello within {timeout} s")
-            raise WorkerDied(f"{self.name}: exited before hello")
+            raise WorkerDied(self._startup_failure())
         return self.hello
+
+    def _startup_failure(self) -> str:
+        """Why the worker never said hello: its exit code and the last lines of its stderr."""
+        try:
+            code = self._proc.wait(2)
+        except subprocess.TimeoutExpired:
+            code = None
+        self._threads[1].join(2)  # the stderr reader, so the tail is complete
+        tail = "".join(f"\n  {line}" for line in self._stderr_tail)
+        return f"{self.name}: exited before hello (exit code {code}){tail}"
 
     def notify(self, method: str, params: dict | None = None) -> None:
         self._send({"method": method, "params": params or {}})
@@ -214,7 +226,9 @@ class WorkerProcess:
 
     def _read_stderr(self) -> None:
         for raw in iter(self._proc.stderr.readline, b""):
-            self._log(raw.decode("utf-8", errors="replace").rstrip("\r\n"))
+            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            self._stderr_tail.append(line)
+            self._log(line)
 
     def _log(self, line: str) -> None:
         self._events.put(("log", {"worker": self.name, "line": line}))

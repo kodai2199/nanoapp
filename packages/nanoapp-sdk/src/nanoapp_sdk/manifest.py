@@ -154,13 +154,23 @@ def declared_from_code(folder) -> list:
     module cannot be imported, a name is not in it, or the object is neither an
     experiment nor a driver; the message names the entry.
     """
+    return [describe(entry, obj) for entry, obj in load(folder).items()]
+
+
+def load(folder) -> dict:
+    """Import every entry of the manifest and return ``{entry: object}``, in order.
+
+    The import is fresh and leaves nothing behind: see ``declared_from_code``, which
+    raises the same ``ManifestError``. Code the objects import later, while they run,
+    no longer finds the plugin folder on ``sys.path``.
+    """
     path = _pyproject(folder)
     entries = read(folder)["entries"]
     root = Path(folder).resolve()
     saved_path = list(sys.path)
     saved_modules = dict(sys.modules)
     saved_bytecode = sys.dont_write_bytecode
-    declared = []
+    loaded_objects = {}
     try:
         sys.dont_write_bytecode = True  # a rewritten file must never meet a stale .pyc
         sys.path.insert(0, str(root))
@@ -192,7 +202,7 @@ def declared_from_code(folder) -> list:
                 raise ManifestError(
                     f"{path}: entry '{entry}' is neither an @experiment nor a @driver"
                 )
-            declared.append(describe(entry, obj))
+            loaded_objects[entry] = obj
     finally:
         sys.dont_write_bytecode = saved_bytecode
         sys.path[:] = saved_path
@@ -201,7 +211,7 @@ def declared_from_code(folder) -> list:
                 del sys.modules[loaded]
         for loaded, module in saved_modules.items():
             sys.modules[loaded] = module
-    return declared
+    return loaded_objects
 
 
 def render(declared: list) -> str:

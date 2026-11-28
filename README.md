@@ -19,18 +19,47 @@ uv run pytest
 uv run ruff check
 ```
 
+After you change a text in the QML (`qsTr`) or a bridge in `src/nanoapp/bridges/`, refresh what is generated from
+it; CI fails when it is out of date:
+
+```bash
+uv run python scripts/translations.py   # app_en.ts, app_it.ts and their .qm in src/nanoapp/i18n/
+uv run python scripts/bridge_types.py   # the types qmllint uses for NanoApp.Bridge
+```
+
+Both take `--check`, which changes nothing and exits 1 when a file is out of date. Lint the QML with
+`git ls-files 'src/nanoapp/qml/**/*.qml' | xargs uv run pyside6-qmllint --max-warnings 0 -I src/nanoapp/qml`.
+It catches a misspelt bridge property or method in a read or a call; it does not check how many arguments a call has,
+nor an assignment to a member that does not exist.
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `src/nanoapp/` | The app: window, QML, the Qt bridge |
+| `src/nanoapp/` | The app: the window and its QML (`qml/`), the bridges to the core (`bridges/`), the translations (`i18n/`) |
 | `packages/nanoapp-core/` | Run control, workers and data. Standard library only, no Qt |
 | `packages/nanoapp-sdk/` | What a plugin author imports. Standard library only, Python 3.11 and newer |
 | `plugins/` | The plugins that ship with the repository: a simulated source meter and the transfer curve |
-| `tests/` | Tests that cross packages |
+| `scripts/` | `translations.py` and `bridge_types.py`: regenerate the translations and the bridge types |
+| `tests/` | Tests that cross packages, and the window's tests (drawn off-screen) |
 | `specs/` | Constitution, tech stack, roadmap, and a spec and plan per milestone |
 
 ## Try it
+
+The window: users, experiment groups and settings (the bench comes in a later milestone). It speaks English or Italian;
+each user keeps their own choice.
+
+```bash
+uv run nanoapp
+```
+
+Keys: Esc (or Alt+Left) goes back one screen, Ctrl+, opens the settings, Ctrl+N makes a new user or group.
+`uv run nanoapp --check` opens the window once and closes it, to see that it loads. To see the screens without
+opening it, draw them off-screen into pictures, one per view, colour scheme and language:
+
+```bash
+uv run python -m nanoapp.shots pictures
+```
 
 The command line of the core lists the plugins, connects the instruments of a bench and runs an experiment.
 Ctrl+C stops a run and brings the instruments to their safe state.

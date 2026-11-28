@@ -1,0 +1,125 @@
+"""Test set-up for the whole repository: no test writes under the real home (M3 spec, F14).
+
+Before any test module is imported, home and the per-user folders of every system point
+at a temporary folder, so code that looks for them finds the fake ones. An audit hook
+then refuses, with PermissionError, any write by the test process under the real home
+outside the repository and the temporary folder. uv keeps its real cache and Pythons, so
+plugin environments are not built again from the network. The SDK's own test run on
+Python 3.11 loads this file too, so it keeps to 3.11 syntax.
+"""
+
+import atexit
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+_REAL_HOME = Path.home()
+_ROOT = Path(__file__).resolve().parent
+_FAKE = Path(tempfile.mkdtemp(prefix="nanoapp-home-")).resolve()
+atexit.register(shutil.rmtree, _FAKE, ignore_errors=True)
+
+
+def _uv_dir(*args: str) -> str | None:
+    try:
+        done = subprocess.run(["uv", *args], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip() or None
+
+
+# uv's own folders stay where they are (they hold downloads, never test data).
+for _variable, _args in (
+    ("UV_CACHE_DIR", ("cache", "dir")),
+    ("UV_PYTHON_INSTALL_DIR", ("python", "dir")),
+):
+    if not os.environ.get(_variable):
+        _found = _uv_dir(*_args)
+        if _found:
+            os.environ[_variable] = _found
+
+os.environ["NANOAPP_TEST_REAL_HOME"] = str(_REAL_HOME)
+os.environ["HOME"] = str(_FAKE)
+os.environ["USERPROFILE"] = str(_FAKE)
+os.environ["APPDATA"] = str(_FAKE / "AppData" / "Roaming")
+os.environ["LOCALAPPDATA"] = str(_FAKE / "AppData" / "Local")
+for _variable, _sub in (
+    ("XDG_CONFIG_HOME", ".config"),
+    ("XDG_STATE_HOME", ".local/state"),
+    ("XDG_DATA_HOME", ".local/share"),
+    ("XDG_CACHE_HOME", ".cache"),
+    ("XDG_DOCUMENTS_DIR", "Documents"),
+):
+    os.environ[_variable] = str(_FAKE / _sub)
+
+
+def _key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path)).rstrip("\\/") + os.sep
+
+
+_HOME_KEYS = {_key(str(_REAL_HOME)), _key(os.path.realpath(_REAL_HOME))}
+_temp = tempfile.gettempdir()
+_ALLOWED = {
+    _key(str(p))
+    for p in (
+        _ROOT,
+        _FAKE,
+        _temp,
+        os.path.realpath(_temp),
+        os.environ.get("UV_CACHE_DIR"),
+    )
+    if p
+}
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+_PATH_EVENTS = {"os.mkdir", "os.remove", "os.rmdir", "os.truncate", "shutil.rmtree"}
+_inside = threading.local()
+
+
+def _refused(raw: object) -> str | None:
+    """The path when writing to it would touch the real home, else None."""
+    if isinstance(raw, int) or raw is None:
+        return None
+    try:
+        key = _key(os.fsdecode(raw))
+    except (TypeError, ValueError):
+        return None
+    if not any(key.startswith(home) for home in _HOME_KEYS):
+        return None
+    if any(key.startswith(allowed) for allowed in _ALLOWED):
+        return None
+    return key.rstrip(os.sep)
+
+
+def _guard(event: str, args: tuple) -> None:
+    if getattr(_inside, "busy", False):
+        return
+    if event == "open":
+        path, mode, flags = args
+        writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
+            isinstance(flags, int) and flags & _WRITE_FLAGS
+        )
+        targets = (path,) if writing else ()
+    elif event in ("os.rename", "os.replace", "os.link", "os.symlink"):
+        targets = args[:2]
+    elif event in _PATH_EVENTS:
+        targets = args[:1]
+    else:
+        return
+    _inside.busy = True
+    try:
+        for target in targets:
+            refused = _refused(target)
+            if refused is not None:
+                raise PermissionError(
+                    f"A test tried to write under the real home folder: {refused}"
+                )
+    finally:
+        _inside.busy = False
+
+
+sys.addaudithook(_guard)

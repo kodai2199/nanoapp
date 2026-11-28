@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
+
 
 class Run:
     """What an experiment may ask of its run. Every call is a checkpoint.
@@ -11,7 +13,11 @@ class Run:
     """
 
     def __init__(self, control, columns, sink, stop_after=None):
-        raise NotImplementedError
+        self._control = control
+        self._columns = dict(columns)
+        self._sink = sink
+        self._stop_after = stop_after
+        self._count = 0
 
     def emit(self, **values) -> None:
         """Record one point. Only emitted points are data.
@@ -21,7 +27,28 @@ class Run:
         number, text, True or False; anything else raises ``TypeError`` naming the column.
         With ``stop_after=N``, Stop is requested once the N-th point is recorded.
         """
-        raise NotImplementedError
+        self._control.checkpoint()
+        declared = ", ".join(self._columns)
+        for column in values:
+            if column not in self._columns:
+                raise ValueError(
+                    f"unknown column '{column}'; the declared columns are: {declared}"
+                )
+        for column in self._columns:
+            if column not in values:
+                raise ValueError(
+                    f"column '{column}' is missing; the declared columns are: {declared}"
+                )
+        for column, value in values.items():
+            if not isinstance(value, (int, float, str)):  # bool is an int
+                raise TypeError(
+                    f"column '{column}' must be a number, text, True or False; "
+                    f"got {type(value).__name__}"
+                )
+        self._sink.point({column: values[column] for column in self._columns})
+        self._count += 1
+        if self._stop_after is not None and self._count >= self._stop_after:
+            self._control.request_stop()
 
     def sweep(self, start, stop, step):
         """Give the values from ``start`` to ``stop``, both ends included.
@@ -30,22 +57,57 @@ class Run:
         Values are computed in decimal, so ``sweep(0, 0.3, 0.1)`` gives 0.0, 0.1, 0.2, 0.3.
         If the steps do not land on ``stop``, a last shorter step does. Every value is a
         float. Progress is reported as ``(values finished, values in all)``: after each
-        turn of the loop.
+        turn of the loop. A step of zero is refused at the call, before the loop starts.
         """
-        raise NotImplementedError
+        self._control.checkpoint()
+        values = _sweep_values(start, stop, step)
+        return self._walk(values)
+
+    def _walk(self, values):
+        total = len(values)
+        for done, value in enumerate(values, start=1):
+            self._control.checkpoint()
+            yield value
+            self._sink.progress(done, total)
 
     def sleep(self, seconds) -> None:
         """Wait. Stop cuts the wait short; Pause stops its clock."""
-        raise NotImplementedError
+        self._control.sleep(seconds)
 
     def progress(self, done, total) -> None:
         """Report progress for a loop that does not use ``sweep``."""
-        raise NotImplementedError
+        self._control.checkpoint()
+        self._sink.progress(done, total)
 
     def log(self, message) -> None:
         """Add a line to the run log."""
-        raise NotImplementedError
+        self._control.checkpoint()
+        self._sink.log(str(message))
 
     def check(self) -> None:
         """A checkpoint and nothing else."""
-        raise NotImplementedError
+        self._control.checkpoint()
+
+
+def _decimal(value, what):
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        raise ValueError(f"sweep: {what} must be a number; got {value!r}") from None
+    if not number.is_finite():
+        raise ValueError(f"sweep: {what} must be a finite number; got {value!r}")
+    return number
+
+
+def _sweep_values(start, stop, step):
+    """The values of a sweep, both ends included, as floats."""
+    first, last = _decimal(start, "start"), _decimal(stop, "stop")
+    size = abs(_decimal(step, "step"))
+    if size == 0:
+        raise ValueError("sweep: step must not be zero")
+    direction = 1 if last >= first else -1
+    count = int(abs(last - first) // size)
+    values = [first + direction * size * i for i in range(count + 1)]
+    if values[-1] != last:
+        values.append(last)
+    return [float(v) for v in values]

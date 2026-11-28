@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
-from nanoapp_sdk.driver import driver
+import threading
+
 from nanoapp_sdk import roles as _roles
+from nanoapp_sdk._control import Control
+from nanoapp_sdk._engine import Result, _run_error, bind, execute
+from nanoapp_sdk.driver import driver
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.experiment import ExperimentSpec
 from nanoapp_sdk.manifest import check_plugin
+from nanoapp_sdk.params import check_values
 
 __all__ = ["SimSourceMeter", "check_plugin", "run", "start"]
 
@@ -23,9 +30,12 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points.
 
-    Drivers are used as given: ``connect`` and ``disconnect`` are not called.
+    Drivers are used as given: ``connect`` and ``disconnect`` are not called. A refused
+    parameter, binding or limit raises ``ParameterError`` before anything runs.
     """
-    raise NotImplementedError
+    spec = _spec_of(experiment)
+    roles = _with_defaults(spec, roles)
+    return execute(spec, params, roles, limits, Control(), stop_after=stop_after)
 
 
 def start(experiment, *, params=None, roles=None, limits=None, stop_after=None):
@@ -35,9 +45,107 @@ def start(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     (False if it ended or the timeout passed first). ``handle.resume()``,
     ``handle.stop()``. ``handle.wait(timeout=None)`` returns the result, or None if the
     run is not over after ``timeout`` seconds. ``handle.points`` is a copy of the points
-    so far.
+    so far. A refused parameter, binding or limit raises ``ParameterError`` here, on
+    the calling thread, before the thread starts.
     """
-    raise NotImplementedError
+    spec = _spec_of(experiment)
+    roles = _with_defaults(spec, roles)
+    check_values(spec.parameters, params)
+    bind(spec, roles, limits)
+    return _Handle(spec, params, roles, limits, stop_after)
+
+
+class _Handle:
+    """A run on another thread. See ``start``."""
+
+    def __init__(self, spec, params, roles, limits, stop_after):
+        self._control = Control()
+        self._points = []
+        self._result = None
+
+        def work():
+            try:
+                self._result = execute(
+                    spec,
+                    params,
+                    roles,
+                    limits,
+                    self._control,
+                    stop_after=stop_after,
+                    on_event=self._on_event,
+                )
+            except BaseException as exc:  # a fault of the SDK itself, not of the author
+                self._result = Result(state="failed", error=_run_error(exc))
+            finally:
+                self._control.finish()
+
+        self._thread = threading.Thread(target=work, daemon=True)
+        self._thread.start()
+
+    def _on_event(self, kind, payload):
+        if kind == "point":
+            self._points.append(payload)
+
+    def pause(self, timeout=None):
+        self._control.request_pause()
+        return self._control.wait_until_held(timeout)
+
+    def resume(self):
+        self._control.request_resume()
+
+    def stop(self):
+        self._control.request_stop()
+
+    def wait(self, timeout=None):
+        self._thread.join(timeout)
+        return None if self._thread.is_alive() else self._result
+
+    @property
+    def points(self):
+        return list(self._points)
+
+
+def _spec_of(experiment):
+    spec = getattr(experiment, "__nanoapp__", None)
+    if not isinstance(spec, ExperimentSpec):
+        raise TypeError(
+            f"{experiment!r} is not an experiment: write @experiment(...) above the function"
+        )
+    return spec
+
+
+def _with_defaults(spec, roles):
+    """``roles`` with every argument left out bound to a new ``SimSourceMeter``, if it can be."""
+    roles = dict(roles or {})
+    missing = [
+        (argument, role) for argument, role in spec.roles if argument not in roles
+    ]
+    if not missing:
+        return roles
+    sim = None
+    taken = 0
+    for argument, role in missing:
+        if issubclass(role, _roles.SourceMeter):
+            if sim is None:
+                sim = SimSourceMeter()
+            channels = SimSourceMeter.__nanoapp__.channels
+            if taken == len(channels):
+                raise ParameterError(
+                    f"'{argument}': the simulated source meter has only {len(channels)} "
+                    f"channels; give roles={{'{argument}': (driver, channel)}}"
+                )
+            roles[argument] = (sim, channels[taken])
+            taken += 1
+        elif issubclass(role, _roles.Raw):
+            if sim is None:
+                sim = SimSourceMeter()
+            roles[argument] = sim
+        else:
+            raise ParameterError(
+                f"'{argument}': no simulated {role.__name__} exists; "
+                f"give roles={{'{argument}': (driver, channel)}}"
+            )
+    return roles
 
 
 @driver(name="Simulated source meter", channels=("a", "b"))

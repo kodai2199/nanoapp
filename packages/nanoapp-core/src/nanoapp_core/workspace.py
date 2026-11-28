@@ -1,0 +1,351 @@
+"""The data folder as people see it: users with their profiles, groups of runs at any depth,
+and the list of runs read from their records. Standard library, ``names`` and ``record`` only.
+
+A user is a folder of the data folder; a group is any other folder inside a user; a run is a
+folder holding a ``run.json`` and is never a user, a group, nor searched for more runs.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+from nanoapp_core.names import folder_name, unique_folder
+from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json
+
+__all__ = [
+    "BENCH",
+    "PROFILE",
+    "Profile",
+    "RunSummary",
+    "User",
+    "Workspace",
+    "is_run",
+]
+
+PROFILE = "profile.json"
+BENCH = "bench.toml"
+log = logging.getLogger("nanoapp.core.workspace")
+
+
+@dataclass(frozen=True)
+class Profile:
+    """A user's name as typed and preferences: language, theme, last group, exports after a run."""
+
+    name: str
+    language: str = "en"
+    theme: str = "dark"
+    last_group: str | None = None
+    export_after_run: tuple[str, ...] = ("csv", "png")
+
+    def to_json(self) -> dict:
+        """The ``profile.json`` content, ``export_after_run`` as a list."""
+        return {
+            "format": RECORD_FORMAT,
+            "name": self.name,
+            "language": self.language,
+            "theme": self.theme,
+            "last_group": self.last_group,
+            "export_after_run": list(self.export_after_run),
+        }
+
+    @classmethod
+    def from_json(cls, data: Mapping, *, name: str) -> Profile:
+        """Read ``data``; a bad or missing field falls back alone to its default.
+
+        ``name`` is the default for the name (the folder's). A missing field is silent,
+        since an older profile may lack newer fields; one warning lists the invalid ones.
+        """
+        default = cls(name=name)
+        bad: list[str] = []
+
+        def text(key: str, fallback: str) -> str:
+            value = data.get(key)
+            if isinstance(value, str) and value:
+                return value
+            if key in data:
+                bad.append(key)
+            return fallback
+
+        profile_name = text("name", default.name)
+        language = text("language", default.language)
+        theme = text("theme", default.theme)
+        last_group = data.get("last_group", ...)
+        if (
+            last_group is not ...
+            and last_group is not None
+            and not isinstance(last_group, str)
+        ):
+            bad.append("last_group")
+            last_group = default.last_group
+        exports = data.get("export_after_run")
+        if isinstance(exports, list) and all(isinstance(e, str) for e in exports):
+            export_after_run = tuple(exports)
+        else:
+            if "export_after_run" in data:
+                bad.append("export_after_run")
+            export_after_run = default.export_after_run
+        if bad:
+            log.warning(
+                "Profile of %r: invalid %s, defaults used",
+                name,
+                ", ".join(bad),
+            )
+        return cls(
+            profile_name,
+            language,
+            theme,
+            default.last_group if last_group is ... else last_group,
+            export_after_run,
+        )
+
+
+@dataclass(frozen=True)
+class User:
+    """A user: the folder in the data folder and the profile read from it."""
+
+    folder: Path
+    profile: Profile
+
+    @property
+    def bench_path(self) -> Path:
+        """The user's ``bench.toml``, beside the profile."""
+        return self.folder / BENCH
+
+
+def is_run(folder: Path) -> bool:
+    """Whether ``folder`` is a run: it holds a ``run.json``."""
+    return (folder / RUN_FILE).is_file()
+
+
+@dataclass(frozen=True)
+class RunSummary:
+    """What the run list shows of one run, read from its ``run.json`` alone.
+
+    ``parameters`` are ``(name, value, unit)``; ``user`` is the name as typed.
+    """
+
+    folder: Path
+    run: str
+    name: str
+    sample: str
+    notes: str
+    experiment: str
+    parameters: tuple[tuple[str, object, str | None], ...]
+    state: str
+    started: str
+    ended: str | None
+    points: int
+    user: str
+    group: str
+
+    def row(self, relative_to: Path | None = None) -> dict:
+        """One flat row for a table: the folder (posix, relative to ``relative_to`` when
+        given), the run's facts, then one key per parameter, ``vds [V]`` or ``n`` without unit.
+        """
+        folder = self.folder
+        if relative_to is not None:
+            folder = folder.relative_to(relative_to)
+        row: dict = {
+            "folder": folder.as_posix(),
+            "started": self.started,
+            "ended": self.ended,
+            "state": self.state,
+            "experiment": self.experiment,
+            "name": self.name,
+            "sample": self.sample,
+            "points": self.points,
+            "notes": self.notes,
+        }
+        for key, value, unit in self.parameters:
+            row[f"{key} [{unit}]" if unit else key] = value
+        return row
+
+
+def _summary(folder: Path, record: object) -> RunSummary:
+    """Build a summary from a record; ValueError when it is not one."""
+    if not isinstance(record, dict):
+        raise ValueError("not a JSON object")
+    started = record.get("started")
+    if not isinstance(started, str):
+        raise ValueError("no start time")
+    ended = record.get("ended")
+    experiment = record.get("experiment")
+    user = record.get("user")
+    parameters = tuple(
+        (str(p["name"]), p.get("value"), p.get("unit") or None)
+        for p in record.get("parameters") or ()
+    )
+    try:
+        points = int(record.get("points") or 0)
+    except (TypeError, ValueError) as error:
+        raise ValueError("points is not a number") from error
+    return RunSummary(
+        folder=folder,
+        run=str(record.get("run") or ""),
+        name=str(record.get("name") or ""),
+        sample=str(record.get("sample") or ""),
+        notes=str(record.get("notes") or ""),
+        experiment=str(experiment.get("name") or "")
+        if isinstance(experiment, dict)
+        else "",
+        parameters=parameters,
+        state=str(record.get("state") or ""),
+        started=started,
+        ended=ended if isinstance(ended, str) else None,
+        points=points,
+        user=str(user.get("name") or "") if isinstance(user, dict) else "",
+        group=str(record.get("group") or ""),
+    )
+
+
+def _subfolders(folder: Path) -> list[os.DirEntry]:
+    """The non-hidden subfolders of ``folder``; none if it cannot be listed."""
+    try:
+        with os.scandir(folder) as entries:
+            return [e for e in entries if not e.name.startswith(".") and e.is_dir()]
+    except OSError:
+        return []
+
+
+class Workspace:
+    """The users, groups and runs under one data folder. Nothing is created unasked."""
+
+    def __init__(self, data_folder: Path) -> None:
+        self.data_folder = Path(data_folder)
+
+    def _load(self, folder: Path) -> User:
+        path = folder / PROFILE
+        fallback = Profile(name=folder.name)
+        try:
+            data = read_json(path)
+        except FileNotFoundError:
+            return User(folder, fallback)
+        except (OSError, ValueError) as error:  # includes JSONDecodeError
+            log.warning("Profile %s unusable, defaults: %s", path, error)
+            return User(folder, fallback)
+        if not isinstance(data, dict):
+            log.warning("Profile %s unusable, defaults: not a JSON object", path)
+            return User(folder, fallback)
+        return User(folder, Profile.from_json(data, name=folder.name))
+
+    def users(self) -> list[User]:
+        """Every folder of the data folder that is not hidden and not a run, by name.
+
+        A folder without ``profile.json`` is a user with the folder's name, and nothing is
+        written. A damaged profile falls back to defaults with a warning. A missing data
+        folder gives an empty list and is not created.
+        """
+        users = [
+            self._load(Path(entry.path))
+            for entry in _subfolders(self.data_folder)
+            if not is_run(Path(entry.path))
+        ]
+        return sorted(users, key=lambda u: u.profile.name.casefold())
+
+    def user(self, folder_name: str) -> User:
+        """The user whose folder is ``folder_name``; LookupError when there is none."""
+        folder = self.data_folder / folder_name
+        if (
+            not folder_name
+            or Path(folder_name).name != folder_name
+            or folder_name.startswith(".")
+            or not folder.is_dir()
+            or is_run(folder)
+        ):
+            raise LookupError(f"No user {folder_name!r} in {self.data_folder}")
+        return self._load(folder)
+
+    def create_user(self, name: str) -> User:
+        """Make a user: a folder named from ``name`` (never one that exists) and its profile.
+
+        The data folder is made if needed. The profile keeps ``name`` as typed.
+        """
+        self.data_folder.mkdir(parents=True, exist_ok=True)
+        folder = unique_folder(self.data_folder, folder_name(name))
+        profile = Profile(name=name)
+        write_json(folder / PROFILE, profile.to_json())
+        return User(folder, profile)
+
+    def use(self, user: User) -> User:
+        """Mark a first use: write the profile if the folder has none. Returns the user as stored."""
+        if not (user.folder / PROFILE).exists():
+            write_json(user.folder / PROFILE, user.profile.to_json())
+        return self._load(user.folder)
+
+    def save_profile(self, user: User, profile: Profile) -> User:
+        """Write ``profile`` into the user's folder and return the user with it."""
+        write_json(user.folder / PROFILE, profile.to_json())
+        return User(user.folder, profile)
+
+    def groups(self, user: User) -> list[str]:
+        """The groups of ``user`` as relative posix paths, at any depth, sorted.
+
+        Runs are not groups and are not entered, so their ``exports`` folders never appear.
+        """
+        found: list[str] = []
+
+        def walk(folder: Path, prefix: str) -> None:
+            for entry in _subfolders(folder):
+                path = Path(entry.path)
+                if is_run(path):
+                    continue
+                relative = f"{prefix}{entry.name}"
+                found.append(relative)
+                walk(path, f"{relative}/")
+
+        walk(user.folder, "")
+        return sorted(found, key=str.casefold)
+
+    def group_folder(self, user: User, group: str) -> Path:
+        """The folder of ``group`` (``a/b``) in ``user``, made with its parents.
+
+        Each part becomes a valid folder name. ValueError names the group when it is empty,
+        ``.``, ``..``, absolute, or a part of it is a run.
+        """
+        parts = group.replace("\\", "/").split("/")
+        if (
+            PurePosixPath(group).is_absolute()
+            or PureWindowsPath(group).is_absolute()
+            or PureWindowsPath(group).drive
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            raise ValueError(f"{group!r} is not a valid group path")
+        folder = user.folder
+        for part in parts:
+            folder = folder / folder_name(part)
+            if is_run(folder):
+                raise ValueError(f"{part!r} in group {group!r} is a run, not a group")
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def runs(self, folder: Path) -> list[RunSummary]:
+        """Every run under ``folder``, newest first, read from ``run.json`` alone.
+
+        A run folder is not searched further. A record that cannot be read is skipped
+        with one warning naming it; this never raises.
+        """
+        found: list[RunSummary] = []
+
+        def walk(parent: Path) -> None:
+            for entry in _subfolders(parent):
+                path = Path(entry.path)
+                try:
+                    record = read_json(path / RUN_FILE)
+                except FileNotFoundError, NotADirectoryError, IsADirectoryError:
+                    walk(path)
+                    continue
+                except (OSError, ValueError) as error:
+                    log.warning("Run %s skipped, record unreadable: %s", path, error)
+                    continue
+                try:
+                    found.append(_summary(path, record))
+                except (ValueError, KeyError, TypeError, AttributeError) as error:
+                    log.warning("Run %s skipped, record unusable: %s", path, error)
+
+        walk(Path(folder))
+        found.sort(key=lambda r: (r.started, r.folder.as_posix()), reverse=True)
+        return found

@@ -478,3 +478,31 @@ def test_values_get_the_same_verdict_from_the_manifest_as_from_the_code(tmp_path
     verdicts = [verdict(from_manifest, name, value) for name, value in VALUES]
     assert verdicts == [verdict(from_code, name, value) for name, value in VALUES]
     assert [v[0] for v in verdicts].count("accepted") == 7
+
+
+# --- in_name ---------------------------------------------------------------------------
+
+
+NAMED = CODE.replace(
+    '    plots=[("vg", "ids")],\n',
+    '    plots=[("vg", "ids")],\n    in_name=("vds",),\n',
+)
+
+
+def test_in_name_is_written_only_when_it_is_not_empty(tmp_path):
+    assert "in_name" not in manifest.declared_from_code(plugin(tmp_path))[0]
+    folder = plugin(tmp_path, code=NAMED)
+    block = manifest.declared_from_code(folder)[0]
+    assert block["in_name"] == ["vds"]
+    manifest.sync(folder)
+    assert 'in_name = ["vds"]' in (folder / "pyproject.toml").read_text("utf-8")
+    assert manifest.read(folder)["declared"] == [block]
+    assert manifest.check(folder) == []
+
+
+def test_check_notices_a_stale_in_name(tmp_path):
+    folder = plugin(tmp_path)
+    manifest.sync(folder)
+    (folder / "transfer_curve.py").write_text(NAMED, encoding="utf-8")
+    problems = manifest.check(folder)
+    assert any("in_name differs" in problem for problem in problems)

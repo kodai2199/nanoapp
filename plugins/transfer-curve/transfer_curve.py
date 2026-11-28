@@ -7,6 +7,7 @@ from nanoapp_sdk import Param, experiment, roles
     name="Transfer curve",
     columns={"vg": "V", "vds": "V", "ids": "A"},
     plots=[("vg", "ids")],
+    in_name=("vds",),
 )
 def transfer_curve(
     run,

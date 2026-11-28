@@ -38,6 +38,7 @@ extend-exclude = ["src/nanoapp", "tests/test_keithley.py"]
 "packages/nanoapp-sdk/**" = "py311"
 "plugins/**" = "py311"
 "packages/nanoapp-core/tests/plugins/**" = "py311"
+"conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
 
 
 [tool.pyside6-project]

@@ -17,3 +17,6 @@ local/
 # Local reference material, kept out of the public repository
 old/
 examples/
+
+# Runs saved by "Try it" in the README
+/runs/

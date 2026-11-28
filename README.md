@@ -47,4 +47,18 @@ uv run python -m nanoapp_core bench bench.example.toml
 uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml
 ```
 
+With `--data`, the run is saved as a folder of its own (`run.json`, `points.parquet`, `log.jsonl`) under
+`<data>/<user>/<group>/`, and a CSV and a PNG are written to its `exports/`:
+
+```bash
+uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml --data runs --user Giulio --group FETs
+```
+
+```bash
+uv run python -m nanoapp_core runs --data runs
+```
+
+`show <run folder>` prints a run's record, first points and log; `export <run folder> --to csv|feather|png`
+writes its files again.
+
 The run goes through separate worker processes on a simulated instrument; nothing real is touched.

@@ -1,6 +1,7 @@
 """Import boundaries between the packages (M0 spec, F3).
 
-The SDK may import the standard library and itself, nothing else; the core may also import the SDK.
+The SDK may import the standard library and itself, nothing else; the core may also import the SDK,
+and its table and export modules pyarrow and matplotlib (M3 spec, Q1).
 A plugin may import whatever its own environment holds, but of NanoApp only the SDK
 (M1 spec, F18).
 The check reads `import` statements, wherever they are in a file. It does not see
@@ -16,6 +17,11 @@ import pytest
 PACKAGES = Path(__file__).resolve().parent.parent / "packages"
 PLUGINS = PACKAGES.parent / "plugins"
 NANOAPP = {"nanoapp", "nanoapp_core", "nanoapp_sdk"}
+# Extra imports allowed in single core modules, by file name (M3 spec, Q1).
+CORE_EXTRA = {
+    "table.py": {"pyarrow"},
+    "export.py": {"pyarrow", "matplotlib"},
+}
 
 
 def foreign_imports(
@@ -38,13 +44,22 @@ def foreign_imports(
 
 
 def violations(
-    package_dir: Path, own: str, allowed: frozenset[str] | set[str] = frozenset()
+    package_dir: Path,
+    own: str,
+    allowed: frozenset[str] | set[str] = frozenset(),
+    extra: dict[str, set[str]] | None = None,
 ) -> list[str]:
-    """One `path: module` line for every foreign import under `package_dir`."""
+    """One `path: module` line for every foreign import under `package_dir`.
+
+    `extra` adds allowed names for single files, by path relative to `package_dir`.
+    """
     lines = []
     for path in sorted(package_dir.rglob("*.py")):
-        for name in foreign_imports(path.read_text(encoding="utf-8"), own, allowed):
-            lines.append(f"{path.relative_to(PACKAGES)}: {name}")
+        here = set(allowed) | (extra or {}).get(
+            path.relative_to(package_dir).as_posix(), set()
+        )
+        for name in foreign_imports(path.read_text(encoding="utf-8"), own, here):
+            lines.append(f"{path.relative_to(package_dir).as_posix()}: {name}")
     return lines
 
 
@@ -66,18 +81,32 @@ def test_checker_tells_foreign_imports_apart(source: str, expected: list[str]) -
 
 
 @pytest.mark.parametrize(
-    ("folder", "own", "allowed"),
+    ("folder", "own", "allowed", "extra"),
     [
-        ("nanoapp-core", "nanoapp_core", {"nanoapp_sdk"}),
-        ("nanoapp-sdk", "nanoapp_sdk", set()),
+        ("nanoapp-core", "nanoapp_core", {"nanoapp_sdk"}, CORE_EXTRA),
+        ("nanoapp-sdk", "nanoapp_sdk", set(), None),
     ],
 )
 def test_package_imports_only_what_it_may(
-    folder: str, own: str, allowed: set[str]
+    folder: str, own: str, allowed: set[str], extra: dict[str, set[str]] | None
 ) -> None:
     source_dir = PACKAGES / folder / "src" / own
     assert source_dir.is_dir(), f"{source_dir} is missing"
-    assert violations(source_dir, own, allowed) == []
+    assert violations(source_dir, own, allowed, extra) == []
+
+
+def test_pyarrow_and_matplotlib_only_in_their_modules(tmp_path: Path) -> None:
+    (tmp_path / "table.py").write_text("import pyarrow.parquet\n", encoding="utf-8")
+    (tmp_path / "export.py").write_text(
+        "import pyarrow\ndef png():\n    import matplotlib\n", encoding="utf-8"
+    )
+    (tmp_path / "session.py").write_text("import pyarrow\n", encoding="utf-8")
+    (tmp_path / "workspace.py").write_text("import matplotlib\n", encoding="utf-8")
+    found = violations(tmp_path, "nanoapp_core", {"nanoapp_sdk"}, CORE_EXTRA)
+    assert found == [
+        "session.py: pyarrow",
+        "workspace.py: matplotlib",
+    ]
 
 
 @pytest.mark.parametrize(

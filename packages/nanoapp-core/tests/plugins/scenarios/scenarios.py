@@ -27,6 +27,27 @@ def sweep(
         run.emit(vg=vg, vd=drain_v, i=drain.measure_current())
 
 
+@experiment(
+    name="Tagged",
+    columns={"vg": "V", "vd": "V", "i": "A"},
+    plots=[("vg", "i")],
+    in_name=("drain_v",),
+)
+def tagged(
+    run,
+    gate: roles.SourceMeter,
+    drain: roles.SourceMeter,
+    start: float = Param(0.0, unit="V"),
+    stop: float = Param(2.0, unit="V"),
+    step: float = Param(0.5, unit="V", min=0.001),
+    drain_v: float = Param(0.1, unit="V", min=-1, max=1),
+):
+    drain.set_voltage(drain_v)
+    for vg in run.sweep(start, stop, step):
+        gate.set_voltage(vg)
+        run.emit(vg=vg, vd=drain_v, i=drain.measure_current())
+
+
 @experiment(name="Divides", columns={"vg": "V"})
 def divides(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
     run.emit(vg=1.0)

@@ -1,0 +1,137 @@
+"""The app's settings file and its JSON-lines log. Standard library and ``record`` only."""
+
+from __future__ import annotations
+
+import json
+import logging
+import logging.handlers
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from nanoapp_core.record import RECORD_FORMAT, read_json, write_json
+
+SETTINGS_FILE = "settings.json"
+LOG_FILE = "nanoapp.log.jsonl"
+
+log = logging.getLogger("nanoapp.core.settings")
+
+
+@dataclass
+class AppSettings:
+    """What the app remembers between launches.
+
+    ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
+    caller chooses. ``last_user`` is a user's folder name.
+    """
+
+    data_folder: Path | None = None
+    last_user: str | None = None
+
+
+def load_settings(folder: Path) -> AppSettings:
+    """Read the settings in ``folder`` (``SystemFolders.settings``); never raises for a bad file.
+
+    A missing file gives the defaults without a log line. A file that cannot be read, is not
+    JSON or not an object gives the defaults; a field of the wrong type (a relative
+    ``data_folder`` is one) falls back alone. Either way one warning names the file and what
+    was wrong. Unknown keys are ignored.
+    """
+    path = folder / SETTINGS_FILE
+    try:
+        data = read_json(path)
+    except FileNotFoundError:
+        return AppSettings()
+    except (
+        OSError,
+        ValueError,
+    ) as error:  # includes UnicodeDecodeError and JSONDecodeError
+        log.warning("Settings file %s is unusable, using defaults: %s", path, error)
+        return AppSettings()
+    if not isinstance(data, dict):
+        log.warning(
+            "Settings file %s is unusable, using defaults: not a JSON object", path
+        )
+        return AppSettings()
+    settings = AppSettings()
+    bad: list[str] = []
+    data_folder = data.get("data_folder")
+    if isinstance(data_folder, str) and Path(data_folder).is_absolute():
+        settings.data_folder = Path(data_folder)
+    elif data_folder is not None:
+        bad.append("data_folder (an absolute path or null)")
+    last_user = data.get("last_user")
+    if isinstance(last_user, str):
+        settings.last_user = last_user
+    elif last_user is not None:
+        bad.append("last_user (a string or null)")
+    if bad:
+        log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
+    return settings
+
+
+def save_settings(folder: Path, settings: AppSettings) -> None:
+    """Write ``settings`` to ``folder`` (made, with parents, if missing), whole or not at all."""
+    folder.mkdir(parents=True, exist_ok=True)
+    write_json(
+        folder / SETTINGS_FILE,
+        {
+            "format": RECORD_FORMAT,
+            "data_folder": None
+            if settings.data_folder is None
+            else str(settings.data_folder),
+            "last_user": settings.last_user,
+        },
+    )
+
+
+class _JsonLinesFormatter(logging.Formatter):
+    """One JSON object per record: time (UTC), level, logger, message and, if any, exc."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        stamp = datetime.fromtimestamp(record.created, UTC).isoformat(
+            timespec="milliseconds"
+        )
+        line = {
+            "time": stamp,
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            line["exc"] = self.formatException(record.exc_info)
+        return json.dumps(line, ensure_ascii=False)
+
+
+def setup_app_log(
+    folder: Path,
+    *,
+    max_bytes: int = 1_000_000,
+    backups: int = 3,
+    level: int = logging.INFO,
+) -> logging.Handler:
+    """Log the "nanoapp" logger and its children to ``folder``/``LOG_FILE`` as JSON lines.
+
+    ``folder`` (``SystemFolders.logs``) is made if missing. The file rotates at ``max_bytes``,
+    keeping ``backups`` old files. The logger's level is set to ``level`` if it is unset or
+    higher. Called again for the same folder it adds nothing and returns the same handler;
+    callers and tests remove and close the handler it returns.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / LOG_FILE
+    logger = logging.getLogger("nanoapp")
+    target = str(path.absolute())
+    for existing in logger.handlers:
+        if (
+            isinstance(existing, logging.handlers.RotatingFileHandler)
+            and existing.baseFilename == target
+        ):
+            return existing
+    handler = logging.handlers.RotatingFileHandler(
+        path, maxBytes=max_bytes, backupCount=backups, encoding="utf-8"
+    )
+    handler.setFormatter(_JsonLinesFormatter())
+    logger.addHandler(handler)
+    if logger.level == logging.NOTSET or logger.level > level:
+        logger.setLevel(level)
+    return handler

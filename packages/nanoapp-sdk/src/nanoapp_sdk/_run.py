@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from decimal import Decimal, InvalidOperation
 
 
@@ -18,6 +19,7 @@ class Run:
         self._sink = sink
         self._stop_after = stop_after
         self._count = 0
+        self._began = time.monotonic()
 
     def emit(self, **values) -> None:
         """Record one point. Only emitted points are data.
@@ -60,7 +62,10 @@ class Run:
                     f"column '{column}' must be a number, text, True or False; "
                     f"got {type(value).__name__}"
                 )
-        self._sink.point({column: values[column] for column in self._columns})
+        self._sink.point(
+            {column: values[column] for column in self._columns},
+            time.monotonic() - self._began,
+        )
         self._count += 1
         if self._stop_after is not None and self._count >= self._stop_after:
             self._control.request_stop()

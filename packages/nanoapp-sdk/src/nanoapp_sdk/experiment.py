@@ -24,10 +24,11 @@ class ExperimentSpec:
     parameters: (
         tuple  # plain-data parameters (see nanoapp_sdk.params), in argument order
     )
+    in_name: tuple = ()  # names of the parameters that go into the run folder's name
     kind: str = "experiment"
 
 
-def experiment(*, name: str, columns: dict, plots=()):
+def experiment(*, name: str, columns: dict, plots=(), in_name=()):
     """Mark a function as an experiment and return it unchanged, with ``__nanoapp__`` set.
 
     The function's first argument must be called ``run``. Every other argument is either
@@ -37,7 +38,13 @@ def experiment(*, name: str, columns: dict, plots=()):
 
     ``columns`` maps each value of a point to its unit (``""`` when it has none) and must
     not be empty. ``plots`` is a list of ``(x, y)`` pairs of declared columns; an entry of
-    three columns is refused with a message saying that maps are not drawn yet.
+    three columns is refused with a message saying that maps are not drawn yet. The
+    column ``elapsed`` is reserved: NanoApp adds the time of each point itself, in seconds
+    since the run began, so a column of that name is refused.
+
+    ``in_name`` lists the parameters (``in_name=("vds",)``) whose values go into the name
+    of the run's folder; each must be a parameter of the function, and none may be
+    listed twice.
 
     Every mistake raises ``DeclarationError`` when the file is loaded. The message starts
     with the file name and the function's line (``transfer.py:12``), names the argument
@@ -74,6 +81,11 @@ def experiment(*, name: str, columns: dict, plots=()):
                     f"column {column!r} needs its unit as text, "
                     f'for example columns={{"{column}": "V"}} ("" for none)'
                 )
+        if "elapsed" in columns:
+            refuse(
+                "column 'elapsed' is reserved: NanoApp adds the time of each point "
+                "itself; choose another name"
+            )
         plot_list = []
         for plot in plots:
             if not isinstance(plot, (list, tuple)):
@@ -127,6 +139,21 @@ def experiment(*, name: str, columns: dict, plots=()):
                     f"or a parameter as '{arg_name}: float = Param(0.5, unit=\"V\")'"
                 )
 
+        if isinstance(in_name, str) or not isinstance(in_name, (list, tuple)):
+            refuse(
+                f'in_name must be a tuple of parameter names such as ("vds",); got {in_name!r}'
+            )
+        listed = []
+        for item in in_name:
+            names = [p["name"] for p in parameters]
+            if item not in names:
+                refuse(
+                    f"in_name '{item}' is not a parameter of the function "
+                    f"(parameters: {', '.join(names) or 'none'})"
+                )
+            if item in listed:
+                refuse(f"in_name lists '{item}' twice")
+            listed.append(item)
         func.__nanoapp__ = ExperimentSpec(
             name=name,
             func=func,
@@ -134,6 +161,7 @@ def experiment(*, name: str, columns: dict, plots=()):
             columns=dict(columns),
             plots=tuple(plot_list),
             parameters=tuple(parameters),
+            in_name=tuple(listed),
         )
         return func
 

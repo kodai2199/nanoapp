@@ -1,0 +1,242 @@
+"""A run's points as a table: journal to Parquet, reading a run back, interrupted runs."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Container, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from nanoapp_core.record import (
+    JOURNAL,
+    LOG,
+    RECORD_FORMAT,
+    RUN_FILE,
+    now_iso,
+    read_journal,
+    read_json,
+    read_log,
+    write_json,
+)
+
+POINTS = "points.parquet"
+_RECORD_KEY = b"nanoapp.run"
+_TORN = "The last point was cut off when the app stopped; it was left out."
+_INTERRUPTED = (
+    "The run was interrupted: the app stopped before it ended. "
+    "Its points up to then are kept."
+)
+
+
+class RecordFormatError(Exception):
+    """The run was saved in a record format newer than this version reads."""
+
+
+def _kind(value: object) -> str | None:
+    """The class of a value: bool, int, float, str, or None for null and anything else is 'other'."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int):
+        return "int"
+    if isinstance(value, float):
+        return "float"
+    if isinstance(value, str):
+        return "str"
+    return "other"
+
+
+def _array(name: str, values: list[object], warnings: list[str]) -> pa.Array:
+    kinds = {_kind(v) for v in values} - {None}
+    if not kinds:
+        return pa.array(values, type=pa.float64())
+    if kinds == {"bool"}:
+        return pa.array(values, type=pa.bool_())
+    if kinds == {"int"}:
+        return pa.array(values, type=pa.int64())
+    if kinds <= {"int", "float"}:
+        return pa.array(values, type=pa.float64())
+    if kinds == {"str"}:
+        return pa.array(values, type=pa.string())
+    warnings.append(f"Column '{name}' mixes text and numbers; it was saved as text.")
+    return pa.array([None if v is None else str(v) for v in values], type=pa.string())
+
+
+def build_table(
+    points: Sequence[Mapping[str, object]], record: Mapping
+) -> tuple[pa.Table, list[str]]:
+    """The points as a table with the record's columns, and any warnings.
+
+    Types come from the values: all bool, int (int64), int and float (float64), all text, or
+    all null (float64). Any other mix is saved as text with a warning. A key missing from a
+    point is null. Each field carries its unit and the schema the record, as JSON.
+    """
+    warnings: list[str] = []
+    fields = []
+    arrays = []
+    for column in record["columns"]:
+        name = column["name"]
+        array = _array(name, [point.get(name) for point in points], warnings)
+        unit = column.get("unit") or ""
+        fields.append(pa.field(name, array.type, metadata={b"unit": unit.encode()}))
+        arrays.append(array)
+    metadata = {_RECORD_KEY: json.dumps(record, ensure_ascii=False).encode()}
+    schema = pa.schema(fields, metadata=metadata)
+    return pa.Table.from_arrays(arrays, schema=schema), warnings
+
+
+def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
+    points, torn = read_journal(folder / JOURNAL)
+    table, warnings = build_table(points, record)
+    if torn:
+        warnings.insert(0, _TORN)
+    temp = folder / f".{POINTS}.{os.getpid()}.tmp"
+    try:
+        with open(temp, "wb") as f:
+            pq.write_table(table, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, folder / POINTS)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    (folder / JOURNAL).unlink(missing_ok=True)
+    return warnings, table.num_rows
+
+
+def seal(folder: Path, record: Mapping) -> list[str]:
+    """Turn the journal into ``points.parquet`` and remove the journal; return the warnings.
+
+    The table is written to a temp file and moved into place, so it is whole or absent.
+    A torn last journal line is dropped and warned about. If anything fails the journal
+    stays and the exception propagates.
+    """
+    return _seal(Path(folder), record)[0]
+
+
+def read_points(folder: Path) -> pa.Table:
+    """The run's points: ``points.parquet``, else built from the journal (not yet sealed)."""
+    folder = Path(folder)
+    path = folder / POINTS
+    if path.exists():
+        return pq.read_table(path)
+    points, _ = read_journal(folder / JOURNAL)
+    return build_table(points, read_json(folder / RUN_FILE))[0]
+
+
+@dataclass
+class StoredRun:
+    """A run opened from its folder: its record, and its table and log on demand."""
+
+    folder: Path
+    record: dict
+    interrupted_now: bool
+
+    def table(self) -> pa.Table:
+        """The points, with units in the field metadata."""
+        return read_points(self.folder)
+
+    def log(self) -> list[dict]:
+        """The log lines, oldest first."""
+        return read_log(self.folder / LOG)
+
+    @property
+    def units(self) -> dict[str, str]:
+        """Each column's unit, from the record."""
+        return {c["name"]: c.get("unit") or "" for c in self.record["columns"]}
+
+
+def append_log(folder: Path, messages: Sequence[str]) -> None:
+    """Append warning lines from the core to the log, after cutting off a torn last line."""
+    path = folder / LOG
+    lines = "".join(
+        json.dumps(
+            {"time": now_iso(), "level": "warning", "source": "core", "message": m},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        + "\n"
+        for m in messages
+    )
+    with open(path, "a+b") as f:
+        f.seek(0)
+        raw = f.read()
+        if raw and not raw.endswith(b"\n"):
+            head, _, tail = raw.rpartition(b"\n")
+            try:
+                json.loads(tail.decode("utf-8"))
+                keep = len(raw)
+                lines = "\n" + lines
+            except ValueError:  # torn: drop it
+                keep = len(head) + 1 if head else 0
+            f.truncate(keep)
+        f.seek(0, os.SEEK_END)
+        f.write(lines.encode("utf-8"))
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _ended(folder: Path, record: Mapping) -> str:
+    """When an interrupted run ended: the last point's elapsed, else the last log line, else its start."""
+    started = record.get("started")
+    points, _ = read_journal(folder / JOURNAL)
+    elapsed = points[-1].get("elapsed") if points else None
+    if started and isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool):
+        try:
+            end = datetime.fromisoformat(started) + timedelta(seconds=elapsed)
+            return end.isoformat(timespec="milliseconds")
+        except ValueError, OverflowError:
+            pass
+    for line in reversed(read_log(folder / LOG)):
+        if isinstance(line.get("time"), str):
+            return line["time"]
+    return started
+
+
+def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
+    """Open a run folder. A run left ``running`` that is not in ``active`` is completed.
+
+    Completing it seals the journal, sets ``interrupted``, its end and point count, logs
+    what happened and rewrites run.json. A finished run whose journal was never sealed is
+    sealed, keeping its state. An active run is returned as is. Raises FileNotFoundError
+    for a folder without run.json and RecordFormatError for a newer record format.
+    """
+    folder = Path(folder)
+    path = folder / RUN_FILE
+    try:
+        record = read_json(path)
+    except FileNotFoundError:
+        raise FileNotFoundError(
+            f"{folder} is not a run: it has no {RUN_FILE}"
+        ) from None
+    found = record.get("format", RECORD_FORMAT)
+    if found > RECORD_FORMAT:
+        raise RecordFormatError(
+            f"This run was saved by a newer NanoApp (record format {found}); "
+            f"this version reads format {RECORD_FORMAT}. Update NanoApp to open it."
+        )
+    if record.get("state") == "running":
+        if record.get("run") in active:
+            return StoredRun(folder, record, False)
+        ended = _ended(folder, record)
+        warnings, rows = _seal(folder, record)
+        record.update(
+            state="interrupted",
+            ended=ended,
+            points=rows,
+            safe=record.get("safe"),
+        )
+        append_log(folder, [_INTERRUPTED, *warnings])
+        write_json(path, record)
+        return StoredRun(folder, record, True)
+    if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
+        warnings, _ = _seal(folder, record)
+        if warnings:
+            append_log(folder, warnings)
+    return StoredRun(folder, record, False)

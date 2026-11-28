@@ -43,6 +43,7 @@ result.log
 result.points
 result.progress
 result.state
+result.times
 run.check
 run.emit
 run.log

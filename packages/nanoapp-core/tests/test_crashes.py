@@ -13,8 +13,10 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core.instruments import State
+from nanoapp_core.record import JOURNAL
 from nanoapp_core.runstate import RunState
 from nanoapp_core.session import Refused
+from nanoapp_core.table import open_run
 
 HERE = Path(__file__).resolve().parent
 WAIT = 15.0
@@ -237,9 +239,9 @@ HOST = """
 import json, sys, threading, time
 from pathlib import Path
 from nanoapp_core import bench
-from nanoapp_core.session import Session, Settings
+from nanoapp_core.session import SaveTo, Session, Settings
 
-data, folders, params, mode = (json.loads(a) for a in sys.argv[1:5])
+data, folders, params, mode, group = (json.loads(a) for a in sys.argv[1:6])
 first = threading.Event()
 session = Session(
     [Path(p) for p in folders],
@@ -247,7 +249,8 @@ session = Session(
     on_event=lambda e: first.set() if e.kind == "points" else None,
     settings=Settings(env={"offline": True, "python": sys.executable}),
 )
-session.start("scenarios:scenarios:sweep", params)
+save = SaveTo(Path(group), {"folder": "u", "name": "U"}, "g") if group else None
+session.start("scenarios:scenarios:sweep", params, save=save)
 if mode == "finished":
     session.wait(60)
 else:
@@ -257,7 +260,7 @@ time.sleep(300)
 """
 
 
-def start_host(tmp_path, params, mode):
+def start_host(tmp_path, params, mode, group=None):
     host = subprocess.Popen(
         [
             sys.executable,
@@ -267,6 +270,7 @@ def start_host(tmp_path, params, mode):
             json.dumps([str(PLUGINS)]),
             json.dumps(params),
             json.dumps(mode),
+            json.dumps(str(group) if group else None),
         ],
         stdout=subprocess.PIPE,
         text=True,
@@ -311,6 +315,35 @@ def test_killing_the_app_during_a_run_leaves_no_worker_and_safe_instruments(
     assert filemeter.voltages(directory)
     assert filemeter.last(directory) == ZERO
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+
+
+def test_a_run_saved_by_the_killed_app_opens_as_interrupted_with_its_points(
+    host_pids, tmp_path
+):
+    hosts, leftovers = host_pids
+    group = tmp_path / "data" / "u" / "g"
+    host, pids = start_host(tmp_path, {"stop": 200, "step": 1}, "running", group)
+    hosts.append(host)
+    leftovers.extend(pids)
+    (folder,) = [p for p in group.iterdir() if (p / "run.json").is_file()]
+    deadline = time.monotonic() + WAIT
+    while (
+        not (folder / JOURNAL).is_file() or not (folder / JOURNAL).stat().st_size
+    ) and time.monotonic() < deadline:
+        time.sleep(0.05)  # a point is on disk within about a second of arriving
+    host.kill()
+    host.wait()
+    wait_gone(pids, 20)
+    directory = tmp_path / "m"
+    assert filemeter.last(directory) == ZERO
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+    run = open_run(folder)
+    assert run.record["state"] == "interrupted" and run.interrupted_now
+    rows = run.table().num_rows
+    assert rows >= 1
+    assert run.record["points"] == rows
+    assert any("interrupted" in line["message"] for line in run.log())
+    assert not (folder / JOURNAL).exists()
 
 
 def test_killing_the_app_with_an_idle_instrument_ends_its_worker(host_pids, tmp_path):

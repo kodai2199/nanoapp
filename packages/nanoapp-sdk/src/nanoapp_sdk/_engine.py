@@ -38,6 +38,7 @@ class Result:
 
     state: str = "done"  # "done", "aborted" or "failed"
     points: list = field(default_factory=list)
+    times: list = field(default_factory=list)  # seconds since the run began, per point
     log: list = field(default_factory=list)
     error: RunError | None = None
     progress: tuple | None = None  # the last (done, total) reported
@@ -119,8 +120,10 @@ class _Sink:
         self._result = result
         self._on_event = on_event
 
-    def point(self, values):
+    def point(self, values, elapsed=None):
         self._result.points.append(values)
+        if elapsed is not None:
+            self._result.times.append(elapsed)
         self._event("point", dict(values))
 
     def progress(self, done, total):

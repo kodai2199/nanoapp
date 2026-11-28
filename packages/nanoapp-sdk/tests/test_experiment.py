@@ -173,3 +173,37 @@ def test_annotations_written_as_text_are_understood():
     spec = namespace["late"].__nanoapp__
     assert spec.roles == (("gate", roles.SourceMeter),)
     assert spec.parameters == ({"name": "n", "type": "int", "default": 2},)
+
+
+def test_in_name_is_stored_as_a_tuple_and_is_empty_by_default():
+    @experiment(name="Named", columns={"x": ""}, in_name=["vds", "step"])
+    def named(
+        run, vds: float = Param(0.1), step: float = Param(0.5), n: int = Param(1)
+    ):
+        pass
+
+    assert named.__nanoapp__.in_name == ("vds", "step")
+    assert transfer_curve.__nanoapp__.in_name == ()
+
+
+def test_the_reserved_column_elapsed_is_refused_with_a_reason():
+    def build():
+        @experiment(name="Bad", columns={"x": "", "elapsed": "s"})
+        def bad(run):
+            pass
+
+    message = refused(build)
+    assert "column 'elapsed' is reserved" in message
+    assert "choose another name" in message
+
+
+def test_in_name_must_list_declared_parameters_once():
+    def build(in_name):
+        @experiment(name="Bad", columns={"x": ""}, in_name=in_name)
+        def bad(run, vds: float = Param(0.1), step: float = Param(0.5)):
+            pass
+
+    message = refused(lambda: build(("vds", "gate")))
+    assert "'gate'" in message and "vds" in message and "step" in message
+    assert "twice" in refused(lambda: build(("vds", "vds")))
+    assert "in_name" in refused(lambda: build("vds"))

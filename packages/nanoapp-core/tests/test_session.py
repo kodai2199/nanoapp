@@ -119,7 +119,12 @@ class Rig:
             return [e for e in self.events if e.kind == kind]
 
     def points(self):
-        return [p for e in self.of_kind("points") for p in e.data["points"]]
+        """The points as dev mode gives them: without the ``elapsed`` the SDK adds."""
+        return [
+            {k: v for k, v in p.items() if k != "elapsed"}
+            for e in self.of_kind("points")
+            for p in e.data["points"]
+        ]
 
     def states(self, run=None):
         return [

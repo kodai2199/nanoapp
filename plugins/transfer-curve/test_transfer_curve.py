@@ -1,0 +1,25 @@
+from nanoapp_sdk import testing
+from transfer_curve import transfer_curve
+
+
+def test_the_sweep_covers_the_range():
+    result = testing.run(transfer_curve, params={"step": 1.0})
+    assert result.state == "done"
+    assert len(result.points) == 41
+    assert result.points[0]["vg"] == -20.0
+    assert result.points[-1]["vg"] == 20.0
+
+
+def test_stop_leaves_both_outputs_at_zero():
+    smu = testing.SimSourceMeter()
+    result = testing.run(
+        transfer_curve,
+        roles={"gate": (smu, "a"), "drain": (smu, "b")},
+        stop_after=5,
+    )
+    assert result.state == "aborted"
+    assert smu.voltages == {"a": 0.0, "b": 0.0}
+
+
+def test_the_manifest_matches_the_code():
+    testing.check_plugin()

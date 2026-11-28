@@ -1,0 +1,47 @@
+[project]
+name = "transfer-curve"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# A plugin is a project of its own, not a package to install and not a member of
+# the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../packages/nanoapp-sdk", editable = true }
+
+# Keeps pytest from climbing to the repository's own settings.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["transfer_curve:transfer_curve"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "transfer_curve:transfer_curve"
+kind = "experiment"
+name = "Transfer curve"
+roles = [
+  { name = "gate", role = "SourceMeter" },
+  { name = "drain", role = "SourceMeter" },
+]
+columns = [
+  { name = "vg", unit = "V" },
+  { name = "vds", unit = "V" },
+  { name = "ids", unit = "A" },
+]
+plots = [["vg", "ids"]]
+parameters = [
+  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },
+  { name = "vg_start", type = "float", unit = "V", default = -20.0 },
+  { name = "vg_stop", type = "float", unit = "V", default = 20.0 },
+  { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001 },
+  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0 },
+]
+# <<< nanoapp

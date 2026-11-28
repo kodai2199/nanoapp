@@ -1,6 +1,8 @@
 """Import boundaries between the packages (M0 spec, F3).
 
 The core and the SDK may import the standard library and themselves, nothing else.
+A plugin may import whatever its own environment holds, but of NanoApp only the SDK
+(M1 spec, F18).
 The check reads `import` statements, wherever they are in a file. It does not see
 modules loaded by name at run time (`importlib.import_module("x")`).
 """
@@ -12,6 +14,8 @@ from pathlib import Path
 import pytest
 
 PACKAGES = Path(__file__).resolve().parent.parent / "packages"
+PLUGINS = PACKAGES.parent / "plugins"
+NANOAPP = {"nanoapp", "nanoapp_core", "nanoapp_sdk"}
 
 
 def foreign_imports(source: str, own: str) -> list[str]:
@@ -65,3 +69,36 @@ def test_package_imports_only_the_standard_library(folder: str, own: str) -> Non
     source_dir = PACKAGES / folder / "src" / own
     assert source_dir.is_dir(), f"{source_dir} is missing"
     assert violations(source_dir, own) == []
+
+
+def nanoapp_imports(source: str) -> list[str]:
+    """The parts of NanoApp other than the SDK that `source` imports."""
+    return [
+        name for name in foreign_imports(source, own="nanoapp_sdk") if name in NANOAPP
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from nanoapp_sdk import Param, experiment, roles\nimport numpy", []),
+        ("import qcodes\nfrom helpers import sweep", []),
+        ("import nanoapp_core.runs", ["nanoapp_core"]),
+        ("def late():\n    from nanoapp.main import main\n", ["nanoapp"]),
+    ],
+)
+def test_checker_tells_the_sdk_from_the_rest_of_nanoapp(
+    source: str, expected: list[str]
+) -> None:
+    assert nanoapp_imports(source) == expected
+
+
+def test_plugins_import_nothing_from_nanoapp_but_the_sdk() -> None:
+    files = [p for p in sorted(PLUGINS.rglob("*.py")) if ".venv" not in p.parts]
+    assert files, f"no plugin files under {PLUGINS}"
+    found = [
+        f"{p.relative_to(PLUGINS)}: {n}"
+        for p in files
+        for n in nanoapp_imports(p.read_text(encoding="utf-8"))
+    ]
+    assert found == []

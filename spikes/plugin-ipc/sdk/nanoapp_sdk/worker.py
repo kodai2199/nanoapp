@@ -275,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:
         traceback.print_exc()
         return 2
-    channel.notify("hello", protocol=PROTOCOL, kind=kind)
+    channel.notify("hello", protocol=PROTOCOL, kind=kind, pid=os.getpid())
     if kind == "driver":
         run_driver(target, channel)
     else:

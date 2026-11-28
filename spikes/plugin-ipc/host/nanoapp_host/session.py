@@ -176,6 +176,16 @@ class Session:
         except WorkerDied, AttributeError:
             pass
 
+    def worker_pids(self) -> list[int]:
+        """Process ids from each worker's hello: drivers first, then the experiment worker.
+
+        These are the Python workers' own ids, not the `uv` launcher's.
+        """
+        workers = [*self._drivers.values()]
+        if self._exp is not None:
+            workers.append(self._exp)
+        return [w.hello["pid"] for w in workers if w.hello is not None]
+
     def kill_experiment_worker(self) -> None:
         """Spike only: simulate a crash of the experiment worker."""
         if self._exp is not None:

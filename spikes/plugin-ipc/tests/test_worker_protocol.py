@@ -63,6 +63,7 @@ class DriverWorkerProtocolTest(unittest.TestCase):
         self.assertEqual(self.hello["method"], "hello")
         self.assertEqual(self.hello["params"]["protocol"], 1)
         self.assertEqual(self.hello["params"]["kind"], "driver")
+        self.assertIsInstance(self.hello["params"]["pid"], int)
 
     def test_describe(self):
         manifest = self.request("describe")["result"]

@@ -30,7 +30,7 @@ The worker's stderr is free text and becomes log lines; a plugin's `print()` goe
 - Notification (no reply): `{"method": "run.points", "params": {...}}`
 
 Either side may send requests. The worker's first line is the notification
-`hello {"protocol": 1, "kind": "driver" | "experiment"}`.
+`hello {"protocol": 1, "kind": "driver" | "experiment", "pid": <the worker's own process id>}`.
 
 | Direction | Method | Params | Result / meaning |
 |---|---|---|---|

@@ -144,6 +144,14 @@ class Instruments:
             workers = [slot.conn.worker for slot in self._slots.values() if slot.conn]
         return [w.pid for w in workers if w.alive and w.pid is not None]
 
+    def sdk_version(self, name: str) -> str | None:
+        """The SDK version the driver worker of `name` reported, or None when not running."""
+        with self._lock:
+            slot = self._slots.get(name)
+            worker = slot.conn.worker if slot is not None and slot.conn else None
+        hello = worker.hello if worker is not None else None
+        return hello.sdk if hello is not None else None
+
     def entry(self, name: str) -> Entry:
         """The manifest entry of the driver; raises PluginNotFound with a plain message."""
         return plugins.resolve(

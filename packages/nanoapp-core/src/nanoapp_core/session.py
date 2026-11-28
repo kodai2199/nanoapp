@@ -7,22 +7,26 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
+import importlib.metadata
+import platform
 import queue
 import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.params import check_values
 from nanoapp_sdk._protocol import RemoteError
 
-from nanoapp_core import environments, plugins
+from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
+from nanoapp_core.record import RecordError, RecordWriter, local_offset, now_iso
 from nanoapp_core.runstate import (
     FINAL,
     Change,
@@ -38,7 +42,7 @@ from nanoapp_core.worker import (
     worker_command,
 )
 
-__all__ = ["Event", "Refused", "RunResult", "Session", "Settings"]
+__all__ = ["Event", "Refused", "RunResult", "SaveTo", "Session", "Settings"]
 
 _STARTED_WAIT = 5.0  # longest the end of a run waits for its start to be recorded
 _FINAL_WAIT = 5.0  # longest it waits for the final change to reach the events
@@ -74,6 +78,24 @@ class RunResult:
     error_detail: Mapping | None
     safe: bool
     not_safe: tuple[str, ...]
+    folder: Path | None = None  # the run folder, when the run was saved
+
+
+@dataclass(frozen=True)
+class SaveTo:
+    """Where and as whom a run is saved: its folder is made inside `group`."""
+
+    group: Path  # the experiment-group folder; made (with parents) if missing
+    user: Mapping[str, str] = field(
+        default_factory=dict
+    )  # {"folder": ..., "name": ...}
+    group_name: str = ""  # the group as shown, e.g. "Graphene FETs/2026"
+    name: str = ""
+    sample: str = ""
+    notes: str = ""
+
+
+_CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
 
 
 class _Run:
@@ -105,6 +127,12 @@ class _Run:
         self.final_seen = threading.Event()
         self.result: RunResult | None = None
         self.finished = threading.Event()
+        self.folder: Path | None = None  # set when the run is saved
+        self.writer: RecordWriter | None = None
+        self.instrument_rows: list[dict] = []  # the record's `instruments`
+        self.save_error: str | None = None  # the data could not be written
+        self.record_lock = threading.Lock()  # never held with the session lock
+        self.record_closed = False
 
 
 class Session:
@@ -132,6 +160,8 @@ class Session:
         self._closed = False
         self._events: queue.SimpleQueue[Event | None] = queue.SimpleQueue()
         self._sealed = False
+        self._recording: _Run | None = None  # the run whose events are written
+        self._folder: Path | None = None  # folder of the current or last run
         self._dispatcher = threading.Thread(
             target=self._dispatch, name="session-events", daemon=True
         )
@@ -149,6 +179,8 @@ class Session:
     # events
 
     def _emit(self, kind: str, run: str | None, **data: object) -> None:
+        if run is not None:
+            self._record_event(kind, run, data)
         if not self._sealed:
             self._events.put(Event(kind, run, data))
 
@@ -228,6 +260,7 @@ class Session:
         params: Mapping[str, object] | None = None,
         *,
         accept_no_limits: bool = False,
+        save: SaveTo | None = None,
     ) -> str:
         with self._lock:
             if self._closed:
@@ -238,13 +271,32 @@ class Session:
             self._starting = True
         run: _Run | None = None
         previous = self._run
+        pending: _Run | None = None
         try:
             entry, roles, used, values = self._check(
                 experiment, params, accept_no_limits
             )
+            pending = _Run(uuid.uuid4().hex[:12], roles, used)
+            with self._lock:
+                self._folder = None
+            if save is not None:
+                missing = (
+                    self._bench.without_limits(
+                        [name for name, (_, channel) in roles.items() if channel]
+                    )
+                    if accept_no_limits
+                    else []
+                )
+                self._open_record(pending, save, entry, values, missing)
             self._connect_used(used)
-            run = self._begin(entry, roles, used, values)
-        except BaseException:
+            self._record_instruments(pending)
+            run = self._begin(pending, entry, values)
+        except BaseException as exc:
+            if pending is not None:
+                reason = _refusal(exc) or str(exc)
+                if pending.writer is not None and not hasattr(pending, "machine"):
+                    self._log_unstarted(pending, reason)  # no run events exist yet
+                self._close_record(pending, "failed", reason, True, ())
             with self._lock:
                 self._starting = False
                 if run is None:
@@ -330,9 +382,9 @@ class Session:
                     f"Instrument {name} is not connected ({status.state.value}){why}"
                 )
 
-    def _begin(self, entry, roles, used, values) -> _Run:
+    def _begin(self, run: _Run, entry, values) -> _Run:
         """Step 7: the run exists from here; any failure leaves nothing behind."""
-        run = _Run(uuid.uuid4().hex[:12], roles, used)
+        roles, used = run.roles, run.used
         run.machine = RunMachine(run.id, lambda change: self._run_changed(run, change))
         with self._lock:
             self._run = run
@@ -383,7 +435,8 @@ class Session:
                 ),
             )
             run.worker = worker
-            worker.start(self._settings.hello_timeout)
+            hello = worker.start(self._settings.hello_timeout)
+            self._update_record(run, "experiment", {"sdk": hello.sdk})
             worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
             worker.request(
                 "start",
@@ -433,7 +486,258 @@ class Session:
             run.machine.made_safe(())
         except IllegalTransition:
             pass
+        self._close_record(run, "failed", reason, True, ())
         run.finished.set()
+
+    # saving
+
+    def run_folder(self) -> Path | None:
+        """The folder of the current or last run, if it was saved."""
+        return self._folder
+
+    def _open_record(
+        self,
+        run: _Run,
+        save: SaveTo,
+        entry: plugins.Entry,
+        values: Mapping[str, object],
+        missing: Sequence[str],
+    ) -> None:
+        """Make the run folder and its run.json; refuse the run if that fails."""
+        declared = entry.declared
+        parameters = [
+            {"name": p["name"], "value": values[p["name"]], "unit": p.get("unit", "")}
+            for p in declared["parameters"]
+        ]
+        listed = {p["name"]: p for p in parameters}
+        in_name = list(declared.get("in_name", ()))
+        folder_name = names.run_folder_name(
+            datetime.now(),
+            str(declared.get("name") or entry.ref),
+            save.name,
+            [(n, listed[n]["value"], listed[n]["unit"]) for n in in_name],
+        )
+        plugin = self._plugin(entry.plugin)
+        kinds = {item["name"]: item["role"] for item in declared["roles"]}
+        for name in run.used:
+            instrument = self._bench.instruments[name]
+            driver = plugins.resolve(self.plugins, instrument.driver, "driver")
+            limits = {
+                argument: instrument.limits_for(channel)
+                for argument, (owner, channel) in run.roles.items()
+                if owner == name and channel is not None
+            }
+            run.instrument_rows.append(
+                {
+                    "name": name,
+                    "driver": driver.plugin,
+                    "version": self._plugin(driver.plugin).version,
+                    "sdk": None,
+                    "address": instrument.address,
+                    "identity": None,
+                    "limits": limits,
+                }
+            )
+        started = now_iso()
+        record = {
+            "run": run.id,
+            "name": save.name,
+            "sample": save.sample,
+            "notes": save.notes,
+            "user": dict(save.user),
+            "group": save.group_name,
+            "experiment": {
+                "plugin": entry.plugin,
+                "version": plugin.version,
+                "entry": entry.ref,
+                "name": declared.get("name"),
+                "sdk": None,
+            },
+            "parameters": parameters,
+            "roles": [
+                {
+                    "name": argument,
+                    "role": kinds[argument],
+                    "instrument": owner,
+                    "channel": channel,
+                }
+                for argument, (owner, channel) in run.roles.items()
+            ],
+            "instruments": run.instrument_rows,
+            "columns": [*declared["columns"], {"name": "elapsed", "unit": "s"}],
+            "plots": [list(plot) for plot in declared.get("plots", ())],
+            "in_name": in_name,
+            "started": started,
+            "offset": local_offset(),
+            "safe": None,
+            "not_safe": [],
+            "error": None,
+            "no_limits": None,
+            "app": {
+                "core": _core_version(),
+                "system": platform.system(),
+                "python": platform.python_version(),
+            },
+        }
+        if missing:
+            record["no_limits"] = {
+                "accepted": started,
+                "instruments": list(missing),
+                "text": _NO_LIMITS,
+            }
+        try:
+            save.group.mkdir(parents=True, exist_ok=True)
+            folder = names.unique_folder(save.group, folder_name)
+        except OSError as exc:
+            raise Refused(
+                f"The run cannot be saved: could not make a folder in "
+                f"{save.group}: {exc.strerror or exc}."
+            ) from None
+        run.folder = folder
+        try:
+            run.writer = RecordWriter(folder, record)
+        except RecordError as exc:
+            run.folder = None
+            raise Refused(f"The run cannot be saved: {exc}.") from None
+        with self._lock:
+            self._folder = folder
+        self._recording = run
+        if missing:
+            run.writer.log("warning", "core", _NO_LIMITS)
+
+    def _plugin(self, name: str) -> Plugin:
+        return next(p for p in self.plugins if p.name == name)
+
+    def _record_instruments(self, run: _Run) -> None:
+        """After connecting: put each instrument's identity and SDK in the record."""
+        if run.writer is None:
+            return
+        for row in run.instrument_rows:
+            row["identity"] = self._instruments.status(row["name"]).identity
+            row["sdk"] = self._instruments.sdk_version(row["name"])
+        try:
+            run.writer.update(instruments=run.instrument_rows)
+        except RecordError as exc:
+            raise Refused(f"The run cannot be saved: {exc}.") from None
+
+    def _update_record(self, run: _Run, key: str, fields: Mapping) -> None:
+        """Merge `fields` into a record block while the run is live."""
+        if run.writer is None:
+            return
+        try:
+            run.writer.update(**{key: {**run.writer.record[key], **fields}})
+        except RecordError as exc:
+            self._save_failed(run, exc)
+
+    def _save_problem(self, run: _Run) -> str | None:
+        """The message of a failed write in `run`, if any."""
+        with run.record_lock:
+            if run.save_error is None and run.writer is not None:
+                failure = run.writer.failed
+                if failure is not None:
+                    run.save_error = _unsaved(failure)
+            return run.save_error
+
+    def _save_failed(self, run: _Run, exc: RecordError) -> None:
+        """A write failed: say so once and stop the run (from a thread of its own)."""
+        with run.record_lock:
+            if run.save_error is not None:
+                return
+            run.save_error = _unsaved(exc)
+            text = run.save_error
+        self._emit("log", run.id, source="core", text=text, level="error")
+        threading.Thread(
+            target=self._stop_unsaved, args=(run,), name="session-unsaved", daemon=True
+        ).start()
+
+    def _stop_unsaved(self, run: _Run) -> None:
+        try:
+            self._stop_run(run)
+        except Exception:
+            pass
+
+    def _record_event(self, kind: str, run_id: str, data: Mapping) -> None:
+        """Write what an event of the saved run tells (on the emitting thread)."""
+        run = self._recording
+        if run is None or run.id != run_id or run.writer is None:
+            return
+        try:
+            if kind == "points":
+                run.writer.points(data["points"])
+            elif kind in ("log", "warning"):
+                source = str(data.get("source") or "core")
+                if source not in ("experiment", "core"):
+                    source = f"driver:{source}"
+                level = "warning" if kind == "warning" else data.get("level", "info")
+                run.writer.log(level, source, str(data.get("text")))
+            elif kind == "run":
+                self._record_state(run, data)
+        except RecordError as exc:
+            self._save_failed(run, exc)
+
+    def _record_state(self, run: _Run, data: Mapping) -> None:
+        assert run.writer is not None
+        state = data["state"]
+        run.writer.log("info", "core", f"State: {state}")
+        if state not in ("done", "aborted", "failed") or not data.get("error"):
+            return
+        if data["error"] == run.save_error:
+            return  # already logged when the write failed
+        detail = data.get("error_detail")
+        detail = detail if isinstance(detail, Mapping) else {}
+        core = run.lost is not None or not detail or detail.get("type") in _CORE_ERRORS
+        where = None
+        if detail.get("file"):
+            where = f"{Path(str(detail['file'])).name}:{detail.get('line')}"
+        run.writer.log(
+            "error", "core" if core else "experiment", str(data["error"]), where=where
+        )
+
+    def _log_unstarted(self, run: _Run, reason: str) -> None:
+        """The log of a start that failed before the run had a state machine."""
+        assert run.writer is not None
+        try:
+            run.writer.log("error", "core", reason)
+            run.writer.log("info", "core", "State: failed")
+        except RecordError:
+            pass
+
+    def _close_record(
+        self,
+        run: _Run,
+        state: str,
+        error: str | None,
+        safe: bool,
+        not_safe: Sequence[str],
+    ) -> None:
+        """Write the ending of a saved run and seal its table; never raises."""
+        with run.record_lock:
+            writer = run.writer
+            if writer is None or run.record_closed:
+                return
+            run.record_closed = True
+        record = writer.close(
+            state=state,
+            ended=now_iso(),
+            safe=safe,
+            not_safe=list(not_safe),
+            error=error,
+        )
+        folder = run.folder
+        assert folder is not None
+        try:
+            warnings = table.seal(folder, record)
+        except Exception as exc:  # the journal stays; the run's outcome does not change
+            warnings = [
+                f"The points table could not be made: {exc}. The journal is kept."
+            ]
+        if warnings:
+            try:
+                table.append_log(folder, warnings)
+            except OSError:
+                pass
+        if self._recording is run:
+            self._recording = None
 
     # during the run
 
@@ -594,9 +898,14 @@ class Session:
                 timer.cancel()
             if lost is not None:
                 outcome, error = "failed", lost
+            crashed = outcome == "crashed"
+            unsaved = self._save_problem(run)
+            if unsaved is not None:  # the data was not kept: the run failed
+                outcome, error = "failed", unsaved
+                detail = {"type": "RecordError", "message": unsaved}
             run.detail = detail
             run.machine.body_ended(outcome, error)
-            if outcome == "crashed":
+            if crashed:
                 self._signal(run, "run.stop")  # a call still running must end
             not_safe = self._make_safe(run)
             for name in run.used:
@@ -619,14 +928,23 @@ class Session:
             self._instruments.release(run.used)
             final = run.final
             machine_state = run.machine.state
-            run.result = RunResult(
+            result = RunResult(
                 run=run.id,
                 state=final.new if final else machine_state,
                 error=final.error if final else error,
                 error_detail=run.detail,
                 safe=bool(final.safe) if final else False,
                 not_safe=final.not_safe if final else (),
+                folder=run.folder,
             )
+            self._close_record(
+                run,
+                result.state.value if final else "failed",
+                result.error,
+                result.safe,
+                result.not_safe,
+            )
+            run.result = result
             run.finished.set()
 
     def _make_safe(self, run: _Run) -> tuple[str, ...]:
@@ -775,6 +1093,23 @@ class Session:
 
     def __exit__(self, *exc_info: object) -> None:
         self.close()
+
+
+_NO_LIMITS = (
+    "The operator accepted a run without limits and takes responsibility "
+    "for any damage."
+)
+
+
+def _core_version() -> str:
+    try:
+        return importlib.metadata.version("nanoapp-core")
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown"
+
+
+def _unsaved(exc: RecordError) -> str:
+    return f"The data could not be saved: {exc}. The points up to then are kept."
 
 
 def _refusal(exc: BaseException) -> str | None:

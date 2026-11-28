@@ -198,7 +198,8 @@ def describe(entry: str, obj) -> dict:
 
     An experiment: ``entry``, ``kind``, ``name``, ``roles`` (``[{"name", "role"}]``, the
     role being the role class's name), ``columns`` (``[{"name", "unit"}]``), ``plots``
-    (``[[x, y]]``), ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
+    (``[[x, y]]``), ``in_name`` (a list of parameter names, left out when empty),
+    ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
     list of role class names) and ``channels``. Keys in that order.
 
     Example:
@@ -215,15 +216,18 @@ def describe(entry: str, obj) -> dict:
     """
     spec = obj.__nanoapp__
     if spec.kind == "experiment":
-        return {
+        block = {
             "entry": entry,
             "kind": "experiment",
             "name": spec.name,
             "roles": [{"name": n, "role": role.__name__} for n, role in spec.roles],
             "columns": [{"name": n, "unit": unit} for n, unit in spec.columns.items()],
             "plots": [[x, y] for x, y in spec.plots],
-            "parameters": [copy.deepcopy(dict(p)) for p in spec.parameters],
         }
+        if spec.in_name:
+            block["in_name"] = list(spec.in_name)
+        block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
+        return block
     return {
         "entry": entry,
         "kind": "driver",

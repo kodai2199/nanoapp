@@ -22,8 +22,9 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     """Run an experiment to its end and return the result.
 
     The result has ``state`` ("done", "aborted" or "failed"), ``points`` (a list of
-    dicts), ``log`` (a list of lines), ``progress`` and, on failure, ``error`` with the
-    author's own ``file`` and ``line``.
+    dicts), ``times`` (for each point, its seconds since the run began), ``log`` (a list
+    of lines), ``progress`` and, on failure, ``error`` with the author's own ``file`` and
+    ``line``.
 
     ``params`` changes parameters by name. ``roles`` binds instruments:
     ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter

@@ -227,3 +227,22 @@ def test_the_engine_reports_each_event_as_it_happens():
         ("point", {"n": 1.0}),
         ("progress", (2, 2)),
     ]
+
+
+def test_each_point_has_its_time_in_seconds_since_the_run_began():
+    result = testing.run(line)
+    assert len(result.times) == len(result.points) == 5
+    assert all(isinstance(t, float) and t >= 0 for t in result.times)
+    assert result.times == sorted(result.times)
+    assert all("elapsed" not in point for point in result.points)
+
+
+def test_the_time_of_a_point_includes_a_wait():
+    @experiment(name="Slow", columns={"n": ""})
+    def slow(run):
+        run.emit(n=1)
+        run.sleep(0.05)
+        run.emit(n=2)
+
+    first, second = testing.run(slow).times
+    assert second - first >= 0.04

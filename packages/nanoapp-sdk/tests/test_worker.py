@@ -690,6 +690,11 @@ def reference(folder, params=None):
     return testing.run(module.sweep, params=params, roles={"out": (Fake(), "a")}).points
 
 
+def without_time(point):
+    """A worker's point as dev mode gives it: every point sent to the core has ``elapsed``."""
+    return {k: v for k, v in point.items() if k != "elapsed"}
+
+
 def test_the_sink_of_a_worker_sends_points_and_does_not_keep_them():
     result, events = Result(), []
     sink = _StreamSink(result, lambda kind, payload: events.append((kind, payload)))
@@ -699,6 +704,8 @@ def test_the_sink_of_a_worker_sends_points_and_does_not_keep_them():
     assert events == [("point", {"n": 1}), ("progress", (1, 2)), ("log", "hello")]
     assert result.points == [] and result.log == ["hello"]
     assert result.progress == (1, 2)
+    sink.point({"n": 2}, 0.5)
+    assert events[-1] == ("point", {"n": 2, "elapsed": 0.5})
 
 
 def run_to_the_end(core, entry_params=None, run=1):
@@ -717,7 +724,10 @@ def test_a_sweep_sends_points_progress_and_the_state_last(start, folder):
     assert core.notices[-1][0] == "run.state"
     batches = [p["points"] for m, p in core.notices if m == "run.points"]
     points = [point for batch in batches for point in batch]
-    assert points == reference(folder) and len(points) == 21
+    assert [without_time(pt) for pt in points] == reference(folder)
+    assert len(points) == 21
+    times = [pt["elapsed"] for pt in points]
+    assert all(isinstance(t, float) for t in times) and times == sorted(times)
     progress = [(p["done"], p["total"]) for m, p in core.notices if m == "run.progress"]
     assert progress == [(i, 21) for i in range(1, 22)]
     calls = core.on_call.calls
@@ -798,7 +808,9 @@ def test_a_limit_error_can_be_caught_by_the_experiment(start):
     core.on_call = answer
     assert run_to_the_end(core)["state"] == "done"
     assert core.wait_notice("run.log")["text"] == "caught the limit"
-    assert core.wait_notice("run.points")["points"] == [{"n": 1}]
+    assert [without_time(pt) for pt in core.wait_notice("run.points")["points"]] == [
+        {"n": 1}
+    ]
 
 
 def test_an_uncaught_limit_error_fails_the_run_at_the_authors_line(start, folder):
@@ -861,7 +873,7 @@ def test_pause_holds_the_run_and_resume_goes_on_unchanged(start, folder):
     state = core.wait_notice("run.state")
     assert state["state"] == "done"
     points = [pt for m, p in core.notices if m == "run.points" for pt in p["points"]]
-    assert points == reference(folder)
+    assert [without_time(pt) for pt in points] == reference(folder)
 
 
 def test_a_division_by_zero_fails_at_the_authors_line(start, folder):

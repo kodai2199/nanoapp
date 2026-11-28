@@ -269,8 +269,11 @@ class _StreamSink(_Sink):
     A run may produce points for hours; the core keeps them, the worker must not.
     """
 
-    def point(self, values):
-        self._event("point", dict(values))
+    def point(self, values, elapsed=None):
+        sent = dict(values)
+        if elapsed is not None:
+            sent["elapsed"] = elapsed
+        self._event("point", sent)
 
 
 class _Named:

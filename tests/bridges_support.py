@@ -116,3 +116,14 @@ def refusing_trash(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 
     monkeypatch.setattr(trash, "move_to_trash", refuse)
     return asked
+
+
+@pytest.fixture
+def folder_opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    from nanoapp.bridges import settings
+
+    asked: list[Path] = []
+    monkeypatch.setattr(
+        settings, "open_folder", lambda folder: asked.append(Path(folder))
+    )
+    return asked

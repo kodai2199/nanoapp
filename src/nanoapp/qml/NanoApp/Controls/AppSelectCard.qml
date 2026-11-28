@@ -25,13 +25,14 @@ RowControl {
     bottomPadding: Theme.space3 + Theme.space1 / 2
 
     background: Rectangle {
-        radius: Theme.radiusLargeFrame
+        radius: Theme.radiusLarge
         color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.surfaceCard
         border.width: Theme.borderWidth
-        border.color: root.selected ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
+        border.color: root.selected || root.focusShown ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
 
         Rectangle {
-            visible: root.selected
+            objectName: "selectionRing"
+            visible: root.focusShown
             anchors.fill: parent
             anchors.margins: -Theme.selectionRingWidth
             radius: parent.radius + Theme.selectionRingWidth
@@ -39,11 +40,6 @@ RowControl {
             border.width: Theme.selectionRingWidth
             border.color: Theme.accentRing
             z: -1
-        }
-        FocusRing {
-            visible: root.focusShown
-            anchors.margins: -(root.selected ? Theme.selectionRingWidth : 0) - Theme.focusWidth
-            controlRadius: Theme.radiusLargeFrame + (root.selected ? Theme.selectionRingWidth : 0)
         }
     }
 

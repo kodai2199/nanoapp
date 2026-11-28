@@ -14,13 +14,13 @@ Label {
         ? Theme.textMuted : Theme.text
     font.family: Theme.fontFamily
     font.pixelSize: role === "display" ? Theme.textDisplay
-        : role === "title" ? Theme.textTitleFrame
+        : role === "title" ? Theme.textTitle
         : role === "card" ? Theme.textCardTitle
         : role === "number" ? Theme.textNumber
         : role === "name" ? Theme.textName
         : role === "caps" ? Theme.textCaps
         : role === "detail" || role === "small" ? Theme.textDetail
-        : Theme.textBodyFrame
+        : Theme.textBody
     font.weight: role === "display" || role === "title" || role === "strong" || role === "caps"
         || role === "name" || role === "number" || role === "card" ? Theme.weightBold : Theme.weightRegular
     font.capitalization: role === "caps" ? Font.AllUppercase : Font.MixedCase

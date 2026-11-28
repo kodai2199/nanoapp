@@ -328,33 +328,21 @@ def test_initials(name: str, expected: str) -> None:
     assert initials(name) == expected
 
 
-def test_each_user_has_initials_and_an_avatar(bridges: Set) -> None:
+def test_each_user_has_initials(bridges: Set) -> None:
     folder = bridges.users.create("Chiara De Luca")
     (row,) = bridges.users.users
     assert row["folder"] == folder and row["initials"] == "CL"
-    assert isinstance(row["avatar"], int) and 0 <= row["avatar"] < 8
 
 
-def test_avatars_are_stable_and_spread_evenly() -> None:
-    from nanoapp.bridges.users import avatar
-
-    assert avatar("anna") == avatar("anna")
-    assert avatar("élodie") == avatar("élodie")  # composed or not
-    counts = [0] * 8
-    for number in range(2000):
-        counts[avatar(f"user {number}")] += 1
-    assert all(150 <= count <= 350 for count in counts), counts
-
-
-def test_initials_and_avatars_are_the_same_in_another_process() -> None:
+def test_initials_are_the_same_in_another_process() -> None:
     import subprocess
     import sys
 
     names = ["Anna Rossi", "Chiara De Luca", "bruno", "Élodie", "李 雷", ""]
     code = (
-        "import json,sys;from nanoapp.bridges.users import initials, avatar;"
+        "import json,sys;from nanoapp.bridges.users import initials;"
         "names=json.loads(sys.argv[1]);"
-        "print(json.dumps([[initials(n), avatar(n)] for n in names]))"
+        "print(json.dumps([initials(n) for n in names]))"
     )
     done = subprocess.run(
         [sys.executable, "-c", code, json.dumps(names)],
@@ -364,11 +352,9 @@ def test_initials_and_avatars_are_the_same_in_another_process() -> None:
         check=True,
         env={**os.environ, "PYTHONHASHSEED": "123", "QT_QPA_PLATFORM": "offscreen"},
     )
-    from nanoapp.bridges.users import avatar, initials
+    from nanoapp.bridges.users import initials
 
-    assert json.loads(done.stdout) == [[initials(n), avatar(n)] for n in names]
-    # Pinned: a change here would move every user's colour.
-    assert [avatar(n) for n in names[:3]] == [1, 6, 0]
+    assert json.loads(done.stdout) == [initials(n) for n in names]
 
 
 def test_open_folder_opens_the_users_folder_only(

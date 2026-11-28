@@ -27,7 +27,7 @@ Button {
         : variant === "danger" ? Theme.dangerFillText
         : Theme.text
 
-    implicitHeight: large ? Theme.controlHeightLarge : Theme.controlHeightFrame
+    implicitHeight: large ? Theme.controlHeightLarge : Theme.controlHeight
     // In a layout a button is as wide as its text, but is squeezed (its text elides) when short of room.
     Layout.fillWidth: true
     Layout.maximumWidth: implicitWidth
@@ -41,7 +41,7 @@ Button {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     font.family: Theme.fontFamily
-    font.pixelSize: large ? Theme.textName : Theme.textBodyFrame
+    font.pixelSize: large ? Theme.textName : Theme.textBody
     font.weight: variant === "accent" || variant === "danger" ? Theme.weightBold : Theme.weightMedium
     Accessible.role: Accessible.Button
     Accessible.name: text
@@ -102,7 +102,7 @@ Button {
     }
 
     background: Rectangle {
-        radius: Theme.radiusMediumFrame
+        radius: Theme.radiusMedium
         color: {
             if (control.dimmed)
                 return control.variant === "quiet" ? Theme.clear : Theme.surfaceSunken
@@ -128,7 +128,7 @@ Button {
     }
 
     FocusRing {
-        controlRadius: Theme.radiusMediumFrame
+        controlRadius: Theme.radiusMedium
         visible: control.visualFocus
     }
 }

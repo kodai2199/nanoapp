@@ -1,4 +1,5 @@
 module NanoApp.Controls
+singleton KeyLabels 1.0 KeyLabels.qml
 AppLabel 1.0 AppLabel.qml
 Icon 1.0 Icon.qml
 AppButton 1.0 AppButton.qml
@@ -6,11 +7,7 @@ AppIconButton 1.0 AppIconButton.qml
 AppTextField 1.0 AppTextField.qml
 AppSearchField 1.0 AppSearchField.qml
 AppComboBox 1.0 AppComboBox.qml
-AppSwitch 1.0 AppSwitch.qml
 AppCard 1.0 AppCard.qml
-AppList 1.0 AppList.qml
-AppListRow 1.0 AppListRow.qml
-AppPageHeader 1.0 AppPageHeader.qml
 AppDialog 1.0 AppDialog.qml
 AppConfirmDialog 1.0 AppConfirmDialog.qml
 AppMessage 1.0 AppMessage.qml

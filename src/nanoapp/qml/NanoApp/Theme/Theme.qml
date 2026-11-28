@@ -70,11 +70,9 @@ QtObject {
 
     // Radii and borders
     readonly property int radiusSmall: 6
-    readonly property int radiusMedium: 8
-    readonly property int radiusLarge: 12
     readonly property int radiusFull: 999
-    readonly property int radiusMediumFrame: 10
-    readonly property int radiusLargeFrame: 14
+    readonly property int radiusMedium: 10
+    readonly property int radiusLarge: 14
     readonly property int borderWidth: 1
     readonly property int focusWidth: 2
 
@@ -82,18 +80,14 @@ QtObject {
     // Bound from outside like `scheme` (the window binds it to Shell.fontFamily, and does not
     // when that is empty, so the application font's family stays).
     property string fontFamily: Application.font.family
-    readonly property int textSmall: 12
-    readonly property int textBody: 14
-    readonly property int textLarge: 16
-    readonly property int textTitle: 20
     readonly property int textDisplay: 28
     readonly property int textCaps: 11
     readonly property int textDetail: 12
-    readonly property int textBodyFrame: 13
+    readonly property int textBody: 13
     readonly property int textName: 14
     readonly property int textNumber: 18
     readonly property int textCardTitle: 16
-    readonly property int textTitleFrame: 28
+    readonly property int textTitle: 28
     // Letter spacing of the small capitals, in pixels.
     readonly property real letterSpacingCaps: 0.6
     // Equal-width digits, for `font.features`.
@@ -103,9 +97,8 @@ QtObject {
     readonly property int weightBold: 600
 
     // Sizes
-    readonly property int controlHeight: 36
     readonly property int controlHeightSmall: 28
-    readonly property int controlHeightFrame: 34
+    readonly property int controlHeight: 34
     readonly property int controlHeightLarge: 40
     readonly property int navRowHeight: 52
     readonly property int navRowHeightSmall: 34
@@ -113,8 +106,8 @@ QtObject {
     readonly property int contentPadding: 28
     readonly property int gridGap: 16
     readonly property int cardMinWidth: 280
-    readonly property int windowWidth: 1120
-    readonly property int windowHeight: 720
+    readonly property int gridMaxColumns: 4
+    readonly property int contentMaxWidth: 1280
     readonly property int windowMinWidth: 960
     readonly property int windowMinHeight: 600
     readonly property int shadowOffset: 12

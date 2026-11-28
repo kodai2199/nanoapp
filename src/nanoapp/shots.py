@@ -58,7 +58,7 @@ VIEWS: dict[str, View | AppView] = {
     "group": AppView("full", ("enter",)),
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
-    "user-menu": AppView("full", ("left", "menu"), "menu"),
+    "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
     "new-group": AppView(
         "full", ("ctrl+n", "set:newGroupNameInput=Hall bars"), "newGroupDialog"
@@ -159,7 +159,16 @@ def _step(window, step: str) -> None:  # noqa: ANN001
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    if step.startswith("set:"):
+    if step.startswith("focus:"):
+        # The first item of that name, by its visual tree (a row of a repeater has no object parent).
+        stack = [window.contentItem()]
+        while stack:
+            item = stack.pop(0)
+            if item.objectName() == step[6:]:
+                item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+                break
+            stack.extend(item.childItems())
+    elif step.startswith("set:"):
         name, _, text = step[4:].partition("=")
         window.findChild(QObject, name).setProperty("text", text)
     else:

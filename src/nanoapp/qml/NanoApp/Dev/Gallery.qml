@@ -29,7 +29,7 @@ Item {
         { name: qsTr("MoS₂ pilot"), parent: qsTr("Top level"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
     ]
 
-    implicitWidth: Theme.windowWidth
+    implicitWidth: Theme.windowMinWidth
     implicitHeight: page.implicitHeight
     Component.onCompleted: {
         if (openDialog === "dialog" || openDialog === "both")
@@ -61,7 +61,7 @@ Item {
             RowLayout {
                 spacing: 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.windowHeight
+                Layout.preferredHeight: Theme.windowMinHeight
 
                 AppSidebar {
                     objectName: "frameSidebar"
@@ -479,9 +479,8 @@ Item {
                             title: qsTr("Dark appearance")
                             note: qsTr("Kept for each user.")
 
-                            AppSwitch {
+                            AppButton {
                                 text: qsTr("On")
-                                checked: true
                             }
                         }
                         AppSettingRow {
@@ -573,7 +572,7 @@ Item {
                             anchors.centerIn: parent
                             width: Theme.cardMinWidth / 2
                             height: Theme.avatarSize * 2
-                            radius: Theme.radiusLargeFrame
+                            radius: Theme.radiusLarge
                             color: Theme.surfaceOverlay
                             border.width: Theme.borderWidth
                             border.color: Theme.dividerStrong
@@ -589,12 +588,6 @@ Item {
                     role: "caps"
                     Layout.fillWidth: true
                 }
-                AppPageHeader {
-                    title: qsTr("Groups")
-                    path: [qsTr("Anna Rossi")]
-                    backLabel: qsTr("Back")
-                    Layout.fillWidth: true
-                }
                 RowLayout {
                     spacing: Theme.space4
                     Layout.fillWidth: true
@@ -604,19 +597,6 @@ Item {
                         currentValue: 1
                         model: [{ value: 1, text: qsTr("English") }, { value: 2, text: qsTr("Italiano") }]
                         Layout.fillWidth: true
-                    }
-                    AppList {
-                        label: qsTr("Users")
-                        model: root.people
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.people.length * Theme.rowHeight
-                        delegate: AppListRow {
-                            required property var modelData
-
-                            title: modelData.name
-                            subtitle: modelData.info
-                            iconName: "user"
-                        }
                     }
                 }
             }

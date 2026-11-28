@@ -12,10 +12,10 @@ Item {
 
     ColumnLayout {
         spacing: 0
-        anchors.fill: parent
-        anchors.leftMargin: Theme.space6
-        anchors.rightMargin: Theme.space6
-        anchors.topMargin: Theme.contentPadding
+        x: Theme.space6
+        y: Theme.contentPadding
+        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        height: root.height - Theme.contentPadding
 
         AppContentHeader {
             objectName: "benchHeader"

@@ -371,10 +371,6 @@
         <translation>Parti precedenti</translation>
     </message>
     <message>
-        <source>Back</source>
-        <translation>Indietro</translation>
-    </message>
-    <message>
         <source>New group</source>
         <translation>Nuovo gruppo</translation>
     </message>
@@ -556,6 +552,33 @@
     </message>
 </context>
 <context>
+    <name>KeyLabels</name>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Canc</translation>
+    </message>
+    <message>
+        <source>Ctrl K</source>
+        <translation>Ctrl K</translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
+        <translation>Ctrl N</translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation>Ctrl U</translation>
+    </message>
+    <message>
+        <source>Ctrl ,</source>
+        <translation>Ctrl ,</translation>
+    </message>
+</context>
+<context>
     <name>Main</name>
     <message>
         <source>Show in file manager</source>
@@ -610,10 +633,6 @@
         <translation>Nessuno strumento in uso</translation>
     </message>
     <message>
-        <source>Esc</source>
-        <translation>Esc</translation>
-    </message>
-    <message>
         <source>groups</source>
         <translation>gruppi</translation>
     </message>
@@ -626,20 +645,8 @@
         <translation>nuovo utente</translation>
     </message>
     <message>
-        <source>Ctrl K</source>
-        <translation>Ctrl K</translation>
-    </message>
-    <message>
-        <source>Ctrl U</source>
-        <translation>Ctrl U</translation>
-    </message>
-    <message>
         <source>new group</source>
         <translation>nuovo gruppo</translation>
-    </message>
-    <message>
-        <source>Ctrl N</source>
-        <translation>Ctrl N</translation>
     </message>
     <message>
         <source>clear the filter</source>
@@ -652,10 +659,6 @@
     <message>
         <source>open</source>
         <translation>apri</translation>
-    </message>
-    <message>
-        <source>Del</source>
-        <translation>Canc</translation>
     </message>
     <message>
         <source>move to trash</source>
@@ -816,36 +819,24 @@
         <translation>Menu utente</translation>
     </message>
     <message>
-        <source>Ctrl U</source>
-        <translation>Ctrl U</translation>
+        <source>In this group</source>
+        <translation>In questo gruppo</translation>
+    </message>
+    <message>
+        <source>All groups</source>
+        <translation>Tutti i gruppi</translation>
     </message>
     <message>
         <source>Session</source>
         <translation>Sessione</translation>
     </message>
     <message>
-        <source>In group</source>
-        <translation>Nel gruppo</translation>
-    </message>
-    <message>
         <source>Bench</source>
         <translation>Banco</translation>
     </message>
     <message>
-        <source>Groups</source>
-        <translation>Gruppi</translation>
-    </message>
-    <message>
-        <source>Esc</source>
-        <translation>Esc</translation>
-    </message>
-    <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
-    </message>
-    <message>
-        <source>Ctrl ,</source>
-        <translation>Ctrl ,</translation>
     </message>
     <message>
         <source>Language</source>
@@ -1068,14 +1059,6 @@
     <message>
         <source>Open %1</source>
         <translation>Apri %1</translation>
-    </message>
-    <message>
-        <source>Ctrl U</source>
-        <translation>Ctrl U</translation>
-    </message>
-    <message>
-        <source>Ctrl N</source>
-        <translation>Ctrl N</translation>
     </message>
     <message>
         <source>Close</source>

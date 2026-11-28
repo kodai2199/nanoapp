@@ -23,15 +23,22 @@ RowControl {
     Layout.minimumWidth: 0
 
     background: Rectangle {
-        radius: Theme.radiusMediumFrame
-        color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.clear
-        border.width: root.selected ? Theme.borderWidth : 0
-        border.color: Theme.accentRing
+        radius: Theme.radiusMedium
+        color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed
+            : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
+        border.width: root.selected || root.focusShown ? Theme.borderWidth : 0
+        border.color: Theme.accent
 
-        FocusRing {
+        Rectangle {
+            objectName: "selectionRing"
             visible: root.focusShown
-            outside: false
-            controlRadius: Theme.radiusMediumFrame
+            anchors.fill: parent
+            anchors.margins: -Theme.selectionRingWidth
+            radius: parent.radius + Theme.selectionRingWidth
+            color: Theme.clear
+            border.width: Theme.selectionRingWidth
+            border.color: Theme.accentRing
+            z: -1
         }
     }
 

@@ -95,8 +95,10 @@ class Groups(Bridge):
             below = Counter(row["parent"] for row in rows)
             for row in rows:
                 row["children"] = below[row["path"]]
+        # Last used first, then the newest run, then by path (stable sorts, last key first).
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
+        rows.sort(key=lambda row: not row["last"])
         self._groups = rows
         self.groupsChanged.emit()
 

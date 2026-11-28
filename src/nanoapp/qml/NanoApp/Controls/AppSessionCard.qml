@@ -13,7 +13,7 @@ Rectangle {
 
     implicitWidth: Theme.sidebarWidth
     implicitHeight: column.implicitHeight + Theme.space3 * 2
-    radius: Theme.radiusLargeFrame
+    radius: Theme.radiusLarge
     color: Theme.surfaceCard
     border.width: Theme.borderWidth
     border.color: Theme.divider
@@ -51,12 +51,16 @@ Rectangle {
 
                 AppLabel {
                     text: root.userName
-                    role: "detail"
+                    role: "name"
+                    elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
                 AppLabel {
                     text: root.groupName
-                    role: "name"
+                    role: "detail"
+                    wrap: true
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
             }

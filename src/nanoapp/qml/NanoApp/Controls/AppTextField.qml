@@ -35,13 +35,13 @@ ColumnLayout {
     TextField {
         id: input
 
-        implicitHeight: Theme.controlHeightFrame
+        implicitHeight: Theme.controlHeight
         leftPadding: Theme.space3 + (root.iconName !== "" ? Theme.iconSmall + Theme.space2 : 0)
         rightPadding: Theme.space3 + trailingSlot.width
         topPadding: 0
         bottomPadding: 0
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.textBodyFrame
+        font.pixelSize: Theme.textBody
         color: enabled ? Theme.text : Theme.textDisabled
         placeholderTextColor: enabled ? Theme.textMuted : Theme.textDisabled
         selectionColor: Theme.accent
@@ -56,7 +56,7 @@ ColumnLayout {
         onAccepted: root.accepted()
 
         background: Rectangle {
-            radius: Theme.radiusMediumFrame
+            radius: Theme.radiusMedium
             color: input.enabled ? Theme.surfaceCard : Theme.surfaceSunken
             border.width: root.errorText !== "" ? Theme.focusWidth : Theme.borderWidth
             border.color: root.errorText !== "" ? Theme.danger
@@ -74,7 +74,7 @@ ColumnLayout {
             FocusRing {
                 visible: input.activeFocus
                 outside: false
-                controlRadius: Theme.radiusMediumFrame
+                controlRadius: Theme.radiusMedium
             }
         }
 

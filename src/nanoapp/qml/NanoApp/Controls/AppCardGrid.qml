@@ -20,8 +20,8 @@ Control {
     property string label
     // Room round the cards for the selection and focus rings, which are drawn outside them.
     readonly property int margin: Theme.selectionRingWidth + Theme.focusWidth
-    readonly property int columns: Math.max(1, Math.floor((width - margin * 2 + Theme.gridGap)
-                                                          / (Theme.cardMinWidth + Theme.gridGap)))
+    readonly property int columns: Math.min(Theme.gridMaxColumns, Math.max(1, Math.floor((width - margin * 2 + Theme.gridGap)
+        / (Theme.cardMinWidth + Theme.gridGap))))
     readonly property real cellWidth: (width - margin * 2 - (columns - 1) * Theme.gridGap) / columns
     readonly property int modelCount: repeater.count
     readonly property int count: modelCount + (trailing ? 1 : 0)

@@ -64,10 +64,15 @@ Rectangle {
             text: root.stateText
             role: "detail"
             color: Theme.textSecondary
+            horizontalAlignment: Text.AlignRight
+            Layout.fillWidth: false
+            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             Layout.maximumWidth: root.width * 0.4
         }
         RowLayout {
             id: slot
+        // An empty slot takes no spacing.
+        visible: slot.visibleChildren.length > 0
 
             spacing: Theme.space2
             Layout.fillWidth: false

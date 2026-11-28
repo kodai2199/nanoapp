@@ -29,7 +29,7 @@ Control {
     }
 
     implicitHeight: Theme.segmentedHeight
-    implicitWidth: model.length * Theme.controlHeightFrame * 2
+    implicitWidth: model.length * Theme.controlHeight * 2
     padding: Theme.focusWidth
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.RadioButton
@@ -40,14 +40,14 @@ Control {
     Keys.onRightPressed: choose(currentIndex + 1)
 
     background: Rectangle {
-        radius: Theme.radiusMediumFrame
+        radius: Theme.radiusMedium
         color: Theme.surfaceSunken
         border.width: Theme.borderWidth
         border.color: Theme.divider
 
         FocusRing {
             visible: root.visualFocus
-            controlRadius: Theme.radiusMediumFrame
+            controlRadius: Theme.radiusMedium
         }
     }
 

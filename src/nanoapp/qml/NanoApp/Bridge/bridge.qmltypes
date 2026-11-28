@@ -158,8 +158,7 @@ Module {
         Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 0; isReadonly: true }
         Property { name: "problem"; type: "QString"; notify: "problemChanged"; index: 1; isReadonly: true }
         Property { name: "problemDetail"; type: "QString"; notify: "problemChanged"; index: 2; isReadonly: true }
-        Property { name: "defaultDataFolder"; type: "QString"; index: 3; isReadonly: true; isConstant: true }
-        Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 4; isReadonly: true }
+        Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 3; isReadonly: true }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
         Method { name: "refreshProblem" }

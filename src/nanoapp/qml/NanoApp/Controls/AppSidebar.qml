@@ -59,12 +59,15 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
+            Layout.leftMargin: -Theme.selectionRingWidth
+            Layout.rightMargin: -Theme.selectionRingWidth
             ScrollBar.vertical: AppScrollBar {}
 
             ColumnLayout {
                 id: bodyColumn
 
-                width: flick.width
+                x: Theme.selectionRingWidth
+                width: flick.width - Theme.selectionRingWidth * 2
                 spacing: Theme.space1
             }
         }

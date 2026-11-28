@@ -34,6 +34,8 @@ FocusScope {
     signal groupMenu(var row, Item anchor, point where)
     signal enterSidebar
     signal messageClosed
+    // What the screen shows changed (welcome, no groups, nothing found, the grid, the main button).
+    signal viewChanged
 
     function dateOf(text, format) {
         return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
@@ -62,7 +64,7 @@ FocusScope {
         if (!last)
             return qsTr("%n group(s)", "", count)
         return last.lastRun !== ""
-            ? qsTr("%n group(s) · last opened %1, %2", "", count).arg(last.name).arg(root.dateOf(last.lastRun, "d MMMM yyyy"))  // lint-ok: a code or a format, not shown
+            ? qsTr("%n group(s) · last opened %1, %2", "", count).arg(last.name).arg(root.dateOf(last.lastRun, "d MMMM yyyy"))  // lint-ok: d MMMM yyyy are codes or formats, not shown
             : qsTr("%n group(s) · last opened %1", "", count).arg(last.name)
     }
 
@@ -105,13 +107,14 @@ FocusScope {
             find.field.forceActiveFocus(Qt.ShortcutFocusReason)
     }
 
-    function focusMain() {
+    function focusMain(reason) {
+        const how = reason ?? Qt.TabFocusReason
         if (root.showGrid)
-            grid.forceActiveFocus(Qt.TabFocusReason)
+            grid.forceActiveFocus(how)
         else if (root.nothingFound)
-            find.field.forceActiveFocus(Qt.TabFocusReason)
-        else
-            mainButton.forceActiveFocus(Qt.TabFocusReason)
+            find.field.forceActiveFocus(how)
+        else if (mainButton.enabled)
+            mainButton.forceActiveFocus(how)
     }
 
     // Tab order: the button of the header, the find field, the cards; then on to `nextItem`. Shift+Tab from the
@@ -122,6 +125,10 @@ FocusScope {
     readonly property Item lastItem: root.showGrid ? grid : root.nothingFound ? clearButton : mainButton
 
     onRowsChanged: root.reselect()
+    onWelcomeChanged: root.viewChanged()
+    onNoGroupsChanged: root.viewChanged()
+    onNothingFoundChanged: root.viewChanged()
+    onShowGridChanged: root.viewChanged()
     onCurrentChanged: if (current) root.currentPath = current.path
 
     Connections {
@@ -133,12 +140,13 @@ FocusScope {
         }
     }
 
+    // The column is at most `contentMaxWidth` wide and stays on the left, level with the header.
     ColumnLayout {
         spacing: 0
-        anchors.fill: parent
-        anchors.leftMargin: Theme.space6
-        anchors.rightMargin: Theme.space6
-        anchors.topMargin: Theme.contentPadding
+        x: Theme.space6
+        y: Theme.contentPadding
+        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        height: root.height - Theme.contentPadding
 
         AppContentHeader {
             objectName: "startHeader"
@@ -160,8 +168,9 @@ FocusScope {
                 KeyNavigation.backtab: root.prevItem
                 KeyNavigation.tab: find.visible ? null : root.nextItem
                 enabled: root.welcome || root.noGroups || root.current !== undefined
-                keys: root.welcome ? [qsTr("Ctrl U")]
-                    : root.noGroups ? [qsTr("Ctrl N")] : ["↵"]
+                keys: root.welcome ? [KeyLabels.ctrlU]
+                    : root.noGroups ? [KeyLabels.ctrlN] : [KeyLabels.enter]
+                onEnabledChanged: root.viewChanged()
                 onClicked: {
                     if (root.welcome)
                         root.newUser()
@@ -218,7 +227,7 @@ FocusScope {
                 field.maximumLength: 80
                 placeholderText: qsTr("Find a group")
                 clearLabel: qsTr("Clear the filter")
-                keys: ["/"]
+                keys: [KeyLabels.slash]
                 Layout.fillWidth: false
                 Layout.preferredWidth: Theme.findFieldWidth
                 onAccepted: root.focusMain()
@@ -307,7 +316,7 @@ FocusScope {
             trailing: AppDashedCard {
                 objectName: "newGroupCard"
                 text: qsTr("New group")
-                keys: [qsTr("Ctrl N")]
+                keys: [KeyLabels.ctrlN]
                 onClicked: root.newGroup("")
             }
         }

@@ -182,3 +182,14 @@ def test_the_pictures_are_drawn_with_the_shipped_inter(
     monkeypatch.setattr(shots, "_draw_app", draw)
     shots.main([str(tmp_path), "--only", "start"])
     assert seen[:2] == ["Inter", "True"]
+
+
+def test_the_user_menu_picture_shows_a_users_menu() -> None:
+    from nanoapp import shots
+
+    view = shots.VIEWS["user-menu"]
+    assert (
+        "focus:userRow" in view.steps
+        and view.steps[-1] == "menu"
+        and view.dialog == "menu"
+    )

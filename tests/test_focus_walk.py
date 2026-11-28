@@ -1,0 +1,287 @@
+"""The rule of the focus (M4.1 step 5): after every change of state it is on the main item of the state shown.
+
+One walk performs every action of the window in sequence, twice over, and after each asserts that the focused
+item is visible, enabled and inside the frame or the open overlay, that it shows its ring (every action here
+came from the keyboard) and that no QML warning was logged. Nothing waits a fixed time.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from nanoapp_core.workspace import Workspace
+from tests.conftest import ShownApp
+from tests.test_screens import (
+    Start,
+    keys,
+    open_state,
+    populate,
+    rows,
+    titles,
+    wait_group,
+)
+
+pytest_plugins = ("tests.bridges_support",)
+
+OVERLAYS = (
+    "newUserDialog",
+    "newGroupDialog",
+    "removeUserDialog",
+    "removeGroupDialog",
+    "settingsSheet",
+    "finder",
+    "menu",
+)
+
+
+def inside(item, ancestor) -> bool:
+    while item is not None:
+        if item == ancestor:
+            return True
+        item = item.parentItem()
+    return False
+
+
+def usable(app: ShownApp) -> bool:
+    """The focus sits on a visible, enabled item of the open overlay, or of the frame when none is open."""
+    item = app.focus_item()
+    if item is None or not item.isVisible() or not item.isEnabled():
+        return False
+    opened = [name for name in OVERLAYS if open_state(app, name)]
+    if opened:
+        return any(
+            inside(item, app.find(name).property("contentItem")) for name in opened
+        )
+    return inside(item, app.find("frame"))
+
+
+def check(app: ShownApp, what: str, ring: bool = True) -> None:
+    app.wait_until(lambda: usable(app), f"a usable focus after: {what}")
+    if ring:
+        # The state changed by the keyboard: the ring is on.
+        app.wait_until(
+            lambda: app.focus_item().property("visualFocus") is not False,
+            f"the ring after: {what} (on {app.focus_names()})",
+        )
+    assert app.warnings == [], f"{what}: {app.warnings}"
+
+
+def settled(app: ShownApp, what: str) -> None:
+    """No overlay is open any more (a closing one fades out first), and the focus is usable."""
+    app.wait_until(
+        lambda: not any(open_state(app, name) for name in OVERLAYS),
+        f"the overlay closed after: {what}",
+    )
+    check(app, what)
+
+
+def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
+    from PySide6.QtCore import Qt
+
+    Key, Mod = keys()
+    shell = app.bridges.shell
+
+    def press(key, what: str, modifier=None) -> None:
+        app.key(key, modifier)
+        check(app, what)
+
+    def ctrl(key, what: str) -> None:
+        press(key, what, Mod.ControlModifier)
+
+    def opened(name: str, what: str) -> None:
+        app.wait_until(lambda: open_state(app, name), what)
+        check(app, what)
+
+    def cancel(name: str) -> None:
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda: not open_state(app, name), f"{name} closed")
+        check(app, f"{name} cancelled")
+
+    def confirm_removal(name: str) -> None:
+        app.tab()  # Cancel has focus, the danger button is next
+        app.key(Key.Key_Return)
+        app.wait_until(lambda: not open_state(app, name), f"{name} closed")
+        check(app, f"{name} confirmed")
+
+    def leave() -> None:
+        if shell.group != "":
+            app.key(Key.Key_Escape)
+            app.wait_until(lambda: shell.group == "", "out of the group")
+        check(app, "stepped out")
+        assert app.focus_name() == "groupGrid"
+
+    def enter_group(what: str) -> None:
+        app.key(Key.Key_Return)
+        wait_group(
+            app, shell.group or app.find("groupGrid").property("model")[0]["path"]
+        )
+        check(app, what)
+        assert app.focus_name() == "benchRow", f"focus on the Bench row after: {what}"
+
+    check(app, "the start")
+    app.find("groupGrid").setProperty("currentIndex", 0)
+    assert app.focus_name() == "groupGrid"
+
+    # Open a group, step out, open it again.
+    enter_group("open a group")
+    leave()
+    enter_group("open it again")
+    leave()
+    # The header button.
+    app.find("mainButton").forceActiveFocus()
+    enter_group("the header button")
+    leave()
+    # Esc in the grid with nothing to clear does nothing harmful.
+    press(Key.Key_Left, "left to the side bar")
+    press(Key.Key_Right, "right to the cards")
+    # The finder: by key, to a group, by typing, closed.
+    ctrl(Key.Key_K, "Ctrl+K")
+    opened("finder", "the finder opens")
+    app.type("Noise")
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: shell.group == "Noise", "the finder goes to the group")
+    settled(app, "the finder went to a group")
+    assert app.focus_name() == "benchRow"
+    leave()
+    app.type("n")
+    opened("finder", "typing opens the finder")
+    cancel("finder")
+    # The finder runs a command (a new group dialog), then cancel.
+    ctrl(Key.Key_K, "Ctrl+K again")
+    opened("finder", "the finder opens again")
+    app.type("new group")
+    app.key(Key.Key_Return)
+    opened("newGroupDialog", "the finder ran New group")
+    cancel("newGroupDialog")
+    # The find field of the start.
+    press(Key.Key_Slash, "the find field")
+    app.type("zzz")
+    check(app, "nothing found")
+    press(Key.Key_Escape, "clear the filter")
+    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the cards")
+    # Each menu entry of a group.
+    for entry, downs in (("open", 0), ("inside", 1), ("show", 2), ("trash", 3)):
+        press(Key.Key_Menu, f"the group menu for {entry}")
+        opened("menu", f"the group menu opens for {entry}")
+        for _ in range(downs):
+            app.key(Key.Key_Down)
+        before = len(folder_opened)
+        app.key(Key.Key_Return)
+        if entry == "open":
+            app.wait_until(lambda: shell.group != "", "the menu opened the group")
+            settled(app, "menu: open")
+            assert app.focus_name() == "benchRow"
+            leave()
+        elif entry == "inside":
+            opened("newGroupDialog", "menu: new group inside")
+            cancel("newGroupDialog")
+        elif entry == "show":
+            app.wait_until(lambda: len(folder_opened) > before, "menu: show")
+            settled(app, "menu: show")
+            assert app.focus_name() == "groupGrid"
+        else:
+            opened("removeGroupDialog", "menu: trash")
+            cancel("removeGroupDialog")
+            assert app.focus_name() == "groupGrid"
+    # Each menu entry of a user.
+    press(Key.Key_Left, "to the users")
+    assert app.focus_name() == "userRow"
+    for entry, downs in (("show", 0), ("trash", 1)):
+        press(Key.Key_Menu, f"the user menu for {entry}")
+        opened("menu", f"the user menu opens for {entry}")
+        for _ in range(downs):
+            app.key(Key.Key_Down)
+        before = len(folder_opened)
+        app.key(Key.Key_Return)
+        if entry == "show":
+            app.wait_until(lambda: len(folder_opened) > before, "user menu: show")
+            settled(app, "user menu: show")
+        else:
+            opened("removeUserDialog", "user menu: trash")
+            cancel("removeUserDialog")
+    press(Key.Key_Right, "back to the cards")
+    # The dialogs, confirmed and cancelled.
+    ctrl(Key.Key_N, "Ctrl+N")
+    opened("newGroupDialog", "new group")
+    cancel("newGroupDialog")
+    ctrl(Key.Key_N, "Ctrl+N again")
+    opened("newGroupDialog", "new group again")
+    app.type(f"Fresh{round_}")
+    app.key(Key.Key_Return)
+    settled(app, "new group created")
+    assert app.focus_name() == "groupGrid"
+    ctrl(Key.Key_U, "Ctrl+U")
+    opened("newUserDialog", "new user")
+    cancel("newUserDialog")
+    ctrl(Key.Key_U, "Ctrl+U again")
+    opened("newUserDialog", "new user again")
+    app.type(f"Zed{round_}")
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: shell.user == f"Zed{round_}", "the new user is chosen")
+    settled(app, "new user created")
+    # The settings sheet, left by Esc and by its button.
+    ctrl(Key.Key_Comma, "Ctrl+,")
+    opened("settingsSheet", "settings")
+    cancel("settingsSheet")
+    ctrl(Key.Key_Comma, "Ctrl+, again")
+    opened("settingsSheet", "settings again")
+    app.find("closeSettings").forceActiveFocus()
+    app.key(Key.Key_Return)
+    settled(app, "settings closed by its button")
+    # Remove the user just made, then go back to Alice and remove the group just made.
+    chosen = next(
+        row for row in rows(app, "userRow") if row.property("title") == f"Zed{round_}"
+    )
+    chosen.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    check(app, "the user row")
+    press(Key.Key_Delete, "Delete on the user")
+    opened("removeUserDialog", "remove user")
+    cancel("removeUserDialog")
+    press(Key.Key_Delete, "Delete on the user again")
+    opened("removeUserDialog", "remove user again")
+    confirm_removal("removeUserDialog")
+    app.wait_until(lambda: shell.user != f"Zed{round_}", "the user is gone")
+    settled(app, "user removed")
+    app.wait_until(lambda: shell.user == "Alice", "back to Alice")
+    app.wait_until(lambda: f"Fresh{round_}" in titles(app), "the group card")
+    app.find("groupGrid").forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    # Select the new group card by name, remove it.
+    index = titles(app).index(f"Fresh{round_}")
+    app.find("groupGrid").setProperty("currentIndex", index)
+    press(Key.Key_Delete, "Delete on the group")
+    opened("removeGroupDialog", "remove group")
+    cancel("removeGroupDialog")
+    press(Key.Key_Delete, "Delete on the group again")
+    opened("removeGroupDialog", "remove group again")
+    confirm_removal("removeGroupDialog")
+    app.wait_until(lambda: f"Fresh{round_}" not in titles(app), "the group is gone")
+    settled(app, "group removed")
+    assert app.focus_name() == "groupGrid"
+
+
+def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
+    start_app: Start,
+    tmp_path: Path,
+    folder_opened: list[Path],
+    trashed: list[Path],
+) -> None:
+    data = tmp_path / "data"
+    populate(data)
+    app = start_app()
+    shell = app.bridges.shell
+    for round_ in (1, 2):
+        walk(app, folder_opened, round_)
+    # The data folder changed from inside a group: the welcome, then back to the users.
+    app.key(keys()[0].Key_Return)
+    wait_group(app, shell.group or "Curves")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert app.bridges.settings.setDataFolder(str(empty))
+    app.wait_until(lambda: shell.group == "" and shell.user == "", "the welcome")
+    check(app, "the data folder emptied")
+    assert app.focus_name() == "mainButton"
+    assert app.bridges.settings.setDataFolder(str(data))
+    app.wait_until(lambda: shell.user != "", "a user again")
+    check(app, "the data folder back")
+    assert app.focus_name() == "groupGrid"
+    assert Workspace(data).users()

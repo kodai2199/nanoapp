@@ -16,7 +16,6 @@ pytest_plugins = ("tests.bridges_support",)
 
 def test_the_defaults(bridges: Set) -> None:
     assert bridges.settings.dataFolder == str(bridges.context.folders.data)
-    assert bridges.settings.defaultDataFolder == str(bridges.context.folders.data)
     assert bridges.settings.isDefault
 
 

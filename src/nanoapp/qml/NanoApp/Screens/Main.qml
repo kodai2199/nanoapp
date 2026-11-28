@@ -43,24 +43,54 @@ ApplicationWindow {
         Finder.refresh()
     }
 
-    function focusStart() {
+    // The rule of the focus: after every change of state (a user or group chosen or left, an
+    // overlay closed, a list changed, the data folder changed, a row or card removed) it goes to
+    // the main item of the state now shown: the current card of the groups, the Bench row inside
+    // a group, the main button of the welcome; with a ring when the focus last came by keyboard.
+    property bool byKeyboard: true
+
+    function focusMain() {
+        const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
         if (win.inGroup)
-            nav.focusBench()
+            nav.focusBench(reason)
         else
-            start.focusMain()
+            start.focusMain(reason)
     }
 
-    // A user is chosen whenever there are users: after one is removed or the data folder changed.
+    // Does the focus sit on something that can be used, in the frame?
+    function focusUsable() {
+        const item = win.activeFocusItem
+        if (!item || !item.visible || !item.enabled)
+            return false
+        for (let parent = item; parent; parent = parent.parent) {
+            if (parent === frame)
+                return true
+        }
+        return false
+    }
+
+    // The state changed: the focus goes to its main item, once the bindings have settled.
+    function changed() {
+        Qt.callLater(win.focusMain)
+    }
+
+    // A list or a screen changed and nothing asked for the focus: it moves only when it lost its place.
+    function settle() {
+        if (!win.overlayOpen && !win.focusUsable())
+            win.focusMain()
+    }
+
+    // A user is chosen whenever there are users: after one was removed or the folder changed.
     function ensureUser() {
         Users.refresh()
-        if (Shell.user !== "" || Users.users.length === 0)
-            return
-        if (win.removedAt >= 0)
-            Shell.chooseUser(Users.users[Math.min(win.removedAt, Users.users.length - 1)].folder)
-        else
-            Shell.restore()
+        if (Shell.user === "" && Users.users.length > 0) {
+            if (win.removedAt >= 0)
+                Shell.chooseUser(Users.users[Math.min(win.removedAt, Users.users.length - 1)].folder)
+            else
+                Shell.restore()
+        }
         win.removedAt = -1
-        Qt.callLater(win.focusStart)
+        win.changed()
     }
 
     function askNewUser() {
@@ -103,7 +133,7 @@ ApplicationWindow {
         menu.items = [
             { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
-            { id: "trash", text: qsTr("Move to trash"), keys: ["Del"], danger: true, iconName: "trash-2" },  // lint-ok: the id of a menu entry, not shown
+            { id: "trash", text: qsTr("Move to trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: trash are codes or formats, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
         ]
         menu.openAt(anchor, where)
@@ -112,11 +142,11 @@ ApplicationWindow {
     function openGroupMenu(row, anchor, where) {
         win.menuTarget = { kind: "group", row: row }
         menu.items = [
-            { id: "open", text: qsTr("Open"), keys: ["↵"], iconName: "folder-open" },  // lint-ok: the id of a menu entry, not shown
-            { id: "inside", text: qsTr("New group inside"), iconName: "folder-plus" },  // lint-ok: the id of a menu entry, not shown
+            { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], iconName: "folder-open" },  // lint-ok: open are codes or formats, not shown
+            { id: "inside", text: qsTr("New group inside"), iconName: "folder-plus" },  // lint-ok: inside are codes or formats, not shown
             { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
-            { id: "trash", text: qsTr("Move to trash"), keys: ["Del"], danger: true, iconName: "trash-2" },  // lint-ok: the id of a menu entry, not shown
+            { id: "trash", text: qsTr("Move to trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: trash are codes or formats, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
         ]
         menu.openAt(anchor, where)
@@ -140,13 +170,12 @@ ApplicationWindow {
     function chooseUser(folder, toGroups) {
         if (folder !== Shell.user)
             Shell.chooseUser(folder)
-        if (toGroups)
-            Qt.callLater(start.focusMain)
+        else if (toGroups)
+            win.changed()
     }
 
     function leaveGroup() {
         Shell.leaveGroup()
-        Qt.callLater(win.focusStart)
     }
 
     function runCommand(id) {
@@ -165,12 +194,12 @@ ApplicationWindow {
 
     function registerCommands() {
         const commands = [
-            { id: "new-group", title: qsTr("New group") },  // lint-ok: the id of a command, not shown
-            { id: "new-user", title: qsTr("New user") },  // lint-ok: the id of a command, not shown
-            { id: "settings", title: qsTr("Settings") },  // lint-ok: the id of a command, not shown
-            { id: "scheme-light", title: qsTr("Light") },  // lint-ok: the id of a command, not shown
-            { id: "scheme-dark", title: qsTr("Dark") },  // lint-ok: the id of a command, not shown
-            { id: "scheme-system", title: qsTr("Follow the system") }  // lint-ok: the id of a command, not shown
+            { id: "new-group", title: qsTr("New group") },  // lint-ok: new-group are codes or formats, not shown
+            { id: "new-user", title: qsTr("New user") },  // lint-ok: new-user are codes or formats, not shown
+            { id: "settings", title: qsTr("Settings") },  // lint-ok: settings are codes or formats, not shown
+            { id: "scheme-light", title: qsTr("Light") },  // lint-ok: scheme-light are codes or formats, not shown
+            { id: "scheme-dark", title: qsTr("Dark") },  // lint-ok: scheme-dark are codes or formats, not shown
+            { id: "scheme-system", title: qsTr("Follow the system") }  // lint-ok: scheme-system are codes or formats, not shown
         ]
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: entry.name })  // lint-ok: a code or a format, not shown
@@ -197,7 +226,7 @@ ApplicationWindow {
             win.runCommand(entry.command)
         else
             Finder.go(entry)
-        Qt.callLater(win.focusStart)
+        win.changed()
     }
 
     // A letter or digit typed where nothing takes text starts the finder with it.
@@ -222,17 +251,16 @@ ApplicationWindow {
     Component.onCompleted: {
         Shell.restore()
         win.registerCommands()
-        Qt.callLater(win.focusStart)
+        win.changed()
     }
     onActiveChanged: if (active) win.readAgain()
-    // The focus is never left on nothing, or on something gone.
-    function rescue() {
-        const item = win.activeFocusItem
-        if (win.active && !win.overlayOpen && (!frame.activeFocus || !item || !item.visible))
-            win.focusStart()
+    onActiveFocusItemChanged: {
+        const control = win.activeFocusItem as Control
+        if (control)
+            win.byKeyboard = control.visualFocus
     }
-    onActiveFocusItemChanged: Qt.callLater(win.rescue)
-    onOverlayOpenChanged: Qt.callLater(win.rescue)
+    onOverlayOpenChanged: Qt.callLater(win.settle)
+    onInGroupChanged: win.changed()
 
     Binding {
         target: Theme
@@ -264,15 +292,19 @@ ApplicationWindow {
         function onUserChanged() {
             if (Shell.user === "")
                 Qt.callLater(win.ensureUser)
+            else
+                win.changed()
         }
         function onFailed(code, detail) { win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Users
+        function onUsersChanged() { Qt.callLater(win.settle) }
         function onFailed(code, detail) { win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Groups
+        function onGroupsChanged() { Qt.callLater(win.settle) }
         function onFailed(code, detail) { win.fail(code, detail, "groups") }  // lint-ok: a code or a format, not shown
     }
     Connections {
@@ -343,7 +375,7 @@ ApplicationWindow {
                     onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
                     onSettings: settings.open()
                     onBack: win.leaveGroup()
-                    onEnterContent: win.focusStart()
+                    onEnterContent: win.focusMain()
                     afterTop: win.inGroup ? null : start.firstItem
                     beforeFoot: win.inGroup ? null : start.lastItem
                 }
@@ -360,9 +392,10 @@ ApplicationWindow {
                         onOpenSettings: settings.open()
                         onNewUser: win.askNewUser()
                         onNewGroup: inside => win.askNewGroup(inside)
+            onStateChanged: Qt.callLater(win.settle)
                         onRemoveGroup: row => win.askRemoveGroup(row)
                         onGroupMenu: (row, anchor, where) => win.openGroupMenu(row, anchor, where)
-                        onEnterSidebar: nav.focusChosen()
+                        onEnterSidebar: nav.focusChosen(Qt.TabFocusReason)
                         prevItem: nav.lastTop
                         nextItem: nav.firstFoot
                     }
@@ -377,23 +410,23 @@ ApplicationWindow {
             stateText: qsTr("No instruments in use")
             hints: {
                 if (win.inGroup)
-                    return [{ keys: [qsTr("Esc")], label: qsTr("groups") },
-                            { keys: [qsTr("Ctrl K")], label: qsTr("find") }]
+                    return [{ keys: [KeyLabels.esc], label: qsTr("groups") },
+                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
                 if (start.welcome)
-                    return [{ keys: [qsTr("Ctrl U")], label: qsTr("new user") },
-                            { keys: [qsTr("Ctrl K")], label: qsTr("find") }]
+                    return [{ keys: [KeyLabels.ctrlU], label: qsTr("new user") },
+                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
                 if (start.noGroups)
-                    return [{ keys: [qsTr("Ctrl N")], label: qsTr("new group") },
-                            { keys: [qsTr("Ctrl U")], label: qsTr("new user") },
-                            { keys: [qsTr("Ctrl K")], label: qsTr("find") }]
+                    return [{ keys: [KeyLabels.ctrlN], label: qsTr("new group") },
+                            { keys: [KeyLabels.ctrlU], label: qsTr("new user") },
+                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
                 if (start.nothingFound)
-                    return [{ keys: [qsTr("Esc")], label: qsTr("clear the filter") },
-                            { keys: [qsTr("Ctrl N")], label: qsTr("new group") }]
-                return [{ keys: ["←", "→", "↑", "↓"], label: qsTr("move") },
-                        { keys: ["↵"], label: qsTr("open") },
-                        { keys: [qsTr("Ctrl N")], label: qsTr("new group") },
-                        { keys: ["/"], label: qsTr("find") },
-                        { keys: [qsTr("Del")], label: qsTr("move to trash") }]
+                    return [{ keys: [KeyLabels.esc], label: qsTr("clear the filter") },
+                            { keys: [KeyLabels.ctrlN], label: qsTr("new group") }]
+                return [{ keys: KeyLabels.arrows, label: qsTr("move") },
+                        { keys: [KeyLabels.enter], label: qsTr("open") },
+                        { keys: [KeyLabels.ctrlN], label: qsTr("new group") },
+                        { keys: [KeyLabels.slash], label: qsTr("find") },
+                        { keys: [KeyLabels.del], label: qsTr("move to trash") }]
             }
             Layout.fillWidth: true
         }
@@ -408,7 +441,7 @@ ApplicationWindow {
                 return
             close()
             Shell.chooseUser(folder)
-            Qt.callLater(win.focusStart)
+            win.changed()
         }
     }
 
@@ -422,7 +455,7 @@ ApplicationWindow {
             start.clearFilter()
             Qt.callLater(() => {
                 start.select(path)
-                win.focusStart()
+                win.focusMain()
             })
         }
     }
@@ -445,7 +478,7 @@ ApplicationWindow {
             win.removedAt = Users.users.findIndex(user => user.folder === folder)
             Users.remove(folder, runs)
             Qt.callLater(win.ensureUser)
-            Qt.callLater(win.focusStart)
+            win.changed()
         }
     }
 
@@ -465,7 +498,7 @@ ApplicationWindow {
         danger: true
         onConfirmed: {
             Groups.remove(path, runs)
-            Qt.callLater(win.focusStart)
+            win.changed()
         }
     }
 
@@ -499,9 +532,9 @@ ApplicationWindow {
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""
         }))
         hints: [
-            { keys: ["↑", "↓"], label: qsTr("choose") },
-            { keys: ["↵"], label: qsTr("go") },
-            { keys: [qsTr("Esc")], label: qsTr("close") }
+            { keys: KeyLabels.vertical, label: qsTr("choose") },
+            { keys: [KeyLabels.enter], label: qsTr("go") },
+            { keys: [KeyLabels.esc], label: qsTr("close") }
         ]
         onQueryChanged: text => win.found = Finder.find(text)
         onActivated: index => win.goTo(win.found[index])

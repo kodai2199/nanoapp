@@ -69,7 +69,13 @@ def test_tab_visits_the_frame_components_with_a_ring_and_they_are_tall_enough(
     for name in ORDER:
         shown.tab()
         assert shown.focus_name() == name
-        assert shown.ring_visible(shown.find(name)), f"no focus ring on {name}"
+        found = shown.find(name)
+        # Cards and rows show the current look (accent border and soft ring); the rest the solid ring.
+        if name in ("nav", "card", "dashed"):
+            assert shown.selection_ring(found), f"no soft ring on {name}"
+            assert not shown.ring_visible(found), f"a solid ring on {name}"
+        else:
+            assert shown.ring_visible(found), f"no focus ring on {name}"
         assert shown.find(name).property("height") >= TARGET_HEIGHT
     assert shown.warnings == []
 
@@ -83,6 +89,9 @@ def test_a_click_gives_focus_without_a_ring(
         shown.click(shown.find(name))
         assert shown.focus_name() == name
         assert not shown.ring_visible(shown.find(name)), f"ring after a click on {name}"
+        assert not shown.selection_ring(shown.find(name)), (
+            f"soft ring after a click on {name}"
+        )
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -1267,8 +1276,8 @@ def test_nothing_elides_in_the_gallery_side_bar_and_cards_at_the_default_sizes(
         shown = show_window(
             f'Loader {{ anchors.fill: parent; Component.onCompleted: setSource("{url}") }}',
             scheme=scheme,
-            width=TOKENS["windowWidth"],
-            height=TOKENS["windowHeight"],
+            width=1120,
+            height=720,
         )
         shown.wait_images()
         found = elided_texts(shown.find("frameSidebar")) + elided_texts(
@@ -1277,3 +1286,72 @@ def test_nothing_elides_in_the_gallery_side_bar_and_cards_at_the_default_sizes(
     finally:
         QCoreApplication.removeTranslator(translator)
     assert [t for t in found if t not in MEANT_TO_ELIDE] == []
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_current_look_is_the_accent_border_and_the_soft_ring_only_with_the_keyboard(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    from PySide6.QtCore import Qt
+
+    shown = show_window(INTERACTIVE, scheme=scheme, height=520)
+    card = shown.find("card")
+    card.setProperty("selected", True)
+    shown.settle()
+    # Selected, the keyboard elsewhere: accent border, no ring.
+    assert not shown.selection_ring(card)
+    shown.tab(2)
+    assert shown.focus_name() == "card"
+    assert shown.selection_ring(card) and not shown.ring_visible(card)
+    shown.key(Qt.Key.Key_Tab)
+    assert not shown.selection_ring(card)
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_grid_never_shows_more_than_four_columns(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    shown = show_grid(show_window, scheme, 7, height=500)
+    assert shown.find("grid").property("columns") == TOKENS["gridMaxColumns"] == 4
+    # The cards stretch to fill the row instead of leaving room on the right.
+    card = child_titled(shown.find("grid"), "a")
+    assert card.property("width") > TOKENS["cardMinWidth"]
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_status_line_state_text_is_flush_right_whatever_the_hints(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    for hints in (
+        "[]",
+        '[{ keys: ["Del"], label: "trash" }, { keys: ["Esc"], label: "back" }]',
+    ):
+        shown = show_window(
+            f'AppStatusLine {{ objectName: "line"; x: 0; y: 0; width: 960; stateText: "No instruments in use"; hints: {hints} }}',
+            scheme=scheme,
+            width=960,
+            height=100,
+        )
+        label = next(
+            item
+            for item in walk(shown.find("line"))
+            if item.property("text") == "No instruments in use"
+            and item.objectName() != "line"
+        )
+        right = label.mapToScene(label.boundingRect().topRight()).x()
+        # The content padding of the line, on the right.
+        assert right == 960 - (TOKENS["space4"] + TOKENS["space1"])
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_action_of_a_message_keeps_its_whole_label(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    shown = show_window(
+        'AppMessage { objectName: "msg"; x: 20; y: 20; width: 360; tone: "warning"; actionLabel: "Impostazioni"; actionButton.objectName: "act"; text: "The data folder cannot be used right now." }',
+        scheme=scheme,
+        width=420,
+        height=200,
+    )
+    button = shown.find("act")
+    assert button.property("width") >= button.property("implicitWidth")

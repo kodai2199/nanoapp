@@ -22,7 +22,7 @@ Rectangle {
 
     implicitWidth: row.implicitWidth + Theme.space3 * 2
     implicitHeight: row.implicitHeight + Theme.space3 * 2
-    radius: Theme.radiusMediumFrame
+    radius: Theme.radiusMedium
     color: tone === "success" ? Theme.successSurface
         : tone === "warning" ? Theme.warningSurface
         : tone === "error" ? Theme.dangerSurface : Theme.surfaceSelected
@@ -68,6 +68,7 @@ Rectangle {
             visible: root.actionLabel !== ""
             text: root.actionLabel
             implicitHeight: Theme.controlHeightSmall
+            Layout.minimumWidth: implicitWidth
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: (root.lineBox - Theme.controlHeightSmall) / 2
             onClicked: root.action()

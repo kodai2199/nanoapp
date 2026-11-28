@@ -463,17 +463,6 @@ def test_a_group_gone_since_the_finder_listed_it_says_so(
 # --- L6: menus -------------------------------------------------------------------------------------
 
 
-@pytest.fixture
-def folder_opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    from nanoapp.bridges import settings
-
-    asked: list[Path] = []
-    monkeypatch.setattr(
-        settings, "open_folder", lambda folder: asked.append(Path(folder))
-    )
-    return asked
-
-
 def test_the_menu_of_a_card_by_key_and_by_right_click(
     start_app: Start, tmp_path: Path, folder_opened: list[Path]
 ) -> None:
@@ -682,6 +671,8 @@ def test_the_example_flow_by_mouse_alone(start_app: Start, tmp_path: Path) -> No
     )
     app.click(app.find("mainButton"))
     wait_group(app, "Bench A")
+    app.wait_until(lambda: len(rows(app, "backRow")) == 1, "the row that steps out")
+    app.grab()  # the layout is polished before the position is read
     app.click(rows(app, "backRow")[0])
     app.wait_until(lambda: app.bridges.shell.group == "", "out")
 

@@ -82,7 +82,7 @@ Popup {
     }
 
     background: Rectangle {
-        radius: Theme.radiusLargeFrame
+        radius: Theme.radiusLarge
         color: Theme.surfaceOverlay
         border.width: Theme.borderWidth
         border.color: Theme.dividerStrong

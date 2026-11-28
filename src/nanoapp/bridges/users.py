@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import unicodedata
 from dataclasses import replace
@@ -17,7 +16,6 @@ from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
 
-AVATARS = 8
 _WORDS = re.compile(r"[\s\-_]+")
 
 
@@ -36,12 +34,6 @@ def initials(name: str) -> str:
     if not letters:
         return name.strip()[:1] or "?"
     return letters[0] if len(letters) == 1 else letters[0] + letters[-1]
-
-
-def avatar(folder: str) -> int:
-    """A number 0..7 that stays the same for ``folder`` on every run and system (not ``hash``)."""
-    digest = hashlib.sha256(unicodedata.normalize("NFC", folder).encode("utf-8"))
-    return int.from_bytes(digest.digest()[:8], "big") % AVATARS
 
 
 def inside(folder: Path, data_folder: Path) -> bool:
@@ -65,7 +57,7 @@ def show_folder(folder: Path, data_folder: Path) -> bool | None:
 
 
 class Users(Bridge):
-    """One dict per user: ``folder``, ``name``, ``initials``, ``avatar``, ``runs``, ``lastRun``,
+    """One dict per user: ``folder``, ``name``, ``initials``, ``runs``, ``lastRun``,
     ``language``, ``last``."""
 
     usersChanged = Signal()
@@ -99,7 +91,6 @@ class Users(Bridge):
                     "folder": user.folder.name,
                     "name": user.profile.name,
                     "initials": initials(user.profile.name),
-                    "avatar": avatar(user.folder.name),
                     "runs": found.count,
                     "lastRun": found.last_started or "",
                     "language": user.profile.language,

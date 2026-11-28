@@ -433,3 +433,16 @@ def test_last_is_live_but_does_not_rebuild_the_view(bridges: Set, chosen: Path) 
     assert bridges.shell.chooseGroup("h")
     assert [g["path"] for g in bridges.groups.groups if g["last"]] == ["h"]
     assert told == []  # the screen would lose its selection
+
+
+def test_the_last_used_group_comes_first_then_the_newest_run_then_by_path(
+    bridges: Set, chosen: Path
+) -> None:
+    for path in ("zeta", "alpha", "old", "new", "new/inner"):
+        bridges.groups.create(path)
+    make_run(chosen / "old" / "r1", "2026-01-01T10:00:00+00:00")
+    make_run(chosen / "new" / "inner" / "r2", "2026-06-01T10:00:00+00:00")
+    assert bridges.shell.chooseGroup("zeta")
+    bridges.groups.refresh()
+    assert names(bridges) == ["zeta", "new", "new/inner", "old", "alpha"]
+    assert [g["last"] for g in bridges.groups.groups][:2] == [True, False]

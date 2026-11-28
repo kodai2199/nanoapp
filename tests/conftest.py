@@ -311,6 +311,22 @@ class ShownWindow:
         return ShownWindow.ring(item) is not None
 
     @staticmethod
+    def selection_ring(item: Any) -> Any:
+        """The visible soft ring (selection look of a card or row with the keyboard on it), or None."""
+        stack = [item]
+        while stack:
+            current = stack.pop()
+            if (
+                current.objectName() == "selectionRing"
+                and current.isVisible()
+                and current.width() > 0
+                and current.height() > 0
+            ):
+                return current
+            stack.extend(current.childItems())
+        return None
+
+    @staticmethod
     def ring(item: Any) -> Any:
         """The visible focus ring of `item` or of one of its descendants, or None."""
         stack = [item]

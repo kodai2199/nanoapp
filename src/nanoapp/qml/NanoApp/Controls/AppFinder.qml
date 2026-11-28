@@ -98,7 +98,7 @@ Popup {
     }
 
     background: Rectangle {
-        radius: Theme.radiusLargeFrame
+        radius: Theme.radiusLarge
         color: Theme.surfaceOverlay
         border.width: Theme.borderWidth
         border.color: Theme.dividerStrong
@@ -205,7 +205,7 @@ Popup {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: Theme.space1
-                    radius: Theme.radiusMediumFrame
+                    radius: Theme.radiusMedium
                     color: row.current ? Theme.accentSoft : area.containsMouse ? Theme.surfaceHover : Theme.clear
                 }
                 RowLayout {

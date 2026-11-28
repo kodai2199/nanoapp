@@ -30,8 +30,8 @@ AppSidebar {
     // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a group.
     property Item afterTop
     property Item beforeFoot
-    readonly property Item lastTop: root.inGroup ? backRow : newUserRow
-    readonly property Item firstFoot: settingsRow
+    readonly property Item lastTop: root.inGroup ? benchRow : newUserRow
+    readonly property Item firstFoot: root.inGroup ? backRow : settingsRow
 
     function dateOf(text, format) {
         return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
@@ -40,7 +40,7 @@ AppSidebar {
     function runsText(runs, last) {
         if (runs === 0)
             return qsTr("No runs yet")
-        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(root.dateOf(last, "d MMM"))  // lint-ok: a code or a format, not shown
+        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(root.dateOf(last, "d MMM"))  // lint-ok: d MMM are codes or formats, not shown
                            : qsTr("%n run(s)", "", runs)
     }
 
@@ -59,8 +59,8 @@ AppSidebar {
         return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
     }
 
-    readonly property var topNames: ["userRow", "newUserRow", "benchRow", "backRow"]  // lint-ok: a code or a format, not shown
-    readonly property var footNames: ["settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
+    readonly property var topNames: ["userRow", "newUserRow", "benchRow"]  // lint-ok: a code or a format, not shown
+    readonly property var footNames: ["backRow", "settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
 
     function focusRow(index) {
         const rows = root.zone(root.topNames)
@@ -69,19 +69,19 @@ AppSidebar {
     }
 
     // The chosen user's row, the first one when none is chosen.
-    function focusChosen() {
+    function focusChosen(reason) {
         const rows = root.zone(["userRow"])
         const row = rows.find(item => item.selected) ?? rows[0]
         if (row)
-            row.forceActiveFocus(Qt.TabFocusReason)
+            row.forceActiveFocus(reason ?? Qt.TabFocusReason)
         else
             root.focusRow(0)
     }
 
-    function focusBench() {
+    function focusBench(reason) {
         const rows = root.zone(["benchRow"])
         if (rows.length > 0)
-            rows[0].forceActiveFocus(Qt.TabFocusReason)
+            rows[0].forceActiveFocus(reason ?? Qt.TabFocusReason)
     }
 
     // Move the focus up or down the rows of the zone it is in.
@@ -152,7 +152,7 @@ AppSidebar {
         small: true
         title: qsTr("New user")
         iconName: "user-plus"
-        keys: [qsTr("Ctrl U")]
+        keys: [KeyLabels.ctrlU]
         KeyNavigation.tab: root.afterTop
         onClicked: root.newUser()
         onActivated: root.newUser()
@@ -168,10 +168,11 @@ AppSidebar {
     }
     AppNavLabel {
         visible: root.inGroup
-        text: qsTr("In group")
+        text: qsTr("In this group")
         Layout.topMargin: Theme.space3
     }
     AppNavItem {
+        id: benchRow
         objectName: "benchRow"
         visible: root.inGroup
         title: qsTr("Bench")
@@ -182,19 +183,19 @@ AppSidebar {
         visible: root.inGroup
         Layout.fillHeight: true
     }
-    AppNavItem {
-        id: backRow
-        objectName: "backRow"
-        visible: root.inGroup
-        small: true
-        title: qsTr("Groups")
-        iconName: "arrow-left"
-        keys: [qsTr("Esc")]
-        onClicked: root.back()
-        onActivated: root.back()
-    }
 
     foot: [
+        AppNavItem {
+            id: backRow
+            objectName: "backRow"
+            visible: root.inGroup
+            small: true
+            title: qsTr("All groups")
+            iconName: "arrow-left"
+            keys: [KeyLabels.esc]
+            onClicked: root.back()
+            onActivated: root.back()
+        },
         AppNavItem {
             id: settingsRow
             objectName: "settingsRow"
@@ -202,7 +203,7 @@ AppSidebar {
             small: true
             title: qsTr("Settings")
             iconName: "settings"
-            keys: [qsTr("Ctrl ,")]
+            keys: [KeyLabels.ctrlComma]
             onClicked: root.settings()
             onActivated: root.settings()
         },
@@ -228,8 +229,8 @@ AppSidebar {
                 }
                 label: qsTr("Appearance")
                 currentValue: Theme.dark ? "dark" : "light"  // lint-ok: a code or a format, not shown
-                model: [{ value: "light", text: qsTr("Light"), iconName: "sun" },  // lint-ok: a code or a format, not shown
-                        { value: "dark", text: qsTr("Dark"), iconName: "moon" }]  // lint-ok: a code or a format, not shown
+                model: [{ value: "light", text: qsTr("Light"), iconName: "sun" },  // lint-ok: light are codes or formats, not shown
+                        { value: "dark", text: qsTr("Dark"), iconName: "moon" }]  // lint-ok: dark are codes or formats, not shown
                 onActivated: value => Shell.setScheme(value)
                 Layout.fillWidth: true
             }

@@ -371,10 +371,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Back</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New group</source>
         <translation type="unfinished"></translation>
     </message>
@@ -556,6 +552,33 @@
     </message>
 </context>
 <context>
+    <name>KeyLabels</name>
+    <message>
+        <source>Esc</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl K</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl U</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl ,</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Main</name>
     <message>
         <source>Show in file manager</source>
@@ -610,10 +633,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Esc</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>groups</source>
         <translation type="unfinished"></translation>
     </message>
@@ -626,19 +645,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ctrl K</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ctrl U</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>new group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ctrl N</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -651,10 +658,6 @@
     </message>
     <message>
         <source>open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Del</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -816,7 +819,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ctrl U</source>
+        <source>In this group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All groups</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -824,27 +831,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>In group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Bench</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Groups</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Esc</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ctrl ,</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1067,14 +1058,6 @@
     </message>
     <message>
         <source>Open %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ctrl U</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ctrl N</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

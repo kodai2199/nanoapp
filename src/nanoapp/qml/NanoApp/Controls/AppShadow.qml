@@ -8,7 +8,7 @@ Item {
     id: root
 
     property Item target: parent
-    property real radius: Theme.radiusLargeFrame
+    property real radius: Theme.radiusLarge
     readonly property int layers: 8
 
     anchors.fill: target

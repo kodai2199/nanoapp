@@ -179,12 +179,16 @@ class Shell(Bridge):
     def restore(self) -> bool:
         """Choose the user `startState` names (not its group); whether one was chosen."""
         user, _ = self._start()
-        return bool(user) and self.chooseUser(user)
+        return bool(user) and self._choose(user, remember=False)
 
     @Slot(str, result=bool)
     @guarded(False)
     def chooseUser(self, folder: str) -> bool:
         """Work as the user in ``folder``: first use writes the profile, the group is cleared."""
+        return self._choose(folder, remember=True)
+
+    def _choose(self, folder: str, remember: bool) -> bool:
+        """`chooseUser`; ``remember`` False (the start) leaves the settings file alone."""
         workspace = self._context.workspace
         try:
             user = workspace.use(workspace.user(folder))
@@ -194,8 +198,9 @@ class Shell(Bridge):
         except OSError as error:
             self._os_failed(error)
             return False
-        self._context.settings.last_user = folder
-        self._context.save()
+        if remember and self._context.settings.last_user != folder:
+            self._context.settings.last_user = folder
+            self._context.save()
         self._user = user
         self._set_group("")
         self._set_scheme(user.profile.theme)

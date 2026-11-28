@@ -33,7 +33,7 @@ Control {
         Rectangle {
             visible: root.hovered || root.selected || root.down
             anchors.fill: parent
-            radius: Theme.radiusLargeFrame
+            radius: Theme.radiusLarge
             color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : Theme.surfaceHover
         }
         Shape {
@@ -41,7 +41,7 @@ Control {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                strokeColor: !root.enabled ? Theme.divider : root.selected ? Theme.accent : Theme.dividerStrong
+                strokeColor: !root.enabled ? Theme.divider : root.selected || root.focusShown ? Theme.accent : Theme.dividerStrong
                 strokeWidth: Theme.borderWidth * 1.5
                 strokeStyle: ShapePath.DashLine
                 dashPattern: [3, 3]
@@ -52,13 +52,20 @@ Control {
                     y: Theme.borderWidth
                     width: root.width - Theme.borderWidth * 2
                     height: root.height - Theme.borderWidth * 2
-                    radius: Theme.radiusLargeFrame
+                    radius: Theme.radiusLarge
                 }
             }
         }
-        FocusRing {
+        Rectangle {
+            objectName: "selectionRing"
             visible: root.focusShown
-            controlRadius: Theme.radiusLargeFrame
+            anchors.fill: parent
+            anchors.margins: -Theme.selectionRingWidth
+            radius: Theme.radiusLarge + Theme.selectionRingWidth
+            color: Theme.clear
+            border.width: Theme.selectionRingWidth
+            border.color: Theme.accentRing
+            z: -1
         }
     }
 

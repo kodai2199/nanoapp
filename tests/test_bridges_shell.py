@@ -443,3 +443,16 @@ def test_restore_changes_nothing_on_disk(bridges: Set) -> None:
     before = sorted(p.name for p in bridges.context.data_folder.iterdir())
     assert bridges.shell.restore() and bridges.shell.user == anna
     assert sorted(p.name for p in bridges.context.data_folder.iterdir()) == before
+
+
+def test_restoring_the_start_writes_no_settings(bridges: Set, make_set) -> None:
+    bridges.users.create("anna")
+    zoe = bridges.users.create("Zoe")
+    folders = bridges.context.folders
+    assert not (folders.settings / "settings.json").exists()
+    again = make_set(AppContext.load(folders))
+    assert again.shell.restore() and again.shell.user == "anna"
+    assert not (folders.settings / "settings.json").exists()
+    # Choosing on purpose is remembered.
+    assert again.shell.chooseUser(zoe)
+    assert (folders.settings / "settings.json").exists()

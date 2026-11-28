@@ -53,15 +53,20 @@ Popup {
     }
     onOpened: {
         const first = initialFocus ? initialFocus : contentItem.nextItemInFocusChain(true)
-        if (first)
+        if (first) {
+            // The popup may have given the item its focus back already, with its own reason.
+            first.focus = false
             first.forceActiveFocus(Qt.TabFocusReason)
+        }
     }
     onClosed: {
-        if (previousFocus)
+        const back = root.previousFocus
+        root.previousFocus = null
+        if (back) {
             // Qt may have given the focus back already, with its own reason: take it and give it again.
-            previousFocus.focus = false
-            previousFocus.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
-        previousFocus = null
+            back.focus = false
+            back.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
+        }
     }
 
     enter: Transition {
@@ -86,7 +91,7 @@ Popup {
     }
 
     background: Rectangle {
-        radius: Theme.radiusLargeFrame
+        radius: Theme.radiusLarge
         color: Theme.surfaceOverlay
         border.width: Theme.borderWidth
         border.color: Theme.dividerStrong

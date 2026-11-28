@@ -69,9 +69,9 @@ AppDialog {
                 objectName: "settingsAppearance"
                 label: qsTr("Appearance")
                 currentValue: Shell.scheme
-                model: [{ value: "system", text: qsTr("System") },  // lint-ok: a code or a format, not shown
-                        { value: "light", text: qsTr("Light") },  // lint-ok: a code or a format, not shown
-                        { value: "dark", text: qsTr("Dark") }]  // lint-ok: a code or a format, not shown
+                model: [{ value: "system", text: qsTr("System") },  // lint-ok: system are codes or formats, not shown
+                        { value: "light", text: qsTr("Light") },  // lint-ok: light are codes or formats, not shown
+                        { value: "dark", text: qsTr("Dark") }]  // lint-ok: dark are codes or formats, not shown
                 onActivated: value => Shell.setScheme(value)
             }
         }
@@ -83,7 +83,7 @@ AppDialog {
                 objectName: "settingsFont"
                 label: qsTr("Font")
                 currentValue: Shell.font
-                model: [{ value: "inter", text: qsTr("Inter") }, { value: "system", text: qsTr("System") }]  // lint-ok: a code or a format, not shown
+                model: [{ value: "inter", text: qsTr("Inter") }, { value: "system", text: qsTr("System") }]  // lint-ok: inter and system are codes or formats, not shown
                 onActivated: value => Shell.setFont(value)
             }
         }

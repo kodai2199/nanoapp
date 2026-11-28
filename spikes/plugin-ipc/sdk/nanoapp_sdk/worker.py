@@ -45,7 +45,7 @@ class Channel:
             try:
                 self._writer.write(data)
                 self._writer.flush()
-            except OSError, ValueError:
+            except (OSError, ValueError):
                 os._exit(1)  # the host is gone; nobody is left to talk to
 
     def notify(self, method: str, **params: Any) -> None:

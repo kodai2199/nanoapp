@@ -36,11 +36,12 @@ jobs:
         run: uv sync --locked
       - name: Tests
         run: uv run pytest
-      # Built ahead so a cold build does not count against the workers' start-up timeout.
+      # Built ahead so a cold build does not count against the workers' start-up timeout,
+      # and on an older Python than the app's, as a real plugin environment may be.
       - name: Build the spike's plugin environments
         run: |
-          uv sync --project spikes/plugin-ipc/plugins/sim-smu
-          uv sync --project spikes/plugin-ipc/plugins/transfer-curve
+          uv sync --project spikes/plugin-ipc/plugins/sim-smu --python 3.12
+          uv sync --project spikes/plugin-ipc/plugins/transfer-curve --python 3.12
       - name: Spike suite
         run: uv run python -m unittest discover -s spikes/plugin-ipc/tests -t spikes/plugin-ipc -v
 

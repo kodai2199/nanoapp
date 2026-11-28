@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Roadmap</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / roadmap</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Ratified</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">NanoApp roadmap</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Eleven milestones from today's stub to an app the lab can switch to. Each ends in something you can run and see, and each gets its own spec, plan, tests and code, in that order (rule A14 of the <a class="link" href="constitution.html">constitution</a>).</p>
+  <div class="grid md:grid-cols-3 gap-3">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Today</h3><p class="opacity-80">The old Tkinter app runs the lab. The rewrite has user and folder screens, a settings store and a first Keithley wrapper. A throwaway spike proved the plugin architecture on Linux.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Goal</h3><p class="opacity-80">The lab runs its measurements in NanoApp, installed with one line, and a physicist can add an instrument or an experiment in plain Python.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in this page</h3><p class="opacity-80">Dates and durations. I have no reliable basis for them yet; M0 and M1 will give one.</p></div>
+  </div>
+</header>
+
+<section class="space-y-4" id="map">
+  <h2 class="text-2xl font-bold">What unlocks what</h2>
+  <figure class="bg-base-200/40 rounded-box p-3">
+    <svg class="fig" viewBox="0 0 806 222" width="100%" role="img" aria-labelledby="rt"><title id="rt">Three phases: the engine, the simulated flow in the window, then the lab</title><rect class="box" style="fill:none" x="8" y="28" width="254" height="182" rx="12" stroke-dasharray="6 5"/><text class="lbl" x="22" y="52" font-size="14" font-weight="700">Phase 1 · engine</text><rect class="box" style="fill:none" x="272" y="28" width="262" height="182" rx="12" stroke-dasharray="6 5"/><text class="lbl" x="286" y="52" font-size="14" font-weight="700">Phase 2 · simulated flow</text><rect class="box" style="fill:none" x="544" y="28" width="254" height="182" rx="12" stroke-dasharray="6 5"/><text class="lbl" x="558" y="52" font-size="14" font-weight="700">Phase 3 · into the lab</text><g id="p-M0"><title>M0: Foundations</title><rect class="box" x="20" y="70" width="110" height="46" rx="8"/><text class="lbl" x="75.0" y="90" font-size="13" font-weight="700" text-anchor="middle">M0</text><text class="muted" x="75.0" y="107" font-size="11.5" font-weight="400" text-anchor="middle">Foundations</text></g><g id="p-M1"><title>M1: SDK</title><rect class="box" x="20" y="140" width="110" height="46" rx="8"/><text class="lbl" x="75.0" y="160" font-size="13" font-weight="700" text-anchor="middle">M1</text><text class="muted" x="75.0" y="177" font-size="11.5" font-weight="400" text-anchor="middle">SDK</text></g><g id="p-M2"><title>M2: Core</title><rect class="box" x="140" y="70" width="110" height="46" rx="8"/><text class="lbl" x="195.0" y="90" font-size="13" font-weight="700" text-anchor="middle">M2</text><text class="muted" x="195.0" y="107" font-size="11.5" font-weight="400" text-anchor="middle">Core</text></g><g id="p-M3"><title>M3: Data</title><rect class="box" x="140" y="140" width="110" height="46" rx="8"/><text class="lbl" x="195.0" y="160" font-size="13" font-weight="700" text-anchor="middle">M3</text><text class="muted" x="195.0" y="177" font-size="11.5" font-weight="400" text-anchor="middle">Data</text></g><g id="p-M4"><title>M4: Shell</title><rect class="box" x="284" y="70" width="110" height="46" rx="8"/><text class="lbl" x="339.0" y="90" font-size="13" font-weight="700" text-anchor="middle">M4</text><text class="muted" x="339.0" y="107" font-size="11.5" font-weight="400" text-anchor="middle">Shell</text></g><g id="p-M5"><title>M5: Bench</title><rect class="box" x="284" y="140" width="110" height="46" rx="8"/><text class="lbl" x="339.0" y="160" font-size="13" font-weight="700" text-anchor="middle">M5</text><text class="muted" x="339.0" y="177" font-size="11.5" font-weight="400" text-anchor="middle">Bench</text></g><g id="p-M6"><title>M6: Run screen</title><rect class="hot" x="412" y="86" width="110" height="46" rx="8"/><text class="hot-t" x="467.0" y="106" font-size="13" font-weight="700" text-anchor="middle">M6</text><text class="hot-t" x="467.0" y="123" font-size="11.5" font-weight="400" text-anchor="middle">Run screen</text></g><text class="lbl" x="467" y="156" font-size="12" text-anchor="middle" font-weight="600">first full demo,</text><text class="muted" x="467" y="172" font-size="12" text-anchor="middle">no hardware</text><g id="p-M7"><title>M7: Install</title><rect class="box" x="556" y="70" width="110" height="46" rx="8"/><text class="lbl" x="611.0" y="90" font-size="13" font-weight="700" text-anchor="middle">M7</text><text class="muted" x="611.0" y="107" font-size="11.5" font-weight="400" text-anchor="middle">Install</text></g><g id="p-M8"><title>M8: Analyses</title><rect class="box" x="676" y="70" width="110" height="46" rx="8"/><text class="lbl" x="731.0" y="90" font-size="13" font-weight="700" text-anchor="middle">M8</text><text class="muted" x="731.0" y="107" font-size="11.5" font-weight="400" text-anchor="middle">Analyses</text></g><g id="p-M9"><title>M9: Keithley + FET</title><rect class="box" x="556" y="140" width="110" height="46" rx="8"/><text class="lbl" x="611.0" y="160" font-size="13" font-weight="700" text-anchor="middle">M9</text><text class="muted" x="611.0" y="177" font-size="11.5" font-weight="400" text-anchor="middle">Keithley + FET</text></g><g id="p-M10"><title>M10: Authoring</title><rect class="box" x="676" y="140" width="110" height="46" rx="8"/><text class="lbl" x="731.0" y="160" font-size="13" font-weight="700" text-anchor="middle">M10</text><text class="muted" x="731.0" y="177" font-size="11.5" font-weight="400" text-anchor="middle">Authoring</text></g></svg>
+    <figcaption class="text-sm opacity-70 px-2 pt-1">M4 needs only M0, so the interface work can run alongside the engine. Everything in phase 3 needs M6, and M9 also waits for M7 and M8.</figcaption>
+  </figure>
+</section>
+
+<section class="space-y-4"><h2 class="text-2xl font-bold">Phase 1 · The engine</h2><p class="opacity-80 max-w-3xl">No window yet. Everything is proven by tests, on all three systems.</p><div class="grid md:grid-cols-2 gap-4">
+<article id="M0" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M0</span><h3 class="text-xl font-semibold">Foundations</h3></div>
+  <dl><dt>Builds</dt><dd>The repository takes its final shape: app, SDK and first-party plugins as one uv workspace, with lint, pytest and continuous integration on Windows, Linux and macOS.</dd><dt>Done when</dt><dd class="rule-text">CI is green on all three systems, including the spike&#x27;s worker test running on Windows.</dd><dt>Serves</dt><dd class="opacity-85">A11, A12, A15. Retires the largest open risk: nothing has run on Windows yet.</dd><dt>Needs</dt><dd class="opacity-85">Nothing</dd></dl>
+</div></article>
+<article id="M1" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M1</span><h3 class="text-xl font-semibold">SDK</h3></div>
+  <dl><dt>Builds</dt><dd>What an author imports: experiments, drivers, parameters, roles (source meter plus the generic low-level role), the run object with Stop and Pause checkpoints, the static manifest, and the one-process dev mode with a simulated source meter.</dd><dt>Done when</dt><dd class="rule-text">An author writes the transfer-curve experiment and tests it on a laptop with no app and no hardware.</dd><dt>Serves</dt><dd class="opacity-85">A1, A2, A3, A4, A7.</dd><dt>Needs</dt><dd class="opacity-85">M0</dd></dl>
+</div></article>
+<article id="M2" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M2</span><h3 class="text-xl font-semibold">Core</h3></div>
+  <dl><dt>Builds</dt><dd>Plugin discovery, one uv environment per plugin, the worker supervisor, protocol version 2 with run ids, and the run state machine: start, stop, pause, resume, safe state, crash recovery, limits.</dd><dt>Done when</dt><dd class="rule-text">A command-line run drives the simulated experiment through real worker processes. Killing a worker mid-run ends with outputs at zero.</dd><dt>Serves</dt><dd class="opacity-85">A5, A6, A8. Stop no longer closes anything. Ramps never jump.</dd><dt>Needs</dt><dd class="opacity-85">M1</dd></dl>
+</div></article>
+<article id="M3" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M3</span><h3 class="text-xl font-semibold">Data</h3></div>
+  <dl><dt>Builds</dt><dd>The run record (metadata, Parquet table, log), users as a folder plus a profile, the workspace layout, and the built-in exporters: CSV and Feather for tables, PNG for figures.</dd><dt>Done when</dt><dd class="rule-text">A finished run can be reopened and exported. VDS is a column, and ramps are not saved as measurements.</dd><dt>Serves</dt><dd class="opacity-85">A9, A10. Folders are set up automatically; no fixed folder layout is required.</dd><dt>Needs</dt><dd class="opacity-85">M2</dd></dl>
+</div></article>
+</div></section>
+<section class="space-y-4"><h2 class="text-2xl font-bold">Phase 2 · The simulated flow, in the window</h2><p class="opacity-80 max-w-3xl">Your example flow, end to end, on a simulated instrument.</p><div class="grid md:grid-cols-2 gap-4">
+<article id="M4" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M4</span><h3 class="text-xl font-semibold">Shell and design system</h3></div>
+  <dl><dt>Builds</dt><dd>Design tokens with light and dark schemes, the component library, navigation, translations. The user and experiment-group screens and Settings are rebuilt on it.</dd><dt>Done when</dt><dd class="rule-text">Steps 1 and 2 of the example flow, in the new look, in English and Italian.</dd><dt>Serves</dt><dd class="opacity-85">A13. Can run in parallel with M1 to M3, since it needs only M0.</dd><dt>Needs</dt><dd class="opacity-85">M0</dd></dl>
+</div></article>
+<article id="M5" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M5</span><h3 class="text-xl font-semibold">Bench</h3></div>
+  <dl><dt>Builds</dt><dd>Instruments found and listed, roles bound to channels, safety limits per instrument with the 10-second warning when none are set, and a monitor panel that stays live.</dd><dt>Done when</dt><dd class="rule-text">Steps 3 and 4 of the example flow.</dd><dt>Serves</dt><dd class="opacity-85">A3, A8.</dd><dt>Needs</dt><dd class="opacity-85">M2, M4</dd></dl>
+</div></article>
+<article id="M6" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M6</span><h3 class="text-xl font-semibold">Run screen</h3></div>
+  <dl><dt>Builds</dt><dd>The form generated from an experiment&#x27;s parameters, live plots, Start, Stop, Pause and Resume, progress, the log viewer, readable errors, and keeping the PC awake during a run.</dd><dt>Done when</dt><dd class="rule-text">Step 5: the whole example flow on the simulated source meter, from choosing a user to an exported file.</dd><dt>Serves</dt><dd class="opacity-85">A2, A8, A10. Sleep can no longer interrupt a measurement.</dd><dt>Needs</dt><dd class="opacity-85">M3, M5</dd></dl>
+</div></article>
+</div></section>
+<section class="space-y-4"><h2 class="text-2xl font-bold">Phase 3 · Into the lab</h2><p class="opacity-80 max-w-3xl">The order is yours: install first, then analyses, and the real instruments only once both pass in our tests. Version 1.0 is M0 to M9.</p><div class="grid md:grid-cols-2 gap-4">
+<article id="M7" class="rule card card-border bg-base-200" data-lavish-revision="r1"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M7</span><h3 class="text-xl font-semibold">Install and updates</h3></div>
+  <dl><dt>Builds</dt><dd>The installer, the desktop icon, the Doctor page, a plugin manager (install from a folder or a Git URL, update, remove) and app updates.</dd><dt>Done when</dt><dd class="rule-text">A clean Windows PC goes from nothing to a simulated run with no terminal after the first line.</dd><dt>Serves</dt><dd class="opacity-85">A11, A12.</dd><dt>Needs</dt><dd class="opacity-85">M6</dd></dl>
+</div></article>
+<article id="M8" class="rule card card-border bg-base-200" data-lavish-revision="r1"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M8</span><h3 class="text-xl font-semibold">Analyses</h3></div>
+  <dl><dt>Builds</dt><dd>Analysis plugins that take stored runs by the columns they contain, replacing the old choice-by-file-name; the old analyses and figures for output and transfer characteristics ported.</dd><dt>Done when</dt><dd class="rule-text">Pick one or several simulated runs and get the fits and figures the old app produced, checked by tests.</dd><dt>Serves</dt><dd class="opacity-85">A9.</dd><dt>Needs</dt><dd class="opacity-85">M3, M6</dd></dl>
+</div></article>
+<article id="M9" class="rule card card-border bg-base-200" data-lavish-revision="r1"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M9</span><h3 class="text-xl font-semibold">Keithley, output and transfer characteristics</h3><span class="badge badge-success badge-soft">completes 1.0</span></div>
+  <dl><dt>Builds</dt><dd>A driver plugin for the 2400 and 2612, and the two measurements the lab needs before it can switch, output and transfer characteristics, as experiment plugins. They get the sweep-direction options you asked for: alternate directions, or return slowly.</dd><dt>Done when</dt><dd class="rule-text">Both measurements run on the lab PC from an installed app, are analysed in it, and match old results side by side.</dd><dt>Serves</dt><dd class="opacity-85">A3, A5. The first real proof that first-party plugins need nothing private.</dd><dt>Needs</dt><dd class="opacity-85">M6, M7, M8</dd></dl>
+</div></article>
+<article id="M10" class="rule card card-border bg-base-200" data-lavish-revision="r1"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M10</span><h3 class="text-xl font-semibold">Authoring tools</h3><span class="badge badge-ghost">after 1.0</span></div>
+  <dl><dt>Builds</dt><dd>New-experiment and new-driver templates created from the app, reload when a plugin file is saved, an author guide and an example gallery.</dd><dt>Done when</dt><dd class="rule-text">A physicist who has never seen the code adds a working experiment by following the guide.</dd><dt>Serves</dt><dd class="opacity-85">A1. Your top requirement, measured with a real person.</dd><dt>Needs</dt><dd class="opacity-85">M6</dd></dl>
+</div></article>
+</div></section>
+
+
+<section class="space-y-4" id="later">
+  <h2 class="text-2xl font-bold">Deliberately later</h2>
+  <p class="max-w-3xl">Known wishes with no milestone yet. The design leaves room for each; none is built until it is needed.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><tbody><tr data-lavish-revision='r1'><th class='align-top'>The other old measurements</th><td>The 2D gate and drain map and anything else the old app does beyond output and transfer characteristics. Not needed for the switch.</td></tr><tr><th class='align-top'>Run sequences</th><td>Several runs chained, holding outputs between steps, for example a transfer curve at each temperature.</td></tr><tr><th class='align-top'>Several experiments at once</th><td>On different instruments. The core is built for one run at a time first.</td></tr><tr><th class='align-top'>Images and large arrays</th><td>For SEM or cameras. The storage format is fixed in the tech stack; it is built with the first such instrument.</td></tr><tr><th class='align-top'>More roles</th><td>Thermometer, cryostat, positioner, defined with the first driver that needs each.</td></tr><tr><th class='align-top'>Native installers</th><td>Built by CI for every release, one per system, once the one-line installer has proved itself.</td></tr><tr><th class='align-top'>A plugin index</th><td>A list of known plugins to install from, after plugins from a Git URL have proved themselves.</td></tr></tbody></table></div>
+</section>
+
+<section class="space-y-4" id="risks">
+  <h2 class="text-2xl font-bold">Risks to the order</h2>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Windows surprises in M0</h3><p>If workers behave differently there, the protocol changes before anything is built on it. That is why the Windows check comes first.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">M9 needs the lab</h3><p>Real Keithleys cannot be tested from here. That milestone needs you, or someone at the bench, to run and compare. It comes last in 1.0, after install and analyses pass in our tests, so one bench session checks the whole app.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">The SDK freezes too early or too late</h3><p>M9 is the first real use of the SDK. I would call the SDK 1.0 only after M9, so the Keithley work can still change it.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">The old app keeps changing</h3><p>If measurements are added to the old app meanwhile, M9 has a moving target. The list is now fixed: output and transfer characteristics.</p></div></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="open" data-lavish-revision="r1">
+  <h2 class="text-2xl font-bold">Your four answers, on record</h2>
+  <p class="max-w-3xl">Answered on 2026-11-28. Phase 3 was renumbered to follow your order, so the Keithley milestone is now M9 and install is M7. Version 1.0 still covers the same work, M0 to M9.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><thead><tr><th>Question</th><th>Your answer</th><th>Your note</th></tr></thead><tbody><tr><th class='align-top'>R1 · Phase 3 order</th><td class='align-top'>Install and updates first</td><td class='align-top opacity-85'>The Keithley milestone should be done only after install and analysis at least work in our tests.</td></tr><tr><th class='align-top'>R2 · Measurements needed before the switch</th><td class='align-top'>Output and transfer characteristics</td><td class='align-top opacity-85'></td></tr><tr><th class='align-top'>R3 · Version 1.0</th><td class='align-top'>The old app&#x27;s measurements plus the installer (M0 to M9)</td><td class='align-top opacity-85'></td></tr><tr><th class='align-top'>R4 · Dates</th><td class='align-top'>None to plan around</td><td class='align-top opacity-85'>&ldquo;Not really.&rdquo;</td></tr></tbody></table></div>
+  <div class="alert alert-success alert-soft max-w-2xl" data-lavish-revision="r2"><span>Ratified by Giulio as version 1.0 on 2026-11-28. A change to the milestones or their order from here on is an amendment. Next: the feature spec for M0, <a class="link" href="m0_foundations.html">m0_foundations.html</a>.</span></div>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Amendments</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr><td>0.2</td><td>2026-11-28</td><td>Follows tech stack 0.3: pytest named in M0, array storage format fixed, native installers built by CI later.</td></tr><tr data-lavish-revision='r1'><td>0.3</td><td>2026-11-28</td><td>R1 to R4 answered. Phase 3 reordered and renumbered: M7 install, M8 analyses, M9 Keithley with output and transfer characteristics. Version 1.0 is M0 to M9. The 2D map moves to later.</td></tr><tr data-lavish-revision='r2'><td>1.0</td><td>2026-11-28</td><td>Ratified.</td></tr></tbody></table></div>
+</section>
+
+<footer class="text-sm opacity-60 border-t border-base-content/10 pt-4">Sibling pages: <code class="p">constitution.html</code>, <code class="p">tech_stack.html</code>. Feature specs will live in <code class="p">specs/features/</code>, one per milestone, written when its turn comes.</footer>
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Draft 0.3", "timestamp": "2026-11-28T09:30:00Z", "summary": "R1 to R4 recorded; phase 3 reordered and renumbered; ratification form" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T10:00:00Z", "summary": "Ratified" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const picks = [...form.querySelectorAll("input:checked")].map((i) => i.value).join("; ");
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [picks, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

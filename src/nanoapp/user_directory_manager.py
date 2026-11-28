@@ -31,6 +31,7 @@ def is_writable_dir(target_dir: Path) -> bool:
 
 
 class UserDirectoryManager(QObject):
+    selectedUserChanged = Signal(str)
     usersChanged = Signal()
     userDataSizeReady = Signal(dict)
 
@@ -86,7 +87,10 @@ class UserDirectoryManager(QObject):
 
     @Slot(str)
     def selectUser(self, username):
+        if self._selected_user == username:
+            return
         self._selected_user = username
+        self.selectedUserChanged.emit(username)
         print(f"Selected user: {username}")
 
     @Slot(str)

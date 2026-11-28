@@ -1,0 +1,19 @@
+/* Shared by every page in specs/. Colours come from the DaisyUI theme variables. */
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, h4, li, td, th, figcaption, .badge, .label) { overflow-wrap: anywhere; }
+:where(img, svg) { max-width: 100%; height: auto; }
+body { background: var(--color-base-100, #09090b); color: var(--color-base-content, #dca54c); }
+h2 { scroll-margin-top: 1rem; }
+code.p { font-size: .85em; padding: .1em .35em; border-radius: .3em; background: var(--color-base-300, #222); }
+svg text { font-family: ui-sans-serif, system-ui, sans-serif; }
+.fig { color: var(--color-base-content, #dca54c); }
+.fig .box { fill: var(--color-base-200, #171618); stroke: currentColor; stroke-opacity: .35; }
+.fig .hot { fill: var(--color-primary, #fff); }
+.fig .hot-t { fill: var(--color-primary-content, #111); font-weight: 600; }
+.fig .muted { fill: currentColor; fill-opacity: .65; }
+.fig .lbl { fill: currentColor; }
+.fig .thin { stroke: currentColor; stroke-opacity: .6; stroke-width: 1.5; fill: none; }
+article.rule dt { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin-top: .6rem; }
+article.rule dd { margin: 0; }
+article.rule dd.rule-text { font-size: 1.08rem; }

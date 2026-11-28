@@ -10,3 +10,10 @@ wheels/
 .venv
 .python-version
 local/
+# Tool caches and review pages
+.ruff_cache/
+.lavish/
+
+# Local reference material, kept out of the public repository
+old/
+examples/

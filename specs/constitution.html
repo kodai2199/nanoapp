@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Constitution</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-5xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / constitution</span><span class="badge badge-outline">Version 1.0</span><span class="badge badge-success badge-soft">Ratified 2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">NanoApp constitution</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Fifteen rules every spec, plan and line of code must obey. NanoApp is a desktop app for a physics lab: it drives instruments, runs experiments and gathers data.</p>
+  <div class="grid md:grid-cols-3 gap-3">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Operators</h3><p class="opacity-80">Run measurements. They never see a terminal or a traceback.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Authors</h3><p class="opacity-80">Physicists who add instruments, experiments and analyses in plain Python.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Maintainers</h3><p class="opacity-80">Us. We own the app, the SDK and the first-party plugins.</p></div>
+  </div>
+</header>
+
+<section class="space-y-4" id="boundaries">
+  <h2 class="text-2xl font-bold">The three parts and what separates them</h2>
+  <figure class="bg-base-200/40 rounded-box p-3">
+    <svg class="fig" viewBox="0 0 900 230" width="100%" role="img" aria-labelledby="bt">
+      <title id="bt">The app on the left, plugins on the right, and the SDK and protocol as the only thing between them</title>
+      <g id="b-app"><title>The app: shell and core</title>
+        <rect class="box" x="20" y="30" width="330" height="170" rx="14"/>
+        <text class="lbl" x="185" y="70" font-size="20" font-weight="700" text-anchor="middle">The app</text>
+        <text class="muted" x="185" y="100" font-size="14" text-anchor="middle">window, run control, data, installs</text>
+        <text class="muted" x="185" y="140" font-size="14" text-anchor="middle">knows no instrument (A5)</text>
+        <text class="muted" x="185" y="164" font-size="14" text-anchor="middle">imports no plugin (A6)</text></g>
+      <g id="b-sdk"><title>The SDK and the worker protocol: the only contact between the two sides</title>
+        <rect class="hot" x="380" y="30" width="140" height="170" rx="14"/>
+        <text class="hot-t" x="450" y="92" font-size="18" text-anchor="middle">SDK</text>
+        <text class="hot-t" x="450" y="116" font-size="14" text-anchor="middle" font-weight="400">+ protocol</text>
+        <text class="hot-t" x="450" y="160" font-size="13" text-anchor="middle" font-weight="400">the promise (A4)</text></g>
+      <g id="b-plugins"><title>Plugins: drivers, experiments and analyses, each in its own workers</title>
+        <rect class="box" x="550" y="30" width="330" height="170" rx="14"/>
+        <text class="lbl" x="715" y="70" font-size="20" font-weight="700" text-anchor="middle">Plugins</text>
+        <text class="muted" x="715" y="100" font-size="14" text-anchor="middle">drivers, experiments, analyses</text>
+        <text class="muted" x="715" y="140" font-size="14" text-anchor="middle">plain Python, own environment (A1)</text>
+        <text class="muted" x="715" y="164" font-size="14" text-anchor="middle">roles, not models (A3)</text></g>
+    </svg>
+  </figure>
+</section>
+
+<section class="space-y-4"><h2 class="text-2xl font-bold">For plugin authors</h2>
+<article id="A1" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A1</span><h3 class="text-xl font-semibold">Authors write physics, not plumbing</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">A plugin author needs Python and the SDK, nothing else: no threads, processes, sockets, file handling, Qt or QML.</dd><dt>Why</dt><dd class="opacity-85">This is your top requirement, and authors are physicists who know Python and will never touch QML. In the spike the two plugins were 31 and 21 lines.</dd><dt>How we check</dt><dd class="opacity-85">First-party plugins import nothing from NanoApp except <code class="p">nanoapp_sdk</code>. Every SDK feature ships with a runnable example.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A2" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A2</span><h3 class="text-xl font-semibold">Declared, not drawn</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">A plugin declares its parameters, units, limits and plots. The app draws every form, plot and panel from those declarations.</dd><dt>Why</dt><dd class="opacity-85">Authors never write an interface, and every experiment gets the same themed, translated interface for free.</dd><dt>How we check</dt><dd class="opacity-85">An experiment is fully usable with no UI code in its plugin. A custom panel is always optional.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A3" data-lavish-revision="r1" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A3</span><h3 class="text-xl font-semibold">Experiments ask for roles, not models</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">An experiment names the roles it needs, such as a source meter or a thermometer. The Bench binds each role to an instrument channel. Plugins may define new roles. Every instrument can also be reached through a generic low-level role, for whatever no specific role covers.</dd><dt>Why</dt><dd class="opacity-85">The old app hard-coded Keithley models inside the measurement script. Future hardware (cryostats, SEM, e-beam) cannot be predicted from here.</dd><dt>How we check</dt><dd class="opacity-85">No experiment imports a driver. A second driver for an existing role works with existing experiments unchanged. An author can send a raw command to an instrument without any change to the SDK.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Added in draft 0.2</span></div>
+</div></article>
+<article id="A4" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A4</span><h3 class="text-xl font-semibold">The SDK is a promise</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">The SDK and the worker protocol are versioned. A plugin written for SDK 1.x runs on every later 1.y. A breaking change needs a new major version and a migration note.</dd><dt>Why</dt><dd class="opacity-85">Plugins live in other people&#x27;s folders and repositories. We cannot fix them when we change our mind.</dd><dt>How we check</dt><dd class="opacity-85">A set of frozen example plugins runs against every SDK release.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+</section>
+<section class="space-y-4"><h2 class="text-2xl font-bold">Architecture</h2>
+<article id="A5" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A5</span><h3 class="text-xl font-semibold">The core knows no instrument and no experiment</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Everything specific to an instrument, an experiment or an analysis is a plugin, including ours. First-party plugins use only the public SDK.</dd><dt>Why</dt><dd class="opacity-85">The old app needed edits in three core files to add one instrument. If our own plugins need private access, the SDK is not good enough.</dd><dt>How we check</dt><dd class="opacity-85">The core contains no instrument model name. With every plugin removed, the app still starts.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A6" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A6</span><h3 class="text-xl font-semibold">Plugin code runs outside the app</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Each plugin runs in worker processes, in its own environment. The app process never imports plugin code.</dd><dt>Why</dt><dd class="opacity-85">Plugins need conflicting or vendor-specific packages, and a hung instrument call or a crash must not freeze the window. The spike confirmed this works, at about 0.15 ms per brokered call.</dd><dt>How we check</dt><dd class="opacity-85">The host imports no plugin module. A test kills a worker mid-run and the app carries on.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A7" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A7</span><h3 class="text-xl font-semibold">Testable without hardware and without a window</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Core logic does not depend on Qt. Every role has a simulated driver. Tests never open a real instrument and never write under a user&#x27;s home folder.</dd><dt>Why</dt><dd class="opacity-85">Lab hardware is shared and fragile. Nothing may depend on it to prove the software works.</dd><dt>How we check</dt><dd class="opacity-85">The whole test suite passes on a machine with no instruments and no display.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+</section>
+<section class="space-y-4"><h2 class="text-2xl font-bold">Safety and data</h2>
+<article id="A8" data-lavish-revision="r2" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A8</span><h3 class="text-xl font-semibold">Every run ends safe</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Safety limits and ramp rates are enforced on the driver side, around the author&#x27;s code. Whatever ends a run (finish, Stop, error or crash), its instruments are brought to their safe state; the one exception is a run sequence that asks to hold outputs between its own steps. Stop never closes the app. Pause freezes a run: no new step is taken and outputs are held as they are. Resume continues the same run into the same data set. A run on an instrument with no limits set may start only after a warning that cannot be dismissed for 10 seconds and that states the operator takes responsibility for any damage. The acknowledgement is written to the run log.</dd><dt>Why</dt><dd class="opacity-85">Today Stop calls <code class="p">sys.exit(0)</code>, and a sweep can jump from 20 V to −20 V in one step.</dd><dt>How we check</dt><dd class="opacity-85">Tests stop, fail and crash a run and assert the safe state each time. A test starts a run without limits and asserts the 10-second warning and the log entry. A test pauses a run, asserts outputs are held and no point arrives, resumes, and gets the complete data set.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Reworded in draft 0.3</span></div>
+</div></article>
+<article id="A9" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A9</span><h3 class="text-xl font-semibold">The app owns the data</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Only points an experiment emits are data. The app stores each run with every parameter, instrument identity, plugin version, user and time. Nothing is recorded only in a file name.</dd><dt>Why</dt><dd class="opacity-85">VDS is missing from today&#x27;s CSV files, and ramps are saved as if they were measurements.</dd><dt>How we check</dt><dd class="opacity-85">A run can be described completely from its stored record. The stored format is open (Parquet) and exporters cover CSV and Feather.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A10" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A10</span><h3 class="text-xl font-semibold">Failures explain themselves</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">An operator sees what went wrong and what to do next, in plain language. An author sees their own file and line. Every run keeps a structured log.</dd><dt>Why</dt><dd class="opacity-85">Proper logging is on your list, and the spike showed a worker error can carry the author&#x27;s own traceback.</dd><dt>How we check</dt><dd class="opacity-85">Each error path has a test that asserts the message names the cause. No exception is silently swallowed.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+</section>
+<section class="space-y-4"><h2 class="text-2xl font-bold">Product</h2>
+<article id="A11" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A11</span><h3 class="text-xl font-semibold">Installing never needs a terminal twice</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">One command or one installer sets up everything, including Python. Environments are built from lock files. A broken plugin cannot break the app or another plugin. Daily use starts from a desktop icon.</dd><dt>Why</dt><dd class="opacity-85">The old app works only inside one hand-built conda environment on the lab PC.</dd><dt>How we check</dt><dd class="opacity-85">On each supported system, a clean machine goes from nothing to a simulated run by following the install page.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A12" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A12</span><h3 class="text-xl font-semibold">Three operating systems; hardware is best effort</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">The app runs on Windows, Linux and macOS, with Windows tested first. A plugin may declare which systems it supports and what must be installed for it. Where that does not match, the app warns and carries on.</dd><dt>Why</dt><dd class="opacity-85">Lab PCs are mostly Windows. Vendor drivers often exist for one system only, and that is the plugin&#x27;s story, not the app&#x27;s.</dd><dt>How we check</dt><dd class="opacity-85">Core and SDK contain no system-specific path. The test suite runs on all three systems. A plugin on a system it does not declare produces a warning, never a crash.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A13" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A13</span><h3 class="text-xl font-semibold">One interface, themed and translated</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">The window follows the system light or dark scheme. Colours, spacing and type come from design tokens only. Every visible string is translatable; English and Italian ship.</dd><dt>Why</dt><dd class="opacity-85">The rewrite&#x27;s first goal is a polished, themeable, usable interface, and the stub already carries both languages.</dd><dt>How we check</dt><dd class="opacity-85">A lint finds no hard-coded colour and no untranslated string in QML. Every screen is usable from the keyboard.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+</section>
+<section class="space-y-4"><h2 class="text-2xl font-bold">Process</h2>
+<article id="A14" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A14</span><h3 class="text-xl font-semibold">Specs before code, and the smallest thing that works</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Every feature starts as a spec in <code class="p">specs/</code>, then a plan, then failing tests, then code. Spikes are throwaway and live in <code class="p">spikes/</code>. No abstraction is added for a need that does not exist yet.</dd><dt>Why</dt><dd class="opacity-85">Putting the pieces together cohesively was the hard part last time. The order of work is how it stays cohesive.</dd><dt>How we check</dt><dd class="opacity-85">Each merged feature links to its spec. This document changes only by an edit with a dated line in the amendments table.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Accepted in draft 0.1</span></div>
+</div></article>
+<article id="A15" data-lavish-revision="r1" class="rule card card-border bg-base-200"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">A15</span><h3 class="text-xl font-semibold">Clean, tested, consistent code</h3></div>
+  <dl><dt>Rule</dt><dd class="rule-text">Code is simple, readable and documented. It is robust, tested and testable, consistent in style, and fast. Elegant here means the least code that does the job well.</dd><dt>Why</dt><dd class="opacity-85">These are your standing guidelines for all work. The old app shows what their absence costs: one 1,524-line class and copy-pasted instrument wrappers.</dd><dt>How we check</dt><dd class="opacity-85">Lint and format run on every change. Every behaviour change comes with a test. Every public SDK name has a docstring with an example. Start-up time and plot refresh have stated budgets, measured in tests.</dd></dl>
+  <div class="pt-3"><span class="badge badge-success badge-soft">Added in draft 0.2</span></div>
+</div></article>
+</section>
+
+
+
+
+
+
+<section class="space-y-4" id="decided">
+  <h2 class="text-2xl font-bold">Decisions on record</h2>
+  <p class="max-w-3xl">What the articles are built on, with where each was decided.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Topic</th><th>Decision</th><th>Source</th></tr></thead><tbody><tr><th>Instrument model</th><td>Drivers run as their own workers and experiments call roles (option A).</td><td class='opacity-70'>Lavish Q1</td></tr><tr><th>Live views</th><td>A plot fed as data is read, and a monitor or control panel that stays live during a run.</td><td class='opacity-70'>Lavish Q2</td></tr><tr><th>Operating systems</th><td>App on Windows, Linux and macOS. Plugins declare their own support; the app warns and carries on.</td><td class='opacity-70'>Chat, 27 Nov</td></tr><tr><th>Network</th><td>Lab PCs are always online.</td><td class='opacity-70'>Lavish Q4</td></tr><tr><th>Plugin authors</th><td>Physicists who know Python and will never touch QML.</td><td class='opacity-70'>Lavish Q5</td></tr><tr><th>Data format</th><td>A new stored format (Parquet) is fine if exports such as CSV and Feather exist.</td><td class='opacity-70'>Lavish Q6</td></tr><tr><th>Users</th><td>A user is a folder plus a profile holding preferences and bench setup.</td><td class='opacity-70'>Lavish Q7</td></tr><tr><th>Future hardware</th><td>Unknown; probably cryostats, bonders, SEM, e-beam.</td><td class='opacity-70'>Lavish Q8</td></tr><tr><th>Where plugins live</th><td>A plain folder: in the app repo, in a user plugins folder, or in its own repo.</td><td class='opacity-70'>Chat, 27 Nov</td></tr><tr><th>Spike</th><td>Workers behind a small protocol and a live QML window both worked on Linux.</td><td class='opacity-70'>spikes/plugin-ipc/README.md</td></tr><tr data-lavish-revision='r1'><th>Outputs after a normal finish</th><td>Safe by default; a run sequence may hold outputs between its own steps.</td><td class='opacity-70'>Lavish D1</td></tr><tr data-lavish-revision='r1'><th>Runs without limits</th><td>Allowed after a 10-second warning stating the operator takes responsibility; recorded in the log.</td><td class='opacity-70'>Lavish D2</td></tr><tr data-lavish-revision='r1'><th>Low-level access</th><td>Generic low-level roles exist for whatever a specific role does not cover.</td><td class='opacity-70'>Lavish note on A3</td></tr><tr data-lavish-revision='r1'><th>Code quality</th><td>Clean, simple, readable, documented, robust, tested, consistent, fast, elegant.</td><td class='opacity-70'>Lavish note on A14</td></tr><tr data-lavish-revision='r2'><th>Pause and Resume</th><td>In the first version. Pause holds outputs and takes no new step; Resume continues the same run.</td><td class='opacity-70'>Lavish D3</td></tr></tbody></table></div>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Amendments</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-27</td><td>First draft, for review.</td></tr><tr data-lavish-revision='r1'><td>0.2</td><td>2026-11-28</td><td>A3 gains the generic low-level role. A8 reworded from decisions D1 and D2. A15 added. All fourteen original articles accepted.</td></tr><tr data-lavish-revision='r2'><td>0.3</td><td>2026-11-28</td><td>A8 gains Pause and Resume (decision D3). No open decisions remain.</td></tr><tr><td>1.0</td><td>2026-11-28</td><td>Ratified by Giulio. Changes from here need a new line in this table.</td></tr></tbody></table></div>
+</section>
+
+<footer class="text-sm opacity-60 border-t border-base-content/10 pt-4">Sibling pages, not written yet: <code class="p">tech_stack.html</code>, <code class="p">roadmap.html</code>. Evidence: <code class="p">old/NanoAppBase/</code>, <code class="p">examples/features.txt</code>, <code class="p">spikes/plugin-ipc/README.md</code>.</footer>
+</main>
+
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Draft 0.2", "timestamp": "2026-11-28T00:05:00Z", "summary": "A3, A8 changed; A15 added; D3 explained; D1 and D2 recorded" },
+ { "id": "r2", "label": "Draft 0.3", "timestamp": "2026-11-28T00:20:00Z", "summary": "A8 gains Pause and Resume; open decisions closed; ratify control added" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-name]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

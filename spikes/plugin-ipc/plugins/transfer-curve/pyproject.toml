@@ -1,0 +1,15 @@
+[project]
+name = "transfer-curve"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["nanoapp-sdk"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../sdk", editable = true }
+
+[tool.nanoapp]
+kind = "experiment"
+entry = "transfer_curve:transfer_curve"

@@ -31,7 +31,7 @@ def main():
     qml_file = base_dir / "ui" / "main.qml"
     settings_store = SettingsStore()
     user_dir_manager = UserDirectoryManager(settings_store)
-    experiments_directory_manager = ExperimentsDirectoryManager(settings_store)
+    experiments_directory_manager = ExperimentsDirectoryManager(settings_store, user_dir_manager)
 
     app = QApplication(sys.argv)
 

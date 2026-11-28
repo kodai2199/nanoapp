@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      # Qt tests need no display.
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Qt system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+      - name: Install the workspace
+        run: uv sync --locked
+      - name: Tests
+        run: uv run pytest
+      # Built ahead so a cold build does not count against the workers' start-up timeout,
+      # and on an older Python than the app's, as a real plugin environment may be.
+      - name: Build the spike's plugin environments
+        run: |
+          uv sync --project spikes/plugin-ipc/plugins/sim-smu --python 3.12
+          uv sync --project spikes/plugin-ipc/plugins/transfer-curve --python 3.12
+      - name: Spike suite
+        run: uv run python -m unittest discover -s spikes/plugin-ipc/tests -t spikes/plugin-ipc -v
+
+  sdk:
+    name: SDK (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python: "3.11"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      # The workspace needs Python 3.14, so the SDK is tested alone, outside it.
+      - name: Python version
+        run: uv run --no-project --python ${{ matrix.python }} python -V
+      - name: SDK tests
+        run: >
+          uv run --no-project --python ${{ matrix.python }}
+          --with pytest --with-editable packages/nanoapp-sdk
+          pytest packages/nanoapp-sdk/tests
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Qt system libraries
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+      - name: Install the workspace
+        run: uv sync --locked
+      - name: ruff check
+        run: uv run ruff check
+      - name: ruff format
+        run: uv run ruff format --check
+      - name: qmllint
+        run: uv run pyside6-qmllint spikes/plugin-ipc/app/qml/*.qml

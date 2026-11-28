@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M0 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M0 / plan</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Started</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M0 · Plan</h1>
+  <p class="text-xl opacity-90 max-w-3xl">The steps that deliver the <a class="link" href="m0_foundations.html">M0 spec</a>, in order. Every step that adds behaviour starts with a test that fails. F numbers are the spec&#x27;s requirements.</p>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">On this machine</h3><p class="opacity-80">Steps 1 to 7. Everything is committed on the branch <code class="p">m0-foundations</code>; nothing leaves the computer.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">On GitHub</h3><p class="opacity-80">Steps 8 and 9. They start only when you say &ldquo;push&rdquo;. This is where Windows and macOS are tested for the first time.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">What I need from you</h3><p class="opacity-80">A word to push (step 8), one start of the app (step 10), and the merge of the pull request.</p></div>
+  </div>
+</header>
+
+<section class="space-y-4" id="steps">
+  <h2 class="text-2xl font-bold">The steps</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Step</th><th>What happens</th><th>Proven by</th><th>Serves</th></tr></thead><tbody>
+    <tr id="s1"><th class="align-top">1</th><td class="align-top"><strong>Branch and your work.</strong> Create <code class="p">m0-foundations</code>. Commit the six modified stub files, <code class="p">src/nanoapp/instruments/</code> and <code class="p">tests/test_keithley.py</code> exactly as they are.</td><td class="align-top opacity-85">The commit holds those files and no others</td><td class="align-top">Q1, Q4</td></tr>
+    <tr id="s2"><th class="align-top">2</th><td class="align-top"><strong>Ignore rules, specs, spike.</strong> Add <code class="p">.ruff_cache/</code>, <code class="p">.lavish/</code>, <code class="p">old/</code> and <code class="p">examples/</code> to <code class="p">.gitignore</code>. Commit <code class="p">specs/</code> and <code class="p">spikes/</code>.</td><td class="align-top opacity-85"><code class="p">git status</code> shows none of the four folders</td><td class="align-top">F9</td></tr>
+    <tr id="s3"><th class="align-top">3</th><td class="align-top"><strong>Workspace and pytest.</strong> First the failing test: both packages import and report a version. Then <code class="p">packages/nanoapp-core/</code>, <code class="p">packages/nanoapp-sdk/</code>, the workspace table and pytest in <code class="p">pyproject.toml</code>. Your Keithley tests join the suite unchanged.</td><td class="align-top opacity-85"><code class="p">uv sync</code> then <code class="p">uv run pytest</code> pass here</td><td class="align-top">F1, F2</td></tr>
+    <tr id="s4"><th class="align-top">4</th><td class="align-top"><strong>Boundary test.</strong> A small checker reads the import lines of a package and reports any that break the rules. It is tested on made-up examples first (a Qt import, a third-party import, the SDK importing the core), then pointed at the real packages.</td><td class="align-top opacity-85">The checker&#x27;s own tests, then <code class="p">tests/test_boundaries.py</code></td><td class="align-top">F3</td></tr>
+    <tr id="s5"><th class="align-top">5</th><td class="align-top"><strong>No worker outlives the app.</strong> A new spike test starts a host process, kills it, and waits for both workers to exit. The worker reports its process id in its first message so the test can watch the real worker, not the <code class="p">uv</code> launcher in front of it.</td><td class="align-top opacity-85">The new test passes on Linux here; Windows and macOS in step 8</td><td class="align-top">F6</td></tr>
+    <tr id="s6"><th class="align-top">6</th><td class="align-top"><strong>CI workflow.</strong> <code class="p">.github/workflows/ci.yml</code> with the three jobs from the spec: tests on three systems, the SDK on Python 3.11 to 3.13, lint on new code and the spike. Every command in it is first run here by hand.</td><td class="align-top opacity-85">Each command passes on Linux here. The file itself is only proven in step 8</td><td class="align-top">F4, F5, F7, F8</td></tr>
+    <tr id="s7"><th class="align-top">7</th><td class="align-top"><strong>README.</strong> One screen: what NanoApp is, the three commands, the CI badge, a pointer to the specs.</td><td class="align-top opacity-85">The three commands, copied from the README, work on a fresh clone in a temporary folder</td><td class="align-top">F8</td></tr>
+    <tr id="s8" class="bg-base-200"><th class="align-top">8</th><td class="align-top"><strong>Push and pull request.</strong> On your word: push the branch and open the pull request. CI runs on Windows and macOS for the first time. Each failure is fixed in the spike or the workflow and recorded as a finding for the M2 spec.</td><td class="align-top opacity-85">CI green on all three systems</td><td class="align-top">F4, F5, F6, F8</td></tr>
+    <tr id="s9"><th class="align-top">9</th><td class="align-top"><strong>Findings.</strong> What Windows and macOS taught us goes into the spike&#x27;s README. If the protocol or a tech-stack row must change, I bring you an amendment.</td><td class="align-top opacity-85">Review</td><td class="align-top">A14</td></tr>
+    <tr id="s10"><th class="align-top">10</th><td class="align-top"><strong>Close.</strong> Update and commit the project&#x27;s <code class="p">CLAUDE.md</code>. You start the app once to confirm it still opens. You merge the pull request.</td><td class="align-top opacity-85">Your confirmation; the merge</td><td class="align-top">F10, F11</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="space-y-4" id="details">
+  <h2 class="text-2xl font-bold">Details worth knowing</h2>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Commits</h3><p>One concern each, in the <code class="p">type(scope): summary</code> style: your work, the ignore rules, the specs, the spike, the workspace, the boundary test, the orphan test, CI, the README, <code class="p">CLAUDE.md</code>. About ten commits, plus one per CI fix.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Who writes what</h3><p>I write the tests and the interfaces and review every change. Steps 3 and 4 go to one implementer agent and step 5 to another, at the same time, since they touch different files. Steps 6 and 7 follow.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">The spike changes a little</h3><p>The spec lists the spike as untouched. Step 5 adds a process id to the worker&#x27;s first message and one test file, and step 8 may add Windows fixes. Nothing else in it changes.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Two things I verify before relying on them</h3><p>How uv tests the SDK on Python 3.11 beside a workspace that needs 3.14, and the current version of the uv setup action for GitHub. Both are checked against uv&#x27;s documentation in step 6, not assumed.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title"><code class="p">CLAUDE.md</code> and <code class="p">.claude/</code></h3><p><code class="p">CLAUDE.md</code> is not in git today. Step 10 commits it after the update. <code class="p">.claude/</code> stays uncommitted; say if you want it ignored or committed.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">What stays off limits</h3><p>No instrument is opened. No test writes under your home folder. The window is never launched from here. Nothing is pushed, merged or deleted without your word.</p></div></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="open">
+  <h2 class="text-2xl font-bold">Your go-ahead</h2>
+  <div class="alert alert-success alert-soft max-w-2xl"><span>Go-ahead given by Giulio on 2026-11-28: &ldquo;Start, and push when step 7 is done&rdquo;.</span></div>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Amendments</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr><td>1.0</td><td>2026-11-28</td><td>Go-ahead given; work started.</td></tr></tbody></table></div>
+</section>
+
+<footer class="text-sm opacity-60 border-t border-base-content/10 pt-4">Parent pages: <a class="link" href="m0_foundations.html">M0 spec</a>, <a class="link" href="roadmap.html">roadmap</a>, <a class="link" href="tech_stack.html">tech stack</a>, <a class="link" href="constitution.html">constitution</a>.</footer>
+</main>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

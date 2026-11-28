@@ -1,0 +1,67 @@
+"""Import boundaries between the packages (M0 spec, F3).
+
+The core and the SDK may import the standard library and themselves, nothing else.
+The check reads `import` statements, wherever they are in a file. It does not see
+modules loaded by name at run time (`importlib.import_module("x")`).
+"""
+
+import ast
+import sys
+from pathlib import Path
+
+import pytest
+
+PACKAGES = Path(__file__).resolve().parent.parent / "packages"
+
+
+def foreign_imports(source: str, own: str) -> list[str]:
+    """Top-level names imported by `source` that are neither standard library nor `own`."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            names = [node.module or ""]
+        else:
+            continue
+        for name in names:
+            top = name.split(".")[0]
+            if top != own and top not in sys.stdlib_module_names:
+                found.append(top)
+    return found
+
+
+def violations(package_dir: Path, own: str) -> list[str]:
+    """One `path: module` line for every foreign import under `package_dir`."""
+    lines = []
+    for path in sorted(package_dir.rglob("*.py")):
+        for name in foreign_imports(path.read_text(encoding="utf-8"), own):
+            lines.append(f"{path.relative_to(PACKAGES)}: {name}")
+    return lines
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import json, os.path\nfrom pathlib import Path", []),
+        ("from . import roles\nfrom .errors import LimitError", []),
+        ("import nanoapp_sdk.roles\nfrom nanoapp_sdk import run", []),
+        ("import PySide6.QtCore", ["PySide6"]),
+        ("from numpy import array", ["numpy"]),
+        ("import nanoapp_core", ["nanoapp_core"]),
+        ("from nanoapp.main import main", ["nanoapp"]),
+        ("def late():\n    import pyvisa\n", ["pyvisa"]),
+    ],
+)
+def test_checker_tells_foreign_imports_apart(source: str, expected: list[str]) -> None:
+    assert foreign_imports(source, own="nanoapp_sdk") == expected
+
+
+@pytest.mark.parametrize(
+    ("folder", "own"),
+    [("nanoapp-core", "nanoapp_core"), ("nanoapp-sdk", "nanoapp_sdk")],
+)
+def test_package_imports_only_the_standard_library(folder: str, own: str) -> None:
+    source_dir = PACKAGES / folder / "src" / own
+    assert source_dir.is_dir(), f"{source_dir} is missing"
+    assert violations(source_dir, own) == []

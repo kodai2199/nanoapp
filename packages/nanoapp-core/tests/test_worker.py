@@ -150,6 +150,14 @@ def test_a_good_worker(make, tmp_path):
     assert questions.get(timeout=WAIT) == ("question", {"n": 21})
 
 
+def test_a_parameter_called_method_reaches_the_worker(make):
+    worker = make(GOOD)
+    worker.start(hello_timeout=WAIT)
+    assert worker.request("echo", timeout=WAIT, method="set_voltage") == {
+        "method": "set_voltage"
+    }
+
+
 def test_a_remote_error_passes_through(make):
     worker = make(GOOD)
     worker.start(hello_timeout=WAIT)

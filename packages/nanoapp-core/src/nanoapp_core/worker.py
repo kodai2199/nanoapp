@@ -238,6 +238,7 @@ class WorkerProcess:
     def request(
         self,
         method: str,
+        /,
         timeout: float | None = 30.0,
         quiet: float | None = None,
         **params: object,
@@ -264,7 +265,7 @@ class WorkerProcess:
                 f"(exit code {self.exit_code})" + self._tail_text()
             ) from exc
 
-    def notify(self, method: str, **params: object) -> None:
+    def notify(self, method: str, /, **params: object) -> None:
         """Send a notice; raises WorkerDied if the worker is gone."""
         channel = self._channel
         if channel is None or not self.alive:

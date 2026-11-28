@@ -122,13 +122,14 @@ class Channel:
             target=self._serve_loop, name=f"{prefix}server", daemon=True
         ).start()
 
-    def notify(self, method: str, **params: Any) -> None:
+    def notify(self, method: str, /, **params: Any) -> None:
         """Send a notice; raises ChannelClosed if the channel is gone."""
         self._send({"method": method, "params": params})
 
     def request(
         self,
         method: str,
+        /,
         timeout: float | None = None,
         quiet: float | None = None,
         **params: Any,

@@ -105,6 +105,17 @@ class Control:
             self._cond.wait_for(lambda: self._held or self._finished, timeout)
             return self._held
 
+    def wait_held_change(self, was: bool, timeout: float | None = None) -> bool:
+        """Block until the run holds or stops holding differently from ``was``.
+
+        Returns the state at that moment: also when ``timeout`` real seconds pass or the
+        run is over (see ``finish``), so the caller compares it with ``was``. The worker
+        uses it to tell the app core when Pause took effect.
+        """
+        with self._cond:
+            self._cond.wait_for(lambda: self._held != was or self._finished, timeout)
+            return self._held
+
     def disarm(self) -> None:
         """From now on checkpoints pass and sleeps are plain: the safe-state phase."""
         with self._cond:

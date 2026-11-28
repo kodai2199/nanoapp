@@ -143,6 +143,21 @@ def test_a_request_reaches_the_handler_and_its_result_comes_back(pair):
     }
 
 
+def test_a_request_may_carry_a_parameter_called_method(pair):
+    a, _ = pair.wire(b={"on_request": echo})
+    assert a.request("call", timeout=WAIT, method="set_voltage", args=[1]) == {
+        "method": "call",
+        "params": {"method": "set_voltage", "args": [1]},
+    }
+
+
+def test_a_notice_may_carry_a_parameter_called_method(pair):
+    notices = queue.Queue()
+    a, _ = pair.wire(b={"on_notice": lambda m, p: notices.put((m, p))})
+    a.notify("role.call", method="set_voltage")
+    assert notices.get(timeout=WAIT) == ("role.call", {"method": "set_voltage"})
+
+
 def test_the_other_direction_works_too(pair):
     _, b = pair.wire(a={"on_request": echo})
     assert b.request("pong", timeout=WAIT) == {"method": "pong", "params": {}}

@@ -5,13 +5,32 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "nanoapp-core",
     "pyside6>=6.11.1",
 ]
 
 [dependency-groups]
 dev = [
+    "nanoapp-sdk",
+    "pytest>=9.2.0",
     "ruff>=0.15.22",
 ]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+nanoapp-core = { workspace = true }
+nanoapp-sdk = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "packages"]
+addopts = ["--import-mode=importlib"]
+pythonpath = ["."]
+
+[tool.ruff]
+# The stub is linted again when milestone M4 rebuilds it.
+extend-exclude = ["src/nanoapp", "tests/test_keithley.py"]
 
 
 [tool.pyside6-project]

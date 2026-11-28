@@ -11,6 +11,16 @@ QtObject {
         return text(kind, path)
     }
 
+    // The sentence for an unusable data folder; the system's own reason is shown apart from it.
+    function folderProblem(code) {
+        return qsTr("NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.")
+    }
+
+    // Why New user and New group are disabled while the data folder cannot be used.
+    function blocked() {
+        return qsTr("The data folder cannot be used. Choose another one in Settings first.")
+    }
+
     function text(code, detail) {
         switch (code) {
         case "empty-name":
@@ -27,6 +37,8 @@ QtObject {
             return qsTr("This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.").arg(detail)
         case "count-changed":
             return qsTr("The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.").arg(detail)
+        case "separator":
+            return qsTr("A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.")
         case "invalid":
             return qsTr("“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.").arg(detail)
         case "os-error":

@@ -609,15 +609,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Light</source>
+        <source>Appearance: Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Dark</source>
+        <source>Appearance: Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Follow the system</source>
+        <source>Appearance: Follow the system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -638,6 +642,10 @@
     </message>
     <message>
         <source>find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -665,30 +673,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Remove user</source>
+        <source>Move %1 to the trash?</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>Remove %1? The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <source>The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
         <translation>
-            <numerusform>Remove %1? The folder, with %n run, moves to the trash. Nothing is deleted outright.</numerusform>
-            <numerusform>Remove %1? The folder, with %n runs, moves to the trash. Nothing is deleted outright.</numerusform>
+            <numerusform>The folder, with %n run, moves to the trash. Nothing is deleted outright.</numerusform>
+            <numerusform>The folder, with %n runs, moves to the trash. Nothing is deleted outright.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>The group, its subgroups and %n run move to the trash. Nothing is deleted outright.</numerusform>
+            <numerusform>The group, its subgroups and %n runs move to the trash. Nothing is deleted outright.</numerusform>
         </translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove %1? The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>Remove %1? The group, its subgroups and %n run move to the trash. Nothing is deleted outright.</numerusform>
-            <numerusform>Remove %1? The group, its subgroups and %n runs move to the trash. Nothing is deleted outright.</numerusform>
-        </translation>
     </message>
     <message>
         <source>Find a user, a group or a command</source>
@@ -750,6 +754,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -759,6 +767,14 @@
     </message>
     <message>
         <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The data folder cannot be used. Choose another one in Settings first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1065,6 +1081,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Last opened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1110,10 +1130,6 @@
     </message>
     <message>
         <source>No group matches “%1”.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Last used</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

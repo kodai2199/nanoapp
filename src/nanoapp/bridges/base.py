@@ -19,6 +19,7 @@ CODES = (
     "no-trash",
     "count-changed",
     "invalid",
+    "separator",
     "os-error",
     "damaged-profile",
 )

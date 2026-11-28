@@ -12,7 +12,7 @@ from nanoapp import fonts
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 
-DEFAULT_SIZE = (960, 640)
+DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
 
 
@@ -28,7 +28,6 @@ class Shell(Bridge):
     fontChanged = Signal()
     fontFamilyChanged = Signal()
     dataFolderChanged = Signal()
-    startStateChanged = Signal()
     userChosen = Signal(str)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -38,7 +37,6 @@ class Shell(Bridge):
         self._scheme = "system"
         # The scheme chosen with no user: it is what shows whenever no user is chosen.
         self._session_scheme = "system"
-        self.lastGroupChanged.connect(self.startStateChanged)
         self._font_family = self._family_of(context.settings.font)
         self.fontFamilyChanged.connect(self.apply_font)
 
@@ -140,10 +138,6 @@ class Shell(Bridge):
         except OSError, ValueError:
             return "", ""
 
-    def _get_start_state(self) -> dict:
-        user, group = self._start()
-        return {"user": user, "group": group}
-
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder)
 
@@ -157,7 +151,6 @@ class Shell(Bridge):
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
-    startState = Property("QVariantMap", _get_start_state, notify=startStateChanged)
     settingsProblem = Property(
         str, lambda self: self._context.settings_problem, constant=True
     )
@@ -177,7 +170,7 @@ class Shell(Bridge):
     @Slot(result=bool)
     @guarded(False)
     def restore(self) -> bool:
-        """Choose the user `startState` names (not its group); whether one was chosen."""
+        """Choose the user `_start` names (not its group); whether one was chosen."""
         user, _ = self._start()
         return bool(user) and self._choose(user, remember=False)
 

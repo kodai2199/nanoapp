@@ -16,6 +16,8 @@ ApplicationWindow {
     readonly property bool overlayOpen: newUser.opened || newGroup.opened || removeUser.opened
         || removeGroup.opened || settings.opened || finder.opened || menu.opened
     // A failure outside a dialog, as a sentence.
+    // The data folder cannot be used: nothing can be made in it.
+    readonly property bool blocked: Settings.problem !== ""
     property string message
     property var found: []
     property var menuTarget
@@ -94,12 +96,14 @@ ApplicationWindow {
     }
 
     function askNewUser() {
+        if (win.blocked)
+            return
         win.message = ""
         newUser.open()
     }
 
     function askNewGroup(inside) {
-        if (win.inGroup || Shell.user === "")
+        if (win.inGroup || Shell.user === "" || win.blocked)
             return
         win.message = ""
         newGroup.inside = inside
@@ -197,12 +201,12 @@ ApplicationWindow {
             { id: "new-group", title: qsTr("New group") },  // lint-ok: new-group are codes or formats, not shown
             { id: "new-user", title: qsTr("New user") },  // lint-ok: new-user are codes or formats, not shown
             { id: "settings", title: qsTr("Settings") },  // lint-ok: settings are codes or formats, not shown
-            { id: "scheme-light", title: qsTr("Light") },  // lint-ok: scheme-light are codes or formats, not shown
-            { id: "scheme-dark", title: qsTr("Dark") },  // lint-ok: scheme-dark are codes or formats, not shown
-            { id: "scheme-system", title: qsTr("Follow the system") }  // lint-ok: scheme-system are codes or formats, not shown
+            { id: "scheme-light", title: qsTr("Appearance: Light") },  // lint-ok: scheme-light are codes or formats, not shown
+            { id: "scheme-dark", title: qsTr("Appearance: Dark") },  // lint-ok: scheme-dark are codes or formats, not shown
+            { id: "scheme-system", title: qsTr("Appearance: Follow the system") }  // lint-ok: scheme-system are codes or formats, not shown
         ]
         for (const entry of Language.languages)
-            commands.push({ id: "language-" + entry.code, title: entry.name })  // lint-ok: a code or a format, not shown
+            commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
         Finder.setCommands(commands)
     }
 
@@ -366,6 +370,7 @@ ApplicationWindow {
                 Navigation {
                     id: nav
                     inGroup: win.inGroup
+        blockedReason: win.blocked ? Messages.blocked() : ""
                     Layout.fillHeight: true
                     Layout.preferredWidth: Theme.sidebarWidth
                     onUserOpened: folder => win.chooseUser(folder, true)
@@ -411,6 +416,9 @@ ApplicationWindow {
             hints: {
                 if (win.inGroup)
                     return [{ keys: [KeyLabels.esc], label: qsTr("groups") },
+                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
+                if (win.blocked)
+                    return [{ keys: [KeyLabels.ctrlComma], label: qsTr("settings") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
                 if (start.welcome)
                     return [{ keys: [KeyLabels.ctrlU], label: qsTr("new user") },
@@ -468,9 +476,8 @@ ApplicationWindow {
         property int runs
 
         objectName: "removeUserDialog"
-        title: qsTr("Remove user")
-        message: qsTr("Remove %1? The folder, with %n run(s), moves to the trash. Nothing is deleted outright.", "", runs)
-            .arg(name)
+        title: qsTr("Move %1 to the trash?").arg(name)
+        message: qsTr("The folder, with %n run(s), moves to the trash. Nothing is deleted outright.", "", runs)
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
         danger: true
@@ -490,9 +497,8 @@ ApplicationWindow {
         property int runs
 
         objectName: "removeGroupDialog"
-        title: qsTr("Remove group")
-        message: qsTr("Remove %1? The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.", "", runs)
-            .arg(name)
+        title: qsTr("Move %1 to the trash?").arg(name)
+        message: qsTr("The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.", "", runs)
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
         danger: true

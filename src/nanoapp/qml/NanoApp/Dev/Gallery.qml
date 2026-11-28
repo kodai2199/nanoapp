@@ -460,7 +460,7 @@ Item {
                             ]
                         }
                     }
-                    AppCard {
+                    ColumnLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignTop
 
@@ -544,7 +544,7 @@ Item {
                             }
                         }
                     }
-                    AppCard {
+                    ColumnLayout {
                         Layout.preferredWidth: Theme.cardMinWidth
                         Layout.alignment: Qt.AlignTop
 

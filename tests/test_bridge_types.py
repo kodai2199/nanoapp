@@ -57,7 +57,6 @@ def test_every_bridge_is_described_with_its_members() -> None:
         'name: "go"',
         'name: "setCommands"',
         'name: "restore"',
-        'name: "startState"; type: "QVariantMap"',
     ):
         assert member in text
     assert text.count('name: "openFolder"') == 2  # Users and Groups
@@ -97,7 +96,7 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
         "import QtQuick\nimport NanoApp.Bridge\n\nItem {\n"
         "    property string who: Shell.userName\n"
         "    property var all: Users.users\n"
-        "    property var start: Shell.startState\n"
+        "    property var start: Shell.windowWidth\n"
         "    Component.onCompleted: {\n"
         '        Users.create("x")\n'
         '        Language.setLanguage("it")\n'

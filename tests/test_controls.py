@@ -27,7 +27,6 @@ COMPONENTS: dict[str, str] = {
         'AppComboBox { label: "Language"; currentValue: 2;'
         ' model: [{ value: 1, text: "One" }, { value: 2, text: "Two" }] }'
     ),
-    "AppCard": 'AppCard { AppLabel { text: "Inside" } }',
     "AppDialog": 'AppDialog { title: "Title"; AppLabel { text: "Body" } }',
     "AppConfirmDialog": (
         'AppConfirmDialog { title: "Remove?"; message: "Sure?"; confirmText: "Yes"; cancelText: "No" }'

@@ -100,7 +100,6 @@ class Users(Bridge):
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
         self._users = rows
         self.usersChanged.emit()
-        self._shell.startStateChanged.emit()
 
     @Slot(str, result=str)
     @guarded("")

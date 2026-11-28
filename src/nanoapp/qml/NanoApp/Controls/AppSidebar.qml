@@ -11,6 +11,30 @@ Rectangle {
     default property alias body: bodyColumn.data
     property alias foot: footColumn.data
 
+    // Bring `item`, when it is a row of the body, inside the visible part; the foot stays where it is.
+    function reveal(item: Item): void {
+        let inBody = false
+        for (let parent = item; parent && !inBody; parent = parent.parent)
+            inBody = parent === bodyColumn
+        if (!inBody)
+            return
+        const margin = Theme.selectionRingWidth
+        const top = item.mapToItem(flick.contentItem, 0, 0).y - margin
+        const bottom = top + item.height + margin * 2
+        const maxY = Math.max(0, flick.contentHeight - flick.height)
+        if (top < flick.contentY)
+            flick.contentY = Math.max(0, top)
+        else if (bottom > flick.contentY + flick.height)
+            flick.contentY = Math.min(maxY, bottom - flick.height)
+    }
+
+    Connections {
+        target: root.Window.window
+        function onActiveFocusItemChanged() {
+            root.reveal(root.Window.window.activeFocusItem)
+        }
+    }
+
     implicitWidth: Theme.sidebarWidth
     color: Theme.surfaceSide
     Accessible.role: Accessible.Pane
@@ -51,6 +75,7 @@ Rectangle {
 
         Flickable {
             id: flick
+            objectName: "sidebarScroll"
 
             clip: true
             contentWidth: width

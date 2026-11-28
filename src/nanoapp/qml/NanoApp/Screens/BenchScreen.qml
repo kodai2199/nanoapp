@@ -12,7 +12,7 @@ Item {
 
     ColumnLayout {
         spacing: 0
-        x: Theme.space6
+        x: Math.max(Theme.space6, (root.width - width) / 2)
         y: Theme.contentPadding
         width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
         height: root.height - Theme.contentPadding

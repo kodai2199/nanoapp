@@ -609,16 +609,20 @@
         <translation>Nuovo utente</translation>
     </message>
     <message>
-        <source>Light</source>
-        <translation>Chiaro</translation>
+        <source>Appearance: Light</source>
+        <translation>Aspetto: Chiaro</translation>
     </message>
     <message>
-        <source>Dark</source>
-        <translation>Scuro</translation>
+        <source>Appearance: Dark</source>
+        <translation>Aspetto: Scuro</translation>
     </message>
     <message>
-        <source>Follow the system</source>
-        <translation>Segui il sistema</translation>
+        <source>Appearance: Follow the system</source>
+        <translation>Aspetto: Segui il sistema</translation>
+    </message>
+    <message>
+        <source>Language: %1</source>
+        <translation>Lingua: %1</translation>
     </message>
     <message>
         <source>NanoApp - %1</source>
@@ -639,6 +643,10 @@
     <message>
         <source>find</source>
         <translation>cerca</translation>
+    </message>
+    <message>
+        <source>settings</source>
+        <translation>impostazioni</translation>
     </message>
     <message>
         <source>new user</source>
@@ -665,30 +673,26 @@
         <translation>cestino</translation>
     </message>
     <message>
-        <source>Remove user</source>
-        <translation>Rimuovi utente</translation>
+        <source>Move %1 to the trash?</source>
+        <translation>Spostare %1 nel cestino?</translation>
     </message>
     <message numerus="yes">
-        <source>Remove %1? The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <source>The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
         <translation>
-            <numerusform>Rimuovere %1? La cartella, con %n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-            <numerusform>Rimuovere %1? La cartella, con %n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>La cartella, con %n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>La cartella, con %n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>Il gruppo, i suoi sottogruppi e %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>Il gruppo, i suoi sottogruppi e %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
         </translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>Rimuovi gruppo</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove %1? The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>Rimuovere %1? Il gruppo, i suoi sottogruppi e %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-            <numerusform>Rimuovere %1? Il gruppo, i suoi sottogruppi e %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-        </translation>
     </message>
     <message>
         <source>Find a user, a group or a command</source>
@@ -750,6 +754,10 @@
         <translation>NanoApp non può scrivere lì (%1). Scegli un’altra cartella o cambia i permessi di quella cartella.</translation>
     </message>
     <message>
+        <source>A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.</source>
+        <translation>Un nome non può contenere una barra o una barra rovesciata. Per mettere un gruppo dentro un altro, sceglilo sotto “Dentro”.</translation>
+    </message>
+    <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
         <translation>Il sistema ha segnalato un problema: %1. Non è stato cambiato nulla. Riprova o controlla la cartella.</translation>
     </message>
@@ -760,6 +768,14 @@
     <message>
         <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
         <translation>Questo sistema non ha un cestino dove spostarlo (%1), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.</source>
+        <translation>NanoApp non può usare la cartella dei dati. Scegli un’altra cartella nelle Impostazioni o cambia i permessi della cartella.</translation>
+    </message>
+    <message>
+        <source>The data folder cannot be used. Choose another one in Settings first.</source>
+        <translation>La cartella dei dati non è utilizzabile. Scegline prima un’altra nelle Impostazioni.</translation>
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
@@ -1065,6 +1081,10 @@
         <translation>Chiudi</translation>
     </message>
     <message>
+        <source>Last opened</source>
+        <translation>Ultimo aperto</translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
@@ -1111,10 +1131,6 @@
     <message>
         <source>No group matches “%1”.</source>
         <translation>Nessun gruppo corrisponde a “%1”.</translation>
-    </message>
-    <message>
-        <source>Last used</source>
-        <translation>Ultimo usato</translation>
     </message>
     <message>
         <source>Group menu</source>

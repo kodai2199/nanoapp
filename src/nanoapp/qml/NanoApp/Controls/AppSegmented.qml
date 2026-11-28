@@ -32,7 +32,7 @@ Control {
     implicitWidth: model.length * Theme.controlHeight * 2
     padding: Theme.focusWidth
     focusPolicy: Qt.StrongFocus
-    Accessible.role: Accessible.RadioButton
+    Accessible.role: Accessible.Grouping
     Accessible.name: label
     Accessible.description: currentIndex >= 0 ? model[currentIndex].text : ""
 
@@ -72,6 +72,9 @@ Control {
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.text
                 Accessible.checked: on
+            Accessible.checkable: true
+            Accessible.focusable: true
+            Accessible.onPressAction: root.choose(segment.index)
 
                 Rectangle {
                     anchors.fill: parent

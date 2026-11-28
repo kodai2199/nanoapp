@@ -8,7 +8,7 @@ from nanoapp_core.record import write_json
 from nanoapp_core.settings import AppSettings
 from nanoapp_core.workspace import PROFILE, Workspace
 
-from tests.bridges_support import Set, collect
+from tests.bridges_support import Set, collect, make_group
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -21,7 +21,7 @@ def test_the_start_state(bridges: Set) -> None:
     shell = bridges.shell
     assert (shell.user, shell.userName, shell.group) == ("", "", "")
     assert shell.scheme == "system"
-    assert (shell.windowWidth, shell.windowHeight) == (960, 640)
+    assert (shell.windowWidth, shell.windowHeight) == (1120, 720)
     assert shell.dataFolder == str(bridges.context.folders.data)
 
 
@@ -67,7 +67,7 @@ def test_choosing_an_unknown_user_changes_nothing(bridges: Set) -> None:
 def test_leaving_a_user(bridges: Set) -> None:
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     bridges.shell.chooseGroup("g")
     bridges.shell.leaveUser()
     assert (bridges.shell.user, bridges.shell.userName, bridges.shell.group) == (
@@ -83,7 +83,7 @@ def test_choosing_a_user_clears_the_group(bridges: Set) -> None:
     for name in ("a", "b"):
         bridges.users.create(name)
     bridges.shell.chooseUser("a")
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     bridges.shell.chooseGroup("g")
     bridges.shell.chooseUser("b")
     assert bridges.shell.group == ""
@@ -92,7 +92,7 @@ def test_choosing_a_user_clears_the_group(bridges: Set) -> None:
 def test_choosing_a_group(bridges: Set) -> None:
     folder = bridges.users.create("a")
     bridges.shell.chooseUser(folder)
-    bridges.groups.create("x/y")
+    make_group(bridges, "x/y")
     failures = collect(bridges.shell)
     assert bridges.shell.chooseGroup("x/y")
     assert bridges.shell.group == "x/y" and not failures
@@ -106,7 +106,7 @@ def test_choosing_a_group(bridges: Set) -> None:
 def test_choosing_an_unknown_group_changes_nothing(bridges: Set, path: str) -> None:
     folder = bridges.users.create("a")
     bridges.shell.chooseUser(folder)
-    bridges.groups.create("x")
+    make_group(bridges, "x")
     bridges.shell.chooseGroup("x")
     failures = collect(bridges.shell)
     assert not bridges.shell.chooseGroup(path)
@@ -190,7 +190,7 @@ def test_the_window_size_is_saved(bridges: Set) -> None:
 def test_a_size_out_of_bounds_is_ignored(bridges: Set, width: int, height: int) -> None:
     failures = collect(bridges.shell)
     bridges.shell.saveWindowSize(width, height)
-    assert (bridges.shell.windowWidth, bridges.shell.windowHeight) == (960, 640)
+    assert (bridges.shell.windowWidth, bridges.shell.windowHeight) == (1120, 720)
     assert bridges.context.settings.window is None
     assert not bridges.context.folders.settings.exists()
     assert not failures
@@ -251,7 +251,7 @@ def test_a_damaged_profile_is_never_overwritten_by_the_scheme(bridges: Set) -> N
 def test_a_damaged_profile_is_never_overwritten_by_the_group(bridges: Set) -> None:
     folder, path = damaged_user(bridges)
     bridges.shell.chooseUser(folder)
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     failures = collect(bridges.shell)
     assert bridges.shell.chooseGroup("g")  # for the session
     assert bridges.shell.group == "g"
@@ -289,7 +289,7 @@ def test_the_session_scheme_survives_a_data_folder_change(
 def test_the_last_group_follows_the_chosen_user(bridges: Set) -> None:
     folder = bridges.users.create("Anna")
     bridges.shell.chooseUser(folder)
-    bridges.groups.create("x/y")
+    make_group(bridges, "x/y")
     seen: list[str] = []
     bridges.shell.lastGroupChanged.connect(lambda: seen.append(bridges.shell.lastGroup))
     assert bridges.shell.lastGroup == ""
@@ -357,7 +357,8 @@ def test_a_missing_inter_falls_back_to_the_system_family(
 
 
 def start_of(bridges: Set) -> dict:
-    return bridges.shell.startState
+    user, group = bridges.shell._start()
+    return {"user": user, "group": group}
 
 
 def test_where_to_start_with_nothing(bridges: Set) -> None:
@@ -388,7 +389,7 @@ def test_where_to_start_is_the_last_user_and_its_last_group(
     bridges.users.create("anna")
     zoe = bridges.users.create("Zoe")
     bridges.shell.chooseUser(zoe)
-    bridges.groups.create("a/b")
+    make_group(bridges, "a/b")
     bridges.shell.chooseGroup("a/b")
     again = make_set(AppContext.load(bridges.context.folders))
     assert start_of(again) == {"user": zoe, "group": "a/b"}
@@ -418,24 +419,12 @@ def test_where_to_start_when_the_last_group_was_removed(bridges: Set, make_set) 
 
     zoe = bridges.users.create("Zoe")
     bridges.shell.chooseUser(zoe)
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     bridges.shell.chooseGroup("g")
     shutil.rmtree(bridges.context.data_folder / zoe / "g")
     again = make_set(AppContext.load(bridges.context.folders))
     assert start_of(again) == {"user": zoe, "group": ""}
     assert again.shell.restore() and again.shell.user == zoe
-
-
-def test_the_start_state_follows_the_data(bridges: Set) -> None:
-    seen: list[int] = []
-    bridges.shell.startStateChanged.connect(lambda: seen.append(1))
-    anna = bridges.users.create("anna")
-    assert seen and start_of(bridges)["user"] == anna
-    bridges.shell.chooseUser(anna)
-    bridges.groups.create("g")
-    seen.clear()
-    bridges.shell.chooseGroup("g")
-    assert seen and start_of(bridges)["group"] == "g"
 
 
 def test_restore_changes_nothing_on_disk(bridges: Set) -> None:

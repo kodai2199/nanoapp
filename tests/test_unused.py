@@ -19,12 +19,7 @@ CONTROLS = QML / "Controls"
 COMPONENTS: dict[str, str] = {}
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
-MEMBERS: dict[str, str] = {
-    "Groups.create": (
-        "path-based creation (a/b/c) kept as the bridge's tested way to make nested groups; the window "
-        "uses createIn, and six test files build their fixtures with it. Remove with those tests in M5"
-    ),
-}
+MEMBERS: dict[str, str] = {}
 
 
 def words(text: str) -> set[str]:
@@ -162,26 +157,35 @@ def bridge_members() -> list[tuple[str, str, str]]:
     return found
 
 
+def python_calls(singleton: str, member: str) -> bool:
+    """A Python file of the app, other than the bridge's own module, calls `member` on that bridge."""
+    own = f"{singleton.lower()}.py"
+    pattern = re.compile(rf"\b_?{singleton.lower()}\.{member}\b")
+    return any(
+        pattern.search(text)
+        for path, text in app_python().items()
+        if not (path.name == own and path.parent.name == "bridges")
+    )
+
+
 def test_every_bridge_member_has_a_caller() -> None:
+    """Used means QML reads `<Bridge>.<member>` (or handles the signal), or other Python calls it on the bridge."""
     qml = "\n".join(app_qml().values())
-    python = "\n".join(app_python().values())
     unused, stale = [], []
     for singleton, kind, member in bridge_members():
         key = f"{singleton}.{member}"
         if kind == "Signal":
             handler = "on" + member[0].upper() + member[1:]
-            used = (
-                re.search(rf"\b{handler}\b", qml) is not None
-                or re.search(rf"\.{member}\.connect\b", python + qml) is not None
+            used = re.search(rf"\b{handler}\b", qml) is not None or python_calls(
+                singleton, f"{member}\\.connect"
             )
         else:
-            used = (
-                re.search(rf"\b{singleton}\.{member}\b", qml) is not None
-                or re.search(rf"\.{member}\b", python) is not None
-            )
+            used = re.search(
+                rf"\b{singleton}\.{member}\b", qml
+            ) is not None or python_calls(singleton, member)
         if not used and key not in MEMBERS:
             unused.append(key)
         if used and key in MEMBERS:
             stale.append(key)
     assert unused == [], f"bridge members nothing calls: {unused}"
-    assert stale == [], f"allow-listed members that are called now: {stale}"
+    assert stale == [], f"allow-listed members called now: {stale}"

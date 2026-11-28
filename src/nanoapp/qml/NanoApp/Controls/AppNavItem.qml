@@ -14,6 +14,8 @@ RowControl {
     property var keys: []
     // 34 high instead of 44, for the quiet actions ("New user", "Settings").
     property bool small: false
+    // Why it is disabled, shown as tooltip.
+    property string disabledReason
 
     implicitHeight: small ? Theme.navRowHeightSmall : Theme.navRowHeight
     implicitWidth: Theme.sidebarWidth
@@ -100,4 +102,12 @@ RowControl {
 
     leftPadding: Theme.space2
     rightPadding: Theme.space2
+
+    HoverHandler {
+        id: reasonHover
+    }
+    AppToolTip {
+        text: root.disabledReason
+        visible: reasonHover.hovered && !root.enabled && root.disabledReason !== ""
+    }
 }

@@ -110,6 +110,8 @@ QtObject {
     readonly property int contentMaxWidth: 1280
     readonly property int windowMinWidth: 960
     readonly property int windowMinHeight: 600
+    // Width of every segmented switch of the settings sheet: they share one right edge.
+    readonly property int settingChoiceWidth: 216
     readonly property int shadowOffset: 12
     readonly property int shadowSpread: 32
     readonly property int rowHeight: 52

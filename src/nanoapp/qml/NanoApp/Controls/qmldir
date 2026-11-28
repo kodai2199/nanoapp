@@ -7,7 +7,6 @@ AppIconButton 1.0 AppIconButton.qml
 AppTextField 1.0 AppTextField.qml
 AppSearchField 1.0 AppSearchField.qml
 AppComboBox 1.0 AppComboBox.qml
-AppCard 1.0 AppCard.qml
 AppDialog 1.0 AppDialog.qml
 AppConfirmDialog 1.0 AppConfirmDialog.qml
 AppMessage 1.0 AppMessage.qml

@@ -30,8 +30,7 @@ Module {
         Property { name: "windowWidth"; type: "int"; notify: "windowSizeChanged"; index: 7; isReadonly: true }
         Property { name: "windowHeight"; type: "int"; notify: "windowSizeChanged"; index: 8; isReadonly: true }
         Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 9; isReadonly: true }
-        Property { name: "startState"; type: "QVariantMap"; notify: "startStateChanged"; index: 10; isReadonly: true }
-        Property { name: "settingsProblem"; type: "QString"; index: 11; isReadonly: true; isConstant: true }
+        Property { name: "settingsProblem"; type: "QString"; index: 10; isReadonly: true; isConstant: true }
         Signal { name: "userChanged" }
         Signal { name: "userNameChanged" }
         Signal { name: "groupChanged" }
@@ -41,7 +40,6 @@ Module {
         Signal { name: "fontChanged" }
         Signal { name: "fontFamilyChanged" }
         Signal { name: "dataFolderChanged" }
-        Signal { name: "startStateChanged" }
         Signal {
             name: "userChosen"
             Parameter { name: "arg1"; type: "QString" }
@@ -122,11 +120,6 @@ Module {
         Method {
             name: "openFolder"
             type: "bool"
-            Parameter { name: "path"; type: "QString" }
-        }
-        Method {
-            name: "create"
-            type: "QString"
             Parameter { name: "path"; type: "QString" }
         }
         Method {

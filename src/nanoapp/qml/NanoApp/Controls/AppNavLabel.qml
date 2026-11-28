@@ -10,6 +10,8 @@ RowLayout {
     property string text
     property string actionLabel
     property string actionIcon
+    property bool actionEnabled: true
+    property string actionReason
     signal actionClicked
 
     spacing: Theme.space2
@@ -30,6 +32,8 @@ RowLayout {
         label: root.actionLabel
         iconName: root.actionIcon !== "" ? root.actionIcon : "plus"
         implicitHeight: Theme.controlHeightSmall
+        enabled: root.actionEnabled
+        disabledReason: root.actionReason
         Layout.alignment: Qt.AlignVCenter
         onClicked: root.actionClicked()
     }

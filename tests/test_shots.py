@@ -111,6 +111,10 @@ APP_VIEWS = (
     "new-group",
     "remove-group",
     "warning",
+    "new-user",
+    "remove-user",
+    "finder-query",
+    "settings-message",
 )
 
 
@@ -193,3 +197,16 @@ def test_the_user_menu_picture_shows_a_users_menu() -> None:
         and view.steps[-1] == "menu"
         and view.dialog == "menu"
     )
+
+
+def test_the_new_pictures_say_what_they_show() -> None:
+    from nanoapp import shots
+
+    new_user = shots.VIEWS["new-user"]
+    assert new_user.dialog == "newUserDialog" and "ctrl+u" in new_user.steps
+    remove = shots.VIEWS["remove-user"]
+    assert remove.dialog == "removeUserDialog" and remove.steps[-1] == "delete"
+    query = shots.VIEWS["finder-query"]
+    assert query.dialog == "finder" and any(s.startswith("type:") for s in query.steps)
+    message = shots.VIEWS["settings-message"]
+    assert message.dialog == "settingsSheet" and "refuse-folder" in message.steps

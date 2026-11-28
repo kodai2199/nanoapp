@@ -13,6 +13,8 @@ AppSidebar {
 
     name: qsTr("NanoApp")
     property bool inGroup: false
+    // Why New user is disabled; empty when it is not.
+    property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
 
     // The user's row was activated: Enter or double click.
@@ -119,6 +121,8 @@ AppSidebar {
         visible: !root.inGroup
         text: qsTr("Users")
         actionLabel: qsTr("New user")
+        actionEnabled: root.blockedReason === ""
+        actionReason: root.blockedReason
         onActionClicked: root.newUser()
         // The small "+" is the label's last child; it is the first stop of the Tab order.
         readonly property Item plus: children[children.length - 1] as Item
@@ -152,6 +156,8 @@ AppSidebar {
         small: true
         title: qsTr("New user")
         iconName: "user-plus"
+        enabled: root.blockedReason === ""
+        disabledReason: root.blockedReason
         keys: [KeyLabels.ctrlU]
         KeyNavigation.tab: root.afterTop
         onClicked: root.newUser()

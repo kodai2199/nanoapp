@@ -64,6 +64,12 @@ VIEWS: dict[str, View | AppView] = {
         "full", ("ctrl+n", "set:newGroupNameInput=Hall bars"), "newGroupDialog"
     ),
     "remove-group": AppView("full", ("delete",), "removeGroupDialog"),
+    "new-user": AppView(
+        "full", ("ctrl+u", "set:newUserNameInput=Dana Moretti"), "newUserDialog"
+    ),
+    "remove-user": AppView("full", ("left", "delete"), "removeUserDialog"),
+    "finder-query": AppView("full", ("type:n",), "finder"),
+    "settings-message": AppView("full", ("ctrl+,", "refuse-folder"), "settingsSheet"),
     "warning": AppView("warning"),
 }
 
@@ -153,8 +159,9 @@ def _build_sample(data: Path, scheme: str, language: str) -> None:
                 )
 
 
-def _step(window, step: str) -> None:  # noqa: ANN001
-    """Do one step: a key (`ctrl+n`, `enter`, `down`, `delete`, `ctrl+,`) or `set:objectName=text`."""
+def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
+    """Do one step: a key (`ctrl+n`, `enter`, `down`, `delete`, `ctrl+,`), `set:objectName=text`,
+    `type:text` (typed with the keyboard) or `refuse-folder` (the sheet is offered a file as data folder)."""
     from PySide6.QtCore import QObject, Qt
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
@@ -168,6 +175,20 @@ def _step(window, step: str) -> None:  # noqa: ANN001
                 item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
                 break
             stack.extend(item.childItems())
+    elif step.startswith("type:"):
+        for character in step[5:]:
+            QTest.keyClick(window, character)
+    elif step == "refuse-folder":
+        from nanoapp_core.record import write_json
+        from PySide6.QtCore import QUrl
+
+        refused = (work or Path()) / "file"
+        write_json(refused, {})  # a file where the data folder should be
+        sheet = window.findChild(QObject, "settingsSheet")
+        _settle(
+            lambda: sheet.property("opened")
+        )  # a refusal goes to the sheet once it is open
+        sheet.useFolder(QUrl.fromLocalFile(str(refused / "data")).toString())
     elif step.startswith("set:"):
         name, _, text = step[4:].partition("=")
         window.findChild(QObject, name).setProperty("text", text)
@@ -178,6 +199,7 @@ def _step(window, step: str) -> None:  # noqa: ANN001
             step = step[5:]
         keys = {
             "n": Qt.Key.Key_N,
+            "u": Qt.Key.Key_U,
             "k": Qt.Key.Key_K,
             ",": Qt.Key.Key_Comma,
             "slash": Qt.Key.Key_Slash,
@@ -246,7 +268,7 @@ def _draw_app(
         QTest.qWaitForWindowActive(window)
         _settle(lambda: window.activeFocusItem() is not None)
         for step in view.steps:
-            _step(window, step)
+            _step(window, step, work)
         if view.dialog:
             dialog = window.findChild(QObject, view.dialog)
             if not _settle(lambda: dialog.property("opened")):

@@ -8,7 +8,7 @@ import pytest
 from nanoapp.bridges import settings as settings_module
 from PySide6.QtCore import QMetaMethod
 
-from tests.bridges_support import Set, collect, make_run
+from tests.bridges_support import Set, collect, make_group, make_run
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -103,7 +103,7 @@ def test_no_slot_raises_and_none_fails_more_than_once(
     # A user, a group and a run to give the slots something real to work on.
     folder = bridges.users.create("Anna")
     assert bridges.shell.chooseUser(folder)
-    bridges.groups.create("g")
+    make_group(bridges, "g")
     make_run(bridges.context.data_folder / folder / "g" / "r1")
     bridges.shell.chooseGroup("g")
     all_bridges = [b for b in vars(bridges).values() if hasattr(b, "metaObject")]

@@ -12,6 +12,8 @@ Control {
     property var keys: []
     // Set by a card grid, which holds the focus.
     property bool selected: false
+    // Why it is disabled, shown as tooltip.
+    property string disabledReason
     property bool focusShown: visualFocus
     // True while the mouse button is down on the card.
     readonly property bool down: area.pressed
@@ -103,5 +105,13 @@ Control {
         anchors.fill: parent
         onPressed: root.forceActiveFocus(Qt.MouseFocusReason)
         onClicked: root.clicked()
+    }
+
+    HoverHandler {
+        id: reasonHover
+    }
+    AppToolTip {
+        text: root.disabledReason
+        visible: reasonHover.hovered && !root.enabled && root.disabledReason !== ""
     }
 }

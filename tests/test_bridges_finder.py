@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.workspace import PROFILE
 
-from tests.bridges_support import Set, collect, make_run
+from tests.bridges_support import Set, collect, make_group, make_run
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -248,7 +248,7 @@ def test_go_to_a_stale_result_is_not_found(found: Set) -> None:
 
 def test_the_index_follows_the_bridges_and_refresh(found: Set) -> None:
     assert titles(found, "newgroup") == []
-    found.groups.create("newgroup")
+    make_group(found, "newgroup")
     assert titles(found, "newgroup") == ["group:newgroup"]
     found.users.create("Newcomer")
     assert titles(found, "newcomer") == ["user:Newcomer"]

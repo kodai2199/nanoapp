@@ -13,6 +13,7 @@ FocusScope {
     // A failure outside a dialog, as a sentence, and whether the damaged-settings warning was closed.
     property string message
     property bool settingsWarningClosed: false
+    readonly property bool blocked: Settings.problem !== ""
     readonly property bool welcome: Users.users.length === 0 || Shell.user === ""
     readonly property bool noGroups: !root.welcome && Groups.groups.length === 0
     readonly property string query: find.text.trim().toLowerCase()
@@ -66,6 +67,18 @@ FocusScope {
         return last.lastRun !== ""
             ? qsTr("%n group(s) · last opened %1, %2", "", count).arg(last.name).arg(root.dateOf(last.lastRun, "d MMMM yyyy"))  // lint-ok: d MMMM yyyy are codes or formats, not shown
             : qsTr("%n group(s) · last opened %1", "", count).arg(last.name)
+    }
+
+    // What the main button of the header does; the live step does the same.
+    function mainAction() {
+        if (root.blocked)
+            root.openSettings()
+        else if (root.welcome)
+            root.newUser()
+        else if (root.noGroups)
+            root.newGroup("")
+        else
+            root.open(grid.currentIndex)
     }
 
     function select(path) {
@@ -122,7 +135,7 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property alias firstItem: mainButton
-    readonly property Item lastItem: root.showGrid ? grid : root.nothingFound ? clearButton : mainButton
+    readonly property Item lastItem: root.showGrid ? grid : root.nothingFound ? clearButton : (steps.liveItem ?? mainButton)
 
     onRowsChanged: root.reselect()
     onWelcomeChanged: root.viewChanged()
@@ -140,10 +153,10 @@ FocusScope {
         }
     }
 
-    // The column is at most `contentMaxWidth` wide and stays on the left, level with the header.
+    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
     ColumnLayout {
         spacing: 0
-        x: Theme.space6
+        x: Math.max(Theme.space6, (root.width - width) / 2)
         y: Theme.contentPadding
         width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
         height: root.height - Theme.contentPadding
@@ -160,25 +173,20 @@ FocusScope {
             AppButton {
                 id: mainButton
                 objectName: "mainButton"
-                text: root.welcome ? qsTr("New user")
+                text: root.blocked ? qsTr("Settings")
+                    : root.welcome ? qsTr("New user")
                     : root.noGroups ? qsTr("New group")
                     : qsTr("Open %1").arg(root.current?.name ?? "")
                 variant: "accent"
                 large: true
                 KeyNavigation.backtab: root.prevItem
-                KeyNavigation.tab: find.visible ? null : root.nextItem
-                enabled: root.welcome || root.noGroups || root.current !== undefined
-                keys: root.welcome ? [KeyLabels.ctrlU]
+                KeyNavigation.tab: find.visible ? null : (steps.liveItem ?? root.nextItem)
+                enabled: root.blocked || root.welcome || root.noGroups || root.current !== undefined
+                keys: root.blocked ? [KeyLabels.ctrlComma]
+                    : root.welcome ? [KeyLabels.ctrlU]
                     : root.noGroups ? [KeyLabels.ctrlN] : [KeyLabels.enter]
                 onEnabledChanged: root.viewChanged()
-                onClicked: {
-                    if (root.welcome)
-                        root.newUser()
-                    else if (root.noGroups)
-                        root.newGroup("")
-                    else
-                        root.open(grid.currentIndex)
-                }
+                onClicked: root.mainAction()
             }
         }
 
@@ -196,7 +204,8 @@ FocusScope {
             objectName: "folderWarning"
             visible: Settings.problem !== ""
             tone: "warning"
-            text: Messages.text(Settings.problem, Settings.problemDetail)
+            text: Messages.folderProblem(Settings.problem)
+            detail: Settings.problemDetail
             actionLabel: qsTr("Settings")
             actionButton.objectName: "folderWarningAction"
             onAction: root.openSettings()
@@ -243,7 +252,13 @@ FocusScope {
         }
 
         AppSteps {
+            id: steps
             objectName: "startSteps"
+            live: true
+            keys: [KeyLabels.enter]
+            tabTarget: root.nextItem
+            backtabTarget: mainButton
+            onActivated: root.mainAction()
             visible: root.welcome || root.noGroups
             Layout.fillWidth: true
             Layout.maximumWidth: Theme.finderWidth
@@ -307,7 +322,7 @@ FocusScope {
                 title: modelData.name
                 subtitle: root.placeText(modelData)
                 iconName: "folder"
-                tag: modelData.last ? qsTr("Last used") : ""
+                tag: modelData.last ? qsTr("Last opened") : ""
                 leftText: root.runsText(modelData.runs)
                 rightText: modelData.lastRun !== "" ? root.dateOf(modelData.lastRun, "d MMM yyyy") : ""  // lint-ok: a code or a format, not shown
                 hasMenu: true
@@ -317,6 +332,8 @@ FocusScope {
                 objectName: "newGroupCard"
                 text: qsTr("New group")
                 keys: [KeyLabels.ctrlN]
+                enabled: !root.blocked
+                disabledReason: Messages.blocked()
                 onClicked: root.newGroup("")
             }
         }

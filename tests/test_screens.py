@@ -543,7 +543,7 @@ def test_removing_a_group_counts_its_runs_and_moves_it_to_the_trash(
     app = start_app()
     app.key(Key.Key_Delete)
     app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
-    assert "Curves" in app.find("removeGroupDialog").property("message")
+    assert "Curves" in app.find("removeGroupDialog").property("title")
     assert "2 runs" in app.find("removeGroupDialog").property("message")
     app.key(Key.Key_Return)  # Cancel has the focus
     app.wait_until(lambda: not open_state(app, "removeGroupDialog"), "closed")

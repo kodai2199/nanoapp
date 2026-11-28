@@ -46,67 +46,102 @@ AppDialog {
         Layout.fillWidth: true
     }
 
-    AppCard {
+    // One hairline between rows; each row has `Theme.space3` above and below it.
+    ColumnLayout {
+        spacing: 0
         Layout.fillWidth: true
 
         AppSettingRow {
             title: qsTr("Language")
-
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
             AppSegmented {
                 id: languageChoice
                 objectName: "settingsLanguage"
                 label: qsTr("Language")
                 currentValue: Language.language
                 model: Language.languages.map(entry => ({ value: entry.code, text: entry.name }))
+                implicitWidth: Theme.settingChoiceWidth
                 onActivated: value => Language.setLanguage(value)
             }
+        }
+        Rectangle {
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.borderWidth
         }
         AppSettingRow {
             title: qsTr("Appearance")
             note: qsTr("Kept for each user.")
-
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
             AppSegmented {
                 objectName: "settingsAppearance"
                 label: qsTr("Appearance")
                 currentValue: Shell.scheme
-                model: [{ value: "system", text: qsTr("System") },  // lint-ok: system are codes or formats, not shown
-                        { value: "light", text: qsTr("Light") },  // lint-ok: light are codes or formats, not shown
-                        { value: "dark", text: qsTr("Dark") }]  // lint-ok: dark are codes or formats, not shown
+                model: [{ value: "system", text: qsTr("System") },  // lint-ok: system is a code or a format, not shown
+                        { value: "light", text: qsTr("Light") },  // lint-ok: light is a code or a format, not shown
+                        { value: "dark", text: qsTr("Dark") }]  // lint-ok: dark is a code or a format, not shown
+                implicitWidth: Theme.settingChoiceWidth
                 onActivated: value => Shell.setScheme(value)
             }
+        }
+        Rectangle {
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.borderWidth
         }
         AppSettingRow {
             title: qsTr("Font")
             note: qsTr("Inter looks the same on every computer.")
-
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
             AppSegmented {
                 objectName: "settingsFont"
                 label: qsTr("Font")
                 currentValue: Shell.font
                 model: [{ value: "inter", text: qsTr("Inter") }, { value: "system", text: qsTr("System") }]  // lint-ok: inter and system are codes or formats, not shown
+                implicitWidth: Theme.settingChoiceWidth
                 onActivated: value => Shell.setFont(value)
             }
         }
-        AppSettingRow {
-            title: qsTr("Data folder")
-            note: Settings.dataFolder
+        Rectangle {
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.borderWidth
+        }
+        ColumnLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
 
-            AppButton {
-                objectName: "changeFolder"
-                text: qsTr("Change…")
-                onClicked: picker.open()
+            AppSettingRow {
+                title: qsTr("Data folder")
+                AppButton {
+                    objectName: "changeFolder"
+                    text: qsTr("Change…")
+                    onClicked: picker.open()
+                }
+                AppButton {
+                    objectName: "defaultFolder"
+                    text: qsTr("Use default")
+                    enabled: !Settings.isDefault
+                    onClicked: root.useDefault()
+                }
+                AppButton {
+                    objectName: "openFolder"
+                    text: qsTr("Open")
+                    onClicked: Settings.openDataFolder()
+                }
             }
-            AppButton {
-                objectName: "defaultFolder"
-                text: qsTr("Use default")
-                enabled: !Settings.isDefault
-                onClicked: root.useDefault()
-            }
-            AppButton {
-                objectName: "openFolder"
-                text: qsTr("Open")
-                variant: "quiet"
-                onClicked: Settings.openDataFolder()
+            AppLabel {
+                objectName: "dataFolderPath"
+                text: Settings.dataFolder
+                role: "detail"
+                color: Theme.textMuted
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
             }
         }
     }

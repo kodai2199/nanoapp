@@ -8,11 +8,18 @@ import os
 import re
 import sys
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
-__all__ = ["SystemFolders", "folder_name", "system_folders", "unique_folder"]
+__all__ = [
+    "SystemFolders",
+    "folder_name",
+    "run_folder_name",
+    "system_folders",
+    "unique_folder",
+]
 
 _MAX_BYTES = 200
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
@@ -47,6 +54,38 @@ def folder_name(text: str, *, fallback: str = "unnamed", limit: int = 80) -> str
     if stem.rstrip(" ").upper() in _RESERVED:
         name = _cut(stem.rstrip(" ")[: max(limit - 1, 1)] + "_" + dot + rest, limit)
     return name or fallback
+
+
+def _value_text(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return format(value, "g")
+    return str(value)
+
+
+def run_folder_name(
+    started: datetime,
+    experiment: str,
+    name: str = "",
+    parameters: Sequence[tuple[str, object, str | None]] = (),
+) -> str:
+    """The folder name of a run: date, time, experiment, run name, chosen parameters.
+
+    ``parameters`` are ``(name, value, unit)`` in the order the experiment lists them
+    in ``in_name``. The name is for people only; the record never relies on it.
+
+    >>> run_folder_name(datetime(2026, 11, 28, 14, 2, 13), "Transfer curve", "S12",
+    ...                 [("vds", 0.1, "V")])
+    '2026-11-28_140213_transfer-curve_S12_vds=0.1V'
+    """
+    parts = [started.strftime("%Y-%m-%d_%H%M%S"), "-".join(experiment.lower().split())]
+    if name.strip():
+        parts.append(name.strip())
+    parts += [
+        f"{key}={_value_text(value)}{unit or ''}" for key, value, unit in parameters
+    ]
+    return folder_name("_".join(parts), limit=120)
 
 
 def unique_folder(parent: Path, name: str) -> Path:

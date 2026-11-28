@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import threading
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 
 import pytest
-from nanoapp_core.names import SystemFolders, folder_name, system_folders, unique_folder
+from nanoapp_core.names import (
+    SystemFolders,
+    folder_name,
+    run_folder_name,
+    system_folders,
+    unique_folder,
+)
 
 
 @pytest.mark.parametrize(
@@ -188,3 +195,31 @@ def test_system_folders_is_frozen(tmp_path):
     assert isinstance(f, SystemFolders)
     with pytest.raises(AttributeError):
         f.settings = tmp_path  # type: ignore[misc]
+
+
+WHEN = datetime(2026, 11, 28, 14, 2, 13)
+
+
+def test_run_folder_name_has_date_experiment_name_and_parameters():
+    name = run_folder_name(WHEN, "Transfer curve", "S12", [("vds", 0.1, "V")])
+    assert name == "2026-11-28_140213_transfer-curve_S12_vds=0.1V"
+
+
+def test_run_folder_name_without_name_or_parameters():
+    assert run_folder_name(WHEN, "Gate sweep") == "2026-11-28_140213_gate-sweep"
+    assert run_folder_name(WHEN, "Gate sweep", "  ") == "2026-11-28_140213_gate-sweep"
+
+
+def test_run_folder_name_values_and_unsafe_text():
+    name = run_folder_name(
+        WHEN,
+        "Map",
+        "a/b",
+        [("n", 3, None), ("fast", True, None), ("vg", -2e-05, "V"), ("tag", "x:y", "")],
+    )
+    assert name == "2026-11-28_140213_map_a_b_n=3_fast=true_vg=-2e-05V_tag=x_y"
+
+
+def test_run_folder_name_stays_short():
+    name = run_folder_name(WHEN, "Sweep", "x" * 300)
+    assert len(name) <= 120 and name.startswith("2026-11-28_140213_sweep_x")

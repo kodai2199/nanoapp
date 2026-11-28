@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M0 Foundations</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M0</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M0 · Foundations</h1>
+  <p class="text-xl opacity-90 max-w-3xl">The repository takes the shape every later milestone builds in, and a test suite runs on Windows, Linux and macOS for the first time. No feature of the app changes. Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Why first</h3><p class="opacity-80">Everything measured so far ran on Linux, and the lab runs Windows. If worker processes behave differently there, the protocol must change before anything is built on it.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">CI is green on all three systems, including the spike&#x27;s worker tests on Windows.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M0</h3><p class="opacity-80">Any real SDK or core code (M1, M2), any change to the screens (M4), the installer (M7).</p></div>
+  </div>
+</header>
+
+<section class="space-y-4" id="layout">
+  <h2 class="text-2xl font-bold">The repository after M0</h2>
+  <p class="max-w-3xl">One uv workspace holds the app and its two libraries. Rows marked <span class="badge badge-success badge-soft badge-sm">new</span> are created by M0; nothing else moves.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Path</th><th>What it is</th><th>May depend on</th><th></th></tr></thead><tbody>
+    <tr id="l-root"><th class="align-top"><code class="p">pyproject.toml</code>, <code class="p">uv.lock</code></th><td class="align-top">The workspace root and the app&#x27;s own project. Gains the workspace table, pytest, and the ruff and pytest settings.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-info badge-soft whitespace-nowrap">changed</span></td></tr>
+    <tr id="l-app" data-lavish-revision="r1"><th class="align-top"><code class="p">src/nanoapp/</code></th><td class="align-top">The app: window, QML, the Qt bridge. Today&#x27;s stub, with your uncommitted work committed as it is and nothing else changed.</td><td class="align-top opacity-85">PySide6, core</td><td class="align-top"><span class="badge badge-ghost whitespace-nowrap">untouched</span></td></tr>
+    <tr id="l-core"><th class="align-top"><code class="p">packages/nanoapp-core/</code></th><td class="align-top">Run control, workers, data (<code class="p">nanoapp_core</code>). In M0 it holds a version number and nothing else; M2 fills it.</td><td class="align-top opacity-85">Standard library only</td><td class="align-top"><span class="badge badge-success badge-soft whitespace-nowrap">new</span></td></tr>
+    <tr id="l-sdk"><th class="align-top"><code class="p">packages/nanoapp-sdk/</code></th><td class="align-top">What plugin authors import (<code class="p">nanoapp_sdk</code>). Also empty in M0; M1 fills it. Runs on Python 3.11 and newer.</td><td class="align-top opacity-85">Standard library only</td><td class="align-top"><span class="badge badge-success badge-soft whitespace-nowrap">new</span></td></tr>
+    <tr id="l-tests"><th class="align-top"><code class="p">tests/</code></th><td class="align-top">Tests that cross packages, starting with the boundary tests below. Each package also keeps its own <code class="p">tests/</code> folder.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-success badge-soft whitespace-nowrap">new files</span></td></tr>
+    <tr id="l-ci"><th class="align-top"><code class="p">.github/workflows/ci.yml</code></th><td class="align-top">Continuous integration on the three systems.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-success badge-soft whitespace-nowrap">new</span></td></tr>
+    <tr id="l-spike"><th class="align-top"><code class="p">spikes/plugin-ipc/</code></th><td class="align-top">The spike, committed as it is. CI runs its tests on all three systems. It is deleted when M2 has replaced it.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-ghost whitespace-nowrap">untouched</span></td></tr>
+    <tr id="l-specs"><th class="align-top"><code class="p">specs/</code></th><td class="align-top">These pages, committed.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-ghost whitespace-nowrap">untouched</span></td></tr>
+    <tr id="l-readme"><th class="align-top"><code class="p">README.md</code></th><td class="align-top">Empty today. Gets one screen: what NanoApp is, three commands to set up and test, the CI badge, a pointer to the specs.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-info badge-soft whitespace-nowrap">changed</span></td></tr>
+  </tbody></table></div>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Plugins are not workspace members</h3><p>The roadmap says &ldquo;app, SDK and first-party plugins as one uv workspace&rdquo;. A workspace shares one lock file, and rule A6 gives every plugin its own environment, so the two cannot both hold. First-party plugins will live in <code class="p">plugins/</code> in this repository as standalone projects, each with its own lock file, exactly like a plugin in someone else&#x27;s repository. The folder arrives with the first plugin, in M1.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Why two empty packages</h3><p>They make the boundaries real from the first day: the boundary tests and the CI matrix have something to guard, and M1 and M2 start by writing a failing test instead of arguing about folders.</p></div></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">What M0 must deliver</h2>
+  <p class="max-w-3xl">Each line is checked by a test or a CI step, never by eye. Any line can be annotated.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>No.</th><th>Requirement</th><th>Checked by</th><th>Rule</th></tr></thead><tbody>
+    <tr id="f1"><th class="align-top">F1</th><td class="align-top">On a fresh clone, <code class="p">uv sync</code> builds one environment with the app, the core and the SDK, on each of the three systems.</td><td class="align-top opacity-85">First step of every CI job</td><td class="align-top">A11, A12</td></tr>
+    <tr id="f2"><th class="align-top">F2</th><td class="align-top"><code class="p">uv run pytest</code> runs every test in the workspace and passes. pytest is a development-only dependency.</td><td class="align-top opacity-85">CI, three systems</td><td class="align-top">A15</td></tr>
+    <tr id="f3"><th class="align-top">F3</th><td class="align-top">The core and the SDK import nothing outside the standard library. The SDK does not import the core or the app. The core does not import the app.</td><td class="align-top opacity-85">A boundary test that reads the import lines of every file; it fails the build when a line breaks the rule</td><td class="align-top">A4, A5, A7</td></tr>
+    <tr id="f4"><th class="align-top">F4</th><td class="align-top">The SDK package installs and its tests pass on Python 3.11, 3.12, 3.13 and 3.14.</td><td class="align-top opacity-85">A CI job per version on Linux, plus 3.11 on Windows</td><td class="align-top">A4</td></tr>
+    <tr id="f5"><th class="align-top">F5</th><td class="align-top">The spike&#x27;s test suite passes on Windows, Linux and macOS: the protocol, a run across three processes, Stop, a killed experiment worker, and workers started from their own plugin environments.</td><td class="align-top opacity-85">CI, three systems</td><td class="align-top">A6, A8, A12</td></tr>
+    <tr id="f6"><th class="align-top">F6</th><td class="align-top">When the app process is killed, no worker process is left running, on any of the three systems.</td><td class="align-top opacity-85">A new test added to the spike suite. On Linux I saw this by hand only; on Windows it is the known weak point</td><td class="align-top">A8</td></tr>
+    <tr id="f7"><th class="align-top">F7</th><td class="align-top">New Python code passes <code class="p">ruff check</code> and <code class="p">ruff format --check</code>; QML passes <code class="p">pyside6-qmllint</code>.</td><td class="align-top opacity-85">A CI job on Linux. The existing stub is excluded until M4 rebuilds it (Q3)</td><td class="align-top">A15</td></tr>
+    <tr id="f8"><th class="align-top">F8</th><td class="align-top">CI runs on every push to <code class="p">master</code> and on every pull request, and the README shows its status.</td><td class="align-top opacity-85">The workflow file; the badge</td><td class="align-top">A15</td></tr>
+    <tr id="f9" data-lavish-revision="r1"><th class="align-top">F9</th><td class="align-top"><code class="p">.ruff_cache/</code>, <code class="p">.lavish/</code>, <code class="p">old/</code> and <code class="p">examples/</code> are ignored by git (Q2). The rule for <code class="p">.python-version</code> stays as it is.</td><td class="align-top opacity-85">Review</td><td class="align-top">A15</td></tr>
+    <tr id="f10"><th class="align-top">F10</th><td class="align-top">The app starts exactly as it does today.</td><td class="align-top opacity-85">You, once, by starting it. I do not launch the window from here</td><td class="align-top">A14</td></tr>
+    <tr id="f11" data-lavish-revision="r1"><th class="align-top">F11</th><td class="align-top">The project&#x27;s <code class="p">CLAUDE.md</code> describes the repository as M0 leaves it: the workspace, pytest, CI, the <code class="p">examples/</code> folder (Q5).</td><td class="align-top opacity-85">Review, as the last step</td><td class="align-top">A15</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="space-y-4" id="ci">
+  <h2 class="text-2xl font-bold">What CI runs</h2>
+  <p class="max-w-3xl">The repository is public on GitHub, so Actions runners for all three systems cost nothing.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><thead><tr><th>Job</th><th>Where</th><th>Steps</th></tr></thead><tbody>
+    <tr><th class="align-top">Tests</th><td class="align-top">Windows, Linux, macOS · Python 3.14</td><td class="align-top">Install uv, <code class="p">uv sync</code>, <code class="p">uv run pytest</code>, then the spike suite</td></tr>
+    <tr><th class="align-top">SDK on older Python</th><td class="align-top">Linux · 3.11, 3.12, 3.13 &nbsp;and&nbsp; Windows · 3.11</td><td class="align-top">Install the SDK alone into a clean environment, run its tests</td></tr>
+    <tr><th class="align-top">Lint</th><td class="align-top">Linux</td><td class="align-top"><code class="p">ruff check</code>, <code class="p">ruff format --check</code>, <code class="p">pyside6-qmllint</code></td></tr>
+  </tbody></table></div>
+  <p class="max-w-3xl opacity-85">Qt tests run with Qt&#x27;s offscreen platform, so no CI job needs a display. No job opens an instrument.</p>
+</section>
+
+<section class="space-y-4" id="open" data-lavish-revision="r1">
+  <h2 class="text-2xl font-bold">Your five answers, on record</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><thead><tr><th>Question</th><th>Your answer</th><th>What it means for M0</th></tr></thead><tbody><tr><th class='align-top'>Q1 · Your uncommitted work</th><td class='align-top'>You commit it as it is, in one commit</td><td class='align-top opacity-85'>It becomes the first commit on the M0 branch: the six modified stub files, <code class='p'>src/nanoapp/instruments/</code> and <code class='p'>tests/test_keithley.py</code>, unchanged. <code class='p'>.claude/</code> stays out.</td></tr><tr><th class='align-top'>Q2 · <code class='p'>old/</code> and <code class='p'>examples/</code></th><td class='align-top'>Keep both out of git</td><td class='align-top opacity-85'>Both are added to <code class='p'>.gitignore</code> (F9). They stay on this machine as the reference for M8 and M9.</td></tr><tr><th class='align-top'>Q3 · Lint and the stub</th><td class='align-top'>Lint only new code now; the stub is cleaned when M4 rebuilds it</td><td class='align-top opacity-85'>CI lints <code class='p'>packages/</code>, the new tests and the spike.</td></tr><tr><th class='align-top'>Q4 · How work reaches <code class='p'>master</code></th><td class='align-top'>A branch and a pull request per milestone, merged when CI is green</td><td class='align-top opacity-85'>M0 works on the branch <code class='p'>m0-foundations</code>. I still push only on your word.</td></tr><tr><th class='align-top'>Q5 · <code class='p'>CLAUDE.md</code></th><td class='align-top'>Update it as the last step of M0</td><td class='align-top opacity-85'>Now requirement F11.</td></tr></tbody></table></div>
+  <div class="alert alert-success alert-soft max-w-2xl" data-lavish-revision="r2"><span>Approved by Giulio as version 1.0 on 2026-11-28. The steps are in <a class="link" href="m0_plan.html">m0_plan.html</a>.</span></div>
+</section>
+
+<section class="space-y-4" id="risks">
+  <h2 class="text-2xl font-bold">What could go wrong</h2>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">The spike fails on Windows</h3><p>That is the purpose of M0, not a failure of it. Each failure is fixed in the spike and written into the M2 spec as a finding. If a fix needs a protocol change, the tech stack gets an amendment.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Slow feedback</h3><p>I cannot run Windows or macOS here, so each attempt is a push and a wait. Tests that can only fail on one system are kept small so a run stays short.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Two Python versions in one workspace</h3><p>The app needs 3.14 and the SDK must run on 3.11. The plan is to test the SDK on old versions outside the workspace environment. That is untested until the first CI run.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Qt on a CI runner</h3><p>One spike test needs PySide6 without a display. It should work with the offscreen platform; if a system refuses, that test is skipped there and the reason is written down.</p></div></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="after">
+  <h2 class="text-2xl font-bold">After you approve this page</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-3xl">
+    <li>I write the plan: the ordered steps, each naming its files and its failing test.</li>
+    <li>Tests first, then the smallest change that makes them pass (rule A14).</li>
+    <li>You review the pull request; nothing is pushed or merged without your word.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Amendments</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr data-lavish-revision='r1'><td>0.2</td><td>2026-11-28</td><td>Q1 to Q5 answered: your work is committed first, <code class='p'>old/</code> and <code class='p'>examples/</code> are ignored, the stub is not linted until M4, one branch and pull request per milestone, <code class='p'>CLAUDE.md</code> updated (new F11).</td></tr><tr data-lavish-revision='r2'><td>1.0</td><td>2026-11-28</td><td>Approved.</td></tr></tbody></table></div>
+</section>
+
+<footer class="text-sm opacity-60 border-t border-base-content/10 pt-4">Checked on this machine today: the repository is public; <code class="p">ruff format --check</code> lists nine stub files; <code class="p">ruff check</code> reports four findings. Parent pages: <a class="link" href="constitution.html">constitution</a>, <a class="link" href="tech_stack.html">tech stack</a>, <a class="link" href="roadmap.html">roadmap</a>.</footer>
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Draft 0.2", "timestamp": "2026-11-28T11:00:00Z", "summary": "Q1 to Q5 recorded; F9 widened; F11 added; approval form" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T11:30:00Z", "summary": "Approved" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

@@ -37,6 +37,7 @@ extend-exclude = ["src/nanoapp", "tests/test_keithley.py"]
 # not on the app's 3.14. Without this, ruff format writes 3.14-only syntax into it.
 "packages/nanoapp-sdk/**" = "py311"
 "plugins/**" = "py311"
+"packages/nanoapp-core/tests/plugins/**" = "py311"
 "spikes/plugin-ipc/sdk/**" = "py312"
 "spikes/plugin-ipc/plugins/**" = "py312"
 

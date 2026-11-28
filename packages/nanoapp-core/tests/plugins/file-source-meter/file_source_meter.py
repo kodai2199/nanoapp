@@ -1,0 +1,108 @@
+"""A test-only source meter whose state lives in a folder, outside the process.
+
+The address is the folder. In it: ``voltages.jsonl`` (every voltage sent, in order),
+``connects.jsonl`` (one line per successful connect) and an optional ``flags.json``,
+re-read at the start of every method:
+``{"hang": [method, ...], "fail": [method, ...], "fail_connect_from": n}``.
+"""
+
+import json
+import os
+import time
+from pathlib import Path
+
+from nanoapp_sdk import driver, roles
+
+CHANNELS = ("a", "b")
+
+
+@driver(name="File source meter", channels=CHANNELS)
+class FileSourceMeter(roles.SourceMeter):
+    def __init__(self):
+        self._dir = None
+
+    def _flags(self, method):
+        """Apply the flags for ``method``: block forever, raise, or return them."""
+        flags = {}
+        if self._dir is not None:
+            try:
+                text = (self._dir / "flags.json").read_text(encoding="utf-8")
+                flags = json.loads(text) if text.strip() else {}
+            except FileNotFoundError:
+                pass
+        if method in flags.get("hang", ()):
+            while True:
+                time.sleep(0.05)
+        if method in flags.get("fail", ()):
+            raise RuntimeError(f"file-source-meter: {method} told to fail")
+        return flags
+
+    def _append(self, name, record):
+        with open(self._dir / name, "a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+            file.flush()
+            os.fsync(file.fileno())
+
+    def _read(self, name):
+        try:
+            text = (self._dir / name).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return []
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    def _last(self):
+        last = dict.fromkeys(CHANNELS, 0.0)
+        for record in self._read("voltages.jsonl"):
+            last[record["channel"]] = record["volts"]
+        return last
+
+    def _channel(self, channel):
+        if channel not in CHANNELS:
+            raise ValueError(f"file-source-meter: no channel {channel!r}")
+        return channel
+
+    def connect(self, address):
+        self._dir = Path(address)
+        self._dir.mkdir(parents=True, exist_ok=True)
+        flags = self._flags("connect")
+        first_failing = flags.get("fail_connect_from")
+        if (
+            first_failing is not None
+            and len(self._read("connects.jsonl")) + 1 >= first_failing
+        ):
+            raise RuntimeError("file-source-meter: connect told to fail")
+        self._append("connects.jsonl", {"address": str(self._dir)})
+
+    def disconnect(self):
+        self._flags("disconnect")
+
+    def identify(self):
+        self._flags("identify")
+        return f"File source meter {self._dir.name}"
+
+    def set_voltage(self, channel, volts):
+        self._flags("set_voltage")
+        self._append(
+            "voltages.jsonl", {"channel": self._channel(channel), "volts": float(volts)}
+        )
+
+    def measure_voltage(self, channel):
+        self._flags("measure_voltage")
+        return self._last()[self._channel(channel)]
+
+    def measure_current(self, channel):
+        self._flags("measure_current")
+        self._channel(channel)
+        last = self._last()
+        # Deterministic: 1 uA per volt of the two channel voltages added together.
+        return 1e-6 * (last["a"] + last["b"])
+
+    def write(self, command):
+        self._flags("write")
+        raise ValueError(f"file-source-meter accepts no write: {command!r}")
+
+    def query(self, command):
+        self._flags("query")
+        if command == "*IDN?":
+            return f"File source meter {self._dir.name}"
+        raise ValueError(f"file-source-meter does not know {command!r}")

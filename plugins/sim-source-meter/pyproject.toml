@@ -1,0 +1,32 @@
+[project]
+name = "sim-source-meter"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# A plugin is a project of its own, not a package to install and not a member of
+# the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../packages/nanoapp-sdk", editable = true }
+
+# Keeps pytest from climbing to the repository's own settings.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["sim_source_meter:SimSourceMeter"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "sim_source_meter:SimSourceMeter"
+kind = "driver"
+name = "Simulated source meter"
+roles = ["SourceMeter", "Raw"]
+channels = ["a", "b"]
+# <<< nanoapp

@@ -293,13 +293,17 @@ class Instruments:
         quiet: float | None = None,
         **params: object,
     ) -> object:
-        """Call `method` of the driver; `timeout` defaults to the bench's call_timeout."""
+        """Call `method` of the driver.
+
+        With neither `timeout` nor `quiet`, the bench's call_timeout is the total limit;
+        with `quiet` alone there is no total limit (a long call that keeps talking lives).
+        """
         slot = self._slot(name)
         with slot.op:
             conn = self._connected(slot)
             if conn is None:
                 raise InstrumentLost(name, self._not_connected(slot))
-            if timeout is None:
+            if timeout is None and quiet is None:
                 timeout = slot.instrument.call_timeout
             try:
                 result = conn.worker.request(

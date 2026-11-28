@@ -1,0 +1,19 @@
+version = 1
+revision = 5
+requires-python = ">=3.11"
+
+[[package]]
+name = "nanoapp-sdk"
+version = "0.2.0"
+source = { editable = "../../../../nanoapp-sdk" }
+
+[[package]]
+name = "scenarios"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "nanoapp-sdk" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "nanoapp-sdk", editable = "../../../../nanoapp-sdk" }]

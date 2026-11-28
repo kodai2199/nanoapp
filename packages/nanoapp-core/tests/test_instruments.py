@@ -468,3 +468,24 @@ def test_callbacks_that_raise_change_nothing(make, tmp_path):
     )
     rig.instruments = quiet
     assert quiet.connect("m").state is State.CONNECTED
+
+
+def test_quiet_alone_has_no_total_limit(make):
+    # call_timeout 0.4 would cut the call; quiet 1.5 s alone must decide.
+    rig = make({"m": {"check_every": 0, "call_timeout": 0.4}})
+    rig.connected()
+    rig.flags("m", hang=["identify"])
+    started = time.monotonic()
+    with pytest.raises(InstrumentLost):
+        rig.instruments.request("m", "identify", quiet=1.5)
+    assert time.monotonic() - started >= 1.2
+
+
+def test_neither_timeout_nor_quiet_falls_back_to_the_call_timeout(make):
+    rig = make({"m": {"check_every": 0, "call_timeout": 0.4}})
+    rig.connected()
+    rig.flags("m", hang=["identify"])
+    started = time.monotonic()
+    with pytest.raises(InstrumentLost):
+        rig.instruments.request("m", "identify")
+    assert time.monotonic() - started < 1.2

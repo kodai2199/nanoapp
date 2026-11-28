@@ -10,8 +10,11 @@ import pytest
 
 from nanoapp_core.settings import (
     LOG_FILE,
+    DAMAGED_SUFFIX,
     SETTINGS_FILE,
     AppSettings,
+    is_damaged,
+    keep_damaged_copy,
     load_settings,
     save_settings,
     setup_app_log,
@@ -42,13 +45,15 @@ def app_logger():
 
 
 def test_round_trip(tmp_path: Path) -> None:
-    saved = AppSettings(data_folder=tmp_path / "data", last_user="elodie")
+    saved = AppSettings(
+        data_folder=tmp_path / "data", last_user="elodie", window=(1280, 800)
+    )
     save_settings(tmp_path / "cfg", saved)
     assert load_settings(tmp_path / "cfg") == saved
 
 
 def test_defaults_are_none() -> None:
-    assert AppSettings() == AppSettings(data_folder=None, last_user=None)
+    assert AppSettings() == AppSettings(data_folder=None, last_user=None, window=None)
 
 
 def test_missing_file_gives_defaults_without_a_log(tmp_path: Path, caplog) -> None:
@@ -60,10 +65,20 @@ def test_missing_file_gives_defaults_without_a_log(tmp_path: Path, caplog) -> No
 def test_save_writes_the_documented_shape(tmp_path: Path) -> None:
     save_settings(tmp_path, AppSettings(data_folder=tmp_path / "d", last_user="a"))
     data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data == {"format": 1, "data_folder": str(tmp_path / "d"), "last_user": "a"}
-    save_settings(tmp_path, AppSettings())
+    assert data == {
+        "format": 1,
+        "data_folder": str(tmp_path / "d"),
+        "last_user": "a",
+        "window": None,
+    }
+    save_settings(tmp_path, AppSettings(window=(1024, 768)))
     data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data == {"format": 1, "data_folder": None, "last_user": None}
+    assert data == {
+        "format": 1,
+        "data_folder": None,
+        "last_user": None,
+        "window": [1024, 768],
+    }
 
 
 def test_save_creates_missing_parents_and_leaves_no_temp_file(tmp_path: Path) -> None:
@@ -129,6 +144,88 @@ def test_unknown_keys_are_ignored(tmp_path: Path, caplog) -> None:
     (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
     assert load_settings(tmp_path) == AppSettings(last_user="a")
     assert not _warnings(caplog)
+
+
+def test_an_old_file_without_window_loads_silently(tmp_path: Path, caplog) -> None:
+    data = {"format": 1, "data_folder": None, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a")
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize("window", [[200, 200], [20000, 20000], [1280, 800]])
+def test_a_good_window_loads_as_a_tuple(tmp_path: Path, caplog, window) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"window": window}), encoding="utf-8"
+    )
+    assert load_settings(tmp_path).window == tuple(window)
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        [199, 800],
+        [800, 20001],
+        [800],
+        [800, 600, 400],
+        [],
+        [800.0, 600],
+        ["800", "600"],
+        [True, 600],
+        [None, 600],
+        "800x600",
+        {"w": 800, "h": 600},
+        800,
+    ],
+)
+def test_a_bad_window_is_dropped_with_one_warning(
+    tmp_path: Path, caplog, window
+) -> None:
+    data = {"window": window, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a", window=None)
+    (warning,) = _warnings(caplog)
+    assert SETTINGS_FILE in warning.getMessage() and "window" in warning.getMessage()
+
+
+def test_language_defaults_to_none_and_round_trips(tmp_path: Path) -> None:
+    assert AppSettings().language is None
+    saved = AppSettings(language="it")
+    save_settings(tmp_path, saved)
+    assert load_settings(tmp_path) == saved
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["language"] == "it"
+
+
+def test_an_old_file_without_language_loads_silently(tmp_path: Path, caplog) -> None:
+    data = {"format": 1, "last_user": "a", "window": [800, 600]}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path).language is None
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize("code", ["en", "it", "pt_BR", "zh-Hans", "abcdefgh"])
+def test_a_good_language_loads(tmp_path: Path, caplog, code) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"language": code}), encoding="utf-8"
+    )
+    assert load_settings(tmp_path).language == code
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize(
+    "code", ["e", "abcdefghi", "", "en us", "it/x", "../x", "en1", 5, ["en"], True]
+)
+def test_a_bad_language_is_dropped_with_one_warning(
+    tmp_path: Path, caplog, code
+) -> None:
+    data = {"language": code, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a", language=None)
+    (warning,) = _warnings(caplog)
+    assert SETTINGS_FILE in warning.getMessage()
+    assert "language" in warning.getMessage()
 
 
 def _lines(folder: Path) -> list[dict]:
@@ -220,3 +317,61 @@ def test_setup_creates_the_folder(tmp_path: Path, app_logger) -> None:
     folder = tmp_path / "x" / "y"
     setup_app_log(folder)
     assert (folder / LOG_FILE).exists()
+
+
+# --- a damaged file is never lost ---
+
+
+@pytest.mark.parametrize(
+    "content", [b"{not json", b"[1, 2]", b"\xff\xfe", b"", b"null"]
+)
+def test_a_file_that_is_not_a_json_object_is_damaged(
+    tmp_path: Path, content: bytes
+) -> None:
+    (tmp_path / SETTINGS_FILE).write_bytes(content)
+    assert is_damaged(tmp_path)
+
+
+def test_a_good_or_missing_file_is_not_damaged(tmp_path: Path) -> None:
+    assert not is_damaged(tmp_path)
+    assert not is_damaged(tmp_path / "no-such-folder")
+    save_settings(tmp_path, AppSettings(language="it"))
+    assert not is_damaged(tmp_path)
+    # A well-formed object with a wrong field is loaded with that field ignored: not damaged.
+    (tmp_path / SETTINGS_FILE).write_text('{"window": "wide"}', encoding="utf-8")
+    assert not is_damaged(tmp_path)
+
+
+def test_saving_over_a_damaged_file_keeps_its_bytes_beside_it(tmp_path: Path) -> None:
+    (tmp_path / SETTINGS_FILE).write_bytes(b'{"data_folder": "/lab/data", oops')
+    save_settings(tmp_path, AppSettings(language="it"))
+    kept = tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    assert kept.read_bytes() == b'{"data_folder": "/lab/data", oops'
+    assert load_settings(tmp_path).language == "it"
+    assert not is_damaged(tmp_path)
+
+
+def test_an_existing_damaged_copy_is_kept_not_overwritten(tmp_path: Path) -> None:
+    kept = tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    kept.write_bytes(b"the first one")
+    (tmp_path / SETTINGS_FILE).write_bytes(b"{second")
+    save_settings(tmp_path, AppSettings())
+    assert kept.read_bytes() == b"the first one"
+
+
+def test_saving_over_a_good_file_makes_no_copy(tmp_path: Path) -> None:
+    save_settings(tmp_path, AppSettings(language="it"))
+    save_settings(tmp_path, AppSettings(language="en"))
+    assert not (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
+
+
+def test_keep_damaged_copy_says_where_and_does_nothing_when_all_is_well(
+    tmp_path: Path,
+) -> None:
+    assert keep_damaged_copy(tmp_path) is None
+    (tmp_path / SETTINGS_FILE).write_bytes(b"{")
+    kept = keep_damaged_copy(tmp_path)
+    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    assert kept.read_bytes() == b"{"
+    assert (tmp_path / SETTINGS_FILE).read_bytes() == b"{"  # a copy, not a move
+    assert keep_damaged_copy(tmp_path) == kept  # again: the same copy, untouched

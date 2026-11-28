@@ -2,6 +2,8 @@
 
 The SDK may import the standard library and itself, nothing else; the core may also import the SDK,
 and its table and export modules pyarrow and matplotlib (M3 spec, Q1).
+The app may import the standard library, itself, PySide6 and the core, but not the SDK or a
+plugin (M4 spec).
 A plugin may import whatever its own environment holds, but of NanoApp only the SDK
 (M1 spec, F18).
 The check reads `import` statements, wherever they are in a file. It does not see
@@ -14,7 +16,8 @@ from pathlib import Path
 
 import pytest
 
-PACKAGES = Path(__file__).resolve().parent.parent / "packages"
+SRC = Path(__file__).resolve().parent.parent / "src"
+PACKAGES = SRC.parent / "packages"
 PLUGINS = PACKAGES.parent / "plugins"
 NANOAPP = {"nanoapp", "nanoapp_core", "nanoapp_sdk"}
 # Extra imports allowed in single core modules, by file name (M3 spec, Q1).
@@ -129,6 +132,30 @@ def test_core_may_import_the_sdk_and_nothing_else(
 
 def test_sdk_may_not_import_the_core() -> None:
     assert foreign_imports("import nanoapp_core", own="nanoapp_sdk") == ["nanoapp_core"]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import json\nfrom nanoapp import app\nfrom . import theme", []),
+        ("from PySide6.QtGui import QGuiApplication\nimport PySide6", []),
+        ("from nanoapp_core import workspace\nimport nanoapp_core.settings", []),
+        ("from nanoapp_sdk import roles", ["nanoapp_sdk"]),
+        ("def late():\n    import transfer_curve\n", ["transfer_curve"]),
+        ("from numpy import array", ["numpy"]),
+    ],
+)
+def test_app_may_import_pyside6_and_the_core_and_nothing_else(
+    source: str, expected: list[str]
+) -> None:
+    found = foreign_imports(source, own="nanoapp", allowed={"PySide6", "nanoapp_core"})
+    assert found == expected
+
+
+def test_app_imports_only_what_it_may() -> None:
+    source_dir = SRC / "nanoapp"
+    assert source_dir.is_dir(), f"{source_dir} is missing"
+    assert violations(source_dir, "nanoapp", {"PySide6", "nanoapp_core"}) == []
 
 
 def nanoapp_imports(source: str) -> list[str]:

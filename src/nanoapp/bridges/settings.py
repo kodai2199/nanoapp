@@ -1,0 +1,168 @@
+"""The settings bridge: where the data lives."""
+
+from __future__ import annotations
+
+import errno
+import os
+import sys
+import uuid
+from pathlib import Path
+
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
+
+from nanoapp.bridges.base import Bridge, guarded, reason
+from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.users import Users
+
+
+def open_folder(path: Path) -> bool:
+    """Show ``path`` in the system's file manager. Tests replace this."""
+    return QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+
+def _prove_writable(folder: Path) -> None:
+    """Make ``folder`` if missing and prove it can be written: make a probe file, remove it.
+
+    OSError when it cannot be done, a probe that cannot be removed included. The probe has
+    a name of its own each time and is the one file this package removes.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    probe = folder / f".nanoapp-probe-{uuid.uuid4().hex}"
+    try:
+        with probe.open("xb") as out:
+            out.write(b"probe")
+    finally:
+        probe.unlink(missing_ok=True)
+
+
+def folder_problem(folder: Path) -> tuple[str, str]:
+    """``(code, detail)`` when data cannot live in ``folder``, else ``("", "")``; makes nothing.
+
+    A folder that does not exist yet counts when the nearest parent that does is a folder one can
+    write in. Reading the permissions is not a proof (``_prove_writable`` is), but it is enough to
+    warn before the first thing is saved.
+    """
+    nearest = folder
+    try:
+        while not nearest.is_dir():
+            if nearest.exists():  # a file where a folder must be
+                return "not-writable", f"{folder}: {os.strerror(errno.ENOTDIR)}"
+            if nearest.parent == nearest:
+                return "not-writable", f"{folder}: {os.strerror(errno.ENOENT)}"
+            nearest = nearest.parent
+        if not os.access(nearest, os.R_OK | os.W_OK | os.X_OK):
+            return "not-writable", f"{folder}: {os.strerror(errno.EACCES)}"
+    except OSError as error:
+        return "not-writable", f"{folder}: {reason(error)}"
+    return "", ""
+
+
+class Settings(Bridge):
+    """The data folder: where it is, moving it, opening it."""
+
+    dataFolderChanged = Signal()
+    problemChanged = Signal()
+
+    def __init__(
+        self,
+        context: AppContext,
+        shell: Shell,
+        users: Users,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(context, parent)
+        self._shell = shell
+        self._users = users
+        self._problem = folder_problem(context.data_folder)
+
+    def _get_data_folder(self) -> str:
+        return str(self._context.data_folder)
+
+    def _get_default(self) -> str:
+        return str(self._context.folders.data)
+
+    def _get_is_default(self) -> bool:
+        return self._context.data_folder == self._context.folders.data
+
+    dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
+    # Whether the data folder can be used, said without making it: a failure code or "".
+    problem = Property(str, lambda self: self._problem[0], notify=problemChanged)
+    problemDetail = Property(str, lambda self: self._problem[1], notify=problemChanged)
+    defaultDataFolder = Property(str, _get_default, constant=True)
+    isDefault = Property(bool, _get_is_default, notify=dataFolderChanged)
+
+    @Slot()
+    @guarded()
+    def refreshProblem(self) -> None:
+        """Look at the data folder again (the Users screen calls it when it refreshes)."""
+        problem = folder_problem(self._context.data_folder)
+        if problem != self._problem:
+            self._problem = problem
+            self.problemChanged.emit()
+
+    def _switch(self, folder: Path, chosen: Path | None) -> bool:
+        """Use ``folder`` as the data folder (``chosen`` is what the settings keep)."""
+        same = folder == self._context.data_folder
+        try:
+            _prove_writable(folder)
+        except OSError as error:
+            self._fail("not-writable", reason(error))
+            return False
+        self._context.settings.data_folder = chosen
+        if same:
+            self._context.save()
+            self.refreshProblem()
+            return True
+        self._context.settings.last_user = None  # the name belonged to the old folder
+        self._context.save()
+        self._shell.data_folder_changed()
+        self._users.refresh()
+        self.refreshProblem()
+        self.dataFolderChanged.emit()
+        return True
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def setDataFolder(self, path: str) -> bool:
+        """Keep the data in ``path`` (absolute; made if missing; it must be writable)."""
+        folder = Path(path)
+        if not path or not folder.is_absolute():
+            self._fail("invalid", path)
+            return False
+        return self._switch(folder, folder)
+
+    @Slot(result=bool)
+    @guarded(False)
+    def resetDataFolder(self) -> bool:
+        """Go back to the default data folder."""
+        return self._switch(self._context.folders.data, None)
+
+    @Slot(str, result=str)
+    @guarded("")
+    def pathFromUrl(self, url: str) -> str:
+        """The local path of a ``file:`` URL from a folder dialog; ``""`` for any other."""
+        parsed = QUrl(url)
+        local = parsed.toLocalFile() if parsed.isLocalFile() else ""
+        if sys.platform != "win32" and local.startswith("//localhost/"):
+            local = local[
+                len("//localhost") :
+            ]  # Qt keeps the host as if it were a server
+        if not local:
+            self._fail("invalid", url)
+            return ""
+        return str(Path(local))
+
+    @Slot()
+    @guarded()
+    def openDataFolder(self) -> None:
+        """Open the data folder in the system's file manager."""
+        folder = self._context.data_folder
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            self._os_failed(error)
+            return
+        if not open_folder(folder):
+            self._fail("os-error", str(folder))

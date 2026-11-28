@@ -1,235 +1,585 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
-<TS version="2.1" language="it_IT">
+<TS version="2.1" language="it" sourcelanguage="en">
 <context>
-    <name>ExperimentsDirectorySelectionPage</name>
+    <name>BenchScreen</name>
     <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="57"/>
-        <source>← Back</source>
-        <translation type="unfinished">← Indietro</translation>
+        <source>Bench</source>
+        <translation>Banco</translation>
     </message>
     <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="78"/>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="172"/>
-        <source>New Experiments Directory</source>
-        <translation type="unfinished">Nuova Cartella Esperimenti</translation>
+        <source>The bench comes next</source>
+        <translation>Il banco arriva nel prossimo passo</translation>
     </message>
     <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="109"/>
-        <source>Experiments Directories for %1</source>
-        <translation type="unfinished">Cartelle Esperimenti per %1</translation>
+        <source>Instruments, channels and safety limits arrive with the next milestone.</source>
+        <translation>Strumenti, canali e limiti di sicurezza arriveranno nel prossimo passo.</translation>
     </message>
     <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="109"/>
-        <source>Experiments Directories</source>
-        <translation type="unfinished">Cartelle Esperimenti</translation>
+        <source>User: %1</source>
+        <translation>Utente: %1</translation>
     </message>
     <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="117"/>
-        <source>Organize and manage your experiment subdirectories below.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="139"/>
-        <source>No experiments directories available in this directory.
-Click the &apos;+&apos; button above to create one.</source>
-        <translation type="unfinished">Nessuna cartella esperimenti disponibile in questa cartella.
-Clicca sul pulsante &apos;+&apos; in alto per crearne una.</translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="151"/>
-        <source>%1 Experiments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="173"/>
-        <source>Enter a name for the new experiments directory:</source>
-        <translation type="unfinished">Inserisci un nome per la nuova cartella degli esperimenti:</translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="174"/>
-        <source>Create</source>
-        <translation type="unfinished">Crea</translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="181"/>
-        <source>Experiments Directory Name (e.g. Trial_01)</source>
-        <translation type="unfinished">Nome Cartella Esperimenti (ad es. Trial_01)</translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="211"/>
-        <source>Delete Experiments Directory</source>
-        <translation type="unfinished">Elimina Cartella Esperimenti</translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="212"/>
-        <source>Are you sure you want to delete &apos;&lt;b&gt;%1&lt;/b&gt;&apos; and all its contents?&lt;br&gt;This action cannot be undone.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../ui/pages/ExperimentsDirectorySelectionPage.qml" line="213"/>
-        <source>Delete</source>
-        <translation type="unfinished">Cancella</translation>
+        <source>Group: %1</source>
+        <translation>Gruppo: %1</translation>
     </message>
 </context>
 <context>
-    <name>NanoDialog</name>
+    <name>Gallery</name>
     <message>
-        <location filename="../ui/components/NanoDialog.qml" line="15"/>
-        <source>OK</source>
-        <translation></translation>
+        <source>Anna Rossi</source>
+        <translation>Anna Rossi</translation>
     </message>
     <message>
-        <location filename="../ui/components/NanoDialog.qml" line="16"/>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-</context>
-<context>
-    <name>NanoListItem</name>
-    <message>
-        <location filename="../ui/components/NanoListItem.qml" line="116"/>
-        <source>Delete Experiments Directory</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>SettingsPage</name>
-    <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="55"/>
-        <source>← Back</source>
-        <translation>← Indietro</translation>
+        <source>12 runs</source>
+        <translation>12 misure</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="84"/>
+        <source>Today</source>
+        <translation>Oggi</translation>
+    </message>
+    <message>
+        <source>Bruno Verdi</source>
+        <translation>Bruno Verdi</translation>
+    </message>
+    <message>
+        <source>3 runs</source>
+        <translation>3 misure</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>Ieri</translation>
+    </message>
+    <message>
+        <source>Chiara Neri</source>
+        <translation>Chiara Neri</translation>
+    </message>
+    <message>
+        <source>0 runs</source>
+        <translation>0 misure</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppi</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nuovo gruppo</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Testo</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Titolo grande</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titolo</translation>
+    </message>
+    <message>
+        <source>Body text, the default</source>
+        <translation>Testo base, quello predefinito</translation>
+    </message>
+    <message>
+        <source>Strong text</source>
+        <translation>Testo in evidenza</translation>
+    </message>
+    <message>
+        <source>Muted text for hints</source>
+        <translation>Testo attenuato per i suggerimenti</translation>
+    </message>
+    <message>
+        <source>Small text for details and captions</source>
+        <translation>Testo piccolo per dettagli e didascalie</translation>
+    </message>
+    <message>
+        <source>A long line that wraps instead of being cut, so that the whole sentence stays readable.</source>
+        <translation>Una riga lunga va a capo invece di essere tagliata, così la frase resta leggibile per intero.</translation>
+    </message>
+    <message>
+        <source>Buttons</source>
+        <translation>Pulsanti</translation>
+    </message>
+    <message>
+        <source>Plain</source>
+        <translation>Normale</translation>
+    </message>
+    <message>
+        <source>Accent</source>
+        <translation>Evidenziato</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Discreto</translation>
+    </message>
+    <message>
+        <source>Danger</source>
+        <translation>Pericolo</translation>
+    </message>
+    <message>
+        <source>With icon</source>
+        <translation>Icona</translation>
+    </message>
+    <message>
+        <source>Saving</source>
+        <translation>Salvataggio</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Disabled accent</source>
+        <translation>Evidenziato disattivato</translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="97"/>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Scuro</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Spento</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>Campi</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Type a name</source>
+        <translation>Scrivi un nome</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Cartella</translation>
+    </message>
+    <message>
+        <source>A folder with this name already exists.</source>
+        <translation>Esiste già una cartella con questo nome.</translation>
+    </message>
+    <message>
+        <source>Cannot change</source>
+        <translation>Non modificabile</translation>
+    </message>
+    <message>
+        <source>rossi</source>
+        <translation>rossi</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Cancella</translation>
+    </message>
+    <message>
         <source>Language</source>
         <translation>Lingua</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="295"/>
-        <source>Working Directory</source>
-        <translation>Cartella di lavoro</translation>
+        <source>English</source>
+        <translation>English</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="313"/>
-        <source>Select a folder...</source>
-        <translation>Seleziona una cartella...</translation>
+        <source>Italiano</source>
+        <translation>Italiano</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="325"/>
-        <source>Browse...</source>
-        <translation>Cerca</translation>
+        <source>Users</source>
+        <translation>Utenti</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="358"/>
-        <source>Reset to Default</source>
-        <translation>Impostazioni di default</translation>
+        <source>No users</source>
+        <translation>Nessun utente</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="369"/>
-        <source>Save</source>
-        <translation>Salva</translation>
+        <source>No users yet</source>
+        <translation>Ancora nessun utente</translation>
     </message>
     <message>
-        <location filename="../ui/pages/SettingsPage.qml" line="386"/>
-        <source>Select Working Directory</source>
-        <translation>Seleziona Cartella di lavoro</translation>
-    </message>
-</context>
-<context>
-    <name>UserSelectionPage</name>
-    <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="8"/>
-        <source>User Selection - NanoApp</source>
-        <translation>Selezione Utente - NanoApp</translation>
+        <source>Add the first person who works here.</source>
+        <translation>Aggiungi la prima persona che lavora qui.</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="16"/>
-        <source>Create new user</source>
-        <translation>Crea nuovo utente</translation>
+        <source>Add a user</source>
+        <translation>Aggiungi un utente</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="17"/>
-        <source>Enter a username for the new profile:</source>
-        <translation>Inserisci un nome utente per il nuovo profilo</translation>
+        <source>The data folder is in your Documents.</source>
+        <translation>La cartella dei dati è in Documenti.</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="18"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>The group was created.</source>
+        <translation>Il gruppo è stato creato.</translation>
+    </message>
+    <message>
+        <source>This group holds 12 runs.</source>
+        <translation>Questo gruppo contiene 12 misure.</translation>
+    </message>
+    <message>
+        <source>The folder could not be moved to the trash.</source>
+        <translation>Non è stato possibile spostare la cartella nel cestino.</translation>
+    </message>
+    <message>
+        <source>Open a dialog</source>
+        <translation>Apri una finestra</translation>
+    </message>
+    <message>
+        <source>Open a confirmation</source>
+        <translation>Apri una conferma</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
         <source>Create</source>
         <translation>Crea</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="36"/>
-        <source>e.g. Alice</source>
-        <translation>Ad esempio, Alice</translation>
+        <source>Remove this group?</source>
+        <translation>Rimuovere questo gruppo?</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="69"/>
-        <source>Delete user %1</source>
-        <translation>Cancella l&apos;utente %1</translation>
+        <source>It holds 12 runs. The folder goes to the trash.</source>
+        <translation>Contiene 12 misure. La cartella va nel cestino.</translation>
+    </message>
+</context>
+<context>
+    <name>GroupsScreen</name>
+    <message>
+        <source>Experiment groups</source>
+        <translation>Gruppi di esperimenti</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="70"/>
-        <source>Computing user statistics...</source>
-        <translation>Calcolo delle statistiche dell&apos;utente in corso...</translation>
+        <source>Top level</source>
+        <translation>Primo livello</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="71"/>
-        <source>Delete</source>
-        <translation>Cancella</translation>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="83"/>
-        <source>This user has &lt;b&gt;no data&lt;/b&gt; saved on NanoApp. Do you want to delete this user?</source>
-        <translation>Questo utente &lt;b&gt;non ha dati&lt;/b&gt; salvati con NanoApp. Vuoi cancellare questo utente?</translation>
+        <source>Search groups</source>
+        <translation>Cerca gruppi</translation>
+    </message>
+    <message>
+        <source>Clear the search</source>
+        <translation>Cancella la ricerca</translation>
+    </message>
+    <message>
+        <source>No experiment groups yet</source>
+        <translation>Ancora nessun gruppo di esperimenti</translation>
+    </message>
+    <message>
+        <source>A group holds the runs of one experiment. Create the first one to begin.</source>
+        <translation>Un gruppo raccoglie le misure di un esperimento. Crea il primo per iniziare.</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nuovo gruppo</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Rimuovi %1</translation>
+    </message>
+    <message>
+        <source>No group matches</source>
+        <translation>Nessun gruppo corrisponde</translation>
+    </message>
+    <message>
+        <source>Try another name, or clear the search.</source>
+        <translation>Prova un altro nome o cancella la ricerca.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>For example Transfer curves</source>
+        <translation>Ad esempio Curve di trasferimento</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>Dentro il gruppo</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>Rimuovi gruppo</translation>
     </message>
     <message numerus="yes">
-        <location filename="../ui/pages/UserSelectionPage.qml" line="83"/>
-        <source>This user has &lt;b&gt;%n&lt;/b&gt; files and directories saved with NanoApp, for a size of &lt;b&gt;%1&lt;/b&gt;. Are you sure you want to delete this user? This action is irreversible, and the data will be lost.</source>
+        <source>Remove %1? The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
         <translation>
-            <numerusform>Questo utente ha &lt;b&gt;%n&lt;b&gt; file o cartella salvati con NanoApp, per una dimensione di &lt;b&gt;%1&lt;/b&gt;. Sei sicuro di voler cancellare questo utente? Questa azione è irreversibile, e i dati saranno persi.</numerusform>
-            <numerusform>Questo utente ha &lt;b&gt;%n&lt;b&gt; file e cartelle salvati con NanoApp, per una dimensione di &lt;b&gt;%1&lt;/b&gt;. Sei sicuro di voler cancellare questo utente? Questa azione è irreversibile, e i dati saranno persi.</numerusform>
+            <numerusform>Rimuovere %1? Il gruppo, i suoi sottogruppi e %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>Rimuovere %1? Il gruppo, i suoi sottogruppi e %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="151"/>
-        <source>Who is using NanoApp?</source>
-        <translation>Chi sta usando NanoApp?</translation>
+        <source>Move to trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>NanoApp - %1</source>
+        <translation>NanoApp - %1</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="173"/>
-        <source>Add new user</source>
-        <translation>Aggiungi nuovo utente</translation>
+        <source>NanoApp</source>
+        <translation>NanoApp</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="196"/>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+</context>
+<context>
+    <name>Messages</name>
+    <message>
+        <source>Type a name first.</source>
+        <translation>Scrivi prima un nome.</translation>
+    </message>
+    <message>
+        <source>“%1” already exists here. Choose another name.</source>
+        <translation>“%1” esiste già qui. Scegli un altro nome.</translation>
+    </message>
+    <message>
+        <source>“%1” is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
+        <translation>“%1” non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato.</translation>
+    </message>
+    <message>
+        <source>That is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
+        <translation>Questo elemento non c’è più. È stato spostato o rimosso fuori da NanoApp. Ora l’elenco è aggiornato.</translation>
+    </message>
+    <message>
+        <source>NanoApp may not write there (%1). Choose another folder, or change the folder’s permissions.</source>
+        <translation>NanoApp non può scrivere lì (%1). Scegli un’altra cartella o cambia i permessi di quella cartella.</translation>
+    </message>
+    <message>
+        <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
+        <translation>Il sistema ha segnalato un problema: %1. Non è stato cambiato nulla. Riprova o controlla la cartella.</translation>
+    </message>
+    <message>
+        <source>The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.</source>
+        <translation>Il file delle impostazioni non si poteva leggere, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1.</translation>
+    </message>
+    <message>
+        <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
+        <translation>Questo sistema non ha un cestino dove spostarlo (%1), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
+        <translation>Il numero di misure è cambiato mentre decidevi (ora %1). Non è stato rimosso nulla: controlla di nuovo e conferma ancora.</translation>
+    </message>
+    <message>
+        <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
+        <translation>“%1” non può essere usato qui. Un nome richiede almeno una lettera o una cifra e una cartella va indicata con il percorso completo.</translation>
+    </message>
+    <message>
+        <source>The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
+        <translation>Il file del profilo %1 non si può leggere, quindi la scelta non è stata salvata. Ripara o rimuovi quel file.</translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1</source>
+        <translation>Qualcosa è andato storto: %1</translation>
+    </message>
+    <message>
+        <source>Something went wrong. Nothing was changed.</source>
+        <translation>Qualcosa è andato storto. Non è stato cambiato nulla.</translation>
+    </message>
+</context>
+<context>
+    <name>ScreenPage</name>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s), the last on %1</source>
+        <translation>
+            <numerusform>%n misura, l’ultima il %1</numerusform>
+            <numerusform>%n misure, l’ultima il %1</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>SettingsScreen</name>
+    <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="222"/>
-        <source>No users available in the current directory. Create one with the button above to proceed.</source>
-        <translation type="unfinished"></translation>
+        <source>Follow the system</source>
+        <translation>Segui il sistema</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="305"/>
-        <source>Delete this user</source>
-        <translation>Cancella questo utente</translation>
+        <source>Light</source>
+        <translation>Chiaro</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="327"/>
-        <source>Current working directory: %1</source>
-        <translation>Cartella di lavoro corrente: %1</translation>
+        <source>Dark</source>
+        <translation>Scuro</translation>
     </message>
     <message>
-        <location filename="../ui/pages/UserSelectionPage.qml" line="333"/>
-        <source>Open the directory</source>
-        <translation>Apri la cartella</translation>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Lingua</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Aspetto</translation>
+    </message>
+    <message>
+        <source>Data folder</source>
+        <translation>Cartella dei dati</translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation>Cambia…</translation>
+    </message>
+    <message>
+        <source>Use the default</source>
+        <translation>Usa la cartella predefinita</translation>
+    </message>
+    <message>
+        <source>Open in the file manager</source>
+        <translation>Apri nel gestore di file</translation>
+    </message>
+    <message>
+        <source>Choose the data folder</source>
+        <translation>Scegli la cartella dei dati</translation>
+    </message>
+</context>
+<context>
+    <name>UsersScreen</name>
+    <message>
+        <source>Users</source>
+        <translation>Utenti</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Open the settings</source>
+        <translation>Apri le impostazioni</translation>
+    </message>
+    <message>
+        <source>Search users</source>
+        <translation>Cerca utenti</translation>
+    </message>
+    <message>
+        <source>Clear the search</source>
+        <translation>Cancella la ricerca</translation>
+    </message>
+    <message>
+        <source>Welcome to NanoApp</source>
+        <translation>Benvenuti in NanoApp</translation>
+    </message>
+    <message>
+        <source>Create the first user to begin. Your data is kept in %1.</source>
+        <translation>Crea il primo utente per iniziare. I tuoi dati sono conservati in %1.</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Rimuovi %1</translation>
+    </message>
+    <message>
+        <source>No user matches</source>
+        <translation>Nessun utente corrisponde</translation>
+    </message>
+    <message>
+        <source>Try another name, or clear the search.</source>
+        <translation>Prova un altro nome o cancella la ricerca.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Lingua</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>For example Anna Rossi</source>
+        <translation>Ad esempio Anna Rossi</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
+    <message>
+        <source>Remove user</source>
+        <translation>Rimuovi utente</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %1? Their folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>Rimuovere %1? La sua cartella, con&#xa0;%n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>Rimuovere %1? La sua cartella, con&#xa0;%n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Sposta nel cestino</translation>
     </message>
 </context>
 </TS>

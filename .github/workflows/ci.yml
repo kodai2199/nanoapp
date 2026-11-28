@@ -22,8 +22,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     env:
-      # Qt tests need no display.
+      # Qt tests need no display and no graphics card: the software scene graph draws off-screen.
       QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+      # A window that never appears fails the screen tests; without this they would skip.
+      NANOAPP_REQUIRE_DRAW: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -31,11 +34,16 @@ jobs:
           enable-cache: true
       - name: Qt system libraries (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - name: Install the workspace
         run: uv sync --locked
+      # -rs lists every skipped test with its reason, so a screen test that cannot draw here shows up.
       - name: Tests
-        run: uv run pytest
+        run: uv run pytest -rs
+      - name: The app loads its window
+        run: uv run nanoapp --check
       # Informative: a slow runner must not fail the build.
       - name: Call time across processes
         continue-on-error: true
@@ -112,10 +120,20 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
+      - name: Qt system libraries
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - name: Install the workspace
         run: uv sync --locked
       - name: ruff check
         run: uv run ruff check
       - name: ruff format
         run: uv run ruff format --check
-      # qmllint returns with M4's QML.
+      # Every tracked QML file; any warning fails, a misspelt bridge member included.
+      - name: qmllint
+        run: git ls-files 'src/nanoapp/qml/**/*.qml' | xargs -r uv run pyside6-qmllint --max-warnings 0 -I src/nanoapp/qml
+      - name: Translations are current
+        run: uv run python scripts/translations.py --check
+      - name: Bridge types are current
+        run: uv run python scripts/bridge_types.py --check

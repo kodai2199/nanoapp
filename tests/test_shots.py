@@ -1,0 +1,158 @@
+"""`python -m nanoapp.shots` draws named views off-screen to PNG files (M4 spec, F11)."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SIZE = "640x480"
+
+
+def run(*args: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    return subprocess.run(
+        [sys.executable, "-m", "nanoapp.shots", *args],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+
+
+def test_the_gallery_is_drawn_light_and_dark(qapp: object, tmp_path: Path) -> None:
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", "gallery", "--size", SIZE, tmp_path=tmp_path)
+    assert done.returncode == 0, done.stderr
+    images = {}
+    for scheme in ("light", "dark"):
+        path = out / f"gallery-{scheme}-en.png"
+        assert path.is_file()
+        image = QImage(str(path))
+        assert not image.isNull()
+        assert (image.width(), image.height()) == (640, 480)
+        images[scheme] = image
+    assert images["light"] != images["dark"]
+    assert sorted(p.name for p in out.iterdir()) == [
+        "gallery-dark-en.png",
+        "gallery-dark-it.png",
+        "gallery-light-en.png",
+        "gallery-light-it.png",
+    ]
+    # the same view in the other language is another picture
+    assert QImage(str(out / "gallery-light-it.png")) != images["light"]
+
+
+def test_an_unknown_view_is_refused(tmp_path: Path) -> None:
+    done = run(str(tmp_path / "out"), "--only", "nothing", tmp_path=tmp_path)
+    assert done.returncode == 2
+    assert "nothing" in done.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_flat_picture_is_detected(qapp: object) -> None:
+    from PySide6.QtGui import QColor, QImage
+
+    from nanoapp.shots import _is_flat
+
+    flat = QImage(20, 20, QImage.Format.Format_ARGB32)
+    flat.fill(QColor("#123456"))
+    assert _is_flat(flat)
+    flat.setPixelColor(10, 10, QColor("#ffffff"))
+    assert not _is_flat(flat)
+    assert _is_flat(QImage())
+
+
+def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(
+        str(out), "--only", "dialogs", "gallery", "--size", SIZE, tmp_path=tmp_path
+    )
+    assert done.returncode == 0, done.stderr
+    names = sorted(p.name for p in out.iterdir())
+    assert names == [
+        "dialogs-dark-en.png",
+        "dialogs-dark-it.png",
+        "dialogs-light-en.png",
+        "dialogs-light-it.png",
+        "gallery-dark-en.png",
+        "gallery-dark-it.png",
+        "gallery-light-en.png",
+        "gallery-light-it.png",
+    ]
+    for scheme in ("light", "dark"):
+        with_dialogs = QImage(str(out / f"dialogs-{scheme}-en.png"))
+        plain = QImage(str(out / f"gallery-{scheme}-en.png"))
+        assert with_dialogs.size() == plain.size()
+        assert with_dialogs != plain
+        # The scrim darkens the page: the corner of the picture is not the page colour any more.
+        assert with_dialogs.pixelColor(2, 2) != plain.pixelColor(2, 2)
+
+
+APP_VIEWS = (
+    "users-empty",
+    "users",
+    "new-user",
+    "remove-user",
+    "groups",
+    "settings",
+    "bench",
+)
+
+
+def test_every_app_view_is_drawn_in_light_and_dark(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *APP_VIEWS, "--size", "800x560", tmp_path=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in APP_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    images = {}
+    for view in APP_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert (image.width(), image.height()) == (800, 560)
+            images[view, scheme] = image
+        assert images[view, "light"] != images[view, "dark"]
+        italian = QImage(str(out / f"{view}-light-it.png"))
+        assert italian.size() == images[view, "light"].size()
+        assert italian != images[view, "light"], f"{view} is not translated"
+    # The views really show different screens and dialogs.
+    for scheme in ("light", "dark"):
+        shown = [images[view, scheme] for view in APP_VIEWS]
+        assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+def test_the_sample_folder_has_users_with_different_runs_and_nested_groups(
+    qapp: object, tmp_path: Path
+) -> None:
+    from nanoapp.shots import _build_sample
+    from nanoapp_core.workspace import Workspace
+
+    _build_sample(tmp_path, "dark", "en")
+    workspace = Workspace(tmp_path)
+    users = workspace.users()
+    assert [u.profile.name for u in users] == [
+        "Anna Rossi",
+        "Bruno Verdi",
+        "Chiara Neri",
+    ]
+    assert {u.profile.theme for u in users} == {"dark"}
+    counts = [workspace.stats(u.folder).count for u in users]
+    assert len(set(counts)) == 3 and counts[2] == 0
+    groups = workspace.groups(users[0])
+    assert "Transfer curves/Device A" in groups and "Contacts" in groups

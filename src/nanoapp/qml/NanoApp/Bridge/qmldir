@@ -1,0 +1,2 @@
+module NanoApp.Bridge
+typeinfo bridge.qmltypes

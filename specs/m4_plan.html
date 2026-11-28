@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M4 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5rem; padding: 1rem; overflow-x: auto; font-size: .8rem; line-height: 1.5; }
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M4 plan</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Started</span><span class="badge badge-outline">2026-11-28</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M4 · The plan</h1>
+  <p class="text-xl opacity-90 max-w-3xl">How the <a class="link" href="m4_shell.html">M4 spec</a> gets built: twelve steps, each starting from failing tests and ending in one commit on the branch <code class="p">m4-shell</code>. F numbers are the spec's requirements.</p>
+  <p class="opacity-80 max-w-3xl">Your answers to Q1 to Q5 are built in. A few pictures of the finished screens reach you in the chat with the final results. Nothing is pushed until you say so in the chat.</p>
+</header>
+
+<section class="space-y-4" id="who">
+  <h2 class="text-2xl font-bold">Who does what</h2>
+  <p class="max-w-3xl">From this milestone on, as you asked: the main session designs, Sonnet agents build and review.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Who</th><th>Does</th><th>Does not</th></tr></thead>
+    <tbody>
+    <tr><th>Main session</th><td>The spec, this plan, and for each step a contract: the interface, the behaviour and the tests that must exist. Decides when a reviewer and an implementer disagree, when a contract proves wrong, and anything that would change the spec. Talks to you.</td><td>Write or patch code; read diffs line by line.</td></tr>
+    <tr><th>Implementer (Sonnet)</th><td>Writes the failing tests, then the code, until the step's checks pass. Reports what it changed and where it left the contract.</td><td>Change the contract or the spec; commit.</td></tr>
+    <tr><th>Reviewer (Sonnet, a different agent)</th><td>Reads the step's diff against the spec, the contract and the project rules; runs the checks again; looks for what the tests do not cover (other systems, error paths, leftovers, anything outside the step). Returns findings with file and line, most serious first.</td><td>Fix what it finds: the findings go back to the implementer.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-85">A step is committed when its reviewer has no serious finding left. Steps without a step in their "Needs" column run at the same time, each with its own implementer and reviewer. At the end one more reviewer reads the whole branch against the spec's requirements, F1 to F10, before anything is pushed.</p>
+</section>
+
+<section class="space-y-4" id="steps">
+<h2 class="text-2xl font-bold">The steps</h2>
+<div class="overflow-x-auto"><table class="table api">
+  <thead><tr><th>No.</th><th>Step</th><th>Tests first</th><th>Serves</th><th>Needs</th></tr></thead>
+  <tbody>
+    <tr id="s1"><th>1</th><td><strong>Clear the ground.</strong> The stub's managers, settings store and pages go; so do its instrument code and <code class="p">tests/test_keithley.py</code> (Q5). The app becomes a package that depends on <code class="p">nanoapp-core</code> and starts with <code class="p">uv run nanoapp</code>. ruff checks it again. The boundary test learns the app's rule: PySide6 and the core, never a plugin.</td><td class="opacity-85">Boundary cases for the app; the entry point exists and imports without opening a window</td><td>F7, F9</td><td></td></tr>
+    <tr id="s2"><th>2</th><td><strong>The three text checks,</strong> as tests that read QML and Linguist files: no colour outside the theme, no untranslated string, both languages complete and compiled files matching their sources.</td><td class="opacity-85">Each check on small good and bad files made in a temporary folder, then on the real QML folder (empty at this point, so green)</td><td>F1, F3</td><td></td></tr>
+    <tr id="s3"><th>3</th><td><strong>Small additions to the core:</strong> a profile's theme may be <code class="p">system</code> (the new default); app settings remember the window's size; counts of runs for a user and for a group without reading every record twice.</td><td class="opacity-85">Profile and settings round trips, old files still read; counts on the thousand-run fixture stay under a second</td><td>F2, F5</td><td></td></tr>
+    <tr id="s4"><th>4</th><td><strong>The theme.</strong> <code class="p">NanoApp.Theme</code>: every colour role in light and dark with the colours of Q2, spacing, radii, type, motion; follows the system scheme, or the one fixed by the profile.</td><td class="opacity-85">A test reads the theme file: every role has both values; text on its surface reaches a contrast of 4.5 to 1, large text and outlines 3 to 1, in both schemes</td><td>F1, F2</td><td>2</td></tr>
+    <tr id="s5"><th>5</th><td><strong>The bridges.</strong> Shell (who and where, the scheme, window size), Users, Groups, Settings, Language: small Qt objects over the core's workspace and settings. Remove moves a folder to the system trash (Q3), and is refused with the reason where there is no trash.</td><td class="opacity-85">Plain Python tests with no window, on a temporary data folder: a user made here is found by the core and the reverse; odd names; an unwritable data folder refused with the reason; remove needs the confirmation's count and never deletes; the language is kept per user</td><td>F3, F5, F6, F7, F8</td><td>1, 3</td></tr>
+    <tr id="s6"><th>6</th><td><strong>Icons</strong> (Q4): about 20 Lucide SVG files with their licence, and one <code class="p">Icon</code> component that draws them in a token colour.</td><td class="opacity-85">Every icon named in QML exists; the licence file is there</td><td>F1</td><td>4</td></tr>
+    <tr id="s7"><th>7</th><td><strong>The components,</strong> <code class="p">NanoApp.Controls</code>, as listed in the spec, each with its focus ring and accessible name, on the Basic style.</td><td class="opacity-85">The text checks and qmllint on every file. Each component loaded off-screen in both schemes, focus reachable by Tab, activated by Enter or Space. The picture command (F11) writes a sheet of all components, light and dark: sent to you</td><td>F1, F4, F9</td><td>4, 6</td></tr>
+    <tr id="s8"><th>8</th><td><strong>The window and navigation:</strong> the top bar with the path, the stack, Esc and Alt+Left, Ctrl+, the size kept and remembered, the placeholder for the bench.</td><td class="opacity-85">The walk Users → Groups → Bench and back by keyboard alone. Pictures of the window, light and dark: sent to you</td><td>F4, F10</td><td>5, 7</td></tr>
+    <tr id="s9"><th>9</th><td><strong>The screens:</strong> Users (with the language switch, search, new, remove), Groups (nested, new, remove), Settings (language, scheme, data folder).</td><td class="opacity-85">Steps 1 and 2 of the example flow on a temporary data folder, by keyboard, then the same in Italian and in the dark scheme; the empty data folder's welcome. Pictures of every screen, both schemes and both languages: sent to you</td><td>F2 to F6, F8, F11</td><td>8</td></tr>
+    <tr id="s10"><th>10</th><td><strong>Translations.</strong> English and Italian complete; one command refreshes the Linguist files and compiles them with the tools PySide6 ships.</td><td class="opacity-85">The completeness check of step 2, now on real files</td><td>F3</td><td>9</td></tr>
+    <tr id="s11"><th>11</th><td><strong>CI and documents.</strong> qmllint on every QML file; the app is started and closed off-screen on each system. README: how to start the window. The whole-branch review against F1 to F10.</td><td class="opacity-85">CI itself</td><td>F9, F10</td><td>10</td></tr>
+    <tr id="s12"><th>12</th><td><strong>Your walk-through, then push and pull request</strong> on your word: you open the window and walk steps 1 and 2 in both languages and both schemes. CLAUDE.md changes only on your yes.</td><td class="opacity-85">CI green on Windows, Linux and macOS</td><td>F4, F10</td><td>all</td></tr>
+  </tbody>
+</table></div>
+<p class="opacity-80 max-w-3xl">At once: 1, 2 and 3. Then 4 and 5; then 6, 7; then 8, 9, 10, 11 in order.</p>
+</section>
+
+<section class="space-y-4" id="files">
+<h2 class="text-2xl font-bold">Where the code lands</h2>
+<pre data-code>src/nanoapp/
+  __main__.py, app.py          start-up: style, engine, bridges, translator
+  bridges/                     shell.py, users.py, groups.py, settings.py, language.py
+  qml/NanoApp/Theme/           Theme.qml (singleton), qmldir
+  qml/NanoApp/Controls/        one file per component, qmldir
+  qml/NanoApp/Screens/         Main.qml, UsersScreen.qml, GroupsScreen.qml, SettingsScreen.qml, BenchScreen.qml
+  icons/                       *.svg, LICENSE
+  i18n/                        app_en.ts, app_it.ts and the compiled .qm
+  shots.py                     draws every screen off-screen into pictures (F11)
+tests/                         test_qml_rules.py, test_theme.py, test_bridges_*.py, test_screens_*.py</pre>
+<p class="opacity-80 max-w-3xl">QML reaches Python only through the five bridges, registered by name as QML singletons; no context properties, so qmllint can check every use.</p>
+</section>
+
+<section class="space-y-4" id="go" data-lavish-revision="r1">
+<h2 class="text-2xl font-bold">Your go-ahead, on record</h2>
+<p class="opacity-85">"Start", given by Giulio on 2026-11-28, with the note: "You are clear to open gui headless and operate on your own. Just be sure to send a few relevant screenshots with the final results."</p>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for your go-ahead. Sonnet agents build and review; the main session designs.</td></tr><tr data-lavish-revision="r1"><td>1.0</td><td>2026-11-28</td><td>Go-ahead given: Start. The window may be opened off-screen without asking; pictures come with the final results.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T15:44:00Z", "summary": "Go-ahead given: Start" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

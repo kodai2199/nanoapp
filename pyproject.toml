@@ -1,13 +1,20 @@
 [project]
 name = "nanoapp"
 version = "0.1.0"
-description = "Add your description here"
+description = "NanoApp: a desktop app for lab work, built around instrument, experiment and analysis plugins"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "nanoapp-core",
     "pyside6>=6.11.1",
 ]
+
+[project.scripts]
+nanoapp = "nanoapp.app:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
@@ -28,10 +35,6 @@ testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
 pythonpath = ["."]
 
-[tool.ruff]
-# The stub is linted again when milestone M4 rebuilds it.
-extend-exclude = ["src/nanoapp", "tests/test_keithley.py"]
-
 [tool.ruff.per-file-target-version]
 # Code that runs inside a plugin environment must parse on the oldest plugin Python,
 # not on the app's 3.14. Without this, ruff format writes 3.14-only syntax into it.
@@ -39,13 +42,3 @@ extend-exclude = ["src/nanoapp", "tests/test_keithley.py"]
 "plugins/**" = "py311"
 "packages/nanoapp-core/tests/plugins/**" = "py311"
 "conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
-
-
-[tool.pyside6-project]
-files = [
-    "src/nanoapp/main.py",
-    "src/nanoapp/user_directory_manager.py",
-    "src/nanoapp/experiments_directory_manager.py",
-    "src/nanoapp/i18n/app_en.ts",
-    "src/nanoapp/i18n/app_it.ts"
-]

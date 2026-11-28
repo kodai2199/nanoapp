@@ -20,6 +20,9 @@ __all__ = [
     "BENCH",
     "PROFILE",
     "Profile",
+    "ProfileDamaged",
+    "THEMES",
+    "RunStats",
     "RunSummary",
     "User",
     "Workspace",
@@ -28,16 +31,20 @@ __all__ = [
 
 PROFILE = "profile.json"
 BENCH = "bench.toml"
+THEMES = ("system", "light", "dark")
 log = logging.getLogger("nanoapp.core.workspace")
 
 
 @dataclass(frozen=True)
 class Profile:
-    """A user's name as typed and preferences: language, theme, last group, exports after a run."""
+    """A user's name as typed and preferences: language, theme, last group, exports after a run.
+
+    ``theme`` is one of ``THEMES``; anything else in a file falls back to ``"system"``.
+    """
 
     name: str
     language: str = "en"
-    theme: str = "dark"
+    theme: str = "system"
     last_group: str | None = None
     export_after_run: tuple[str, ...] = ("csv", "png")
 
@@ -73,6 +80,10 @@ class Profile:
         profile_name = text("name", default.name)
         language = text("language", default.language)
         theme = text("theme", default.theme)
+        if theme not in THEMES:
+            if "theme" not in bad:
+                bad.append("theme")
+            theme = default.theme
         last_group = data.get("last_group", ...)
         if (
             last_group is not ...
@@ -101,6 +112,17 @@ class Profile:
             default.last_group if last_group is ... else last_group,
             export_after_run,
         )
+
+
+class ProfileDamaged(Exception):
+    """A ``profile.json`` exists but cannot be read or is not an object; ``path`` is the file.
+
+    Raised instead of overwriting it: what is in it may be worth more than the defaults.
+    """
+
+    def __init__(self, path: Path, reason: object) -> None:
+        super().__init__(f"Profile {path} is unusable: {reason}")
+        self.path = path
 
 
 @dataclass(frozen=True)
@@ -165,6 +187,18 @@ class RunSummary:
         return row
 
 
+@dataclass(frozen=True)
+class RunStats:
+    """How many runs a folder holds and when the newest started (as stored; None if none).
+
+    ``count`` counts every run folder, readable or not; ``last_started`` comes from the
+    readable ones.
+    """
+
+    count: int
+    last_started: str | None
+
+
 def _summary(folder: Path, record: object) -> RunSummary:
     """Build a summary from a record; ValueError when it is not one."""
     if not isinstance(record, dict):
@@ -200,6 +234,15 @@ def _summary(folder: Path, record: object) -> RunSummary:
         user=str(user.get("name") or "") if isinstance(user, dict) else "",
         group=str(record.get("group") or ""),
     )
+
+
+def _merge(
+    a: tuple[int, str | None], b: tuple[int, str | None]
+) -> tuple[int, str | None]:
+    """Add two (count, newest start) pairs."""
+    if a[1] is None or (b[1] is not None and b[1] > a[1]):
+        return a[0] + b[0], b[1]
+    return a[0] + b[0], a[1]
 
 
 def _subfolders(folder: Path) -> list[os.DirEntry]:
@@ -277,7 +320,21 @@ class Workspace:
         return self._load(user.folder)
 
     def save_profile(self, user: User, profile: Profile) -> User:
-        """Write ``profile`` into the user's folder and return the user with it."""
+        """Write ``profile`` into the user's folder and return the user with it.
+
+        ProfileDamaged, with nothing written, when the folder already holds a ``profile.json``
+        that cannot be read or is not an object. A missing one is written.
+        """
+        path = user.folder / PROFILE
+        try:
+            current = read_json(path)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as error:  # includes JSONDecodeError
+            raise ProfileDamaged(path, error) from error
+        else:
+            if not isinstance(current, dict):
+                raise ProfileDamaged(path, "not a JSON object")
         write_json(user.folder / PROFILE, profile.to_json())
         return User(user.folder, profile)
 
@@ -349,3 +406,60 @@ class Workspace:
         walk(Path(folder))
         found.sort(key=lambda r: (r.started, r.folder.as_posix()), reverse=True)
         return found
+
+    def _scan(
+        self, parent: Path, prefix: str, groups: dict[str, RunStats] | None
+    ) -> tuple[int, str | None]:
+        """Count the runs under ``parent`` with the rules of ``runs``, reading each record once.
+
+        A run folder whose record cannot be read still counts (with no start time).
+
+        When ``groups`` is given, each group below ``parent`` is added to it by relative path,
+        counting the runs in it and in the groups below it.
+        """
+        total: tuple[int, str | None] = (0, None)
+        for entry in _subfolders(parent):
+            path = Path(entry.path)
+            try:
+                record = read_json(path / RUN_FILE)
+            except FileNotFoundError, NotADirectoryError, IsADirectoryError:
+                relative = f"{prefix}{entry.name}"
+                below = self._scan(path, f"{relative}/", groups)
+                if groups is not None:
+                    groups[relative] = RunStats(*below)
+                total = _merge(total, below)
+                continue
+            except (OSError, ValueError) as error:
+                log.warning("Run %s skipped, record unreadable: %s", path, error)
+                total = _merge(total, (1, None))  # still a run folder: it counts
+                continue
+            try:
+                started = _summary(path, record).started
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                log.warning("Run %s skipped, record unusable: %s", path, error)
+                total = _merge(total, (1, None))
+                continue
+            total = _merge(total, (1, started))
+        return total
+
+    def stats(self, folder: Path) -> RunStats:
+        """The count and newest start of every run under ``folder``, at any depth.
+
+        Same rules as ``runs``: a run folder is not searched further, hidden folders are
+        skipped, a record that cannot be read is skipped with one warning; never raises.
+        """
+        return RunStats(*self._scan(Path(folder), "", None))
+
+    def group_stats(self, user: User) -> dict[str, RunStats]:
+        """``stats`` of each group of ``user``, keyed and ordered as ``groups`` returns them.
+
+        A group counts the runs in it and in the groups below it. The user's folder is
+        walked once and each record read once.
+        """
+        found: dict[str, RunStats] = {}
+        self._scan(user.folder, "", found)
+        return {key: found[key] for key in sorted(found, key=str.casefold)}
+
+    def user_stats(self) -> dict[str, RunStats]:
+        """``stats`` of each user's folder, keyed by the folder's name, for every user."""
+        return {user.folder.name: self.stats(user.folder) for user in self.users()}

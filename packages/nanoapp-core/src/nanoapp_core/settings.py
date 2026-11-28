@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import logging
 import logging.handlers
+import shutil
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +15,8 @@ from nanoapp_core.record import RECORD_FORMAT, read_json, write_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
+DAMAGED_SUFFIX = ".damaged"
+_LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 
 log = logging.getLogger("nanoapp.core.settings")
 
@@ -22,11 +26,15 @@ class AppSettings:
     """What the app remembers between launches.
 
     ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
-    caller chooses. ``last_user`` is a user's folder name.
+    caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
+    (width, height), None until one is saved. ``language`` is a language code of 2 to 8
+    letters, ``_`` or ``-``; None until one is chosen.
     """
 
     data_folder: Path | None = None
     last_user: str | None = None
+    window: tuple[int, int] | None = None
+    language: str | None = None
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -65,24 +73,68 @@ def load_settings(folder: Path) -> AppSettings:
         settings.last_user = last_user
     elif last_user is not None:
         bad.append("last_user (a string or null)")
+    window = data.get("window")
+    if (
+        isinstance(window, list)
+        and len(window) == 2
+        and all(
+            isinstance(n, int) and not isinstance(n, bool) and 200 <= n <= 20000
+            for n in window
+        )
+    ):
+        settings.window = (window[0], window[1])
+    elif window is not None:
+        bad.append("window (two sizes between 200 and 20000, or null)")
+    language = data.get("language")
+    if isinstance(language, str) and _LANGUAGE.fullmatch(language):
+        settings.language = language
+    elif language is not None:
+        bad.append("language (a code of 2 to 8 letters, _ or -, or null)")
     if bad:
         log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
     return settings
 
 
+def is_damaged(folder: Path) -> bool:
+    """True when ``folder``/``SETTINGS_FILE`` exists but does not load as a JSON object."""
+    path = folder / SETTINGS_FILE
+    try:
+        return not isinstance(read_json(path), dict)
+    except FileNotFoundError:
+        return False
+    except OSError, ValueError:  # UnicodeDecodeError and JSONDecodeError
+        return True
+
+
+def keep_damaged_copy(folder: Path) -> Path | None:
+    """Copy a damaged settings file to ``SETTINGS_FILE + DAMAGED_SUFFIX`` beside it, once.
+
+    Returns the copy's path (an existing copy is kept, not overwritten), or None when the file is
+    missing or not damaged. The damaged file itself stays where it is.
+    """
+    if not is_damaged(folder):
+        return None
+    kept = folder / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    if not kept.exists():
+        shutil.copyfile(folder / SETTINGS_FILE, kept)
+    return kept
+
+
 def save_settings(folder: Path, settings: AppSettings) -> None:
     """Write ``settings`` to ``folder`` (made, with parents, if missing), whole or not at all."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / SETTINGS_FILE,
-        {
-            "format": RECORD_FORMAT,
-            "data_folder": None
-            if settings.data_folder is None
-            else str(settings.data_folder),
-            "last_user": settings.last_user,
-        },
-    )
+    keep_damaged_copy(folder)  # what is about to be replaced is not lost
+    data = {
+        "format": RECORD_FORMAT,
+        "data_folder": None
+        if settings.data_folder is None
+        else str(settings.data_folder),
+        "last_user": settings.last_user,
+        "window": None if settings.window is None else list(settings.window),
+    }
+    if settings.language is not None:  # absent until chosen, as in older files
+        data["language"] = settings.language
+    write_json(folder / SETTINGS_FILE, data)
 
 
 class _JsonLinesFormatter(logging.Formatter):

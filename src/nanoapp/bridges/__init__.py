@@ -1,0 +1,121 @@
+"""The bridges between the QML window and the core: the only Python the QML talks to.
+
+They hold no visible text. A slot that fails emits ``failed(code, detail)`` and changes
+nothing; the QML turns the code into a translated sentence.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from itertools import count
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QObject
+from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
+
+from nanoapp.bridges.context import AppContext, log
+from nanoapp.bridges.groups import Groups
+from nanoapp.bridges.language import Language
+from nanoapp.bridges.settings import Settings
+from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.users import Users
+
+__all__ = ["AppContext", "Bridges", "register"]
+
+URI = "NanoApp.Bridge"
+
+# The bridges each engine was given, by the token `register` stamps on the engine. The five QML singleton types are
+# registered once per process (see `_register_types`); their factory looks the engine up here.
+_by_engine: dict[int, dict[str, QObject]] = {}
+_tokens = count(1)
+TOKEN = "nanoappBridgesToken"
+WARNED = "nanoappBridgesWarned"
+_types_registered = False
+# PySide keeps no reference to a factory: a collected one is a segfault at the first use.
+_factories: list[Callable[[Any], Any]] = []
+
+
+@dataclass
+class Bridges:
+    """The five bridges, kept alive together."""
+
+    shell: Shell
+    users: Users
+    groups: Groups
+    settings: Settings
+    language: Language
+
+
+def _factory(name: str) -> Callable[[Any], Any]:
+    """The singleton factory of one bridge: the object `register` attached to the asking engine."""
+
+    def make(engine: Any) -> Any:
+        bridge = _by_engine.get(engine.property(TOKEN), {}).get(name)
+        if bridge is None:
+            if not engine.property(WARNED):
+                engine.setProperty(WARNED, True)
+                log.warning(
+                    "This QML engine has no bridges; call "
+                    "nanoapp.bridges.register(context, i18n_dir, engine) before loading QML."
+                )
+            return QJSValue()
+        return engine.newQObject(bridge)
+
+    return make
+
+
+def _register_types() -> None:
+    """Register the five singleton types, once per process.
+
+    Never use `qmlRegisterSingletonInstance` or the typed `qmlRegisterSingletonType` here: PySide
+    registers those under the metatype of `QObject*`, and once any QQmlEngine exists that makes
+    every later engine refuse `Item { Connections { } }`, `Popup` and the like ("Cannot assign
+    object of type ... to list property data; expected QObject"). The untyped form with a factory
+    does not touch it and gives each engine its own objects.
+    """
+    global _types_registered
+    if _types_registered:
+        return
+    for name in _NAMES:
+        _factories.append(_factory(name))
+        qmlRegisterSingletonType(URI, 1, 0, name, _factories[-1])
+    _types_registered = True
+
+
+_NAMES = ("Shell", "Users", "Groups", "Settings", "Language")
+
+
+def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges:
+    """Build the bridges, wire them and offer them to QML as ``NanoApp.Bridge`` 1.0 singletons.
+
+    The QML of `engine` sees these bridges; it can be called any number of times, each call with
+    its own engine. Without an engine the bridges are built and wired but no QML sees them. The
+    caller keeps the returned `Bridges`; the QML engine never deletes them. An engine takes one
+    set of bridges only: a second call for the same engine raises `RuntimeError` and changes
+    nothing.
+    """
+    if engine is not None and engine.property(TOKEN) is not None:
+        raise RuntimeError(
+            "this engine already has bridges: one engine, one set of bridges"
+        )
+    shell = Shell(context)
+    users = Users(context, shell)
+    groups = Groups(context, shell)
+    settings = Settings(context, shell, users)
+    language = Language(context, shell, Path(i18n_dir))
+    language.engine = engine
+    made = Bridges(shell, users, groups, settings, language)
+    if engine is not None:
+        _register_types()
+        bridges = dict(zip(_NAMES, (shell, users, groups, settings, language)))
+        for bridge in bridges.values():
+            QQmlEngine.setObjectOwnership(
+                bridge, QQmlEngine.ObjectOwnership.CppOwnership
+            )
+        key = next(_tokens)
+        engine.setProperty(TOKEN, key)
+        _by_engine[key] = bridges
+        engine.destroyed.connect(lambda *_: _by_engine.pop(key, None))
+    return made

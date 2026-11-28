@@ -228,6 +228,44 @@ def test_a_bad_language_is_dropped_with_one_warning(
     assert "language" in warning.getMessage()
 
 
+def test_font_defaults_to_inter_and_is_saved_only_when_not_the_default(
+    tmp_path: Path,
+) -> None:
+    assert AppSettings().font == "inter"
+    save_settings(tmp_path, AppSettings())
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert "font" not in data
+    save_settings(tmp_path, AppSettings(font="system"))
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["font"] == "system"
+    assert load_settings(tmp_path) == AppSettings(font="system")
+
+
+def test_an_old_file_without_font_loads_silently(tmp_path: Path, caplog) -> None:
+    data = {"format": 1, "last_user": "a", "language": "it"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path).font == "inter"
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize("font", ["inter", "system"])
+def test_a_good_font_loads(tmp_path: Path, caplog, font) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps({"font": font}), encoding="utf-8")
+    assert load_settings(tmp_path).font == font
+    assert not _warnings(caplog)
+
+
+@pytest.mark.parametrize("font", ["Inter", "arial", "", 5, ["inter"], True, ["a"]])
+def test_a_bad_font_loads_as_inter_with_one_warning(
+    tmp_path: Path, caplog, font
+) -> None:
+    data = {"font": font, "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a", font="inter")
+    (warning,) = _warnings(caplog)
+    assert SETTINGS_FILE in warning.getMessage() and "font" in warning.getMessage()
+
+
 def _lines(folder: Path) -> list[dict]:
     text = (folder / LOG_FILE).read_text(encoding="utf-8")
     return [json.loads(line) for line in text.splitlines()]

@@ -74,6 +74,13 @@ ApplicationWindow {
         value: Shell.scheme
     }
 
+    Binding {
+        target: Theme
+        property: "fontFamily"
+        value: Shell.fontFamily
+        when: Shell.fontFamily !== ""
+    }
+
     // The size is saved once it has settled, not on every pixel of a resize.
     Timer {
         id: sizeTimer

@@ -27,7 +27,7 @@ def last(directory) -> dict[str, float]:
 
 
 def set_flags(directory, **flags) -> None:
-    """Write ``flags.json``: ``hang``, ``fail`` (lists of method names), ``fail_connect_from``."""
+    """Write ``flags.json``: ``hang``, ``fail`` (lists of method names), ``fail_connect_from``, ``only_on_connect``."""
     (Path(directory) / "flags.json").write_text(json.dumps(flags), encoding="utf-8")
 
 

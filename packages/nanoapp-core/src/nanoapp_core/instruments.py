@@ -138,6 +138,12 @@ class Instruments:
         with self._lock:
             return {name: slot.status for name, slot in self._slots.items()}
 
+    def pids(self) -> list[int]:
+        """The process ids of the driver workers that are running."""
+        with self._lock:
+            workers = [slot.conn.worker for slot in self._slots.values() if slot.conn]
+        return [w.pid for w in workers if w.alive and w.pid is not None]
+
     def entry(self, name: str) -> Entry:
         """The manifest entry of the driver; raises PluginNotFound with a plain message."""
         return plugins.resolve(

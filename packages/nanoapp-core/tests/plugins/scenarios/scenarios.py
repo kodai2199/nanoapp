@@ -5,6 +5,12 @@ import time
 from nanoapp_sdk import LimitError, Param, experiment, roles
 
 
+class Thermometer(roles.Role):
+    """A role no test driver plays."""
+
+    methods = ("read_temperature",)
+
+
 @experiment(name="Sweep", columns={"vg": "V", "vd": "V", "i": "A"})
 def sweep(
     run,
@@ -68,3 +74,8 @@ def prints(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
 @experiment(name="Asks", columns={"idn": ""})
 def asks(run, inst: roles.Raw):
     run.emit(idn=inst.query("*IDN?"))
+
+
+@experiment(name="Needs a stage", columns={"t": "K"})
+def needs_stage(run, stage: Thermometer):
+    run.emit(t=stage.read_temperature())

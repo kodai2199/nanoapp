@@ -94,6 +94,10 @@ class _Run:
         self.started = threading.Event()  # ... and the machine knows it
         self.ending = False  # the end of the body was claimed (guarded by session lock)
         self.lost: str | None = None  # an instrument was lost during the run
+        self.lost_names: dict[str, str] = {}  # instrument -> why it stopped answering
+        self.bindings: dict[
+            str, list[dict]
+        ] = {}  # instrument -> its run.begin bindings
         self.overdue = False  # the experiment ignored Stop and was killed
         self.timer: threading.Timer | None = None
         self.detail: Mapping | None = None
@@ -353,6 +357,7 @@ class Session:
                     for argument, (instrument, channel) in roles.items()
                     if instrument == name
                 ]
+                run.bindings[name] = bindings
                 try:
                     self._instruments.request(
                         name, "run.begin", run=run.id, bindings=bindings
@@ -458,6 +463,7 @@ class Session:
                 args=params.get("args", []),
             )
         except InstrumentLost as exc:
+            self._note_lost(run, instrument, exc)
             with self._lock:
                 if run.lost is None:
                     run.lost = str(exc)
@@ -594,6 +600,8 @@ class Session:
                 self._signal(run, "run.stop")  # a call still running must end
             not_safe = self._make_safe(run)
             for name in run.used:
+                if name in run.lost_names:
+                    continue  # its run ended in `_recover`, or it is not there
                 try:
                     self._instruments.request(name, "run.end", run=run.id)
                 except Exception as exc:
@@ -622,33 +630,95 @@ class Session:
             run.finished.set()
 
     def _make_safe(self, run: _Run) -> tuple[str, ...]:
-        """`safe` on every instrument in use, each on its own; the texts of failures."""
+        """`safe` on each instrument in use, each on its own; the texts of failures."""
         not_safe: list[str] = []
         for name in run.used:
-            try:
-                reply = self._instruments.request(
-                    name,
-                    "safe",
-                    quiet=self._bench.instruments[name].call_timeout,
-                    run=run.id,
-                )
-            except InstrumentLost as exc:
-                not_safe.append(f"{name}: {exc}")
-                continue
-            except RemoteError as exc:
-                not_safe.append(f"{name}: {exc.type}: {exc.message}")
-                continue
-            except Exception as exc:
-                not_safe.append(f"{name}: {type(exc).__name__}: {exc}")
-                continue
-            results = reply.get("results") if isinstance(reply, dict) else None
-            for argument, message in (results or {}).items():
-                if message is None:
+            if name not in run.lost_names:
+                try:
+                    not_safe += self._ask_safe(run, name)
                     continue
-                target = run.roles.get(argument, (name, None))
-                where = name if target[1] is None else f"{name}:{target[1]}"
-                not_safe.append(f"{argument} ({where}): {message}")
+                except InstrumentLost as exc:
+                    self._note_lost(run, name, exc)
+                except RemoteError as exc:
+                    not_safe.append(f"{name}: {exc.type}: {exc.message}")
+                    continue
+                except Exception as exc:
+                    not_safe.append(f"{name}: {type(exc).__name__}: {exc}")
+                    continue
+            not_safe += self._recover(run, name)
         return tuple(not_safe)
+
+    def _ask_safe(self, run: _Run, name: str) -> list[str]:
+        """One `safe` call; the texts of the roles that did not reach it."""
+        reply = self._instruments.request(
+            name,
+            "safe",
+            quiet=self._bench.instruments[name].call_timeout,
+            run=run.id,
+        )
+        results = reply.get("results") if isinstance(reply, dict) else None
+        texts = []
+        for argument, message in (results or {}).items():
+            if message is None:
+                continue
+            target = run.roles.get(argument, (name, None))
+            where = name if target[1] is None else f"{name}:{target[1]}"
+            texts.append(f"{argument} ({where}): {message}")
+        return texts
+
+    def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> None:
+        """Remember (once) that `name` is lost in this run, and say so."""
+        status = self._instruments.status(name)
+        reason = status.reason if status.state is State.NOT_RESPONDING else None
+        reason = reason or str(exc)
+        with self._lock:
+            if name in run.lost_names:
+                return
+            run.lost_names[name] = reason
+        self._emit(
+            "log", run.id, source="core", text=f"{name} stopped answering: {reason}"
+        )
+
+    def _recover(self, run: _Run, name: str) -> list[str]:
+        """Start a lost instrument again and make it safe; texts of what failed."""
+        problem: str | None = None
+        try:
+            self._instruments.reconnect(name)
+        except Exception as exc:
+            problem = f"{type(exc).__name__}: {exc}"
+        status = self._instruments.status(name)
+        if problem is None and status.state is not State.CONNECTED:
+            problem = status.reason or status.state.value
+        texts: list[str] = []
+        if problem is None:
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text=f"{name} was started again and reconnected",
+            )
+            try:
+                self._instruments.request(
+                    name, "run.begin", run=run.id, bindings=run.bindings[name]
+                )
+                texts = self._ask_safe(run, name)
+                self._instruments.request(name, "run.end", run=run.id)
+            except InstrumentLost as exc:
+                problem = str(exc)
+            except RemoteError as exc:
+                problem = f"{exc.type}: {exc.message}"
+            except Exception as exc:
+                problem = f"{type(exc).__name__}: {exc}"
+        if problem is None and not texts:
+            self._emit(
+                "log", run.id, source="core", text=f"{name} is at its safe state"
+            )
+            return []
+        if problem is None:
+            return texts
+        text = f"{name}: could not be brought to its safe state: {problem}"
+        self._emit("log", run.id, source="core", text=text)
+        return [text]
 
     def _run_changed(self, run: _Run, change: Change) -> None:
         data: dict[str, object] = {
@@ -663,6 +733,15 @@ class Session:
         self._emit("run", run.id, **data)
         if change.new in FINAL:
             run.final_seen.set()
+
+    def worker_pids(self) -> list[int]:
+        """The process ids of every worker alive: the drivers' and the experiment's."""
+        pids = self._instruments.pids()
+        run = self._run
+        worker = None if run is None else run.worker
+        if worker is not None and worker.alive and worker.pid is not None:
+            pids.append(worker.pid)
+        return pids
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
         """The result of the current or last run; None if it is not over in time."""

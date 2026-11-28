@@ -3,7 +3,10 @@
 The address is the folder. In it: ``voltages.jsonl`` (every voltage sent, in order),
 ``connects.jsonl`` (one line per successful connect) and an optional ``flags.json``,
 re-read at the start of every method:
-``{"hang": [method, ...], "fail": [method, ...], "fail_connect_from": n}``.
+``{"hang": [method, ...], "fail": [method, ...], "fail_connect_from": n,
+"only_on_connect": n}``. ``only_on_connect`` limits ``hang`` and ``fail`` to the
+n-th connection to the folder (counted in ``connects.jsonl``), so a worker started
+again (connection n + 1) behaves normally.
 """
 
 import json
@@ -20,6 +23,7 @@ CHANNELS = ("a", "b")
 class FileSourceMeter(roles.SourceMeter):
     def __init__(self):
         self._dir = None
+        self._connection = 0  # which connection to the folder this is
 
     def _flags(self, method):
         """Apply the flags for ``method``: block forever, raise, or return them."""
@@ -30,6 +34,9 @@ class FileSourceMeter(roles.SourceMeter):
                 flags = json.loads(text) if text.strip() else {}
             except FileNotFoundError:
                 pass
+        only = flags.get("only_on_connect")
+        if only is not None and only != self._connection:
+            return flags
         if method in flags.get("hang", ()):
             while True:
                 time.sleep(0.05)
@@ -64,12 +71,10 @@ class FileSourceMeter(roles.SourceMeter):
     def connect(self, address):
         self._dir = Path(address)
         self._dir.mkdir(parents=True, exist_ok=True)
+        self._connection = len(self._read("connects.jsonl")) + 1
         flags = self._flags("connect")
         first_failing = flags.get("fail_connect_from")
-        if (
-            first_failing is not None
-            and len(self._read("connects.jsonl")) + 1 >= first_failing
-        ):
+        if first_failing is not None and self._connection >= first_failing:
             raise RuntimeError("file-source-meter: connect told to fail")
         self._append("connects.jsonl", {"address": str(self._dir)})
 

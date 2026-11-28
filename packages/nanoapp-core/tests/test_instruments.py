@@ -367,6 +367,16 @@ def test_reconnect_makes_one_attempt(make):
     rig.assert_gone()
 
 
+def test_pids_lists_the_running_workers_only(make):
+    rig = make({"m": {"check_every": 0}})
+    assert rig.instruments.pids() == []
+    rig.connected()
+    (pid,) = rig.instruments.pids()
+    rig.instruments.disconnect("m")
+    assert rig.instruments.pids() == []
+    assert pid
+
+
 def test_disconnect_stops_the_worker(make):
     rig = make()
     rig.connected()

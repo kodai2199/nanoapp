@@ -22,6 +22,7 @@ entries = [
   "scenarios:ignores_stop",
   "scenarios:prints",
   "scenarios:asks",
+  "scenarios:needs_stage",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -139,6 +140,19 @@ roles = [
 ]
 columns = [
   { name = "idn", unit = "" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "scenarios:needs_stage"
+kind = "experiment"
+name = "Needs a stage"
+roles = [
+  { name = "stage", role = "Thermometer" },
+]
+columns = [
+  { name = "t", unit = "K" },
 ]
 plots = []
 parameters = []

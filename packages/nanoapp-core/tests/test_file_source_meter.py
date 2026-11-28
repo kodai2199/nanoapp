@@ -92,6 +92,27 @@ def test_fail_connect_from_fails_the_nth_connect_and_later(tmp_path):
     assert filemeter.connects(tmp_path) == 1
 
 
+def test_only_on_connect_limits_hang_and_fail_to_that_connection(tmp_path):
+    first = connected(tmp_path)
+    filemeter.set_flags(tmp_path, fail=["set_voltage"], only_on_connect=1)
+    with pytest.raises(RuntimeError, match="told to fail"):
+        first.set_voltage("a", 1.0)
+    second = connected(tmp_path)  # connection 2: the flag no longer applies
+    second.set_voltage("a", 1.0)
+    assert filemeter.last(tmp_path)["a"] == 1.0
+    with pytest.raises(RuntimeError, match="told to fail"):
+        first.set_voltage("a", 2.0)  # the first connection is still told to fail
+
+
+def test_only_on_connect_can_aim_at_a_later_connection(tmp_path):
+    connected(tmp_path)
+    filemeter.set_flags(tmp_path, fail=["set_voltage"], only_on_connect=2)
+    second = connected(tmp_path)
+    with pytest.raises(RuntimeError, match="told to fail"):
+        second.set_voltage("a", 1.0)
+    connected(tmp_path).set_voltage("a", 1.0)  # connection 3
+
+
 def test_an_empty_flags_file_means_normal_behaviour(tmp_path):
     meter = connected(tmp_path)
     (tmp_path / "flags.json").write_text("")

@@ -668,6 +668,8 @@ def test_close_ends_an_active_run_safely_and_twice_is_fine(make, tmp_path):
 @pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 def test_a_lost_instrument_fails_the_run(make, tmp_path):
     rig = slow_rig(make, tmp_path)
+    (tmp_path / "m").mkdir()
+    filemeter.set_flags(tmp_path / "m", fail_connect_from=2)  # it cannot come back
     rig.session.start(exp("sweep"), {"stop": 20, "step": 1})
     rig.wait_for(lambda events: rig.count_points() >= 1)
     (pid,) = [pid for name, pid in rig.pids if name == "m"]

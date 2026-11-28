@@ -1,0 +1,359 @@
+"""A crash, in a driver or in the app, still ends with the instruments safe (A8)."""
+
+import importlib.util
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from nanoapp_core.instruments import State
+from nanoapp_core.runstate import RunState
+from nanoapp_core.session import Refused
+
+HERE = Path(__file__).resolve().parent
+WAIT = 15.0
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+helpers = load("test_session_helpers", HERE / "test_session.py")
+filemeter = helpers.filemeter
+alive = helpers.alive
+steps_within = helpers.steps_within
+exp = helpers.exp
+make = helpers.make  # the fixture: a Rig over real workers
+SLOW = helpers.SLOW
+PLUGINS = helpers.PLUGINS
+ZERO = {"a": 0.0, "b": 0.0}
+LONG = {"stop": 20, "step": 1}
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
+
+
+def force_kill(pid):
+    """Clean-up for a failed test, so a leftover worker does not outlive the suite."""
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False
+        )
+        return
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def wait_gone(pids, timeout=WAIT):
+    deadline = time.monotonic() + timeout
+    while any(alive(pid) for pid in pids):
+        assert time.monotonic() < deadline, "a worker process still running"
+        time.sleep(0.02)
+
+
+def bench(tmp_path, roles=None, second=False, **instrument):
+    """A bench over file meters ``m`` (and ``n``), slow enough to be interrupted."""
+    extra = {}
+    if second:
+        extra["n"] = {
+            "driver": "file-source-meter",
+            "address": str(tmp_path / "n"),
+            "connect_timeout": 5,
+            "check_every": 0,
+            "limits": SLOW,
+        }
+    instrument.setdefault("call_timeout", 0.5)
+    if second and roles is None:
+        roles = {"gate": "m:a", "drain": "m:b", "inst": "n"}
+    return helpers.bench_data(
+        tmp_path, limits=SLOW, roles=roles, extra=extra, **instrument
+    )
+
+
+def driver_pid(rig, name="m"):
+    (pid,) = [p for n, p in rig.pids if n == name and alive(p)]
+    return pid
+
+
+def start_slow(rig, params=LONG):
+    run = rig.session.start(exp("sweep"), params)
+    rig.wait_for(lambda events: rig.count_points() >= 1)
+    return run
+
+
+def core_logs(rig):
+    return rig.logs("core")
+
+
+def assert_safe_story(rig, name="m"):
+    logs = core_logs(rig)
+    assert any(t.startswith(f"{name} stopped answering: ") for t in logs), logs
+    assert f"{name} was started again and reconnected" in logs, logs
+    assert f"{name} is at its safe state" in logs, logs
+
+
+# A. the driver's process is killed from outside
+
+
+@linux_only
+def test_a_killed_driver_is_started_again_and_made_safe(make, tmp_path):
+    rig = make(bench(tmp_path))
+    directory = tmp_path / "m"
+    start_slow(rig)
+    pids = rig.session.worker_pids()
+    (pid,) = set(pids) - set(rig.experiment_pids())
+    os.kill(pid, signal.SIGKILL)
+    result = rig.finish()
+    assert result.state is RunState.FAILED
+    assert result.safe is True and result.not_safe == ()
+    final = rig.of_kind("run")[-1]
+    assert final.data["safe"] is True and final.data["not_safe"] == []
+    assert filemeter.connects(directory) == 2
+    assert filemeter.last(directory) == ZERO
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+    assert rig.session.instruments()["m"].state is State.CONNECTED
+    assert_safe_story(rig)
+    again = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
+    assert again.state is RunState.DONE and again.run != result.run
+
+
+# B. the driver hangs in a call
+
+
+def test_a_hung_driver_is_killed_started_again_and_made_safe(make, tmp_path):
+    rig = make(bench(tmp_path))
+    directory = tmp_path / "m"
+    start_slow(rig)
+    old = driver_pid(rig)
+    filemeter.set_flags(directory, hang=["set_voltage"], only_on_connect=1)
+    started = time.monotonic()
+    result = rig.finish(WAIT)
+    assert time.monotonic() - started < 10
+    assert result.state is RunState.FAILED
+    assert result.safe is True and result.not_safe == ()
+    wait_gone([old])
+    assert filemeter.connects(directory) == 2
+    assert filemeter.last(directory) == ZERO
+    assert rig.session.instruments()["m"].state is State.CONNECTED
+    assert_safe_story(rig)
+
+
+# C. the driver cannot be started again
+
+
+@linux_only
+def test_a_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path):
+    rig = make(bench(tmp_path, second=True))
+    directory = tmp_path / "m"
+    directory.mkdir()
+    filemeter.set_flags(directory, fail_connect_from=2)
+    start_slow(rig)
+    os.kill(driver_pid(rig), signal.SIGKILL)
+    result = rig.finish()
+    assert result.state is RunState.FAILED and result.safe is False
+    (entry,) = result.not_safe
+    assert entry.startswith("m: could not be brought to its safe state: ")
+    assert "connect told to fail" in entry
+    final = rig.of_kind("run")[-1]
+    assert final.data["safe"] is False and final.data["not_safe"] == [entry]
+    assert entry in core_logs(rig)
+    assert filemeter.connects(directory) == 1
+    assert rig.session.instruments()["m"].state is State.NOT_REACHABLE
+    # the session and the other instrument go on
+    other = rig.run(exp("asks"))
+    assert other.state is RunState.DONE and other.safe
+    assert rig.session.instruments()["n"].state is State.CONNECTED
+
+
+def test_a_hung_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path):
+    rig = make(bench(tmp_path))
+    directory = tmp_path / "m"
+    directory.mkdir()
+    filemeter.set_flags(directory, fail_connect_from=2)
+    start_slow(rig)
+    filemeter.set_flags(
+        directory, hang=["set_voltage"], only_on_connect=1, fail_connect_from=2
+    )
+    result = rig.finish(WAIT)
+    assert result.state is RunState.FAILED and result.safe is False
+    assert len(result.not_safe) == 1
+    assert "connect told to fail" in result.not_safe[0]
+    assert rig.session.instruments()["m"].state is State.NOT_REACHABLE
+
+
+# D. two instruments, one lost for good
+
+
+@linux_only
+def test_the_other_instrument_is_made_safe_when_one_is_lost(make, tmp_path):
+    roles = {"gate": "m:a", "drain": "n:a", "inst": "m"}
+    rig = make(bench(tmp_path, roles=roles, second=True))
+    (tmp_path / "m").mkdir()
+    filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
+    start_slow(rig)
+    os.kill(driver_pid(rig, "m"), signal.SIGKILL)
+    result = rig.finish()
+    assert result.state is RunState.FAILED and result.safe is False
+    assert len(result.not_safe) == 1 and result.not_safe[0].startswith("m: ")
+    other = tmp_path / "n"
+    assert filemeter.voltages(other), "the drain was never set"
+    assert filemeter.last(other) == ZERO
+    assert steps_within(filemeter.voltages(other), SLOW["max_step"])
+    assert rig.session.instruments()["n"].state is State.CONNECTED
+
+
+# E. lost during safe itself
+
+
+def test_a_driver_lost_while_made_safe_is_started_again(make, tmp_path):
+    directory = tmp_path / "m"
+
+    def hang_in_safe(event):
+        if event.kind == "run" and event.data["state"] == "making safe":
+            filemeter.set_flags(directory, hang=["set_voltage"], only_on_connect=1)
+
+    rig = make(bench(tmp_path), hook=hang_in_safe)
+    result = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
+    assert filemeter.connects(directory) == 2, "the driver never hung"
+    assert result.state is RunState.DONE  # the safe state was reached in the end
+    assert result.safe is True and result.not_safe == ()
+    assert filemeter.last(directory) == ZERO
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+    assert_safe_story(rig)
+
+
+# F. the app itself is killed
+
+HOST = """
+import json, sys, threading, time
+from pathlib import Path
+from nanoapp_core import bench
+from nanoapp_core.session import Session, Settings
+
+data, folders, params, mode = (json.loads(a) for a in sys.argv[1:5])
+first = threading.Event()
+session = Session(
+    [Path(p) for p in folders],
+    bench.parse(data),
+    on_event=lambda e: first.set() if e.kind == "points" else None,
+    settings=Settings(env={"offline": True, "python": sys.executable}),
+)
+session.start("scenarios:scenarios:sweep", params)
+if mode == "finished":
+    session.wait(60)
+else:
+    first.wait(60)
+print(json.dumps(session.worker_pids()), flush=True)
+time.sleep(300)
+"""
+
+
+def start_host(tmp_path, params, mode):
+    host = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            HOST,
+            json.dumps(bench(tmp_path)),
+            json.dumps([str(PLUGINS)]),
+            json.dumps(params),
+            json.dumps(mode),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    answer = []
+    reader = threading.Thread(target=lambda: answer.append(host.stdout.readline()))
+    reader.daemon = True
+    reader.start()
+    reader.join(60)
+    if not answer or not answer[0].strip():
+        host.kill()
+        pytest.fail("the host did not report its workers")
+    return host, json.loads(answer[0])
+
+
+@pytest.fixture
+def host_pids():
+    pids = []
+    hosts = []
+    yield hosts, pids
+    for host in hosts:
+        host.kill()
+        host.wait()
+        host.stdout.close()
+    for pid in pids:
+        force_kill(pid)
+
+
+def test_killing_the_app_during_a_run_leaves_no_worker_and_safe_instruments(
+    host_pids, tmp_path
+):
+    hosts, leftovers = host_pids
+    host, pids = start_host(tmp_path, {"stop": 200, "step": 1}, "running")
+    hosts.append(host)
+    leftovers.extend(pids)
+    assert len(pids) == 2 and host.pid not in pids
+    assert all(alive(pid) for pid in pids)
+    host.kill()
+    host.wait()
+    wait_gone(pids, 20)
+    directory = tmp_path / "m"
+    assert filemeter.voltages(directory)
+    assert filemeter.last(directory) == ZERO
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+
+
+def test_killing_the_app_with_an_idle_instrument_ends_its_worker(host_pids, tmp_path):
+    hosts, leftovers = host_pids
+    host, pids = start_host(tmp_path, {"stop": 1, "step": 0.5}, "finished")
+    hosts.append(host)
+    leftovers.extend(pids)
+    assert len(pids) == 1 and host.pid not in pids and alive(pids[0])
+    host.kill()
+    host.wait()
+    wait_gone(pids, 20)
+    assert filemeter.last(tmp_path / "m") == ZERO
+
+
+# G. a role no driver plays
+
+
+def test_a_role_the_driver_does_not_play_is_refused_before_anything_starts(
+    make, tmp_path
+):
+    roles = {"stage": "m:a"}
+    rig = make(bench(tmp_path, roles=roles))
+    with pytest.raises(Refused) as caught:
+        rig.session.start(exp("needs_stage"))
+    assert "stage" in str(caught.value) and "Thermometer" in str(caught.value)
+    assert "file-source-meter" in str(caught.value)
+    assert rig.session.worker_pids() == []
+    assert filemeter.connects(tmp_path / "m") == 0
+    assert rig.session.wait(0.1) is None
+
+
+# H. the workers of the session
+
+
+def test_worker_pids_follow_the_workers(make, tmp_path):
+    rig = make(bench(tmp_path))
+    assert rig.session.worker_pids() == []
+    start_slow(rig)
+    during = rig.session.worker_pids()
+    assert len(during) == 2 and len(set(during)) == 2
+    assert set(rig.experiment_pids()) <= set(during)
+    rig.session.stop()
+    rig.finish()
+    assert rig.session.worker_pids() == [driver_pid(rig)]
+    rig.session.close()
+    assert rig.session.worker_pids() == []

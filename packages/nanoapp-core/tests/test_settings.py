@@ -14,8 +14,10 @@ from nanoapp_core.settings import (
     SETTINGS_FILE,
     AppSettings,
     is_damaged,
+    instruments_path,
     keep_damaged_copy,
     load_settings,
+    plugin_folders,
     save_settings,
     setup_app_log,
 )
@@ -413,3 +415,63 @@ def test_keep_damaged_copy_says_where_and_does_nothing_when_all_is_well(
     assert kept.read_bytes() == b"{"
     assert (tmp_path / SETTINGS_FILE).read_bytes() == b"{"  # a copy, not a move
     assert keep_damaged_copy(tmp_path) == kept  # again: the same copy, untouched
+
+
+def test_simulated_defaults_to_off_is_saved_only_when_on_and_round_trips(
+    tmp_path: Path,
+) -> None:
+    assert AppSettings().simulated is False
+    save_settings(tmp_path, AppSettings())
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert "simulated" not in data
+    save_settings(tmp_path, AppSettings(simulated=True))
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["simulated"] is True
+    assert load_settings(tmp_path) == AppSettings(simulated=True)
+
+
+def test_an_old_file_without_simulated_loads_silently(tmp_path: Path, caplog) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"format": 1, "last_user": "a"}), encoding="utf-8"
+    )
+    with caplog.at_level(logging.DEBUG):
+        assert load_settings(tmp_path) == AppSettings(last_user="a")
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("value", ["yes", 1, 0, [True], {}])
+def test_a_bad_simulated_loads_as_off_with_one_warning(
+    tmp_path: Path, caplog, value: object
+) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"format": 1, "last_user": "a", "simulated": value}),
+        encoding="utf-8",
+    )
+    assert load_settings(tmp_path) == AppSettings(last_user="a", simulated=False)
+    (warning,) = _warnings(caplog)
+    assert "simulated" in warning.getMessage()
+
+
+def test_instruments_path_is_beside_the_settings_file(tmp_path: Path) -> None:
+    assert instruments_path(tmp_path) == tmp_path / "instruments.toml"
+
+
+def test_plugin_folders_are_the_apps_then_the_settings_folders_when_they_exist(
+    tmp_path: Path,
+) -> None:
+    root, settings = tmp_path / "app", tmp_path / "cfg"
+    assert plugin_folders(settings, None) == []
+    assert plugin_folders(settings, root) == []
+    (settings / "plugins").mkdir(parents=True)
+    assert plugin_folders(settings, None) == [settings / "plugins"]
+    assert plugin_folders(settings, root) == [settings / "plugins"]
+    (root / "plugins").mkdir(parents=True)
+    assert plugin_folders(settings, root) == [root / "plugins", settings / "plugins"]
+    assert plugin_folders(settings, None) == [settings / "plugins"]
+
+
+def test_plugin_folders_name_a_folder_once(tmp_path: Path) -> None:
+    (tmp_path / "plugins").mkdir()
+    assert plugin_folders(tmp_path, tmp_path) == [tmp_path / "plugins"]
+    (tmp_path / "plugins" / "x").write_text("a file is not a folder", encoding="utf-8")
+    assert plugin_folders(tmp_path, tmp_path / "plugins") == [tmp_path / "plugins"]

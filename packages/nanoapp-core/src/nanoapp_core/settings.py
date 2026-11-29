@@ -15,6 +15,7 @@ from nanoapp_core.record import RECORD_FORMAT, read_json, write_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
+INSTRUMENTS_FILE = "instruments.toml"
 DAMAGED_SUFFIX = ".damaged"
 _LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 FONTS = ("inter", "system")
@@ -30,7 +31,7 @@ class AppSettings:
     caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
     (width, height), None until one is saved. ``language`` is a language code of 2 to 8
     letters, ``_`` or ``-``; None until one is chosen. ``font`` is ``"inter"`` (the typeface
-    the app ships) or ``"system"``.
+    the app ships) or ``"system"``. ``simulated`` shows the simulated instruments.
     """
 
     data_folder: Path | None = None
@@ -38,6 +39,7 @@ class AppSettings:
     window: tuple[int, int] | None = None
     language: str | None = None
     font: str = "inter"
+    simulated: bool = False
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -93,6 +95,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.language = language
     elif language is not None:
         bad.append("language (a code of 2 to 8 letters, _ or -, or null)")
+    simulated = data.get("simulated")
+    if isinstance(simulated, bool):
+        settings.simulated = simulated
+    elif simulated is not None:
+        bad.append("simulated (true or false)")
     font = data.get("font")
     if font in FONTS:
         settings.font = font
@@ -101,6 +108,28 @@ def load_settings(folder: Path) -> AppSettings:
     if bad:
         log.warning("Settings file %s: ignored %s", path, ", ".join(bad))
     return settings
+
+
+def instruments_path(folder: Path) -> Path:
+    """The instruments of this PC: ``instruments.toml`` beside ``settings.json``."""
+    return folder / INSTRUMENTS_FILE
+
+
+def plugin_folders(settings_folder: Path, app_root: Path | None) -> list[Path]:
+    """The folders plugins are looked for in: ``<app_root>/plugins``, then ``<settings>/plugins``.
+
+    Existing folders only, in that order, each once.
+    """
+    candidates = [settings_folder / "plugins"]
+    if app_root is not None:
+        candidates.insert(0, app_root / "plugins")
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for folder in candidates:
+        if folder.is_dir() and folder.resolve() not in seen:
+            seen.add(folder.resolve())
+            found.append(folder)
+    return found
 
 
 def is_damaged(folder: Path) -> bool:
@@ -144,6 +173,8 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
         data["language"] = settings.language
     if settings.font != "inter":  # absent when it is the default, as in older files
         data["font"] = settings.font
+    if settings.simulated:  # absent when off, in older files
+        data["simulated"] = True
     write_json(folder / SETTINGS_FILE, data)
 
 

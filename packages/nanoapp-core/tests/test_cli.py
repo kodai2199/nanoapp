@@ -15,6 +15,13 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
+from nanoapp_core.bench import (
+    GroupBench,
+    GroupRole,
+    Instrument,
+    save_group,
+    save_instruments,
+)
 from nanoapp_core.record import RUN_FILE, read_json
 from nanoapp_core.runstate import RunState
 from nanoapp_core.session import RunResult
@@ -135,7 +142,7 @@ def test_plugins_lists_every_plugin_and_its_entries(env):
     assert code == 0, err
     lines = out.splitlines()
     by_name = {line.split()[0]: line for line in lines if not line.startswith(" ")}
-    assert set(by_name) == {"file-source-meter", "scenarios"}
+    assert {"file-source-meter", "scenarios"} <= set(by_name)  # others may be there
     assert "driver: File source meter" in by_name["file-source-meter"]
     assert "0.1.0" in by_name["scenarios"]
     for title in ("Sweep", "Divides", "Asks"):
@@ -616,24 +623,200 @@ def test_run_with_data_needs_a_user_and_a_group(env, tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-def test_run_with_data_uses_the_bench_of_the_user_when_none_is_given(env, tmp_path):
-    user = tmp_path / "data" / "Giulio"
-    user.mkdir(parents=True)
-    write_bench(tmp_path).rename(user / "bench.toml")
+def write_files(tmp_path, limits=LIMITS, roles=None, instruments=None):
+    """This PC's ``instruments.toml`` (in ``cfg``) and the group's ``bench.toml``."""
+    cfg = tmp_path / "cfg"
+    meters = instruments or {
+        "m": Instrument(
+            "m",
+            "file-source-meter",
+            str(tmp_path / "m"),
+            {},
+            {},
+            check_every=0.0,
+            connect_timeout=5.0,
+        )
+    }
+    save_instruments(cfg / "instruments.toml", meters)
+    folder = tmp_path / "data" / "Giulio" / "FETs"
+    roles = roles or {
+        "gate": GroupRole("m:a", limits),
+        "drain": GroupRole("m:b", limits),
+    }
+    save_group(folder / "bench.toml", GroupBench(roles))
+    return cfg
+
+
+def composed_args(tmp_path, cfg, *more):
+    return (*save_args(tmp_path), "--settings", cfg, "--plugins", PLUGINS, *more)
+
+
+def test_run_with_data_composes_the_bench_of_this_pc_and_the_group(env, tmp_path):
+    cfg = write_files(tmp_path)
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 0, err
+    assert "done: 5 points" in err
+    (folder,) = [
+        p for p in (tmp_path / "data" / "Giulio" / "FETs").iterdir() if p.is_dir()
+    ]
+    assert f"run folder: {folder}" in out.splitlines()
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+
+
+def test_run_with_data_refuses_a_value_beyond_the_limit_the_group_saved(env, tmp_path):
+    cfg = write_files(tmp_path)
     code, out, err = cli_run(
-        env, "run", SWEEP, "--plugins", PLUGINS, *save_args(tmp_path)
+        env, "run", SWEEP, *composed_args(tmp_path, cfg), "--set", "stop=20"
+    )
+    assert code != 0
+    assert "max_voltage" in err
+    assert max([abs(v) for _, v in filemeter.voltages(tmp_path / "m")] or [0]) <= 10
+
+
+def test_run_with_data_and_a_role_without_limits_needs_the_flag(env, tmp_path):
+    cfg = write_files(tmp_path, limits={})
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 1 and "limits" in err and err.startswith("error: ")
+    code, out, err = cli_run(
+        env, "run", SWEEP, *composed_args(tmp_path, cfg), "--accept-no-limits"
     )
     assert code == 0, err
-    assert len(list((user / "FETs").iterdir())) == 1
 
 
-def test_run_with_data_and_no_bench_anywhere_says_so(env, tmp_path):
+def test_run_with_data_says_which_instrument_this_pc_lacks(env, tmp_path):
+    cfg = write_files(
+        tmp_path,
+        roles={
+            "gate": GroupRole("smu1:a", LIMITS),
+            "drain": GroupRole("m:b", LIMITS),
+        },
+    )
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 1
+    assert err.splitlines() == [
+        "error: gate is bound to smu1, which this PC does not have"
+    ]
+    assert out == ""
+    assert filemeter.voltages(tmp_path / "m") == []
+
+
+def test_run_with_data_follows_an_instrument_renamed_through_its_alias(env, tmp_path):
+    cfg = write_files(
+        tmp_path,
+        instruments={
+            "m": Instrument(
+                "m",
+                "file-source-meter",
+                str(tmp_path / "m"),
+                {},
+                {},
+                check_every=0.0,
+                connect_timeout=5.0,
+                aliases=("old",),
+            )
+        },
+        roles={"gate": GroupRole("old:a", LIMITS), "drain": GroupRole("old:b", LIMITS)},
+    )
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 0, err
+
+
+def test_run_with_data_and_no_files_says_the_bench_lacks_the_role(env, tmp_path):
     code, out, err = cli_run(
-        env, "run", SWEEP, "--plugins", PLUGINS, *save_args(tmp_path)
+        env,
+        "run",
+        SWEEP,
+        "--plugins",
+        PLUGINS,
+        "--settings",
+        tmp_path / "cfg",
+        *save_args(tmp_path),
     )
     assert code == 1
     assert err.startswith("error: ") and "bench" in err
     assert len(err.splitlines()) == 1
+
+
+def test_run_with_data_and_a_damaged_instruments_file_is_one_error_line(env, tmp_path):
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    (cfg / "instruments.toml").write_text("format = [\n", encoding="utf-8")
+    code, out, err = cli_run(
+        env, "run", SWEEP, "--plugins", PLUGINS, "--settings", cfg, *save_args(tmp_path)
+    )
+    assert code == 1
+    assert err.startswith("error: ") and "instruments.toml" in err
+    assert len(err.splitlines()) == 1
+    assert (cfg / "instruments.toml").exists()  # nothing is moved
+
+
+def test_bench_with_data_connects_the_instruments_of_this_pc(env, tmp_path):
+    cfg = write_files(tmp_path)
+    code, out, err = cli_run(
+        env,
+        "bench",
+        "--data",
+        tmp_path / "data",
+        "--user",
+        "Giulio",
+        "--group",
+        "FETs",
+        "--settings",
+        cfg,
+        "--plugins",
+        PLUGINS,
+    )
+    assert code == 0, err
+    (line,) = out.splitlines()
+    assert line.split()[:4] == [
+        "m",
+        "file-source-meter",
+        str(tmp_path / "m"),
+        "connected",
+    ]
+
+
+def test_bench_without_a_file_or_data_is_an_error(env):
+    code, out, err = cli_run(env, "bench")
+    assert code == 1 and err.startswith("error: ") and "--data" in err
+    code, out, err = cli_run(env, "bench", "--data", "x")
+    assert code == 2 and "--user" in err
+
+
+def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
+    env, tmp_path
+):
+    cfg = tmp_path / "cfg"
+    save_instruments(
+        cfg / "instruments.toml",
+        {"smu1": Instrument("smu1", "sim-source-meter", "SIM::1", {}, {})},
+    )
+    limits = {"max_voltage": 25.0, "max_step": 1.0, "step_delay": 0.01}
+    save_group(
+        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml",
+        GroupBench(
+            {"gate": GroupRole("smu1:a", limits), "drain": GroupRole("smu1:b", limits)}
+        ),
+    )
+    args = ("--settings", cfg, *save_args(tmp_path))
+    code, out, err = cli_run(
+        env, "run", "transfer-curve", *args, "--set", "step=2", cwd=REPO
+    )
+    assert code == 0, err
+    assert "done: 21 points" in err
+    # the same run with a value beyond the saved limit is refused
+    code, out, err = cli_run(
+        env,
+        "run",
+        "transfer-curve",
+        *args,
+        "--set",
+        "vg_stop=30",
+        "--set",
+        "step=2",
+        cwd=REPO,
+    )
+    assert code != 0 and "max_voltage" in err
 
 
 def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp_path):

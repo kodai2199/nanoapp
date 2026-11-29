@@ -17,7 +17,6 @@ from nanoapp_core.names import folder_name, unique_folder
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json
 
 __all__ = [
-    "BENCH",
     "PROFILE",
     "Profile",
     "ProfileDamaged",
@@ -30,7 +29,7 @@ __all__ = [
 ]
 
 PROFILE = "profile.json"
-BENCH = "bench.toml"
+_BENCH_FILE = "bench.toml"
 THEMES = ("system", "light", "dark")
 log = logging.getLogger("nanoapp.core.workspace")
 
@@ -131,11 +130,6 @@ class User:
 
     folder: Path
     profile: Profile
-
-    @property
-    def bench_path(self) -> Path:
-        """The user's ``bench.toml``, beside the profile."""
-        return self.folder / BENCH
 
 
 def is_run(folder: Path) -> bool:
@@ -358,7 +352,42 @@ class Workspace:
         return sorted(found, key=str.casefold)
 
     def group_folder(self, user: User, group: str) -> Path:
-        """The folder of ``group`` (``a/b``) in ``user``, made with its parents.
+        """The folder ``group`` (``a/b``) in ``user``, made with its parents.
+
+        Each part becomes a valid folder name. ValueError names a group that is empty, ``.``,
+        ``..``, absolute, or with a part that is a run.
+        """
+        folder = self._group_path(user, group)
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def bench_path(self, user: User, group: str) -> Path:
+        """The group's ``bench.toml``; nothing is made. ValueError as for ``group_folder``."""
+        return self._group_path(user, group) / _BENCH_FILE
+
+    def bench_candidates(self, user: User, group: str) -> list[Path]:
+        """The benches a new group may start from: its parent group's (for ``a/b/c``, that of
+        ``a/b``), then the one of the user's last group when that is another group.
+
+        Paths only: they may not exist.
+        """
+        found: list[Path] = []
+        target = self.bench_path(user, group)
+        parts = group.replace("\\", "/").split("/")
+        if len(parts) > 1:
+            found.append(self.bench_path(user, "/".join(parts[:-1])))
+        last = user.profile.last_group
+        if last:
+            try:
+                path = self.bench_path(user, last)
+            except ValueError:
+                return found
+            if path != target and path not in found:
+                found.append(path)
+        return found
+
+    def _group_path(self, user: User, group: str) -> Path:
+        """The folder of ``group`` (``a/b``) in ``user``; nothing is made.
 
         Each part becomes a valid folder name. ValueError names the group when it is empty,
         ``.``, ``..``, absolute, or a part of it is a run.
@@ -376,7 +405,6 @@ class Workspace:
             folder = folder / folder_name(part)
             if is_run(folder):
                 raise ValueError(f"{part!r} in group {group!r} is a run, not a group")
-        folder.mkdir(parents=True, exist_ok=True)
         return folder
 
     def runs(self, folder: Path) -> list[RunSummary]:

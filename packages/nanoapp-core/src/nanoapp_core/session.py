@@ -1023,6 +1023,32 @@ class Session:
             raise Refused(str(exc)) from None
         self._signal(run, "run.resume")
 
+    def set_notes(self, text: str) -> None:
+        """Change the notes of the run that is going, through its record writer.
+
+        Refused when no run is going or the run is not saved. Whatever the run saved
+        before is kept; the notes are in run.json at once.
+        """
+        run = self._current("change the notes of")
+        writer = run.writer
+        with run.record_lock:
+            if writer is None or run.record_closed:
+                raise Refused("The run is not saved, or its record is already closed.")
+        try:
+            writer.update(notes=text)
+        except RecordError as exc:
+            self._save_failed(run, exc)
+
+    def log(self, text: str, *, level: str = "info") -> None:
+        """Add a line from the core to the log of the run that is going (and its events).
+
+        `level` is debug, info, warning or error. Refused when no run is going.
+        """
+        if level not in ("debug", "info", "warning", "error"):
+            raise ValueError(f"Unknown log level {level!r}")
+        run = self._current("log to")
+        self._emit("log", run.id, source="core", text=text, level=level)
+
     def stop(self) -> bool:
         """Ask the run to stop. True if a Stop was started (or, while a start is still
         checking or connecting, remembered: that start then ends with `StoppedBeforeStart`).

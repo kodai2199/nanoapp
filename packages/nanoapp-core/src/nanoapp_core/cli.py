@@ -19,6 +19,7 @@ from nanoapp_core.names import folder_name, system_folders
 from nanoapp_core.bench import Bench, BenchError
 from nanoapp_core.instruments import State
 from nanoapp_core.plugins import PluginNotFound
+from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runstate import RunState
 from nanoapp_core.settings import instruments_path
 from nanoapp_core.session import (
@@ -458,6 +459,8 @@ def _run(
         )
     printer = _Printer(entry.declared["columns"])
     session = Session(folders, bench, on_event=printer.event)
+    guard = Guard("NanoApp is running an experiment", _warn)
+    guard.open()
     gave_up = False
     try:
         with _CtrlC(session) as ctrl_c:
@@ -496,6 +499,7 @@ def _run(
     finally:
         if not gave_up:
             session.close()
+        guard.close()
 
 
 class _CtrlC:
@@ -595,6 +599,10 @@ def _start_refused(error: Refused) -> int:
     why = "; ".join(_one_line(item) for item in result.not_safe)
     print(f"NOT SAFE: {why or 'the instruments were not made safe'}", file=sys.stderr)
     return _EXIT_NOT_SAFE
+
+
+def _warn(text: str) -> None:
+    print(f"warning: {text}", file=sys.stderr, flush=True)
 
 
 def _after_save(folder: Path, user: User) -> None:

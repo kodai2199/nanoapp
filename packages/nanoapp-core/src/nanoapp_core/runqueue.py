@@ -1,0 +1,577 @@
+"""A queue of runs for one bench: entries, their order, the next one started after a
+clean ending, and a hold with its reason when it must not go on.
+
+`RunQueue` sits on a `RunControl` and starts nothing itself that the control would
+refuse: every start goes through `control.check` and `control.start`. It starts the
+next entry only after a run that ended "done"; a stop, a failure, a refusal at the
+entry's turn, a bench that is not safe or "hold after this run" holds the queue with a
+reason, and nothing is ever dropped by a hold. Standard library only; no Qt.
+
+`on_change()` is called on core threads (the caller's, or the thread that ended a run):
+a window hops threads. A callback that raises is ignored.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+
+from nanoapp_core import awake
+from nanoapp_core.experiments import Blocker
+from nanoapp_core.numtext import parse_number
+from nanoapp_core.runcontrol import Request, RunControl, RunRefused
+from nanoapp_core.runstate import RunState
+
+__all__ = ["Entry", "QueueView", "RunQueue"]
+
+MAX_SERIES = 200
+_LAND = 1e-9  # a range lands on its end within this, relative
+_AWAKE_WHY = "NanoApp is running a queue of experiments"
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One run that waits. `differs` is `(parameter, value, unit)` for what differs
+    from the entry before it (for the first: from the run going or last); when
+    nothing does, the experiment's `in_name` parameters."""
+
+    id: int
+    request: Request
+    title: str
+    differs: tuple[tuple[str, object, str | None], ...]
+
+
+@dataclass(frozen=True)
+class QueueView:
+    """The queue as a window shows it. `position` and `total` ("Run 2 of 5") count the
+    runs this queue started since it was last switched on, the going one included (at
+    least 1 while on), and those plus the waiting ones; None when off. `held` is `(reason, detail)`:
+    "stopped" (), "failed" (sentence,), "refused" (codes,), "not-safe" (codes,),
+    "asked" (); a code is a blocker's code with its detail joined by ":" ("no-limits:
+    drain") or "parameter:problem" ("step:below-min")."""
+
+    entries: tuple[Entry, ...]
+    on: bool
+    position: int | None
+    total: int | None
+    held: tuple[str, tuple] | None
+    hold_after: bool
+
+
+@dataclass
+class _Item:
+    id: int
+    request: Request
+    ref: str
+
+
+class RunQueue:
+    """The queue. Thread-safe: any method may be called while a run ends on another
+    thread; an entry is never lost or started twice."""
+
+    def __init__(
+        self,
+        control: RunControl,
+        *,
+        on_change: Callable[[], None] | None = None,
+        keep_awake=awake.keep_awake,
+    ) -> None:
+        self._control = control
+        self._on_change = on_change
+        self._keep_awake = keep_awake
+        self._lock = threading.Lock()
+        self._awake_lock = threading.Lock()  # taken before `_lock`, never after
+        self._items: list[_Item] = []
+        self._ids = itertools.count(1)
+        self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
+        self._on = False
+        self._held: tuple[str, tuple] | None = None
+        self._hold_after = False
+        self._started = 0
+        self._starting = False
+        self._late: tuple | None = None  # a run ended while this queue was starting one
+        self._closed = False
+        self._hold = None
+        self._remove = control.on_ended(self._ended)
+
+    # adding
+
+    def add(self, request: Request) -> Entry:
+        """Line the request up at the end. RunRefused (with `problems`, or the
+        blocker `unknown-experiment`) when it could not run whatever the bench; what
+        the bench lacks does not refuse."""
+        self._accept(request)
+        last = self._control.view().request
+        with self._lock:
+            entries = self._entries([self._new(request)], last)
+        self._changed()
+        return entries[0]
+
+    def series_values(
+        self, request: Request, parameter: str, text: str
+    ) -> tuple[tuple[float | int, ...], tuple | None]:
+        """`(values, problem)` of a series over one numeric parameter. `text` is a
+        list ("0,1; 0,2" with ";" when there is one, else ","), or a range
+        `from:to:step` (to included when the steps land on it). Problem is
+        `(code, detail)`: unknown-experiment, unknown-parameter, not-numeric, empty,
+        not-a-number (item), bad-range, step-zero, step-away, too-many (count),
+        not-an-integer (value), below-min / above-max / not-a-choice (value, bound,
+        unit); values are still returned for the last four."""
+        found = self._spec_of(request.experiment)
+        if found is None:
+            return (), ("unknown-experiment", (request.experiment,))
+        spec = next((p for p in found[1] if p["name"] == parameter), None)
+        if spec is None:
+            return (), ("unknown-parameter", (parameter,))
+        kind = spec["type"]
+        if kind not in ("int", "float"):
+            return (), ("not-numeric", (parameter,))
+        values, problem = _read_series(text)
+        if problem is not None:
+            return (), problem
+        return _fit(values, spec)
+
+    def add_series(
+        self, request: Request, parameter: str, text: str
+    ) -> tuple[Entry, ...]:
+        """One entry per value, in order, each a copy of `request` with it: all or
+        none. RunRefused (`problems` names the parameter) for what `series_values`
+        reports, or for the other values of the request."""
+        values, problem = self.series_values(request, parameter, text)
+        if problem is not None:
+            raise RunRefused(
+                f"The series cannot be added: {parameter}: {problem[0]}.",
+                problems={parameter: problem},
+            )
+        if not values:
+            raise RunRefused(
+                "The series is empty.", problems={parameter: ("empty", ())}
+            )
+        requests = [
+            _with(request, {**request.values, parameter: value}) for value in values
+        ]
+        self._accept(requests[0])
+        last = self._control.view().request
+        with self._lock:
+            entries = self._entries([self._new(each) for each in requests], last)
+        self._changed()
+        return entries
+
+    def _accept(self, request: Request) -> None:
+        _, problems, blockers = self._control.check(request)
+        unknown = tuple(b for b in blockers if b.code == "unknown-experiment")
+        if problems or unknown:
+            raise RunRefused(
+                "The run cannot be added: "
+                + "; ".join(_codes(unknown, problems))
+                + ".",
+                unknown,
+                problems,
+            )
+        self._spec_of(request.experiment, fresh=True)
+
+    def _new(self, request: Request) -> _Item:
+        item = _Item(next(self._ids), request, request.experiment)
+        self._items.append(item)
+        return item
+
+    # the list
+
+    def move(self, entry_id: int, by: int) -> None:
+        """Move an entry up (-1) or down (+1); clamps at the ends. An entry that is
+        not waiting (started meanwhile) is left alone."""
+        with self._lock:
+            index = self._index(entry_id)
+            if index is None or by == 0:
+                return
+            target = max(0, min(len(self._items) - 1, index + by))
+            if target == index:
+                return
+            self._items.insert(target, self._items.pop(index))
+        self._changed()
+
+    def remove(self, entry_id: int) -> None:
+        """Drop an entry; one that is not waiting any more is ignored."""
+        with self._lock:
+            index = self._index(entry_id)
+            if index is None:
+                return
+            del self._items[index]
+        self._changed()
+
+    def take(self, entry_id: int) -> Request:
+        """ "Edit": the entry leaves the queue and its request comes back for the form.
+        KeyError when it is not waiting."""
+        with self._lock:
+            index = self._index(entry_id)
+            if index is None:
+                raise KeyError(entry_id)
+            item = self._items.pop(index)
+        self._changed()
+        return item.request
+
+    def clear(self) -> None:
+        """Drop what waits (and a hold, which has nothing left to hold). A going run
+        is never touched; the queue switches off when it ends."""
+        with self._lock:
+            self._items.clear()
+            if self._held is not None:
+                self._held = None
+                self._started = 0
+        self._sync_awake()
+        self._changed()
+
+    # going
+
+    def run(self) -> None:
+        """Switch on: start the first entry now when nothing is going, else when the
+        going run ends "done". After a hold, the same as `proceed`."""
+        with self._lock:
+            if self._closed or not self._items and not self._on:
+                return
+            if not self._on:
+                if self._held is None:
+                    self._started = 0
+                self._on, self._held = True, None
+        self._sync_awake()
+        self._changed()
+        self._settle(None)
+
+    def hold_after(self, on: bool) -> None:
+        """ "Hold after this run": the queue stops feeding once the going run is done
+        (hold "asked"), or no longer does."""
+        with self._lock:
+            if self._hold_after == on:
+                return
+            self._hold_after = on
+        self._changed()
+
+    def proceed(self) -> None:
+        """ "Continue" after a hold: clear it and start the next entry if nothing is
+        going. The bench is looked at again: not safe holds it again."""
+        with self._lock:
+            if self._closed or self._held is None:
+                return
+            self._held, self._on = None, True
+        self._sync_awake()
+        self._changed()
+        self._settle(None)
+
+    def view(self) -> QueueView:
+        """A snapshot; never changed."""
+        last = self._control.view().request
+        with self._lock:
+            items = list(self._items)
+            on, held, hold_after = self._on, self._held, self._hold_after
+            started = self._started
+        before = last
+        entries = []
+        for item in items:
+            entries.append(self._entry(item, before))
+            before = item.request
+        return QueueView(
+            tuple(entries),
+            on,
+            max(started, 1) if on else None,
+            started + len(items) if on else None,
+            held,
+            hold_after,
+        )
+
+    def close(self) -> None:
+        """Switch off, drop the entries, release the PC. A going run is not stopped
+        (the control does that). Idempotent."""
+        with self._lock:
+            self._closed = True
+            self._on, self._held, self._hold_after = False, None, False
+            self._items.clear()
+            self._started = 0
+        self._remove()
+        self._sync_awake()
+        self._changed()
+
+    # feeding
+
+    def _ended(self, result) -> None:
+        """The control's listener: a run is over (a core thread)."""
+        self._settle((result,))
+
+    def _settle(self, ended: tuple | None) -> None:
+        """Take the next step: `ended` is `(result,)` of a run that just ended, or
+        None. Starts entries while runs end done and nothing holds."""
+        while True:
+            with self._lock:
+                if self._closed or not self._on:
+                    return
+                if self._starting:
+                    if ended is not None:
+                        self._late = ended  # the start in progress takes it up
+                    return
+                if ended is not None:
+                    held = _hold_for(ended[0])
+                    if held is None and self._items and self._hold_after:
+                        held = ("asked", ())
+                    if held is not None:
+                        self._hold_it(held)
+                        break
+                    ended = None
+                if not self._items:
+                    self._finish()
+                    break
+                item = self._items.pop(0)
+                self._started += 1
+                self._starting = True
+            outcome = self._try(item)
+            with self._lock:
+                self._starting = False
+                late, self._late = self._late, None
+                if outcome == "started":
+                    ended = None if self._closed else late
+                else:
+                    self._items.insert(0, item)
+                    self._started -= 1
+                    if outcome != "busy":
+                        self._hold_it(outcome)
+            if outcome != "started":
+                break
+            self._changed()
+            if ended is None:
+                return
+        self._sync_awake()
+        self._changed()
+
+    def _try(self, item: _Item):
+        """Check the entry at its turn and start it: "started", "busy" (a run goes: its
+        ending will call again) or the `held` pair."""
+        try:
+            _, problems, blockers = self._control.check(item.request)
+            if any(b.code == "run-active" for b in blockers) and not problems:
+                return "busy"
+            if problems or blockers:
+                return _refusal(blockers, problems)
+            self._control.start(item.request)
+            return "started"
+        except RunRefused as error:
+            if any(b.code == "run-active" for b in error.blockers):
+                return "busy"
+            return _refusal(error.blockers, error.problems)
+        except Exception as error:
+            return ("refused", (f"{type(error).__name__}: {error}",))
+
+    def _hold_it(self, held: tuple[str, tuple]) -> None:
+        """Under the lock: the queue stops feeding."""
+        self._held, self._on = held, False
+        self._hold_after = False
+
+    def _finish(self) -> None:
+        """Under the lock: nothing waits and the last run ended well."""
+        self._on, self._started, self._hold_after = False, 0, False
+
+    # helpers
+
+    def _index(self, entry_id: int) -> int | None:
+        return next((i for i, x in enumerate(self._items) if x.id == entry_id), None)
+
+    def _entries(self, items: list[_Item], last: Request | None) -> tuple[Entry, ...]:
+        """Under the lock: the entries of these waiting items, as `view` shows them."""
+        found = []
+        for item in items:
+            index = self._items.index(item)
+            before = self._items[index - 1].request if index else last
+            found.append(self._entry(item, before))
+        return tuple(found)
+
+    def _entry(self, item: _Item, before: Request | None) -> Entry:
+        title, parameters, in_name = self._specs.get(item.ref, (item.ref, (), ()))
+        return Entry(
+            item.id,
+            item.request,
+            title,
+            _differs(parameters, in_name, item.request, before),
+        )
+
+    def _spec_of(self, ref: str, *, fresh: bool = False):
+        """`(title, parameters, in_name)` of an experiment, from the control's offers
+        (looked at once per add, not on every view)."""
+        if fresh or ref not in self._specs:
+            for offer in self._control.offers():
+                if offer.ref == ref and offer.problem is None:
+                    self._specs[ref] = (offer.name, offer.parameters, offer.in_name)
+                    break
+        return self._specs.get(ref)
+
+    def _sync_awake(self) -> None:
+        """Hold the PC awake while the queue is on, release it when it is empty,
+        held or closed."""
+        with self._awake_lock:
+            with self._lock:
+                want = self._on and not self._closed
+            if want and self._hold is None:
+                try:
+                    hold, _ = self._keep_awake(_AWAKE_WHY, on_lost=lambda why: None)
+                except Exception:
+                    hold = None
+                self._hold = hold if hold is not None else False
+            elif not want and self._hold is not None:
+                hold, self._hold = self._hold, None
+                if hold is not False:
+                    try:
+                        hold.release()
+                    except Exception:
+                        pass
+
+    def _changed(self) -> None:
+        if self._on_change is None:
+            return
+        try:
+            self._on_change()
+        except Exception:
+            pass
+
+
+# reading and checking a series
+
+
+def _read_series(text: str) -> tuple[list[float], tuple | None]:
+    text = str(text).strip()
+    if not text:
+        return [], ("empty", ())
+    if ":" in text:
+        return _read_range(text)
+    items = [x.strip() for x in text.split(";" if ";" in text else ",")]
+    values: list[float] = []
+    for item in items:
+        number = parse_number(item) if item else None
+        if number is None:
+            return [], ("not-a-number", (item,))
+        values.append(number)
+    if len(values) > MAX_SERIES:
+        return [], ("too-many", (len(values),))
+    return values, None
+
+
+def _read_range(text: str) -> tuple[list[float], tuple | None]:
+    parts = [x.strip() for x in text.split(":")]
+    if len(parts) != 3:
+        return [], ("bad-range", (text,))
+    numbers = []
+    for part in parts:
+        number = parse_number(part)
+        if number is None:
+            return [], ("not-a-number", (part,))
+        numbers.append(number)
+    start, stop, step = numbers
+    if step == 0:
+        return [], ("step-zero", ())
+    steps = (stop - start) / step
+    if steps < 0:
+        return [], ("step-away", ())
+    if steps > 10 * MAX_SERIES:  # no need to count them: far too many
+        return [], ("too-many", (int(min(steps, 1e15)) + 1,))
+    count = math.floor(steps + _LAND * max(1.0, steps)) + 1
+    if count > MAX_SERIES:
+        return [], ("too-many", (count,))
+    return [_round(start + i * step) for i in range(count)], None
+
+
+def _round(value: float) -> float:
+    return float(f"{value:.12g}") + 0.0
+
+
+def _fit(values: list[float], spec: Mapping) -> tuple[tuple, tuple | None]:
+    """The values as the parameter's type, and the first problem with its bounds."""
+    whole = spec["type"] == "int"
+    unit = spec.get("unit") or ""
+    low, high, choices = spec.get("min"), spec.get("max"), spec.get("choices")
+    fitted: list[float | int] = []
+    problem = None
+    for value in values:
+        if whole and value != int(value):
+            return (), ("not-an-integer", (value,))
+        number = int(value) if whole else value
+        fitted.append(number)
+        if problem is not None:
+            continue
+        if low is not None and number < low:
+            problem = ("below-min", (number, low, unit))
+        elif high is not None and number > high:
+            problem = ("above-max", (number, high, unit))
+        elif choices is not None and number not in choices:
+            problem = ("not-a-choice", (number, tuple(choices), unit))
+    return tuple(fitted), problem
+
+
+def _with(request: Request, values: Mapping[str, object]) -> Request:
+    return Request(
+        request.experiment, dict(values), request.name, request.sample, request.notes
+    )
+
+
+# what differs
+
+
+def _normal(spec: Mapping, value: object) -> object:
+    if spec.get("type") in ("int", "float") and isinstance(value, str):
+        number = parse_number(value)
+        if number is not None:
+            return (
+                int(number)
+                if spec["type"] == "int" and number == int(number)
+                else number
+            )
+    return value
+
+
+def _differs(
+    parameters: tuple[Mapping, ...],
+    in_name: tuple[str, ...],
+    request: Request,
+    before: Request | None,
+) -> tuple[tuple[str, object, str | None], ...]:
+    def get(request: Request, spec: Mapping) -> object:
+        return _normal(spec, request.values.get(spec["name"], spec.get("default")))
+
+    def line(spec: Mapping) -> tuple[str, object, str | None]:
+        return spec["name"], get(request, spec), spec.get("unit") or None
+
+    found = []
+    if before is not None and before.experiment == request.experiment:
+        found = [s for s in parameters if get(request, s) != get(before, s)]
+    if not found:
+        found = [s for s in parameters if s["name"] in in_name]
+    if not found:
+        found = list(parameters[:1])
+    return tuple(line(spec) for spec in found)
+
+
+# holding
+
+
+def _codes(
+    blockers: tuple[Blocker, ...] | list[Blocker], problems: Mapping[str, tuple]
+) -> list[str]:
+    found = [":".join([b.code, *(str(x) for x in b.detail)]) for b in blockers]
+    found += [f"{name}:{problem[0]}" for name, problem in problems.items()]
+    return found
+
+
+def _refusal(blockers, problems) -> tuple[str, tuple]:
+    reason = "not-safe" if any(b.code == "not-safe" for b in blockers) else "refused"
+    return reason, tuple(_codes(blockers, problems))
+
+
+def _hold_for(result) -> tuple[str, tuple] | None:
+    """The hold a run's ending asks for; None after "done". A run that could not be
+    made safe holds the queue as not safe whatever its state."""
+    if result is None:
+        return "failed", ("The run did not begin.",)
+    if result.safe is False:
+        return "not-safe", tuple(result.not_safe)
+    if result.state is RunState.DONE:
+        return None
+    if result.state is RunState.ABORTED:
+        return "stopped", ()
+    return "failed", (str(result.error or "The run failed."),)

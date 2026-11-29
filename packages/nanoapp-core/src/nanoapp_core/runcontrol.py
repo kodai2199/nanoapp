@@ -372,6 +372,7 @@ class RunControl:
         self._notify = threading.Lock()
         self._last_notice = float("-inf")
         self._timer: threading.Timer | None = None
+        self._ended: list[Callable[[RunResult | None], None]] = []
 
     # what a window asks before it starts
 
@@ -406,6 +407,23 @@ class RunControl:
         )
 
     # the run
+
+    def on_ended(
+        self, listener: Callable[[RunResult | None], None]
+    ) -> Callable[[], None]:
+        """Call `listener(result)` once each run is over: loan given back, PC released,
+        session closed, no run active. `result` is None when nothing began (a start
+        that raised after the lend). Runs on the thread that ended the run, which may
+        be a `start` caller's. Returns the call that removes the listener."""
+        with self._lock:
+            self._ended.append(listener)
+
+        def remove() -> None:
+            with self._lock:
+                if listener in self._ended:
+                    self._ended.remove(listener)
+
+        return remove
 
     def start(self, request: Request) -> str:
         """Check, lend, run: the run id once the experiment is going.
@@ -550,6 +568,10 @@ class RunControl:
         finally:
             go.over.set()
             self._changed()
+            with self._lock:
+                listeners = list(self._ended)
+            for listener in listeners:
+                self._quietly(listener, result)
 
     @staticmethod
     def _quietly(call: Callable, *args, **kwargs) -> None:

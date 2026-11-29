@@ -11,10 +11,12 @@ import argparse
 import os
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 SCHEMES = ("light", "dark")
 READY_TIMEOUT = 10.0  # seconds a view may take to become ready
@@ -44,6 +46,10 @@ class AppView:
     dialog: str = ""
     width: int = 1120
     height: int = 720
+    bench: str = ""  # a fake live bench (`bench_fake`) the group opens with
+    ready: str = (
+        "opened"  # the property of the dialog that must be true before the picture
+    )
 
 
 VIEWS: dict[str, View | AppView] = {
@@ -72,6 +78,25 @@ VIEWS: dict[str, View | AppView] = {
     "finder-query": AppView("full", ("type:n",), "finder"),
     "settings-message": AppView("full", ("ctrl+,", "refuse-folder"), "settingsSheet"),
     "warning": AppView("warning"),
+    "bench": AppView("full", ("enter",), bench="ready"),
+    "bench-attention": AppView("full", ("enter",), bench="attention"),
+    "bench-empty": AppView("full", ("enter",), bench="empty"),
+    "bench-nodriver": AppView("full", ("enter",), bench="nodriver"),
+    "bench-opening": AppView("full", ("enter",), bench="opening"),
+    "bench-add": AppView(
+        "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="add"
+    ),
+    "bench-menu": AppView("full", ("enter", "enter"), "instrumentMenu", bench="ready"),
+    "bench-warning": AppView(
+        "full", ("enter", "click:warnButton"), "noLimitsDialog", bench="warning"
+    ),
+    "bench-accepted": AppView("full", ("enter",), bench="accepted"),
+    "bench-walking": AppView("full", ("enter",), bench="walking"),
+    "bench-missing": AppView("full", ("enter",), bench="missing"),
+    "bench-zeroing": AppView(
+        "full", ("enter", "escape"), "zeroingSheet", bench="ready-slow"
+    ),
+    "bench-stuck": AppView("full", ("enter", "escape"), "zeroingSheet", bench="stuck"),
 }
 
 _WRAPPER = """
@@ -167,7 +192,23 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    if step.startswith("focus:"):
+    if step.startswith("click:"):
+        from PySide6.QtCore import QPointF
+
+        stack = [window.contentItem()]
+        while stack:
+            item = stack.pop(0)
+            if item.objectName() == step[6:] and item.isVisible():
+                spot = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+                QTest.mouseClick(
+                    window,
+                    Qt.MouseButton.LeftButton,
+                    Qt.KeyboardModifier.NoModifier,
+                    spot.toPoint(),
+                )
+                break
+            stack.extend(item.childItems())
+    elif step.startswith("focus:"):
         # The first item of that name, by its visual tree (a row of a repeater has no object parent).
         stack = [window.contentItem()]
         while stack:
@@ -209,10 +250,47 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             "enter": Qt.Key.Key_Return,
             "down": Qt.Key.Key_Down,
             "delete": Qt.Key.Key_Delete,
+            "i": Qt.Key.Key_I,
+            "escape": Qt.Key.Key_Escape,
         }
         QTest.keyClick(window, keys[step], modifier)
     _settle(lambda: True)
     QGuiApplication.processEvents()
+
+
+def _fake_bench(name: str) -> tuple[Any, list[Any]]:
+    """A live factory showing the fake bench `name`, and the list that will hold its benches."""
+    from nanoapp import bench_fake
+    from nanoapp_core.live import BenchView
+
+    views: dict[str, BenchView] = {
+        "ready": bench_fake.view(),
+        "ready-slow": bench_fake.view(),
+        "attention": bench_fake.attention_view(),
+        "empty": bench_fake.empty_view(),
+        "nodriver": bench_fake.nodriver_view(),
+        "opening": bench_fake.view(),
+        "add": bench_fake.add_view(),
+        "warning": bench_fake.warning_view(7.0),
+        "accepted": bench_fake.accepted_view(),
+        "walking": bench_fake.walking_view(),
+        "missing": bench_fake.missing_view(),
+        "stuck": bench_fake.view(),
+    }
+    made: list[Any] = []
+
+    def factory(**kwargs: Any) -> Any:
+        live = bench_fake.StillLive(views[name], **kwargs)
+        if name == "opening":
+            live.open_gate = threading.Event()
+        if name in ("ready-slow", "stuck"):
+            live.close_gate = threading.Event()
+        if name == "stuck":
+            live.not_safe = bench_fake.stuck_notes()
+        made.append(live)
+        return live
+
+    return factory, made
 
 
 def _settle(done, timeout: float = READY_TIMEOUT) -> bool:  # noqa: ANN001
@@ -256,7 +334,12 @@ def _draw_app(
         language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
-    running = create(AppContext(folders, settings), i18n_dir=I18N_DIR)
+    context = AppContext(folders, settings, app_root=None)
+    benches: list[Any] = []
+    if view.bench:
+        settings.simulated = view.bench != "nodriver"
+        context.live_factory, benches = _fake_bench(view.bench)
+    running = create(context, i18n_dir=I18N_DIR)
     try:
         window = running.window
         if window is None:
@@ -268,17 +351,43 @@ def _draw_app(
         window.requestActivate()
         QTest.qWaitForWindowActive(window)
         _settle(lambda: window.activeFocusItem() is not None)
+        bench = running.bridges.bench
         for step in view.steps:
             _step(window, step, work)
+            if view.bench and view.bench != "opening":
+                if not _settle(
+                    lambda: bench.active or bench.closing or not bench.opening
+                ):
+                    problems.append("the bench did not open")
+                _settle(lambda: bench.active or bench.closing)
+                if step == "enter":  # the focus has moved to the bench
+                    _settle(
+                        lambda: (
+                            window.activeFocusItem() is not None
+                            and window.activeFocusItem().objectName() != "benchRow"
+                        )
+                    )
         if view.dialog:
             dialog = window.findChild(QObject, view.dialog)
-            if not _settle(lambda: dialog.property("opened")):
+            if not _settle(
+                lambda: dialog.property("opened") and dialog.property(view.ready)
+            ):
                 problems.append(f"the dialog {view.dialog} did not open")
+        if view.bench == "stuck":
+            for live in benches:
+                live.close_gate.set()
+            sheet = window.findChild(QObject, "zeroingSheet")
+            # It may close and open again as the close ends: wait for the open sheet, turned red.
+            _settle(lambda: sheet.property("stuck") and sheet.property("opened"))
         for _ in range(3):
             QGuiApplication.processEvents()
         problems.extend(running.warnings)
         return window.grabWindow()
     finally:
+        for live in benches:  # a bench held open or closed must end before the app does
+            for gate in (live.open_gate, live.close_gate):
+                if gate is not None:
+                    gate.set()
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()

@@ -13,6 +13,8 @@ Item {
     property string title
     property string subtitle
     default property alias action: actionSlot.data
+    // Under the title: a line that is more than text (a state with its dot).
+    property alias detail: detailSlot.data
 
     implicitHeight: Math.max(texts.implicitHeight, actionSlot.implicitHeight)
     implicitWidth: Theme.windowMinWidth - Theme.sidebarWidth
@@ -80,11 +82,23 @@ Item {
                 Layout.fillWidth: true
             }
             AppLabel {
+                id: subtitleLabel
+
                 visible: root.subtitle !== ""
                 text: root.subtitle
                 font.pixelSize: Theme.textName
                 color: Theme.textMuted
                 Layout.fillWidth: true
+                Layout.topMargin: Theme.space1
+            }
+            RowLayout {
+                id: detailSlot
+
+                visible: children.length > 0
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                // As tall as the subtitle line it replaces, so the header does not change size.
+                Layout.minimumHeight: Math.ceil(subtitleLabel.implicitHeight)
                 Layout.topMargin: Theme.space1
             }
         }

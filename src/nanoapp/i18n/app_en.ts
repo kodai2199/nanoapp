@@ -2,33 +2,517 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>AddInstrumentSheet</name>
+    <message>
+        <source>Add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>already here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Searching…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Driver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchChannelCard</name>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>going to %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>set to %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>live · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchScreen</name>
+    <message>
+        <source>find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>groups</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>next field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>add</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>apply</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Bench</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Instruments, channels and safety limits</source>
+        <source>Opening the bench…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The bench, with its instruments, channels and safety limits, comes with the next milestone. Until then this is where it will live.</source>
+        <source>%1 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add yourself</source>
+        <source>Ready</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Make an experiment group</source>
+        <source>Ready · %1 · no limits, accepted</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Set up the bench</source>
+        <source>Ready · %1 · limits set</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Instruments, channels and safety limits.</source>
+        <source>Not ready · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No driver to choose from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add an instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find one, or give its address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Say which channel each role of the group uses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The most each channel may be asked for.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments · this PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channels · this group</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchWords</name>
+    <message>
+        <source>Source meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direct commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum voltage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Largest step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delay between steps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No limits, accepted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits incomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · channel %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is simulated: turned off in Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not on this PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing the driver (first time only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not reachable: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not reachable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not responding: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not responding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no channel chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 connecting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2 is not on this PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: limits incomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not at zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>bringing outputs to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>paused for a run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n instrument(s) not reachable</source>
+        <translation>
+            <numerusform>%n instrument not reachable</numerusform>
+            <numerusform>%n instruments not reachable</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Not below zero.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Above zero.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A finite number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A number, please.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Below what the channel is at now (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bring outputs to zero first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait for the channel to arrive.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beyond the safety limit (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of instruments could not be read. A copy is kept in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench file of this group could not be read. A copy is kept in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is declared as two different kinds: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench could not be opened: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 refused to start: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be set: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 stopped answering: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was lost with %2 at %3 %4: check the instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench did not close: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench did not close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be brought to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 not reachable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: no limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: nothing found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: cannot search; add it by address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: could not search</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -764,6 +1248,76 @@
     </message>
 </context>
 <context>
+    <name>InstrumentDialogs</name>
+    <message>
+        <source>Disconnect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change address…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from this PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No data is deleted: runs and files stay where they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change the address of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove %1 from this PC?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Groups that use %1 will ask for a channel again. No data is deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>InstrumentFieldDialog</name>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>KeyLabels</name>
     <message>
         <source>Esc</source>
@@ -775,6 +1329,14 @@
     </message>
     <message>
         <source>Ctrl K</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl I</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -833,6 +1395,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disconnect all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Language: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -846,10 +1424,6 @@
     </message>
     <message>
         <source>No instruments in use</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>groups</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -947,6 +1521,102 @@
     <name>Messages</name>
     <message>
         <source>Type a name first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A name can use letters, digits, - and _ (40 at most).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is already an instrument called “%1”. Choose another name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” is not there any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a driver first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type an address first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs are going to zero. Try again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench is paused for a run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait for the channel to arrive.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bring outputs to zero first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Below what the channel is at now (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no such channel (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That instrument cannot do this role.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That channel is used by %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has limits already.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read the warning first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not yet: wait for the countdown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a channel for %1 first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the limits of %1 first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has nothing to set.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beyond the safety limit (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was changed: the file could not be written (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench is not open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system reported a problem: %1. Nothing was changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1138,6 +1808,37 @@
     </message>
 </context>
 <context>
+    <name>NoLimitsDialog</name>
+    <message>
+        <source>Work without limits on %1?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work without limits (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work without limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsSheet</name>
     <message>
         <source>Settings</source>
@@ -1181,6 +1882,22 @@
     </message>
     <message>
         <source>Inter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For training, and for trying an experiment before touching a sample. Always tagged Simulated.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1346,6 +2063,37 @@
     </message>
     <message>
         <source>Group menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ZeroingSheet</name>
+    <message>
+        <source>Some outputs are not at zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bringing outputs to zero…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp is bringing every channel to zero before it lets go of the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp could not make these channels safe. Check the instruments before you go on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave anyway</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -14,7 +14,10 @@ ColumnLayout {
     property var model: []
     property var currentValue
     property alias field: box
+    // True: Up on the closed box does not change the choice but says `leaveUp` (the screen moves focus).
+    property bool upLeaves: false
     signal activated(var value)
+    signal leaveUp
 
     spacing: Theme.space1
     implicitWidth: Math.max(Theme.space7 * 2 * 2, labelItem.implicitWidth)
@@ -70,10 +73,14 @@ ColumnLayout {
         }
 
         // Alt+Down opens the list.
+        Keys.priority: Keys.BeforeItem
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Down && (event.modifiers & Qt.AltModifier)) {
                 if (!popup.visible)
                     popup.open()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up && root.upLeaves && !popup.visible) {
+                root.leaveUp()
                 event.accepted = true
             }
         }

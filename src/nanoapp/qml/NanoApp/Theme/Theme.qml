@@ -133,6 +133,7 @@ QtObject {
     readonly property int segmentedHeight: 32
     readonly property int cardHeight: 120
     readonly property int instrumentCardHeight: 148
+    readonly property int channelCardMinWidth: 400
     readonly property int chipMinWidth: 24
     // The compact number field ("Set to").
     readonly property int compactFieldWidth: 112

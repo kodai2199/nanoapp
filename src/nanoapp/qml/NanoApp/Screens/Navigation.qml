@@ -184,6 +184,7 @@ AppSidebar {
         title: qsTr("Bench")
         iconName: "flask-conical"
         selected: true
+        KeyNavigation.tab: root.afterTop
     }
     Item {
         visible: root.inGroup
@@ -199,6 +200,7 @@ AppSidebar {
             title: qsTr("All groups")
             iconName: "arrow-left"
             keys: [KeyLabels.esc]
+            KeyNavigation.backtab: root.beforeFoot
             onClicked: root.back()
             onActivated: root.back()
         },

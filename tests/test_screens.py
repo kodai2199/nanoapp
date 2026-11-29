@@ -308,8 +308,10 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     app.wait_until(lambda: not open_state(app, "removeGroupDialog"), "closed")
     app.key(Key.Key_Return)  # Enter opens
     wait_group(app, "Curves")
+    app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     hints = app.find("statusLine").property("hints").toVariant()
-    assert [h["label"] for h in hints] == ["groups", "find"]
+    assert [h["label"] for h in hints] == ["add instrument", "find", "groups"]
+    assert [h["keys"] for h in hints] == [["Ctrl I"], ["Ctrl K"], ["Esc"]]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.group == "", "Esc steps out")
     ctrl(app, Key.Key_U)

@@ -16,14 +16,7 @@ QML = SRC / "qml" / "NanoApp"
 CONTROLS = QML / "Controls"
 
 # Allow-lists: name -> why it stays without a user.
-BENCH = "used by the bench screen (M5 step 7)"
-COMPONENTS: dict[str, str] = {
-    "AppStateDot": BENCH,
-    "AppNumberField": BENCH,
-    "AppReading": BENCH,
-    "AppInstrumentCard": BENCH,
-    "AppChannelCard": BENCH,
-}
+COMPONENTS: dict[str, str] = {}
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
 MEMBERS: dict[str, str] = {}

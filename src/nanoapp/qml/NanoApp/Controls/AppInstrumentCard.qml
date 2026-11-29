@@ -12,7 +12,7 @@ RowControl {
     id: root
 
     property string name
-    property string status: "idle"  // lint-ok: a status name, not shown
+    property string status: "idle"
     property string tag
     property string description
     property string address
@@ -62,6 +62,8 @@ RowControl {
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.controlHeightSmall
+            // The name elides before the "more" button, which is laid over the corner.
+            Layout.rightMargin: root.hasMenu ? root.moreButton.width + Theme.space2 : 0
 
             AppLabel {
                 text: root.name
@@ -103,11 +105,22 @@ RowControl {
             Layout.minimumHeight: Theme.space5
 
             AppStateDot {
+                objectName: "instrumentStatus"
                 status: root.status
                 text: root.statusText
                 Layout.fillWidth: true
                 Layout.leftMargin: -Theme.stateDotHalo
                 Layout.alignment: Qt.AlignVCenter
+
+                // A reason that does not fit is there whole: here, and in the accessible description.
+                HoverHandler {
+                    id: statusHover
+                }
+                AppToolTip {
+                    objectName: "instrumentStatusTip"
+                    text: root.statusText
+                    visible: statusHover.hovered && root.statusText !== ""
+                }
             }
             Row {
                 visible: root.actionText === "" && root.channels.length > 0

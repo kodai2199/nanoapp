@@ -611,7 +611,7 @@ Item {
                         tag: qsTr("Simulated")
                         description: qsTr("Simulated source meter")
                         address: qsTr("SIM::1")
-                        status: "ok"  // lint-ok: a status name, not shown
+                        status: "ok"
                         statusText: qsTr("Connected")
                         channels: [qsTr("a"), qsTr("b")]
                         hasMenu: true
@@ -623,7 +623,7 @@ Item {
                         tag: qsTr("Simulated")
                         description: qsTr("Simulated source meter")
                         address: qsTr("SIM::2")
-                        status: "busy"  // lint-ok: a status name, not shown
+                        status: "busy"
                         statusText: qsTr("Connecting")
                         hasMenu: true
                         menuLabel: qsTr("Instrument menu")
@@ -634,7 +634,7 @@ Item {
                         tag: qsTr("Simulated")
                         description: qsTr("Simulated source meter")
                         address: qsTr("SIM::7")
-                        status: "bad"  // lint-ok: a status name, not shown
+                        status: "bad"
                         statusText: qsTr("Not reachable: nothing answers at SIM::7")
                         actionText: qsTr("Try again")
                         hasMenu: true
@@ -645,7 +645,7 @@ Item {
                         name: qsTr("keithley")
                         description: qsTr("Source meter")
                         address: qsTr("GPIB0::24")
-                        status: "idle"  // lint-ok: a status name, not shown
+                        status: "idle"
                         statusText: qsTr("Not connected")
                         hasMenu: true
                         menuLabel: qsTr("Instrument menu")
@@ -661,7 +661,7 @@ Item {
                         title: qsTr("gate")
                         subtitle: qsTr("Source meter · Transfer curve")
                         tag: qsTr("Limits set")
-                        tagTone: "success"  // lint-ok: a tone name, not shown
+                        tagTone: "success"
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.alignment: Qt.AlignTop
@@ -725,7 +725,7 @@ Item {
                                     }
                                 }
                                 AppStateDot {
-                                    status: "ok"  // lint-ok: a status name, not shown
+                                    status: "ok"
                                     quiet: true
                                     text: qsTr("live · 13:02:14")
                                 }
@@ -748,7 +748,7 @@ Item {
                         title: qsTr("drain")
                         subtitle: qsTr("Source meter · Transfer curve")
                         tag: qsTr("No limits")
-                        tagTone: "warning"  // lint-ok: a tone name, not shown
+                        tagTone: "warning"
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.alignment: Qt.AlignTop
@@ -822,7 +822,7 @@ Item {
                                     }
                                 }
                                 AppStateDot {
-                                    status: "idle"  // lint-ok: a status name, not shown
+                                    status: "idle"
                                     quiet: true
                                     text: qsTr("not connected")
                                 }

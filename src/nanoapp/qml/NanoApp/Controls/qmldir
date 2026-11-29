@@ -13,6 +13,7 @@ AppMessage 1.0 AppMessage.qml
 AppEmptyState 1.0 AppEmptyState.qml
 AppBusy 1.0 AppBusy.qml
 AppToolTip 1.0 AppToolTip.qml
+AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
 internal AppScrollBar AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml

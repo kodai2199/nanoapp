@@ -95,6 +95,10 @@ COMPONENTS: dict[str, str] = {
     "AppSettingRow": 'AppSettingRow { title: "Font"; note: "Inter"; width: 400; AppButton { text: "On" } }',
     "AppFinder": 'AppFinder { placeholderText: "Find"; results: [{ title: "Anna", initials: "AR" }] }',
     "AppToolTip": 'AppToolTip { text: "Tip"; visible: true }',
+    "AppScroller": (
+        "AppScroller { width: 200; height: 100; contentHeight: 400\n"
+        '    Rectangle { width: 200; height: 400; color: "transparent" } }'
+    ),
 }
 
 

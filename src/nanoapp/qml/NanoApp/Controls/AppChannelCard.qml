@@ -86,6 +86,7 @@ Control {
 
             spacing: Theme.space3
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.topMargin: Theme.space3 - Theme.space1 / 2
         }
     }

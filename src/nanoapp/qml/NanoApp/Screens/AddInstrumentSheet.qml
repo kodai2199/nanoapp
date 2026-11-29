@@ -1,0 +1,287 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// Add an instrument: what the drivers found, or a driver and an address by hand, and a name. The bridge
+// decides; a refusal shows under the field it concerns and the sheet stays.
+AppDialog {
+    id: root
+    objectName: "addInstrumentSheet"
+
+    // The refusal of the last Add, as a code (empty when it went through).
+    property string refusedCode
+    property string driver
+    property bool nameEdited: false
+    // The name of the instrument that was added: the screen puts the focus on its card.
+    signal added(string name)
+
+    readonly property var choosable: Bench.drivers.filter(item => item.problem === "")
+    readonly property var nameCodes: ["empty-name", "bad-name", "exists"]  // lint-ok: refusal codes, not shown
+    readonly property string nameError: nameCodes.includes(refusedCode)
+        ? Messages.bench(refusedCode, nameField.text) : ""
+    readonly property string addressError: refusedCode === "empty-address" ? Messages.bench(refusedCode, "") : ""
+    readonly property string driverError: refusedCode === "unknown-driver" ? Messages.bench(refusedCode, "") : ""
+    readonly property string otherError: refusedCode !== "" && nameError === "" && addressError === "" && driverError === ""
+        ? Messages.bench(refusedCode, refusedDetail) : ""
+    property string refusedDetail
+
+    function refuse(code, detail) {
+        refusedCode = code
+        refusedDetail = detail
+    }
+
+    function suggest() {
+        if (!nameEdited)
+            nameField.text = Bench.suggestName(driver)
+    }
+
+    function pick(item) {
+        driver = item.driver
+        addressField.text = item.address
+        suggest()
+        refusedCode = ""
+    }
+
+    function submit() {
+        refusedCode = ""
+        const name = nameField.text.trim()
+        Bench.addInstrument(name, driver, addressField.text.trim())
+        if (refusedCode === "") {
+            root.close()
+            root.added(name)
+        }
+    }
+
+    title: qsTr("Add instrument")
+    width: parent ? Math.min(Theme.finderWidth + Theme.space7, parent.width - Theme.space6 * 2) : Theme.finderWidth
+    initialFocus: Bench.found.length > 0 ? foundList.itemAt(0) : addressField.field
+
+    onAboutToShow: {
+        refusedCode = ""
+        nameEdited = false
+        addressField.text = ""
+        driver = root.choosable.length > 0 ? root.choosable[0].driver : ""
+        nameField.text = Bench.suggestName(driver)
+        Bench.search()
+    }
+    onClosed: Bench.cancelSearch()
+    onChoosableChanged: if (opened && !root.choosable.some(item => item.driver === driver)) {
+        driver = root.choosable.length > 0 ? root.choosable[0].driver : ""
+        suggest()
+    }
+
+    AppLabel {
+        text: qsTr("Found")
+        role: "caps"
+        color: Theme.textMuted
+        Layout.fillWidth: true
+    }
+    AppScroller {
+        id: flick
+        contentHeight: foundColumn.height
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(foundColumn.height, Theme.space7 * 4)
+
+        ColumnLayout {
+            id: foundColumn
+            width: flick.width
+            spacing: Theme.space1
+
+            Repeater {
+                id: foundList
+                model: Bench.found
+
+                AbstractButton {
+                    id: row
+
+                    required property var modelData
+                    readonly property bool chosen: root.driver === modelData.driver && addressField.text === modelData.address
+
+                    objectName: "foundRow"
+                    enabled: !modelData.known
+                    implicitHeight: Theme.navRowHeight
+                    padding: Theme.space3
+                    hoverEnabled: true
+                    focusPolicy: Qt.StrongFocus
+                    Layout.fillWidth: true
+                    Accessible.name: modelData.address
+                    Accessible.description: [BenchWords.found(modelData), modelData.known ? qsTr("already here") : ""].filter(s => s !== "").join(", ")
+                    onClicked: root.pick(modelData)
+
+                    background: Rectangle {
+                        radius: Theme.radiusMedium
+                        color: row.chosen ? Theme.accentSoft : row.hovered ? Theme.surfaceHover : Theme.surfaceCard
+                        border.width: Theme.borderWidth
+                        border.color: row.chosen || row.visualFocus ? Theme.accent : Theme.divider
+
+                        Rectangle {
+                            objectName: "selectionRing"
+                            visible: row.chosen
+                            anchors.fill: parent
+                            anchors.margins: -Theme.selectionRingWidth
+                            radius: parent.radius + Theme.selectionRingWidth
+                            color: Theme.clear
+                            border.width: Theme.selectionRingWidth
+                            border.color: Theme.accentRing
+                            z: -1
+                        }
+                    }
+                    contentItem: RowLayout {
+                        spacing: Theme.space3
+
+                        ColumnLayout {
+                            spacing: 0
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+
+                            AppLabel {
+                                text: row.modelData.address
+                                font.weight: Theme.weightMedium
+                                color: row.enabled ? Theme.text : Theme.textDisabled
+                                Layout.fillWidth: true
+                            }
+                            AppLabel {
+                                text: BenchWords.found(row.modelData)
+                                role: "detail"
+                                color: row.enabled ? Theme.textMuted : Theme.textDisabled
+                                Layout.fillWidth: true
+                            }
+                        }
+                        AppTag {
+                            visible: row.modelData.simulated
+                            text: qsTr("Simulated")
+                            tone: "neutral"
+                        }
+                        AppLabel {
+                            visible: row.modelData.known
+                            text: qsTr("already here")
+                            role: "detail"
+                            color: Theme.textMuted
+                        }
+                    }
+                }
+            }
+        }
+    }
+    AppStateDot {
+        objectName: "searchingLine"
+        visible: Bench.searching
+        quiet: true
+        status: "busy"
+        text: qsTr("Searching…")
+        Layout.fillWidth: true
+    }
+    Repeater {
+        model: Bench.searching ? [] : Bench.searched.filter(item => item.outcome !== "found")
+
+        AppLabel {
+            required property var modelData
+
+            objectName: "searchedLine"
+            text: BenchWords.searched(modelData)
+            role: "detail"
+            color: Theme.textMuted
+            wrap: true
+            Layout.fillWidth: true
+        }
+    }
+    AppButton {
+        objectName: "searchAgain"
+        text: qsTr("Search again")
+        small: true
+        enabled: !Bench.searching
+        Layout.fillWidth: false
+        onClicked: Bench.search()
+    }
+
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppLabel {
+        text: qsTr("By address")
+        role: "caps"
+        color: Theme.textMuted
+        Layout.fillWidth: true
+    }
+    ColumnLayout {
+        spacing: Theme.space1
+        Layout.fillWidth: true
+
+        AppComboBox {
+            id: driverChoice
+            objectName: "driverChoice"
+            label: qsTr("Driver")
+            model: Bench.drivers.map(item => ({ value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(item.name).arg(item.problem) : item.name }))
+            currentValue: root.driver
+            Accessible.name: qsTr("Driver")
+            onActivated: value => {
+                if (Bench.drivers.find(item => item.driver === value)?.problem === "") {
+                    root.driver = value
+                    root.suggest()
+                } else {
+                    driverChoice.currentValue = root.driver
+                }
+            }
+        }
+        AppLabel {
+            visible: root.driverError !== ""
+            text: root.driverError
+            role: "small"
+            color: Theme.danger
+            Layout.fillWidth: true
+        }
+    }
+    AppTextField {
+        id: addressField
+        objectName: "addressField"
+        field.objectName: "addressInput"
+        field.maximumLength: 200
+        label: qsTr("Address")
+        errorText: root.addressError
+        Layout.fillWidth: true
+        onAccepted: root.submit()
+        onTextChanged: if (root.refusedCode === "empty-address") root.refusedCode = ""
+    }
+    AppTextField {
+        id: nameField
+        objectName: "instrumentName"
+        field.objectName: "instrumentNameInput"
+        field.maximumLength: 40
+        label: qsTr("Name")
+        errorText: root.nameError
+        Layout.fillWidth: true
+        onAccepted: root.submit()
+        onTextChanged: if (root.nameCodes.includes(root.refusedCode)) root.refusedCode = ""
+        field.onTextEdited: root.nameEdited = true
+    }
+    AppLabel {
+        objectName: "addOtherError"
+        visible: root.otherError !== ""
+        text: root.otherError
+        role: "small"
+        color: Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+    }
+
+    buttons: [
+        AppButton {
+            objectName: "addCancel"
+            text: qsTr("Cancel")
+            onClicked: root.close()
+        },
+        AppButton {
+            objectName: "addConfirm"
+            text: qsTr("Add")
+            variant: "accent"
+            keys: [KeyLabels.enter]
+            onClicked: root.submit()
+        }
+    ]
+}

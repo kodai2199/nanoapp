@@ -88,6 +88,8 @@ FORBIDDEN = {
     "en": ("Remove", "Delete", "Last used", "Trash it"),
     "it": ("Rimuovi", "Rimuovere", "Elimina", "Eliminare", "Ultimo usato", "Cancella"),
 }
+# An instrument is "removed from this PC" (no data goes to the trash): its own action, its own name.
+FOR_INSTRUMENTS = re.compile(r"this PC|questo PC")
 EXPECTED = {
     "en": {
         "Move to trash",
@@ -138,7 +140,11 @@ def visible_strings() -> dict[str, set[str]]:
 def test_no_action_has_a_second_name(language: str) -> None:
     strings = visible_strings()[language]
     found = {
-        word: sorted(text for text in strings if re.search(rf"\b{word}", text))
+        word: sorted(
+            text
+            for text in strings
+            if re.search(rf"\b{word}", text) and not FOR_INSTRUMENTS.search(text)
+        )
         for word in FORBIDDEN[language]
     }
     assert {word: texts for word, texts in found.items() if texts} == {}

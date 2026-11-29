@@ -26,7 +26,7 @@ from tests.test_screens import (
     wait_group,
 )
 
-pytest_plugins = ("tests.bridges_support",)
+pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 OVERLAYS = (
     "newUserDialog",
@@ -61,6 +61,7 @@ def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
     elif state == "group":
         app.key(Key.Key_Return)
         wait_group(app, "Curves")
+        app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     return app
 
 
@@ -111,6 +112,11 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "new group":
         ctrl(app, Key.Key_N)
         app.wait_until(lambda: open_state(app, "newGroupDialog"), label)
+    elif label == "add instrument":
+        ctrl(app, Key.Key_I)
+        app.wait_until(lambda: app.opened("addInstrumentSheet"), label)
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda: not app.opened("addInstrumentSheet"), "sheet closed")
     elif label == "find" and state == "start":
         app.key(Key.Key_Slash)
         app.wait_until(lambda: app.focus_name() == "findInput", label)
@@ -249,6 +255,8 @@ def walk_from(item):
     stack = [item]
     while stack:
         item = stack.pop()
+        if not hasattr(item, "childItems"):
+            continue  # not an item (a popup's meta object, while it opens or closes)
         stack.extend(item.childItems())
         yield item
 
@@ -539,3 +547,48 @@ def test_the_folder_warning_never_clips_its_action(
     assert button.isVisible()
     assert button.property("width") >= button.property("implicitWidth")
     assert button.property("text") != "" and button.property("truncated") is not True
+
+
+# --- the bench states (M5 step 7) -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_and_languages(
+    bench_screen,
+    scheme: str,
+    language: str,  # noqa: ANN001
+) -> None:
+    from nanoapp import bench_fake
+    from tests.bridges_support import until
+
+    views = {
+        "ready": bench_fake.view,
+        "attention": bench_fake.attention_view,
+        "empty": bench_fake.empty_view,
+        "nodriver": bench_fake.nodriver_view,
+        "missing": bench_fake.missing_view,
+        "accepted": bench_fake.accepted_view,
+        "walking": bench_fake.walking_view,
+    }
+    screen = bench_screen(bench_fake.view())
+    until(lambda: screen.bench.active, what="the bench")
+    app = screen.shown
+    app.find("schemeSwitch").activated.emit(scheme)
+    app.find("languageSwitch").activated.emit(language)
+    until(lambda: app.bridges.language.language == language, what="the language")
+    app.settle()
+    for name, make in views.items():
+        screen.show(make())
+        app.wait_until(
+            lambda: (
+                app.focus_item() is not None
+                and app.focus_item().isVisible()
+                and app.focus_item().isEnabled()
+            ),
+            f"a usable focus in {name} (on {app.focus_names()})",
+        )
+        hints = app.find("statusLine").property("hints").toVariant()
+        assert hints and all(h["label"] and h["keys"] for h in hints), name
+        assert app.find("benchStatus").property("text") != "", name
+    assert app.warnings == []

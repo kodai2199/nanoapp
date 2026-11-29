@@ -11,8 +11,9 @@ RowLayout {
     id: root
 
     property string text
-    property string status: "idle"  // lint-ok: a status name, not shown
+    property string status: "idle"
     property bool quiet: false
+    property int maxLines: 2
     readonly property color tint: status === "ok" ? Theme.success
         : status === "warn" ? Theme.warning
         : status === "bad" ? Theme.danger : Theme.textFaint
@@ -69,7 +70,7 @@ RowLayout {
         text: root.text
         wrap: true
         elide: Text.ElideRight
-        maximumLineCount: 2
+        maximumLineCount: root.maxLines
         font.pixelSize: root.quiet || root.status === "bad" ? Theme.textDetail : Theme.textBody
         font.weight: root.quiet ? Theme.weightRegular : Theme.weightMedium
         color: root.quiet ? Theme.textMuted : root.status === "bad" ? Theme.danger : Theme.textSecondary

@@ -110,6 +110,26 @@ AppDialog {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.borderWidth
         }
+        AppSettingRow {
+            title: qsTr("Simulated instruments")
+            note: qsTr("For training, and for trying an experiment before touching a sample. Always tagged Simulated.")
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
+            AppSegmented {
+                objectName: "settingsSimulated"
+                label: qsTr("Simulated instruments")
+                currentValue: Settings.showSimulated ? "on" : "off"  // lint-ok: a code or a format, not shown
+                model: [{ value: "off", text: qsTr("Off") },  // lint-ok: off is a code or a format, not shown
+                        { value: "on", text: qsTr("On") }]  // lint-ok: on is a code or a format, not shown
+                implicitWidth: Theme.settingChoiceWidth
+                onActivated: value => Settings.setShowSimulated(value === "on")
+            }
+        }
+        Rectangle {
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.borderWidth
+        }
         ColumnLayout {
             spacing: Theme.space2
             Layout.fillWidth: true

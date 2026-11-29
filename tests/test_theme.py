@@ -55,7 +55,7 @@ TOKENS = {
     "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
     "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
     "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
-    "textReading": 22, "instrumentCardHeight": 148, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
+    "textReading": 22, "instrumentCardHeight": 148, "channelCardMinWidth": 400, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
 }  # fmt: skip
 
 SCHEMES = ["light", "dark"]

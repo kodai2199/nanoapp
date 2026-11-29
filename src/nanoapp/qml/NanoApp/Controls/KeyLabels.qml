@@ -9,6 +9,8 @@ QtObject {
     readonly property string esc: qsTr("Esc")
     readonly property string del: qsTr("Del")
     readonly property string ctrlK: qsTr("Ctrl K")
+    readonly property string ctrlI: qsTr("Ctrl I")
+    readonly property string tab: qsTr("Tab")
     readonly property string ctrlN: qsTr("Ctrl N")
     readonly property string ctrlU: qsTr("Ctrl U")
     readonly property string ctrlComma: qsTr("Ctrl ,")

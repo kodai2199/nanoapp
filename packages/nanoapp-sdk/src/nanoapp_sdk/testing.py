@@ -33,8 +33,27 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points.
 
-    Drivers are used as given: ``connect`` and ``disconnect`` are not called. A refused
-    parameter, binding or limit raises ``ParameterError`` before anything runs.
+    Drivers are used as given: ``connect`` and ``disconnect`` are not called, and
+    NanoApp's worker is not involved. For your own driver, build it and call
+    ``connect`` yourself before the run (``meter = MyMeter(); meter.connect("ADDR")``),
+    or it has no link yet. In ``roles={"out": (meter, "main")}`` the second item is one
+    of the names in the driver's ``channels=``. A refused parameter, binding or limit
+    raises ``ParameterError`` before anything runs.
+
+    Testing a driver under limits: a walk in steps, a refused voltage, and the safe
+    state (0 V) at the end, on the ready-made simulator in place of your driver:
+
+        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> @experiment(name="Up", columns={"v": "V"})
+        ... def up(run, out: roles.SourceMeter):
+        ...     out.set_voltage(2.0)
+        ...     out.set_voltage(99.0)
+        >>> meter = testing.SimSourceMeter(noise=0)
+        >>> meter.connect("ADDR")
+        >>> limits = {"max_step": 1.0, "max_voltage": 5.0}
+        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits=limits)
+        >>> result.state, meter.history
+        ('failed', [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)])
 
     Example:
 

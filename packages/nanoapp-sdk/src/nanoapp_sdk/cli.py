@@ -35,8 +35,10 @@ def main(argv=None, folder=None) -> int:
 
     ``sync``            rewrite the generated part of the manifest
     ``check``           change nothing; exit 1 and list what differs
-    ``run [entry]``     run an experiment on simulated instruments; ``--set name=value``
-                        changes a parameter (repeatable); Ctrl+C is Stop
+    ``run [entry]``     run an experiment on the SDK's simulated instruments;
+                        ``--set name=value`` changes a parameter (repeatable); Ctrl+C
+                        is Stop. To run one against your own driver, call
+                        ``testing.run(experiment, roles={...})`` from a test or script
 
     ``folder`` defaults to the current folder. A command that cannot do its job prints
     one plain message to the error stream, with no traceback, and returns 1.
@@ -71,7 +73,16 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("sync", help="rewrite the generated part of the manifest")
     commands.add_parser("check", help="change nothing; exit 1 and list what differs")
     run = commands.add_parser(
-        "run", help="run an experiment on simulated instruments; Ctrl+C is Stop"
+        "run",
+        help="run an experiment on simulated instruments; Ctrl+C is Stop",
+        description=(
+            "Run an experiment of this plugin on the SDK's simulated instruments "
+            "(testing.SimSourceMeter), never on your own driver. To try an experiment "
+            "against your driver, write a test or a short script that calls "
+            "testing.run(experiment, roles={'gate': (driver_object, 'channel')}) "
+            "after driver_object.connect(address); see help(nanoapp_sdk.testing.run). "
+            "Ctrl+C is Stop."
+        ),
     )
     run.add_argument(
         "entry",
@@ -119,7 +130,11 @@ def _pick(loaded: dict, entry) -> tuple:
             e for e, obj in loaded.items() if obj.__nanoapp__.kind == "experiment"
         ]
         if not experiments:
-            raise _CliError("this plugin has no experiment to run")
+            raise _CliError(
+                "this plugin has no experiment to run; to try a driver in an "
+                "experiment, call testing.run(experiment, roles={...}) from a test "
+                "or script (see help(nanoapp_sdk.testing.run))"
+            )
         if len(experiments) > 1:
             raise _CliError(
                 f"this plugin has several experiments ({', '.join(experiments)}); "

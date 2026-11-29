@@ -232,6 +232,25 @@ def test_run_with_several_experiments_needs_a_name(tmp_path, capsys):
     assert "plugin:count" in err and "plugin:fail" in err
 
 
+def test_run_in_a_plugin_without_an_experiment_says_how_to_try_a_driver(
+    tmp_path, capsys
+):
+    folder = plugin(tmp_path, entries=("meter:MySourceMeter",))
+    assert main(["run"], folder=folder) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: this plugin has no experiment to run")
+    assert "testing.run(experiment, roles={...})" in err and len(err.splitlines()) == 1
+
+
+def test_run_help_says_it_uses_simulated_instruments_and_where_to_bind_a_driver(
+    capsys,
+):
+    assert main(["run", "--help"]) == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "simulated instruments" in out and "never on your own driver" in out
+    assert "testing.run(experiment, roles=" in out
+
+
 def test_run_refuses_a_driver(tmp_path, capsys):
     folder = plugin(tmp_path, entries=("plugin:count", "meter:MySourceMeter"))
     assert main(["run", "MySourceMeter"], folder=folder) == 1

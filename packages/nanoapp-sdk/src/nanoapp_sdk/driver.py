@@ -31,6 +31,26 @@ def driver(*, name: str, channels, simulated: bool = False):
     that the driver only pretends to be an instrument, so that NanoApp tags it as such
     (a plain ``True`` or ``False``; anything else is refused).
 
+    How NanoApp uses the class. It builds the class with no arguments, so do not rely on
+    ``__init__``: set up all state (the link, the identification answer) in
+    ``connect(address)``, which it calls next, once, on that object.
+
+    * ``connect(address)`` opens the link to the instrument at ``address`` (text typed
+      by the user or taken from ``discover``). When nothing answers there, raise
+      ``ConnectionError(f"nothing answers at {address}")``: the message is shown as it
+      is, beside the instrument, as the reason it could not be connected.
+    * ``identify()`` returns one line of text, usually the instrument's own answer to
+      ``*IDN?``. NanoApp calls it right after ``connect`` and shows the line as the
+      instrument's name on the bench (the driver's name when there is no
+      ``identify``, or when it returns ``None``). While the instrument is connected
+      and no run is using it, NanoApp calls it again from time to time as an idle
+      check: if it raises or does not answer, the instrument is shown as lost. So it
+      must be quick, touch nothing and not change the instrument's state.
+    * ``disconnect()`` closes the link. NanoApp calls it when the instrument is
+      disconnected and when the worker ends, if the instrument was connected. It only
+      lets go of the link: the role brings an output to its safe state when a run ends,
+      so ``disconnect`` need not change a level.
+
     Every mistake raises ``DeclarationError`` when the file is loaded, starting with the
     file name and the class's line and naming what is missing. A class that is not
     written as a subclass of a role but has callable ``write`` and ``query`` plays
@@ -90,6 +110,53 @@ def driver(*, name: str, channels, simulated: bool = False):
             return [a for a in list_resources(timeout=2)]
         def discover(self):              # wrong: needs a link and a long scan
             self.connect(self.default); return self.scan_every_address()
+
+    A complete driver, for a single-channel source meter on a pretend link. The class
+    owns its link and its state; ``Link`` stands in for a serial or VISA session, with
+    a 1 kilo-ohm load behind it:
+
+        >>> class Link:
+        ...     def __init__(self, address):
+        ...         if address != "PRETEND::1":
+        ...             raise ConnectionError(f"nothing answers at {address}")
+        ...         self.volts = 0.0
+        ...     def query(self, text):
+        ...         if text == "*IDN?":
+        ...             return "ACME,P100,0,1.0"
+        ...         return str(self.volts if text == "V?" else self.volts / 1000)
+        ...     def write(self, text):
+        ...         self.volts = float(text.split()[1])
+        >>> @driver(name="ACME P100", channels=("main",))
+        ... class P100(roles.SourceMeter):
+        ...     def discover(self):
+        ...         return [("PRETEND::1", "ACME P100")]
+        ...     def connect(self, address):
+        ...         self.link = Link(address)
+        ...     def identify(self):
+        ...         return self.link.query("*IDN?")
+        ...     def set_voltage(self, channel, volts):
+        ...         self.link.write(f"VOLT {volts}")
+        ...     def measure_voltage(self, channel):
+        ...         return float(self.link.query("V?"))
+        ...     def measure_current(self, channel):
+        ...         return float(self.link.query("I?"))
+        ...     def disconnect(self):
+        ...         self.link = None
+        >>> meter = P100()
+        >>> meter.connect("PRETEND::1")
+        >>> meter.identify()
+        'ACME,P100,0,1.0'
+        >>> meter.set_voltage("main", 0.5)
+        >>> meter.measure_current("main")
+        0.0005
+        >>> meter.disconnect()
+        >>> P100().connect("PRETEND::9")
+        Traceback (most recent call last):
+          ...
+        ConnectionError: nothing answers at PRETEND::9
+
+    To try a driver in an experiment, see ``testing.run``: there your object is used as
+    you give it, so call ``connect`` yourself first.
     """
 
     def decorate(cls):

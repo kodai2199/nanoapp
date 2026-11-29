@@ -79,6 +79,20 @@ def env(token):
     return {**os.environ, "UV_OFFLINE": "1", token: "1"}
 
 
+def _sigint_default():
+    """Runs in the child before it starts: it must get Ctrl+C whoever started pytest.
+
+    A job started in the background (`cmd &`, a CI step, an agent's background task)
+    has SIGINT set to "ignore", and every child inherits that; Python then installs no
+    KeyboardInterrupt handler and a Ctrl+C is silently lost.
+    """
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
+# `preexec_fn` is refused on Windows; the tests that send SIGINT are POSIX only anyway
+SIGINT_DEFAULT = {"preexec_fn": _sigint_default} if os.name == "posix" else {}
+
+
 def spawn(env, *args, cwd=None, **kwargs):
     return subprocess.Popen(
         [sys.executable, "-m", "nanoapp_core", *map(str, args)],
@@ -325,6 +339,7 @@ def test_run_stopped_with_ctrl_c_ends_aborted_at_zero_volts(env, tmp_path):
         "stop=30",
         "--set",
         "step=1",
+        **SIGINT_DEFAULT,
     )
     timer = threading.Timer(WAIT, proc.kill)
     timer.start()
@@ -361,6 +376,7 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
         "--set",
         "step=1",
         start_new_session=True,
+        **SIGINT_DEFAULT,
     )
     timer = threading.Timer(WAIT, proc.kill)
     timer.start()
@@ -383,6 +399,86 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
     assert "stopped answering" not in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
     assert filemeter.connects(tmp_path / "m") == 1
+
+
+# A Ctrl+C that arrives while start() is still running, at an exact moment: the child sends
+# SIGINT to itself from inside the start. "ensure": the instruments began, the experiment's
+# process is not there yet. "started": the experiment is running and setting voltages.
+EARLY_CTRL_C = """
+import json, os, signal, sys, time
+from pathlib import Path
+from nanoapp_core import cli, environments
+from nanoapp_core.runstate import RunMachine
+
+where = os.environ["EARLY_CTRL_C"]
+voltages = Path(os.environ["EARLY_CTRL_C_METER"]) / "voltages.jsonl"
+
+def hit():
+    os.kill(os.getpid(), signal.SIGINT)
+    time.sleep(10)  # the KeyboardInterrupt comes here, at once
+
+def moving():
+    lines = voltages.read_text().splitlines() if voltages.exists() else []
+    return any(json.loads(line)["volts"] for line in lines)
+
+real_ensure = environments.ensure
+def ensure(name, *args, **kwargs):
+    if where == "ensure" and name == "scenarios":  # not the driver's: that is before begin
+        hit()
+    return real_ensure(name, *args, **kwargs)
+environments.ensure = ensure
+
+real_started = RunMachine.started
+def started(machine):
+    if where == "started":
+        deadline = time.monotonic() + 60
+        while not moving():
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        hit()
+    return real_started(machine)
+RunMachine.started = started
+
+sys.exit(cli.main())
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+@pytest.mark.parametrize("where", ["ensure", "started"])
+def test_a_ctrl_c_while_the_run_starts_ends_aborted_at_zero_volts(env, tmp_path, where):
+    path = write_bench(tmp_path, limits=SLOW)
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            EARLY_CTRL_C,
+            "run",
+            "scenarios:scenarios:sweep",
+            *map(str, common(path)),
+            "--set",
+            "stop=30",
+            "--set",
+            "step=1",
+        ],
+        env={**env, "EARLY_CTRL_C": where, "EARLY_CTRL_C_METER": str(tmp_path / "m")},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        **SIGINT_DEFAULT,
+    )
+    try:
+        out, err = proc.communicate(timeout=WAIT)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err = proc.communicate()
+        pytest.fail(f"the command did not end in time\n{out}\n{err}")
+    assert proc.returncode == 130, err
+    assert "stopped:" in err
+    assert "before the run started" not in err
+    assert "NOT SAFE" not in err
+    assert "Traceback" not in err
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
 
 
 def test_run_without_limits_needs_the_flag(env, tmp_path):

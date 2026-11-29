@@ -292,6 +292,15 @@ class Session:
             self._record_instruments(pending)
             run = self._begin(pending, entry, values)
         except BaseException as exc:
+            if run is None and pending is not None and pending.live:
+                run = (
+                    pending  # _begin returned; the interrupt came before the assignment
+                )
+            if run is not None and isinstance(exc, KeyboardInterrupt):
+                with self._lock:
+                    self._starting = False
+                self.stop()  # the run exists: Ctrl+C is Stop, and start() has succeeded
+                return run.id
             if pending is not None:
                 reason = _refusal(exc) or str(exc)
                 if pending.writer is not None and not hasattr(pending, "machine"):
@@ -444,7 +453,20 @@ class Session:
                 run=run.id,
                 params=values,
             )
+            run.live = True
+            try:
+                run.machine.started()  # a no-op if Stop came first
+            except IllegalTransition:
+                pass
+            run.started.set()
+            if run.machine.stop_requested:
+                self._signal(run, "run.stop")
+            if not worker.alive:  # it ended before we looked: its exit was not counted
+                self._worker_exit(run, worker.exit_code)
         except BaseException as exc:
+            if isinstance(exc, KeyboardInterrupt) and run.bindings:
+                self._stop_begun(run, worker)
+                return run
             reason = _refusal(exc)
             self._undo(run, begun, worker, reason or str(exc))
             if isinstance(exc, Refused):
@@ -452,17 +474,21 @@ class Session:
             if reason is not None:
                 raise Refused(reason) from None
             raise
-        run.live = True
-        try:
-            run.machine.started()  # a no-op if Stop came first
-        except IllegalTransition:
-            pass
-        run.started.set()
-        if run.machine.stop_requested:
-            self._signal(run, "run.stop")
-        if not worker.alive:  # it ended before we looked: its exit was not counted
-            self._worker_exit(run, worker.exit_code)
         return run
+
+    def _stop_begun(self, run: _Run, worker: WorkerProcess | None) -> None:
+        """Ctrl+C once the instruments' run began is Stop: the run ends aborted, and safe.
+
+        The experiment may already be setting voltages, so its process is killed first; the
+        end is then the normal one: the instruments are made safe, the run ended, the record
+        closed. start() returns and the run finishes by itself.
+        """
+        run.live = False  # the exit of the worker is ours, not a crash
+        if worker is not None:
+            worker.kill()
+        run.machine.stop()
+        run.started.set()
+        self._claim(run, "aborted", None, None)
 
     def _undo(
         self,

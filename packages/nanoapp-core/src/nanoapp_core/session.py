@@ -12,7 +12,7 @@ import platform
 import queue
 import threading
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -192,6 +192,7 @@ class Session:
         *,
         on_event: Callable[[Event], None] | None = None,
         settings: Settings = Settings(),
+        instruments: Instruments | None = None,
     ) -> None:
         self._bench = bench
         self._settings = settings
@@ -212,15 +213,31 @@ class Session:
             target=self._dispatch, name="session-events", daemon=True
         )
         self._dispatcher.start()
-        self._instruments = Instruments(
-            bench,
-            self.plugins,
-            on_change=self._instrument_changed,
-            on_notice=lambda name, method, params: self._notice(name, method, params),
-            on_log=self._driver_stderr,
-            hello_timeout=settings.hello_timeout,
-            env=settings.env,
-        )
+        self._borrowed = instruments is not None
+        self._unlisten: Callable[[], None] | None = None
+        if instruments is not None:
+            # Someone else owns the connections: this session only listens to them and
+            # never connects, disconnects or closes one.
+            self._instruments = instruments
+            self._unlisten = instruments.listen(
+                on_change=self._instrument_changed,
+                on_notice=lambda name, method, params: self._notice(
+                    name, method, params
+                ),
+                on_log=self._driver_stderr,
+            )
+        else:
+            self._instruments = Instruments(
+                bench,
+                self.plugins,
+                on_change=self._instrument_changed,
+                on_notice=lambda name, method, params: self._notice(
+                    name, method, params
+                ),
+                on_log=self._driver_stderr,
+                hello_timeout=settings.hello_timeout,
+                env=settings.env,
+            )
 
     # events
 
@@ -290,9 +307,13 @@ class Session:
         return self._instruments.all()
 
     def connect(self, name: str) -> Status:
+        if self._borrowed:
+            raise Refused(_BORROWED)
         return self._instruments.connect(name)
 
     def disconnect(self, name: str) -> None:
+        if self._borrowed:
+            raise Refused(_BORROWED)
         run = self._run
         if run is not None and not run.finished.is_set() and name in run.used:
             raise Refused(f"Instrument {name} is in use by the active run.")
@@ -305,7 +326,7 @@ class Session:
         experiment: str,
         params: Mapping[str, object] | None = None,
         *,
-        accept_no_limits: bool = False,
+        accept_no_limits: bool | Collection[str] = False,
         save: SaveTo | None = None,
     ) -> str:
         """Check, connect and begin the run; returns its id once the experiment is going.
@@ -389,7 +410,12 @@ class Session:
                 raise
             raise outcome from None
 
-    def _check(self, experiment, params, accept_no_limits):
+    def _check(
+        self,
+        experiment,
+        params,
+        accept_no_limits: bool | Collection[str],
+    ):
         """Steps 2 to 5: nothing is touched. Returns entry, roles, used, values."""
         try:
             entry = plugins.resolve(self.plugins, experiment, "experiment")
@@ -434,10 +460,18 @@ class Session:
                     f"{instrument}, which has channels: {', '.join(channels) or 'none'}."
                 )
             roles[name] = (instrument, channel)
+        if isinstance(accept_no_limits, bool | type(None)):
+            accepted = set(roles) if accept_no_limits else set()
+        else:
+            accepted = set(accept_no_limits)
         missing = bench.without_limits(
-            [name for name, (_, channel) in roles.items() if channel is not None]
+            [
+                name
+                for name, (_, channel) in roles.items()
+                if channel is not None and name not in accepted
+            ]
         )
-        if missing and not accept_no_limits:
+        if missing:
             raise Refused(
                 f"No limits are set for {', '.join(missing)}; the operator must "
                 f"accept a run without limits, or the bench must set them."
@@ -458,7 +492,13 @@ class Session:
 
     def _connect_used(self, used: Sequence[str]) -> None:
         for name in used:
-            status = self._instruments.connect(name)
+            if self._borrowed:
+                try:
+                    status = self._instruments.status(name)
+                except KeyError:
+                    raise Refused(f"Instrument {name} is not on this bench.") from None
+            else:
+                status = self._instruments.connect(name)
             if status.state is not State.CONNECTED:
                 why = f": {status.reason}" if status.reason else ""
                 raise Refused(
@@ -782,10 +822,19 @@ class Session:
         for row in run.instrument_rows:
             row["identity"] = self._instruments.status(row["name"]).identity
             row["sdk"] = self._instruments.sdk_version(row["name"])
+            row["simulated"] = self._simulated(row["name"])
         try:
             run.writer.update(instruments=run.instrument_rows)
         except RecordError as exc:
             raise Refused(f"The run cannot be saved: {exc}.") from None
+
+    def _simulated(self, name: str) -> bool:
+        """Whether the driver of instrument `name` is a simulated one (its manifest says)."""
+        try:
+            driver = self._bench.instruments[name].driver
+            return plugins.resolve(self.plugins, driver, "driver").simulated
+        except KeyError, PluginNotFound:
+            return False
 
     def _update_record(self, run: _Run, key: str, fields: Mapping) -> None:
         """Merge `fields` into a record block while the run is live."""
@@ -1393,7 +1442,10 @@ class Session:
             if not run.finished.wait(_CLOSE_WAIT + self._settings.stop_grace):
                 if run.worker is not None:
                     run.worker.kill()
-        self._instruments.close()
+        if self._unlisten is not None:
+            self._unlisten()  # borrowed: they stay open and connected
+        else:
+            self._instruments.close()
         self._events.put(None)
         self._sealed = True
         if threading.current_thread() is not self._dispatcher:
@@ -1405,6 +1457,8 @@ class Session:
     def __exit__(self, *exc_info: object) -> None:
         self.close()
 
+
+_BORROWED = "The instruments are on loan from the bench: connect them there."
 
 _NO_LIMITS = (
     "The operator accepted a run without limits and takes responsibility "

@@ -4,7 +4,7 @@ The address is the folder. In it: ``voltages.jsonl`` (every voltage sent, in ord
 ``connects.jsonl`` (one line per successful connect) and an optional ``flags.json``,
 re-read at the start of every method:
 ``{"hang": [method, ...], "fail": [method, ...], "fail_connect_from": n,
-"only_on_connect": n}``. ``only_on_connect`` limits ``hang`` and ``fail`` to the
+"only_on_connect": n, "log_reads": true}``. ``only_on_connect`` limits ``hang`` and ``fail`` to the
 n-th connection to the folder (counted in ``connects.jsonl``), so a worker started
 again (connection n + 1) behaves normally.
 """
@@ -92,7 +92,11 @@ class FileSourceMeter(roles.SourceMeter):
         )
 
     def measure_voltage(self, channel):
-        self._flags("measure_voltage")
+        flags = self._flags("measure_voltage")
+        if flags.get(
+            "log_reads"
+        ):  # tests count the bench's reads: no experiment asks this
+            self._append("reads.jsonl", {"channel": self._channel(channel)})
         return self._last()[self._channel(channel)]
 
     def measure_current(self, channel):

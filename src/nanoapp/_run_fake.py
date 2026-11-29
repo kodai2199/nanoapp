@@ -1,0 +1,649 @@
+"""Private: a fake run controller, queue and experiments list for the run pictures and the screen
+tests only; the app never imports it.
+
+Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain
+data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the core could produce
+(`tests/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
+(`control_factory`, `queue_factory`) and names the `_bench_fake` state that goes with it.
+
+The `leaving-*` states (a run or entries waiting while the group is left) are not here: they are
+states of the bridges, not of a control, and wait for the leaving members of `Run`.
+"""
+
+import math
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from nanoapp_core import names
+from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.runcontrol import Request, RunView
+from nanoapp_core.runqueue import Entry, QueueView
+
+STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
+REF = "transfer-curve:transfer_curve:transfer_curve"
+RESISTANCE = "resistance-time:resistance:resistance"
+RUN = "r12"
+TOTAL = 81
+FOLDER = Path(
+    "/data/Anna/Transfer curves/2026-05-21_140213_transfer-curve_S12_vds=0.1V"
+)
+VALUES: dict[str, object] = {
+    "vds": 0.1,
+    "settle": 0.02,
+    "vg_start": -20.0,
+    "vg_stop": 20.0,
+    "step": 0.5,
+}
+COLUMNS = {"vg": "V", "vds": "V", "ids": "A", "ig": "A"}
+UNSAFE = "smu1 did not answer while gate was at 3.000 V"
+RAISED = "The experiment stopped: division by zero"
+UNSAVED = "The data could not be saved: no space left on the disk. The points up to then are kept."
+
+
+def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
+    """The transfer curve's parameters, in the order of the mockups (`vds` default as asked)."""
+    return (
+        {"name": "vds", "label": "Vds", "type": "float", "unit": "V",
+         "default": vds, "min": -1.0, "max": 1.0},
+        {"name": "settle", "label": "Settle", "type": "float", "unit": "s",
+         "default": 0.02, "min": 0.0},
+        {"name": "vg_start", "label": "Vg from", "type": "float", "unit": "V",
+         "default": -20.0},
+        {"name": "vg_stop", "label": "Vg to", "type": "float", "unit": "V",
+         "default": 20.0},
+        {"name": "step", "label": "Step", "type": "float", "unit": "V",
+         "default": 0.5, "min": 0.001},
+    )  # fmt: skip
+
+
+def transfer_offer(blockers: tuple[Blocker, ...] = (), vds: float = 0.1) -> Offer:
+    return Offer(
+        ref=REF,
+        name="Transfer curve",
+        plugin="transfer-curve",
+        version="0.3.1",
+        folder=Path("/plugins/transfer-curve"),
+        roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
+        parameters=parameters(vds),
+        columns=COLUMNS,
+        plots=(("vg", "ids"), ("vg", "ig")),
+        in_name=("vds",),
+        blockers=blockers,
+    )
+
+
+def resistance_offer() -> Offer:
+    """Blocked: its `probe` has no channel."""
+    return Offer(
+        ref=RESISTANCE,
+        name="Resistance over time",
+        plugin="resistance-time",
+        version="0.2.0",
+        folder=Path("/plugins/resistance-time"),
+        roles=(("probe", "SourceMeter"),),
+        parameters=(
+            {"name": "current", "label": "Current", "type": "float", "unit": "A",
+             "default": 1e-6},
+            {"name": "duration", "label": "Duration", "type": "float", "unit": "s",
+             "default": 60.0, "min": 0.0},
+        ),
+        columns={"t": "s", "r": "ohm"},
+        plots=(("t", "r"),),
+        in_name=(),
+        blockers=(Blocker("missing-role", ("probe", "SourceMeter")),),
+    )  # fmt: skip
+
+
+def unreadable_offer() -> Offer:
+    """A plugin the core could not read: its name three times, and the problem."""
+    return Offer(
+        "old-tools", "old-tools", "old-tools", "", Path("/plugins/old-tools"),
+        (), (), {}, (), (), (),
+        'The manifest is not valid: line 14, expected "," or "}". This plugin cannot be opened.',
+    )  # fmt: skip
+
+
+def curve(count: int) -> tuple[dict[str, float], ...]:
+    """The first `count` points of the mockups' sweep: Vg from -20 V by 0.5 V, 81 of them."""
+    rows = []
+    for i in range(count):
+        vg = -20.0 + 0.5 * i
+        ids = (0.3 + 26.0 / (1.0 + math.exp((vg + 6.0) / 8.0))) * 1e-6
+        rows.append({"vg": vg, "vds": 0.1, "ids": ids, "ig": (12.0 + 0.2 * vg) * 1e-12})
+    return tuple(rows)
+
+
+def _clock(seconds: float) -> str:
+    return time.strftime("%H:%M:%S", time.localtime(STARTED + seconds))
+
+
+def line(seconds: float, text: str, level: str = "info", source: str = "core") -> dict:
+    return {"time": _clock(seconds), "level": level, "source": source, "text": text}
+
+
+def point_lines(count: int) -> list[dict[str, str]]:
+    """The log lines of the last two points of a run that has `count`."""
+    rows = curve(count)
+    found = []
+    for i in range(max(count - 2, 0), count):
+        row = rows[i]
+        text = f"Point {i + 1} of {TOTAL} · Vg {row['vg']:.1f} V · Ids {row['ids'] * 1e6:.1f} µA"
+        found.append(line(0.8 * (i + 1), text, source="experiment"))
+    return found
+
+
+def log_of(count: int, *after: dict) -> tuple[dict[str, str], ...]:
+    head = [line(0, "State: starting"), line(0.5, "State: running")]
+    return tuple(head + point_lines(count) + list(after))
+
+
+def idle_view() -> RunView:
+    return RunView(
+        state="idle", run=None, experiment="", title="", request=None, folder=None,
+        points=0, done=None, total=None, started=None, elapsed=0.0, remaining=None,
+        safe=None, not_safe=(), error=None, error_detail=None, no_limits=(),
+        simulated=False, exported=(), export_problems=(), awake=None, busy=False,
+    )  # fmt: skip
+
+
+def run_view(state: str = "running", **changes: Any) -> RunView:
+    """The transfer curve of the mockups: run S12, 47 of 81 points after 38 s, 26 s to go."""
+    base: dict[str, Any] = {
+        "state": state,
+        "run": RUN,
+        "experiment": REF,
+        "title": "Transfer curve",
+        "request": Request(REF, dict(VALUES), "S12", "", ""),
+        "folder": FOLDER,
+        "points": 47,
+        "done": 47,
+        "total": TOTAL,
+        "started": STARTED,
+        "elapsed": 38.0,
+        "remaining": 26.0,
+        "safe": None,
+        "not_safe": (),
+        "error": None,
+        "error_detail": None,
+        "no_limits": (),
+        "simulated": True,
+        "exported": (),
+        "export_problems": (),
+        "awake": None,
+        "busy": True,
+    }
+    base.update(changes)
+    return RunView(**base)
+
+
+def exports() -> tuple[Path, ...]:
+    return (FOLDER / "transfer-curve.csv", FOLDER / "ids-against-vg.png")
+
+
+def entries(*values: float) -> tuple[Entry, ...]:
+    """Entries that differ in `vds`, as the mockup's queue (0.2 V, 0.5 V, 1 V)."""
+    return tuple(
+        Entry(
+            id=i,
+            request=Request(REF, {**VALUES, "vds": value}, f"S{12 + i}", "", ""),
+            title="Transfer curve",
+            differs=(("vds", value, "V"),),
+        )
+        for i, value in enumerate(values, start=1)
+    )
+
+
+def queue_view(**changes: Any) -> QueueView:
+    base: dict[str, Any] = {
+        "entries": (),
+        "on": False,
+        "position": None,
+        "total": None,
+        "held": None,
+        "hold_after": False,
+    }
+    base.update(changes)
+    return QueueView(**base)
+
+
+@dataclass(frozen=True)
+class Scene:
+    """One state: what the control offers and shows, what the queue shows, the points and log
+    lines the control tells the window, the `_bench_fake` state that goes with it and the
+    experiment (`opened`, a ref or "") a screen test opens to see its page."""
+
+    offers: tuple[Offer, ...]
+    view: RunView = field(default_factory=idle_view)
+    points: tuple[dict[str, float], ...] = ()
+    log: tuple[dict[str, str], ...] = ()
+    queue: QueueView = field(default_factory=queue_view)
+    bench: str = "ready"
+    opened: str = ""
+
+
+def _listed(transfer: Offer) -> tuple[Offer, ...]:
+    return (transfer, resistance_offer(), unreadable_offer())
+
+
+def _form(blockers: tuple[Blocker, ...] = (), vds: float = 0.1, **more: Any) -> Scene:
+    return Scene(_listed(transfer_offer(blockers, vds)), opened=REF, **more)
+
+
+def _going(state: str = "running", count: int = 47, **more: Any) -> Scene:
+    """A run on the transfer curve (`state`, `count` points); the core says run-active meanwhile."""
+    changes = more.pop("view", {})
+    blockers = (Blocker("run-active", ("Transfer curve",)),)
+    view = run_view(state, points=count, **changes)
+    return Scene(
+        _listed(transfer_offer(blockers)),
+        view=view,
+        points=curve(count),
+        log=more.pop("log", log_of(count)),
+        opened=REF,
+        **more,
+    )
+
+
+def _ended(
+    state: str,
+    count: int,
+    *after: dict,
+    blockers: tuple[Blocker, ...] = (),
+    bench: str = "ready",
+    **changes: Any,
+) -> Scene:
+    base: dict[str, Any] = {
+        "busy": False,
+        "remaining": None,
+        "safe": True,
+        "exported": exports(),
+    }
+    view = run_view(state, points=count, **{**base, **changes})
+    return Scene(
+        _listed(transfer_offer(blockers)),
+        view=view,
+        points=curve(count),
+        log=log_of(count, *after),
+        bench=bench,
+        opened=REF,
+    )
+
+
+def _done() -> Scene:
+    return _ended(
+        "done", TOTAL, line(63.5, "Outputs brought to zero: gate 0.000 V, drain 0.000 V"),
+        line(64, "Exported CSV, PNG"), line(64, "State: done"),
+        done=TOTAL, elapsed=64.0,
+    )  # fmt: skip
+
+
+def _stopped() -> Scene:
+    return _ended(
+        "aborted", 47, line(38.5, "Stopped by the person"), line(39, "State: aborted"),
+        elapsed=39.0,
+    )  # fmt: skip
+
+
+def _raised(**changes: Any) -> Scene:
+    detail = {"type": "ZeroDivisionError", "message": "division by zero",
+              "file": "transfer_curve.py", "line": 12}  # fmt: skip
+    return _ended(
+        "failed", 47, line(38.5, RAISED, "error", "experiment"), line(39, "State: failed"),
+        error=RAISED, error_detail=detail, elapsed=39.0, **changes,
+    )  # fmt: skip
+
+
+def _failed() -> Scene:
+    return _raised()
+
+
+def _lost() -> Scene:
+    """smu2 stopped answering during the run; the outputs were made safe."""
+    error = "smu2 stopped answering: nothing answers at SIM::7"
+    blockers = (
+        Blocker("not-connected", ("drain", "smu2")),
+        Blocker("no-limits", ("gate",)),
+    )
+    return _ended(
+        "failed", 46, line(38, error, "error"), line(39, "State: failed"),
+        error=error, elapsed=39.0, blockers=blockers, bench="attention",
+        error_detail={"type": "InstrumentLost", "message": error},
+    )  # fmt: skip
+
+
+def _notsafe() -> Scene:
+    error = "smu1 stopped answering"
+    return _ended(
+        "failed", 46,
+        line(38, "smu1: no answer after 3 tries (set gate to 3.000 V)", "error"),
+        line(39, f"NOT safe: {UNSAFE}", "error"), line(39, "State: failed"),
+        error=error, safe=False, not_safe=(UNSAFE,), elapsed=39.0,
+        error_detail={"type": "InstrumentLost", "message": error},
+        blockers=(Blocker("not-safe", ("gate", "smu1:a")),), bench="notsafe",
+    )  # fmt: skip
+
+
+def _nosave() -> Scene:
+    detail = {"type": "RecordError", "message": UNSAVED}
+    return _ended(
+        "failed", 47, line(38.5, UNSAVED, "error"), line(39, "State: failed"),
+        error=UNSAVED, error_detail=detail, elapsed=39.0, exported=(),
+    )  # fmt: skip
+
+
+def _awake() -> Scene:
+    sentence = "The PC could not be kept awake: no permission to hold it"
+    return _going(view={"awake": sentence})
+
+
+def _queued(scene: Scene, **view: Any) -> Scene:
+    """`scene` with three entries waiting (vds 0.2 V, 0.5 V, 1 V) and the queue on: run 2 of 5."""
+    changes: dict[str, Any] = {
+        "entries": entries(0.2, 0.5, 1.0),
+        "on": True,
+        "position": 2,
+        "total": 5,
+    }
+    changes.update(view)
+    return replace(scene, queue=queue_view(**changes))
+
+
+def _held(scene: Scene, held: tuple[str, tuple], **view: Any) -> Scene:
+    return _queued(scene, held=held, **view)
+
+
+def _refused_at_turn() -> Scene:
+    block = Blocker("output-not-zero", ("gate", 2.0))
+    ended = _ended(
+        "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), bench="away"
+    )
+    return _held(ended, ("refused", ((block,), {})))
+
+
+STATES: dict[str, Callable[[], Scene]] = {
+    "none": lambda: Scene(()),
+    "list": lambda: Scene(_listed(transfer_offer())),
+    "preparing": lambda: Scene(
+        (transfer_offer((Blocker("preparing", ("transfer-curve",)),)),)
+    ),
+    "form": lambda: _form(),
+    "form-wrong": lambda: _form(vds=2.0),
+    "form-blocked": lambda: _form((Blocker("no-limits", ("gate",)),), bench="warning"),
+    "form-away": lambda: _form(
+        (Blocker("output-not-zero", ("gate", 2.0)),), bench="away"
+    ),
+    "starting": lambda: _going(
+        "starting",
+        0,
+        view={"done": None, "total": None, "elapsed": 0.0, "remaining": None},
+        log=(line(0, "State: starting"),),
+    ),
+    "running": _going,
+    "running-noprogress": lambda: _going(
+        view={"done": None, "total": None, "remaining": None}
+    ),
+    "paused": lambda: _going("paused", log=log_of(47, line(38.5, "State: paused"))),
+    "stopping": lambda: _going(
+        "stopping", log=log_of(47, line(38.5, "State: stopping"))
+    ),
+    "making-safe": lambda: _going(
+        "making safe", log=log_of(47, line(39, "State: making safe"))
+    ),
+    "done": _done,
+    "stopped": _stopped,
+    "failed": _failed,
+    "notsafe": _notsafe,
+    "lost": _lost,
+    "awake": _awake,
+    "nosave": _nosave,
+    "queue": lambda: _queued(_going()),
+    "queue-idle": lambda: replace(
+        Scene(_listed(transfer_offer()), opened=REF),
+        queue=queue_view(entries=entries(0.2, 0.5, 1.0)),
+    ),
+    "queue-held-stopped": lambda: _held(_stopped(), ("stopped", ())),
+    "queue-held-failed": lambda: _held(_failed(), ("failed", (RAISED,))),
+    "queue-held-refused": _refused_at_turn,
+    "queue-held-notsafe": lambda: _held(_notsafe(), ("not-safe", (UNSAFE,))),
+    "queue-held-asked": lambda: _held(_done(), ("asked", ()), hold_after=True),
+}
+
+
+def _problem(spec: Mapping[str, Any], value: object) -> tuple[str, tuple] | None:
+    """What the core says of a number typed in a field (a number's range, nothing else)."""
+    if spec.get("type") not in ("float", "int"):
+        return None
+    try:
+        number = float(str(value).replace(",", "."))
+    except ValueError:
+        return ("not-a-number", ())
+    if not math.isfinite(number):
+        return ("not-a-number", ())
+    unit = spec.get("unit") or ""
+    low, high = spec.get("min"), spec.get("max")
+    if low is not None and number < low:
+        return ("below-min", (low, unit))
+    if high is not None and number > high:
+        return ("above-max", (high, unit))
+    return None
+
+
+class StillControl:
+    """A `RunControl` that shows one scene and does nothing when asked (its calls are recorded).
+
+    Until `replay()` the control shows no run (idle): the bridges read the offers when a group opens
+    and a run is drawn from them. `replay()` then tells the window what the scene holds, as the
+    core's threads would: a change, the points in batches, then the log lines; call it once the
+    offers are read.
+    """
+
+    def __init__(
+        self,
+        scene: Scene,
+        live: Any = None,
+        folders: Any = None,
+        *,
+        on_change: Callable[[], None] | None = None,
+        on_points: Callable[[str | None, list], None] | None = None,
+        on_log: Callable[[str | None, dict], None] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        self.scene, self.live, self.folders, self.kwargs = scene, live, folders, kwargs
+        self.on_change, self.on_points, self.on_log = on_change, on_points, on_log
+        self.calls: list[tuple[Any, ...]] = []
+        self.closed = False
+        self.begun = False
+        self._listeners: list[Callable[[Any], None]] = []
+
+    def _find(self, ref: str) -> Offer | None:
+        return next((o for o in self.scene.offers if o.ref == ref), None)
+
+    def offers(self) -> list[Offer]:
+        self.calls.append(("offers",))
+        return list(self.scene.offers)
+
+    def check(self, request: Request) -> tuple[dict, dict, tuple[Blocker, ...]]:
+        found = self._find(request.experiment)
+        if found is None:
+            return dict(request.values), {}, (Blocker("unknown-experiment", ()),)
+        specs = {str(s["name"]): s for s in found.parameters}
+        problems = {}
+        for name, value in request.values.items():
+            problem = _problem(specs.get(name, {}), value)
+            if problem is not None:
+                problems[name] = problem
+        return dict(request.values), problems, tuple(found.blockers)
+
+    def folder_name(self, request: Request) -> str:
+        found = self._find(request.experiment)
+        if found is None:
+            return ""
+        units = {str(s["name"]): s.get("unit", "") for s in found.parameters}
+        return names.run_folder_name(
+            datetime(2026, 5, 21, 14, 2, 13),
+            found.name,
+            request.name,
+            [(n, request.values.get(n), units.get(n, "")) for n in found.in_name],
+        )
+
+    def view(self) -> RunView:
+        return self.scene.view if self.begun else idle_view()
+
+    def start(self, request: Request) -> str:
+        self.calls.append(("start", request))
+        return RUN
+
+    def stop(self) -> bool:
+        self.calls.append(("stop",))
+        return True
+
+    def pause(self) -> None:
+        self.calls.append(("pause",))
+
+    def resume(self) -> None:
+        self.calls.append(("resume",))
+
+    def set_notes(self, notes: str) -> None:
+        self.calls.append(("set_notes", notes))
+
+    def begin_close(self) -> None:
+        self.calls.append(("begin_close",))
+
+    def close(self, timeout: float | None = None) -> bool:
+        self.calls.append(("close", timeout))
+        self.closed = True
+        return True
+
+    def abandon(self, reason: str = "") -> bool:
+        self.calls.append(("abandon", reason))
+        return True
+
+    def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    def replay(self) -> None:
+        self.begun = True
+        run = self.scene.view.run
+        if self.on_change is not None:
+            self.on_change()
+        points = list(self.scene.points)
+        if self.on_points is not None:
+            for at in range(0, len(points), 20):
+                self.on_points(run, points[at : at + 20])
+        if self.on_log is not None:
+            for text in self.scene.log:
+                self.on_log(run, dict(text))
+
+
+class StillQueue:
+    """A `RunQueue` that shows the scene's queue and does nothing when asked (calls recorded)."""
+
+    def __init__(
+        self,
+        scene: Scene,
+        control: Any = None,
+        on_change: Callable[[], None] | None = None,
+    ) -> None:
+        self.scene, self.control, self.on_change = scene, control, on_change
+        self.calls: list[tuple[Any, ...]] = []
+        self.begun = False
+
+    def view(self) -> QueueView:
+        return self.scene.queue if self.begun else queue_view()
+
+    def add(self, request: Request) -> Entry:
+        self.calls.append(("add", request))
+        return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
+
+    def series_values(self, request: Request, parameter: str, text: str) -> tuple:
+        self.calls.append(("series_values", request, parameter, text))
+        return (1.0, 2.0, 3.0), None
+
+    def add_series(self, request: Request, parameter: str, text: str) -> tuple:
+        self.calls.append(("add_series", request, parameter, text))
+        return ()
+
+    def take(self, entry_id: int) -> Request:
+        self.calls.append(("take", entry_id))
+        for entry in self.scene.queue.entries:
+            if entry.id == entry_id:
+                return entry.request
+        raise KeyError(entry_id)
+
+    def _record(self, name: str, *args: Any) -> None:
+        self.calls.append((name, *args))
+
+    def move(self, entry_id: int, by: int) -> None:
+        self._record("move", entry_id, by)
+
+    def remove(self, entry_id: int) -> None:
+        self._record("remove", entry_id)
+
+    def clear(self) -> None:
+        self._record("clear")
+
+    def run(self) -> None:
+        self._record("run")
+
+    def hold_after(self, on: bool) -> None:
+        self._record("hold_after", on)
+
+    def proceed(self) -> None:
+        self._record("proceed")
+
+    def close(self) -> None:
+        self._record("close")
+
+    def replay(self) -> None:
+        self.begun = True
+        if self.on_change is not None:
+            self.on_change()
+
+
+@dataclass
+class Seams:
+    """What a state gives the context: `control_factory` and `queue_factory` (set them on the
+    `AppContext`), the `_bench_fake` state to show beside them (`bench`), the experiment to
+    open (`opened`) and `replay()`, which tells the bridges the points, log and queue once the
+    group is open and the offers read. `controls` and `queues` are what the factories made."""
+
+    name: str
+    scene: Scene
+    controls: list[StillControl] = field(default_factory=list)
+    queues: list[StillQueue] = field(default_factory=list)
+
+    @property
+    def bench(self) -> str:
+        return self.scene.bench
+
+    @property
+    def opened(self) -> str:
+        return self.scene.opened
+
+    def control_factory(self, live: Any, folders: Any, **kwargs: Any) -> StillControl:
+        control = StillControl(self.scene, live, folders, **kwargs)
+        self.controls.append(control)
+        return control
+
+    def queue_factory(
+        self, control: Any, on_change: Callable[[], None] | None = None
+    ) -> StillQueue:
+        queue = StillQueue(self.scene, control, on_change)
+        self.queues.append(queue)
+        return queue
+
+    def replay(self) -> None:
+        if self.controls:
+            self.controls[-1].replay()
+        if self.queues:
+            self.queues[-1].replay()
+
+
+def seams(name: str) -> Seams:
+    """The seams of state `name` (a key of `STATES`)."""
+    return Seams(name, STATES[name]())

@@ -15,5 +15,5 @@ requires-dist = [{ name = "nanoapp-sdk", editable = "../../../../nanoapp-sdk" }]
 
 [[package]]
 name = "nanoapp-sdk"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "../../../../nanoapp-sdk" }

@@ -1,0 +1,2298 @@
+"""The live bench: what a window shows and does while a group is open.
+
+`LiveBench` owns the instruments of this PC and the channels and limits of the group,
+and everything live: connecting, readings, voltage set by hand, outputs to zero. Every
+public method is thread-safe and answers at once: slow work (connecting, a call to an
+instrument, a walk) happens on the bench's own threads, one per instrument. The owner
+reads `view()`, an immutable picture of the whole bench, and is told by `on_change`
+which parts of it changed.
+
+The live part uses the drivers' own run messages: each connected instrument with a
+bound role gets a "bench run" (`run.begin`, then `call`, `safe`, `run.end`). If the
+process that owns the bench dies, each driver brings its channels to zero by itself
+when its input closes (the SDK does that), so nothing here has to survive for it.
+
+Two rules shape the code. Between two `set_voltage` calls on one channel at least
+`step_delay` passes on the clock, whatever wakes the thread: the next step is due at a
+time, and a wake-up may change where a walk goes, never how soon the next step is sent.
+And the bench remembers the last voltage it set on each role: a channel that is not at
+zero is never detached (disconnect, remove, new address, other channel, cleared limit,
+pause) until it has been brought to zero.
+"""
+
+import dataclasses
+import itertools
+import math
+import os
+import re
+import sys
+import threading
+import time
+import traceback
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from nanoapp_sdk import roles as sdk_roles
+
+from nanoapp_core import bench as bench_module
+from nanoapp_core import plugins as plugins_module
+from nanoapp_core import search as search_module
+from nanoapp_core.bench import BenchError, GroupRole, Instrument
+from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
+from nanoapp_core.plugins import Entry, Plugin, PluginNotFound
+
+__all__ = [
+    "BenchRefused",
+    "BenchView",
+    "Choice",
+    "InstrumentView",
+    "LimitView",
+    "LiveBench",
+    "NotSafe",
+    "Problem",
+    "ReadingView",
+    "Reason",
+    "RoleView",
+    "SearchView",
+    "SettingView",
+    "WalkView",
+    "ZeroView",
+]
+
+_NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
+_NUMBER = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?")
+_NOT_FINITE = {"inf", "infinity", "nan"}
+_MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
+_GAP = 0.05  # least time between two `on_change` calls: at most 20 a second
+_AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
+
+
+class BenchRefused(Exception):
+    """An action that cannot be done: `code` is a stable string, `detail` plain data."""
+
+    def __init__(self, code: str, detail: object = None):
+        super().__init__(code if detail in (None, "") else f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+# what the owner sees
+
+
+@dataclass(frozen=True)
+class Reason:
+    """One thing the bench still waits for: a code and the instrument or role it is about.
+
+    "missing" names the role in `detail` and the instrument it lacks in `instrument`.
+    """
+
+    code: str
+    detail: str = ""
+    instrument: str = ""
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Something the person should know: a damaged file, two kinds for one role, ..."""
+
+    code: str
+    detail: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class NotSafe:
+    """A channel that is not known to be at zero. `reason` "lost" means its instrument
+    was lost while the channel was not at zero; `value` is the last voltage set."""
+
+    role: str
+    channel: str
+    reason: str
+    value: float | None = None
+
+
+@dataclass(frozen=True)
+class ZeroView:
+    """How the outputs-to-zero action stands, and the channels not known to be at zero."""
+
+    state: str  # "idle" | "running" | "failed"
+    not_safe: tuple[NotSafe, ...] = ()
+    remaining_seconds: float | None = (
+        None  # while "running": at most, from now to its end
+    )
+
+
+@dataclass(frozen=True)
+class SearchView:
+    """The instrument search: whether it runs, what it found and how each driver ended."""
+
+    searching: bool
+    found: tuple[search_module.Found, ...] = ()
+    searched: tuple[search_module.Searched, ...] = ()
+
+
+@dataclass(frozen=True)
+class InstrumentView:
+    """One instrument of this PC as the window shows it: its file entry and its live state."""
+
+    name: str
+    driver: str
+    driver_name: str
+    address: str
+    simulated: bool
+    state: str  # the text of the instrument's State
+    reason: str | None
+    identity: str | None
+    channels: tuple[str, ...]
+    in_use: bool
+    problem: str | None
+    needs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Choice:
+    """One thing a role could be bound to: a channel, or a whole instrument, and who has it."""
+
+    value: str  # "smu1:a", or "smu1" for a role that takes a whole instrument
+    instrument: str
+    channel: str | None
+    taken_by: str | None
+
+
+@dataclass(frozen=True)
+class LimitView:
+    """One limit of a role (name, unit) and its value, None while unset."""
+
+    name: str
+    unit: str
+    value: float | None
+    error: str | None = None  # "too-large": a file's value the bench refuses to use
+
+
+@dataclass(frozen=True)
+class ReadingView:
+    """One reading of a role's channel (name, unit), None until the first one, with its time."""
+
+    name: str
+    unit: str
+    value: float | None
+    at: float | None  # epoch seconds
+
+
+@dataclass(frozen=True)
+class SettingView:
+    """What a role's value is set in: its name and unit."""
+
+    name: str
+    unit: str
+
+
+@dataclass(frozen=True)
+class WalkView:
+    """A walk of a role's voltage towards `target`, running or being stopped."""
+
+    target: float
+    state: str  # "walking" | "stopping"
+    remaining_seconds: float = 0.0  # at most, from now to its last step
+
+
+@dataclass(frozen=True)
+class RoleView:
+    """One role of the experiment as the window shows it: its channel, limits, readings and state.
+
+    `missing` says why a bound channel is not usable; `limits_state` is "set", "none" (accepted
+    without limits), "incomplete" or "not-needed"; `output` is the last voltage the bench set."""
+
+    name: str
+    kind: str
+    needed_by: tuple[str, ...]
+    channel: str | None
+    choices: tuple[Choice, ...]
+    missing: tuple[str, str] | None  # ("not-on-this-pc" | "simulated-off", instrument)
+    limits: tuple[LimitView, ...]
+    limits_state: str  # "set" | "none" | "incomplete" | "not-needed"
+    accepted: bool
+    warning_remaining: float | None
+    readings: tuple[ReadingView, ...]
+    setting: SettingView | None
+    can_set: bool
+    cannot_set_why: str | None
+    walk: WalkView | None
+    output: float | None = None  # the last voltage the bench set; None if it set none
+
+
+@dataclass(frozen=True)
+class BenchView:
+    """Everything the window shows of the bench at one moment; a snapshot, never changed.
+
+    `ready` is the core's verdict, `next` the one thing to do next and `waiting` why it is not ready."""
+
+    instruments: tuple[InstrumentView, ...]
+    roles: tuple[RoleView, ...]
+    ready: bool
+    next: str  # "add-instrument" | "choose-channels" | "connect" | ""
+    waiting: tuple[Reason, ...]
+    search: SearchView
+    drivers: tuple[search_module.DriverInfo, ...]
+    zero: ZeroView
+    problems: tuple[Problem, ...]
+    paused: bool = False
+
+
+# small helpers
+
+
+class _Invalid(ValueError):
+    """Text that is not an acceptable number; `args[0]` is the reason code."""
+
+
+def _parse_number(text: str) -> float:
+    """A number as a person types it: "25", "+5", "1e-3", " 0,01 "."""
+    if not isinstance(text, str):
+        raise _Invalid("not-a-number")
+    cleaned = text.strip()
+    if cleaned.lstrip("+-").lower() in _NOT_FINITE:
+        raise _Invalid("not-finite")
+    if not _NUMBER.fullmatch(cleaned):
+        raise _Invalid("not-a-number")
+    value = float(cleaned.replace(",", "."))
+    if not math.isfinite(value):
+        raise _Invalid("not-finite")
+    return value + 0.0  # -0 becomes 0
+
+
+def _parse_limit(name: str, text: str) -> float:
+    value = _parse_number(text)
+    if value < 0:
+        raise _Invalid("negative")
+    if name == "max_step" and value == 0:
+        raise _Invalid("zero-step")
+    if name == "step_delay" and value > _MAX_STEP_DELAY:
+        raise _Invalid("too-large", _MAX_STEP_DELAY)
+    return value
+
+
+def _limit_error(name: str, value: float | None) -> str | None:
+    """Why a value a file holds cannot be used: only a `step_delay` over the bound."""
+    if name == "step_delay" and value is not None and value > _MAX_STEP_DELAY:
+        return "too-large"
+    return None
+
+
+def _off_zero(value: float | None) -> bool:
+    """A voltage the bench set that is not zero."""
+    return value is not None and value != 0.0
+
+
+@dataclass(frozen=True)
+class _Kind:
+    """What the SDK knows about a role class."""
+
+    name: str
+    limits: tuple[tuple[str, str], ...]  # (name, unit) in the class's order
+    readings: tuple[tuple[str, str, str], ...]
+    setting: tuple[str, str, str] | None
+    whole: bool
+
+
+def _kind(name: str) -> _Kind:
+    try:
+        cls = sdk_roles.by_name(name)
+    except LookupError:
+        return _Kind(name, (), (), None, False)
+    units = cls.limit_units
+    return _Kind(
+        name,
+        tuple((limit, units.get(limit, "")) for limit in cls.limits),
+        tuple(cls.readings),
+        cls.setting,
+        cls.whole_instrument,
+    )
+
+
+@dataclass(frozen=True)
+class _RoleInfo:
+    name: str
+    kind: str
+    needed_by: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _Target:
+    """Where a role's saved channel leads on this PC."""
+
+    instrument: str | None  # the current name; None when the PC has no such instrument
+    channel: str | None
+    written: str
+    hidden: bool = False  # a simulated instrument, with the simulated ones off
+
+    @property
+    def usable(self) -> bool:
+        return self.instrument is not None and not self.hidden
+
+    @property
+    def text(self) -> str:
+        if self.channel is None:
+            return str(self.instrument)
+        return f"{self.instrument}:{self.channel}"
+
+
+class _Walk:
+    """A voltage on its way somewhere, one step at a time.
+
+    `limits` are the limits in force when it began: nothing changes them under it.
+    """
+
+    def __init__(
+        self,
+        target: float,
+        state: str,
+        limits: Mapping[str, float],
+        zero: bool = False,
+    ):
+        self.target = target
+        self.state = state  # "walking" | "stopping"
+        self.limits = dict(limits)
+        self.zero = zero  # a part of "outputs to zero"
+        self.plan: list | None = None  # [start, delta, steps, done]
+
+
+class _Agent:
+    """One instrument's thread: its bench run, its readings, its walks."""
+
+    def __init__(self, name: str):
+        self.name = name  # the name in the bench's files
+        self.iname = name  # the name `Instruments` knows it by
+        self.lock = (
+            threading.RLock()
+        )  # one unit of work, or one change of the instrument
+        self.plock = threading.Lock()  # the walks and flags other threads set
+        self.wake = threading.Event()
+        self.want = False  # the instrument should be connected
+        self.stop = False
+        self.dead = False
+        self.thread: threading.Thread | None = None
+        self.run_id: str | None = None
+        self.signature: tuple | None = None
+        self.failed: tuple | None = None  # a signature the driver refused
+        self.bindings: dict[str, dict] = {}
+        self.last_set: dict[str, float] = {}  # what this run knows of each channel
+        self.due: dict[str, float] = {}  # earliest clock time of a role's next set
+        self.walks: dict[str, _Walk] = {}
+        self.zero_requested = False
+        self.zero_active = False
+        self.zero_failed: dict[str, str] = {}
+        self.tick = False
+        self.walk_errors: dict[str, str] = {}
+        self.run_error: tuple[str, str] | None = None
+        self.broken: str | None = None  # the thread met an unexpected error
+        self.ready = threading.Event()  # `Instruments` has the instrument
+        self.ready.set()
+
+
+class LiveBench:
+    """The bench of one open group: this PC's instruments, the group's roles, and everything live.
+
+    Open it, call its actions from any thread, read `view()`, then `close()`; see the module
+    docstring. An action is refused with `BenchRefused` or returns without waiting for the
+    instruments: connecting, searching, setting outputs and zeroing go on in threads. What can
+    block is short: the bench's lock (held only to change state, never across a call out to
+    an instrument), and, in the actions that edit a settings file (`add_instrument`,
+    `rename_instrument`, `set_address`, `remove_instrument`, `bind`, `set_limit`), the write
+    of that file (milliseconds, longer on a slow disk). `open()` reads the two files before it
+    returns. `close()` waits up to its `timeout`."""
+
+    def __init__(
+        self,
+        *,
+        instruments_path: Path,
+        bench_path: Path,
+        plugins: Sequence[Plugin],
+        simulated: bool,
+        on_change: Callable[[frozenset[str]], None],
+        seed: Sequence[Path] = (),
+        read_every: float = 1.0,
+        warning_seconds: float = 10.0,
+        clock: Callable[[], float] = time.monotonic,
+        env: Mapping[str, object] | None = None,
+        wait: Callable[[threading.Event, float], bool] | None = None,
+    ):
+        """`wait(event, seconds)` is every pause of the bench's threads (the tick between
+        two readings, the delay between two steps of a walk): it returns True when the
+        event was set. `clock` times the steps and the 10-second rule. Tests inject
+        their own; real time is the default."""
+        self._instruments_path = Path(instruments_path)
+        self._bench_path = Path(bench_path)
+        self._plugins = sorted(plugins, key=lambda p: p.name)
+        self._simulated = simulated
+        self._on_change = on_change
+        self._seed = list(seed)
+        self._read_every = read_every
+        self._warning_seconds = warning_seconds
+        self._clock = clock
+        self._env = dict(env or {})
+        self._wait = wait or (lambda event, seconds: event.wait(seconds))
+
+        self._lock = threading.RLock()  # the model; never held across a call out
+        self._opened = False
+        self._open_done = threading.Event()
+        self._closing = False
+        self._closed = False
+        self._closed_event = threading.Event()
+        self._result: tuple[NotSafe, ...] | None = None
+        self._close_error: BaseException | None = None
+        self._file: dict[str, Instrument] = {}
+        self._group: dict[str, GroupRole] = {}
+        self._problems: list[Problem] = []
+        self._roles: list[_RoleInfo] = []
+        self._kinds: dict[str, _Kind] = {}
+        self._status: dict[str, Status] = {}
+        self._agents: dict[str, _Agent] = {}
+        self._readings: dict[str, dict[str, tuple[float | None, float]]] = {}
+        self._out: dict[str, float] = {}  # role -> the last voltage the bench set
+        self._lost: dict[
+            str, float
+        ] = {}  # role -> its value when the instrument was lost
+        self._accepted: set[str] = set()
+        self._warned: dict[str, float] = {}
+        self._search: search_module.Search | None = None
+        self._searching = False
+        self._found: list[search_module.Found] = []
+        self._searched: list[search_module.Searched] = []
+        self._drivers: tuple[search_module.DriverInfo, ...] = ()
+        self._zero_state = "idle"
+        self._zero_not_safe: list[NotSafe] = []
+        self._zero_open: set[str] = set()
+        self._zero_event = threading.Event()
+        self._zero_event.set()
+        self._paused = False
+        self._pause_event: threading.Event | None = None
+        self._instruments: Instruments | None = None
+        self._run_numbers = itertools.count(1)
+        self._threads: list[threading.Thread] = []
+        self._removing: dict[str, threading.Event] = {}  # names being removed
+
+        self._version = 0
+        self._cache: BenchView | None = None
+        self._cache_version = -1
+        self._pending: set[str] = set()
+        self._notify_wake = threading.Event()
+        self._notify_lock = threading.RLock()
+        self._silent = False
+        self._notifier: threading.Thread | None = None
+
+    # opening
+
+    def open(self) -> None:
+        """Load the two files (a damaged one is kept as `.damaged`), seed the group's,
+        and connect what the group uses. Returns at once; connecting goes on behind."""
+        with self._lock:
+            if self._opened or self._closing:
+                raise RuntimeError("the bench is open or closed already")
+            self._opened = True
+        try:
+            self._open()
+        finally:
+            self._open_done.set()
+
+    def _open(self) -> None:
+        try:
+            self._file = bench_module.load_instruments(self._instruments_path)
+        except BenchError:
+            self._file = {}
+            self._set_aside("damaged-instruments", self._instruments_path)
+        try:
+            bench_module.seed_group(self._bench_path, self._seed)
+        except OSError:
+            pass
+        try:
+            group = bench_module.load_group(self._bench_path)
+            self._group = dict(group.roles)
+        except BenchError:
+            self._group = {}
+            self._set_aside("damaged-bench", self._bench_path)
+        self._read_roles()
+        self._drivers = tuple(
+            search_module.drivers(self._plugins, simulated=self._simulated)
+        )
+        shown = {
+            name: item for name, item in self._file.items() if not self._hidden(item)
+        }
+        self._instruments = Instruments(
+            bench_module.Bench(shown, {}),
+            self._plugins,
+            on_change=self._on_status,
+            env=self._env,
+        )
+        self._status = dict(self._instruments.all())
+        self._notifier = threading.Thread(
+            target=self._notify_loop, name="livebench-notify", daemon=True
+        )
+        self._notifier.start()
+        for name in shown:
+            self._start_agent(name)
+        for name in self._used_instruments():
+            self._want_connected(self._agents[name])
+        self._mark("instruments", "roles", "ready", "problems")
+
+    def _set_aside(self, code: str, path: Path) -> None:
+        """Keep a file the bench cannot read beside itself; say where it went."""
+        moved = bench_module.keep_damaged(path)
+        if moved is None and path.exists():
+            number = 0
+            moved = path.with_name(path.name + ".damaged")
+            while moved.exists():
+                number += 1
+                moved = path.with_name(f"{path.name}.damaged.{number}")
+            try:
+                os.replace(path, moved)
+            except OSError:
+                moved = None
+        self._problems.append(Problem(code, (str(moved) if moved else "",)))
+
+    def _read_roles(self) -> None:
+        """The roles every installed experiment asks for, in order of first appearance."""
+        found: dict[str, str] = {}
+        needed: dict[str, list[str]] = {}
+        conflicts: dict[str, list[str]] = {}
+        for plugin in self._plugins:
+            for entry in plugin.entries:
+                if entry.kind != "experiment":
+                    continue
+                for item in entry.declared.get("roles", ()):
+                    name, kind = str(item["name"]), str(item["role"])
+                    if name not in found:
+                        found[name] = kind
+                    elif found[name] != kind:
+                        conflicts.setdefault(name, [found[name]])
+                        if kind not in conflicts[name]:
+                            conflicts[name].append(kind)
+                    users = needed.setdefault(name, [])
+                    if entry.name not in users:
+                        users.append(entry.name)
+        self._roles = [
+            _RoleInfo(name, kind, tuple(needed[name])) for name, kind in found.items()
+        ]
+        self._kinds = {info.kind: _kind(info.kind) for info in self._roles}
+        for name, kinds in conflicts.items():
+            self._problems.append(Problem("role-kind-conflict", (name, *kinds)))
+
+    # looking things up (under the model's lock)
+
+    def _lookup(self, driver: str) -> tuple[Entry | None, Plugin | None, str | None]:
+        """The entry and plugin a driver text names, else a plain reason why not."""
+        try:
+            entry = plugins_module.resolve(self._plugins, driver, "driver")
+        except PluginNotFound as error:
+            return None, None, str(error)
+        plugin = next(p for p in self._plugins if p.name == entry.plugin)
+        system = plugins_module.current_system()
+        if system not in plugin.systems:
+            works = ", ".join(plugin.systems) or "no system"
+            return (
+                entry,
+                plugin,
+                f"{plugin.name} is not for {system}; it is for {works}.",
+            )
+        return entry, plugin, None
+
+    def _hidden(self, instrument: Instrument) -> bool:
+        """A simulated instrument, while the simulated ones are off."""
+        if self._simulated:
+            return False
+        entry, _, _ = self._lookup(instrument.driver)
+        return entry is not None and entry.simulated
+
+    def _names(self) -> dict[str, str]:
+        """Every name and alias, lower case, to the instrument's current name."""
+        names: dict[str, str] = {}
+        for name in self._file:
+            names[name.casefold()] = name
+        for name, item in self._file.items():
+            for alias in item.aliases:
+                names.setdefault(alias.casefold(), name)
+        return names
+
+    def _target(self, role: str) -> _Target | None:
+        entry = self._group.get(role)
+        if entry is None or entry.channel is None:
+            return None
+        written, colon, channel = entry.channel.partition(":")
+        name = self._names().get(written.casefold())
+        if name is None:
+            return _Target(None, channel if colon else None, written)
+        return _Target(
+            name,
+            channel if colon else None,
+            written,
+            hidden=self._hidden(self._file[name]),
+        )
+
+    def _role_info(self, role: str) -> _RoleInfo:
+        for info in self._roles:
+            if info.name == role:
+                return info
+        raise BenchRefused("not-found", role)
+
+    def _bound(self) -> dict[str, _Target]:
+        """Role to target, for every shown role bound to an instrument of this PC."""
+        found = {}
+        for info in self._roles:
+            target = self._target(info.name)
+            if target is not None and target.usable:
+                found[info.name] = target
+        return found
+
+    def _roles_on(self, name: str) -> list[str]:
+        """The roles bound to the instrument `name`."""
+        return [r for r, t in self._bound().items() if t.instrument == name]
+
+    def _used_instruments(self) -> list[str]:
+        with self._lock:
+            used = {target.instrument for target in self._bound().values()}
+            return [name for name in self._file if name in used]
+
+    def _bindings(self, name: str) -> dict[str, dict]:
+        """The bench run's bindings for one instrument, from the model as it is now."""
+        with self._lock:
+            found = {}
+            for role, target in self._bound().items():
+                if target.instrument != name:
+                    continue
+                kind = self._kinds[self._role_info(role).kind]
+                limits = {}
+                if target.channel is not None:
+                    limits = dict(self._group[role].limits)
+                if any(_limit_error(key, value) for key, value in limits.items()):
+                    continue  # a limit the bench refuses: never sent to a driver
+                found[role] = {
+                    "name": role,
+                    "channel": target.channel,
+                    "role": kind.name,
+                    "limits": limits,
+                }
+            return found
+
+    @staticmethod
+    def _signature(bindings: Mapping[str, dict]) -> tuple:
+        return tuple(
+            (
+                role,
+                item["channel"],
+                item["role"],
+                tuple(sorted(item["limits"].items())),
+            )
+            for role, item in sorted(bindings.items())
+        )
+
+    def _walking(self, role: str) -> bool:
+        """The role has a walk (by hand, stopping or zeroing) in progress."""
+        target = self._target(role)
+        agent = self._agents.get(target.instrument) if target else None
+        if agent is None:
+            return False
+        with agent.plock:
+            return role in agent.walks
+
+    # the view
+
+    def view(self) -> BenchView:
+        """An immutable picture of the whole bench; cheap, from any thread."""
+        with self._lock:
+            if (
+                self._cache is None
+                or self._cache_version != self._version
+                or self._warned
+                or self._timed()
+            ):
+                self._cache = self._build()
+                self._cache_version = self._version
+            return self._cache
+
+    def _timed(self) -> bool:
+        """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
+        return self._zero_state == "running" or any(
+            a.walks for a in self._agents.values()
+        )
+
+    def _steps_left(self, a: _Agent, role: str, walk: _Walk) -> int:
+        """Steps a walk has still to send. Before its first step, from the last voltage the
+        bench set (zero if it set none); a channel whose voltage is unknown counts one."""
+        if walk.plan is not None:
+            _, delta, steps, done = walk.plan
+            return 0 if delta == 0 and done == 0 else steps - done
+        start = a.last_set.get(role, self._out.get(role))
+        if start is None:
+            return 1
+        delta = walk.target - start
+        if delta == 0:
+            return 0
+        largest = walk.limits.get("max_step")
+        if not largest:
+            return 1
+        return max(1, math.ceil(abs(delta) / largest - 1e-9))
+
+    def _walk_left(self, a: _Agent, role: str, walk: _Walk, now: float) -> float:
+        """Seconds a walk has still to run, at most: the wait for its next step, then one
+        delay for each step after it."""
+        left = self._steps_left(a, role, walk)
+        if left == 0:
+            return 0.0
+        delay = float(walk.limits.get("step_delay") or 0.0)
+        return max(0.0, a.due.get(role, 0.0) - now) + (left - 1) * delay
+
+    def _zero_left(self) -> float | None:
+        """Seconds the zero in progress has still to run, at most: the longest of the
+        channels' walks to zero, each followed by the delay `safe` waits for."""
+        if self._zero_state != "running":
+            return None
+        now = self._clock()
+        longest = 0.0
+        for a in list(self._agents.values()):
+            if not (a.zero_requested or a.zero_active):
+                continue
+            with a.plock:
+                walks = dict(a.walks)
+            for role, binding in list(a.bindings.items()):
+                if self._kinds[binding["role"]].setting is None:
+                    continue
+                walk = walks.get(role) or _Walk(
+                    0.0, "stopping", binding["limits"], True
+                )
+                delay = float(binding["limits"].get("step_delay") or 0.0)
+                wait = max(0.0, a.due.get(role, 0.0) - now)
+                left = self._steps_left(a, role, walk)
+                longest = max(longest, wait + left * delay)
+        return longest
+
+    def _not_safe(self) -> list[NotSafe]:
+        """Every channel not known to be at zero: the zero's failures, then the lost."""
+        found = list(self._zero_not_safe)
+        seen = {entry.role for entry in found}
+        for role, value in self._lost.items():
+            if role in seen:
+                continue
+            target = self._target(role)
+            text = target.text if target is not None else role
+            found.append(NotSafe(role, text, "lost", value))
+        return found
+
+    def _build(self) -> BenchView:
+        bound = self._bound()
+        used = {target.instrument for target in bound.values()}
+        owners: dict[tuple[str, str | None], str] = {}
+        for role, target in bound.items():
+            owners[(target.instrument, target.channel)] = role
+        shown = [item for item in self._file.values() if not self._hidden(item)]
+        instruments = tuple(self._instrument_view(i, i.name in used) for i in shown)
+        roles = tuple(self._role_view(info, owners, shown) for info in self._roles)
+        waiting: list[Reason] = []
+        if not shown:
+            waiting.append(Reason("no-instrument"))
+        if not bound:
+            waiting.append(Reason("no-channel"))
+        states = {}
+        for item in shown:
+            if item.name in used:
+                states[item.name] = self._state_of(item.name)
+                if states[item.name] in (State.CONNECTING, State.PREPARING):
+                    waiting.append(Reason("connecting", item.name))
+                elif states[item.name] is not State.CONNECTED:
+                    waiting.append(Reason("not-connected", item.name))
+        for view in roles:
+            if view.missing is not None:
+                waiting.append(Reason("missing", view.name, view.missing[1]))
+            if view.channel is None or view.accepted:
+                continue
+            if view.limits_state == "none":
+                waiting.append(Reason("no-limits", view.name))
+            elif view.limits_state == "incomplete":
+                waiting.append(Reason("limits-incomplete", view.name))
+        not_safe = self._not_safe()
+        for entry in not_safe:
+            waiting.append(Reason("not-safe", entry.role))
+        if self._zero_state == "running":
+            waiting.append(Reason("zeroing"))
+        if self._paused:
+            waiting.append(Reason("paused"))
+        if not shown:
+            following = "add-instrument"
+        elif not bound:
+            following = "choose-channels"
+        elif any(
+            state not in (State.CONNECTED, State.CONNECTING, State.PREPARING)
+            for state in states.values()
+        ):
+            following = "connect"
+        else:
+            following = ""
+        if self._zero_state == "running":
+            zero_state = "running"
+        else:
+            zero_state = "failed" if not_safe else "idle"
+        return BenchView(
+            instruments=instruments,
+            roles=roles,
+            ready=bool(bound) and not waiting,
+            next=following,
+            waiting=tuple(waiting),
+            search=SearchView(
+                self._searching, tuple(self._found), tuple(self._searched)
+            ),
+            drivers=self._drivers,
+            zero=ZeroView(zero_state, tuple(not_safe), self._zero_left()),
+            problems=tuple(self._problems) + tuple(self._live_problems()),
+            paused=self._paused,
+        )
+
+    def _live_problems(self) -> list[Problem]:
+        found = []
+        for name, agent in self._agents.items():
+            if agent.broken is not None:
+                found.append(Problem("thread-failed", (name, agent.broken)))
+            if agent.run_error is not None:
+                found.append(Problem("run-refused", (name, agent.run_error[1])))
+            for role, text in agent.walk_errors.items():
+                found.append(Problem("set-failed", (role, text)))
+        return found
+
+    def _state_of(self, name: str) -> State:
+        agent = self._agents.get(name)
+        if agent is not None and agent.broken is not None:
+            return State.NOT_RESPONDING
+        status = self._status.get(name)
+        return status.state if status is not None else State.NOT_CONNECTED
+
+    def _instrument_view(self, item: Instrument, in_use: bool) -> InstrumentView:
+        entry, plugin, problem = self._lookup(item.driver)
+        status = self._status.get(item.name)
+        needs: tuple[str, ...] = ()
+        if plugin is not None:
+            texts = []
+            for need in plugin.requires:
+                text = str(need["name"])
+                if need.get("why"):
+                    text += f": {need['why']}"
+                if need.get("url"):
+                    text += f" ({need['url']})"
+                texts.append(text)
+            needs = tuple(texts)
+        state = self._state_of(item.name)
+        reason = status.reason if status else None
+        agent = self._agents.get(item.name)
+        if agent is not None and agent.broken is not None:
+            reason = agent.broken
+        return InstrumentView(
+            name=item.name,
+            driver=item.driver,
+            driver_name=entry.name if entry is not None else item.driver,
+            address=item.address,
+            simulated=entry.simulated if entry is not None else False,
+            state=state.value,
+            reason=reason,
+            identity=status.identity if status else None,
+            channels=tuple(entry.declared.get("channels", ())) if entry else (),
+            in_use=in_use,
+            problem=problem,
+            needs=needs,
+        )
+
+    def _choices(
+        self,
+        info: _RoleInfo,
+        owners: Mapping[tuple[str, str | None], str],
+        shown: Sequence[Instrument],
+    ) -> tuple[Choice, ...]:
+        kind = self._kinds[info.kind]
+        found = []
+        for item in shown:
+            entry, _, _ = self._lookup(item.driver)
+            if entry is None or info.kind not in entry.declared.get("roles", ()):
+                continue
+            channels = (
+                [None] if kind.whole else list(entry.declared.get("channels", ()))
+            )
+            for channel in channels:
+                owner = owners.get((item.name, channel))
+                value = item.name if channel is None else f"{item.name}:{channel}"
+                found.append(
+                    Choice(
+                        value,
+                        item.name,
+                        channel,
+                        owner if owner != info.name else None,
+                    )
+                )
+        return tuple(found)
+
+    def _limits_state(self, info: _RoleInfo) -> tuple[tuple[LimitView, ...], str]:
+        kind = self._kinds[info.kind]
+        saved = self._group.get(info.name)
+        values = saved.limits if saved is not None else {}
+        limits = tuple(
+            LimitView(
+                name, unit, values.get(name), _limit_error(name, values.get(name))
+            )
+            for name, unit in kind.limits
+        )
+        if not limits:
+            return limits, "not-needed"
+        have = [limit.value is not None for limit in limits]
+        if any(limit.error for limit in limits):
+            return limits, "incomplete"  # until corrected
+        if all(have):
+            return limits, "set"
+        return limits, "incomplete" if any(have) else "none"
+
+    def _why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
+        """Why the role cannot be set to a voltage now: a code and a detail, or None."""
+        kind = self._kinds[info.kind]
+        if kind.setting is None:
+            return "no-setting", info.name
+        target = self._target(info.name)
+        if target is None or not target.usable:
+            return "not-bound", info.name
+        if self._zero_state == "running" or self._paused:
+            return "busy", info.name
+        if self._state_of(target.instrument) is not State.CONNECTED:
+            return "not-connected", target.instrument
+        limits, state = self._limits_state(info)
+        if any(limit.error for limit in limits):
+            return "no-limits", info.name
+        if state in ("none", "incomplete") and info.name not in self._accepted:
+            return "no-limits", info.name
+        return None
+
+    def _role_view(
+        self,
+        info: _RoleInfo,
+        owners: Mapping[tuple[str, str | None], str],
+        shown: Sequence[Instrument],
+    ) -> RoleView:
+        kind = self._kinds[info.kind]
+        target = self._target(info.name)
+        channel = None
+        missing = None
+        if target is not None:
+            if target.instrument is None:
+                missing = ("not-on-this-pc", target.written)
+            elif target.hidden:
+                missing = ("simulated-off", target.instrument)
+            else:
+                channel = target.text
+        limits, state = self._limits_state(info)
+        warned = self._warned.get(info.name)
+        remaining = None
+        if warned is not None:
+            remaining = max(0.0, self._warning_seconds - (self._clock() - warned))
+        live = (
+            channel is not None and self._state_of(target.instrument) is State.CONNECTED
+        )
+        values = self._readings.get(info.name, {}) if live else {}
+        readings = tuple(
+            ReadingView(name, unit, *values.get(name, (None, None)))
+            for name, unit, _ in kind.readings
+        )
+        why = self._why_not_set(info)
+        walk = None
+        agent = self._agents.get(target.instrument) if channel is not None else None
+        if agent is not None:
+            with agent.plock:
+                current = agent.walks.get(info.name)
+                if current is not None:
+                    walk = WalkView(
+                        current.target,
+                        current.state,
+                        self._walk_left(agent, info.name, current, self._clock()),
+                    )
+        return RoleView(
+            name=info.name,
+            kind=info.kind,
+            needed_by=info.needed_by,
+            channel=channel,
+            choices=self._choices(info, owners, shown),
+            missing=missing,
+            limits=limits,
+            limits_state=state,
+            accepted=info.name in self._accepted,
+            warning_remaining=remaining,
+            readings=readings,
+            setting=(
+                SettingView(kind.setting[0], kind.setting[1]) if kind.setting else None
+            ),
+            can_set=why is None,
+            cannot_set_why=why[0] if why else None,
+            walk=walk,
+            output=self._out.get(info.name) if channel is not None else None,
+        )
+
+    # telling the owner
+
+    def _mark(self, *parts: str) -> None:
+        with self._lock:
+            self._version += 1
+            self._pending.update(parts)
+        self._notify_wake.set()
+
+    def _notify_loop(self) -> None:
+        last = 0.0
+        while True:
+            self._notify_wake.wait()
+            gap = _GAP - (time.monotonic() - last)
+            if gap > 0:
+                time.sleep(gap)  # coalesces: a flood of changes is one call
+            with self._notify_lock:
+                if self._silent:
+                    return
+                with self._lock:
+                    parts = frozenset(self._pending)
+                    self._pending.clear()
+                    self._notify_wake.clear()
+                if parts:
+                    try:
+                        self._on_change(parts)
+                    except Exception:
+                        pass
+            last = time.monotonic()
+
+    def _on_status(self, status: Status) -> None:
+        with self._lock:
+            self._status[status.name] = status
+            agents = [a for a in self._agents.values() if a.iname == status.name]
+            if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
+                self._note_lost(status.name)
+        for agent in agents:
+            agent.wake.set()
+        self._mark("instruments", "ready")
+
+    def _note_lost(self, name: str) -> None:
+        """An instrument was lost: say so for every channel it left away from zero."""
+        for role in self._roles_on(name):
+            value = self._out.get(role)
+            if _off_zero(value):
+                self._lost[role] = value
+
+    # threads
+
+    def _spawn(self, name: str, target: Callable, *args: object) -> None:
+        thread = threading.Thread(
+            target=target, args=args, name=f"livebench-{name}", daemon=True
+        )
+        with self._lock:
+            self._threads = [t for t in self._threads if t.is_alive()]
+            self._threads.append(thread)
+        thread.start()
+
+    def _start_agent(self, name: str) -> _Agent:
+        agent = _Agent(name)
+        thread = threading.Thread(
+            target=self._agent_main,
+            args=(agent,),
+            name=f"livebench-agent-{name}",
+            daemon=True,
+        )
+        agent.thread = thread
+        with self._lock:
+            self._agents[name] = agent
+        thread.start()
+        return agent
+
+    def _agent_main(self, agent: _Agent) -> None:
+        try:
+            while not agent.stop:
+                agent.wake.clear()
+                try:
+                    delay = self._tend(agent)
+                except Exception as error:
+                    if agent.stop:
+                        break
+                    self._crashed(agent, error)
+                    delay = None
+                if agent.stop:
+                    break
+                if delay is None:
+                    woken = self._wait(agent.wake, self._read_every)
+                    agent.tick = not woken
+                elif delay > 0:
+                    self._wait(agent.wake, delay)
+        finally:
+            try:
+                with agent.lock:
+                    self._drop_run(agent, polite=True)
+                    self._finish_zero_early(agent)
+            except Exception:
+                pass
+
+    def _crashed(self, a: _Agent, error: Exception) -> None:
+        """An unexpected error in an instrument's thread: log it, show it, go on.
+
+        The instrument shows as not responding until `connect` tries it again.
+        """
+        traceback.print_exception(error, file=sys.stderr)
+        text = f"{type(error).__name__}: {error}"
+        with self._lock:
+            a.broken = text
+            self._note_lost(a.name)
+        with a.plock:
+            a.walks.clear()
+        try:
+            self._drop_run(a, polite=False)
+        except Exception:
+            pass
+        try:
+            self._finish_zero_early(a)
+        except Exception:
+            pass
+        self._mark("instruments", "problems", "roles", "ready", "zero")
+
+    # one unit of an agent's work
+
+    def _tend(self, a: _Agent) -> float | None:
+        """Do the next thing this instrument needs; the delay before the next, or None."""
+        with a.lock:
+            if a.stop:
+                return None
+            if a.broken is not None or self._status_state(a) is not State.CONNECTED:
+                self._lose(a)
+                return None
+            if self._paused:
+                self._drop_run(a, polite=True)
+                self._clear_readings(a)
+                self._check_paused()
+                return None
+            wanted = self._bindings(a.name)
+            signature = self._signature(wanted)
+            if signature != (a.signature or ()) and signature != a.failed:
+                self._rebind(a, wanted, signature)
+                return 0.0
+            if a.zero_requested:
+                self._begin_zero(a)
+                return 0.0
+            delay = None
+            if a.walks or a.zero_active:
+                delay = self._walk_round(a)
+            if a.tick and a.run_id is not None:
+                a.tick = False
+                self._read_all(a)
+            return delay
+
+    def _status_state(self, a: _Agent) -> State:
+        try:
+            return self._instruments.status(a.iname).state
+        except KeyError:
+            return State.NOT_CONNECTED
+
+    def _lose(self, a: _Agent) -> None:
+        """The instrument is not there: nothing runs on it; a zero asked of it ends."""
+        self._drop_run(a, polite=False)
+        with a.plock:
+            a.walks.clear()
+        self._clear_readings(a)
+        self._finish_zero_early(a)
+        self._check_paused()
+
+    def _clear_readings(self, a: _Agent) -> None:
+        with self._lock:
+            roles = [r for r in self._readings if self._on(r, a)]
+            for role in roles:
+                del self._readings[role]
+        if roles:
+            self._mark("readings")
+
+    def _on(self, role: str, a: _Agent) -> bool:
+        target = self._target(role)
+        return target is not None and target.instrument == a.name
+
+    def _call(self, a: _Agent, role: str, method: str, *args: object) -> object:
+        reply = self._instruments.request(
+            a.iname, "call", run=a.run_id, name=role, method=method, args=list(args)
+        )
+        return reply.get("value") if isinstance(reply, dict) else reply
+
+    def _rebind(self, a: _Agent, wanted: dict[str, dict], signature: tuple) -> None:
+        """The bench run no longer matches the bindings: end it and begin the right one.
+
+        Outputs are not touched; a channel that stays keeps what the run knows of it.
+        """
+        keep = {}
+        for role, old in a.bindings.items():
+            now = wanted.get(role)
+            if now is not None and now["channel"] == old["channel"]:
+                if role in a.last_set:
+                    keep[role] = a.last_set[role]
+            else:
+                a.due.pop(role, None)
+        for role in list(a.due):
+            if role not in wanted:
+                del a.due[role]
+        with a.plock:
+            for role in list(a.walks):
+                if role not in wanted:
+                    del a.walks[role]
+                else:
+                    a.walks[role].plan = None  # start again from where the run is
+        self._drop_run(a, polite=True)
+        a.failed = None
+        a.run_error = None
+        if not wanted:
+            self._mark("roles", "ready", "problems")
+            return
+        run_id = f"bench-{next(self._run_numbers)}"
+        held = False
+        try:
+            self._instruments.hold([a.iname])
+            held = True
+            self._instruments.request(
+                a.iname, "run.begin", run=run_id, bindings=list(wanted.values())
+            )
+        except Exception as error:
+            if held:
+                try:
+                    self._instruments.release([a.iname])
+                except KeyError:
+                    pass
+            a.failed = signature
+            a.run_error = (a.name, getattr(error, "message", None) or str(error))
+            self._mark("problems", "roles", "ready")
+            return
+        a.run_id, a.signature, a.bindings = run_id, signature, wanted
+        a.last_set.update(keep)
+        a.tick = True
+        self._mark("roles", "ready")
+
+    def _drop_run(self, a: _Agent, *, polite: bool) -> None:
+        if a.run_id is None:
+            return
+        if polite:
+            try:
+                self._instruments.request(a.iname, "run.end", run=a.run_id)
+            except Exception:
+                pass
+        try:
+            self._instruments.release([a.iname])
+        except KeyError:
+            pass
+        a.run_id = None
+        a.signature = None
+        a.bindings = {}
+        a.last_set.clear()
+
+    def _read_all(self, a: _Agent, besides: Sequence[str] = ()) -> None:
+        try:
+            for role in list(a.bindings):
+                if role not in besides:
+                    self._read_role(a, role)
+        except InstrumentLost:
+            self._clear_readings(a)
+
+    def _read_role(self, a: _Agent, role: str) -> None:
+        binding = a.bindings[role]
+        kind = self._kinds[binding["role"]]
+        values: dict[str, tuple[float | None, float]] = {}
+        for name, _, method in kind.readings:
+            try:
+                value = self._call(a, role, method)
+                number = float(value) if isinstance(value, int | float) else None
+            except InstrumentLost:
+                raise
+            except Exception:
+                number = None
+            values[name] = (number, time.time())
+        with self._lock:
+            target = self._target(role)
+            if (
+                target is None
+                or not target.usable
+                or target.instrument != a.name
+                or target.channel != binding["channel"]
+            ):
+                return  # the role moved while the instrument answered
+            self._readings[role] = values
+        self._mark("readings")
+
+    # remembering what was set
+
+    def _set_out(self, role: str, value: float) -> None:
+        with self._lock:
+            self._out[role] = value
+            if value == 0.0:
+                self._lost.pop(role, None)
+                self._zero_not_safe = [
+                    entry for entry in self._zero_not_safe if entry.role != role
+                ]
+        self._mark("roles", "zero", "ready")
+
+    # walks
+
+    def _walk_round(self, a: _Agent) -> float | None:
+        """One step of every walk that is due; the delay before the next one is."""
+        now = self._clock()
+        with a.plock:
+            current = list(a.walks.items())
+        sent = False
+        delay: float | None = None
+        for role, walk in current:
+            due = a.due.get(role, 0.0)
+            if due > now:
+                left = due - now
+                delay = left if delay is None else min(delay, left)
+                continue
+            more = self._advance(a, role, walk)
+            sent = True
+            with a.plock:
+                if a.walks.get(role) is walk and not more:
+                    del a.walks[role]
+            if more:
+                left = max(0.0, a.due.get(role, 0.0) - self._clock())
+                delay = left if delay is None else min(delay, left)
+        if sent:
+            self._mark("roles", "ready")
+            with a.plock:
+                moving = list(a.walks)
+            self._read_all(a, besides=moving)
+        with a.plock:
+            left_over = bool(a.walks)
+        if left_over:
+            return delay if delay is not None else 0.0
+        if a.zero_active:
+            # `safe` may send a set of its own: it waits for the step delay as well
+            wait = max([a.due.get(role, 0.0) for role in a.bindings] or [0.0])
+            wait -= self._clock()
+            if wait > 0:
+                return wait
+            self._end_zero(a)
+            return 0.0
+        return None
+
+    def _advance(self, a: _Agent, role: str, walk: _Walk) -> bool:
+        """Send the walk's next step; True while more steps are left."""
+        binding = a.bindings.get(role)
+        if binding is None:
+            return False
+        kind = self._kinds[binding["role"]]
+        try:
+            return self._step(a, role, walk, kind)
+        except Exception as error:
+            reason = (
+                getattr(error, "message", None) or str(error) or type(error).__name__
+            )
+            with a.plock:
+                a.walk_errors[role] = reason
+                if walk.zero or a.zero_active:
+                    a.zero_failed.setdefault(role, reason)
+            self._mark("problems")
+            return False
+
+    def _step(self, a: _Agent, role: str, walk: _Walk, kind: _Kind) -> bool:
+        setting, _, method = kind.setting
+        limits = walk.limits
+        if walk.plan is None:
+            start = a.last_set.get(role)
+            if start is None:
+                measure = next(m for n, _, m in kind.readings if n == setting)
+                start = float(self._call(a, role, measure))
+            delta = walk.target - start
+            largest = limits.get("max_step")
+            steps = 1
+            if largest:
+                steps = max(1, math.ceil(abs(delta) / largest - 1e-9))
+            walk.plan = [start, delta, steps, 0]
+        start, delta, steps, done = walk.plan
+        if delta == 0 and done == 0:  # already there: nothing to send
+            a.last_set[role] = walk.target
+            self._set_out(role, walk.target)
+            return False
+        done += 1
+        value = walk.target if done == steps else start + delta * done / steps
+        self._call(a, role, method, value)
+        a.last_set[role] = value
+        a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
+        walk.plan[3] = done
+        self._set_out(role, value)
+        self._read_role(a, role)
+        return done < steps
+
+    # zero
+
+    def zero(self) -> None:
+        """Stop every walk and bring every bound, connected channel to zero."""
+        with self._lock:
+            self._check_not_closed()
+            if self._paused:
+                raise BenchRefused("busy", "paused")
+            if self._zero_state == "running":
+                return
+            self._start_zero()
+
+    def _start_zero(self) -> None:
+        with self._lock:
+            agents = list(self._agents.values())
+            self._zero_state = "running"
+            self._zero_not_safe = []
+            self._zero_open = {a.name for a in agents}
+            self._zero_event.clear()
+            if not agents:
+                self._zero_state = "idle"
+                self._zero_event.set()
+            for agent in agents:
+                with agent.plock:
+                    agent.walks.clear()
+                    agent.walk_errors.clear()
+                    agent.zero_requested = True
+        for agent in agents:
+            agent.wake.set()
+        self._mark("zero", "roles", "ready")
+
+    def _begin_zero(self, a: _Agent) -> None:
+        with a.plock:
+            a.zero_requested = False
+        a.zero_active = True
+        a.zero_failed = {}
+        with a.plock:
+            for role, binding in a.bindings.items():
+                if self._kinds[binding["role"]].setting is not None:
+                    a.walks[role] = _Walk(0.0, "stopping", binding["limits"], True)
+            empty = not a.walks
+        if empty:
+            self._end_zero(a)
+
+    def _end_zero(self, a: _Agent) -> None:
+        """Every walk of the zero is over: the run's `safe` final word, then the report."""
+        failed = dict(a.zero_failed)
+        a.zero_active = False
+        a.zero_failed = {}
+        if a.bindings and a.run_id is not None:
+            try:
+                reply = self._instruments.request(
+                    a.iname,
+                    "safe",
+                    quiet=self._call_timeout(a),
+                    run=a.run_id,
+                )
+                results = reply.get("results") if isinstance(reply, dict) else None
+                for role, message in (results or {}).items():
+                    binding = a.bindings.get(role)
+                    if message:
+                        failed.setdefault(role, str(message))
+                    elif role not in failed and binding is not None:
+                        if self._kinds[binding["role"]].setting is not None:
+                            a.last_set[role] = 0.0
+                            self._set_out(role, 0.0)
+                        a.due[role] = self._clock() + float(
+                            binding["limits"].get("step_delay") or 0.0
+                        )
+            except Exception as error:
+                text = getattr(error, "message", None) or str(error)
+                for role in a.bindings:
+                    failed.setdefault(role, text)
+        else:
+            for role in self._bindings(a.name):
+                failed.setdefault(role, "no run could be begun on the instrument")
+        report = [
+            NotSafe(role, self._channel_text(role, a), reason, self._out.get(role))
+            for role, reason in failed.items()
+        ]
+        self._zero_done(a.name, report)
+
+    def _call_timeout(self, a: _Agent) -> float:
+        with self._lock:
+            item = self._file.get(a.name)
+        return item.call_timeout if item is not None else 30.0
+
+    def _channel_text(self, role: str, a: _Agent) -> str:
+        with self._lock:
+            target = self._target(role)
+        return target.text if target is not None and target.usable else a.name
+
+    def _finish_zero_early(self, a: _Agent) -> None:
+        """A zero is asked of an instrument that cannot be reached, or whose thread
+        ends: say which of its channels are not known to be at zero, and end it."""
+        with a.plock:
+            asked = a.zero_requested or a.zero_active
+            a.zero_requested = False
+            failed = dict(a.zero_failed)
+            a.zero_failed = {}
+            a.walks.clear()
+        if not asked:
+            return
+        a.zero_active = False
+        with self._lock:
+            roles = self._roles_on(a.name)
+            values = {role: self._out.get(role) for role in roles}
+        report = []
+        for role in roles:
+            if role in failed:
+                reason = failed[role]
+            elif _off_zero(values[role]):
+                reason = "lost"
+            else:
+                continue
+            report.append(
+                NotSafe(role, self._channel_text(role, a), reason, values[role])
+            )
+        self._zero_done(a.name, report)
+
+    def _zero_done(self, name: str, report: list[NotSafe]) -> None:
+        with self._lock:
+            self._zero_not_safe.extend(report)
+            self._zero_open.discard(name)
+            if self._zero_open:
+                return
+            self._zero_state = "idle"  # `not_safe` tells a failed one, in the view
+            self._zero_event.set()
+        self._mark("zero", "roles", "ready")
+
+    # pausing, for the run screen
+
+    def pause_live(self) -> threading.Event:
+        """End the bench runs and stop the readings, instruments left connected.
+
+        Refused "busy" while a walk or a zero goes on, and "output-not-zero" while a
+        channel the bench set is not at zero. The event is set once no bench run is
+        begun.
+        """
+        event = threading.Event()
+        with self._lock:
+            self._check_not_closed()
+            if self._zero_state == "running":
+                raise BenchRefused("busy", "zeroing")
+            for role in self._bound():
+                if self._walking(role):
+                    raise BenchRefused("busy", role)
+            for role in self._bound():
+                if _off_zero(self._out.get(role)):
+                    raise BenchRefused("output-not-zero", (role, self._out[role]))
+            self._paused = True
+            self._pause_event = event
+            agents = list(self._agents.values())
+        for agent in agents:
+            agent.wake.set()
+        self._check_paused()
+        self._mark("roles", "ready")
+        return event
+
+    def resume_live(self) -> None:
+        """Begin the bench runs again and go on with the readings."""
+        with self._lock:
+            self._paused = False
+            self._pause_event = None
+            agents = list(self._agents.values())
+        for agent in agents:
+            agent.wake.set()
+        self._mark("roles", "ready")
+
+    def _check_paused(self) -> None:
+        with self._lock:
+            event = self._pause_event
+            if (
+                event is not None
+                and self._paused
+                and all(a.run_id is None for a in self._agents.values())
+            ):
+                event.set()
+
+    # instruments
+
+    def _check_not_closed(self) -> None:
+        if (
+            self._closing
+            or self._closed
+            or not self._opened
+            or not self._open_done.is_set()
+        ):
+            raise BenchRefused("closed")
+
+    def _save_instruments(self, before: dict[str, Instrument]) -> None:
+        try:
+            bench_module.save_instruments(self._instruments_path, self._file)
+        except (BenchError, OSError) as error:
+            self._file = before
+            raise BenchRefused("not-saved", str(error)) from None
+
+    def _save_group(self, before: dict[str, GroupRole]) -> None:
+        try:
+            bench_module.save_group(
+                self._bench_path, bench_module.GroupBench(self._group)
+            )
+        except (BenchError, OSError) as error:
+            self._group = before
+            raise BenchRefused("not-saved", str(error)) from None
+
+    def _instrument(self, name: str) -> Instrument:
+        item = self._file.get(name) if isinstance(name, str) else None
+        if item is None or self._hidden(item):
+            raise BenchRefused("not-found", name)
+        return item
+
+    def _check_name(self, new: str, *, besides: str | None = None) -> str:
+        text = new.strip() if isinstance(new, str) else ""
+        if not text:
+            raise BenchRefused("empty-name")
+        if not _NAME.fullmatch(text):
+            raise BenchRefused("bad-name", text)
+        taken = {}
+        for name, item in self._file.items():
+            if name == besides:
+                continue
+            taken[name.casefold()] = name
+            for alias in item.aliases:
+                taken[alias.casefold()] = name
+        if text.casefold() in taken:
+            raise BenchRefused("exists", text)
+        return text
+
+    def _check_idle(self) -> None:
+        if self._zero_state == "running":
+            raise BenchRefused("busy", "zeroing")
+
+    def _check_still(self, role: str) -> None:
+        """The role may be changed: nothing walks it and nothing zeroes."""
+        if self._zero_state == "running":
+            raise BenchRefused("busy", "zeroing")
+        if self._walking(role):
+            raise BenchRefused("busy", role)
+
+    def _check_detach(self, names: Sequence[str]) -> None:
+        """Nothing is taken from the channels of these instruments while one is not
+        at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""
+        roles = [role for name in names for role in self._roles_on(name)]
+        for role in roles:
+            if self._walking(role):
+                raise BenchRefused("busy", role)
+        for role in roles:
+            if _off_zero(self._out.get(role)):
+                raise BenchRefused("output-not-zero", (role, self._out[role]))
+
+    def _forget(self, roles: Sequence[str]) -> None:
+        """Roles whose channel changes or goes: what is known of them ends."""
+        for role in roles:
+            self._accepted.discard(role)
+            self._warned.pop(role, None)
+            self._readings.pop(role, None)
+            self._out.pop(role, None)
+            self._lost.pop(role, None)
+
+    def add_instrument(self, name: str, driver: str, address: str) -> None:
+        """Add an instrument (name, driver, address) to this PC's file and to the bench."""
+        with self._lock:
+            self._check_not_closed()
+            text = self._check_name(name)
+            ref = driver.strip() if isinstance(driver, str) else ""
+            entry, _, _ = self._lookup(ref) if ref else (None, None, None)
+            if entry is None or (entry.simulated and not self._simulated):
+                raise BenchRefused("unknown-driver", ref)
+            place = address.strip() if isinstance(address, str) else ""
+            if not place:
+                raise BenchRefused("empty-address")
+            self._check_address(text, ref, place)
+            item = Instrument(text, ref, place, {}, {})
+            before = dict(self._file)
+            self._file[text] = item
+            self._save_instruments(before)
+            pending = self._removing.get(text)
+            if pending is None:
+                self._instruments.add(item)
+                self._status[text] = self._instruments.status(text)
+            else:  # the instrument of that name is still being ended: add behind it
+                self._status[text] = Status(
+                    text, State.NOT_CONNECTED, driver=item.driver, address=item.address
+                )
+        agent = self._start_agent(text)
+        if pending is not None:
+            agent.ready.clear()
+            self._spawn(text, self._add_op, agent, item, pending)
+        self._mark("instruments", "roles", "ready")
+
+    def _check_address(self, name: str, driver: str, address: str) -> None:
+        """Refuse an address another instrument of this PC has under the same driver,
+        the hidden simulated ones included."""
+        for other in self._file.values():
+            if (
+                other.name != name
+                and other.driver == driver
+                and other.address.strip() == address
+            ):
+                raise BenchRefused("address-in-use", other.name)
+
+    def _add_op(
+        self, agent: _Agent, item: Instrument, pending: threading.Event
+    ) -> None:
+        pending.wait(30)
+        try:
+            self._instruments.add(item)
+        except Exception:
+            pass
+        agent.ready.set()
+        agent.wake.set()
+
+    def rename_instrument(self, name: str, new: str) -> None:
+        """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
+        with self._lock:
+            self._check_not_closed()
+            old = self._instrument(name)
+            self._check_idle()
+            text = self._check_name(new, besides=name)
+            if text == name:
+                raise BenchRefused("exists", text)
+            same = text.casefold() == name.casefold()
+            aliases = tuple(a for a in old.aliases if a.casefold() != text.casefold())
+            if not same:
+                aliases += (name,)
+            item = dataclasses.replace(old, name=text, aliases=aliases)
+            before_file, before_group = dict(self._file), dict(self._group)
+            known = {name.casefold(), *(a.casefold() for a in old.aliases)}
+            self._file = {
+                (text if key == name else key): (item if key == name else value)
+                for key, value in self._file.items()
+            }
+            self._save_instruments(before_file)
+            moved = {}
+            for role, entry in self._group.items():
+                written, colon, channel = (entry.channel or "").partition(":")
+                if entry.channel is not None and written.casefold() in known:
+                    entry = GroupRole(text + colon + channel, entry.limits)
+                moved[role] = entry
+            self._group = moved
+            try:
+                self._save_group(before_group)
+            except BenchRefused:
+                self._file = before_file
+                raise
+            agent = self._agents.pop(name)
+            agent.name = text
+            self._agents[text] = agent
+            if name in self._status:
+                self._status[text] = dataclasses.replace(
+                    self._status.pop(name), name=text
+                )
+        self._spawn(text, self._replace_op, agent, item, False)
+        self._mark("instruments", "roles", "ready")
+
+    def set_address(self, name: str, address: str) -> None:
+        """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
+        with self._lock:
+            self._check_not_closed()
+            old = self._instrument(name)
+            self._check_idle()
+            place = address.strip() if isinstance(address, str) else ""
+            if not place:
+                raise BenchRefused("empty-address")
+            if place == old.address:
+                return
+            self._check_address(name, old.driver, place)
+            self._check_detach([name])
+            item = dataclasses.replace(old, address=place)
+            before = dict(self._file)
+            self._file[name] = item
+            self._save_instruments(before)
+            self._forget(self._roles_on(name))  # another address, another instrument
+            agent = self._agents[name]
+        self._spawn(name, self._replace_op, agent, item, True)
+        self._mark("instruments", "roles", "ready")
+
+    def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
+        """Give the live instrument its new settings; connect again if it was wanted."""
+        with agent.lock:
+            was = self._status_state(agent) is State.CONNECTED
+            if reconnect:
+                self._drop_run(agent, polite=True)
+            try:
+                self._instruments.replace(agent.iname, item)
+                agent.iname = item.name
+            except Exception:
+                return
+        if reconnect and (was or agent.want):
+            self._want_connected(agent)
+
+    def remove_instrument(self, name: str) -> None:
+        """Take an instrument off this PC's file; refused while a role on it is away from zero."""
+        with self._lock:
+            self._check_not_closed()
+            self._instrument(name)
+            self._check_idle()
+            self._check_detach([name])
+            before = dict(self._file)
+            roles = self._roles_on(name)
+            del self._file[name]
+            self._save_instruments(before)
+            self._forget(roles)
+            agent = self._agents.pop(name)
+            self._status.pop(name, None)
+            gone = self._removing[name] = threading.Event()
+        agent.want = False
+        self._spawn(name, self._remove_op, agent, gone)
+        self._mark("instruments", "roles", "ready")
+
+    def _remove_op(self, agent: _Agent, gone: threading.Event) -> None:
+        with agent.lock:
+            agent.stop = agent.dead = True
+            self._drop_run(agent, polite=True)
+            try:
+                self._instruments.remove(agent.iname)
+            except Exception:
+                pass
+        gone.set()
+        with self._lock:
+            for key, value in list(self._removing.items()):
+                if value is gone:
+                    del self._removing[key]
+        agent.wake.set()
+        self._mark("instruments", "roles", "ready")
+
+    def _want_connected(self, agent: _Agent) -> None:
+        agent.want = True
+        if self._state_of(agent.name) in (State.CONNECTING, State.PREPARING):
+            return  # one is on its way; another would only queue behind it
+        self._spawn(agent.name, self._connect_op, agent)
+
+    def _connect_op(self, agent: _Agent) -> None:
+        agent.ready.wait(30)
+        for _ in range(3):
+            if not agent.want or self._closing or agent.dead:
+                return
+            try:
+                self._instruments.connect(agent.iname)
+            except KeyError:
+                continue
+            except Exception:
+                return
+            break
+        if not agent.want:
+            try:
+                self._instruments.disconnect(agent.iname)
+            except Exception:
+                pass
+
+    def connect(self, name: str | None = None) -> None:
+        """Connect one instrument, or every one in use; returns at once."""
+        with self._lock:
+            self._check_not_closed()
+            if name is not None:
+                self._instrument(name)
+            self._check_idle()
+            names = [name] if name is not None else self._used_instruments()
+            agents = [self._agents[n] for n in names]
+        for agent in agents:
+            if agent.broken is not None:
+                with self._lock:
+                    agent.broken = None  # a new try
+                agent.wake.set()
+                self._mark("instruments", "problems", "ready")
+            if self._state_of(agent.name) is not State.CONNECTED:
+                self._want_connected(agent)
+
+    def disconnect(self, name: str | None = None) -> None:
+        """Disconnect one instrument, or every one; returns at once.
+
+        Refused "output-not-zero" while a channel of it is away from zero: bring the
+        outputs to zero first.
+        """
+        with self._lock:
+            self._check_not_closed()
+            if name is not None:
+                self._instrument(name)
+            self._check_idle()
+            names = [name] if name is not None else list(self._agents)
+            self._check_detach(names)
+            agents = [self._agents[n] for n in names]
+        for agent in agents:
+            agent.want = False
+            self._spawn(agent.name, self._disconnect_op, agent)
+
+    def _disconnect_op(self, agent: _Agent) -> None:
+        try:
+            self._instruments.disconnect(agent.iname)
+        except Exception:
+            pass
+
+    # search
+
+    def search(self) -> None:
+        """Ask every installed driver which instruments it can find; results come to
+        the view."""
+        with self._lock:
+            self._check_not_closed()
+            if self._searching:
+                return
+            self._searching = True
+            self._found, self._searched = [], []
+            current = search_module.Search(
+                self._plugins,
+                simulated=self._simulated,
+                on_found=self._on_found,
+                on_searched=self._on_searched,
+                on_done=self._on_done,
+                env=self._env,
+            )
+            self._search = current
+        current.start()
+        self._mark("search")
+
+    def _on_found(self, found: search_module.Found) -> None:
+        with self._lock:
+            self._found.append(found)
+        self._mark("search")
+
+    def _on_searched(self, searched: search_module.Searched) -> None:
+        with self._lock:
+            self._searched.append(searched)
+        self._mark("search")
+
+    def _on_done(self) -> None:
+        with self._lock:
+            self._searching = False
+        self._mark("search")
+
+    def cancel_search(self) -> None:
+        """End a running search for instruments; nothing happens when none runs."""
+        with self._lock:
+            current = self._search if self._searching else None
+        if current is not None:
+            self._spawn("cancel-search", current.cancel)
+
+    # channels
+
+    def bind(self, role: str, channel: str | None) -> None:
+        """Choose the channel a role plays, saved at once; None leaves the role unbound.
+
+        Refused "busy" while the role walks, and "output-not-zero" while its channel is
+        away from zero.
+        """
+        with self._lock:
+            self._check_not_closed()
+            info = self._role_info(role)
+            kind = self._kinds[info.kind]
+            text = name = None
+            rest = None
+            if channel is not None:
+                if not isinstance(channel, str):
+                    raise BenchRefused("unknown-channel", channel)
+                written, colon, rest = channel.strip().partition(":")
+                name = self._names().get(written.casefold())
+                item = self._file.get(name) if name else None
+                if item is None or self._hidden(item):
+                    raise BenchRefused("unknown-channel", channel)
+                entry, _, _ = self._lookup(item.driver)
+                if entry is None:
+                    raise BenchRefused("unknown-channel", channel)
+                if kind.whole:
+                    if colon:
+                        raise BenchRefused("unknown-channel", channel)
+                    rest = None
+                elif not colon or rest not in entry.declared.get("channels", ()):
+                    raise BenchRefused("unknown-channel", channel)
+                if info.kind not in entry.declared.get("roles", ()):
+                    raise BenchRefused("wrong-kind", name)
+                for other, target in self._bound().items():
+                    if (
+                        other != role
+                        and target.instrument == name
+                        and target.channel == rest
+                    ):
+                        raise BenchRefused("taken", other)
+                text = name if rest is None else f"{name}:{rest}"
+            current = self._group.get(role, GroupRole())
+            if current.channel == text:
+                return
+            self._check_still(role)
+            value = self._out.get(role)
+            if _off_zero(value):
+                raise BenchRefused("output-not-zero", (role, value))
+            previous = self._target(role)
+            before = dict(self._group)
+            self._group[role] = GroupRole(text, dict(current.limits))
+            self._save_group(before)
+            self._forget([role])
+            touched = {previous.instrument} if previous is not None else set()
+            touched.add(name)
+            agents = [self._agents[n] for n in touched if n in self._agents]
+            wanted = self._agents.get(name) if text is not None else None
+        for agent in agents:
+            agent.wake.set()
+        if wanted is not None and self._state_of(name) is not State.CONNECTED:
+            self._want_connected(wanted)
+        self._mark("roles", "ready", "readings")
+
+    # limits and the 10-second rule
+
+    def set_limit(self, role: str, limit: str, text: str | None) -> None:
+        """Set one limit of a role from what a person typed; None or "" clears it.
+
+        Refused "busy" while the role walks or a zero goes on; "output-not-zero" to
+        clear a limit while the channel is away from zero; "below-output" for a
+        maximum voltage under the voltage the channel is at.
+        """
+        with self._lock:
+            self._check_not_closed()
+            info = self._role_info(role)
+            names = [name for name, _ in self._kinds[info.kind].limits]
+            if limit not in names:
+                raise BenchRefused("not-found", limit)
+            value = None
+            if text is not None and not isinstance(text, str):
+                raise BenchRefused("invalid", "not-a-number")
+            if text is not None and text.strip():
+                try:
+                    value = _parse_limit(limit, text)
+                except _Invalid as error:
+                    raise BenchRefused(
+                        "invalid",
+                        error.args[0] if len(error.args) == 1 else error.args,
+                    ) from None
+            self._check_still(role)
+            out = self._out.get(role)
+            if value is None and _off_zero(out):
+                raise BenchRefused("output-not-zero", (role, out))
+            if (
+                limit == "max_voltage"
+                and value is not None
+                and out is not None
+                and abs(out) > value
+            ):
+                raise BenchRefused("below-output", out)
+            current = self._group.get(role, GroupRole())
+            limits = dict(current.limits)
+            if value is None:
+                limits.pop(limit, None)
+            else:
+                limits[limit] = value
+            before = dict(self._group)
+            self._group[role] = GroupRole(current.channel, limits)
+            self._save_group(before)
+            if self._limits_state(info)[1] == "set":
+                self._accepted.discard(role)
+                self._warned.pop(role, None)
+            target = self._target(role)
+            agent = self._agents.get(target.instrument) if target else None
+        if agent is not None:
+            agent.wake.set()
+        self._mark("roles", "ready")
+
+    def warn(self, role: str) -> None:
+        """Start the countdown before working without limits is accepted."""
+        with self._lock:
+            self._check_not_closed()
+            info = self._role_info(role)
+            self._check_still(role)
+            limits, state = self._limits_state(info)
+            for limit in limits:
+                if limit.error:  # no way round a value the bench refuses
+                    raise BenchRefused("invalid", (limit.error, _MAX_STEP_DELAY))
+            if state in ("set", "not-needed"):
+                raise BenchRefused("limits-set", role)
+            if role in self._accepted:
+                return  # accepted already: nothing to count down
+            self._warned[role] = self._clock()
+        self._mark("roles")
+
+    def accept(self, role: str) -> None:
+        """Accept working without limits, once `warning_seconds` have passed since `warn`."""
+        with self._lock:
+            self._check_not_closed()
+            info = self._role_info(role)
+            self._check_still(role)
+            started = self._warned.get(role)
+            if started is None:
+                raise BenchRefused("not-warned", role)
+            if self._limits_state(info)[1] in ("set", "not-needed"):
+                self._warned.pop(role, None)
+                raise BenchRefused("limits-set", role)
+            left = self._warning_seconds - (self._clock() - started)
+            if left > 0:
+                raise BenchRefused("too-early", left)
+            del self._warned[role]
+            self._accepted.add(role)
+        self._mark("roles", "ready")
+
+    def cancel_warning(self, role: str) -> None:
+        """Drop the 10-second warning of a role that was asked to work without limits."""
+        with self._lock:
+            self._role_info(role)
+            self._check_still(role)
+            self._warned.pop(role, None)
+        self._mark("roles")
+
+    # setting a voltage by hand
+
+    def set(self, role: str, text: str) -> None:
+        """Walk the role's channel to a voltage, under its limits; returns at once."""
+        with self._lock:
+            self._check_not_closed()
+            info = self._role_info(role)
+            why = self._why_not_set(info)
+            if why is not None:
+                raise BenchRefused(*why)
+            try:
+                value = _parse_number(text)
+            except _Invalid as error:
+                raise BenchRefused("invalid", error.args[0]) from None
+            limits = self._group.get(role, GroupRole()).limits
+            largest = limits.get("max_voltage")
+            if largest is not None and abs(value) > largest:
+                raise BenchRefused("beyond-limit", largest)
+            agent = self._agents[self._target(role).instrument]
+            with (
+                agent.plock
+            ):  # under the model's lock: a zero or a rebind cannot slip in
+                agent.walks[role] = _Walk(value, "walking", limits)
+                agent.walk_errors.pop(role, None)
+        agent.wake.set()
+        self._mark("roles", "problems")
+
+    def stop(self, role: str) -> None:
+        """Bring the channel back to zero: a walk ends and walks back; a channel the
+        bench left away from zero is walked there; otherwise nothing is done."""
+        with self._lock:
+            self._check_not_closed()
+            self._role_info(role)
+            if self._zero_state == "running" or self._paused:
+                raise BenchRefused("busy", role)
+            target = self._target(role)
+            if target is None or not target.usable:
+                return
+            agent = self._agents.get(target.instrument)
+            if agent is None:
+                return
+            with agent.plock:
+                current = agent.walks.get(role)
+                if current is not None:
+                    agent.walks[role] = _Walk(0.0, "stopping", current.limits)
+                    acted = True
+                else:
+                    acted = False
+            if not acted:
+                if not _off_zero(self._out.get(role)):
+                    return
+                if self._state_of(target.instrument) is not State.CONNECTED:
+                    raise BenchRefused("not-connected", target.instrument)
+                limits = self._group.get(role, GroupRole()).limits
+                with agent.plock:
+                    agent.walks[role] = _Walk(0.0, "stopping", limits)
+        agent.wake.set()
+        self._mark("roles")
+
+    # closing
+
+    @property
+    def instruments(self) -> Instruments:
+        """The instruments, for the run screen: it runs on the same connections."""
+        return self._instruments
+
+    def pids(self) -> list[int]:
+        """The process ids of the driver workers running (for diagnostics and tests)."""
+        return self._instruments.pids() if self._instruments is not None else []
+
+    def close(self, timeout: float = 60.0) -> tuple[NotSafe, ...]:
+        """Bring every output to zero, end the bench runs, disconnect, end the workers.
+
+        Returns what could not be made safe, within about `timeout` seconds. May be
+        called twice, from any thread (also from `on_change`), also during `open()`.
+        `()` is only ever returned when everything is at zero. A call that finds another
+        closing still running when its own `timeout` is up (or that is made from
+        `on_change` while it runs) answers one `NotSafe` with the reason
+        "close-still-running". If the closing itself raised an `Exception`, that error is
+        raised again by every later call. A `KeyboardInterrupt` or `SystemExit` in the
+        closing propagates once, to the caller it hit; later calls answer one `NotSafe`
+        with the reason "close-failed" (it is not known that the outputs are at zero).
+        After it returns nothing runs and `on_change` is never called again.
+        """
+        deadline = time.monotonic() + timeout
+        with self._lock:
+            if self._result is not None:
+                return self._answer()
+            waiter = self._closing
+            self._closing = True
+        if waiter:
+            if threading.current_thread() is not self._notifier:
+                self._closed_event.wait(max(0.0, deadline - time.monotonic()))
+            if self._result is not None:
+                return self._answer()
+            return (NotSafe("", "", "close-still-running"),)
+        report: list[NotSafe] = []
+        try:
+            report = self._shutdown(deadline)
+        except Exception as error:
+            self._close_error = error
+            raise
+        except BaseException:
+            report = [
+                NotSafe("", "", "close-failed")
+            ]  # Ctrl+C is not the close's result
+            raise
+        finally:
+            self._result = tuple(report)
+            self._closed = True
+            self._closed_event.set()
+        return self._result
+
+    def _answer(self) -> tuple[NotSafe, ...]:
+        if self._close_error is not None:
+            raise self._close_error
+        assert self._result is not None
+        return self._result
+
+    def _left(self, deadline: float, least: float = 0.0) -> float:
+        return max(least, deadline - time.monotonic())
+
+    def _shutdown(self, deadline: float) -> list[NotSafe]:
+        if not self._opened:
+            return []
+        self._open_done.wait(self._left(deadline))
+        if self._instruments is None:
+            return []
+        with self._lock:
+            self._paused = False
+            self._pause_event = None
+            self._accepted.clear()  # an acceptance ends with the bench
+            self._warned.clear()
+            current = self._search
+        if current is not None:
+            current.cancel()
+        agents = list(self._agents.values())
+        for agent in agents:
+            agent.want = False
+        with self._lock:
+            running = self._zero_state == "running"
+        if not running:
+            self._start_zero()
+        self._zero_event.wait(self._left(deadline))
+        with self._lock:
+            report = self._not_safe()
+            seen = {entry.role for entry in report}
+            for name in sorted(self._zero_open):
+                for role in self._roles_on(name):
+                    if role not in seen:
+                        text = self._target(role).text
+                        report.append(
+                            NotSafe(
+                                role,
+                                text,
+                                "did not finish in time",
+                                self._out.get(role),
+                            )
+                        )
+        for agent in agents:
+            agent.stop = True
+            agent.wake.set()
+        until = time.monotonic() + min(_AGENT_JOIN, self._left(deadline, 0.5))
+        for agent in agents:
+            if agent.thread is not None:
+                agent.thread.join(max(0.0, until - time.monotonic()))
+        self._instruments.close()  # also cuts a call that never answers
+        with self._lock:
+            threads = list(self._threads)
+        for agent in agents:
+            if agent.thread is not None:
+                threads.append(agent.thread)
+        until = time.monotonic() + self._left(deadline, 1.0)
+        for thread in threads:
+            if thread is not threading.current_thread():
+                thread.join(max(0.0, until - time.monotonic()))
+        self._silent = True
+        self._notify_wake.set()
+        if self._notify_lock.acquire(timeout=1.0):  # a call in progress ends first
+            self._notify_lock.release()
+        notifier = self._notifier
+        if notifier is not None and notifier is not threading.current_thread():
+            notifier.join(1.0)
+        return report

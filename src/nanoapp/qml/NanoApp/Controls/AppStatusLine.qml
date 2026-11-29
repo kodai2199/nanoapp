@@ -10,6 +10,8 @@ Rectangle {
 
     property var hints: []
     property string stateText
+    // True when the slot holds something: an item of the slot cannot tell, as it is not shown while the slot is hidden.
+    property bool trailingShown: false
     default property alias trailing: slot.data
 
     implicitHeight: Theme.statusLineHeight
@@ -34,11 +36,15 @@ Rectangle {
             spacing: Theme.space4 + Theme.space1
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            // The keys take what the right side leaves, so that the right side stays at the right.
+            Layout.maximumWidth: Infinity
 
             Repeater {
                 model: root.hints
 
                 RowLayout {
+                    objectName: "statusHint"
+
                     required property var modelData
 
                     spacing: Theme.space2 - Theme.space1 / 2
@@ -58,6 +64,13 @@ Rectangle {
                     }
                 }
             }
+            // What the keys leave is empty: they sit together at the left, a token apart.
+            Item {
+                objectName: "hintsRest"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.minimumWidth: 0
+            }
         }
         AppLabel {
             visible: root.stateText !== ""
@@ -72,7 +85,7 @@ Rectangle {
         RowLayout {
             id: slot
         // An empty slot takes no spacing.
-        visible: slot.visibleChildren.length > 0
+        visible: root.trailingShown || slot.visibleChildren.length > 0
 
             spacing: Theme.space2
             Layout.fillWidth: false

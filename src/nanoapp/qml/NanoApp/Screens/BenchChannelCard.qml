@@ -1,0 +1,283 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// One role of the bench: its channel, its safety limits, what it reads and what it is set to. `entry` is the
+// role as the bridge says it; the card shows it and passes what is typed back, and decides nothing.
+// Typed text never comes from a binding: a refresh of the readings must not touch it.
+AppChannelCard {
+    id: root
+    objectName: "channelCard"
+
+    required property var entry
+    // The choices of the box, rebuilt only when they differ so a refresh never closes an open list.
+    property var choices: []
+    readonly property alias choice: choice
+    // The channel box's list is open.
+    readonly property bool choosing: choice.field.popup.visible
+    readonly property alias setField: setField
+    readonly property alias setButton: setButton
+    readonly property alias warnButton: warnButton
+    readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
+    // The role asks to be set without limits (the screen opens its warning).
+    signal warnRequested(string role)
+
+    // The controls that take the focus, in Tab order.
+    function stops(): var {
+        const found = [choice.field]
+        for (let i = 0; i < limitRow.count; i++)
+            found.push((limitRow.itemAt(i) as BenchLimitField).field)
+        found.push(warnButton, setField.field, setButton)
+        return found
+    }
+
+    function limitAt(index: int): var {
+        // A field outlives its limit for a moment when the role changes: it reads blank, never undefined.
+        return root.entry.limits[index] ?? BenchWords.blankLimit
+    }
+
+    // Set to: nothing typed, nothing asked. Once the walk has started the field is empty (the quiet line says
+    // where the channel goes); a refusal keeps the text, with the reason under it.
+    function apply(): void {
+        if (setField.text.trim() === "")
+            return
+        Bench.setValue(root.entry.name, setField.text)
+        if (root.entry.setError === "")
+            emptySet()
+    }
+
+    function emptySet(): void {
+        setField.text = ""
+        setField.before = ""
+    }
+
+    // Stop (button or Esc): the channel goes back to zero, and the field is empty.
+    function stopWalk(): void {
+        Bench.stop(root.entry.name)
+        emptySet()
+    }
+
+    function syncChoices(): void {
+        const next = [{ value: "", text: qsTr("None") }]
+        for (const item of root.entry.choices)
+            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name), lead: item.instrument,
+                          taken: item.takenBy !== "" && item.takenBy !== root.entry.name })
+        if (JSON.stringify(next) !== JSON.stringify(root.choices))
+            root.choices = next
+    }
+
+    onEntryChanged: syncChoices()
+
+    // The words of the choices are assigned, not bound: a new language words them again.
+    Connections {
+        target: Language
+        function onLanguageChanged() { root.syncChoices() }
+    }
+    // Outputs to zero: every field is empty.
+    Connections {
+        target: Bench
+        function onDone(action) { if (action === "zero") root.emptySet() }
+    }
+    Component.onCompleted: syncChoices()
+
+    title: entry.name
+    subtitle: BenchWords.subtitle(entry)
+    tag: BenchWords.limitsTag(entry)
+    tagTone: BenchWords.limitsTone(entry)
+
+    AppLabel {
+        objectName: "missingLine"
+        visible: root.entry.missingCode !== ""
+        text: BenchWords.missingText(root.entry)
+        color: Theme.warning
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppComboBox {
+        id: choice
+        objectName: "channelChoice"
+        field.objectName: "channelChoiceBox"
+        label: ""
+        model: root.choices
+        currentValue: root.entry.channel
+        arrowsOpen: true
+        Accessible.name: qsTr("Channel of %1").arg(root.entry.name)
+        // A step with the arrow keys onto a channel another role holds goes on to the next free one.
+        onActivated: value => {
+            const from = root.choices.findIndex(item => item.value === root.entry.channel)
+            let at = root.choices.findIndex(item => item.value === value)
+            const step = at > from ? 1 : -1
+            while (at >= 0 && at < root.choices.length && root.choices[at].taken)
+                at += step
+            if (at < 0 || at >= root.choices.length || root.choices[at].value === root.entry.channel)
+                choice.currentValue = root.entry.channel
+            else
+                Bench.bind(root.entry.name, root.choices[at].value)
+        }
+        Layout.fillWidth: true
+    }
+    RowLayout {
+        spacing: Theme.space2
+        Layout.fillWidth: true
+
+        Repeater {
+            id: limitRow
+            model: root ? root.entry.limits.length : 0
+
+            BenchLimitField {
+                id: field
+                required property int index
+                // `root` is null while the card is torn down and the delegate is still told to update: the
+                // delegate reads the card once here, and every binding below reads this.
+                readonly property var shown: root ? root.limitAt(index) : BenchWords.blankLimit
+                readonly property var owner: root ? root.entry : null
+                objectName: "limitField"
+                // A third each, whatever the label; a label that does not fit elides.
+                Layout.preferredWidth: 1
+                Layout.minimumWidth: 0
+                role: field.owner ? field.owner.name : ""
+                limit: field.shown.name
+                label: BenchWords.limitLabel(field.shown.name)
+                unit: field.shown.unit
+                saved: field.shown.text
+                good: field.shown.good
+                fromFile: field.shown.fromFile
+                code: field.shown.error
+                detail: field.shown.error !== "" && field.owner ? Bench.errorDetail(field.owner.name, field.shown.name) : ""
+                warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
+            }
+        }
+    }
+    AppButton {
+        id: warnButton
+        objectName: "warnButton"
+        visible: root.entry.missingCode === "" && !root.entry.accepted
+            && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete")
+        text: qsTr("Work without limits…")
+        tone: "warning"
+        small: true
+        Layout.fillWidth: false
+        onClicked: root.warnRequested(root.entry.name)
+    }
+    Item {
+        Layout.fillHeight: true
+        Layout.topMargin: -Theme.space3
+    }
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    GridLayout {
+        id: lower
+
+        // The readings never elide: when they and the "Set to" controls do not fit on one row, the controls
+        // go to a second row under them.
+        readonly property bool sideBySide: readingsRow.implicitWidth + controls.implicitWidth + columnSpacing <= width
+
+        columns: sideBySide ? 2 : 1
+        columnSpacing: Theme.space3
+        rowSpacing: Theme.space2
+        Layout.fillWidth: true
+
+        ColumnLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignTop
+
+            RowLayout {
+                id: readingsRow
+                objectName: "readings"
+                spacing: Theme.space3
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                Repeater {
+                    model: Math.max(2, root.entry.readings.length)
+
+                    AppReading {
+                        id: reading
+                        required property int index
+                        readonly property var shown: reading.index < root.entry.readings.length ? root.entry.readings[reading.index] : undefined
+                        value: reading.shown ? reading.shown.value : "–"
+                        unit: reading.shown && reading.shown.value !== "–" ? reading.shown.unit : ""
+                        muted: !reading.shown || reading.shown.value === "–"
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
+            AppStateDot {
+                objectName: "liveLine"
+                quiet: true
+                status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"
+                text: root.entry.walking ? (qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)
+                        + (root.entry.walkRemaining > 0 ? " · " + BenchWords.estimate(root.entry.walkRemaining) : ""))
+                    : root.entry.away ? qsTr("set to %1 %2").arg(root.entry.output.value).arg(root.entry.output.unit)
+                    : root.live ? qsTr("live · %1").arg(root.entry.readAt) : qsTr("not connected")
+                Layout.fillWidth: true
+            }
+        }
+        RowLayout {
+            id: controls
+            spacing: Theme.space2
+            Layout.alignment: Qt.AlignTop
+
+            AppNumberField {
+                id: setField
+                objectName: "setField"
+                compact: true
+                // A little narrower than the usual compact field: the Italian "Imposta" button must leave the readings their room.
+                Layout.preferredWidth: Theme.compactFieldWidth - Theme.space3
+                placeholderText: qsTr("Set to")
+                unit: root.entry.output.unit
+                errorText: BenchWords.fieldError(root.entry.setError, root.entry.setError !== "" ? Bench.errorDetail(root.entry.name, "") : "")
+                enabled: root.entry.canSet
+                // The text when the edit started (focus came, or the last value went through): Esc brings it back.
+                property string before: ""
+                property string saved: root.entry.setText
+                Accessible.description: root.entry.canSet ? "" : BenchWords.cannotSet(root.entry)
+                onSavedChanged: if (saved !== "" && text !== saved) text = saved
+                onAccepted: root.apply()
+                field.onActiveFocusChanged: if (field.activeFocus) before = text
+                Keys.onEscapePressed: event => {
+                    const refused = root.entry.setError !== ""
+                    event.accepted = text !== before || refused
+                    if (!event.accepted)
+                        return
+                    text = before
+                    if (refused)
+                        Bench.discardSet(root.entry.name)
+                }
+                HoverHandler {
+                    id: setHover
+                }
+                AppToolTip {
+                    text: BenchWords.cannotSet(root.entry)
+                    visible: setHover.hovered && !root.entry.canSet && root.entry.cannotSetWhy !== ""
+                }
+            }
+            AppButton {
+                id: setButton
+                objectName: "setButton"
+                text: root.entry.walking ? qsTr("Stop") : qsTr("Set")
+                small: true
+                enabled: root.entry.walking || root.entry.canSet
+                Layout.fillWidth: false
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: Theme.space1 / 2
+                Accessible.description: root.entry.canSet || root.entry.walking ? "" : BenchWords.cannotSet(root.entry)
+                onClicked: root.entry.walking ? root.stopWalk() : root.apply()
+            }
+        }
+    }
+
+    // Live: the channel is connected and read.
+    readonly property bool live: entry.readAt !== ""
+}

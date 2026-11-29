@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from nanoapp_core.names import SystemFolders, system_folders
 from nanoapp_core.settings import (
@@ -19,6 +22,14 @@ from nanoapp_core.workspace import Workspace
 log = logging.getLogger("nanoapp.app")
 
 
+def checkout_root() -> Path | None:
+    """The folder that holds `plugins/` beside `src/` when the app runs from a checkout."""
+    root = Path(__file__).resolve().parents[3]
+    if (root / "plugins").is_dir() and (root / "src" / "nanoapp").is_dir():
+        return root
+    return None
+
+
 @dataclass
 class AppContext:
     """The system folders and the settings read from them; the workspace follows the data folder."""
@@ -27,6 +38,12 @@ class AppContext:
     settings: AppSettings
     # Where the damaged settings file is kept, or "" when the settings loaded without trouble.
     settings_problem: str = ""
+    # The folder whose `plugins/` the bench looks in (none: only the settings folder's).
+    app_root: Path | None = field(default_factory=checkout_root)
+    # Builds the live bench of a group; None is the core's `LiveBench`. Tests replace it.
+    live_factory: Callable[..., Any] | None = None
+    # Epoch seconds, for what the bench dates (when an instrument's state began). Tests replace it.
+    clock: Callable[[], float] = time.time
     _workspace: Workspace | None = field(default=None, init=False, repr=False)
 
     @classmethod

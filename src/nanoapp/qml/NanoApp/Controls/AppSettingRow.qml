@@ -34,6 +34,8 @@ RowLayout {
             role: "detail"
             wrap: true
             Layout.fillWidth: true
+            // A long note wraps in what the title's column gets; it never pushes the control out of the row.
+            Layout.preferredWidth: 0
         }
     }
     RowLayout {

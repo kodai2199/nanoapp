@@ -6,4 +6,12 @@ BenchScreen 1.0 BenchScreen.qml
 NewUserDialog 1.0 NewUserDialog.qml
 NewGroupDialog 1.0 NewGroupDialog.qml
 SettingsSheet 1.0 SettingsSheet.qml
+AddInstrumentSheet 1.0 AddInstrumentSheet.qml
+InstrumentDialogs 1.0 InstrumentDialogs.qml
+InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml
+NoLimitsDialog 1.0 NoLimitsDialog.qml
+ZeroingSheet 1.0 ZeroingSheet.qml
+BenchChannelCard 1.0 BenchChannelCard.qml
+BenchLimitField 1.0 BenchLimitField.qml
 singleton Messages 1.0 Messages.qml
+singleton BenchWords 1.0 BenchWords.qml

@@ -92,6 +92,7 @@ Rectangle {
         }
 
         AppIconButton {
+            objectName: "messageClose"
             visible: root.closeLabel !== ""
             label: root.closeLabel
             iconName: "x"

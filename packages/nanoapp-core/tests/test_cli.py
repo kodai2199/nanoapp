@@ -15,6 +15,13 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
+from nanoapp_core.bench import (
+    GroupBench,
+    GroupRole,
+    Instrument,
+    save_group,
+    save_instruments,
+)
 from nanoapp_core.record import RUN_FILE, read_json
 from nanoapp_core.runstate import RunState
 from nanoapp_core.session import RunResult
@@ -70,6 +77,20 @@ def token():
 @pytest.fixture
 def env(token):
     return {**os.environ, "UV_OFFLINE": "1", token: "1"}
+
+
+def _sigint_default():
+    """Runs in the child before it starts: it must get Ctrl+C whoever started pytest.
+
+    A job started in the background (`cmd &`, a CI step, an agent's background task)
+    has SIGINT set to "ignore", and every child inherits that; Python then installs no
+    KeyboardInterrupt handler and a Ctrl+C is silently lost.
+    """
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
+# `preexec_fn` is refused on Windows; the tests that send SIGINT are POSIX only anyway
+SIGINT_DEFAULT = {"preexec_fn": _sigint_default} if os.name == "posix" else {}
 
 
 def spawn(env, *args, cwd=None, **kwargs):
@@ -135,7 +156,7 @@ def test_plugins_lists_every_plugin_and_its_entries(env):
     assert code == 0, err
     lines = out.splitlines()
     by_name = {line.split()[0]: line for line in lines if not line.startswith(" ")}
-    assert set(by_name) == {"file-source-meter", "scenarios"}
+    assert {"file-source-meter", "scenarios"} <= set(by_name)  # others may be there
     assert "driver: File source meter" in by_name["file-source-meter"]
     assert "0.1.0" in by_name["scenarios"]
     for title in ("Sweep", "Divides", "Asks"):
@@ -296,7 +317,7 @@ def test_run_names_the_authors_file_and_line_when_the_experiment_fails(env, tmp_
     source = PLUGINS / "scenarios" / "scenarios.py"
     line = next(
         n
-        for n, text in enumerate(source.read_text().splitlines(), 1)
+        for n, text in enumerate(source.read_text(encoding="utf-8").splitlines(), 1)
         if "1 / 0" in text
     )
     assert "failed:" in err
@@ -318,6 +339,7 @@ def test_run_stopped_with_ctrl_c_ends_aborted_at_zero_volts(env, tmp_path):
         "stop=30",
         "--set",
         "step=1",
+        **SIGINT_DEFAULT,
     )
     timer = threading.Timer(WAIT, proc.kill)
     timer.start()
@@ -331,7 +353,7 @@ def test_run_stopped_with_ctrl_c_ends_aborted_at_zero_volts(env, tmp_path):
         proc.kill()
     assert proc.returncode == 130, err
     assert len(out.splitlines()) < 30
-    assert "stopped:" in err
+    assert "stopping:" in err and "stopped:" in err
     assert "NOT SAFE" not in err
     assert "Traceback" not in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
@@ -354,6 +376,7 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
         "--set",
         "step=1",
         start_new_session=True,
+        **SIGINT_DEFAULT,
     )
     timer = threading.Timer(WAIT, proc.kill)
     timer.start()
@@ -376,6 +399,243 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
     assert "stopped answering" not in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
     assert filemeter.connects(tmp_path / "m") == 1
+
+
+# Ctrl+C is a handler's business, not an exception's: the command counts the presses, a
+# watcher asks the session to stop, and only the third press gives up. The child below sends
+# SIGINT to itself from inside the start, at an exact moment. "ensure": the instruments
+# began, the experiment's process is not there yet. "started": the experiment is running
+# and setting voltages. "checks": the start is still connecting, before anything began.
+# "twice": as "ensure", and a second press lands while the instruments are being made safe.
+EARLY_CTRL_C = """
+import json, os, signal, sys, threading, time
+from pathlib import Path
+from nanoapp_core import cli, environments, session
+from nanoapp_core.runstate import RunMachine
+
+where = os.environ["EARLY_CTRL_C"]
+voltages = Path(os.environ["EARLY_CTRL_C_METER"]) / "voltages.jsonl"
+stopped, said = threading.Event(), []
+
+real_stop = RunMachine.stop
+def stop(machine):
+    taken = real_stop(machine)
+    stopped.set()
+    return taken
+RunMachine.stop = stop
+
+real_say = cli._CtrlC._say
+def say(self, text):
+    real_say(self, text)
+    said.append(text)
+cli._CtrlC._say = say
+
+def press(until):
+    os.kill(os.getpid(), signal.SIGINT)  # the handler runs on this thread, at once
+    deadline = time.monotonic() + 30
+    while not until():
+        assert time.monotonic() < deadline, "the press was not taken"
+        time.sleep(0.01)
+
+def moving():
+    lines = voltages.read_text().splitlines() if voltages.exists() else []
+    return any(json.loads(line)["volts"] for line in lines)
+
+real_ensure = environments.ensure
+def ensure(name, *args, **kwargs):
+    if where in ("ensure", "twice") and name == "scenarios":  # not the driver's
+        press(stopped.is_set)
+    return real_ensure(name, *args, **kwargs)
+environments.ensure = ensure
+
+real_connect = session.Session._connect_used
+def connect(self, used):
+    if where == "checks":
+        press(lambda: self._stop_early)
+    return real_connect(self, used)
+session.Session._connect_used = connect
+
+real_claim = session.Session._claim
+claims = []
+def claim(self, *args, **kwargs):
+    if where == "twice" and not claims:
+        claims.append(1)
+        press(lambda: any("still bringing" in text for text in said))
+    return real_claim(self, *args, **kwargs)
+session.Session._claim = claim
+
+real_started = RunMachine.started
+def started(machine):
+    if where == "started":
+        deadline = time.monotonic() + 60
+        while not moving():
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        press(stopped.is_set)
+    return real_started(machine)
+RunMachine.started = started
+
+sys.exit(cli.main())
+"""
+
+
+def child(env, tmp_path, script, mode, *args, **extra):
+    path = write_bench(tmp_path, limits=SLOW)
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            script,
+            "run",
+            str(args[0]),
+            *map(str, common(path)),
+            *map(str, args[1:]),
+        ],
+        env={**env, "EARLY_CTRL_C": mode, "EARLY_CTRL_C_METER": str(tmp_path / "m")},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        **SIGINT_DEFAULT,
+        **extra,
+    )
+
+
+def finish(proc):
+    try:
+        out, err = proc.communicate(timeout=WAIT)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err = proc.communicate()
+        pytest.fail(f"the command did not end in time\n{out}\n{err}")
+    return out, err
+
+
+LONG_SWEEP = ["scenarios:scenarios:sweep", "--set", "stop=30", "--set", "step=1"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+@pytest.mark.parametrize("where", ["ensure", "started", "twice"])
+def test_a_ctrl_c_while_the_run_starts_ends_aborted_at_zero_volts(env, tmp_path, where):
+    proc = child(env, tmp_path, EARLY_CTRL_C, where, *LONG_SWEEP)
+    out, err = finish(proc)
+    assert proc.returncode == 130, err
+    assert "stopped:" in err
+    assert "stopping:" in err
+    assert "before the run started" not in err
+    assert "NOT SAFE" not in err
+    assert "Traceback" not in err
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+    if where == "twice":
+        assert "still bringing the instruments to their safe state" in err
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+def test_a_ctrl_c_while_the_start_is_checking_stops_it_before_anything_began(
+    env, tmp_path
+):
+    proc = child(env, tmp_path, EARLY_CTRL_C, "checks", *LONG_SWEEP)
+    out, err = finish(proc)
+    assert proc.returncode == 130, err
+    assert "stopped before the run started" in err
+    assert "Traceback" not in err
+    assert filemeter.voltages(tmp_path / "m") == []
+
+
+def press_after_first_row(proc, presses, pause=0.0):
+    """Wait for the first row, then send SIGINT `presses` times."""
+    timer = threading.Timer(WAIT, proc.kill)
+    timer.start()
+    try:
+        assert "vg" in proc.stdout.readline()  # the header
+        assert proc.stdout.readline().strip()  # the first row
+        for _ in range(presses):
+            proc.send_signal(signal.SIGINT)
+            time.sleep(pause)
+        return proc.communicate()
+    finally:
+        timer.cancel()
+        proc.kill()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+def test_the_second_ctrl_c_says_the_instruments_are_still_being_made_safe(
+    env, tmp_path
+):
+    # An experiment that ignores Stop is killed after the grace (5 s): the run is still
+    # being ended when the second press comes, and the press changes nothing.
+    path = write_bench(tmp_path, limits=SLOW)
+    proc = spawn(
+        env,
+        "run",
+        "scenarios:scenarios:ignores_stop",
+        *common(path),
+        **SIGINT_DEFAULT,
+    )
+    out, err = press_after_first_row(proc, 2, pause=0.3)
+    assert proc.returncode == 130, err
+    assert err.count("stopping:") == 1
+    assert "still bringing the instruments to their safe state" in err
+    assert "stopped:" in err and "NOT SAFE" not in err
+    assert "gave up" not in err
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
+    env, tmp_path
+):
+    path = write_bench(tmp_path, limits=SLOW)
+    proc = spawn(
+        env,
+        "run",
+        "scenarios:scenarios:ignores_stop",
+        *common(path),
+        **SIGINT_DEFAULT,
+    )
+    out, err = press_after_first_row(proc, 3, pause=0.2)
+    assert proc.returncode == 130, err
+    assert "gave up" in err and "NOT confirmed" in err
+    assert "Traceback" not in err
+    deadline = time.monotonic() + WAIT
+    while filemeter.last(tmp_path / "m") not in (None, {"a": 0.0, "b": 0.0}):
+        assert time.monotonic() < deadline, "the outputs were left up"
+        time.sleep(0.05)
+
+
+# A start that fails after an instrument began says how the instruments ended.
+FAILED_START = """
+import os, sys
+from nanoapp_core import cli, environments, session
+from nanoapp_sdk._protocol import RemoteError
+
+def ensure(name, *args, **kwargs):
+    raise session.Refused("the environment could not be built")
+if os.environ["EARLY_CTRL_C"] == "unsafe":
+    def ask(self, run, name):
+        raise RemoteError("Broken", "the output cannot be set to zero")
+    session.Session._ask_safe = ask
+real = environments.ensure
+environments.ensure = lambda name, *a, **k: ensure(name) if name == "scenarios" else real(name, *a, **k)
+sys.exit(cli.main())
+"""
+
+
+@pytest.mark.parametrize("mode", ["safe", "unsafe"])
+def test_a_start_that_fails_after_the_instruments_began_says_how_they_ended(
+    env, tmp_path, mode
+):
+    proc = child(env, tmp_path, FAILED_START, mode, "scenarios:scenarios:sweep")
+    out, err = finish(proc)
+    assert "error: " in err and "environment could not be built" in err
+    if mode == "safe":
+        assert proc.returncode == 1, err
+        assert "the instruments are at their safe state" in err
+        assert "NOT SAFE" not in err
+    else:
+        assert proc.returncode == 3, err
+        assert "NOT SAFE" in err and "cannot be set to zero" in err
+    assert "Traceback" not in err
 
 
 def test_run_without_limits_needs_the_flag(env, tmp_path):
@@ -616,24 +876,200 @@ def test_run_with_data_needs_a_user_and_a_group(env, tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-def test_run_with_data_uses_the_bench_of_the_user_when_none_is_given(env, tmp_path):
-    user = tmp_path / "data" / "Giulio"
-    user.mkdir(parents=True)
-    write_bench(tmp_path).rename(user / "bench.toml")
+def write_files(tmp_path, limits=LIMITS, roles=None, instruments=None):
+    """This PC's ``instruments.toml`` (in ``cfg``) and the group's ``bench.toml``."""
+    cfg = tmp_path / "cfg"
+    meters = instruments or {
+        "m": Instrument(
+            "m",
+            "file-source-meter",
+            str(tmp_path / "m"),
+            {},
+            {},
+            check_every=0.0,
+            connect_timeout=5.0,
+        )
+    }
+    save_instruments(cfg / "instruments.toml", meters)
+    folder = tmp_path / "data" / "Giulio" / "FETs"
+    roles = roles or {
+        "gate": GroupRole("m:a", limits),
+        "drain": GroupRole("m:b", limits),
+    }
+    save_group(folder / "bench.toml", GroupBench(roles))
+    return cfg
+
+
+def composed_args(tmp_path, cfg, *more):
+    return (*save_args(tmp_path), "--settings", cfg, "--plugins", PLUGINS, *more)
+
+
+def test_run_with_data_composes_the_bench_of_this_pc_and_the_group(env, tmp_path):
+    cfg = write_files(tmp_path)
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 0, err
+    assert "done: 5 points" in err
+    (folder,) = [
+        p for p in (tmp_path / "data" / "Giulio" / "FETs").iterdir() if p.is_dir()
+    ]
+    assert f"run folder: {folder}" in out.splitlines()
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+
+
+def test_run_with_data_refuses_a_value_beyond_the_limit_the_group_saved(env, tmp_path):
+    cfg = write_files(tmp_path)
     code, out, err = cli_run(
-        env, "run", SWEEP, "--plugins", PLUGINS, *save_args(tmp_path)
+        env, "run", SWEEP, *composed_args(tmp_path, cfg), "--set", "stop=20"
+    )
+    assert code != 0
+    assert "max_voltage" in err
+    assert max([abs(v) for _, v in filemeter.voltages(tmp_path / "m")] or [0]) <= 10
+
+
+def test_run_with_data_and_a_role_without_limits_needs_the_flag(env, tmp_path):
+    cfg = write_files(tmp_path, limits={})
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 1 and "limits" in err and err.startswith("error: ")
+    code, out, err = cli_run(
+        env, "run", SWEEP, *composed_args(tmp_path, cfg), "--accept-no-limits"
     )
     assert code == 0, err
-    assert len(list((user / "FETs").iterdir())) == 1
 
 
-def test_run_with_data_and_no_bench_anywhere_says_so(env, tmp_path):
+def test_run_with_data_says_which_instrument_this_pc_lacks(env, tmp_path):
+    cfg = write_files(
+        tmp_path,
+        roles={
+            "gate": GroupRole("smu1:a", LIMITS),
+            "drain": GroupRole("m:b", LIMITS),
+        },
+    )
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 1
+    assert err.splitlines() == [
+        "error: gate is bound to smu1, which this PC does not have"
+    ]
+    assert out == ""
+    assert filemeter.voltages(tmp_path / "m") == []
+
+
+def test_run_with_data_follows_an_instrument_renamed_through_its_alias(env, tmp_path):
+    cfg = write_files(
+        tmp_path,
+        instruments={
+            "m": Instrument(
+                "m",
+                "file-source-meter",
+                str(tmp_path / "m"),
+                {},
+                {},
+                check_every=0.0,
+                connect_timeout=5.0,
+                aliases=("old",),
+            )
+        },
+        roles={"gate": GroupRole("old:a", LIMITS), "drain": GroupRole("old:b", LIMITS)},
+    )
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 0, err
+
+
+def test_run_with_data_and_no_files_says_the_bench_lacks_the_role(env, tmp_path):
     code, out, err = cli_run(
-        env, "run", SWEEP, "--plugins", PLUGINS, *save_args(tmp_path)
+        env,
+        "run",
+        SWEEP,
+        "--plugins",
+        PLUGINS,
+        "--settings",
+        tmp_path / "cfg",
+        *save_args(tmp_path),
     )
     assert code == 1
     assert err.startswith("error: ") and "bench" in err
     assert len(err.splitlines()) == 1
+
+
+def test_run_with_data_and_a_damaged_instruments_file_is_one_error_line(env, tmp_path):
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    (cfg / "instruments.toml").write_text("format = [\n", encoding="utf-8")
+    code, out, err = cli_run(
+        env, "run", SWEEP, "--plugins", PLUGINS, "--settings", cfg, *save_args(tmp_path)
+    )
+    assert code == 1
+    assert err.startswith("error: ") and "instruments.toml" in err
+    assert len(err.splitlines()) == 1
+    assert (cfg / "instruments.toml").exists()  # nothing is moved
+
+
+def test_bench_with_data_connects_the_instruments_of_this_pc(env, tmp_path):
+    cfg = write_files(tmp_path)
+    code, out, err = cli_run(
+        env,
+        "bench",
+        "--data",
+        tmp_path / "data",
+        "--user",
+        "Giulio",
+        "--group",
+        "FETs",
+        "--settings",
+        cfg,
+        "--plugins",
+        PLUGINS,
+    )
+    assert code == 0, err
+    (line,) = out.splitlines()
+    assert line.split()[:4] == [
+        "m",
+        "file-source-meter",
+        str(tmp_path / "m"),
+        "connected",
+    ]
+
+
+def test_bench_without_a_file_or_data_is_an_error(env):
+    code, out, err = cli_run(env, "bench")
+    assert code == 1 and err.startswith("error: ") and "--data" in err
+    code, out, err = cli_run(env, "bench", "--data", "x")
+    assert code == 2 and "--user" in err
+
+
+def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
+    env, tmp_path
+):
+    cfg = tmp_path / "cfg"
+    save_instruments(
+        cfg / "instruments.toml",
+        {"smu1": Instrument("smu1", "sim-source-meter", "SIM::1", {}, {})},
+    )
+    limits = {"max_voltage": 25.0, "max_step": 1.0, "step_delay": 0.01}
+    save_group(
+        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml",
+        GroupBench(
+            {"gate": GroupRole("smu1:a", limits), "drain": GroupRole("smu1:b", limits)}
+        ),
+    )
+    args = ("--settings", cfg, *save_args(tmp_path))
+    code, out, err = cli_run(
+        env, "run", "transfer-curve", *args, "--set", "step=2", cwd=REPO
+    )
+    assert code == 0, err
+    assert "done: 21 points" in err
+    # the same run with a value beyond the saved limit is refused
+    code, out, err = cli_run(
+        env,
+        "run",
+        "transfer-curve",
+        *args,
+        "--set",
+        "vg_stop=30",
+        "--set",
+        "step=2",
+        cwd=REPO,
+    )
+    assert code != 0 and "max_voltage" in err
 
 
 def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp_path):

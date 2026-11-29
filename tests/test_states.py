@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.conftest import ShownApp
+from tests.item_walk import walk
 from tests.test_screens import (
     Start,
     box,
@@ -21,12 +23,12 @@ from tests.test_screens import (
     keys,
     open_state,
     populate,
+    app_items,
     rows,
-    walk,
     wait_group,
 )
 
-pytest_plugins = ("tests.bridges_support",)
+pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 OVERLAYS = (
     "newUserDialog",
@@ -61,6 +63,7 @@ def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
     elif state == "group":
         app.key(Key.Key_Return)
         wait_group(app, "Curves")
+        app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     return app
 
 
@@ -111,6 +114,11 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "new group":
         ctrl(app, Key.Key_N)
         app.wait_until(lambda: open_state(app, "newGroupDialog"), label)
+    elif label == "add instrument":
+        ctrl(app, Key.Key_I)
+        app.wait_until(lambda: app.opened("addInstrumentSheet"), label)
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda: not app.opened("addInstrumentSheet"), "sheet closed")
     elif label == "find" and state == "start":
         app.key(Key.Key_Slash)
         app.wait_until(lambda: app.focus_name() == "findInput", label)
@@ -241,16 +249,12 @@ def test_a_text_field_never_triggers_a_shortcut_meant_for_the_lists(
 # --- menus -----------------------------------------------------------------------------------------
 
 
-def child_named(item, name: str):
-    return next(child for child in walk_from(item) if child.objectName() == name)
-
-
-def walk_from(item):
-    stack = [item]
-    while stack:
-        item = stack.pop()
-        stack.extend(item.childItems())
-        yield item
+def child_named(item: Any, name: str) -> Any:
+    """The first item called `name` at or below `item`; a missing one fails the test."""
+    for child in walk(item, f"looking for {name!r}"):
+        if child.objectName() == name:
+            return child
+    pytest.fail(f"no item called {name!r} below the given one")
 
 
 def ask_menu(app: ShownApp, kind: str, how: str) -> None:
@@ -259,11 +263,16 @@ def ask_menu(app: ShownApp, kind: str, how: str) -> None:
     from PySide6.QtTest import QTest
 
     Key, _ = keys()
-    item = rows(app, "userRow")[0] if kind == "user" else cards(app)[0]
+
+    def first() -> Any:
+        """The row or card, found now: the screen may rebuild it between events."""
+        return rows(app, "userRow")[0] if kind == "user" else cards(app)[0]
+
     if how == "button":
-        app.hover(item)
-        app.click(child_named(item, "moreButton"))
+        app.hover(first())
+        app.click(child_named(first(), "moreButton"))
     elif how == "right click":
+        item = first()
         point = item.mapToScene(QPointF(item.width() / 3, item.height() / 2)).toPoint()
         QTest.mouseClick(
             app.window,
@@ -349,7 +358,7 @@ CASES = [
 def interactive(app: ShownApp) -> dict[str, object]:
     """objectName -> item of everything visible that takes Tab, each at least 28 high and named."""
     found: dict[str, object] = {}
-    for item in walk(app):
+    for item in app_items(app):
         if not (
             item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
         ):
@@ -408,7 +417,7 @@ def test_tab_reaches_every_item_which_is_28_high_and_nothing_paints_outside(
         }
     assert missing == set(), (state, overlay, missing)
     width, height = app.window.width(), app.window.height()
-    for item in walk(app):
+    for item in app_items(app):
         if (
             item.objectName()
             in (
@@ -487,11 +496,13 @@ def test_the_status_text_is_flush_right_at_the_content_padding(
     resized(app, width)
     line = app.find("statusLine")
     text = line.property("stateText")
-    label = next(
+    labels = [
         item
-        for item in walk_from(line)
+        for item in walk(line, "the status line")
         if item.property("text") == text and item is not line
-    )
+    ]
+    assert labels, f"no item shows the state text {text!r}"
+    label = labels[0]
     assert label.mapToScene(label.boundingRect().topRight()).x() == width - PADDING
     assert app.warnings == []
 
@@ -539,3 +550,40 @@ def test_the_folder_warning_never_clips_its_action(
     assert button.isVisible()
     assert button.property("width") >= button.property("implicitWidth")
     assert button.property("text") != "" and button.property("truncated") is not True
+
+
+# --- the bench states (M5 step 7) -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_and_languages(
+    bench_screen,
+    scheme: str,
+    language: str,  # noqa: ANN001
+) -> None:
+    from nanoapp import _bench_fake as bench_fake
+    from tests.bridges_support import until
+
+    views = bench_fake.STATES  # every state of the bench screen
+    screen = bench_screen(bench_fake.view())
+    until(lambda: screen.bench.active, what="the bench")
+    app = screen.shown
+    app.find("schemeSwitch").activated.emit(scheme)
+    app.find("languageSwitch").activated.emit(language)
+    until(lambda: app.bridges.language.language == language, what="the language")
+    app.settle()
+    for name, make in views.items():
+        screen.show(make())
+        app.wait_until(
+            lambda: (
+                app.focus_item() is not None
+                and app.focus_item().isVisible()
+                and app.focus_item().isEnabled()
+            ),
+            f"a usable focus in {name} (on {app.focus_names()})",
+        )
+        hints = app.find("statusLine").property("hints").toVariant()
+        assert hints and all(h["label"] and h["keys"] for h in hints), name
+        assert app.find("benchStatus").property("text") != "", name
+    assert app.warnings == []

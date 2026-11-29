@@ -199,6 +199,11 @@ class Groups(Bridge):
         if present != expectedRuns:
             self._fail("count-changed", str(present))
             return False
+        chosen = self._shell.group
+        if (chosen == path or chosen.startswith(f"{path}/")) and self._shell.gated(
+            lambda: self.remove(path, expectedRuns)
+        ):
+            return True  # the open bench closes first
         try:
             moved, why = trash.move_to_trash(folder)
         except OSError as error:
@@ -207,7 +212,6 @@ class Groups(Bridge):
         if not moved:
             self._fail("no-trash", why)
             return False
-        chosen = self._shell.group
         if chosen == path or chosen.startswith(f"{path}/"):
             self._shell.leaveGroup()
         self.refresh()

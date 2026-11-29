@@ -14,6 +14,8 @@ Control {
     property Component trailing
     property Component emptyItem
     property int currentIndex: 0
+    // The narrowest a card may be; the grid has as many columns as fit.
+    property int minCardWidth: Theme.cardMinWidth
     // Optional: the role of an entry of `model` (an array) that tells cards apart. With it the selection follows
     // a card when an earlier one is removed; without it the selection keeps its index.
     property string keyRole
@@ -21,7 +23,7 @@ Control {
     // Room round the cards for the selection and focus rings, which are drawn outside them.
     readonly property int margin: Theme.selectionRingWidth + Theme.focusWidth
     readonly property int columns: Math.min(Theme.gridMaxColumns, Math.max(1, Math.floor((width - margin * 2 + Theme.gridGap)
-        / (Theme.cardMinWidth + Theme.gridGap))))
+        / (root.minCardWidth + Theme.gridGap))))
     readonly property real cellWidth: (width - margin * 2 - (columns - 1) * Theme.gridGap) / columns
     readonly property int modelCount: repeater.count
     readonly property int count: modelCount + (trailing ? 1 : 0)
@@ -29,6 +31,8 @@ Control {
     signal removeRequested(int index)
     signal menuRequested(int index, point where)
     signal leftEdge
+    // Down from the last row.
+    signal downEdge
     // Bumped when cards come or go, so bindings that read `indexOfCard` look again.
     property int layoutRevision: 0
     property int knownCount: 0
@@ -131,6 +135,11 @@ Control {
     Accessible.name: label
 
     Keys.onPressed: event => {
+        // Alt+Left and its like belong to the window.
+        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) {
+            event.accepted = false
+            return
+        }
         const n = count
         const columnCount = columns
         const here = currentIndex
@@ -156,6 +165,8 @@ Control {
                 to = here + columnCount
             else if (Math.floor((n - 1) / columnCount) > Math.floor(here / columnCount))
                 to = n - 1
+            else
+                downEdge()
             break
         case Qt.Key_Home:
             to = 0

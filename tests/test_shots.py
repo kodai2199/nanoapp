@@ -10,7 +10,9 @@ import pytest
 SIZE = "640x480"
 
 
-def run(*args: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+def run(
+    *args: str, tmp_path: Path, timeout: int = 180
+) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
     return subprocess.run(
         [sys.executable, "-m", "nanoapp.shots", *args],
@@ -18,7 +20,7 @@ def run(*args: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=timeout,
         check=False,
     )
 
@@ -210,3 +212,98 @@ def test_the_new_pictures_say_what_they_show() -> None:
     assert query.dialog == "finder" and any(s.startswith("type:") for s in query.steps)
     message = shots.VIEWS["settings-message"]
     assert message.dialog == "settingsSheet" and "refuse-folder" in message.steps
+
+
+BENCH_VIEWS = (
+    "bench",
+    "bench-attention",
+    "bench-empty",
+    "bench-nodriver",
+    "bench-opening",
+    "bench-add",
+    "bench-menu",
+    "bench-warning",
+    "bench-accepted",
+    "bench-walking",
+    "bench-missing",
+    "bench-zeroing",
+    "bench-zeroing-long",
+    "bench-stuck",
+    "bench-away",
+    "bench-problem",
+    "bench-incomplete",
+    "bench-preparing",
+    "bench-notsafe",
+    "bench-back",
+    "bench-needs",
+    "bench-sim-off",
+    "settings",
+)
+
+
+def test_every_state_of_the_bench_screen_has_a_picture() -> None:
+    from nanoapp import _bench_fake as bench_fake, shots
+
+    for state in bench_fake.STATES:
+        name = "bench" if state == "ready" else f"bench-{state}"
+        assert name in BENCH_VIEWS and name in shots.VIEWS, state
+        assert shots.VIEWS[name].bench == state, name
+
+
+def test_every_bench_view_is_drawn_in_each_scheme_and_language(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    from nanoapp import shots
+
+    assert set(BENCH_VIEWS) <= set(shots.VIEWS)
+    out = tmp_path / "pictures"
+    done = run(
+        str(out),
+        "--only",
+        *BENCH_VIEWS,
+        "--size",
+        "1280x800",
+        tmp_path=tmp_path,
+        timeout=900,
+    )
+    assert done.returncode == 0, done.stderr
+    # A wait that runs out is a named problem, so a non-zero exit above names the view.
+    # No limit on the time here: a shared CI runner is several times slower than a desk.
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in BENCH_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    images = {}
+    for view in BENCH_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert (image.width(), image.height()) == (1280, 800), (view, scheme)
+            assert not shots._is_flat(image), f"{view}-{scheme}: a blank picture"
+            images[view, scheme] = image
+            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
+                f"{view} not translated"
+            )
+        assert images[view, "light"] != images[view, "dark"]
+    # Every view shows something of its own.
+    for scheme in ("light", "dark"):
+        shown = [images[view, scheme] for view in BENCH_VIEWS]
+        assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
+    """A click or a focus on an item that is not there was silent; now it stops the picture."""
+    from nanoapp import shots
+
+    class Empty:
+        def contentItem(self) -> object:  # noqa: N802
+            from PySide6.QtQuick import QQuickItem
+
+            return QQuickItem()
+
+    for step in ("click:noSuchItem", "focus:noSuchItem"):
+        with pytest.raises(shots.ShotTimeout, match=step):
+            shots._step(Empty(), step)

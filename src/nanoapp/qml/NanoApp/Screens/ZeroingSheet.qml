@@ -1,0 +1,152 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// Leaving the bench, in two phases: the outputs are brought to zero (the sheet cannot be dismissed), then the bench
+// is closed. When a channel could not be made safe the bench is still open and connected: the sheet turns red,
+// says which and why, and offers three ways on.
+AppDialog {
+    id: root
+    objectName: "zeroingSheet"
+
+    readonly property bool stuck: Bench.stuck && !Bench.closing
+    readonly property bool needed: Bench.closing || stuck
+    // The outputs are on their way to zero and the bench waits for them: "Stay" is there from the
+    // start, "Leave anyway" once `lateAfter` milliseconds have passed.
+    readonly property bool waiting: Bench.closing && Bench.zeroing
+    property int lateAfter: 10000
+    property bool late: false
+    // The channels the bench holds, with their last readings (kept while it closes).
+    readonly property var bound: Bench.roles.filter(role => role.channel !== "")
+
+    function shown(entry): string {
+        return (entry.readings ?? []).filter(r => r.value !== "–").map(r => r.value + " " + r.unit).join(" · ")
+    }
+
+    title: stuck ? qsTr("Some outputs are not at zero") : qsTr("Bringing outputs to zero…")
+    closePolicy: Popup.NoAutoClose
+    initialFocus: stuck ? retry : waiting ? stayButton : null
+    width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
+
+    onNeededChanged: {
+        // `visible`, not `opened`, for closing: a close that comes while the sheet is still fading in must not
+        // be lost; and opening is asked again even while it fades out (stuck follows closing a moment later).
+        if (needed) {
+            if (!opened)
+                open()
+        } else if (visible) {
+            close()
+        }
+    }
+    Component.onCompleted: if (needed) open()
+    onWaitingChanged: if (!waiting) late = false
+
+    Timer {
+        objectName: "lateTimer"
+        interval: root.lateAfter
+        running: root.waiting
+        onTriggered: root.late = true
+    }
+
+    // A close that ends stuck puts the focus on "Try again" every time; once the group is left, nothing stays.
+    Connections {
+        target: Bench
+        function onLeaveStuck() { if (root.visible) retry.forceActiveFocus() }
+        function onLeft() { if (root.visible && !root.needed) root.close() }
+    }
+
+    AppLabel {
+        visible: !root.stuck
+        text: qsTr("NanoApp is bringing every channel to zero before it lets go of the instruments.")
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        visible: root.stuck
+        text: qsTr("NanoApp could not make these channels safe. Check the instruments.")
+        wrap: true
+        color: Theme.danger
+        Layout.fillWidth: true
+    }
+    Repeater {
+        model: root.stuck ? Bench.notSafe : root.bound
+
+        RowLayout {
+            id: row
+            objectName: "zeroingRow"
+
+            required property var modelData
+
+            spacing: Theme.space3
+            Layout.fillWidth: true
+
+            AppStateDot {
+                status: root.stuck ? "bad" : "busy"
+                text: root.stuck ? BenchWords.notSafe(row.modelData) : row.modelData.name
+                Layout.fillWidth: true
+            }
+            AppLabel {
+                visible: !root.stuck
+                text: root.shown(row.modelData)
+                color: Theme.textMuted
+                font.features: Theme.tabularDigits
+            }
+        }
+    }
+
+    AppLabel {
+        objectName: "zeroEstimate"
+        visible: root.waiting && Bench.zeroRemaining > 0
+        text: BenchWords.estimate(Bench.zeroRemaining)
+        color: Theme.textMuted
+        font.features: Theme.tabularDigits
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "waitingExplanation"
+        visible: root.waiting && !root.stuck
+        text: root.late ? qsTr("It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
+            : qsTr("“Stay” goes back to the bench: the outputs keep going to zero there.")
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "stuckExplanation"
+        visible: root.stuck
+        text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+
+    buttons: [
+        AppButton {
+            id: stayButton
+            objectName: "stayButton"
+            visible: root.stuck || root.waiting
+            text: qsTr("Stay")
+            variant: "quiet"
+            onClicked: Bench.cancelLeave()
+        },
+        AppButton {
+            id: retry
+            objectName: "tryAgainButton"
+            visible: root.stuck
+            text: qsTr("Try again")
+            onClicked: Bench.leave()  // asked again: the zero is really tried again
+        },
+        AppButton {
+            objectName: "leaveAnywayButton"
+            visible: root.stuck || (root.waiting && root.late)
+            text: qsTr("Leave anyway")
+            variant: "danger"
+            onClicked: Bench.leaveAnyway()
+        }
+    ]
+}

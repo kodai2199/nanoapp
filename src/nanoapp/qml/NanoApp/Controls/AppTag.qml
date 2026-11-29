@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// A small tag. tone: "accent" or "neutral".
+// A small tag. tone: "accent", "neutral", "success" or "warning" (a tinted fill).
 Rectangle {
     id: root
 
@@ -12,9 +12,13 @@ Rectangle {
     implicitHeight: Theme.tagHeight
     implicitWidth: label.implicitWidth + Theme.space2 * 2
     radius: Theme.radiusFull
-    color: tone === "accent" ? Theme.surfaceCard : Theme.surfaceSide
+    color: tone === "accent" ? Theme.surfaceCard
+        : tone === "success" ? Theme.successSurface
+        : tone === "warning" ? Theme.warningSurface : Theme.surfaceSide
     border.width: Theme.borderWidth
-    border.color: tone === "accent" ? Theme.accentRing : Theme.divider
+    border.color: tone === "accent" ? Theme.accentRing
+        : tone === "success" ? Theme.clear
+        : tone === "warning" ? Theme.warningLine : Theme.divider
     // A tag never elides: it keeps its width and what sits beside it gives way.
     Layout.minimumWidth: implicitWidth
     Accessible.role: Accessible.StaticText
@@ -25,7 +29,9 @@ Rectangle {
 
         anchors.centerIn: parent
         text: root.text
-        color: root.tone === "accent" ? Theme.accentText : Theme.textSecondary
+        color: root.tone === "accent" ? Theme.accentText
+            : root.tone === "success" ? Theme.success
+            : root.tone === "warning" ? Theme.warning : Theme.textSecondary
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textCaps
         font.weight: Theme.weightBold

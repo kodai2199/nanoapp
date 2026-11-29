@@ -13,6 +13,7 @@ AppMessage 1.0 AppMessage.qml
 AppEmptyState 1.0 AppEmptyState.qml
 AppBusy 1.0 AppBusy.qml
 AppToolTip 1.0 AppToolTip.qml
+AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
 internal AppScrollBar AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
@@ -37,3 +38,8 @@ AppSettingRow 1.0 AppSettingRow.qml
 AppFinder 1.0 AppFinder.qml
 internal RowControl RowControl.qml
 internal MoreButton MoreButton.qml
+AppStateDot 1.0 AppStateDot.qml
+AppNumberField 1.0 AppNumberField.qml
+AppReading 1.0 AppReading.qml
+AppInstrumentCard 1.0 AppInstrumentCard.qml
+AppChannelCard 1.0 AppChannelCard.qml

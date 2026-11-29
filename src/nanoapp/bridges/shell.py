@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from nanoapp_core.settings import FONTS
@@ -34,10 +35,15 @@ class Shell(Bridge):
         super().__init__(context, parent)
         self._user: User | None = None
         self._group = ""
+        # The user's last group as it was before the latest `chooseGroup` saved the new one: the
+        # bench of a group that is new starts from it.
+        self.previous_group = ""
         self._scheme = "system"
         # The scheme chosen with no user: it is what shows whenever no user is chosen.
         self._session_scheme = "system"
         self._font_family = self._family_of(context.settings.font)
+        # The gate of the group (the Bench bridge sets it): every way out of an open group asks it.
+        self.gate: Callable[[Callable[[], None]], bool] | None = None
         self.fontFamilyChanged.connect(self.apply_font)
 
     # Python side, for the other bridges.
@@ -56,9 +62,19 @@ class Shell(Bridge):
             return
         profile = replace(self._user.profile, **changes)
         before = self._get_last_group()
+        if "last_group" in changes:
+            self.previous_group = before
         self._user = self._context.workspace.save_profile(self._user, profile)
         if self._get_last_group() != before:
             self.lastGroupChanged.emit()
+
+    def gated(self, change: Callable[[], None]) -> bool:
+        """Ask the gate to make ``change`` once the open bench has closed safely.
+
+        True: it will be made later (nothing happens now); False: nothing is open, so the caller
+        makes the change itself.
+        """
+        return self.gate is not None and self.gate(change)
 
     def data_folder_changed(self) -> None:
         """The data folder is another one: leave the user and tell the QML."""
@@ -177,7 +193,12 @@ class Shell(Bridge):
     @Slot(str, result=bool)
     @guarded(False)
     def chooseUser(self, folder: str) -> bool:
-        """Work as the user in ``folder``: first use writes the profile, the group is cleared."""
+        """Work as the user in ``folder``: first use writes the profile, the group is cleared.
+
+        With a group open it waits for the bench to close (then ``True``; see `gated`).
+        """
+        if self._group and self.gated(lambda: self.chooseUser(folder)):
+            return True
         return self._choose(folder, remember=True)
 
     def _choose(self, folder: str, remember: bool) -> bool:
@@ -207,6 +228,8 @@ class Shell(Bridge):
     @guarded()
     def leaveUser(self) -> None:
         """Work as nobody: no user, no group, the scheme chosen for the session."""
+        if self._group and self.gated(self.leaveUser):
+            return
         if self._user is not None:
             self._user = None
             self.userChanged.emit()
@@ -223,6 +246,12 @@ class Shell(Bridge):
         if user is None or path not in self._context.workspace.groups(user):
             self._fail("not-found", path)
             return False
+        if (
+            path != self._group
+            and self._group
+            and self.gated(lambda: self.chooseGroup(path))
+        ):
+            return True
         try:
             self.update_profile(last_group=path)
         except ProfileDamaged as error:  # the group still holds for the session
@@ -233,7 +262,9 @@ class Shell(Bridge):
     @Slot()
     @guarded()
     def leaveGroup(self) -> None:
-        """Work in no group."""
+        """Work in no group (an open bench closes first, see `gated`)."""
+        if self._group and self.gated(self.leaveGroup):
+            return
         self._set_group("")
 
     @Slot(str, result=bool)

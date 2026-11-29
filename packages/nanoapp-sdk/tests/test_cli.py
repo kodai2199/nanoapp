@@ -1,5 +1,6 @@
 """``python -m nanoapp_sdk``: sync, check and run, in a plugin folder."""
 
+import os
 import signal
 import subprocess
 import sys
@@ -231,6 +232,25 @@ def test_run_with_several_experiments_needs_a_name(tmp_path, capsys):
     assert "plugin:count" in err and "plugin:fail" in err
 
 
+def test_run_in_a_plugin_without_an_experiment_says_how_to_try_a_driver(
+    tmp_path, capsys
+):
+    folder = plugin(tmp_path, entries=("meter:MySourceMeter",))
+    assert main(["run"], folder=folder) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: this plugin has no experiment to run")
+    assert "testing.run(experiment, roles={...})" in err and len(err.splitlines()) == 1
+
+
+def test_run_help_says_it_uses_simulated_instruments_and_where_to_bind_a_driver(
+    capsys,
+):
+    assert main(["run", "--help"]) == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "simulated instruments" in out and "never on your own driver" in out
+    assert "testing.run(experiment, roles=" in out
+
+
 def test_run_refuses_a_driver(tmp_path, capsys):
     folder = plugin(tmp_path, entries=("plugin:count", "meter:MySourceMeter"))
     assert main(["run", "MySourceMeter"], folder=folder) == 1
@@ -337,6 +357,16 @@ def test_sync_in_an_empty_folder_fails_plainly(tmp_path):
     assert "Traceback" not in done.stderr
 
 
+def _sigint_default():
+    """Runs in the child before it starts: a job started in the background has SIGINT
+    ignored and every child inherits that, so a Ctrl+C would be silently lost."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
+# `preexec_fn` is refused on Windows; the test that sends SIGINT is POSIX only anyway
+SIGINT_DEFAULT = {"preexec_fn": _sigint_default} if os.name == "posix" else {}
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX signals")
 def test_sigint_to_a_running_process_stops_it_with_130(tmp_path):
     folder = plugin(tmp_path, entries=("plugin:wait",))
@@ -346,6 +376,7 @@ def test_sigint_to_a_running_process_stops_it_with_130(tmp_path):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        **SIGINT_DEFAULT,
     )
     try:
         process.stdout.readline()  # the header

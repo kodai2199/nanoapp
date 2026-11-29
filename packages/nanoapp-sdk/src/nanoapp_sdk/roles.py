@@ -6,7 +6,7 @@ import math
 
 from .errors import LimitError
 
-__all__ = ["Raw", "Role", "SourceMeter"]
+__all__ = ["Raw", "Role", "SourceMeter", "by_name"]
 
 
 class Role:
@@ -16,6 +16,12 @@ class Role:
         The calls an experiment may make, by name. Positional arguments only.
     ``limits``
         The names of the safety limits this role understands.
+    ``limit_units``
+        One unit (text) for each name in ``limits``, so that a window can draw a form.
+    ``readings``
+        What can be read: ``(name, unit, method)`` for each, the method one of ``methods``.
+    ``setting``
+        What can be set by hand: ``(name, unit, method)``, or ``None`` when nothing can.
     ``whole_instrument``
         False: an experiment gets one channel, and the driver's methods take the
         channel as their first argument. True: the experiment gets the whole
@@ -54,6 +60,9 @@ class Role:
 
     methods: tuple = ()
     limits: tuple = ()
+    limit_units: dict = {}
+    readings: tuple = ()
+    setting: tuple | None = None
     whole_instrument: bool = False
     by_methods: bool = False
 
@@ -97,6 +106,12 @@ class SourceMeter(Role):
 
     methods = ("set_voltage", "measure_voltage", "measure_current")
     limits = ("max_voltage", "max_step", "step_delay")
+    limit_units = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
+    readings = (
+        ("voltage", "V", "measure_voltage"),
+        ("current", "A", "measure_current"),
+    )
+    setting = ("voltage", "V", "set_voltage")
 
     @classmethod
     def call(cls, link, method, *args):
@@ -178,3 +193,31 @@ class Raw(Role):
     def call(cls, link, method, *args):
         link.log(f"raw {method}: {args[0] if args else ''}")
         return link.send(method, *args)
+
+
+def by_name(name: str) -> type[Role]:
+    """The role class called ``name``: ``Role`` itself is not one.
+
+    Raises ``LookupError``, listing the known names, when no role has that name.
+
+    Example:
+
+        >>> from nanoapp_sdk import roles
+        >>> roles.by_name("SourceMeter") is roles.SourceMeter
+        True
+        >>> try:
+        ...     roles.by_name("Thermostat")
+        ... except LookupError as error:
+        ...     print("known:", "Raw" in str(error))
+        known: True
+    """
+    found, todo = {}, [Role]
+    while todo:
+        for sub in todo.pop(0).__subclasses__():
+            found.setdefault(sub.__name__, sub)
+            todo.append(sub)
+    if name not in found:
+        raise LookupError(
+            f"no role named {name!r}; the roles are: {', '.join(sorted(found))}"
+        )
+    return found[name]

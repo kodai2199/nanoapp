@@ -19,14 +19,37 @@ class DriverSpec:
     roles: tuple  # the role classes it plays, Raw included when it has write and query
     channels: tuple  # channel names, as text
     kind: str = "driver"
+    simulated: bool = False  # the driver only pretends: the window tags it as such
 
 
-def driver(*, name: str, channels):
+def driver(*, name: str, channels, simulated: bool = False):
     """Mark a class as a driver and return it unchanged, with ``__nanoapp__`` set.
 
     The class builds on at least one role class and has ``connect(address)`` and every
     method of the roles it builds on. ``disconnect()`` and ``identify()`` are optional.
-    ``channels`` is a non-empty list of distinct names (text).
+    ``channels`` is a non-empty list of distinct names (text). ``simulated=True`` says
+    that the driver only pretends to be an instrument, so that NanoApp tags it as such
+    (a plain ``True`` or ``False``; anything else is refused).
+
+    How NanoApp uses the class. It builds the class with no arguments, so do not rely on
+    ``__init__``: set up all state (the link, the identification answer) in
+    ``connect(address)``, which it calls next, once, on that object.
+
+    * ``connect(address)`` opens the link to the instrument at ``address`` (text typed
+      by the user or taken from ``discover``). When nothing answers there, raise
+      ``ConnectionError(f"nothing answers at {address}")``: the message is shown as it
+      is, beside the instrument, as the reason it could not be connected.
+    * ``identify()`` returns one line of text, usually the instrument's own answer to
+      ``*IDN?``. NanoApp calls it right after ``connect`` and shows the line as the
+      instrument's name on the bench (the driver's name when there is no
+      ``identify``, or when it returns ``None``). While the instrument is connected
+      and no run is using it, NanoApp calls it again from time to time as an idle
+      check: if it raises or does not answer, the instrument is shown as lost. So it
+      must be quick, touch nothing and not change the instrument's state.
+    * ``disconnect()`` closes the link. NanoApp calls it when the instrument is
+      disconnected and when the worker ends, if the instrument was connected. It only
+      lets go of the link: the role brings an output to its safe state when a run ends,
+      so ``disconnect`` need not change a level.
 
     Every mistake raises ``DeclarationError`` when the file is loaded, starting with the
     file name and the class's line and naming what is missing. A class that is not
@@ -50,6 +73,90 @@ def driver(*, name: str, channels):
         ('a',)
         >>> Toy.__nanoapp__.roles == (roles.SourceMeter,)
         True
+        >>> Toy.__nanoapp__.simulated
+        False
+
+    Letting NanoApp find your instrument:
+
+    A driver may also define ``discover(self)``, which lists the instruments it can find.
+    Each item is an address (text) or a pair ``(address, description)`` of two texts.
+    It may be called before ``connect`` and while connected, on the same object: it must
+    not need a connection and must not change the instrument's state. Without it, the instrument is added by typing its address.
+
+        >>> @driver(name="Toy finder", channels=("a",), simulated=True)
+        ... class Finder(Toy):
+        ...     def discover(self):
+        ...         return [("SIM::1", "Toy meter 1"), "SIM::2"]
+        >>> Finder().discover()
+        [('SIM::1', 'Toy meter 1'), 'SIM::2']
+        >>> Finder.__nanoapp__.simulated
+        True
+
+    What ``connect`` may do. NanoApp connects an instrument as soon as a group opens,
+    before anyone has chosen a voltage. So ``connect`` must only open the link and
+    identify the instrument. It must never switch an output on, reset the instrument or
+    change a level; leave that to ``set_voltage`` and the other role methods::
+
+        def connect(self, address):      # right: open the link, ask who is there
+            self.link = open_link(address); self.idn = self.link.query("*IDN?")
+        def connect(self, address):      # wrong: the output goes on at once
+            self.link = open_link(address); self.link.write("OUTP ON")
+
+    How long ``discover`` may take. NanoApp asks every driver in a short-lived worker
+    and gives up on one that has not answered after 15 seconds, saying so next to that
+    driver. So answer within a few seconds and do not wait for a connection::
+
+        def discover(self):              # right: one quick look at the bus
+            return [a for a in list_resources(timeout=2)]
+        def discover(self):              # wrong: needs a link and a long scan
+            self.connect(self.default); return self.scan_every_address()
+
+    A complete driver, for a single-channel source meter on a pretend link. The class
+    owns its link and its state; ``Link`` stands in for a serial or VISA session, with
+    a 1 kilo-ohm load behind it:
+
+        >>> class Link:
+        ...     def __init__(self, address):
+        ...         if address != "PRETEND::1":
+        ...             raise ConnectionError(f"nothing answers at {address}")
+        ...         self.volts = 0.0
+        ...     def query(self, text):
+        ...         if text == "*IDN?":
+        ...             return "ACME,P100,0,1.0"
+        ...         return str(self.volts if text == "V?" else self.volts / 1000)
+        ...     def write(self, text):
+        ...         self.volts = float(text.split()[1])
+        >>> @driver(name="ACME P100", channels=("main",))
+        ... class P100(roles.SourceMeter):
+        ...     def discover(self):
+        ...         return [("PRETEND::1", "ACME P100")]
+        ...     def connect(self, address):
+        ...         self.link = Link(address)
+        ...     def identify(self):
+        ...         return self.link.query("*IDN?")
+        ...     def set_voltage(self, channel, volts):
+        ...         self.link.write(f"VOLT {volts}")
+        ...     def measure_voltage(self, channel):
+        ...         return float(self.link.query("V?"))
+        ...     def measure_current(self, channel):
+        ...         return float(self.link.query("I?"))
+        ...     def disconnect(self):
+        ...         self.link = None
+        >>> meter = P100()
+        >>> meter.connect("PRETEND::1")
+        >>> meter.identify()
+        'ACME,P100,0,1.0'
+        >>> meter.set_voltage("main", 0.5)
+        >>> meter.measure_current("main")
+        0.0005
+        >>> meter.disconnect()
+        >>> P100().connect("PRETEND::9")
+        Traceback (most recent call last):
+          ...
+        ConnectionError: nothing answers at PRETEND::9
+
+    To try a driver in an experiment, see ``testing.run``: there your object is used as
+    you give it, so call ``connect`` yourself first.
     """
 
     def decorate(cls):
@@ -60,6 +167,11 @@ def driver(*, name: str, channels):
 
         if not isinstance(name, str) or not name.strip():
             refuse('the driver needs a name, for example name="Keithley 2636B"')
+        if not isinstance(simulated, bool):
+            refuse(
+                f"{cls.__name__}: simulated must be True or False, "
+                f"for example simulated=True; got {simulated!r}"
+            )
         if (
             isinstance(channels, (str, bytes))
             or not isinstance(channels, (list, tuple))
@@ -95,7 +207,11 @@ def driver(*, name: str, channels):
                     )
 
         cls.__nanoapp__ = DriverSpec(
-            name=name, cls=cls, roles=played, channels=tuple(channels)
+            name=name,
+            cls=cls,
+            roles=played,
+            channels=tuple(channels),
+            simulated=simulated,
         )
         return cls
 

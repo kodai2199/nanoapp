@@ -174,10 +174,10 @@ class ShownWindow:
     def wait_images(self) -> None:
         """Wait until no Image of the window is still loading."""
 
+        from tests.item_walk import walk
+
         def loading() -> bool:
-            stack = [self.window.contentItem()]
-            while stack:
-                item = stack.pop()
+            for item in walk(self.window.contentItem(), "the images"):
                 source = item.property("source")
                 # An Image: a source that is set and a picture that is not fully loaded yet.
                 if (
@@ -187,7 +187,6 @@ class ShownWindow:
                     and item.property("progress") < 1
                 ):
                     return True
-                stack.extend(item.childItems())
             return False
 
         self.settle()
@@ -264,28 +263,33 @@ class ShownWindow:
         """The object named `name`: by object tree first, then by walking the visual items."""
         from PySide6.QtCore import QObject
 
+        from tests.item_walk import checked_object, walk
+
         found = self.window.findChild(QObject, name)
-        stack = [self.window.contentItem()]
-        while found is None and stack:
-            item = stack.pop()
-            if item.objectName() == name:
-                found = item
-            stack.extend(item.childItems())
+        if found is None:
+            for item in walk(self.window.contentItem(), f"looking for {name!r}"):
+                if item.objectName() == name:
+                    found = item
+                    break
         assert found is not None, f"no object named {name!r}"
-        return found
+        # a wrapper is good for the turn it was found in: keep the name, not the item
+        return checked_object(found, f"the object {name!r}")
 
     def focus_item(self) -> Any:
         return self.window.activeFocusItem()
 
     def focus_names(self) -> list[str]:
         """The objectNames from the focused item upwards (focus rings left out)."""
-        names = []
-        item = self.focus_item()
-        while item is not None:
-            if item.objectName() and item.objectName() != "focusRing":
-                names.append(item.objectName())
-            item = item.parentItem()
-        return names
+        from tests.item_walk import ancestors
+
+        focused = self.focus_item()
+        if focused is None:
+            return []
+        return [
+            item.objectName()
+            for item in ancestors(focused, "the focus")
+            if item.objectName() and item.objectName() != "focusRing"
+        ]
 
     def focus_name(self) -> str:
         """The nearest objectName from the focused item upwards."""
@@ -313,9 +317,11 @@ class ShownWindow:
     @staticmethod
     def selection_ring(item: Any) -> Any:
         """The visible soft ring (selection look of a card or row with the keyboard on it), or None."""
-        stack = [item]
-        while stack:
-            current = stack.pop()
+        from tests.item_walk import Handle, walk
+
+        if isinstance(item, Handle):
+            item = item.item()  # a wrapper for this call only
+        for current in walk(item, "a selection ring"):
             if (
                 current.objectName() == "selectionRing"
                 and current.isVisible()
@@ -323,15 +329,16 @@ class ShownWindow:
                 and current.height() > 0
             ):
                 return current
-            stack.extend(current.childItems())
         return None
 
     @staticmethod
     def ring(item: Any) -> Any:
         """The visible focus ring of `item` or of one of its descendants, or None."""
-        stack = [item]
-        while stack:
-            current = stack.pop()
+        from tests.item_walk import Handle, walk
+
+        if isinstance(item, Handle):
+            item = item.item()  # a wrapper for this call only
+        for current in walk(item, "a focus ring"):
             if (
                 current.objectName() == "focusRing"
                 and current.isVisible()
@@ -339,7 +346,6 @@ class ShownWindow:
                 and current.height() > 0
             ):
                 return current
-            stack.extend(current.childItems())
         return None
 
 
@@ -411,11 +417,10 @@ class ShownApp(ShownWindow):
 
     def rows(self, list_name: str) -> list[Any]:
         """The row items a list shows, top to bottom."""
+        from tests.item_walk import walk
+
         found = []
-        stack = [self.find(list_name)]
-        while stack:
-            item = stack.pop()
-            stack.extend(item.childItems())
+        for item in walk(self.find(list_name), f"the rows of {list_name}"):
             if (
                 item.property("title") is not None
                 and item.property("subtitle") is not None
@@ -442,8 +447,6 @@ def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
     `start(data=None, context=None, i18n=None)`: the data folder defaults to `tmp_path/data` (made by the
     test when it needs users). Nothing outside `tmp_path` is read or written.
     """
-    from PySide6.QtCore import QEvent
-    from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
     from nanoapp.app import create
@@ -480,6 +483,5 @@ def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
 
     yield start
     for running in reversed(started):
-        running.close()
-    QGuiApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        running.close()  # deletes the window and the engine for real, then collects on this thread
     started.clear()

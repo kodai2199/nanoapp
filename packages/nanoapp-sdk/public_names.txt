@@ -34,6 +34,7 @@ nanoapp_sdk.roles
 nanoapp_sdk.roles.Raw
 nanoapp_sdk.roles.Role
 nanoapp_sdk.roles.SourceMeter
+nanoapp_sdk.roles.by_name
 nanoapp_sdk.testing.SimSourceMeter
 nanoapp_sdk.testing.check_plugin
 nanoapp_sdk.testing.run

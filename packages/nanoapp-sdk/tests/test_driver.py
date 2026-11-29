@@ -128,3 +128,21 @@ def test_connect_is_required():
 )
 def test_wrong_names_and_channels_are_refused(kwargs, word):
     assert word in refused(Meter, **kwargs)
+
+
+def test_a_driver_is_not_simulated_unless_it_says_so():
+    marked = driver(name="Real", channels=("1",))(type("Real", (Meter,), {}))
+    assert marked.__nanoapp__.simulated is False
+    fake = driver(name="Fake", channels=("1",), simulated=True)(
+        type("Fake", (Meter,), {})
+    )
+    assert fake.__nanoapp__.simulated is True
+
+
+@pytest.mark.parametrize("value", [1, 0, "yes", None, 1.0])
+def test_simulated_must_be_a_bool_and_the_message_names_the_driver(value):
+    class Odd(Meter):
+        pass
+
+    message = refused(Odd, simulated=value)
+    assert "Odd" in message and "simulated" in message and "True" in message

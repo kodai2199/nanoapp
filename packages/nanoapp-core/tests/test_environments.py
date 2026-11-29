@@ -1,18 +1,25 @@
 """One uv environment per plugin folder: build it, locate it, say why it failed."""
 
+import os
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
+from nanoapp_core import environments
 from nanoapp_core.environments import (
     EnvironmentProblem,
     ensure,
     is_current,
+    is_ready,
     python_path,
 )
+
+WAIT = 10.0
 
 needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
 
@@ -130,6 +137,7 @@ def test_uv_missing(tmp_path):
     assert "plug" in message
     assert "uv was not found" in message
     assert "NanoApp needs" in message
+    assert "Install uv" in message  # and what to do about it
 
 
 def test_lock_missing_is_checked_before_uv_starts(tmp_path):
@@ -200,3 +208,154 @@ def test_python_path_is_absolute_for_a_relative_folder(tmp_path, monkeypatch):
     path = python_path(Path("plug"))
     assert path.is_absolute()
     assert path.parent.parent.parent == (tmp_path / "plug").resolve()
+
+
+def test_is_ready_is_false_without_an_environment(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    (tmp_path / "uv.lock").write_text("")
+    assert not is_ready("plug", tmp_path)
+
+
+@needs_uv
+def test_is_ready_is_true_exactly_when_ensure_has_nothing_to_do(tmp_path):
+    folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
+    assert not is_ready("plug", folder)
+    build("plug", folder)
+    assert is_ready("plug", folder)
+    # With a ready environment ensure builds nothing, so a missing uv does not matter.
+    assert ensure("plug", folder, uv="/nonexistent/uv") == python_path(folder)
+    lock = folder / "uv.lock"
+    lock.write_text(lock.read_text() + "\n# touched\n")
+    assert not is_ready("plug", folder)
+
+
+# stopping a build, and sharing one
+
+
+FAKE_UV = """#!/bin/sh
+echo $$ > "$0.pid"
+exec sleep 60
+"""
+
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="needs a shell script")
+
+
+def lone_plugin(tmp_path):
+    folder = tmp_path / "plug"
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text("[project]\n")
+    (folder / "uv.lock").write_text("")
+    return folder
+
+
+@posix_only
+def test_stop_ends_a_running_uv_and_raises_cancelled(tmp_path):
+    uv = tmp_path / "fake-uv"
+    uv.write_text(FAKE_UV)
+    uv.chmod(0o755)
+    folder = lone_plugin(tmp_path)
+    stop = threading.Event()
+    pid_file = Path(f"{uv}.pid")
+
+    def stop_once_started():
+        while not pid_file.exists():
+            time.sleep(0.01)
+        stop.set()
+
+    threading.Thread(target=stop_once_started, daemon=True).start()
+    started = time.monotonic()
+    with pytest.raises(EnvironmentProblem) as caught:
+        ensure("plug", folder, uv=str(uv), stop=stop)
+    assert time.monotonic() - started < 5
+    assert caught.value.cause == "cancelled" and "plug" in str(caught.value)
+    pid = int(pid_file.read_text())
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)  # uv is gone, not left running
+    assert not is_ready("plug", folder)
+
+
+def test_a_stop_set_beforehand_runs_nothing(tmp_path):
+    folder = lone_plugin(tmp_path)
+    stop = threading.Event()
+    stop.set()
+    with pytest.raises(EnvironmentProblem) as caught:
+        ensure("plug", folder, uv="/nonexistent/uv", stop=stop)
+    assert caught.value.cause == "cancelled"  # not "uv-missing": uv was not started
+
+
+def fake_ensure(monkeypatch, behave):
+    calls = []
+
+    def ensure_(plugin, folder, *, stop, **options):
+        calls.append((plugin, stop))
+        return behave(plugin, stop)
+
+    monkeypatch.setattr(environments, "ensure", ensure_)
+    return calls
+
+
+def test_builds_share_one_build_and_the_last_to_leave_stops_it(tmp_path, monkeypatch):
+    ended = threading.Event()
+
+    def behave(plugin, stop):
+        stop.wait(WAIT)
+        ended.set()
+        raise EnvironmentProblem(plugin, "cancelled", "stopped")
+
+    calls = fake_ensure(monkeypatch, behave)
+    builds = environments.Builds()
+    wakes = [threading.Event(), threading.Event()]
+    results = []
+
+    def wait(wake):
+        try:
+            results.append(builds.wait("plug", tmp_path, wake))
+        except EnvironmentProblem as exc:
+            results.append(exc)
+
+    threads = [threading.Thread(target=wait, args=(w,), daemon=True) for w in wakes]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + WAIT
+    while len(builds._running.get("plug", environments._Build()).waiters) < 2:
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+    wakes[0].set()  # one leaves: the build goes on
+    threads[0].join(WAIT)
+    assert results[0].cause == "cancelled"
+    assert not calls[0][1].is_set()
+    wakes[1].set()  # the last leaves: the build is stopped
+    threads[1].join(WAIT)
+    assert ended.wait(WAIT) and calls[0][1].is_set()
+    assert len(calls) == 1
+
+
+def test_builds_give_every_waiter_the_result_or_the_failure(tmp_path, monkeypatch):
+    gate = threading.Event()
+
+    def behave(plugin, stop):
+        gate.wait(WAIT)
+        raise EnvironmentProblem(plugin, "build-failed", "it broke")
+
+    calls = fake_ensure(monkeypatch, behave)
+    builds = environments.Builds()
+    results = []
+
+    def wait():
+        try:
+            builds.wait("plug", tmp_path, threading.Event())
+        except EnvironmentProblem as exc:
+            results.append(exc)
+
+    threads = [threading.Thread(target=wait, daemon=True) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + WAIT
+    while len(builds._running.get("plug", environments._Build()).waiters) < 3:
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+    gate.set()
+    for thread in threads:
+        thread.join(WAIT)
+    assert [r.cause for r in results] == ["build-failed"] * 3
+    assert len(calls) == 1

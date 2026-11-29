@@ -11,13 +11,16 @@ import argparse
 import os
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 SCHEMES = ("light", "dark")
-READY_TIMEOUT = 10.0  # seconds a view may take to become ready
+# Seconds a view may take to become ready; a slow runner sets NANOAPP_SHOTS_TIMEOUT higher.
+READY_TIMEOUT = float(os.environ.get("NANOAPP_SHOTS_TIMEOUT", "30"))
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,11 @@ class AppView:
     dialog: str = ""
     width: int = 1120
     height: int = 720
+    bench: str = ""  # a fake live bench (`bench_fake`) the group opens with
+    simulated: bool = True  # the setting "show simulated instruments"
+    ready: str = (
+        "opened"  # the property of the dialog that must be true before the picture
+    )
 
 
 VIEWS: dict[str, View | AppView] = {
@@ -51,6 +59,7 @@ VIEWS: dict[str, View | AppView] = {
     "dialogs": View("NanoApp.Dev", "Gallery", 1120, 900, 'openDialog: "both"'),
     "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
     "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
+    "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
     "start-nogroups": AppView("nogroups"),
@@ -71,6 +80,40 @@ VIEWS: dict[str, View | AppView] = {
     "finder-query": AppView("full", ("type:n",), "finder"),
     "settings-message": AppView("full", ("ctrl+,", "refuse-folder"), "settingsSheet"),
     "warning": AppView("warning"),
+    "bench": AppView("full", ("enter",), bench="ready"),
+    "bench-attention": AppView("full", ("enter",), bench="attention"),
+    "bench-empty": AppView("full", ("enter",), bench="empty"),
+    "bench-nodriver": AppView("full", ("enter",), bench="nodriver"),
+    "bench-opening": AppView("full", ("enter",), bench="opening"),
+    "bench-add": AppView(
+        "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="add"
+    ),
+    "bench-menu": AppView("full", ("enter", "enter"), "instrumentMenu", bench="ready"),
+    "bench-warning": AppView(
+        "full", ("enter", "click:warnButton"), "noLimitsDialog", bench="warning"
+    ),
+    "bench-accepted": AppView("full", ("enter",), bench="accepted"),
+    "bench-walking": AppView("full", ("enter",), bench="walking"),
+    "bench-missing": AppView("full", ("enter",), bench="missing"),
+    "bench-zeroing": AppView(
+        "full", ("enter", "escape"), "zeroingSheet", bench="zeroing"
+    ),
+    "bench-zeroing-long": AppView(
+        "full", ("enter", "escape", "late"), "zeroingSheet", bench="zeroing-long"
+    ),
+    "bench-stuck": AppView(
+        "full", ("enter", "escape"), "zeroingSheet", bench="stuck", ready="stuck"
+    ),
+    "bench-away": AppView("full", ("enter",), bench="away"),
+    "bench-problem": AppView("full", ("enter",), bench="problem"),
+    "bench-incomplete": AppView("full", ("enter",), bench="incomplete"),
+    "bench-preparing": AppView("full", ("enter",), bench="preparing"),
+    "bench-notsafe": AppView("full", ("enter",), bench="notsafe", height=800),
+    "bench-back": AppView("full", ("enter",), bench="back", height=800),
+    "bench-needs": AppView(
+        "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="needs"
+    ),
+    "bench-sim-off": AppView("full", ("enter",), bench="sim-off", simulated=False),
 }
 
 _WRAPPER = """
@@ -166,15 +209,25 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    if step.startswith("focus:"):
+    if step.startswith("click:"):
+        from PySide6.QtCore import QPointF
+
+        item = _find(window, step[6:], visible=True)
+        if item is None:
+            raise ShotTimeout(f"step {step!r}: no visible item has that name")
+        spot = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+        QTest.mouseClick(
+            window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            spot.toPoint(),
+        )
+    elif step.startswith("focus:"):
         # The first item of that name, by its visual tree (a row of a repeater has no object parent).
-        stack = [window.contentItem()]
-        while stack:
-            item = stack.pop(0)
-            if item.objectName() == step[6:]:
-                item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
-                break
-            stack.extend(item.childItems())
+        item = _find(window, step[6:])
+        if item is None:
+            raise ShotTimeout(f"step {step!r}: no item has that name")
+        item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
     elif step.startswith("type:"):
         for character in step[5:]:
             QTest.keyClick(window, character)
@@ -185,13 +238,25 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         refused = (work or Path()) / "file"
         write_json(refused, {})  # a file where the data folder should be
         sheet = window.findChild(QObject, "settingsSheet")
-        _settle(
-            lambda: sheet.property("opened")
+        if sheet is None:
+            raise ShotTimeout("step 'refuse-folder': there is no settings sheet")
+        _wait(
+            lambda: sheet.property("opened"), "the settings sheet did not open"
         )  # a refusal goes to the sheet once it is open
         sheet.useFolder(QUrl.fromLocalFile(str(refused / "data")).toString())
+    elif step == "late":
+        # The sheet waited long enough for "Leave anyway": its 10 s are made short, not waited for.
+        sheet = window.findChild(QObject, "zeroingSheet")
+        if sheet is None:
+            raise ShotTimeout("step 'late': there is no zeroing sheet")
+        sheet.setProperty("lateAfter", 1)
+        _wait(lambda: sheet.property("late"), "the zeroing sheet did not turn late")
     elif step.startswith("set:"):
         name, _, text = step[4:].partition("=")
-        window.findChild(QObject, name).setProperty("text", text)
+        target = window.findChild(QObject, name)
+        if target is None:
+            raise ShotTimeout(f"step {step!r}: no object has that name")
+        target.setProperty("text", text)
     else:
         modifier = Qt.KeyboardModifier.NoModifier
         if step.startswith("ctrl+"):
@@ -208,10 +273,103 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             "enter": Qt.Key.Key_Return,
             "down": Qt.Key.Key_Down,
             "delete": Qt.Key.Key_Delete,
+            "i": Qt.Key.Key_I,
+            "escape": Qt.Key.Key_Escape,
         }
         QTest.keyClick(window, keys[step], modifier)
-    _settle(lambda: True)
     QGuiApplication.processEvents()
+
+
+def _fake_bench(name: str) -> tuple[Any, list[Any]]:
+    """A live factory showing the fake bench `name`, and the list that will hold its benches.
+
+    The names are those of `bench_fake.STATES`, and four more that act on a state: "opening"
+    (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s)
+    and "stuck" (a zero that cannot finish).
+    """
+    from nanoapp import _bench_fake as bench_fake
+
+    state = {"opening": "ready", "zeroing": "away", "zeroing-long": "away"}.get(
+        name, name
+    )
+    made: list[Any] = []
+    stopped = threading.Event()
+
+    def factory(**kwargs: Any) -> Any:
+        live = bench_fake.StillLive(bench_fake.STATES[state](), **kwargs)
+        if name == "opening":
+            live.open_gate = threading.Event()
+        if name in ("zeroing", "zeroing-long"):
+            live.zero_gate = threading.Event()
+        if name == "zeroing-long":
+            live.zero_seconds = 12.0
+        if name == "stuck":
+            live.zero_not_safe = bench_fake.stuck_notes()
+        made.append(live)
+        if (
+            stopped.is_set()
+        ):  # the picture is over before the bench was made: nothing may hold it
+            _release(live)
+        return live
+
+    factory.stopped = stopped  # type: ignore[attr-defined]
+    return factory, made
+
+
+def _release(live: Any) -> None:
+    for gate in (live.open_gate, live.close_gate, live.zero_gate):
+        if gate is not None:
+            gate.set()
+
+
+class ShotTimeout(Exception):
+    """A picture waited for something that did not happen: the picture tool fails, naming the view."""
+
+
+def _wait(done, what: str, timeout: float = READY_TIMEOUT) -> None:  # noqa: ANN001
+    """Run events until `done()` is true; `ShotTimeout(what)` after `timeout` seconds."""
+    if not _settle(done, timeout):
+        raise ShotTimeout(what)
+
+
+def _items(root):  # noqa: ANN001, ANN202
+    """`root` and the items below it, each checked: an item whose object is gone, or that is not
+    an item (a stale wrapper at a reused address), stops the picture with a named failure.
+    Breadth first, so the first item of a name is the shallowest."""
+    import shiboken6
+    from PySide6.QtQuick import QQuickItem
+
+    queue = [root]
+    while queue:
+        item = queue.pop(0)
+        if not shiboken6.isValid(item) or not isinstance(item, QQuickItem):
+            raise ShotTimeout(
+                f"a stale item wrapper ({type(item).__name__}) in the visual tree"
+            )
+        queue.extend(item.childItems())
+        yield item
+
+
+def _find(window, name: str, visible: bool = False):  # noqa: ANN001, ANN202
+    """The first item called `name` in the window's visual tree (a visible one when `visible`), or None."""
+    for item in _items(window.contentItem()):
+        if item.objectName() == name and (item.isVisible() or not visible):
+            return item
+    return None
+
+
+def _in_bench(window) -> bool:  # noqa: ANN001
+    """The keyboard focus is inside the bench screen."""
+    item = window.activeFocusItem()
+    while item is not None:
+        import shiboken6
+
+        if not shiboken6.isValid(item):
+            raise ShotTimeout("the focus item is a stale wrapper")
+        if item.objectName() == "benchScreen":
+            return True
+        item = item.parentItem() if hasattr(item, "parentItem") else None
+    return False
 
 
 def _settle(done, timeout: float = READY_TIMEOUT) -> bool:  # noqa: ANN001
@@ -223,14 +381,40 @@ def _settle(done, timeout: float = READY_TIMEOUT) -> bool:  # noqa: ANN001
         if time.monotonic() > deadline:
             return False
         QGuiApplication.processEvents()
-        time.sleep(0.01)
+        time.sleep(0.002)
     return True
 
 
 def _draw_app(
+    view: AppView,
+    scheme: str,
+    language: str,
+    work: Path,
+    problems: list[str],
+    label: str = "",
+):  # noqa: ANN202
+    """Start the app on a sample folder, drive it through the steps and grab it.
+
+    A wait that runs out is a problem named after the view (`label`), and there is no picture.
+    """
+    name = label or "a view"
+    before = len(problems)
+    image = None
+    try:
+        image = _draw_steps(view, scheme, language, work, problems)
+    except ShotTimeout as timeout:
+        problems.append(f"{name}: {timeout}")
+    except Exception as failure:  # whatever breaks, the tool says which view it was
+        problems.append(f"{name}: {type(failure).__name__}: {failure}")
+    problems[before:] = [
+        p if p.startswith(f"{name}: ") else f"{name}: {p}" for p in problems[before:]
+    ]
+    return image
+
+
+def _draw_steps(
     view: AppView, scheme: str, language: str, work: Path, problems: list[str]
 ):  # noqa: ANN202
-    """Start the app on a sample folder, drive it through the steps and grab it."""
     from PySide6.QtCore import QObject
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
@@ -255,7 +439,21 @@ def _draw_app(
         language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
-    running = create(AppContext(folders, settings), i18n_dir=I18N_DIR)
+    context = AppContext(folders, settings, app_root=None)
+    benches: list[Any] = []
+    running_bench: list[Any] = []  # the Bench bridge, once there is one
+    if view.bench:
+        settings.simulated = view.simulated and view.bench != "nodriver"
+        context.live_factory, benches = _fake_bench(view.bench)
+        if view.bench == "preparing":
+            # The time of the picture is fixed: the driver has been preparing for 42 seconds. The
+            # bridge stamps an instrument with the time it first saw it (`_since`); the clock moves on
+            # once it has, whatever order the bridge fills its other properties in.
+            context.clock = lambda: (
+                1000.0 + (42.0 if running_bench and running_bench[0]._since else 0.0)
+            )
+    running = create(context, i18n_dir=I18N_DIR)
+    running_bench.append(running.bridges.bench)
     try:
         window = running.window
         if window is None:
@@ -266,21 +464,52 @@ def _draw_app(
         QTest.qWaitForWindowExposed(window)
         window.requestActivate()
         QTest.qWaitForWindowActive(window)
-        _settle(lambda: window.activeFocusItem() is not None)
+        _wait(lambda: window.activeFocusItem() is not None, "no item got the focus")
+        bench = running.bridges.bench
+        entered = False
         for step in view.steps:
             _step(window, step, work)
+            if view.bench and step == "enter" and not entered:  # the group opens
+                entered = True
+                if view.bench == "opening":
+                    _wait(lambda: bench.opening, "the bench did not start opening")
+                else:
+                    _wait(lambda: bench.active, "the bench did not open")
+                    _wait(
+                        lambda: _in_bench(window), "the focus did not reach the bench"
+                    )
         if view.dialog:
             dialog = window.findChild(QObject, view.dialog)
-            if not _settle(lambda: dialog.property("opened")):
-                problems.append(f"the dialog {view.dialog} did not open")
+            _wait(lambda: dialog is not None, f"the dialog {view.dialog} was not made")
+            _wait(
+                lambda: dialog.property("opened") and dialog.property(view.ready),
+                f"the dialog {view.dialog} did not become {view.ready}",
+            )
+        if view.bench == "preparing":
+            _wait(
+                lambda: _preparing_shown(window),
+                "the elapsed time of the preparing driver did not show",
+            )
         for _ in range(3):
             QGuiApplication.processEvents()
         problems.extend(running.warnings)
         return window.grabWindow()
     finally:
+        if (
+            context.live_factory is not None
+        ):  # a bench made from now on is not held either
+            context.live_factory.stopped.set()
+        for live in benches:  # a bench held open or closed must end before the app does
+            _release(live)
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()
+
+
+def _preparing_shown(window) -> bool:  # noqa: ANN001
+    """The status of the first instrument card shows the 42 seconds (false while there is no card)."""
+    status = _find(window, "instrumentStatus")
+    return status is not None and ":42" in (status.property("text") or "")
 
 
 def _is_flat(image) -> bool:  # noqa: ANN001
@@ -303,8 +532,11 @@ def _draw(
     scheme: str,
     size: tuple[int, int],
     problems: list[str],
+    label: str = "",
 ):
-    """Load the view in a window with `scheme` and grab it; None when it did not load."""
+    """Load the view in a window with `scheme` and grab it; None when it did not load.
+
+    Every problem it reports starts with `label`, the name of the view and the picture."""
     from PySide6.QtCore import QObject, QUrl
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlComponent
@@ -321,7 +553,9 @@ def _draw(
     component.setData(source.encode("utf-8"), QUrl("shot.qml"))
     window = component.create()
     if window is None or component.isError():
-        problems.append(component.errorString() or "the view did not load")
+        problems.append(
+            f"{label}: {component.errorString() or 'the view did not load'}"
+        )
         return None
     try:
         window.show()
@@ -333,9 +567,9 @@ def _draw(
             if view.property("ready") is not False:
                 break
             if time.monotonic() > deadline:
-                problems.append("the view did not become ready")
+                problems.append(f"{label}: the view did not become ready")
                 return None
-            time.sleep(0.01)
+            time.sleep(0.002)
         for _ in range(3):
             QGuiApplication.processEvents()
         return window.grabWindow()
@@ -427,6 +661,7 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
                             code,
                             Path(work),
                             problems,
+                            label,
                         )
                     _save(image, out_dir, label, problems)
                     continue
@@ -434,10 +669,12 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
                 engine.addImportPath(str(QML_DIR))
                 engine.addImageProvider("icons", IconProvider())
                 engine.warnings.connect(
-                    lambda warnings: problems.extend(w.toString() for w in warnings)
+                    lambda warnings, label=label: problems.extend(
+                        f"{label}: {w.toString()}" for w in warnings
+                    )
                 )
                 _save(
-                    _draw(engine, view, scheme, size, problems),
+                    _draw(engine, view, scheme, size, problems, label),
                     out_dir,
                     label,
                     problems,

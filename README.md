@@ -63,6 +63,19 @@ and the cards, Ctrl+K (or just typing) finds a group, a user or a command, `/` g
 group, Ctrl+U a user, Delete moves the chosen group or user to the trash (after asking; nothing is deleted), the Menu key
 (or a right click, or the three dots) opens the menu of a card or a user, Esc goes back one step and Ctrl+, opens the
 settings. Single keys never act while you type in a text field.
+Inside a group the window shows the bench, specified in `specs/m5_bench.html`. Its header says whether the
+bench is ready (or what it waits for) and offers the one next step: add an instrument, choose channels or connect.
+The body has two parts: the instruments known to this PC (name, address, state, channels; the menu connects,
+renames, re-addresses or removes one) and, for each role of the group, a card where you choose the channel, set
+its safety limits, read it and set its value ("Set to"). A channel without limits can be used only after the
+warning of ten seconds. Esc leaves the group: the outputs are first brought to zero, and if one cannot be, you
+choose between trying again and leaving anyway. Keys that work there, all shown in the status line: Ctrl+I adds
+an instrument (it searches for the connected ones), Enter connects the chosen instrument or opens its menu,
+Delete removes it (after asking), Tab walks the channel cards, Enter applies a limit or a value and Esc undoes
+what is typed. The simulated source meter (for training, and for trying an experiment before touching a sample)
+is off until you turn it on: Settings, Simulated instruments, or the button on the empty bench; it is always
+tagged Simulated.
+
 `uv run nanoapp --check` opens the window once and closes it, to see that it loads. To see the screens without
 opening it, draw them off-screen into pictures, one per view, colour scheme and language:
 
@@ -95,6 +108,26 @@ uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml --da
 ```bash
 uv run python -m nanoapp_core runs --data runs
 ```
+
+The same bench as the window uses, instead of one `--bench` file, is composed from this PC's instruments and the
+group's channels and limits. `run … --data DIR --user U --group G [--settings DIR]` runs an experiment on it, and
+`bench --data DIR --user U --group G [--settings DIR]` connects it and shows it:
+
+
+```bash
+uv run python -m nanoapp_core run transfer-curve --data runs --user Giulio --group FETs --settings ~/nanoapp-settings
+```
+
+```bash
+uv run python -m nanoapp_core bench --data runs --user Giulio --group FETs
+```
+
+
+The window keeps `instruments.toml` in the settings folder (beside `settings.json`, the system's folder for
+NanoApp, which `--settings` replaces) and each group's `bench.toml` in the group's folder, `<data>/<user>/<group>/`.
+The window looks for plugins in `plugins/` of the checkout and in `plugins/` of the settings folder; the command
+line looks only in `./plugins` (the current folder) unless `--plugins DIR` names others (repeatable), so a plugin
+kept in the settings folder is found by the window and not by the command line unless you pass that folder.
 
 `show <run folder>` prints a run's record, first points and log; `export <run folder> --to csv|feather|png`
 writes its files again.

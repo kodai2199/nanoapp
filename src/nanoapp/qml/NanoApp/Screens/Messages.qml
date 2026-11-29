@@ -21,6 +21,73 @@ QtObject {
         return qsTr("The data folder cannot be used. Choose another one in Settings first.")
     }
 
+    // A refusal of the core, as one sentence.
+    function bench(code, detail) {
+        switch (code) {
+        case "empty-name":
+            return qsTr("Type a name first.")
+        case "bad-name":
+            return qsTr("A name can use letters, digits, - and _ (40 at most).")
+        case "exists":
+            return qsTr("There is already an instrument called “%1”. Choose another name.").arg(detail)
+        case "not-found":
+            return qsTr("“%1” is not there any more.").arg(detail)
+        case "unknown-driver":
+            return qsTr("Choose a driver first.")
+        case "empty-address":
+            return qsTr("Type an address first.")
+        case "busy":
+            return detail === "zeroing" ? qsTr("Outputs are going to zero. Try again in a moment.")
+                : detail === "paused" ? qsTr("The bench is paused for a run.")
+                : qsTr("Wait for the channel to arrive.")
+        case "address-in-use":
+            return qsTr("%1 is already at this address.").arg(detail)
+        case "close-failed":
+            if (detail === "close-still-running")
+                return qsTr("The bench was still closing. Check the instruments.")
+            if (detail === "close-failed")
+                return qsTr("The bench did not close cleanly: check the instruments.")
+            return detail !== "" ? qsTr("NanoApp could not confirm these channels at zero: %1. Check the instruments.").arg(detail) : qsTr("NanoApp could not confirm that the channels are at zero. Check the instruments.")
+        case "output-not-zero":
+            return qsTr("Bring outputs to zero first.")
+        case "below-output":
+            return qsTr("Below what the channel is at now (%1).").arg(detail)
+        case "unknown-channel":
+            return qsTr("There is no such channel (%1).").arg(detail)
+        case "wrong-kind":
+            return qsTr("That instrument cannot do this role.")
+        case "taken":
+            return qsTr("That channel is used by %1.").arg(detail)
+        case "limits-set":
+            return qsTr("%1 has limits already.").arg(detail)
+        case "not-warned":
+            return qsTr("Read the warning first.")
+        case "too-early":
+            return qsTr("Not yet: wait for the countdown.")
+        case "not-bound":
+            return qsTr("Choose a channel for %1 first.").arg(detail)
+        case "not-connected":
+            return qsTr("%1 is not connected.").arg(detail)
+        case "no-limits":
+            return qsTr("Set the limits of %1 first.").arg(detail)
+        case "no-setting":
+            return qsTr("%1 has nothing to set.").arg(detail)
+        case "beyond-limit":
+            return qsTr("Beyond the safety limit (%1).").arg(detail)
+        case "not-saved":
+            return qsTr("Nothing was changed: the file could not be written (%1).").arg(detail)
+        case "closed":
+            return qsTr("The bench is not open.")
+        case "os-error":
+            return qsTr("The system reported a problem: %1. Nothing was changed.").arg(detail)
+        case "open":
+        case "internal":
+            return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong. Nothing was changed.")
+        default:
+            return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong. Nothing was changed.")
+        }
+    }
+
     function text(code, detail) {
         switch (code) {
         case "empty-name":

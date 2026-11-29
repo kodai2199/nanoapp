@@ -506,3 +506,85 @@ def test_check_notices_a_stale_in_name(tmp_path):
     (folder / "transfer_curve.py").write_text(NAMED, encoding="utf-8")
     problems = manifest.check(folder)
     assert any("in_name differs" in problem for problem in problems)
+
+
+SIMULATED_CODE = DRIVER_CODE.replace(
+    'channels=("1", "2"))', 'channels=("1", "2"), simulated=True)'
+)
+FINDING_CODE = DRIVER_CODE + (
+    "    def discover(self): return [('SIM::1', 'first'), 'SIM::2']\n"
+)
+
+
+def declared_of(tmp_path, code):
+    tmp_path.mkdir(exist_ok=True)
+    toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "meter:MySourceMeter")
+    return manifest.declared_from_code(
+        plugin(tmp_path, toml=toml, code=code, module="meter")
+    )
+
+
+def test_a_simulated_driver_says_so_after_its_channels_and_only_then(tmp_path):
+    (block,) = declared_of(tmp_path, SIMULATED_CODE)
+    assert block["simulated"] is True
+    assert list(block) == ["entry", "kind", "name", "roles", "channels", "simulated"]
+    (plain,) = declared_of(tmp_path / "plain", DRIVER_CODE)
+    assert "simulated" not in plain
+
+
+def test_the_manifest_of_a_driver_that_does_not_say_it_is_byte_for_byte_as_before(
+    tmp_path,
+):
+    (block,) = declared_of(tmp_path, DRIVER_CODE)
+    assert manifest.render([block]).splitlines() == [
+        BEGIN,
+        "[[tool.nanoapp.declared]]",
+        'entry = "meter:MySourceMeter"',
+        'kind = "driver"',
+        'name = "My source meter"',
+        'roles = ["SourceMeter", "Raw"]',
+        'channels = ["1", "2"]',
+        END,
+    ]
+
+
+def test_a_simulated_driver_is_written_and_read_back(tmp_path):
+    folder = tmp_path / "plugin"
+    folder.mkdir()
+    plugin(
+        folder,
+        toml=AUTHOR_PART.replace(
+            "transfer_curve:transfer_curve", "meter:MySourceMeter"
+        ),
+        code=SIMULATED_CODE,
+        module="meter",
+    )
+    assert manifest.sync(folder) is True
+    assert "simulated = true" in (folder / "pyproject.toml").read_text()
+    assert manifest.read(folder)["declared"][0]["simulated"] is True
+    assert manifest.check(folder) == []
+
+
+def test_check_compares_simulated_like_the_other_declared_fields(tmp_path):
+    folder = tmp_path / "plugin"
+    folder.mkdir()
+    plugin(
+        folder,
+        toml=AUTHOR_PART.replace(
+            "transfer_curve:transfer_curve", "meter:MySourceMeter"
+        ),
+        code=SIMULATED_CODE,
+        module="meter",
+    )
+    manifest.sync(folder)
+    (folder / "meter.py").write_text(DRIVER_CODE)
+    sys.modules.pop("meter", None)
+    problems = manifest.check(folder)
+    assert any("simulated differs" in problem for problem in problems)
+
+
+def test_a_driver_with_discover_says_so_and_one_without_does_not(tmp_path):
+    (block,) = declared_of(tmp_path, FINDING_CODE)
+    assert block["discover"] is True
+    (plain,) = declared_of(tmp_path / "plain", DRIVER_CODE)
+    assert "discover" not in plain

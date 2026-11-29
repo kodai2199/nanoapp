@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.item_walk import walk
 from tests.test_theme import TOKENS
 from tests.test_controls import (
     LONG,
@@ -40,20 +41,18 @@ Column {
 ORDER = ["nav", "card", "dashed", "seg", "keyed", "search"]
 
 
-def walk(root: Any) -> Any:
-    stack = [root]
-    while stack:
-        item = stack.pop()
-        yield item
-        stack.extend(item.childItems())
-
-
 def child_named(root: Any, name: str) -> Any:
-    return next(item for item in walk(root) if item.objectName() == name)
+    for item in walk(root, f"looking for {name!r}"):
+        if item.objectName() == name:
+            return item
+    pytest.fail(f"no item called {name!r}")
 
 
 def child_titled(root: Any, title: str) -> Any:
-    return next(item for item in walk(root) if item.property("title") == title)
+    for item in walk(root, f"looking for the title {title!r}"):
+        if item.property("title") == title:
+            return item
+    pytest.fail(f"no item titled {title!r}")
 
 
 def values(value: Any) -> list[Any]:
@@ -387,12 +386,9 @@ def test_the_menu_jumps_by_first_letter_and_closes_on_escape_with_focus_back(
 
 
 def find_text(root: Any, text: str) -> Any:
-    stack = [root]
-    while stack:
-        item = stack.pop()
+    for item in walk(root, f"looking for the text {text!r}"):
         if item.property("text") == text and item.property("color") is not None:
             return item
-        stack.extend(item.childItems())
     raise AssertionError(f"no text {text!r}")
 
 
@@ -755,13 +751,19 @@ def test_switching_the_theme_family_changes_every_text_of_the_gallery_popups_inc
         height=720,
     )
     shown.wait_images()
-    gallery = next(
-        item
-        for item in walk(shown.window.contentItem())
-        if item.property("ready") is not None
-    )
+
+    def gallery() -> (
+        Any
+    ):  # found again on each use: a wrapper kept across a wait may be stale
+        return next(
+            item
+            for item in walk(shown.window.contentItem())
+            if item.property("ready") is not None
+        )
+
     shown.wait_until(
-        lambda: gallery.property("ready") is True, "the gallery did not open its popup"
+        lambda: gallery().property("ready") is True,
+        "the gallery did not open its popup",
     )
     shown.settle()
     family = "Courier New"
@@ -1098,11 +1100,18 @@ def test_the_finder_scrolls_to_keep_the_current_row_in_view(
         height=600,
     )
     finder = open_finder(shown)
-    view = next(
-        i for i in walk(finder.property("contentItem")) if i.inherits("QQuickListView")
-    )
+
+    def view() -> (
+        Any
+    ):  # found again on each use: a wrapper kept across a key may be stale
+        return next(
+            i
+            for i in walk(finder.property("contentItem"))
+            if i.inherits("QQuickListView")
+        )
+
     assert (
-        view.property("height") == finder.property("maxRows") * TOKENS["navRowHeight"]
+        view().property("height") == finder.property("maxRows") * TOKENS["navRowHeight"]
     )
     for _ in range(9):
         shown.key(Qt.Key.Key_Down)
@@ -1110,15 +1119,15 @@ def test_the_finder_scrolls_to_keep_the_current_row_in_view(
     row = TOKENS["navRowHeight"]
     shown.wait_until(
         lambda: (
-            view.property("contentY") <= 9 * row
-            and 10 * row <= view.property("contentY") + view.property("height")
+            view().property("contentY") <= 9 * row
+            and 10 * row <= view().property("contentY") + view().property("height")
         ),
         "the current row is out of view",
     )
     for _ in range(9):
         shown.key(Qt.Key.Key_Up)
     shown.wait_until(
-        lambda: view.property("contentY") == 0, "the list did not scroll back"
+        lambda: view().property("contentY") == 0, "the list did not scroll back"
     )
 
 

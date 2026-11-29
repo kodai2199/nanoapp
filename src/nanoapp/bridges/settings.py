@@ -6,11 +6,13 @@ import errno
 import os
 import sys
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
+from nanoapp_core.settings import save_settings
 from nanoapp.bridges.base import Bridge, guarded, reason
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
@@ -64,6 +66,7 @@ class Settings(Bridge):
 
     dataFolderChanged = Signal()
     problemChanged = Signal()
+    showSimulatedChanged = Signal()
 
     def __init__(
         self,
@@ -76,6 +79,8 @@ class Settings(Bridge):
         self._shell = shell
         self._users = users
         self._problem = folder_problem(context.data_folder)
+        # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
+        self.report: Callable[[str, str, str], None] | None = None
 
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder)
@@ -88,6 +93,38 @@ class Settings(Bridge):
     problem = Property(str, lambda self: self._problem[0], notify=problemChanged)
     problemDetail = Property(str, lambda self: self._problem[1], notify=problemChanged)
     isDefault = Property(bool, _get_is_default, notify=dataFolderChanged)
+    # Whether simulated instruments are offered; the open bench reopens when it changes.
+    showSimulated = Property(
+        bool, lambda self: self._context.settings.simulated, notify=showSimulatedChanged
+    )
+
+    @Slot(bool)
+    @guarded()
+    def setShowSimulated(self, value: bool) -> None:
+        """Offer simulated instruments (or not); saved in the app settings first.
+
+        With a bench open it closes first (see `Shell.gated`) and reopens with the new value.
+        A save that fails changes nothing and is reported as ``refused`` of the Bench.
+        """
+        if value == self._context.settings.simulated:
+            return
+        if self._shell.gated(lambda: self._save_simulated(value)):
+            return
+        self._save_simulated(value)
+
+    def _save_simulated(self, value: bool) -> None:
+        settings = self._context.settings
+        before, settings.simulated = settings.simulated, value
+        try:
+            save_settings(self._context.folders.settings, settings)
+        except OSError as error:
+            settings.simulated = before
+            if self.report is not None:
+                self.report("setShowSimulated", "os-error", reason(error))
+            else:
+                self._os_failed(error)
+            return
+        self.showSimulatedChanged.emit()
 
     @Slot()
     @guarded()
@@ -106,6 +143,8 @@ class Settings(Bridge):
         except OSError as error:
             self._fail("not-writable", reason(error))
             return False
+        if not same and self._shell.gated(lambda: self._switch(folder, chosen)):
+            return True  # the open bench closes first
         self._context.settings.data_folder = chosen
         if same:
             self._context.save()

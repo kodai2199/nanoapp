@@ -3,9 +3,14 @@
 Importing this module creates no QGuiApplication and loads no QML; `create` and `main` do both.
 """
 
+import functools
+import gc
 import logging
 import os
 import sys
+import threading
+import time
+import weakref
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,6 +21,106 @@ from nanoapp_core.settings import setup_app_log
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
+
+log = logging.getLogger("nanoapp.app")
+
+# Qt objects may only be destroyed on the GUI thread, and a PySide wrapper is destroyed when Python's cyclic
+# collector frees it. The collector runs on whichever thread happens to allocate (the bridge's and the core's
+# bench threads included), where destroying a QObject can wait for a lock the GUI thread holds while it waits
+# for the interpreter: a deadlock that freezes the window. So while an app runs the automatic collector is off
+# and the app collects, on the GUI thread, from a timer: the young generations every `GC_INTERVAL_MS` and
+# everything every `GC_FULL_EVERY` ticks.
+GC_INTERVAL_MS = 1000
+GC_FULL_EVERY = 30
+
+_gc_users = (
+    0  # the apps that run now: the collector is restored when the last one closes
+)
+_gc_was_enabled = True
+_threads_before: set[threading.Thread] = (
+    set()
+)  # the threads there were before the first app started
+THREAD_WAIT = 2.0  # seconds `Running.close()` gives the threads the app started to end
+
+
+class _Collector:
+    """Turns the automatic collector off and collects from a timer on the GUI thread, until `stop()`."""
+
+    def __init__(self) -> None:
+        global _gc_users, _gc_was_enabled
+        if _gc_users == 0:
+            _gc_was_enabled = gc.isenabled()
+            _threads_before.clear()
+            _threads_before.update(threading.enumerate())
+            gc.disable()
+        _gc_users += 1
+        self._stopped = False
+        self._ticks = 0
+        self._timer: Any = None
+
+    def start(self) -> None:
+        """Start the timer: call it on the GUI thread, once the application exists."""
+        from PySide6.QtCore import QTimer
+
+        self._timer = QTimer()
+        self._timer.setInterval(GC_INTERVAL_MS)
+        self._timer.timeout.connect(self._tick)
+        self._timer.start()
+
+    def _tick(self) -> None:
+        self._ticks += 1
+        if self._ticks % GC_FULL_EVERY == 0:
+            gc.collect()
+        else:
+            gc.collect(1)
+
+    def pause(self) -> None:
+        """Stop collecting from the timer and free it at once, here on the GUI thread; safe twice.
+
+        The timer is deleted now, not with `deleteLater()`: a deferred delete leaves the timer with two
+        owners' bookkeeping (a wrapper kept alive by Qt until an event runs) while the window goes.
+        """
+        timer, self._timer = self._timer, None
+        if timer is not None:
+            timer.stop()
+
+    def stop(self, resume: bool = True) -> None:
+        """Pause, collect once more here and give the collector back as it was; safe twice.
+
+        The automatic collector comes back only when `resume` and when no thread the app started is still
+        alive: a collection that runs on such a thread could free a Qt wrapper there. If one is stuck the
+        collector stays off, and the log says so.
+        """
+        global _gc_users
+        if self._stopped:
+            return
+        self._stopped = True
+        self.pause()
+        gc.collect()
+        _gc_users -= 1
+        if _gc_users > 0 or not (resume and _gc_was_enabled):
+            return
+        left = _threads_left()
+        if left:
+            log.error(
+                "Threads of the app are still alive, the automatic garbage collector stays off: %s",
+                ", ".join(t.name for t in left),
+            )
+            return
+        gc.enable()
+
+
+def _threads_left() -> list[threading.Thread]:
+    """The threads started since the first app that are alive after `THREAD_WAIT` seconds at most."""
+    me = threading.current_thread()
+    mine = [
+        t for t in threading.enumerate() if t not in _threads_before and t is not me
+    ]
+    deadline = time.monotonic() + THREAD_WAIT
+    for thread in mine:
+        thread.join(max(0.0, deadline - time.monotonic()))
+    return [t for t in mine if t.is_alive()]
+
 
 QML_DIR = Path(__file__).resolve().parent / "qml"
 I18N_DIR = Path(__file__).resolve().parent / "i18n"
@@ -36,12 +141,39 @@ class Running:
     warnings: list[str] = field(default_factory=list)
     log_handler: Any = None
     _closed: bool = field(default=False, repr=False)
+    _gate: Any = field(default=None, repr=False)
+    _collector: Any = field(default=None, repr=False)
 
-    def close(self) -> None:
+    def close(self, *, resume_gc: bool = True) -> None:
         """Close the window, remove the translator and let the engine go.
 
-        Safe to call twice and after a failed load.
+        Safe to call twice and after a failed load. Whatever fails on the way, the collector is dealt with.
+        The order is the point, with the automatic collector off throughout and everything on the GUI thread:
+        the timer stops; the bench is shut down and its threads joined; the window and the engine are
+        deleted for real and the deferred deletes run; the bridges' references to one another are cut so
+        that reference counting frees them right here; one collection runs; the deferred deletes run once
+        more. Only then does the automatic collector come back (`resume_gc` False: never, for a process
+        that is ending), and only if no thread of the app is left. A collection earlier, or on another
+        thread, could free the wrapper of an object Qt is about to delete, and the object would go twice.
         """
+        collector = self._collector
+        try:
+            if collector is not None:
+                collector.pause()
+            try:
+                if self.bridges is not None:
+                    self.bridges.close()  # the live bench: outputs to zero, workers ended, threads joined
+            finally:  # a bench that would not close does not keep the window and the engine alive
+                self._delete_window_and_engine()
+        finally:
+            if collector is not None:
+                self._collector = None
+                collector.stop(
+                    resume_gc
+                )  # one collection here, then the collector as it was
+        _flush_deletes()
+
+    def _delete_window_and_engine(self) -> None:
         if self.window is not None:
             self.window.close()
             self.window.deleteLater()
@@ -56,9 +188,87 @@ class Running:
         if self.bridges is not None:
             self.bridges.language.close()
         self.engine.deleteLater()
+        _flush_deletes()
+        self.engine = None
+        self._gate = None
+        bridges, self.bridges = self.bridges, None
+        if bridges is not None:
+            _release_bridges(bridges)
+        del bridges
+        _flush_deletes()
 
 
-def create(
+def _release_bridges(bridges: Any) -> None:
+    """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
+    counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
+    bridges.bench.release()
+    bridges.shell.gate = None
+    bridges.settings.report = None
+    bridges.language.engine = None
+
+
+# Deleting an object deletes its children, which can post deletes of their own: a few rounds reach the end.
+FLUSH_ROUNDS = 4
+
+
+def _flush_deletes() -> None:
+    """Run the deferred deletes now, here on the GUI thread, a few rounds so that those posted by the
+    first are run too."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    for _ in range(FLUSH_ROUNDS):
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+_gate_class: Any = None
+
+
+def _close_later(window: Any) -> None:
+    """Close `window`, not inside the close event that may have asked: Qt does not close from within it."""
+    from PySide6.QtCore import QTimer
+
+    target = window()
+    if target is not None:
+        QTimer.singleShot(0, target.close)
+
+
+def _make_gate_class() -> Any:
+    """The close gate's class, made once: made per call it would hold the bench in a cycle of its own
+    (the class, its methods and their closures), which only a collection could free."""
+    global _gate_class
+    if _gate_class is None:
+        from PySide6.QtCore import QEvent, QObject
+
+        class Gate(QObject):
+            def __init__(self, window: Any, bench: Any) -> None:
+                super().__init__(window)
+                self._later = functools.partial(_close_later, weakref.ref(window))
+                self._bench = bench
+
+            def eventFilter(self, watched: Any, event: Any) -> bool:
+                if event.type() == QEvent.Type.Close and self._bench.request(
+                    self._later, hold=True
+                ):
+                    event.ignore()
+                    return True
+                return False
+
+        _gate_class = Gate
+    return _gate_class
+
+
+def _close_gate(window: Any, bench: Any) -> Any:
+    """Hold a close request of `window` while a live bench is open, until it has closed safely.
+
+    The request is the bench's pending change, so asking again is the same request; a close that
+    leaves channels not safe keeps the window open (`leaveStuck`) until `leaveAnyway()`.
+    """
+    gate = _make_gate_class()(window, bench)
+    window.installEventFilter(gate)
+    return gate
+
+
+def _create(
     context: AppContext | None = None,
     *,
     qml_dir: Path | None = None,
@@ -99,9 +309,34 @@ def create(
     bridges.shell.apply_font()  # the application font starts as the setting says
     engine.loadFromModule("NanoApp.Screens", "Main")
     roots = engine.rootObjects()
-    return Running(
+    running = Running(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
+    if running.window is not None:
+        running._gate = _close_gate(running.window, bridges.bench)
+    return running
+
+
+def create(
+    context: AppContext | None = None,
+    *,
+    qml_dir: Path | None = None,
+    i18n_dir: Path | None = None,
+) -> Running:
+    """Make the application, the engine and the bridges and load the main window.
+
+    With `context` given nothing outside it is read or written. An application that exists already is
+    reused. The automatic garbage collector is off until `Running.close()` (see `GC_INTERVAL_MS`).
+    """
+    collector = _Collector()  # before anything makes a thread
+    try:
+        running = _create(context, qml_dir=qml_dir, i18n_dir=i18n_dir)
+        collector.start()
+    except BaseException:
+        collector.stop()
+        raise
+    running._collector = collector
+    return running
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -115,7 +350,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     running = create(qml_dir=qml_dir)
     if running.window is None:
         print("\n".join(running.warnings) or "the QML did not load", file=sys.stderr)
+        running.close()
         return 1
-    if check:
-        return 0
-    return running.app.exec()
+    try:
+        if check:
+            return 0
+        return running.app.exec()
+    finally:
+        running.close()  # the bench ends, the window and the engine go, the collector comes back

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import signal
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -14,12 +15,20 @@ from nanoapp_sdk.cli import _cell, _CliError, _MIN_WIDTH, _one_line, _Parser, _p
 from nanoapp_core import bench as bench_module
 from nanoapp_core import export as export_module
 from nanoapp_core import plugins as plugins_module
-from nanoapp_core.names import folder_name
+from nanoapp_core.names import folder_name, system_folders
 from nanoapp_core.bench import Bench, BenchError
 from nanoapp_core.instruments import State
 from nanoapp_core.plugins import PluginNotFound
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Event, Refused, RunResult, SaveTo, Session
+from nanoapp_core.settings import instruments_path
+from nanoapp_core.session import (
+    Event,
+    Refused,
+    RunResult,
+    SaveTo,
+    Session,
+    StoppedBeforeStart,
+)
 from nanoapp_core.table import RecordFormatError, StoredRun, append_log, open_run
 from nanoapp_core.workspace import User, Workspace
 
@@ -40,17 +49,25 @@ def main(argv=None) -> int:
 
     ``plugins``                 list the plugins found
     ``bench BENCH.toml``        connect every instrument of the bench, show, disconnect
+    ``bench --data DIR --user NAME --group GROUP [--settings DIR]``
+                                the same on the bench of this PC's instruments (in the
+                                settings folder) and the group's channels and limits
     ``run EXPERIMENT --bench BENCH.toml [--set NAME=VALUE ...] [--accept-no-limits]``
                                 run an experiment; Ctrl+C is Stop
-    ``run ... --data DIR --user NAME --group GROUP [--name T] [--sample T] [--notes T]``
-                                the same, saved in the data folder, then exported
+    ``run EXPERIMENT --data DIR --user NAME --group GROUP [--settings DIR] [--set ...]``
+                                run on the composed bench, saved in the data folder, then
+                                exported (``--name T``, ``--sample T`` and ``--notes T`` go
+                                in the record); without ``--bench`` the bench is this PC's
+                                ``instruments.toml`` and the group's ``bench.toml``
     ``runs --data DIR [--user NAME] [--group GROUP] [--to csv|feather --out FILE]``
                                 list the runs, newest first
     ``show RUN_FOLDER``         the record, the first points and the end of the log
     ``export RUN_FOLDER --to KIND [--to KIND ...] [--out DIR]``
                                 write the points as csv, feather or png
 
-    ``plugins``, ``bench`` and ``run`` take ``--plugins DIR`` (repeatable). A command
+    ``plugins``, ``bench`` and ``run`` take ``--plugins DIR`` (repeatable); ``--bench`` and
+    ``BENCH.toml`` are one file with everything in it. ``--settings`` defaults to the
+    system's settings folder for NanoApp. A command
     that cannot do its job prints one plain message to the error stream, with no
     traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--group``).
     """
@@ -70,7 +87,9 @@ def main(argv=None) -> int:
         if args.command == "plugins":
             return _plugins(folders)
         if args.command == "bench":
-            return _bench(folders, args.bench)
+            return _bench_command(
+                folders, args.bench, args.data, args.user, args.group, args.settings
+            )
         return _run(
             folders,
             args.experiment,
@@ -80,6 +99,7 @@ def main(argv=None) -> int:
             data=args.data,
             user=args.user,
             group=args.group,
+            settings=args.settings,
             name=args.name,
             sample=args.sample,
             notes=args.notes,
@@ -109,7 +129,22 @@ def _parser() -> _Parser:
         parents=[common],
         help="connect every instrument of a bench, show how it went, disconnect",
     )
-    bench.add_argument("bench", metavar="BENCH.toml", help="the bench file")
+    bench.add_argument(
+        "bench",
+        nargs="?",
+        metavar="BENCH.toml",
+        help="the bench file (or give --data, --user and --group)",
+    )
+    bench.add_argument(
+        "--data", metavar="DIR", help="the data folder: use a group's bench"
+    )
+    bench.add_argument("--user", help="with --data: the user")
+    bench.add_argument("--group", help='with --data: the experiment group, e.g. "FETs"')
+    bench.add_argument(
+        "--settings",
+        metavar="DIR",
+        help="the settings folder holding instruments.toml (default: the system's)",
+    )
     run = commands.add_parser(
         "run", parents=[common], help="run an experiment on a bench; Ctrl+C is Stop"
     )
@@ -119,7 +154,8 @@ def _parser() -> _Parser:
     run.add_argument(
         "--bench",
         metavar="BENCH.toml",
-        help="the bench file (with --data: the user's bench.toml by default)",
+        help="one bench file; without it, --data uses this PC's instruments.toml and the "
+        "group's bench.toml",
     )
     run.add_argument(
         "--set",
@@ -136,6 +172,12 @@ def _parser() -> _Parser:
     )
     run.add_argument(
         "--data", metavar="DIR", help="the data folder: save the run in it"
+    )
+    run.add_argument(
+        "--settings",
+        metavar="DIR",
+        help="with --data and no --bench: the settings folder holding instruments.toml "
+        "(default: the system's)",
     )
     run.add_argument("--user", help="with --data: the user (made if missing)")
     run.add_argument("--group", help='with --data: the experiment group, e.g. "FETs"')
@@ -225,10 +267,47 @@ def _load_bench(path) -> Bench:
     return bench_module.load(Path(path))
 
 
-def _bench(folders, path) -> int:
-    bench = _load_bench(path)
+def _compose(workspace, found, group, settings) -> bench_module.Composed:
+    """The bench of this PC's instruments and the channels and limits of ``group``.
+
+    ``found`` is the user, None when there is none yet (then the group has no bench).
+    """
+    folder = Path(settings) if settings else system_folders().settings
+    instruments = bench_module.load_instruments(instruments_path(folder))
+    bench_group = bench_module.GroupBench({})
+    if found is not None:
+        try:
+            path = workspace.bench_path(found, group)
+        except ValueError as error:
+            raise _CliError(str(error)) from None
+        bench_group = bench_module.load_group(path)
+    return bench_module.compose(instruments, bench_group)
+
+
+def _bench_command(folders, path, data, user, group, settings) -> int:
+    if path is not None:
+        return _bench(folders, _load_bench(path), path)
+    if data is None:
+        raise _CliError("give BENCH.toml, or --data with --user and --group")
+    if not user or not group:
+        raise _Usage("--data needs --user and --group, say which")
+    workspace = Workspace(Path(data))
+    try:
+        found = workspace.user(user)
+    except LookupError:
+        found = None
+    composed = _compose(workspace, found, group, settings)
+    for role, instrument in composed.missing.items():
+        print(
+            f"warning: {role} is bound to {instrument}, which this PC does not have",
+            file=sys.stderr,
+        )
+    return _bench(folders, composed.bench, "the bench of this PC")
+
+
+def _bench(folders, bench, label) -> int:
     if not bench.instruments:
-        print(f"no instruments in {path}")
+        print(f"no instruments in {label}")
         return 0
     names = list(bench.instruments)
     session = Session(folders, bench, on_event=None)
@@ -320,6 +399,7 @@ def _run(
     data=None,
     user=None,
     group=None,
+    settings=None,
     name="",
     sample="",
     notes="",
@@ -334,22 +414,27 @@ def _run(
             found = workspace.user(user)
         except LookupError:
             pass
-        if bench_path is None and found is not None and found.bench_path.is_file():
-            bench_path = found.bench_path
-        if bench_path is None:
-            raise _CliError(
-                "no bench: give --bench, or put a bench.toml in the user's folder "
-                f"{workspace.data_folder / folder_name(user)}"
-            )
-    elif bench_path is None:
-        raise _CliError("--bench is required unless --data is given")
-    bench = _load_bench(bench_path)
+    composed = None
+    if bench_path is not None:
+        bench = _load_bench(bench_path)
+    elif workspace is None:
+        raise _CliError("--bench required unless --data given")
+    else:
+        composed = _compose(workspace, found, group, settings)
+        bench = composed.bench
     try:
         entry = plugins_module.resolve(
             plugins_module.find(folders), experiment, "experiment"
         )
     except PluginNotFound as error:
         raise Refused(str(error)) from None
+    if composed is not None:
+        for item in entry.declared["roles"]:
+            if item["name"] in composed.missing:
+                raise Refused(
+                    f"{item['name']} is bound to {composed.missing[item['name']]}, "
+                    f"which this PC does not have"
+                )
     # `_params` reads the parameter list of an experiment's spec; ours is plain data.
     params = _params(
         SimpleNamespace(parameters=entry.declared["parameters"]), assignments
@@ -373,15 +458,35 @@ def _run(
         )
     printer = _Printer(entry.declared["columns"])
     session = Session(folders, bench, on_event=printer.event)
+    gave_up = False
     try:
-        try:
-            session.start(
-                experiment, params, accept_no_limits=accept_no_limits, save=save
-            )
-        except KeyboardInterrupt:
-            print("interrupted before the run started", file=sys.stderr, flush=True)
-            return _EXIT_ABORTED
-        result = _wait(session)
+        with _CtrlC(session) as ctrl_c:
+            try:
+                try:
+                    session.start(
+                        experiment, params, accept_no_limits=accept_no_limits, save=save
+                    )
+                except Refused as error:
+                    return _start_refused(error)
+                except KeyboardInterrupt:
+                    if ctrl_c.gave_up:
+                        raise
+                    print(
+                        "interrupted before the run started",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    return _EXIT_ABORTED
+                result = _wait(session)
+            except KeyboardInterrupt:  # the third Ctrl+C: the user gave up waiting
+                gave_up = True
+                print(
+                    "gave up: the instruments are NOT confirmed at their safe state; each "
+                    "driver makes its own channels safe when its input closes",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return _EXIT_ABORTED
         session.close()  # also delivers the events still queued, rows included
         printer.show_header()
         code = _report(result, printer.rows)
@@ -389,7 +494,107 @@ def _run(
             _after_save(result.folder, found)
         return code
     finally:
-        session.close()
+        if not gave_up:
+            session.close()
+
+
+class _CtrlC:
+    """Ctrl+C during a run is Stop, by a handler and not by an exception.
+
+    The handler only counts the presses (no lock, no I/O: it may have interrupted any code
+    of the session); a watcher thread does the rest. The first press asks the session to
+    stop (until the session takes it: it may not have started yet) and says so; the second
+    says the instruments are still being brought to their safe state; the third gives up:
+    the default handler is back and KeyboardInterrupt is raised in the main thread, which
+    leaves the run to the drivers (they make their channels safe when their input closes).
+    Nothing is installed off the main thread, or when the signal is ignored (a background
+    job), and the previous handler is put back on exit.
+    """
+
+    _POLL = 0.05
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._presses: list[int] = []
+        self._done = threading.Event()
+        self._old = None
+        self._thread: threading.Thread | None = None
+        self.gave_up = False
+
+    def __enter__(self) -> "_CtrlC":
+        if threading.current_thread() is not threading.main_thread():
+            return self
+        old = signal.getsignal(signal.SIGINT)
+        if old is signal.SIG_IGN:
+            return self
+        self._old = old if old is not None else signal.default_int_handler
+        signal.signal(signal.SIGINT, self._handler)
+        self._thread = threading.Thread(
+            target=self._watch, name="cli-ctrl-c", daemon=True
+        )
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self._done.set()
+        if self._old is not None:
+            signal.signal(signal.SIGINT, self._old)
+        if self._thread is not None:
+            self._thread.join(1.0)
+
+    def _handler(self, signum, frame) -> None:
+        self._presses.append(1)
+        if len(self._presses) >= 3:
+            self.gave_up = True
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            raise KeyboardInterrupt
+
+    def _say(self, text: str) -> None:
+        print(text, file=sys.stderr, flush=True)
+
+    def _watch(self) -> None:
+        said = 0
+        asking = False
+        while not self._done.wait(self._POLL):
+            while said < min(len(self._presses), 2):
+                said += 1
+                asking = asking or said == 1
+                if said == 1:
+                    self._say(
+                        "stopping: asking the run to stop; the instruments will be brought to their safe state"
+                    )
+                else:
+                    self._say(
+                        "still bringing the instruments to their safe state; "
+                        "Ctrl+C once more gives up"
+                    )
+            if asking:
+                try:
+                    taken = self._session.stop()
+                except Exception:
+                    taken = False
+                if taken or self._session.wait(0) is not None:
+                    asking = False
+
+
+def _start_refused(error: Refused) -> int:
+    """Say how a start that was refused ended, and what is known of the instruments."""
+    if isinstance(error, StoppedBeforeStart):
+        print("stopped before the run started", file=sys.stderr, flush=True)
+        return _EXIT_ABORTED
+    print(f"error: {_one_line(error)}", file=sys.stderr, flush=True)
+    result = error.run_result
+    if error.not_safe_unknown:
+        print("NOT SAFE: the state of the instruments is not known", file=sys.stderr)
+        return _EXIT_NOT_SAFE
+    if result is None:
+        return 1
+    if result.safe and not result.not_safe:
+        print("the instruments are at their safe state", file=sys.stderr, flush=True)
+        return 1
+    why = "; ".join(_one_line(item) for item in result.not_safe)
+    print(f"NOT SAFE: {why or 'the instruments were not made safe'}", file=sys.stderr)
+    return _EXIT_NOT_SAFE
 
 
 def _after_save(folder: Path, user: User) -> None:
@@ -412,23 +617,11 @@ def _after_save(folder: Path, user: User) -> None:
 
 
 def _wait(session: Session) -> RunResult:
-    """Wait for the end of the run. Ctrl+C is Stop: the first asks, the rest only say."""
-    stopping = False
+    """Wait for the end of the run. Ctrl+C reaches it through `_CtrlC`, not here."""
     while True:
-        try:
-            result = session.wait(0.1)
-            if result is not None:
-                return result
-        except KeyboardInterrupt:
-            if not stopping:
-                stopping = True
-                session.stop()
-            else:
-                print(
-                    "still bringing the instruments to their safe state",
-                    file=sys.stderr,
-                    flush=True,
-                )
+        result = session.wait(0.1)
+        if result is not None:
+            return result
 
 
 def _report(result: RunResult, rows: int) -> int:

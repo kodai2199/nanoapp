@@ -10,7 +10,6 @@ QtObject {
         || (scheme !== "light" && Application.styleHints.colorScheme === Qt.ColorScheme.Dark)
 
     readonly property color surface: dark ? "#12161d" : "#f6f8fb"
-    readonly property color surfaceRaised: dark ? "#1a2029" : "#ffffff"
     readonly property color surfaceSunken: dark ? "#0b0e14" : "#f2f4f7"
     readonly property color surfaceHover: dark ? "#171d28" : "#eef0f4"
     readonly property color surfacePressed: dark ? "#1e2635" : "#e3e6ec"
@@ -30,6 +29,9 @@ QtObject {
     readonly property color successSurface: dark ? "#10291f" : "#e6f6ef"
     readonly property color warning: dark ? "#f0b34a" : "#9a5b00"
     readonly property color warningSurface: dark ? "#3a2b0e" : "#fdf0d9"
+    // The outline of a warning (the tag, the quiet warning button, a field): 3:1 on the surfaces it is
+    // drawn on; the text uses `warning`.
+    readonly property color warningLine: dark ? "#946a20" : "#b97d12"
     readonly property color danger: dark ? "#ff9a9a" : "#b42318"
     readonly property color dangerSurface: dark ? "#2a1214" : "#fef3f2"
     readonly property color scrim: dark ? "#99000000" : "#66000000"
@@ -87,6 +89,8 @@ QtObject {
     readonly property int textName: 14
     readonly property int textNumber: 18
     readonly property int textCardTitle: 16
+    // One large reading of an instrument (the bench).
+    readonly property int textReading: 22
     readonly property int textTitle: 28
     // Letter spacing of the small capitals, in pixels.
     readonly property real letterSpacingCaps: 0.6
@@ -128,6 +132,16 @@ QtObject {
     readonly property int statusLineHeight: 32
     readonly property int segmentedHeight: 32
     readonly property int cardHeight: 120
+    readonly property int instrumentCardHeight: 148
+    readonly property int channelCardMinWidth: 400
+    readonly property int chipMinWidth: 24
+    // The compact number field ("Set to").
+    readonly property int compactFieldWidth: 112
+    // The most of a number field its unit may take (a longer unit elides).
+    readonly property real unitMaxShare: 0.3
+    // The dot of a state, and its soft halo.
+    readonly property int stateDotSize: 8
+    readonly property int stateDotHalo: 3
     readonly property int menuWidth: 264
     readonly property int menuItemHeight: 32
     readonly property int finderWidth: 560

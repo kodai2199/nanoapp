@@ -221,7 +221,6 @@ def test_colour_violations_reports_named_colour_on_its_own_line():
         ('root.state = "Run now"', ["Run now"]),
         ('Transition { from: "Idle state"; to: "running" }', ["Idle state"]),
         # custom state-like properties are not technical: use an enum
-        ('property string status: "idle"', ["idle"]),
         ('property string mode: "edit"', ["edit"]),
         ('text: n.toFixed(2) + " V"', [" V"]),
         (

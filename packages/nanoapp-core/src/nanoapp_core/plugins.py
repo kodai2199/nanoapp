@@ -35,6 +35,16 @@ class Entry:
     name: str
     declared: Mapping[str, object]
 
+    @property
+    def simulated(self) -> bool:
+        """A driver that only pretends to be an instrument (absent from the manifest unless true)."""
+        return bool(self.declared.get("simulated", False))
+
+    @property
+    def can_discover(self) -> bool:
+        """A driver that can list the instruments it finds (absent from the manifest unless true)."""
+        return bool(self.declared.get("discover", False))
+
 
 @dataclass(frozen=True)
 class Plugin:

@@ -2,13 +2,15 @@
 name = "sim-source-meter"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.4.0"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
 
 # A plugin is a project of its own, not a package to install and not a member of
 # the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+# The path below is relative to this repository: for a plugin kept elsewhere, change it
+# to where the SDK is (or drop the [tool.uv.sources] table and install nanoapp-sdk).
 [tool.uv]
 package = false
 
@@ -29,4 +31,6 @@ kind = "driver"
 name = "Simulated source meter"
 roles = ["SourceMeter", "Raw"]
 channels = ["a", "b"]
+simulated = true
+discover = true
 # <<< nanoapp

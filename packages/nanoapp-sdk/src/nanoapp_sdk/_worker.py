@@ -59,6 +59,10 @@ class Busy(Exception):
     """A second run, or a second start, in a worker that serves one at a time."""
 
 
+class NotSupported(Exception):
+    """The driver has no ``discover``."""
+
+
 class StaleRun(Exception):
     """A request for a run that is not the active one."""
 
@@ -420,6 +424,7 @@ class _DriverWorker(_Worker):
             {
                 "connect": self._connect,
                 "identify": self._identify,
+                "discover": self._discover,
                 "disconnect": self._disconnect,
                 "run.begin": self._begin,
                 "call": self._call,
@@ -461,6 +466,18 @@ class _DriverWorker(_Worker):
             if not self._connected:
                 raise NotConnected("the driver is not connected; connect first")
             return {"identity": self._identity()}
+
+    def _discover(self, params):
+        with self._busy:
+            self._guard()
+            if self._active is not None:
+                raise Busy(f"run {self._active.id!r} has not ended; search after it")
+            if not self._has("discover"):
+                name = type(self._driver).__nanoapp__.name
+                raise NotSupported(
+                    f"driver '{name}' cannot search; add the instrument by its address"
+                )
+            return {"found": _found(self._driver.discover())}
 
     def _disconnect(self, params):
         with self._busy:
@@ -652,6 +669,40 @@ def _role_names() -> set:
             names.add(sub.__name__)
             todo.append(sub)
     return names
+
+
+_QUOTED = 80  # most characters of a bad value that an error message repeats
+
+
+def _quote(value) -> str:
+    """``repr(value)``, cut to ``_QUOTED`` characters: a huge value stays out of a reply."""
+    text = repr(value)
+    return text if len(text) <= _QUOTED else text[: _QUOTED - 3] + "..."
+
+
+def _found(items) -> list:
+    """What a driver's ``discover`` returned, as the reply's list; else ``ParameterError``."""
+    if not isinstance(items, (list, tuple)):
+        raise ParameterError(
+            "discover must return a list of addresses or (address, description) "
+            f"pairs (wrap a generator in list()); got {_quote(items)}"
+        )
+    found = []
+    for number, item in enumerate(items, 1):
+        if isinstance(item, str):
+            found.append({"address": item, "description": None})
+        elif (
+            isinstance(item, (list, tuple))
+            and len(item) == 2
+            and all(isinstance(part, str) for part in item)
+        ):
+            found.append({"address": item[0], "description": item[1]})
+        else:
+            raise ParameterError(
+                f"discover returned {_quote(item)} as item {number}; each item must "
+                "be an address (text) or a pair (address, description) of two texts"
+            )
+    return found
 
 
 class _Points:

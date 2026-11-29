@@ -14,7 +14,7 @@ ApplicationWindow {
 
     readonly property bool inGroup: Shell.group !== ""
     readonly property bool overlayOpen: newUser.opened || newGroup.opened || removeUser.opened
-        || removeGroup.opened || settings.opened || finder.opened || menu.opened
+        || removeGroup.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
     // A failure outside a dialog, as a sentence.
     // The data folder cannot be used: nothing can be made in it.
     readonly property bool blocked: Settings.problem !== ""
@@ -53,9 +53,11 @@ ApplicationWindow {
 
     function focusMain() {
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
-        if (win.inGroup)
-            nav.focusBench(reason)
-        else
+        if (win.inGroup) {
+            // Behind the sheet that brings outputs to zero nothing takes the focus.
+            if (!bench.leaving && !bench.focusMain(reason))
+                nav.focusBench(reason)
+        } else
             start.focusMain(reason)
     }
 
@@ -178,8 +180,9 @@ ApplicationWindow {
             win.changed()
     }
 
+    // Always through the bench: it brings outputs to zero first, and the sheet shows it.
     function leaveGroup() {
-        Shell.leaveGroup()
+        Bench.leave()
     }
 
     function runCommand(id) {
@@ -189,6 +192,16 @@ ApplicationWindow {
             win.askNewUser()
         } else if (id === "settings") {
             settings.open()
+        } else if (id === "bench-add") {
+            bench.openAdd()
+        } else if (id === "bench-search") {
+            bench.searchInstruments()
+        } else if (id === "bench-connect") {
+            Bench.connectAll()
+        } else if (id === "bench-disconnect") {
+            Bench.disconnectAll()
+        } else if (id === "bench-zero") {
+            Bench.zero()
         } else if (id.startsWith("scheme-")) {
             Shell.setScheme(id.substring(7))
         } else if (id.startsWith("language-")) {
@@ -205,6 +218,13 @@ ApplicationWindow {
             { id: "scheme-dark", title: qsTr("Appearance: Dark") },  // lint-ok: scheme-dark are codes or formats, not shown
             { id: "scheme-system", title: qsTr("Appearance: Follow the system") }  // lint-ok: scheme-system are codes or formats, not shown
         ]
+        if (Bench.active) {
+            commands.push({ id: "bench-add", title: qsTr("Add instrument") },  // lint-ok: bench-add are codes or formats, not shown
+                          { id: "bench-search", title: qsTr("Search for instruments") }, // lint-ok: bench-search is a code or format, not shown
+                          { id: "bench-connect", title: qsTr("Connect all") },  // lint-ok: bench-connect are codes or formats, not shown
+                          { id: "bench-disconnect", title: qsTr("Disconnect all") },  // lint-ok: bench-disconnect are codes or formats, not shown
+                          { id: "bench-zero", title: qsTr("Outputs to zero") })  // lint-ok: bench-zero are codes or formats, not shown
+        }
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
         Finder.setCommands(commands)
@@ -221,7 +241,7 @@ ApplicationWindow {
             return ""
         if (entry.kind === "group")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -312,6 +332,25 @@ ApplicationWindow {
         function onFailed(code, detail) { win.fail(code, detail, "groups") }  // lint-ok: a code or a format, not shown
     }
     Connections {
+        target: Bench
+        function onActiveChanged() {
+            win.registerCommands()
+            // The simulated switch in Settings reopens the bench: the sheet keeps the focus.
+            if (!settings.opened)
+                win.changed()
+        }
+        function onInstrumentsChanged() { Qt.callLater(win.settle) }
+        function onRolesChanged() { Qt.callLater(win.settle) }
+        function onDriversChanged() { Qt.callLater(win.settle) }
+        // A refusal of the switch in Settings shows on the sheet; the others on the bench screen.
+        function onRefused(action, code, detail) {
+            if (action === "setShowSimulated")
+                settings.message = Messages.bench(code, detail)
+            else if (action === "leave")  // the bench is left already: the message is for the screen that follows
+                win.message = Messages.bench(code, detail)
+        }
+    }
+    Connections {
         target: Settings
         function onFailed(code, detail) { win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
     }
@@ -342,6 +381,8 @@ ApplicationWindow {
                 win.openFinder("")
             else if (ctrl && event.key === Qt.Key_Comma)
                 settings.open()
+            else if (ctrl && event.key === Qt.Key_I && win.inGroup)
+                bench.openAdd()
             else if (ctrl && event.key === Qt.Key_N && !win.inGroup)
                 win.askNewGroup("")
             else if (ctrl && event.key === Qt.Key_U && !win.inGroup)
@@ -381,8 +422,8 @@ ApplicationWindow {
                     onSettings: settings.open()
                     onBack: win.leaveGroup()
                     onEnterContent: win.focusMain()
-                    afterTop: win.inGroup ? null : start.firstItem
-                    beforeFoot: win.inGroup ? null : start.lastItem
+                    afterTop: win.inGroup ? bench.firstItem : start.firstItem
+                    beforeFoot: win.inGroup ? bench.lastItem : start.lastItem
                 }
                 Item {
                     Layout.fillWidth: true
@@ -405,18 +446,25 @@ ApplicationWindow {
                         nextItem: nav.firstFoot
                     }
                     BenchScreen {
+                        id: bench
                         anchors.fill: parent
                         visible: win.inGroup
+                        prevItem: nav.lastTop
+                        nextItem: nav.firstFoot
+                        onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
+                        onLeavingChanged: if (!leaving) win.changed()
                     }
                 }
             }
         AppStatusLine {
+            id: statusLine
             objectName: "statusLine"
-            stateText: qsTr("No instruments in use")
+            readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles)
+            trailingShown: win.inGroup && entries.length > 0
+            stateText: trailingShown ? "" : qsTr("No instruments in use")
             hints: {
                 if (win.inGroup)
-                    return [{ keys: [KeyLabels.esc], label: qsTr("groups") },
-                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
+                    return bench.hints
                 if (win.blocked)
                     return [{ keys: [KeyLabels.ctrlComma], label: qsTr("settings") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
@@ -437,6 +485,77 @@ ApplicationWindow {
                         { keys: [KeyLabels.del], label: qsTr("move to trash") }]
             }
             Layout.fillWidth: true
+
+            // One entry per instrument in use, and one for each role that works without limits. When they
+            // do not fit, the first one that does not (from the right) is cut from its left, with an
+            // ellipsis, and the ones left of it are not shown: no letter is ever cut in half.
+            Item {
+                id: statusEntries
+                objectName: "statusEntries"
+
+                // What each entry wants, as the entries themselves report it.
+                property var naturals: []
+                readonly property real gap: Theme.space4
+                // The least an entry shows when it is cut: its dot and some letters.
+                readonly property real shortest: Theme.space7 * 2
+                // `x` and `width` of each entry: right to left, each takes what it wants while there is room.
+                readonly property var places: {
+                    const xs = []
+                    const widths = []
+                    let right = width
+                    for (let i = statusLine.entries.length - 1; i >= 0; i--) {
+                        const natural = naturals[i] ?? 0
+                        const taken = Math.min(natural, right)
+                        if (taken < Math.min(natural, shortest)) {
+                            xs[i] = 0
+                            widths[i] = 0
+                            right = 0
+                        } else {
+                            xs[i] = right - taken
+                            widths[i] = taken
+                            right = xs[i] - gap
+                        }
+                    }
+                    return { xs: xs, widths: widths }
+                }
+
+                function measured(index, wanted) {
+                    if (naturals[index] === wanted)
+                        return
+                    const found = naturals.slice()
+                    found[index] = wanted
+                    naturals = found
+                }
+
+                visible: statusLine.trailingShown
+                implicitWidth: naturals.slice(0, statusLine.entries.length).reduce((sum, one) => sum + one + gap, 0) - gap
+                Layout.fillHeight: true
+                Layout.maximumWidth: Math.max(0, statusLine.width / 2)
+                Layout.preferredWidth: Math.min(implicitWidth, Layout.maximumWidth)
+
+                Repeater {
+                    model: statusLine.entries
+
+                    AppStateDot {
+                        id: entry
+
+                        required property var modelData
+                        required property int index
+
+                        quiet: true
+                        maxLines: 1
+                        elide: Text.ElideLeft
+                        status: modelData.status
+                        text: modelData.text
+                        x: statusEntries.places.xs[index] ?? 0
+                        width: statusEntries.places.widths[index] ?? 0
+                        visible: width > 0
+                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                        onNaturalWidthChanged: statusEntries.measured(index, naturalWidth)
+                        Component.onCompleted: statusEntries.measured(index, naturalWidth)
+                    }
+                }
+            }
         }
         }
     }

@@ -17,7 +17,6 @@ from nanoapp_core.record import (
     write_json,
 )
 from nanoapp_core.workspace import (
-    BENCH,
     PROFILE,
     THEMES,
     Profile,
@@ -224,9 +223,57 @@ def test_user_by_folder_name(workspace: Workspace, data: Path) -> None:
         workspace.user("../data")
 
 
-def test_user_bench_path(workspace: Workspace) -> None:
+def test_a_user_has_no_bench_of_its_own(workspace: Workspace) -> None:
+    assert not hasattr(workspace.create_user("Giulio"), "bench_path")
+
+
+def test_bench_path_is_the_bench_toml_in_the_group_folder_and_makes_nothing(
+    workspace: Workspace,
+) -> None:
     user = workspace.create_user("Giulio")
-    assert user.bench_path == user.folder / BENCH == user.folder / "bench.toml"
+    path = workspace.bench_path(user, "Graphene FETs/Back gate")
+    assert path == user.folder / "Graphene FETs" / "Back gate" / "bench.toml"
+    assert (
+        path == workspace.group_folder(user, "Graphene FETs/Back gate") / "bench.toml"
+    )
+    fresh = workspace.bench_path(user, "Other")
+    assert fresh == user.folder / "Other" / "bench.toml"
+    assert not fresh.parent.exists()
+
+
+@pytest.mark.parametrize("group", ["", "..", "a/../b", "/abs"])
+def test_bench_path_refuses_a_bad_group(workspace: Workspace, group: str) -> None:
+    with pytest.raises(ValueError):
+        workspace.bench_path(workspace.create_user("Giulio"), group)
+
+
+def test_bench_candidates_are_the_parent_group_then_the_last_group(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    assert workspace.bench_candidates(user, "a") == []
+    assert workspace.bench_candidates(user, "a/b/c") == [
+        workspace.bench_path(user, "a/b")
+    ]
+    user = workspace.save_profile(user, Profile("Giulio", last_group="z/y"))
+    assert workspace.bench_candidates(user, "a") == [workspace.bench_path(user, "z/y")]
+    assert workspace.bench_candidates(user, "a/b") == [
+        workspace.bench_path(user, "a"),
+        workspace.bench_path(user, "z/y"),
+    ]
+    assert workspace.bench_candidates(user, "z/y") == [workspace.bench_path(user, "z")]
+    assert workspace.bench_candidates(user, "a/b/c") == [
+        workspace.bench_path(user, "a/b"),
+        workspace.bench_path(user, "z/y"),
+    ]
+
+
+def test_bench_candidates_skip_a_last_group_that_is_not_a_group_path(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    user = workspace.save_profile(user, Profile("Giulio", last_group="../x"))
+    assert workspace.bench_candidates(user, "a/b") == [workspace.bench_path(user, "a")]
 
 
 def test_create_user_keeps_name_as_typed(workspace: Workspace, data: Path) -> None:

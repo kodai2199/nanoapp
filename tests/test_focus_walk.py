@@ -11,6 +11,7 @@ from pathlib import Path
 
 from nanoapp_core.workspace import Workspace
 from tests.conftest import ShownApp
+from tests.item_walk import within
 from tests.test_screens import (
     Start,
     keys,
@@ -21,7 +22,7 @@ from tests.test_screens import (
     wait_group,
 )
 
-pytest_plugins = ("tests.bridges_support",)
+pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 OVERLAYS = (
     "newUserDialog",
@@ -34,14 +35,6 @@ OVERLAYS = (
 )
 
 
-def inside(item, ancestor) -> bool:
-    while item is not None:
-        if item == ancestor:
-            return True
-        item = item.parentItem()
-    return False
-
-
 def usable(app: ShownApp) -> bool:
     """The focus sits on a visible, enabled item of the open overlay, or of the frame when none is open."""
     item = app.focus_item()
@@ -50,9 +43,9 @@ def usable(app: ShownApp) -> bool:
     opened = [name for name in OVERLAYS if open_state(app, name)]
     if opened:
         return any(
-            inside(item, app.find(name).property("contentItem")) for name in opened
+            within(item, app.find(name).property("contentItem")) for name in opened
         )
-    return inside(item, app.find("frame"))
+    return within(item, app.find("frame"))
 
 
 def check(app: ShownApp, what: str, ring: bool = True) -> None:
@@ -285,3 +278,68 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     check(app, "the data folder back")
     assert app.focus_name() == "groupGrid"
     assert Workspace(data).users()
+
+
+# --- the bench screen (M5 step 7) ------------------------------------------------------------------
+
+BENCH_OVERLAYS = (
+    "addInstrumentSheet",
+    "noLimitsDialog",
+    "removeInstrumentDialog",
+    "renameDialog",
+    "addressDialog",
+    "instrumentMenu",
+    "finder",
+    "settingsSheet",
+)
+
+
+def test_the_focus_is_always_usable_walking_the_bench_and_its_overlays(
+    bench_screen,
+) -> None:  # noqa: ANN001
+    from PySide6.QtCore import Qt
+
+    from nanoapp import _bench_fake as bench_fake
+    from tests.bridges_support import until
+
+    screen = bench_screen(bench_fake.attention_view())
+    until(lambda: screen.bench.active, what="the bench")
+    app = screen.shown
+    app.settle()
+
+    def good(what: str) -> None:
+        app.wait_until(
+            lambda: (
+                app.focus_item() is not None
+                and app.focus_item().isVisible()
+                and app.focus_item().isEnabled()
+            ),
+            f"a usable focus after: {what} (on {app.focus_names()})",
+        )
+        assert app.warnings == [], f"{what}: {app.warnings}"
+
+    good("entering")
+    for step in range(40):
+        app.key(Qt.Key.Key_Tab)
+        good(f"Tab {step}")
+    for step in range(40):
+        app.key(Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
+        good(f"Shift+Tab {step}")
+    for name, open_it in (
+        ("addInstrumentSheet", lambda: screen.ctrl(Qt.Key.Key_I)),
+        ("finder", lambda: screen.ctrl(Qt.Key.Key_K)),
+        ("settingsSheet", lambda: screen.ctrl(Qt.Key.Key_Comma)),
+    ):
+        screen.focus_on(app.find("instrumentGrid"))
+        open_it()
+        screen.open_sheet(name)
+        good(f"{name} opened")
+        for step in range(8):
+            app.key(Qt.Key.Key_Tab)
+            good(f"{name}: Tab {step}")
+        app.key(Qt.Key.Key_Escape)
+        app.wait_until(
+            lambda: not any(app.opened(n) for n in BENCH_OVERLAYS), f"{name} closed"
+        )
+        good(f"{name} closed")
+        assert "instrumentGrid" in app.focus_names() or app.focus_item() is not None

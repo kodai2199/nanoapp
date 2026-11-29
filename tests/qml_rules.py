@@ -52,7 +52,7 @@ FREE_FORM = frozenset(
 # (`ENUM_VALUE`: lower-case letters, digits and hyphens, starting with a letter). So `state: "run"` is
 # fine and `property string name: "Sample A"` or `ListElement { name: "Alice" }` is reported. The same
 # rule holds for property declarations, ListElement roles, JS object keys and `x.state = "run"`.
-# A custom state-like property (`status`, `mode`) is not listed on purpose: use an enum for it.
+# A custom state-like property (`mode`) is not listed on purpose: use an enum for it.
 ENUM_LIKE = frozenset(
     {
         "name",
@@ -61,6 +61,8 @@ ENUM_LIKE = frozenset(
         "variant",
         "kind",
         "tone",
+        "tagTone",
+        "status",
         "scheme",
         "role",
         "state",

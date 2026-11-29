@@ -61,6 +61,50 @@
     </message>
 </context>
 <context>
+    <name>AppLogView</name>
+    <message>
+        <source>Log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new line(s)</source>
+        <translation>
+            <numerusform>%n new line</numerusform>
+            <numerusform>%n new lines</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Only warnings and errors</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppPlot</name>
+    <message>
+        <source>%1 against %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueRow</name>
+    <message>
+        <source>move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
@@ -1022,6 +1066,210 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Plot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ids</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>47 of 81 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>00:38 elapsed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>about 00:26 left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plot appears when the run starts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>81 points · 01:04 · safe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>81 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run: banner, results, log, runs and queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>81 points · 01:04 · safe · Exported: CSV, PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open in Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>47 points kept · outputs at zero, safe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed: smu1 stopped answering</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu1 did not answer while gate was at 3.000 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point 46 of 81 · Vg 2.5 V · Ids 6.2 µA</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point 47 of 81 · Vg 3.0 V · Ids 6.0 µA</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>State: running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>slow answer, trying again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no answer after 3 tries (set gate to 3.000 V)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>optional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What is special about this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transfer curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S12</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A-07</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>vds=0.1V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S11</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S10</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A-06</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S07</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A-05</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>vds=0.05V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interrupted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S05</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>vds = 0.2 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>vds = 0.5 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>vds = 1 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove group?</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1428,6 +1676,10 @@
     </message>
     <message>
         <source>Del</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alt</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

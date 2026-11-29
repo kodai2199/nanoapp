@@ -43,3 +43,12 @@ AppNumberField 1.0 AppNumberField.qml
 AppReading 1.0 AppReading.qml
 AppInstrumentCard 1.0 AppInstrumentCard.qml
 AppChannelCard 1.0 AppChannelCard.qml
+AppPlot 1.0 AppPlot.qml
+AppProgress 1.0 AppProgress.qml
+AppLogView 1.0 AppLogView.qml
+AppResultLine 1.0 AppResultLine.qml
+AppBanner 1.0 AppBanner.qml
+AppSwitch 1.0 AppSwitch.qml
+AppTextArea 1.0 AppTextArea.qml
+AppRunRow 1.0 AppRunRow.qml
+AppQueueRow 1.0 AppQueueRow.qml

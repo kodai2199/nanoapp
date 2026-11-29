@@ -75,13 +75,19 @@ def keep_app_font(qapp: Any) -> Iterator[None]:
 def qml_engine(qapp: Any) -> Iterator[Any]:
     """A QQmlEngine that finds the app's QML modules, deleted after the test."""
     import shiboken6
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlEngine
 
     from nanoapp.app import QML_DIR
+    from nanoapp.plot import register_type
 
+    register_type()  # the gallery makes plot feeds in QML
     engine = QQmlEngine()
     engine.addImportPath(str(QML_DIR))
     yield engine
+    # Items a view released wait for a deferred delete: run it while the engine is still alive.
+    QGuiApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     shiboken6.delete(engine)
 
 

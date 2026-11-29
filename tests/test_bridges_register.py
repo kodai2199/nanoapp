@@ -397,6 +397,8 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # The writability probe makes a file with its own unique name inside the data folder and removes
     # only that file.
     ("bridges/settings.py", "_prove_writable"): {"unlink", "open-write"},
+    # QLineSeries.replace(points) swaps the points of a plot line: no file, a false match for Path.replace.
+    ("plot.py", "flush"): {"Path.replace"},
 }
 # shots.py needs no allowance: it saves pictures with QImage.save and the sample data with the core's
 # `write_json`, neither of which is flagged. A flagged call there would be reported.

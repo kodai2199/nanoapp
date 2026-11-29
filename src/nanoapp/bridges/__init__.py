@@ -23,13 +23,16 @@ from nanoapp.bridges.language import Language
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
+from nanoapp.plot import PlotFeed, register_type
 
-__all__ = ["AppContext", "Bench", "Bridges", "register"]
+__all__ = ["AppContext", "Bench", "Bridges", "PlotFeed", "register"]
 
 URI = "NanoApp.Bridge"
 
 # The bridges each engine was given, by the token `register` stamps on the engine. The seven QML singleton types are
 # registered once per process (see `_register_types`); their factory looks the engine up here.
+# The plot feed is no singleton: a plain creatable type, registered when this package is imported.
+register_type()
 _by_engine: dict[int, dict[str, QObject]] = {}
 _tokens = count(1)
 TOKEN = "nanoappBridgesToken"

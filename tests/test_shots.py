@@ -307,3 +307,35 @@ def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
     for step in ("click:noSuchItem", "focus:noSuchItem"):
         with pytest.raises(shots.ShotTimeout, match=step):
             shots._step(Empty(), step)
+
+
+RUN_PART_VIEWS = ("parts-plot", "parts-run")
+
+
+def test_the_plot_and_run_parts_are_drawn_in_each_scheme_and_language(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    from nanoapp import shots
+
+    assert set(RUN_PART_VIEWS) <= set(shots.VIEWS)
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *RUN_PART_VIEWS, tmp_path=tmp_path, timeout=600)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in RUN_PART_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    for view in RUN_PART_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert not shots._is_flat(image), f"{view}-{scheme}: blank picture"
+            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
+                f"{view}-{scheme}: not translated"
+            )
+        assert QImage(str(out / f"{view}-light-en.png")) != QImage(
+            str(out / f"{view}-dark-en.png")
+        )

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Controls
 import NanoApp.Theme
 
@@ -11,7 +12,7 @@ Item {
     // "dialog", "confirm" or "both" opens a dialog (or two, side by side), "menu" a card's menu and
     // "finder" the finder, once the page is shown (used by the pictures).
     property string openDialog
-    // "bench" scrolls the page to the bench parts (used by the pictures).
+    // "bench", "plot" or "run" scrolls the page to those parts (used by the pictures).
     property string showPart
     // False while what openDialog asks for is still opening.
     readonly property bool ready: (openDialog !== "dialog" && openDialog !== "both" || plainDialog.opened)
@@ -31,6 +32,40 @@ Item {
         { name: qsTr("Graphene FETs"), parent: qsTr("Top level · 2 groups inside"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
         { name: qsTr("MoS₂ pilot"), parent: qsTr("Top level"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
     ]
+
+    // A transfer curve as the run screens show it: Ids (in A) against Vg from -20 V in 0.5 V steps.
+    function transfer(count: int): var {
+        const xs = []
+        const ys = []
+        for (let i = 0; i < count; i++) {
+            const vg = -20 + 0.5 * i
+            xs.push(vg)
+            ys.push(1e-6 * (0.4 + 24 / (1 + Math.exp((vg + 4) / 7))))
+        }
+        return { xs: xs, ys: ys }
+    }
+
+    component SampleCard: Rectangle {
+        default property alias content: column.data
+
+        implicitHeight: column.implicitHeight + Theme.space4 * 2
+        radius: Theme.radiusLarge
+        color: Theme.surfaceCard
+        border.width: Theme.borderWidth
+        border.color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.alignment: Qt.AlignTop
+
+        ColumnLayout {
+            id: column
+
+            x: Theme.space4
+            y: Theme.space4
+            width: parent.width - Theme.space4 * 2
+            spacing: Theme.space3
+        }
+    }
 
     implicitWidth: Theme.windowMinWidth
     implicitHeight: page.implicitHeight
@@ -858,6 +893,315 @@ Item {
                         Layout.fillWidth: true
                     }
                 }
+                AppLabel {
+                    id: plotTitle
+
+                    text: qsTr("Plot")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                PlotFeed {
+                    id: runningFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                    Component.onCompleted: {
+                        const c = root.transfer(47)
+                        append(c.xs, c.ys)
+                        flush()
+                        runningPlot.pinned = true  // the reading of the newest point, as the picture of a run shows
+                        runningPlot.show(46)
+                    }
+                }
+                PlotFeed {
+                    id: doneFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                    Component.onCompleted: {
+                        const c = root.transfer(81)
+                        append(c.xs, c.ys)
+                        flush()
+                    }
+                }
+                PlotFeed {
+                    id: logFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                    logY: true
+                    Component.onCompleted: {
+                        const c = root.transfer(81)
+                        append(c.xs, c.ys)
+                        flush()
+                    }
+                }
+                PlotFeed {
+                    id: emptyFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    SampleCard {
+                        AppProgress {
+                            leftText: qsTr("47 of 81 points")
+                            middleText: qsTr("00:38 elapsed")
+                            rightText: qsTr("about 00:26 left")
+                            value: 47 / 81
+                            Layout.fillWidth: true
+                        }
+                        AppPlot {
+                            id: runningPlot
+
+                            objectName: "galleryRunningPlot"
+                            feed: runningFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                    SampleCard {
+                        AppResultLine {
+                            tone: "done"
+                            text: qsTr("Done")
+                            detail: qsTr("81 points · 01:04 · safe")
+                            Layout.fillWidth: true
+                        }
+                        AppPlot {
+                            feed: doneFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    SampleCard {
+                        AppProgress {
+                            leftText: qsTr("81 points")
+                            value: -1
+                            Layout.fillWidth: true
+                        }
+                        AppPlot {
+                            feed: logFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                    SampleCard {
+                        AppPlot {
+                            feed: emptyFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                }
+                AppLabel {
+                    id: runTitle
+
+                    text: qsTr("Run: banner, results, log, runs and queue")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                AppBanner {
+                    text: qsTr("NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.")
+                    actionLabel: qsTr("Outputs to zero")
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    SampleCard {
+                        AppResultLine {
+                            tone: "done"
+                            text: qsTr("Done")
+                            detail: qsTr("81 points · 01:04 · safe · Exported: CSV, PNG")
+                            actionsBelow: true
+                            Layout.fillWidth: true
+
+                            AppButton {
+                                text: qsTr("Export…")
+                                iconName: "external-link"
+                                small: true
+                            }
+                            AppButton {
+                                text: qsTr("Show in the file manager")
+                                iconName: "folder"
+                                small: true
+                            }
+                            AppButton {
+                                text: qsTr("Open in Runs")
+                                small: true
+                            }
+                        }
+                        AppResultLine {
+                            tone: "stopped"
+                            text: qsTr("Stopped")
+                            detail: qsTr("47 points kept · outputs at zero, safe")
+                            Layout.fillWidth: true
+                        }
+                        AppResultLine {
+                            tone: "failed"
+                            text: qsTr("Failed: smu1 stopped answering")
+                            Layout.fillWidth: true
+
+                            AppButton {
+                                text: qsTr("Details")
+                                small: true
+                            }
+                            AppButton {
+                                text: qsTr("Copy details")
+                                small: true
+                            }
+                        }
+                        AppResultLine {
+                            tone: "notsafe"
+                            text: qsTr("NOT safe")
+                            detail: qsTr("smu1 did not answer while gate was at 3.000 V")
+                            Layout.fillWidth: true
+                        }
+                    }
+                    SampleCard {
+                        ListModel {
+                            id: logLines
+
+                            Component.onCompleted: {
+                                append({ time: "14:02:50", level: "info", source: "", text: qsTr("Point 46 of 81 · Vg 2.5 V · Ids 6.2 µA") })
+                                append({ time: "14:02:51", level: "info", source: "", text: qsTr("Point 47 of 81 · Vg 3.0 V · Ids 6.0 µA") })
+                                append({ time: "14:02:51", level: "info", source: "", text: qsTr("State: running") })
+                                append({ time: "14:02:52", level: "warning", source: "smu1", text: qsTr("slow answer, trying again") })
+                                append({ time: "14:02:52", level: "error", source: "smu1", text: qsTr("no answer after 3 tries (set gate to 3.000 V)") })
+                                logView.model = logLines
+                            }
+                        }
+                        AppLogView {
+                            id: logView
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 1.5
+                        }
+                        AppSwitch {
+                            label: qsTr("Auto-save")
+                            checked: true
+                        }
+                        AppSwitch {
+                            label: qsTr("Hold after this run")
+                        }
+                        AppTextArea {
+                            label: qsTr("Notes")
+                            optionalText: qsTr("optional")
+                            placeholderText: qsTr("What is special about this run")
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
+                SampleCard {
+                    Layout.preferredWidth: -1
+
+                    AppRunRow {
+                        when: "2026-11-29 14:02"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S12")
+                        sample: qsTr("A-07")
+                        parameters: qsTr("vds=0.1V")
+                        points: "81"
+                        duration: "01:04"
+                        ending: "done"
+                        endingText: qsTr("Done")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" }]
+                    }
+                    AppRunRow {
+                        selected: true
+                        when: "2026-11-29 13:41"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S11")
+                        sample: qsTr("A-07")
+                        parameters: qsTr("vds=0.1V")
+                        points: "47"
+                        duration: "00:38"
+                        ending: "stopped"
+                        endingText: qsTr("Stopped")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" }]
+                    }
+                    AppRunRow {
+                        when: "2026-11-29 11:20"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S10")
+                        sample: qsTr("A-06")
+                        parameters: qsTr("vds=0.1V")
+                        points: "23"
+                        duration: "00:19"
+                        ending: "failed"
+                        endingText: qsTr("Failed")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" }]
+                    }
+                    AppRunRow {
+                        when: "2026-11-28 15:12"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S07")
+                        sample: qsTr("A-05")
+                        parameters: qsTr("vds=0.05V")
+                        points: "36"
+                        duration: "00:29"
+                        ending: "interrupted"
+                        endingText: qsTr("Interrupted")
+                    }
+                    AppRunRow {
+                        when: "2026-11-27 10:15"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S05")
+                        sample: qsTr("A-05")
+                        parameters: qsTr("vds=0.1V")
+                        points: "12"
+                        duration: "00:10"
+                        ending: "notsafe"
+                        endingText: qsTr("NOT safe")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" },
+                               { text: qsTr("No limits"), tone: "warning" }]
+                    }
+                }
+                SampleCard {
+                    Layout.preferredWidth: -1
+                    Layout.maximumWidth: Theme.cardMinWidth * 1.5
+
+                    AppQueueRow {
+                        position: 1
+                        experiment: qsTr("Transfer curve")
+                        parameters: qsTr("vds = 0.2 V")
+                        tagText: qsTr("next")
+                    }
+                    AppQueueRow {
+                        id: focusedQueueRow
+
+                        position: 2
+                        experiment: qsTr("Transfer curve")
+                        parameters: qsTr("vds = 0.5 V")
+                        Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
+                    }
+                    AppQueueRow {
+                        position: 3
+                        experiment: qsTr("Transfer curve")
+                        parameters: qsTr("vds = 1 V")
+                    }
+                }
             }
         }
     }
@@ -865,8 +1209,11 @@ Item {
     Binding {
         target: flick
         property: "contentY"
-        value: Math.max(0, Math.min(loose.y + benchTitle.y - Theme.space4, flick.contentHeight - flick.height))
-        when: root.showPart === "bench"
+        value: {
+            const title = root.showPart === "plot" ? plotTitle : root.showPart === "run" ? runTitle : benchTitle
+            return Math.max(0, Math.min(loose.y + title.y - Theme.space4, flick.contentHeight - flick.height))
+        }
+        when: root.showPart !== ""
     }
 
     // The picture of a card's menu waits until the second card has its place.

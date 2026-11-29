@@ -60,6 +60,8 @@ VIEWS: dict[str, View | AppView] = {
     "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
     "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
     "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
+    "parts-plot": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "plot"'),
+    "parts-run": View("NanoApp.Dev", "Gallery", 1120, 1100, 'showPart: "run"'),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
     "start-nogroups": AppView("nogroups"),
@@ -631,10 +633,12 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
 
     from nanoapp.app import I18N_DIR, QML_DIR
     from nanoapp.icons import IconProvider
+    from nanoapp.plot import register_type
 
     from nanoapp import fonts
 
     QStandardPaths.setTestModeEnabled(True)
+    register_type()  # the gallery makes plot feeds in QML
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-shots"])
     fonts.load()  # the shipped Inter, as the app does before it draws anything

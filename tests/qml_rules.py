@@ -44,6 +44,9 @@ FREE_FORM = frozenset(
         "sequences",
         "textRole",
         "valueRole",
+        "roleName",
+        "xUnit",
+        "yUnit",
         "property",
         "properties",
     }
@@ -68,6 +71,8 @@ ENUM_LIKE = frozenset(
         "state",
         "type",
         "key",
+        "level",
+        "ending",
         "easing",
         "from",
         "to",

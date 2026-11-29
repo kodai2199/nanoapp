@@ -61,6 +61,50 @@
     </message>
 </context>
 <context>
+    <name>AppLogView</name>
+    <message>
+        <source>Log</source>
+        <translation>Registro</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new line(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;nuova riga</numerusform>
+            <numerusform>%n&#xa0;nuove righe</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Only warnings and errors</source>
+        <translation>Solo avvisi ed errori</translation>
+    </message>
+</context>
+<context>
+    <name>AppPlot</name>
+    <message>
+        <source>%1 against %2</source>
+        <translation>%1 in funzione di %2</translation>
+    </message>
+    <message>
+        <source>%1 points</source>
+        <translation>%1 punti</translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueRow</name>
+    <message>
+        <source>move</source>
+        <translation>sposta</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>rimuovi</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Modifica</translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
@@ -1022,6 +1066,210 @@
         <translation>non connesso</translation>
     </message>
     <message>
+        <source>Plot</source>
+        <translation>Grafico</translation>
+    </message>
+    <message>
+        <source>Vg</source>
+        <translation>Vg</translation>
+    </message>
+    <message>
+        <source>Ids</source>
+        <translation>Ids</translation>
+    </message>
+    <message>
+        <source>47 of 81 points</source>
+        <translation>47 punti su 81</translation>
+    </message>
+    <message>
+        <source>00:38 elapsed</source>
+        <translation>00:38 trascorsi</translation>
+    </message>
+    <message>
+        <source>about 00:26 left</source>
+        <translation>mancano circa 00:26</translation>
+    </message>
+    <message>
+        <source>The plot appears when the run starts</source>
+        <translation>Il grafico compare quando parte la misura</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Completata</translation>
+    </message>
+    <message>
+        <source>81 points · 01:04 · safe</source>
+        <translation>81 punti · 01:04 · in sicurezza</translation>
+    </message>
+    <message>
+        <source>81 points</source>
+        <translation>81 punti</translation>
+    </message>
+    <message>
+        <source>Run: banner, results, log, runs and queue</source>
+        <translation>Misura: banda, esiti, registro, misure e coda</translation>
+    </message>
+    <message>
+        <source>NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.</source>
+        <translation>NON in sicurezza · smu1 non ha risposto mentre il gate era a 3.000 V. Controlla lo strumento.</translation>
+    </message>
+    <message>
+        <source>Outputs to zero</source>
+        <translation>Uscite a zero</translation>
+    </message>
+    <message>
+        <source>81 points · 01:04 · safe · Exported: CSV, PNG</source>
+        <translation>81 punti · 01:04 · in sicurezza · Esportato: CSV, PNG</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Esporta…</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Open in Runs</source>
+        <translation>Apri in Misure</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Fermata</translation>
+    </message>
+    <message>
+        <source>47 points kept · outputs at zero, safe</source>
+        <translation>47 punti conservati · uscite a zero, in sicurezza</translation>
+    </message>
+    <message>
+        <source>Failed: smu1 stopped answering</source>
+        <translation>Fallita: smu1 ha smesso di rispondere</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Copy details</source>
+        <translation>Copia i dettagli</translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation>NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>smu1 did not answer while gate was at 3.000 V</source>
+        <translation>smu1 non ha risposto mentre il gate era a 3.000 V</translation>
+    </message>
+    <message>
+        <source>Point 46 of 81 · Vg 2.5 V · Ids 6.2 µA</source>
+        <translation>Punto 46 di 81 · Vg 2.5 V · Ids 6.2 µA</translation>
+    </message>
+    <message>
+        <source>Point 47 of 81 · Vg 3.0 V · Ids 6.0 µA</source>
+        <translation>Punto 47 di 81 · Vg 3.0 V · Ids 6.0 µA</translation>
+    </message>
+    <message>
+        <source>State: running</source>
+        <translation>Stato: in corso</translation>
+    </message>
+    <message>
+        <source>slow answer, trying again</source>
+        <translation>risposta lenta, riprovo</translation>
+    </message>
+    <message>
+        <source>no answer after 3 tries (set gate to 3.000 V)</source>
+        <translation>nessuna risposta dopo 3 tentativi (gate a 3.000 V)</translation>
+    </message>
+    <message>
+        <source>Auto-save</source>
+        <translation>Salvataggio automatico</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Fermati dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>optional</source>
+        <translation>facoltativo</translation>
+    </message>
+    <message>
+        <source>What is special about this run</source>
+        <translation>Cosa ha di particolare questa misura</translation>
+    </message>
+    <message>
+        <source>Transfer curve</source>
+        <translation>Curva di trasferimento</translation>
+    </message>
+    <message>
+        <source>S12</source>
+        <translation>S12</translation>
+    </message>
+    <message>
+        <source>A-07</source>
+        <translation>A-07</translation>
+    </message>
+    <message>
+        <source>vds=0.1V</source>
+        <translation>vds=0.1V</translation>
+    </message>
+    <message>
+        <source>S11</source>
+        <translation>S11</translation>
+    </message>
+    <message>
+        <source>S10</source>
+        <translation>S10</translation>
+    </message>
+    <message>
+        <source>A-06</source>
+        <translation>A-06</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Fallita</translation>
+    </message>
+    <message>
+        <source>S07</source>
+        <translation>S07</translation>
+    </message>
+    <message>
+        <source>A-05</source>
+        <translation>A-05</translation>
+    </message>
+    <message>
+        <source>vds=0.05V</source>
+        <translation>vds=0.05V</translation>
+    </message>
+    <message>
+        <source>Interrupted</source>
+        <translation>Interrotta</translation>
+    </message>
+    <message>
+        <source>S05</source>
+        <translation>S05</translation>
+    </message>
+    <message>
+        <source>vds = 0.2 V</source>
+        <translation>vds = 0.2 V</translation>
+    </message>
+    <message>
+        <source>next</source>
+        <translation>prossima</translation>
+    </message>
+    <message>
+        <source>vds = 0.5 V</source>
+        <translation>vds = 0.5 V</translation>
+    </message>
+    <message>
+        <source>vds = 1 V</source>
+        <translation>vds = 1 V</translation>
+    </message>
+    <message>
         <source>Remove group?</source>
         <translation>Rimuovere il gruppo?</translation>
     </message>
@@ -1429,6 +1677,10 @@
     <message>
         <source>Del</source>
         <translation>Canc</translation>
+    </message>
+    <message>
+        <source>Alt</source>
+        <translation>Alt</translation>
     </message>
     <message>
         <source>Ctrl K</source>

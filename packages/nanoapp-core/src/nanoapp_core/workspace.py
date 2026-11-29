@@ -26,6 +26,8 @@ __all__ = [
     "User",
     "Workspace",
     "is_run",
+    "last_values",
+    "set_notes",
 ]
 
 PROFILE = "profile.json"
@@ -157,6 +159,10 @@ class RunSummary:
     points: int
     user: str
     group: str
+    simulated: bool = False
+    no_limits: tuple[str, ...] = ()
+    safe: bool | None = None
+    not_safe: tuple[str, ...] = ()
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -175,6 +181,10 @@ class RunSummary:
             "sample": self.sample,
             "points": self.points,
             "notes": self.notes,
+            "simulated": self.simulated,
+            "no_limits": ", ".join(self.no_limits),
+            "safe": self.safe,
+            "not_safe": ", ".join(self.not_safe),
         }
         for key, value, unit in self.parameters:
             row[f"{key} [{unit}]" if unit else key] = value
@@ -227,7 +237,27 @@ def _summary(folder: Path, record: object) -> RunSummary:
         points=points,
         user=str(user.get("name") or "") if isinstance(user, dict) else "",
         group=str(record.get("group") or ""),
+        simulated=_simulated(record),
+        no_limits=_names(record.get("no_limits"), "instruments"),
+        safe=record["safe"] if isinstance(record.get("safe"), bool) else None,
+        not_safe=_names(record.get("not_safe")),
     )
+
+
+def _simulated(record: dict) -> bool:
+    instruments = record.get("instruments")
+    return isinstance(instruments, list) and any(
+        isinstance(item, dict) and item.get("simulated") is True for item in instruments
+    )
+
+
+def _names(value: object, key: str | None = None) -> tuple[str, ...]:
+    """The names in a list, or in the list under `key` of a mapping; () for anything else."""
+    if key is not None:
+        value = value.get(key) if isinstance(value, dict) else None
+    if not isinstance(value, list):
+        return ()
+    return tuple(str(item) for item in value)
 
 
 def _merge(
@@ -491,3 +521,51 @@ class Workspace:
     def user_stats(self) -> dict[str, RunStats]:
         """``stats`` of each user's folder, keyed by the folder's name, for every user."""
         return {user.folder.name: self.stats(user.folder) for user in self.users()}
+
+
+def last_values(group_folder: Path, experiment: str) -> Mapping | None:
+    """What a form starts from: the newest run of `experiment` directly in this group.
+
+    `experiment` is the name the experiment declares. Subgroups are not looked at, nor are
+    runs whose record cannot be read. Returns `{"parameters": {name: value}, "sample": text}`,
+    or None when the group has no such run.
+    """
+    best: tuple[str, str, dict] | None = None
+    for entry in _subfolders(Path(group_folder)):
+        try:
+            record = read_json(Path(entry.path) / RUN_FILE)
+            started = record["started"]
+            declared = record["experiment"]
+            if not isinstance(started, str) or declared["name"] != experiment:
+                continue
+        except OSError, ValueError, KeyError, TypeError:
+            continue
+        if best is None or (started, entry.name) > best[:2]:
+            best = (started, entry.name, record)
+    if best is None:
+        return None
+    record = best[2]
+    parameters = {}
+    for item in record.get("parameters") or ():
+        if isinstance(item, dict) and "name" in item:
+            parameters[str(item["name"])] = item.get("value")
+    return {"parameters": parameters, "sample": str(record.get("sample") or "")}
+
+
+def set_notes(run_folder: Path, notes: str) -> None:
+    """Write the run's notes: the record is read and rewritten whole, atomically.
+
+    ValueError for a folder that is not a run (or whose record is not readable). A run
+    that is going keeps its record in its writer: its notes go through that, not here.
+    """
+    path = Path(run_folder) / RUN_FILE
+    try:
+        record = read_json(path)
+    except FileNotFoundError:
+        raise ValueError(f"{run_folder} is not a run: it has no {RUN_FILE}") from None
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{run_folder}: the record cannot be read ({error})") from None
+    if not isinstance(record, dict):
+        raise ValueError(f"{run_folder}: the record is not a JSON object")
+    record["notes"] = str(notes)
+    write_json(path, record)

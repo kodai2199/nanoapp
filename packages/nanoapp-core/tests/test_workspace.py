@@ -527,6 +527,10 @@ def test_run_summary_row(tmp_path: Path) -> None:
         "sample": "chip 4",
         "points": 81,
         "notes": "first try",
+        "simulated": False,
+        "no_limits": "",
+        "safe": None,
+        "not_safe": "",
         "vds [V]": 0.1,
         "n": 3,
     }

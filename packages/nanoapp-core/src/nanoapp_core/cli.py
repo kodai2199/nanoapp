@@ -29,7 +29,7 @@ from nanoapp_core.session import (
     Session,
     StoppedBeforeStart,
 )
-from nanoapp_core.table import RecordFormatError, StoredRun, append_log, open_run
+from nanoapp_core.table import RecordFormatError, StoredRun, open_run
 from nanoapp_core.workspace import User, Workspace
 
 
@@ -603,17 +603,11 @@ def _after_save(folder: Path, user: User) -> None:
     An export that fails is printed and logged; it never changes the exit code.
     """
     print(f"run folder: {folder}", flush=True)
-    for kind in user.profile.export_after_run:
-        try:
-            for path in export_module.export(open_run(folder), [kind]):
-                print(f"exported: {path}", flush=True)
-        except Exception as error:
-            text = f"Export to {kind} failed: {_one_line(error)}"
-            print(f"warning: {text}", file=sys.stderr, flush=True)
-            try:
-                append_log(folder, [text])
-            except OSError:
-                pass
+    written, problems = export_module.after_run(folder, user.profile.export_after_run)
+    for path in written:
+        print(f"exported: {path}", flush=True)
+    for text in problems:
+        print(f"warning: {text}", file=sys.stderr, flush=True)
 
 
 def _wait(session: Session) -> RunResult:

@@ -11,9 +11,12 @@ Item {
     // "dialog", "confirm" or "both" opens a dialog (or two, side by side), "menu" a card's menu and
     // "finder" the finder, once the page is shown (used by the pictures).
     property string openDialog
+    // "bench" scrolls the page to the bench parts (used by the pictures).
+    property string showPart
     // False while what openDialog asks for is still opening.
     readonly property bool ready: (openDialog !== "dialog" && openDialog !== "both" || plainDialog.opened)
         && (openDialog !== "confirm" && openDialog !== "both" || confirmDialog.opened)
+        && (openDialog !== "both" || limitsDialog.opened)
         && (openDialog !== "menu" || cardMenu.opened)
         && (openDialog !== "finder" || finder.opened)
     readonly property bool side: openDialog === "both"
@@ -36,6 +39,8 @@ Item {
             plainDialog.open()
         if (openDialog === "confirm" || openDialog === "both")
             confirmDialog.open()
+        if (openDialog === "both")
+            limitsDialog.open()
         if (openDialog === "finder")
             finder.openWith(qsTr("tra"))
     }
@@ -46,6 +51,8 @@ Item {
     }
 
     Flickable {
+        id: flick
+
         anchors.fill: parent
         contentWidth: width
         contentHeight: page.implicitHeight
@@ -226,6 +233,8 @@ Item {
 
             // --- loose parts -------------------------------------------------------------------
             ColumnLayout {
+                id: loose
+
                 spacing: Theme.space4
                 Layout.fillWidth: true
                 Layout.margins: Theme.contentPadding
@@ -584,6 +593,256 @@ Item {
                     }
                 }
                 AppLabel {
+                    id: benchTitle
+
+                    text: qsTr("Bench: instruments and channels")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                GridLayout {
+                    columns: 3
+                    columnSpacing: Theme.gridGap
+                    rowSpacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    AppInstrumentCard {
+                        objectName: "benchConnected"
+                        name: qsTr("smu1")
+                        tag: qsTr("Simulated")
+                        description: qsTr("Simulated source meter")
+                        address: qsTr("SIM::1")
+                        status: "ok"  // lint-ok: a status name, not shown
+                        statusText: qsTr("Connected")
+                        channels: [qsTr("a"), qsTr("b")]
+                        hasMenu: true
+                        menuLabel: qsTr("Instrument menu")
+                        Layout.fillWidth: true
+                    }
+                    AppInstrumentCard {
+                        name: qsTr("smu2")
+                        tag: qsTr("Simulated")
+                        description: qsTr("Simulated source meter")
+                        address: qsTr("SIM::2")
+                        status: "busy"  // lint-ok: a status name, not shown
+                        statusText: qsTr("Connecting")
+                        hasMenu: true
+                        menuLabel: qsTr("Instrument menu")
+                        Layout.fillWidth: true
+                    }
+                    AppInstrumentCard {
+                        name: qsTr("smu3")
+                        tag: qsTr("Simulated")
+                        description: qsTr("Simulated source meter")
+                        address: qsTr("SIM::7")
+                        status: "bad"  // lint-ok: a status name, not shown
+                        statusText: qsTr("Not reachable: nothing answers at SIM::7")
+                        actionText: qsTr("Try again")
+                        hasMenu: true
+                        menuLabel: qsTr("Instrument menu")
+                        Layout.fillWidth: true
+                    }
+                    AppInstrumentCard {
+                        name: qsTr("keithley")
+                        description: qsTr("Source meter")
+                        address: qsTr("GPIB0::24")
+                        status: "idle"  // lint-ok: a status name, not shown
+                        statusText: qsTr("Not connected")
+                        hasMenu: true
+                        menuLabel: qsTr("Instrument menu")
+                        Layout.fillWidth: true
+                    }
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    AppChannelCard {
+                        objectName: "benchGate"
+                        title: qsTr("gate")
+                        subtitle: qsTr("Source meter · Transfer curve")
+                        tag: qsTr("Limits set")
+                        tagTone: "success"  // lint-ok: a tone name, not shown
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+
+                        AppComboBox {
+                            currentValue: 0
+                            model: [{ value: 0, text: qsTr("smu1 · channel a") },
+                                    { value: 1, text: qsTr("smu1 · channel b") }]
+                            Layout.fillWidth: true
+                        }
+                        RowLayout {
+                            spacing: Theme.space3
+                            Layout.fillWidth: true
+
+                            AppNumberField {
+                                label: qsTr("Maximum voltage")
+                                text: qsTr("25")
+                                unit: qsTr("V")
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                            }
+                            AppNumberField {
+                                label: qsTr("Largest step")
+                                text: qsTr("1")
+                                unit: qsTr("V")
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                            }
+                            AppNumberField {
+                                label: qsTr("Delay between steps")
+                                text: qsTr("0.01")
+                                unit: qsTr("s")
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                            }
+                        }
+                        Rectangle {
+                            color: Theme.divider
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.borderWidth
+                        }
+                        RowLayout {
+                            spacing: Theme.space2
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.space1
+
+                            ColumnLayout {
+                                spacing: Theme.space1 / 2
+                                Layout.fillWidth: true
+
+                                RowLayout {
+                                    spacing: Theme.space4
+
+                                    AppReading {
+                                        value: qsTr("0.000")
+                                        unit: qsTr("V")
+                                    }
+                                    AppReading {
+                                        value: qsTr("1.24")
+                                        unit: qsTr("pA")
+                                    }
+                                }
+                                AppStateDot {
+                                    status: "ok"  // lint-ok: a status name, not shown
+                                    quiet: true
+                                    text: qsTr("live · 13:02:14")
+                                }
+                            }
+                            AppNumberField {
+                                compact: true
+                                text: qsTr("2")
+                                placeholderText: qsTr("Set to")
+                                unit: qsTr("V")
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            AppButton {
+                                text: qsTr("Set")
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                        }
+                    }
+                    AppChannelCard {
+                        objectName: "benchDrain"
+                        title: qsTr("drain")
+                        subtitle: qsTr("Source meter · Transfer curve")
+                        tag: qsTr("No limits")
+                        tagTone: "warning"  // lint-ok: a tone name, not shown
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+
+                        AppComboBox {
+                            currentValue: 0
+                            model: [{ value: 0, text: qsTr("smu2 · channel a") },
+                                    { value: 1, text: qsTr("smu2 · channel b") }]
+                            Layout.fillWidth: true
+                        }
+                        RowLayout {
+                            spacing: Theme.space3
+                            Layout.fillWidth: true
+
+                            AppNumberField {
+                                label: qsTr("Maximum voltage")
+                                placeholderText: qsTr("–")
+                                unit: qsTr("V")
+                                warn: true
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                            }
+                            AppNumberField {
+                                label: qsTr("Largest step")
+                                placeholderText: qsTr("–")
+                                unit: qsTr("V")
+                                warn: true
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                            }
+                            AppNumberField {
+                                label: qsTr("Delay between steps")
+                                placeholderText: qsTr("–")
+                                unit: qsTr("s")
+                                errorText: qsTr("A number, please.")
+                                text: qsTr("x")
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                            }
+                        }
+                        AppButton {
+                            text: qsTr("Work without limits…")
+                            tone: "warning"
+                            small: true
+                            iconName: "triangle-alert"
+                        }
+                        Rectangle {
+                            color: Theme.divider
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.borderWidth
+                        }
+                        RowLayout {
+                            spacing: Theme.space2
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.space1
+
+                            ColumnLayout {
+                                spacing: Theme.space1 / 2
+                                Layout.fillWidth: true
+
+                                RowLayout {
+                                    spacing: Theme.space4
+
+                                    AppReading {
+                                        value: qsTr("–")
+                                        muted: true
+                                    }
+                                    AppReading {
+                                        value: qsTr("–")
+                                        muted: true
+                                    }
+                                }
+                                AppStateDot {
+                                    status: "idle"  // lint-ok: a status name, not shown
+                                    quiet: true
+                                    text: qsTr("not connected")
+                                }
+                            }
+                            AppNumberField {
+                                compact: true
+                                enabled: false
+                                placeholderText: qsTr("Set to")
+                                unit: qsTr("V")
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            AppButton {
+                                text: qsTr("Set")
+                                enabled: false
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                        }
+                    }
+                }
+                AppLabel {
                     text: qsTr("Older parts")
                     role: "caps"
                     Layout.fillWidth: true
@@ -601,6 +860,13 @@ Item {
                 }
             }
         }
+    }
+
+    Binding {
+        target: flick
+        property: "contentY"
+        value: Math.max(0, Math.min(loose.y + benchTitle.y - Theme.space4, flick.contentHeight - flick.height))
+        when: root.showPart === "bench"
     }
 
     // The picture of a card's menu waits until the second card has its place.
@@ -649,6 +915,21 @@ Item {
         message: qsTr("It holds 12 runs. The folder goes to the trash.")
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
+        danger: true
+    }
+    AppConfirmDialog {
+        id: limitsDialog
+
+        anchors.centerIn: null
+        x: Theme.space6
+        y: Theme.space7 * 2 + Theme.cardHeight * 2 + Theme.space6
+        title: qsTr("Work without limits?")
+        message: qsTr("NanoApp will send gate whatever voltage an experiment asks, in one jump.")
+        confirmText: qsTr("Confirm (10)")
+        confirmWidthText: qsTr("Confirm (10)")
+        cancelText: qsTr("Cancel")
+        alternateText: qsTr("Set limits")
+        confirmEnabled: false
         danger: true
     }
     AppMenu {

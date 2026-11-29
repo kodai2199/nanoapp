@@ -16,8 +16,10 @@ Popup {
     readonly property real buttonsWidth: {
         let total = 0
         const items = buttonRow.children
-        for (let i = 0; i < items.length; i++)
-            total += items[i].implicitWidth + (i > 0 ? buttonRow.spacing : 0)
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].visible)
+                total += items[i].implicitWidth + (total > 0 ? buttonRow.spacing : 0)
+        }
         return total
     }
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.

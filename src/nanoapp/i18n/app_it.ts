@@ -239,12 +239,224 @@
         <translation>DB</translation>
     </message>
     <message>
+        <source>Bench: instruments and channels</source>
+        <translation>Banco: strumenti e canali</translation>
+    </message>
+    <message>
+        <source>smu1</source>
+        <translation>smu1</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>Simulated source meter</source>
+        <translation>Source meter simulato</translation>
+    </message>
+    <message>
+        <source>SIM::1</source>
+        <translation>SIM::1</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Connesso</translation>
+    </message>
+    <message>
+        <source>a</source>
+        <translation>a</translation>
+    </message>
+    <message>
+        <source>b</source>
+        <translation>b</translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation>Menu dello strumento</translation>
+    </message>
+    <message>
+        <source>smu2</source>
+        <translation>smu2</translation>
+    </message>
+    <message>
+        <source>SIM::2</source>
+        <translation>SIM::2</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Connessione in corso</translation>
+    </message>
+    <message>
+        <source>smu3</source>
+        <translation>smu3</translation>
+    </message>
+    <message>
+        <source>SIM::7</source>
+        <translation>SIM::7</translation>
+    </message>
+    <message>
+        <source>Not reachable: nothing answers at SIM::7</source>
+        <translation>Non raggiungibile: nessuna risposta su SIM::7</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>keithley</source>
+        <translation>keithley</translation>
+    </message>
+    <message>
+        <source>Source meter</source>
+        <translation>Source meter</translation>
+    </message>
+    <message>
+        <source>GPIB0::24</source>
+        <translation>GPIB0::24</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Non connesso</translation>
+    </message>
+    <message>
+        <source>gate</source>
+        <translation>gate</translation>
+    </message>
+    <message>
+        <source>Source meter · Transfer curve</source>
+        <translation>Source meter · Curva di trasferimento</translation>
+    </message>
+    <message>
+        <source>Limits set</source>
+        <translation>Limiti impostati</translation>
+    </message>
+    <message>
+        <source>smu1 · channel a</source>
+        <translation>smu1 · canale a</translation>
+    </message>
+    <message>
+        <source>smu1 · channel b</source>
+        <translation>smu1 · canale b</translation>
+    </message>
+    <message>
+        <source>Maximum voltage</source>
+        <translation>Tensione massima</translation>
+    </message>
+    <message>
+        <source>25</source>
+        <translation>25</translation>
+    </message>
+    <message>
+        <source>V</source>
+        <translation>V</translation>
+    </message>
+    <message>
+        <source>Largest step</source>
+        <translation>Passo massimo</translation>
+    </message>
+    <message>
+        <source>1</source>
+        <translation>1</translation>
+    </message>
+    <message>
+        <source>Delay between steps</source>
+        <translation>Ritardo tra i passi</translation>
+    </message>
+    <message>
+        <source>0.01</source>
+        <translation>0.01</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation>s</translation>
+    </message>
+    <message>
+        <source>0.000</source>
+        <translation>0.000</translation>
+    </message>
+    <message>
+        <source>1.24</source>
+        <translation>1.24</translation>
+    </message>
+    <message>
+        <source>pA</source>
+        <translation>pA</translation>
+    </message>
+    <message>
+        <source>live · 13:02:14</source>
+        <translation>in diretta · 13:02:14</translation>
+    </message>
+    <message>
+        <source>2</source>
+        <translation>2</translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation>Imposta a</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation>Imposta</translation>
+    </message>
+    <message>
+        <source>drain</source>
+        <translation>drain</translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation>Senza limiti</translation>
+    </message>
+    <message>
+        <source>smu2 · channel a</source>
+        <translation>smu2 · canale a</translation>
+    </message>
+    <message>
+        <source>smu2 · channel b</source>
+        <translation>smu2 · canale b</translation>
+    </message>
+    <message>
+        <source>–</source>
+        <translation>–</translation>
+    </message>
+    <message>
+        <source>A number, please.</source>
+        <translation>Serve un numero.</translation>
+    </message>
+    <message>
+        <source>x</source>
+        <translation>x</translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation>Lavora senza limiti…</translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation>non connesso</translation>
+    </message>
+    <message>
         <source>Remove group?</source>
         <translation>Rimuovere il gruppo?</translation>
     </message>
     <message>
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Work without limits?</source>
+        <translation>Lavorare senza limiti?</translation>
+    </message>
+    <message>
+        <source>NanoApp will send gate whatever voltage an experiment asks, in one jump.</source>
+        <translation>NanoApp invierà a gate qualunque tensione chieda un esperimento, in un solo salto.</translation>
+    </message>
+    <message>
+        <source>Confirm (10)</source>
+        <translation>Conferma (10)</translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation>Imposta i limiti</translation>
     </message>
     <message>
         <source>New group inside</source>

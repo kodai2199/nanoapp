@@ -25,11 +25,11 @@ COLOURS = {
 
 FRAME_SURFACES = ["surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay"]
 ROLES = [
-    "surface", "surfaceRaised", "surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected",
+    "surface", "surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected",
     "text", "textMuted", "textDisabled",
     "accent", "accentHover", "accentPressed", "accentContrast", "accentText",
     "divider", "outline", "focus",
-    "success", "successSurface", "warning", "warningSurface", "danger", "dangerSurface",
+    "success", "successSurface", "warning", "warningSurface", "warningLine", "danger", "dangerSurface",
     "scrim", "clear",
     "surfaceSide", "surfaceCanvas", "surfaceCard", "surfaceOverlay", "dividerStrong",
     "textSecondary", "textFaint", "accentSoft", "accentRing", "keyFill", "keyLine",
@@ -55,10 +55,11 @@ TOKENS = {
     "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
     "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
     "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
+    "textReading": 22, "instrumentCardHeight": 148, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
 }  # fmt: skip
 
 SCHEMES = ["light", "dark"]
-SURFACES = ["surface", "surfaceRaised"]
+SURFACES = ["surface", "surfaceCard"]
 AT_LEAST_4_5 = (
     [(fg, bg) for fg in ("text", "textMuted", "accentText", "success", "warning", "danger") for bg in SURFACES]
     + [("text", bg) for bg in ("surfaceSunken", "surfaceHover", "surfacePressed", "surfaceSelected")]
@@ -71,12 +72,17 @@ AT_LEAST_4_5 = (
     + [("dangerFillText", "dangerFill")]
     + [(fg, "surfaceCard") for fg in ("danger", "success", "accentText")]
     + [("danger", "surfaceOverlay"), ("text", "segmentThumb"), ("textMuted", "surfaceSunken")]
+    # The bench: tags and buttons in the two new tones, state text on a card and on a selected one.
+    + [("warning", "surfaceCard"), ("warning", "surfaceOverlay"), ("success", "surfaceOverlay")]
+    + [("textSecondary", "surfaceCard"), ("textSecondary", "accentSoft"), ("danger", "accentSoft")]
+    + [("warning", "accentSoft"), ("success", "accentSoft")]
 )  # fmt: skip
 AT_LEAST_3 = (
     [("dangerFill", "surfaceCard"), ("markStroke", "accent")]
     + [(fg, bg) for fg in ("outline", "focus", "accent") for bg in SURFACES]
     + [("textFaint", bg) for bg in FRAME_SURFACES]
 )
+WARNING_OUTLINE_ON = ["surfaceCard", "surfaceOverlay", "accentSoft"]
 # `dividerStrong` is left out on purpose: it draws card hovers, menu edges and dashed outlines,
 # never the edge that makes a control findable (fields and buttons keep `outline`, at least 3:1).
 
@@ -152,6 +158,16 @@ def test_text_contrast_is_at_least_4_5(scheme: str, fg: str, bg: str) -> None:
 def test_non_text_contrast_is_at_least_3(scheme: str, fg: str, bg: str) -> None:
     ratio = contrast(COLOURS[fg][scheme], COLOURS[bg][scheme])
     assert ratio >= 3.0, f"{scheme}: {fg} on {bg} is {ratio:.2f}"
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("bg", WARNING_OUTLINE_ON)
+def test_the_warning_outline_is_a_non_text_boundary_of_at_least_3_to_1_on_its_surfaces(
+    scheme: str, bg: str
+) -> None:
+    """`warningLine` draws the edge of a warning tag, field and button: a non-text outline needs 3:1."""
+    ratio = contrast(COLOURS["warningLine"][scheme], COLOURS[bg][scheme])
+    assert ratio >= 3.0, f"{scheme}: warningLine on {bg} is {ratio:.2f}"
 
 
 PROBE = """

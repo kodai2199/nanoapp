@@ -239,11 +239,223 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bench: instruments and channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated source meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SIM::1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>b</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SIM::2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SIM::7</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not reachable: nothing answers at SIM::7</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>keithley</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GPIB0::24</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>gate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source meter · Transfer curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu1 · channel a</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu1 · channel b</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum voltage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>25</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Largest step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delay between steps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>0.01</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>0.000</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1.24</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pA</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>live · 13:02:14</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu2 · channel a</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>smu2 · channel b</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>–</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A number, please.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>x</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove group?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move to trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work without limits?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp will send gate whatever voltage an experiment asks, in one jump.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm (10)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -51,6 +51,7 @@ VIEWS: dict[str, View | AppView] = {
     "dialogs": View("NanoApp.Dev", "Gallery", 1120, 900, 'openDialog: "both"'),
     "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
     "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
+    "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
     "start-nogroups": AppView("nogroups"),

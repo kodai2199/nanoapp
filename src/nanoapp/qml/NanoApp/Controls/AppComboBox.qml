@@ -6,7 +6,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // A choice box over a model of { value, text }. Set currentValue to select; activated(value) comes
-// from the user.
+// from the user. Looks like a field with a chevron; the list is an overlay like the menu's.
 ColumnLayout {
     id: root
 
@@ -35,6 +35,7 @@ ColumnLayout {
         visible: root.label !== ""
         text: root.label
         role: "strong"
+        enabled: root.enabled
         Layout.fillWidth: true
     }
 
@@ -56,7 +57,9 @@ ColumnLayout {
         focusPolicy: Qt.StrongFocus
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textBody
+        font.weight: Theme.weightMedium
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
         Accessible.role: Accessible.ComboBox
         Accessible.name: root.label !== "" ? root.label : displayText
         Accessible.description: displayText
@@ -64,6 +67,15 @@ ColumnLayout {
         onActivated: index => {
             root.currentValue = valueAt(index)
             root.activated(root.currentValue)
+        }
+
+        // Alt+Down opens the list.
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Down && (event.modifiers & Qt.AltModifier)) {
+                if (!popup.visible)
+                    popup.open()
+                event.accepted = true
+            }
         }
         // Enter opens the list. On release: the box's own release handling would close it again.
         Keys.onReleased: event => {
@@ -94,9 +106,9 @@ ColumnLayout {
             radius: Theme.radiusMedium
             color: !box.enabled ? Theme.surfaceSunken
                 : box.down ? Theme.surfaceSelected
-                : box.hovered ? Theme.surfaceHover : Theme.surfaceRaised
+                : box.hovered ? Theme.surfaceHover : Theme.surfaceCard
             border.width: Theme.borderWidth
-            border.color: box.enabled ? Theme.outline : Theme.divider
+            border.color: !box.enabled ? Theme.divider : box.hovered ? Theme.textMuted : Theme.outline
         }
 
         delegate: ItemDelegate {
@@ -104,36 +116,70 @@ ColumnLayout {
 
             required property var model
             required property int index
+            readonly property bool current: box.currentIndex === item.index
 
             width: ListView.view ? ListView.view.width : implicitWidth
-            height: Theme.controlHeight
-            leftPadding: Theme.space3
-            rightPadding: Theme.space3
+            height: Theme.menuItemHeight
+            leftPadding: Theme.space3 - Theme.space1 / 2
+            rightPadding: Theme.space3 - Theme.space1 / 2
             topPadding: 0
             bottomPadding: 0
             highlighted: box.highlightedIndex === item.index
             hoverEnabled: true
             Accessible.name: item.model[box.textRole]
 
-            contentItem: Text {
-                text: item.model[box.textRole]
-                font: box.font
-                color: Theme.text
-                elide: Text.ElideRight
-                verticalAlignment: Text.AlignVCenter
+            contentItem: RowLayout {
+                spacing: Theme.space2
+
+                Text {
+                    text: item.model[box.textRole]
+                    font: box.font
+                    color: Theme.text
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Icon {
+                    visible: item.current
+                    name: "check"
+                    size: Theme.iconSmall
+                    color: Theme.accent
+                    Layout.alignment: Qt.AlignVCenter
+                }
             }
+
             background: Rectangle {
-                color: item.highlighted ? Theme.surfaceHover
-                    : box.currentIndex === item.index ? Theme.surfaceSelected : Theme.surfaceRaised
+                radius: Theme.radiusMedium
+                color: item.highlighted ? Theme.accentSoft
+                    : item.current ? Theme.surfaceSelected : Theme.clear
             }
         }
 
         popup: Popup {
-            y: box.height + Theme.space1
+            id: list
+
+            // Set when it opens: below the box if the list fits there, else above it, else on the side
+            // with more room, cut to it. It never leaves the window.
+            property bool above: false
+            property real room: Theme.menuItemHeight * box.maxRows
+
+            y: above ? -height - Theme.space1 : box.height + Theme.space1
             width: box.width
-            height: Math.min(contentItem.implicitHeight + topPadding + bottomPadding,
-                             Theme.controlHeight * box.maxRows + topPadding + bottomPadding)
-            padding: Theme.borderWidth
+            height: Math.min(Math.min(box.count, box.maxRows) * Theme.menuItemHeight + topPadding + bottomPadding,
+                             room)
+            padding: Theme.space2 - Theme.space1 / 2
+
+            onAboutToShow: {
+                const top = box.mapToItem(null, 0, 0).y
+                const below = Overlay.overlay.height - top - box.height - Theme.space1 - Theme.space2
+                const over = top - Theme.space1 - Theme.space2
+                const wanted = Math.min(box.count, box.maxRows) * Theme.menuItemHeight
+                    + topPadding + bottomPadding
+                above = wanted > below && over > below
+                room = above ? over : below
+            }
 
             contentItem: ListView {
                 clip: true
@@ -143,11 +189,16 @@ ColumnLayout {
                 ScrollBar.vertical: AppScrollBar {
                 }
             }
+
             background: Rectangle {
-                radius: Theme.radiusMedium
-                color: Theme.surfaceRaised
+                radius: Theme.radiusMedium + Theme.space1 / 2
+                color: Theme.surfaceOverlay
                 border.width: Theme.borderWidth
-                border.color: Theme.outline
+                border.color: Theme.dividerStrong
+
+                AppShadow {
+                    radius: parent.radius
+                }
             }
         }
 

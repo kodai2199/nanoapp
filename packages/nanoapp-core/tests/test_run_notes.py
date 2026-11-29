@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.export import export_run_list
-from nanoapp_core.record import RUN_FILE, read_json, write_json
+from nanoapp_core.record import LOG, RUN_FILE, read_json, write_json
 from nanoapp_core.workspace import Workspace, last_values, set_notes
 
 
@@ -186,3 +186,81 @@ def test_set_notes_refuses_what_is_not_a_run(tmp_path) -> None:
     with pytest.raises(ValueError):
         set_notes(broken, "x")
     assert (broken / RUN_FILE).read_text(encoding="utf-8") == "{"
+
+
+# a run going, an interrupted run, a write that fails
+
+
+def running(**kw) -> dict:
+    columns = [{"name": "vg", "unit": "V"}]
+    return record(
+        run="r-run", state="running", ended=None, points=0, columns=columns, **kw
+    )
+
+
+def test_set_notes_refuses_a_run_that_is_going(tmp_path) -> None:
+    folder = put(tmp_path / "g" / "r", running())
+    before = (folder / RUN_FILE).read_bytes()
+    with pytest.raises(ValueError, match="writer"):
+        set_notes(folder, "x", active=[folder])
+    with pytest.raises(ValueError, match="writer"):
+        set_notes(
+            folder, "x", active={tmp_path / "g" / ".." / "g" / "r"}
+        )  # same folder
+    assert (folder / RUN_FILE).read_bytes() == before
+
+
+def test_set_notes_of_a_finished_run_ignores_the_active_runs_of_others(
+    tmp_path,
+) -> None:
+    folder = put(tmp_path / "g" / "r", record())
+    other = put(tmp_path / "g" / "o", running())
+    set_notes(folder, "fine", active=[other])
+    assert read_json(folder / RUN_FILE)["notes"] == "fine"
+
+
+def test_an_interrupted_run_is_completed_then_its_notes_are_written(tmp_path) -> None:
+    folder = put(tmp_path / "g" / "r", running())
+    set_notes(folder, "left over")
+    data = read_json(folder / RUN_FILE)
+    assert data["notes"] == "left over"
+    assert data["state"] == "interrupted"  # completed the way open_run does it
+    assert data["ended"] is not None and data["points"] == 0
+    assert "interrupted" in (folder / LOG).read_text(encoding="utf-8").lower()
+    assert sorted(p.name for p in folder.iterdir() if p.name.startswith(".")) == []
+
+
+def test_an_interrupted_run_with_a_newer_format_is_refused_untouched(tmp_path) -> None:
+    folder = put(tmp_path / "g" / "r", running(format=999))
+    before = (folder / RUN_FILE).read_bytes()
+    with pytest.raises(ValueError, match="newer"):
+        set_notes(folder, "x")
+    assert (folder / RUN_FILE).read_bytes() == before
+
+
+def test_an_interrupted_record_that_cannot_be_completed_is_refused_untouched(
+    tmp_path,
+) -> None:
+    data = running()
+    del data["columns"]
+    folder = put(tmp_path / "g" / "r", data)
+    before = (folder / RUN_FILE).read_bytes()
+    with pytest.raises(ValueError, match="cannot be completed"):
+        set_notes(folder, "x")
+    assert (folder / RUN_FILE).read_bytes() == before
+
+
+def test_a_failed_write_keeps_the_old_record_and_leaves_no_temp(
+    tmp_path, monkeypatch
+) -> None:
+    folder = put(tmp_path / "g" / "r", record())
+    before = (folder / RUN_FILE).read_bytes()
+
+    def broken(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("nanoapp_core.record.os.replace", broken)
+    with pytest.raises(OSError, match="disk full"):
+        set_notes(folder, "new")
+    assert (folder / RUN_FILE).read_bytes() == before
+    assert [p.name for p in folder.iterdir()] == [RUN_FILE]

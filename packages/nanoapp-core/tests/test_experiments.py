@@ -18,6 +18,7 @@ from nanoapp_core.live import (
     ZeroView,
 )
 from nanoapp_sdk import manifest
+from nanoapp_sdk.params import ParameterError, check_values
 
 PARAMETERS = [
     {
@@ -89,7 +90,9 @@ def instrument(name="smu1", state="connected") -> InstrumentView:
     )
 
 
-def view(roles=None, instruments=None, zero=None, paused=False) -> BenchView:
+def view(
+    roles=None, instruments=None, zero=None, paused=False, lent=False
+) -> BenchView:
     return BenchView(
         instruments=tuple(instruments if instruments is not None else [instrument()]),
         roles=tuple(roles if roles is not None else [role()]),
@@ -101,6 +104,7 @@ def view(roles=None, instruments=None, zero=None, paused=False) -> BenchView:
         zero=zero or ZeroView("idle"),
         problems=(),
         paused=paused,
+        lent=lent,
     )
 
 
@@ -199,6 +203,48 @@ def test_a_walk_a_zero_or_a_pause_makes_the_bench_busy(entry) -> None:
     assert codes(entry, view(paused=True)) == ["bench-busy"]
 
 
+def test_a_walk_on_a_role_the_experiment_does_not_use_still_makes_the_bench_busy(
+    entry,
+) -> None:
+    walk = WalkView(0.0, "walking", 1.0)
+    v = view(roles=[role(), role(name="spare", channel="smu1:b", walk=walk)])
+    assert codes(entry, v) == ["bench-busy"]
+
+
+def test_a_not_safe_item_of_a_role_the_experiment_does_not_use_blocks(entry) -> None:
+    zero = ZeroView("failed", (NotSafe("spare", "smu1 channel b", "lost", 2.0),))
+    found = blockers(entry, view(zero=zero), prepared=lambda _: True)
+    assert found == (Blocker("not-safe", ("spare", "smu1 channel b")),)
+
+
+def test_a_lent_bench_is_run_active_with_the_name_given_or_empty(entry) -> None:
+    lent = view(lent=True)
+    found = blockers(entry, lent, running="Transfer curve", prepared=lambda _: True)
+    assert found == (Blocker("run-active", ("Transfer curve",)),)
+    found = blockers(entry, lent, prepared=lambda _: True)
+    assert found == (Blocker("run-active", ("",)),)
+    assert codes(entry, view(lent=False)) == []
+
+
+def test_a_lent_bench_with_other_trouble_has_run_active_first(entry) -> None:
+    v = view(roles=[role(limits_state="none")], lent=True)
+    assert codes(entry, v) == ["run-active", "no-limits"]
+
+
+def test_a_pause_is_bench_busy_even_when_lent_is_false(entry) -> None:
+    assert codes(entry, view(paused=True, lent=False)) == ["bench-busy"]
+
+
+def test_a_view_without_the_lent_field_is_not_lent(entry) -> None:
+    class Old:
+        zero = ZeroView("idle")
+        roles = (role(),)
+        instruments = (instrument(),)
+        paused = False
+
+    assert blockers(entry, Old(), prepared=lambda _: True) == ()
+
+
 def test_the_reasons_come_in_the_order_of_priority(entry) -> None:
     walk = WalkView(0.0, "walking", 1.0)
     v = view(
@@ -285,24 +331,49 @@ def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
 # the form's values
 
 
+def sdk_accepts(entry, values) -> bool:
+    specs = entry.declared["parameters"]
+    try:
+        check_values(specs, values)
+    except ParameterError, OverflowError:  # the SDK overflows on 10**400
+        return False
+    return True
+
+
 def test_good_values_and_no_values_are_fine(entry) -> None:
-    assert check_parameters(entry, {}) == {}
+    converted, problems = check_parameters(entry, {})
+    assert problems == {}
+    assert converted == {"vds": 0.1, "n": 3, "mode": "a", "fast": False, "label": ""}
     good = {"vds": 0.5, "n": 2, "mode": "b", "fast": True, "label": "x"}
-    assert check_parameters(entry, good) == {}
-    assert check_parameters(entry, {"vds": 1}) == {}  # a whole number is a number
-    assert check_parameters(entry, {"vds": "0,5"}) == {}  # typed text, read as a number
+    assert check_parameters(entry, good) == (good, {})
+
+
+def test_a_whole_number_for_a_float_comes_back_as_a_float(entry) -> None:
+    converted, problems = check_parameters(entry, {"vds": 1})
+    assert problems == {} and type(converted["vds"]) is float
+
+
+def test_typed_text_is_read_by_the_one_rule_for_numbers(entry) -> None:
+    for text, number in [("0,5", 0.5), (" 1 ", 1.0), ("1e-1", 0.1), ("+.5", 0.5)]:
+        converted, problems = check_parameters(entry, {"vds": text})
+        assert problems == {} and converted["vds"] == number
+        assert type(converted["vds"]) is float
+    for text in ["1_0", "1 000", "abc", "1,0,0", "0x1", "1.5.2"]:
+        assert check_parameters(entry, {"vds": text})[1] == {
+            "vds": ("not-a-number", ())
+        }
+
+
+def test_empty_text_is_empty(entry) -> None:
+    for text in ["", "   "]:
+        assert check_parameters(entry, {"vds": text})[1] == {"vds": ("empty", ())}
+        assert check_parameters(entry, {"n": text})[1] == {"n": ("empty", ())}
 
 
 def test_every_wrong_value_has_a_code_and_a_detail(entry) -> None:
-    wrong = check_parameters(
+    converted, wrong = check_parameters(
         entry,
-        {
-            "vds": 5.0,
-            "n": 0,
-            "mode": "c",
-            "fast": 1,
-            "label": 3,
-        },
+        {"vds": 5.0, "n": 0, "mode": "c", "fast": 1, "label": 3},
     )
     assert wrong == {
         "vds": ("above-max", (1.0, "V")),
@@ -311,26 +382,154 @@ def test_every_wrong_value_has_a_code_and_a_detail(entry) -> None:
         "fast": ("wrong-type", ("bool",)),
         "label": ("wrong-type", ("str",)),
     }
+    assert converted == {}  # no parameter without a problem was given
 
 
-def test_below_min_and_text_that_is_not_a_number(entry) -> None:
-    assert check_parameters(entry, {"vds": -2.0}) == {"vds": ("below-min", (-1.0, "V"))}
-    assert check_parameters(entry, {"vds": "abc"}) == {"vds": ("not-a-number", ())}
-    assert check_parameters(entry, {"vds": ""}) == {"vds": ("not-a-number", ())}
-    assert check_parameters(entry, {"vds": float("nan")}) == {
-        "vds": ("not-a-number", ())
+def test_converted_holds_only_what_has_no_problem(entry) -> None:
+    converted, wrong = check_parameters(entry, {"vds": "0,5", "n": 0, "mode": "b"})
+    assert list(wrong) == ["n"]
+    assert converted == {"vds": 0.5, "mode": "b", "fast": False, "label": ""}
+
+
+def test_below_min_not_a_number_and_not_finite(entry) -> None:
+    nan, inf = float("nan"), float("inf")
+    assert check_parameters(entry, {"vds": -2.0})[1] == {
+        "vds": ("below-min", (-1.0, "V"))
     }
-    assert check_parameters(entry, {"vds": float("inf")}) == {
-        "vds": ("not-a-number", ())
+    for bad in [nan, inf, -float("inf"), "inf", "-inf", "nan", "NaN", "1e400", 10**400]:
+        assert check_parameters(entry, {"vds": bad})[1] == {
+            "vds": ("not-a-number", ())
+        }, bad
+    assert check_parameters(entry, {"n": nan})[1] == {"n": ("not-a-number", ())}
+
+
+def test_the_bounds_are_inclusive_at_the_edge(entry) -> None:
+    for edge in [-1.0, 1.0, "1", "-1", "1,0"]:
+        assert check_parameters(entry, {"vds": edge})[1] == {}
+    assert check_parameters(entry, {"n": 1})[1] == {}
+    assert check_parameters(entry, {"n": "1"})[1] == {}
+    assert check_parameters(entry, {"vds": 1.0000001})[1] != {}
+    assert check_parameters(entry, {"vds": "-1.0000001"})[1] != {}
+
+
+def test_an_int_takes_whole_text_and_refuses_a_fraction(entry) -> None:
+    converted, problems = check_parameters(entry, {"n": "3"})
+    assert problems == {} and converted["n"] == 3 and type(converted["n"]) is int
+    assert check_parameters(entry, {"n": " +4 "})[0]["n"] == 4
+    for bad in ["3.0", "3,0", "3.5", "1e1", 3.5, -0.5]:
+        assert check_parameters(entry, {"n": bad})[1] == {
+            "n": ("not-an-integer", ())
+        }, bad
+    assert check_parameters(entry, {"n": "x"})[1] == {"n": ("not-a-number", ())}
+    big = check_parameters(entry, {"n": 10**30})
+    assert big == ({**big[0], "n": 10**30}, {})
+
+
+def test_a_whole_float_for_an_int_is_taken_as_an_int(entry) -> None:
+    converted, problems = check_parameters(entry, {"n": 2.0})
+    assert problems == {} and converted["n"] == 2 and type(converted["n"]) is int
+
+
+def test_a_boolean_is_not_a_number(entry) -> None:
+    assert check_parameters(entry, {"vds": True})[1] == {
+        "vds": ("wrong-type", ("float",))
     }
-    assert check_parameters(entry, {"vds": "inf"}) == {"vds": ("not-a-number", ())}
-
-
-def test_a_boolean_is_not_a_number_and_a_fraction_is_not_an_int(entry) -> None:
-    assert check_parameters(entry, {"vds": True}) == {"vds": ("wrong-type", ("float",))}
-    assert check_parameters(entry, {"n": 1.5}) == {"n": ("wrong-type", ("int",))}
-    assert check_parameters(entry, {"n": 2.0}) == {}
+    assert check_parameters(entry, {"n": False})[1] == {"n": ("wrong-type", ("int",))}
+    assert check_parameters(entry, {"fast": "true"})[1] == {
+        "fast": ("wrong-type", ("bool",))
+    }
 
 
 def test_a_name_that_is_not_a_parameter_is_reported(entry) -> None:
-    assert check_parameters(entry, {"zzz": 1}) == {"zzz": ("unknown-parameter", ())}
+    converted, wrong = check_parameters(entry, {"zzz": 1, "n": 2})
+    assert wrong == {"zzz": ("unknown-parameter", ())}
+    assert "zzz" not in converted and converted["n"] == 2
+
+
+RAW = {
+    "vds": [
+        0.5,
+        1,
+        -1,
+        1.0,
+        1.0000001,
+        True,
+        None,
+        [1],
+        "0,5",
+        " 1 ",
+        "1_0",
+        "1,000",
+        "abc",
+        "",
+        "  ",
+        "inf",
+        "-inf",
+        "nan",
+        "1e400",
+        "1",
+        "-1",
+        "-1.0000001",
+        "\u0661",
+        float("nan"),
+        float("inf"),
+        10**400,
+        2**70,
+    ],
+    "n": [
+        3,
+        1,
+        0,
+        "3",
+        " 3 ",
+        "+3",
+        "3.0",
+        "3,0",
+        3.5,
+        3.0,
+        True,
+        None,
+        "",
+        "1e3",
+        "x",
+        "0",
+        "1",
+        10**30,
+        float("nan"),
+        float("-inf"),
+        -2.0,
+    ],
+    "mode": ["a", "b", "c", "", 1, None, ["a"]],
+    "fast": [True, False, 1, 0, "true", None],
+    "label": ["", "x", "0,5", 3, None, b"x"],
+}
+
+
+@pytest.mark.parametrize("name", list(RAW))
+def test_no_problem_exactly_when_the_sdk_accepts_what_start_is_given(
+    entry, name
+) -> None:
+    kinds = {p["name"]: p["type"] for p in PARAMETERS}
+    for raw in RAW[name]:
+        converted, problems = check_parameters(entry, {name: raw})
+        if problems == {}:
+            assert sdk_accepts(entry, converted), (name, raw)
+            assert (
+                type(converted[name])
+                is {"float": float, "int": int, "bool": bool, "str": str}[kinds[name]]
+            ), (name, raw)
+        else:
+            assert list(problems) == [name]
+            assert not sdk_accepts(entry, {**converted, name: raw}), (name, raw)
+
+
+def test_a_form_that_passes_is_accepted_at_start_in_every_combination(entry) -> None:
+    for vds in RAW["vds"]:
+        for n in RAW["n"]:
+            converted, problems = check_parameters(
+                entry, {"vds": vds, "n": n, "mode": "b"}
+            )
+            if problems == {}:
+                assert sdk_accepts(entry, converted), (vds, n)
+            else:
+                assert converted.keys() <= {"vds", "n", "mode", "fast", "label"}

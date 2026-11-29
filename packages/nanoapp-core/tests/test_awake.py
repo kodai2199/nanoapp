@@ -1,4 +1,4 @@
-"""Keeping the PC awake: every system and every failure with fakes, and one real call."""
+"""Keeping the PC awake: system and failure fakes, a watcher, and one real call."""
 
 from __future__ import annotations
 
@@ -6,34 +6,59 @@ import io
 import os
 import subprocess
 import sys
+import textwrap
+import threading
+import time
+import types
 
 import pytest
 from nanoapp_core import awake
 from nanoapp_core.awake import SleepWatch, keep_awake
 
+WATCHER = "keep-awake-watch"
+
+
+def watchers() -> list[threading.Thread]:
+    return [t for t in threading.enumerate() if t.name in (WATCHER, "keep-awake")]
+
 
 class FakeProc:
-    """A child process: alive until it is told to end, or already gone with a code."""
+    """A child process: alive until it is told to end, or already gone with `code`."""
 
     def __init__(self, argv, code=None, error=b"", **kw) -> None:
-        self.argv, self.kw = argv, kw
-        self.code = code
+        self.argv, self.kw, self.code = argv, kw, code
+        self.exited = threading.Event()
         self.stdin = io.BytesIO()
         self.stderr = io.BytesIO(error)
         self.terminated = self.killed = False
         self.stubborn = False
+        self.waiters: list[int] = []
+        if code is not None:
+            self.exited.set()
+
+    def poll(self):
+        return self.code if self.exited.is_set() else None
 
     def wait(self, timeout=None):
-        if self.code is None and not (self.terminated and not self.stubborn):
-            if not self.killed:
-                raise subprocess.TimeoutExpired(self.argv, timeout)
-        return self.code if self.code is not None else -15
+        self.waiters.append(threading.get_ident())
+        if not self.exited.wait(timeout):
+            raise subprocess.TimeoutExpired(self.argv, timeout)
+        return self.code
+
+    def die(self, code, error=None) -> None:
+        if error is not None:
+            self.stderr = io.BytesIO(error)
+        self.code = code
+        self.exited.set()
 
     def terminate(self) -> None:
         self.terminated = True
+        if not self.stubborn:
+            self.die(-15)
 
     def kill(self) -> None:
         self.killed = True
+        self.die(-9)
 
 
 class Spawner:
@@ -52,8 +77,6 @@ class FakeKernel:
         self.threads = []
 
     def SetThreadExecutionState(self, flags):
-        import threading
-
         self.calls.append(flags)
         self.threads.append(threading.get_ident())
         return self.result
@@ -67,6 +90,11 @@ class FakeWindll:
 @pytest.fixture(autouse=True)
 def no_exit_hooks(monkeypatch):
     monkeypatch.setattr(awake.atexit, "register", lambda *a, **k: None)
+    yield
+    assert watchers() == []  # no thread is left behind by any test
+
+
+# Windows
 
 
 def test_windows_sets_the_flag_on_a_thread_that_stays_and_clears_it() -> None:
@@ -97,7 +125,16 @@ def test_windows_call_raising_is_a_reason() -> None:
     assert hold is None and "no power api" in why
 
 
-def test_macos_starts_caffeinate_on_our_pid_and_kills_it_on_release() -> None:
+def test_windows_without_the_api_is_a_reason(monkeypatch) -> None:
+    monkeypatch.delattr(awake.ctypes, "windll", raising=False)
+    hold, why = keep_awake("r", system="windows")
+    assert hold is None and "not available" in why
+
+
+# macOS and Linux
+
+
+def test_macos_starts_caffeinate_on_our_pid_and_ends_it_on_release() -> None:
     spawn = Spawner()
     hold, why = keep_awake("r", system="macos", spawn=spawn)
     assert why is None
@@ -107,16 +144,28 @@ def test_macos_starts_caffeinate_on_our_pid_and_kills_it_on_release() -> None:
     assert not proc.terminated
     hold.release()
     assert proc.terminated and proc.stdin.closed
+    assert proc.exited.is_set()
     hold.release()  # twice is fine
 
 
-def test_macos_caffeinate_missing_or_refusing_is_a_reason() -> None:
+def test_a_child_gets_a_pipe_for_input_so_it_ends_when_we_die(monkeypatch) -> None:
+    monkeypatch.setattr(awake.shutil, "which", lambda name: "/usr/bin/" + name)
+    for system in ("linux", "macos"):
+        spawn = Spawner()
+        hold, _ = keep_awake("r", system=system, spawn=spawn)
+        assert spawn.made[0].kw["stdin"] == subprocess.PIPE
+        assert spawn.made[0].kw["stderr"] == subprocess.PIPE
+        hold.release()
+
+
+def test_macos_caffeinate_missing_or_refusing_at_once_is_a_reason() -> None:
     def missing(argv, **kw):
         raise FileNotFoundError("caffeinate")
 
     hold, why = keep_awake("r", system="macos", spawn=missing)
     assert hold is None and "caffeinate" in why
-    hold, why = keep_awake("r", system="macos", spawn=Spawner(code=1, error=b"bad\n"))
+    spawn = Spawner(code=1, error=b"bad\n")
+    hold, why = keep_awake("r", system="macos", spawn=spawn)
     assert hold is None and "refused" in why and "bad" in why
 
 
@@ -144,7 +193,7 @@ def test_linux_without_the_binary_says_so(monkeypatch) -> None:
     assert spawn.made == []
 
 
-def test_linux_refusal_gives_what_the_tool_said(monkeypatch) -> None:
+def test_linux_refusal_at_once_gives_what_the_tool_said(monkeypatch) -> None:
     monkeypatch.setattr(awake.shutil, "which", lambda name: "/bin/x")
     spawn = Spawner(code=1, error=b"first\nFailed to inhibit: no bus\n")
     hold, why = keep_awake("r", system="linux", spawn=spawn)
@@ -161,14 +210,121 @@ def test_a_spawn_that_raises_is_a_reason(monkeypatch) -> None:
     assert hold is None and "not allowed" in why
 
 
-def test_a_child_that_will_not_end_is_killed(monkeypatch) -> None:
-    monkeypatch.setattr(awake, "_STOP", 0.01)
+def test_an_unknown_system_is_a_reason() -> None:
+    hold, why = keep_awake("r", system="plan9")
+    assert hold is None and "plan9" in why
+
+
+# never waits, and tells when the child is lost
+
+
+def test_keep_awake_does_not_wait_for_the_child() -> None:
+    spawn = Spawner()
+    hold, _ = keep_awake("r", system="macos", spawn=spawn)
+    (proc,) = spawn.made
+    assert threading.get_ident() not in proc.waiters  # only the watcher waits
+    hold.release()
+
+
+def test_a_child_that_ends_late_is_told_once_with_what_it_wrote() -> None:
+    told: list[str] = []
+    heard = threading.Event()
+
+    def on_lost(sentence: str) -> None:
+        told.append(sentence)
+        heard.set()
+
+    spawn = Spawner()
+    hold, why = keep_awake("r", system="macos", spawn=spawn, on_lost=on_lost)
+    assert why is None
+    (proc,) = spawn.made
+    proc.die(1, b"Failed to inhibit:\nlogind was slow\n")
+    assert heard.wait(10)
+    assert len(told) == 1
+    assert "caffeinate" in told[0] and "exit 1" in told[0]
+    assert "Failed to inhibit: logind was slow" in told[0]
+    hold.release()  # after the loss: fine, and nothing is told again
+    hold.release()
+    assert len(told) == 1
+    assert proc.stderr.closed and proc.stdin.closed
+
+
+def test_a_child_killed_from_outside_is_told_without_stderr() -> None:
+    heard = threading.Event()
+    told: list[str] = []
+    spawn = Spawner()
+    hold, _ = keep_awake(
+        "r",
+        system="macos",
+        spawn=spawn,
+        on_lost=lambda s: (told.append(s), heard.set()),
+    )
+    spawn.made[0].die(-9)
+    assert heard.wait(10)
+    assert told[0].endswith("(exit -9)")
+    hold.release()
+
+
+def test_release_does_not_tell_that_the_child_was_lost() -> None:
+    told: list[str] = []
+    spawn = Spawner()
+    hold, _ = keep_awake("r", system="macos", spawn=spawn, on_lost=told.append)
+    hold.release()
+    assert told == []
+
+
+def test_a_lost_callback_that_raises_does_no_harm() -> None:
+    spawn = Spawner()
+    ran = threading.Event()
+
+    def on_lost(sentence: str) -> None:
+        ran.set()
+        raise RuntimeError("boom")
+
+    hold, _ = keep_awake("r", system="macos", spawn=spawn, on_lost=on_lost)
+    spawn.made[0].die(1)
+    assert ran.wait(10)
+    hold.release()
+
+
+def test_a_child_lost_without_a_callback_is_reaped() -> None:
+    spawn = Spawner()
+    hold, _ = keep_awake("r", system="macos", spawn=spawn)
+    (proc,) = spawn.made
+    proc.die(1)
+    for thread in watchers():
+        thread.join(10)  # the watcher saw it end and finished
+    assert watchers() == []
+    hold.release()
+
+
+def test_a_callback_may_release_the_hold() -> None:
+    spawn = Spawner()
+    holds: list = []
+    done = threading.Event()
+
+    def on_lost(sentence: str) -> None:
+        holds[0].release()
+        done.set()
+
+    hold, _ = keep_awake("r", system="macos", spawn=spawn, on_lost=on_lost)
+    holds.append(hold)
+    spawn.made[0].die(1)
+    assert done.wait(10)
+    for thread in watchers():
+        thread.join(10)
+
+
+def test_a_child_that_will_not_end_is_killed_within_about_a_second() -> None:
     spawn = Spawner()
     hold, _ = keep_awake("r", system="macos", spawn=spawn)
     (proc,) = spawn.made
     proc.stubborn = True
+    began = time.monotonic()
     hold.release()
     assert proc.terminated and proc.killed
+    assert time.monotonic() - began < 2.0
+    assert watchers() == []
 
 
 def test_a_child_that_cannot_be_ended_does_not_raise() -> None:
@@ -180,23 +336,76 @@ def test_a_child_that_cannot_be_ended_does_not_raise() -> None:
         raise OSError("gone")
 
     proc.terminate = boom
-    hold.release()  # never raises
+    proc.kill = boom
+    proc.stubborn = True
+    hold.release()  # never raises, and does not wait for ever
+    proc.die(-9)  # the fake lets the watcher go
+    for thread in watchers():
+        thread.join(10)
 
 
-def test_an_unknown_system_is_a_reason() -> None:
-    hold, why = keep_awake("r", system="plan9")
-    assert hold is None and "plan9" in why
+def test_release_returns_even_if_the_windows_thread_is_stuck(monkeypatch) -> None:
+    monkeypatch.setattr(awake, "_JOIN", 0.05)
+    clear = threading.Event()
+
+    class Stuck(FakeKernel):
+        def SetThreadExecutionState(self, flags):
+            if flags == 0x80000000:
+                clear.wait(10)  # the clearing call never comes back
+            return super().SetThreadExecutionState(flags)
+
+    hold, _ = keep_awake("r", system="windows", windll=FakeWindll(Stuck()))
+    hold.release()  # returns after the short wait
+    clear.set()
+    for thread in watchers():
+        thread.join(10)
 
 
-def test_the_child_is_ended_at_exit(monkeypatch) -> None:
-    registered = []
+def test_the_hold_is_ended_at_exit_and_not_kept_after_release(monkeypatch) -> None:
+    registered, removed = [], []
     monkeypatch.setattr(awake.atexit, "register", lambda f, *a: registered.append(f))
+    monkeypatch.setattr(awake.atexit, "unregister", lambda f: removed.append(f))
     spawn = Spawner()
     hold, _ = keep_awake("r", system="macos", spawn=spawn)
     assert registered == [hold.release]
+    hold.release()
+    assert removed == [hold.release]
 
 
-# the sleep watch
+@pytest.mark.parametrize("hooks", [True, False])
+def test_a_daemon_watcher_does_not_keep_the_interpreter_alive(hooks) -> None:
+    code = textwrap.dedent(
+        """
+        import atexit, subprocess, sys, threading
+        from nanoapp_core.awake import keep_awake
+        if not {hooks}:
+            atexit.register = lambda *a, **k: None  # nothing ends the child at exit
+
+        class Proc:
+            stdin = stderr = None
+            def __init__(self, argv, **kw):
+                self.exited = threading.Event()
+            def poll(self):
+                return None
+            def wait(self, timeout=None):
+                self.exited.wait(timeout)
+                return 0
+            def terminate(self):
+                self.exited.set()
+            kill = terminate
+
+        hold, why = keep_awake("r", system="macos", spawn=Proc)
+        assert hold is not None, why
+        sys.exit(0)  # the hold is never released
+        """
+    ).format(hooks=hooks)
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60
+    )
+    assert done.returncode == 0, done.stderr
+
+
+# sleep watch
 
 
 class Clocks:
@@ -224,7 +433,7 @@ def test_a_sleep_is_the_gap_between_the_clocks_once() -> None:
     assert w.slept() == pytest.approx(720.0)
     c.wall += 1.0
     c.mono += 1.0
-    assert w.slept() is None  # it is told once
+    assert w.slept() is None  # told once
 
 
 def test_a_gap_within_the_slack_is_not_a_sleep() -> None:
@@ -243,8 +452,66 @@ def test_a_clock_that_fails_gives_none() -> None:
     assert w.slept() is None
 
 
+def test_a_wall_clock_set_back_gives_none() -> None:
+    c = Clocks()
+    w = watch(c)
+    c.wall -= 100.0
+    c.mono += 1.0
+    assert w.slept() is None
+
+
 def test_the_real_clocks_see_no_sleep_in_a_moment() -> None:
     assert SleepWatch().slept() is None
+
+
+def test_on_windows_a_missing_unbiased_clock_means_no_answer_for_ever(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(awake.sys, "platform", "win32")
+    monkeypatch.setattr(awake, "_unbiased_clock", lambda: None)
+    c = Clocks()
+    w = SleepWatch(
+        wall=lambda: c.wall
+    )  # the default monotonic clock, replaced on Windows
+    c.wall += 1000.0
+    assert w.slept() is None
+    c.wall += 1000.0
+    assert w.slept() is None
+
+
+def test_on_windows_the_unbiased_clock_replaces_the_monotonic_one(monkeypatch) -> None:
+    monkeypatch.setattr(awake.sys, "platform", "win32")
+    clock = {"now": 50.0}
+    monkeypatch.setattr(awake, "_unbiased_clock", lambda: lambda: clock["now"])
+    c = Clocks()
+    w = SleepWatch(wall=lambda: c.wall)
+    c.wall += 600.0
+    clock["now"] += 10.0
+    assert w.slept() == pytest.approx(590.0)
+
+
+def test_the_unbiased_clock_reads_100_ns_ticks_and_fails_loudly(monkeypatch) -> None:
+    calls = []
+
+    def query(pointer):
+        calls.append(pointer)
+        return 1
+
+    windll = types.SimpleNamespace(
+        kernel32=types.SimpleNamespace(QueryUnbiasedInterruptTime=query)
+    )
+    monkeypatch.setattr(awake.ctypes, "windll", windll, raising=False)
+    now = awake._unbiased_clock()
+    assert now is not None and now() == 0.0 and len(calls) == 1
+    windll.kernel32.QueryUnbiasedInterruptTime = lambda pointer: 0  # the call fails
+    failing = awake._unbiased_clock()
+    with pytest.raises(OSError):
+        failing()
+    monkeypatch.delattr(awake.ctypes, "windll")
+    assert awake._unbiased_clock() is None
+
+
+# the real call
 
 
 def test_the_real_keep_awake_does_not_fail() -> None:

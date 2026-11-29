@@ -1,10 +1,11 @@
 """Keeping the PC awake while a run goes, and noticing that it slept anyway.
 
 Each system gets what it offers and nothing is installed: Windows
-`SetThreadExecutionState` (through ctypes), macOS a `caffeinate` child, Linux a
+`SetThreadExecutionState` (through ctypes), a macOS `caffeinate` child, a Linux
 `systemd-inhibit` child. The system is asked not to sleep when idle; the screen may
-still turn off or lock. A refusal is a sentence, never an exception: a run goes on
-without the hold. Standard library only.
+still turn off or lock. A refusal is a sentence, never an exception: the run goes on
+without a hold. A child that ends before the hold is released (the system refused late,
+somebody killed it) is told to `on_lost` by a watcher thread. Standard library only.
 """
 
 from __future__ import annotations
@@ -26,31 +27,36 @@ __all__ = ["Hold", "SleepWatch", "keep_awake"]
 
 _ES_CONTINUOUS = 0x80000000
 _ES_SYSTEM_REQUIRED = 0x00000001
-_GRACE = 0.3  # seconds a child gets to refuse (it exits at once when it does)
-_STOP = 3.0  # seconds a child gets to end after terminate, then it is killed
-_THREAD_WAIT = 5.0
+_STOP = 0.4  # seconds a child gets to end after terminate, then again after kill
+_THREAD_WAIT = 5.0  # seconds the Windows thread gets to answer (it answers at once)
+_JOIN = 0.8  # seconds release waits for the Windows thread
+_WATCHER = "keep-awake-watch"
 
 
 class Hold(Protocol):
-    """A request not to sleep that is in force until `release`."""
+    """A request not to sleep, in force until `release`."""
 
     def release(self) -> None:
-        """Let the PC sleep again. Idempotent, never raises."""
+        """Let the PC sleep again. Idempotent, returns within about a second, never raises."""
         ...
 
 
 def keep_awake(
     reason: str,
     *,
+    on_lost: Callable[[str], None] | None = None,
     system: str | None = None,
     spawn=subprocess.Popen,
     windll=None,
 ) -> tuple[Hold | None, str | None]:
     """Ask the system not to sleep when idle: `(hold, None)` or `(None, why not)`.
 
-    `reason` is the sentence the system shows in its list of inhibitors. `system` is
-    "linux", "windows" or "macos" (default: this one); `spawn` starts a child process
-    (as `subprocess.Popen`) and `windll` stands for `ctypes.windll`, both for tests.
+    Never waits a fixed time: it returns as soon as the child is started (or the Windows
+    call has answered). `reason` is the sentence the system shows in its list of
+    inhibitors. If the child ends before `release`, `on_lost(sentence)` is called once,
+    from a watcher thread, with what the child wrote to stderr. `system` is "linux",
+    "windows" or "macos" (default: this one); `spawn` starts the child (default
+    `subprocess.Popen`) and `windll` stands in for `ctypes.windll`, both for tests.
     Never raises.
     """
     try:
@@ -59,11 +65,11 @@ def keep_awake(
             return _windows(windll)
         if name == "macos":
             argv = ["caffeinate", "-i", "-w", str(os.getpid())]
-            return _child("caffeinate", argv, spawn)
+            return _child("caffeinate", argv, spawn, on_lost)
         if name == "linux":
             binary = shutil.which("systemd-inhibit")
             if binary is None:
-                return None, "systemd-inhibit was not found on this PC"
+                return None, "systemd-inhibit not found on this PC"
             argv = [
                 binary,
                 "--what=sleep:idle",
@@ -73,7 +79,7 @@ def keep_awake(
                 # holds the lock until its input closes: the pipe ends it if we die
                 "cat",
             ]
-            return _child("systemd-inhibit", argv, spawn)
+            return _child("systemd-inhibit", argv, spawn, on_lost)
         return None, f"keeping the PC awake is not supported on {name}"
     except Exception as error:
         return None, f"{type(error).__name__}: {error}"
@@ -103,20 +109,20 @@ class _Release:
 def _windows(windll) -> tuple[Hold | None, str | None]:
     if windll is None:
         windll = getattr(ctypes, "windll", None)
-        if windll is None:
-            return None, "the Windows power API is not available"
-        try:  # a 32-bit flag word: without this ctypes may refuse the high bit
-            call = windll.kernel32.SetThreadExecutionState
-            call.argtypes = [ctypes.c_uint32]
-            call.restype = ctypes.c_uint32
-        except Exception:
-            pass
+    if windll is None:
+        return None, "the Windows power API is not available"
+    try:  # a 32-bit flag word: without this ctypes may refuse the high bit
+        call = windll.kernel32.SetThreadExecutionState
+        call.argtypes = [ctypes.c_uint32]
+        call.restype = ctypes.c_uint32
+    except Exception:
+        pass
     kernel = windll.kernel32
     ready = threading.Event()
     stop = threading.Event()
     outcome: list = []
 
-    def hold() -> None:  # the flag belongs to this thread, so this thread stays alive
+    def hold() -> None:  # the flag belongs to this thread, so the thread stays alive
         try:
             result = kernel.SetThreadExecutionState(
                 _ES_CONTINUOUS | _ES_SYSTEM_REQUIRED
@@ -147,7 +153,7 @@ def _windows(windll) -> tuple[Hold | None, str | None]:
 
     def release() -> None:
         stop.set()
-        thread.join(_THREAD_WAIT)
+        thread.join(_JOIN)
 
     return _Release(release), None
 
@@ -155,7 +161,71 @@ def _windows(windll) -> tuple[Hold | None, str | None]:
 # macOS and Linux: a child that holds the lock
 
 
-def _child(name: str, argv: list[str], spawn) -> tuple[Hold | None, str | None]:
+class _ChildHold:
+    """A child process that holds the lock, and a thread that waits for it to end."""
+
+    def __init__(self, name: str, proc, on_lost: Callable[[str], None] | None) -> None:
+        self._name = name
+        self._proc = proc
+        self._on_lost = on_lost
+        self._lock = threading.Lock()
+        self._released = False
+        self._watcher = threading.Thread(target=self._watch, name=_WATCHER, daemon=True)
+
+    def start(self) -> None:
+        self._watcher.start()
+
+    def _watch(self) -> None:
+        try:
+            code = self._proc.wait()  # also reaps the child
+        except Exception:
+            return
+        with self._lock:
+            if self._released:
+                return
+            self._released = True  # lost: nothing is left to release
+        atexit.unregister(self.release)
+        _close(self._proc.stdin)  # lets a leftover `cat` end, so stderr reaches its end
+        text = _stderr_text(self._proc)
+        _close(self._proc.stderr)
+        if self._on_lost is None:
+            return
+        sentence = f"{self._name} ended while the run was going (exit {code})"
+        try:
+            self._on_lost(sentence + (f": {text}" if text else ""))
+        except Exception:
+            pass
+
+    def release(self) -> None:
+        with self._lock:
+            if self._released:
+                return
+            self._released = True
+        try:
+            atexit.unregister(self.release)
+        except Exception:
+            pass
+        proc = self._proc
+        _close(proc.stdin)
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+        mine = self._watcher is threading.current_thread()
+        if not mine and self._watcher.is_alive():
+            self._watcher.join(_STOP)
+            if self._watcher.is_alive():
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                self._watcher.join(_STOP)
+        _close(proc.stderr)
+
+
+def _child(
+    name: str, argv: list[str], spawn, on_lost: Callable[[str], None] | None
+) -> tuple[Hold | None, str | None]:
     try:
         proc = spawn(
             argv,
@@ -166,50 +236,37 @@ def _child(name: str, argv: list[str], spawn) -> tuple[Hold | None, str | None]:
     except Exception as error:
         return None, f"{name} could not be started: {error}"
     try:
-        code = proc.wait(timeout=_GRACE)
-    except subprocess.TimeoutExpired:
-        pass  # still there: the system agreed
-    except Exception as error:
-        _end(proc)
-        return None, f"{name}: {error}"
-    else:
-        text = _last_line(proc)
-        _end(proc)
+        code = proc.poll()
+    except Exception:
+        code = None
+    if code is not None:  # gone already: refused at once
+        text = _stderr_text(proc)
+        _close(proc.stdin)
+        _close(proc.stderr)
         return None, f"{name} refused (exit {code})" + (f": {text}" if text else "")
-    hold = _Release(lambda: _end(proc))
-    atexit.register(hold.release)  # a child never outlives us
+    hold = _ChildHold(name, proc, on_lost)
+    try:
+        hold.start()
+    except Exception as error:  # no thread: do not leave a child nobody watches
+        hold.release()
+        return None, f"{name}: {error}"
+    atexit.register(hold.release)  # the child never outlives us
     return hold, None
 
 
-def _last_line(proc) -> str:
+def _stderr_text(proc) -> str:
+    """What the child wrote to stderr, on one line, at most 300 characters."""
     try:
         data = proc.stderr.read()
         text = data.decode("utf-8", "replace") if isinstance(data, bytes) else data
-        lines = [line.strip() for line in text.splitlines() if line.strip()]
-        return lines[-1][:200] if lines else ""
+        return " ".join(text.split())[:300]
     except Exception:
         return ""
 
 
-def _end(proc) -> None:
-    """Close, terminate, and if need be kill the child; never raises."""
+def _close(stream) -> None:
     try:
-        proc.stdin.close()
-    except Exception:
-        pass
-    try:
-        proc.terminate()
-        proc.wait(timeout=_STOP)
-    except subprocess.TimeoutExpired:
-        try:
-            proc.kill()
-            proc.wait(timeout=_STOP)
-        except Exception:
-            pass
-    except Exception:
-        pass
-    try:
-        proc.stderr.close()
+        stream.close()
     except Exception:
         pass
 

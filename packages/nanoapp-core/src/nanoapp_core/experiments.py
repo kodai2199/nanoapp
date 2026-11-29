@@ -6,6 +6,7 @@ nothing is imported, connected or started.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +15,8 @@ from typing import TYPE_CHECKING
 from nanoapp_sdk.params import ParameterError, check_value
 
 from nanoapp_core import environments, plugins
+from nanoapp_core.instruments import State
+from nanoapp_core.numtext import parse_number
 from nanoapp_core.plugins import Entry
 
 if TYPE_CHECKING:
@@ -40,7 +43,7 @@ _ORDER = (
 class Blocker:
     """Why an experiment cannot start; the window turns the code into words.
 
-    `detail` by code: run-active (experiment name), not-safe (role, channel),
+    `detail` by code: run-active (experiment name, "" when the bench is lent and none is given), not-safe (role, channel),
     preparing (plugin), missing-role (role, kind), wrong-kind (role, kind wanted, kind
     bound), not-connected (role, instrument), limits-incomplete (role), no-limits (role),
     output-not-zero (role, value), bench-busy ().
@@ -153,8 +156,8 @@ def blockers(
     (an `Entry` does not know its folder; `offers` supplies it).
     """
     found: list[Blocker] = []
-    if running is not None:
-        found.append(Blocker("run-active", (running,)))
+    if running is not None or getattr(view, "lent", False):
+        found.append(Blocker("run-active", (running or "",)))
     if view is not None:
         for item in view.zero.not_safe:
             found.append(Blocker("not-safe", (item.role, item.channel)))
@@ -172,7 +175,7 @@ def blockers(
         instrument = _instrument_of(role)
         if role.missing is not None:
             found.append(Blocker("not-connected", (name, role.missing[1])))
-        elif _state_of(view, instrument) != "connected":
+        elif _state_of(view, instrument) != State.CONNECTED.value:
             found.append(Blocker("not-connected", (name, instrument)))
         if not role.accepted:
             if role.limits_state == "incomplete":
@@ -206,70 +209,94 @@ def _state_of(view: BenchView, name: str) -> str | None:
 
 # the form's values
 
+_WHOLE = re.compile(r"[+-]?[0-9]+")
 
-def check_parameters(entry: Entry, values: Mapping[str, object]) -> dict[str, tuple]:
-    """What is wrong with the values, by parameter: `name -> (code, detail)`; `{}` if all good.
 
-    Codes: `not-a-number` (a number field holds text, or a number that is not finite),
-    `below-min` (min, unit), `above-max` (max, unit), `not-a-choice` (choices),
-    `wrong-type` (the type wanted), `unknown-parameter`. A parameter left out is fine (its
-    default stands). Text in a number field is read as a number ("0,5" is 0.5) and
-    checked as one.
+def check_parameters(
+    entry: Entry, values: Mapping[str, object]
+) -> tuple[dict[str, object], dict[str, tuple]]:
+    """Convert and check what a form holds: `(converted, problems)`.
+
+    `converted` has every parameter without a problem, as `Session.start` must be given
+    it (float for a float, int for an int, bool, str; a parameter left out is its declared
+    default). `problems` is `name -> (code, detail)`, `{}` when all is good: `empty`,
+    `not-a-number` (text that is no number, or a number that is not finite),
+    `not-an-integer`, `below-min` (min, unit), `above-max` (max, unit), `not-a-choice`
+    (choices), `wrong-type` (type wanted), `unknown-parameter`. Text in a number field is
+    read by `numtext.parse_number`; an int takes "3" but not "3.0", and a whole float
+    (3.0, not text) is taken as 3. `problems == {}` exactly when the SDK's `check_values`
+    accepts `converted`.
     """
     specs = list(entry.declared.get("parameters", ()))
     names = {spec["name"] for spec in specs}
-    wrong: dict[str, tuple] = {}
-    for key in values:
-        if key not in names:
-            wrong[str(key)] = ("unknown-parameter", ())
+    problems: dict[str, tuple] = {
+        str(key): ("unknown-parameter", ()) for key in values if key not in names
+    }
+    converted: dict[str, object] = {}
     for spec in specs:
         name = spec["name"]
-        if name in values:
-            problem = _problem(spec, values[name])
-            if problem is not None:
-                wrong[name] = problem
-    return wrong
+        if name not in values:
+            converted[name] = spec["default"]
+            continue
+        value, problem = _convert(spec, values[name])
+        if problem is None:
+            converted[name] = value
+        else:
+            problems[name] = problem
+    return converted, problems
 
 
-def _problem(spec: Mapping, value: object) -> tuple | None:
+def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     kind = spec["type"]
     if kind in ("int", "float"):
-        if isinstance(value, str):
-            value = _number(value)
-            if value is None:
-                return "not-a-number", ()
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            return "wrong-type", (kind,)
-        if isinstance(value, float) and not math.isfinite(value):
-            return "not-a-number", ()
-        if kind == "int" and isinstance(value, float):
-            if value != int(value):
-                return "wrong-type", (kind,)
-            value = int(value)
+        value, problem = _as_number(kind, value)
+        if problem is not None:
+            return None, problem
         unit = spec.get("unit") or ""
         low, high = spec.get("min"), spec.get("max")
         if low is not None and value < low:
-            return "below-min", (low, unit)
+            return None, ("below-min", (low, unit))
         if high is not None and value > high:
-            return "above-max", (high, unit)
+            return None, ("above-max", (high, unit))
     elif kind == "bool":
         if not isinstance(value, bool):
-            return "wrong-type", (kind,)
+            return None, ("wrong-type", (kind,))
     elif not isinstance(value, str):
-        return "wrong-type", (kind,)
+        return None, ("wrong-type", (kind,))
     choices = spec.get("choices")
     if choices is not None and value not in choices:
-        return "not-a-choice", (tuple(choices),)
+        return None, ("not-a-choice", (tuple(choices),))
     try:
         check_value(dict(spec), value)
     except ParameterError as error:  # something the SDK knows and this does not
-        return "wrong-type", (str(error),)
-    return None
+        return None, ("wrong-type", (str(error),))
+    return value, None
 
 
-def _number(text: str) -> float | None:
+def _as_number(kind: str, value: object) -> tuple[object, tuple | None]:
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None, ("empty", ())
+        number = parse_number(text)
+        if number is None:
+            return None, ("not-a-number", ())
+        if kind == "int":
+            if not _WHOLE.fullmatch(text):
+                return None, ("not-an-integer", ())
+            return int(text), None
+        return number, None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None, ("wrong-type", (kind,))
+    if isinstance(value, float) and not math.isfinite(value):
+        return None, ("not-a-number", ())
+    if kind == "int":
+        if isinstance(value, float):
+            if value != int(value):
+                return None, ("not-an-integer", ())
+            return int(value), None
+        return value, None
     try:
-        value = float(text.strip().replace(",", "."))
-    except ValueError:
-        return None
-    return value if math.isfinite(value) else None
+        return float(value), None
+    except OverflowError:  # an int too large for a float
+        return None, ("not-a-number", ())

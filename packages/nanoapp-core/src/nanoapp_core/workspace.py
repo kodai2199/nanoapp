@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -552,20 +552,44 @@ def last_values(group_folder: Path, experiment: str) -> Mapping | None:
     return {"parameters": parameters, "sample": str(record.get("sample") or "")}
 
 
-def set_notes(run_folder: Path, notes: str) -> None:
-    """Write the run's notes: the record is read and rewritten whole, atomically.
+def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) -> None:
+    """Write a run's notes: the record read and rewritten whole, atomically.
 
-    ValueError for a folder that is not a run (or whose record is not readable). A run
-    that is going keeps its record in its writer: its notes go through that, not here.
+    ValueError for a folder that is not a run, a record that cannot be read, and a folder
+    in `active` (the runs going now): a going run keeps its record in its writer, so the
+    caller changes its notes through that writer. A run that has no ending and is not
+    active was interrupted: it is completed first, the way `table.open_run` completes it,
+    then its notes are written. Nothing is written for a refused folder.
     """
-    path = Path(run_folder) / RUN_FILE
+    folder = Path(run_folder)
+    path = folder / RUN_FILE
+    if _resolved(folder) in {_resolved(Path(one)) for one in active}:
+        raise ValueError(
+            f"{folder} is a run going now: change its notes through its writer"
+        )
     try:
         record = read_json(path)
     except FileNotFoundError:
-        raise ValueError(f"{run_folder} is not a run: it has no {RUN_FILE}") from None
+        raise ValueError(f"{folder} is not a run: it has no {RUN_FILE}") from None
     except (OSError, ValueError) as error:
-        raise ValueError(f"{run_folder}: the record cannot be read ({error})") from None
+        raise ValueError(f"{folder}: the record cannot be read ({error})") from None
     if not isinstance(record, dict):
-        raise ValueError(f"{run_folder}: the record is not a JSON object")
+        raise ValueError(f"{folder}: the record is not a JSON object")
+    if record.get("state") == "running":  # not active, so left unfinished
+        from nanoapp_core.table import RecordFormatError, open_run
+
+        try:
+            record = open_run(folder).record
+        except (RecordFormatError, KeyError, TypeError, ValueError, OSError) as error:
+            raise ValueError(
+                f"{folder}: the run cannot be completed ({error})"
+            ) from None
     record["notes"] = str(notes)
     write_json(path, record)
+
+
+def _resolved(folder: Path) -> Path:
+    try:
+        return folder.resolve()
+    except OSError:
+        return folder

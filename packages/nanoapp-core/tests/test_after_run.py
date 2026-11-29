@@ -154,3 +154,32 @@ def test_the_title_says_simulated_when_any_instrument_is(tmp_path, figures) -> N
         title = figures[-1].axes[0].get_title()
         assert title.endswith("(simulated)") is expected, (name, title)
         assert "Transfer curve" in title
+
+
+def test_the_cli_says_the_folder_then_the_files_then_the_warnings_in_order(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    from types import SimpleNamespace
+
+    from nanoapp_core import cli
+
+    seen = []
+
+    def fake_after_run(folder, kinds):
+        seen.append((folder, kinds))
+        return [tmp_path / "a.csv", tmp_path / "b.png"], [
+            "first went wrong",
+            "second too",
+        ]
+
+    monkeypatch.setattr(cli.export_module, "after_run", fake_after_run)
+    user = SimpleNamespace(profile=SimpleNamespace(export_after_run=("csv", "png")))
+    cli._after_save(tmp_path, user)
+    out, err = capsys.readouterr()
+    assert seen == [(tmp_path, ("csv", "png"))]
+    assert out.splitlines() == [
+        f"run folder: {tmp_path}",
+        f"exported: {tmp_path / 'a.csv'}",
+        f"exported: {tmp_path / 'b.png'}",
+    ]
+    assert err.splitlines() == ["warning: first went wrong", "warning: second too"]

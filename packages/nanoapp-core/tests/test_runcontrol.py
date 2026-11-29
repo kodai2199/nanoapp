@@ -651,10 +651,13 @@ def test_notes_are_changed_during_a_run_and_after_it(control):
     b.rc.wait(WAIT)
     b.settled()
     assert record.read_json(folder / "run.json")["notes"] == "while it ran"
-    b.rc.set_notes("after")
-    saved = record.read_json(folder / "run.json")
-    assert saved["notes"] == "after" and saved["state"] == "aborted"
+    b.rc.set_notes("after")  # a small thread writes it: the call does not wait
     assert b.rc.view().request.notes == "after"
+    until(
+        lambda: record.read_json(folder / "run.json")["notes"] == "after",
+        "the notes on disk",
+    )
+    assert record.read_json(folder / "run.json")["state"] == "aborted"
 
 
 def test_notes_with_no_run_are_refused(control):
@@ -803,26 +806,63 @@ def test_close_during_a_run_ends_it_safely_and_is_idempotent(control):
     assert len(b.spy.loans) == 1
 
 
-def test_close_reclaims_the_bench_when_the_session_will_not_end(control, monkeypatch):
+def test_abandon_kills_the_experiment_then_reclaims_while_the_session_hangs(
+    control, token, monkeypatch
+):
+    """The loan is truly out while the run hangs (the experiment ignores Stop and the
+    grace is long); `close` neither ends it nor reclaims; `abandon` kills the experiment
+    process first and only then reclaims."""
     b = control()
-    monkeypatch.setattr(runcontrol, "_CLOSE_WAIT", 0.5)
-    stuck = threading.Event()
-    real = Session.close
+    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    hang, real_safe = threading.Event(), Session._ask_safe
 
-    def close(session):
-        stuck.wait(30)
-        real(session)
+    def ask_safe(self, run, name):
+        assert hang.wait(WAIT)  # the ending cannot get the loan back by itself
+        return real_safe(self, run, name)
 
-    # the bundle's own wrapper is already in place: stack the hang under it
-    monkeypatch.setattr(Session, "close", close)
-    b.rc.start(long_run())
-    b.voltage()
-    b.rc.close()
-    assert len(b.spy.reclaims) == 1 and b.spy.reclaims[0]
-    until(lambda: not b.rig.view().lent, "the bench not to be lent")
-    stuck.set()
-    b.rc.wait(WAIT)
-    assert b.spy.given and len(b.spy.given) == 1
+    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.wait_view(lambda v: v.points >= 1, "the first point")
+    session = b.rc._go.session
+    drivers = b.rig.live.pids()
+    experiment = [p for p in session.worker_pids() if p not in drivers]
+    assert len(experiment) == 1 and support.alive(experiment[0])
+    alive_at_reclaim = []
+    real = b.spy.reclaim
+
+    def reclaim(reason=""):
+        alive_at_reclaim.append(support.alive(experiment[0]))
+        return real(reason)
+
+    b.spy.reclaim = reclaim
+    assert b.rc.close(0.3) is False  # it does not end: nothing is reclaimed
+    assert b.rc.view().busy and b.rig.view().lent and b.spy.reclaims == []
+    assert support.alive(experiment[0])
+    assert b.rc.abandon("The run would not end.") is True
+    assert alive_at_reclaim == [False]  # the worker was gone before the reclaim
+    assert b.spy.reclaims == ["The run would not end."]
+    assert not b.rig.view().lent
+    view = b.rc.view()
+    assert (view.state, view.safe, view.busy) == ("failed", False, False)
+    assert view.not_safe and view.error
+    assert [h.released for h in b.awake.holds] == [1]
+    assert b.rc.close(WAIT) is True  # nothing left to wait for
+    until(lambda: not support.alive(experiment[0]), "the experiment to be gone")
+    assert drivers == b.rig.live.pids()  # the bench's drivers were not touched
+    hang.set()  # the session's own ending goes on, and finds nothing left to do
+
+
+def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):
+    b = control()
+    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.wait_view(lambda v: v.points >= 1, "the first point")
+    real = Session.kill_experiment
+    monkeypatch.setattr(Session, "kill_experiment", lambda self: False)
+    assert b.rc.abandon("no") is False
+    assert b.spy.reclaims == [] and b.rig.view().lent and b.rc.view().busy
+    monkeypatch.setattr(Session, "kill_experiment", real)
+    assert b.rc.abandon("now") is True and not b.rig.view().lent
 
 
 # 8. the session's two additions, with no run going

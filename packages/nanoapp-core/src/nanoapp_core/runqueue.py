@@ -48,10 +48,13 @@ class Entry:
 class QueueView:
     """The queue as a window shows it. `position` and `total` ("Run 2 of 5") count the
     runs this queue started since it was last switched on, the going one included (at
-    least 1 while on), and those plus the waiting ones; None when off. `held` is `(reason, detail)`:
-    "stopped" (), "failed" (sentence,), "refused" (codes,), "not-safe" (codes,),
-    "asked" (); a code is a blocker's code with its detail joined by ":" ("no-limits:
-    drain") or "parameter:problem" ("step:below-min")."""
+    least 1 while on), and those plus the waiting ones; None when off. `held` is `(reason, detail)`,
+    structured, never text to parse: "stopped" (), "failed" (sentence,), "asked" ();
+    "refused" and a "not-safe" found at a turn's check: `(blockers, problems)` exactly as
+    `RunControl.check` returns them (`blockers` a tuple of `Blocker`, `problems` a
+    mapping parameter -> `(code, detail)`); a start that raised something unexpected is
+    "refused" with `((), {"": ("error", (sentence,))})`; a run that ended not safe:
+    "not-safe" `result.not_safe`."""
 
     entries: tuple[Entry, ...]
     on: bool
@@ -181,11 +184,13 @@ class RunQueue:
     # the list
 
     def move(self, entry_id: int, by: int) -> None:
-        """Move an entry up (-1) or down (+1); clamps at the ends. An entry that is
-        not waiting (started meanwhile) is left alone."""
+        """Move an entry up (-1) or down (+1); clamps at the ends. KeyError when it is
+        not waiting (the caller's list was stale)."""
         with self._lock:
             index = self._index(entry_id)
-            if index is None or by == 0:
+            if index is None:
+                raise KeyError(entry_id)
+            if by == 0:
                 return
             target = max(0, min(len(self._items) - 1, index + by))
             if target == index:
@@ -194,11 +199,11 @@ class RunQueue:
         self._changed()
 
     def remove(self, entry_id: int) -> None:
-        """Drop an entry; one that is not waiting any more is ignored."""
+        """Drop an entry. KeyError when it is not waiting (the caller's list was stale)."""
         with self._lock:
             index = self._index(entry_id)
             if index is None:
-                return
+                raise KeyError(entry_id)
             del self._items[index]
         self._changed()
 
@@ -347,6 +352,8 @@ class RunQueue:
         """Check the entry at its turn and start it: "started", "busy" (a run goes: its
         ending will call again) or the `held` pair."""
         try:
+            if getattr(self._control.view(), "busy", False):
+                return "busy"  # the last run's ending is not over: its listener calls again
             _, problems, blockers = self._control.check(item.request)
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"
@@ -359,7 +366,8 @@ class RunQueue:
                 return "busy"
             return _refusal(error.blockers, error.problems)
         except Exception as error:
-            return ("refused", (f"{type(error).__name__}: {error}",))
+            sentence = f"{type(error).__name__}: {error}"
+            return "refused", ((), {"": ("error", (sentence,))})
 
     def _hold_it(self, held: tuple[str, tuple]) -> None:
         """Under the lock: the queue stops feeding."""
@@ -560,7 +568,7 @@ def _codes(
 
 def _refusal(blockers, problems) -> tuple[str, tuple]:
     reason = "not-safe" if any(b.code == "not-safe" for b in blockers) else "refused"
-    return reason, tuple(_codes(blockers, problems))
+    return reason, (tuple(blockers), problems)
 
 
 def _hold_for(result) -> tuple[str, tuple] | None:

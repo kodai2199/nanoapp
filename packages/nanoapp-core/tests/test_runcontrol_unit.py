@@ -1,13 +1,15 @@
 """The parts of the run control that need no worker: the guard (keep awake, sleep check),
 the progress rate, the words for a duration, and the pace of `on_change`."""
 
+import json
 import threading
-import time
 
 import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
+from nanoapp_core.runstate import RunState
+from nanoapp_core.session import Event, RunResult
 
 WAIT = 10.0
 
@@ -206,27 +208,161 @@ def test_no_progress_in_the_reports_gives_no_estimate():
     assert rate.remaining() is None
 
 
-# 3. the pace of on_change
+# 3. the pace of on_change, on a clock and timers the test holds
+
+
+class Timers:
+    """Stands in for `threading.Timer`: nothing sleeps, the test fires them."""
+
+    def __init__(self):
+        self.made = []
+
+    def __call__(self, delay, call):
+        timer = FakeTimer(delay, call)
+        self.made.append(timer)
+        return timer
+
+
+class FakeTimer:
+    def __init__(self, delay, call):
+        self.delay, self.call = delay, call
+        self.daemon = False
+        self.started = self.cancelled = False
+
+    def start(self):
+        self.started = True
+
+    def cancel(self):
+        self.cancelled = True
+
+
+class Pace:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def paced():
+    told = []
+    control = RunControl(
+        object(), [], save=None, exports=lambda: [], on_change=lambda: told.append(1)
+    )
+    control._pace, control._make_timer = Pace(), Timers()
+    return control, told
 
 
 def test_on_change_for_progress_is_at_most_about_ten_a_second_and_the_last_one_comes():
-    told = []
-    cond = threading.Condition()
-
-    def on_change():
-        with cond:
-            told.append(time.monotonic())
-            cond.notify_all()
-
-    control = RunControl(
-        object(), [], save=None, exports=lambda: [], on_change=on_change
-    )
+    control, told = paced()
     for _ in range(500):
         control._changed(soft=True)
-    with cond:
-        assert cond.wait_for(lambda: len(told) >= 2, WAIT)  # the trailing one
-    time.sleep(0.25)
-    assert 2 <= len(told) <= 4  # one at once, one trailing, never one per call
-    control._changed()  # a state change is never held back
-    assert len(told) >= 3
-    control.close()
+    assert len(told) == 1  # one at once; the rest wait for one trailing call
+    (timer,) = control._make_timer.made
+    assert timer.started and timer.daemon and timer.delay == pytest.approx(0.1)
+    control._pace.now = 0.1
+    timer.call()  # the trailing one comes
+    assert len(told) == 2
+    control._changed(soft=True)  # too soon after the trailing one: waits again
+    assert len(told) == 2 and len(control._make_timer.made) == 2
+    control._changed()  # a state change is never held back, and takes the timer's place
+    assert len(told) == 3 and control._make_timer.made[1].cancelled
+    control._pace.now = 5.0
+    control._changed(soft=True)
+    assert len(told) == 4  # after a long quiet: at once
+
+
+def test_nothing_trails_after_close_says_everything_is_over_or_after_abandon():
+    for leave in (lambda c: c.close(), lambda c: c.abandon("x")):
+        control, told = paced()
+        control._changed(soft=True)
+        control._changed(soft=True)
+        (timer,) = control._make_timer.made
+        assert len(told) == 1
+        assert leave(control) is True  # no run: nothing to wait for
+        assert timer.cancelled
+        timer.call()  # a timer that was already firing finds the door shut
+        control._changed()
+        control._changed(soft=True)
+        assert len(told) == 1 and len(control._make_timer.made) == 1
+
+
+# 4. the remaining time, a pause and a resume
+
+
+def test_a_pause_is_not_work_for_the_remaining_time():
+    rate = runcontrol._Rate()
+    rate.add(0.0, 1, 10)
+    rate.add(2.0, 2, 10)
+    assert rate.remaining() == pytest.approx(16.0)
+    rate.pause()
+    assert rate.remaining() is None  # nothing is estimated while paused
+    rate.add(900.0, 3, 10)  # a report that was already on its way
+    rate.resume()
+    assert rate.remaining() is None  # until two reports since the resume
+    rate.add(1000.0, 3, 10)
+    assert rate.remaining() is None
+    rate.add(1002.0, 4, 10)
+    assert rate.remaining() == pytest.approx(12.0)
+
+
+def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
+    now = [100.0]
+    control = RunControl(
+        object(), [], save=None, exports=lambda: [], clock=lambda: now[0]
+    )
+    go = runcontrol._Go(runcontrol.Request("x", {}))
+    go.t0 = 100.0
+    control._go = control._shown = go
+
+    def tell(kind, **data):
+        control._on_event(go, Event(kind, "r", data))
+
+    tell("run", state="running")
+    tell("progress", done=1, total=10)
+    now[0] = 102.0
+    tell("progress", done=2, total=10)
+    assert control.view().remaining == pytest.approx(16.0)
+    tell("run", state="paused")
+    now[0] = 1100.0
+    view = control.view()
+    assert view.remaining is None and view.state == "paused" and view.elapsed == 1000.0
+    tell("run", state="running")
+    assert control.view().remaining is None
+    tell("progress", done=3, total=10)
+    assert control.view().remaining is None
+    now[0] = 1102.0
+    tell("progress", done=4, total=10)
+    assert control.view().remaining == pytest.approx(12.0)
+
+
+def test_events_after_the_final_state_change_nothing_and_points_come_from_the_record(
+    tmp_path,
+):
+    (tmp_path / "run.json").write_text(json.dumps({"points": 7}), encoding="utf-8")
+    control = RunControl(object(), [], save=None, exports=lambda: [])
+    go = runcontrol._Go(runcontrol.Request("x", {}))
+    control._go = control._shown = go
+    heard = []
+    control._on_points = lambda run, points: heard.append(len(points))
+    result = RunResult("r", RunState.ABORTED, None, None, True, (), tmp_path)
+
+    def tell(kind, **data):
+        control._on_event(go, Event(kind, "r", data))
+
+    tell("points", points=[{}, {}, {}])
+    assert control.view().points == 3
+    control._end(go, result, None)
+    view = control.view()
+    assert (view.state, view.points, view.busy) == ("aborted", 7, False)
+    tell("run", state="making safe", safe=False, not_safe=["x"])
+    tell("points", points=[{}, {}])
+    tell("progress", done=1, total=2)
+    after = control.view()
+    assert (after.state, after.points, after.safe, after.done) == (
+        "aborted",
+        7,
+        True,
+        None,
+    )
+    assert heard == [3, 2]  # the window still gets the points; the view does not count

@@ -13,6 +13,7 @@ import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core import session as session_module
+from nanoapp_core.experiments import Blocker
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
@@ -245,10 +246,10 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     view = r.held("refused")
     assert [e.id for e in view.entries] == [second.id]
     assert view.entries[0].request == second.request
-    codes = view.held[1]
-    assert codes and all(isinstance(c, str) for c in codes)
-    assert any(c.startswith(("limits-incomplete", "no-limits")) for c in codes)
-    assert any(drain in c for c in codes)
+    blockers, problems = view.held[1]
+    assert blockers and all(isinstance(b, Blocker) for b in blockers)
+    assert any(b.code in ("limits-incomplete", "no-limits") for b in blockers)
+    assert any(drain in b.detail for b in blockers) and not problems
     assert len(r.b.spy.loans) == 1
     # still refused: the same hold again, the entry still first
     r.q.proceed()
@@ -288,9 +289,9 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     # the bench still lists the output: Continue tests it and holds again, starting nothing
     r.q.proceed()
     view = r.held("not-safe")
-    assert view.held[1] == ("not-safe:drain:a",) or view.held[1][0].startswith(
-        "not-safe:"
-    )
+    blockers, problems = view.held[1]
+    assert "not-safe" in [b.code for b in blockers] and not problems
+    assert any("drain" in b.detail for b in blockers if b.code == "not-safe")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
     # outputs brought to zero and confirmed: Continue goes on
     until(lambda: not bench.view().lent, "the bench to be free")
@@ -400,7 +401,7 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     monkeypatch.setattr(r.b.rc, "start", start)
     r.q.run()
     view = r.held("refused")
-    assert view.held == ("refused", ("RuntimeError: boom",))
+    assert view.held == ("refused", ((), {"": ("error", ("RuntimeError: boom",))}))
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(r.b.rc, "start", real)
     r.q.proceed()

@@ -460,9 +460,9 @@ def _run(
     printer = _Printer(entry.declared["columns"])
     session = Session(folders, bench, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
-    guard.open()
     gave_up = False
     try:
+        guard.open()
         with _CtrlC(session) as ctrl_c:
             try:
                 try:
@@ -497,9 +497,11 @@ def _run(
             _after_save(result.folder, found)
         return code
     finally:
-        if not gave_up:
-            session.close()
-        guard.close()
+        try:
+            if not gave_up:
+                session.close()
+        finally:  # the PC is released on every path, a failing close included
+            guard.close()
 
 
 class _CtrlC:

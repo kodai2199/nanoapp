@@ -1026,18 +1026,28 @@ class Session:
     def set_notes(self, text: str) -> None:
         """Change the notes of the run that is going, through its record writer.
 
-        Refused when no run is going or the run is not saved. Whatever the run saved
-        before is kept; the notes are in run.json at once.
+        Refused when no run is going, the run is not saved, its record is already closed
+        or failed (the notes were not applied: never a silent nothing). Whatever the run
+        saved before is kept; the notes are in run.json at once. Takes the record's lock
+        for the write only, so it never waits on the run.
         """
         run = self._current("change the notes of")
-        writer = run.writer
+        failure: RecordError | None = None
         with run.record_lock:
+            writer = run.writer
             if writer is None or run.record_closed:
                 raise Refused("The run is not saved, or its record is already closed.")
-        try:
-            writer.update(notes=text)
-        except RecordError as exc:
-            self._save_failed(run, exc)
+            try:
+                writer.update(notes=text)
+            except RecordError as exc:
+                failure = exc
+            else:
+                if writer.failed is not None or writer.record.get("notes") != text:
+                    raise Refused(
+                        "The notes could not be written: the record is closed."
+                    )
+        if failure is not None:
+            self._save_failed(run, failure)
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).
@@ -1440,6 +1450,19 @@ class Session:
         if worker is not None and worker.alive and worker.pid is not None:
             pids.append(worker.pid)
         return pids
+
+    def kill_experiment(self) -> bool:
+        """Kill the experiment's process of the run that is going (the drivers' are not
+        touched) and say whether none is alive afterwards. True too when there is none."""
+        run = self._run
+        worker = None if run is None else run.worker
+        if worker is None:
+            return True
+        try:
+            worker.kill()
+        except Exception:
+            pass
+        return not worker.alive
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
         """The result of the current or last run; None if it is not over in time."""

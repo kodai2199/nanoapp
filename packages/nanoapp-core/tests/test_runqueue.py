@@ -333,7 +333,7 @@ def test_a_series_keeps_the_name_sample_and_notes_of_the_request(made):
 # 3. the list
 
 
-def test_move_clamps_at_the_ends_and_ignores_what_is_not_waiting(made):
+def test_move_clamps_at_the_ends(made):
     queue = made()
     ids = [queue.add(sweep(vds=str(v))).id for v in (0.1, 0.2, 0.3)]
 
@@ -349,7 +349,6 @@ def test_move_clamps_at_the_ends_and_ignores_what_is_not_waiting(made):
     assert order() == [ids[1], ids[2], ids[0]]
     queue.move(ids[0], -9)
     assert order() == [ids[0], ids[1], ids[2]]
-    queue.move(999, 1)
     queue.move(ids[1], 0)
     assert order() == ids
 
@@ -358,7 +357,6 @@ def test_remove_and_take_and_clear(fake, made):
     queue = made()
     a, b, c = (queue.add(sweep(vds=str(v))) for v in (0.1, 0.2, 0.3))
     queue.remove(b.id)
-    queue.remove(b.id)  # already gone: nothing
     assert [e.id for e in queue.view().entries] == [a.id, c.id]
     assert queue.take(c.id) == c.request
     with pytest.raises(KeyError):
@@ -506,7 +504,8 @@ def test_edits_while_a_run_ends_and_the_next_starts_lose_nothing(fake, made):
     # the second is being started; edit the rest and ask for more starts meanwhile
     added = queue.add(sweep(vds="0.4"))
     queue.move(added.id, -1)
-    queue.remove(second.id)  # too late: it is already on its way
+    with pytest.raises(KeyError):
+        queue.remove(second.id)  # too late: it is already on its way
     with pytest.raises(KeyError):
         queue.take(second.id)
     queue.run()  # a second feeder meets the first one: no second start
@@ -573,13 +572,13 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     queue.run()
     fake.blockers = (Blocker("no-limits", ("gate",)),)
     fake.end()
-    assert queue.view().held == ("refused", ("no-limits:gate",))
+    assert queue.view().held == ("refused", ((Blocker("no-limits", ("gate",)),), {}))
     assert [e.id for e in queue.view().entries] == [second.id]
     queue.proceed()
-    assert queue.view().held == ("refused", ("no-limits:gate",))
+    assert queue.view().held == ("refused", ((Blocker("no-limits", ("gate",)),), {}))
     fake.blockers = (Blocker("not-safe", ("a", "b")),)
     queue.proceed()
-    assert queue.view().held == ("not-safe", ("not-safe:a:b",))
+    assert queue.view().held == ("not-safe", ((Blocker("not-safe", ("a", "b")),), {}))
     fake.blockers = ()
     queue.proceed()
     assert len(fake.started) == 2 and queue.view().on and queue.view().held is None
@@ -596,3 +595,55 @@ def test_a_run_going_is_never_a_hold_and_a_second_start_is_never_made(fake, made
     fake.blockers = ()
     fake.end()
     assert len(fake.started) == 1
+
+
+def test_a_hold_by_a_parameter_problem_keeps_the_checks_own_mapping(fake, made):
+    queue = made()
+    queue.add(sweep())
+    second = queue.add(sweep(vds="0.2"))
+    queue.run()
+    fake.check = lambda request: ({}, {"step": ("below-min", (0.0, 0.001, "V"))}, ())
+    fake.end()
+    held = queue.view().held
+    assert held == ("refused", ((), {"step": ("below-min", (0.0, 0.001, "V"))}))
+    assert [e.id for e in queue.view().entries] == [second.id]
+
+
+def test_a_start_that_raises_holds_with_a_structured_error(fake, made):
+    queue = made()
+    queue.add(sweep())
+    queue.add(sweep(vds="0.2"))
+    queue.run()
+    fake.raises = RuntimeError("boom")
+    fake.end()
+    assert queue.view().held == (
+        "refused",
+        ((), {"": ("error", ("RuntimeError: boom",))}),
+    )
+
+
+def test_an_unknown_id_is_a_key_error_for_take_remove_and_move(made):
+    queue = made()
+    first = queue.add(sweep())
+    for call in (queue.take, queue.remove, lambda i: queue.move(i, 1)):
+        with pytest.raises(KeyError):
+            call(999)
+    queue.remove(first.id)
+    for call in (queue.take, queue.remove, lambda i: queue.move(i, 0)):
+        with pytest.raises(KeyError):
+            call(first.id)  # gone: the caller's list was stale
+
+
+def test_the_next_entry_starts_only_when_the_control_is_not_busy(fake, made):
+    queue = made()
+    queue.add(sweep())
+    queue.add(sweep(vds="0.2"))
+    busy = [False]
+    fake.view = lambda: SimpleNamespace(request=fake.last, busy=busy[0])
+    queue.run()
+    busy[0] = True  # the first run's ending is not over: loan or PC still out
+    fake.end()
+    assert len(fake.started) == 1 and queue.view().on and queue.view().held is None
+    busy[0] = False
+    fake.end()  # the listener of the real ending, now over
+    assert len(fake.started) == 2

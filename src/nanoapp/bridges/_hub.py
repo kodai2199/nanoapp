@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.runcontrol import RunControl
+from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.session import SaveTo
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, Qt, Signal, Slot
@@ -52,6 +53,7 @@ class Feed(QObject):
     points = Signal(str, object)
     lines = Signal(str, object)
     job = Signal(object)
+    queue = Signal()
 
     def __init__(self, on_job: Callable[[Any], None], parent: QObject) -> None:
         super().__init__(parent)
@@ -87,6 +89,13 @@ class Pipe:
             try:
                 feed.changed.emit()
             except RuntimeError:  # the bridge is gone
+                pass
+
+    def queue_changed(self) -> None:
+        for feed in self._each():
+            try:
+                feed.queue.emit()
+            except RuntimeError:  # bridge gone
                 pass
 
     def points(self, run: str | None, points: list) -> None:
@@ -169,7 +178,7 @@ class RunHub:
     the going run first); `shutdown(timeout)` ends everything when the app quits and blocks the
     calling thread for about `timeout` seconds. `subscribe(listener)`: `listener(now, before)`
     is called on the GUI thread whenever the control appears or goes (`before` is the one that
-    went, so a bridge can read its last view). `queue` is for step 8b.
+    went, so a bridge can read its last view). `queue` is the group's `RunQueue`: made right after the control, closed right before it.
     """
 
     def __init__(self, context: AppContext, shell: Any) -> None:
@@ -246,7 +255,26 @@ class RunHub:
         except Exception:
             log.exception("The run control could not be made")
             return
+        self.queue = self._make_queue(control)
         self._set(control)
+
+    def _make_queue(self, control: Any) -> Any:
+        factory = self._context.queue_factory or RunQueue
+        try:
+            return factory(control, on_change=self.pipe.queue_changed)
+        except Exception:
+            log.exception("The run queue could not be made")
+            return None
+
+    def _close_queue(self) -> None:
+        """The queue goes first: nothing is fed to a control that is closing."""
+        queue, self.queue = self.queue, None
+        if queue is None:
+            return
+        try:
+            queue.close()
+        except Exception:
+            log.exception("The run queue did not close")
 
     def closing(self) -> Callable[[], None]:
         """The bench is about to close (GUI thread): nothing sees the control from here on, a
@@ -255,6 +283,7 @@ class RunHub:
         control = self._control
         if control is None:
             return _nothing
+        self._close_queue()
         self._set(None)
         control.begin_close()
 
@@ -282,6 +311,7 @@ class RunHub:
         control = self._control
         if control is None:
             return True
+        self._close_queue()
         self._set(None)
         return self._end(control, max(timeout - OVER_GRACE, 0.0))
 

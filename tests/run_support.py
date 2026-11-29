@@ -114,6 +114,7 @@ class FakeControl:
         self.order: list[str] = []
         self.threads: dict[str, str] = {}
         self.closed_with: list[float | None] = []
+        self.ended_listeners: list[Callable[[Any], None]] = []
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -174,6 +175,16 @@ class FakeControl:
         self._do("abandon", reason)
         self.order.append("control abandoned")
         return True
+
+    def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
+        """As the core's: `listener(result)` when a run ends; answers how to remove it."""
+        self.ended_listeners.append(listener)
+        return lambda: self.ended_listeners.remove(listener)
+
+    def end(self, result: Any) -> None:
+        """A run ended: tell the listeners, on the calling thread."""
+        for listener in list(self.ended_listeners):
+            listener(result)
 
     def show(self, **changes: Any) -> None:
         """Make the view what `changes` say and tell the bridge, as the core does."""

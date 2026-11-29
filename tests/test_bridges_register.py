@@ -24,6 +24,7 @@ NAMES = (
     "Runs",
     "Experiments",
     "Run",
+    "Queue",
 )
 
 
@@ -70,6 +71,30 @@ def test_the_singletons_are_found_from_qml(
     assert root.property("lang") == "en"
     assert root.property("groups") == 0
     assert root.property("isDefault") is True
+
+
+def test_the_queue_singleton_is_found_from_qml(
+    qapp, load_qml, qml_engine, context: AppContext, tmp_path: Path
+) -> None:
+    made = register(context, tmp_path / "i18n", qml_engine)
+    root = load_qml(
+        """
+import QtQml
+import NanoApp.Bridge
+QtObject {
+    property int waiting: Queue.waiting
+    property bool on: Queue.on
+    property int total: Queue.total
+    property var held: Queue.held
+    property var entries: Queue.entries
+    property bool after: Queue.holdAfter
+}
+"""
+    )
+    assert root.property("waiting") == 0 and not root.property("on")
+    assert root.property("total") == 0 and root.property("held") == {}
+    assert root.property("entries") == [] and not root.property("after")
+    assert made.queue.waiting == 0
 
 
 def test_the_experiments_and_run_singletons_are_found_from_qml(

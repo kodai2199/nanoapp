@@ -52,6 +52,8 @@ class AppContext:
     # Builds the run control of a group's live bench (`RunControl`'s keyword arguments); None: the
     # core's `RunControl`. Tests replace it.
     control_factory: Callable[..., Any] | None = None
+    # Builds the run queue on a group's control (`RunQueue`'s arguments); None: core's `RunQueue`.
+    queue_factory: Callable[..., Any] | None = None
     # The folders of the runs going now (the Bench bridge puts the run hub's here unless a test did);
     # a run that is going is not trashed and keeps its notes in its writer.
     active_runs: Callable[[], Collection[Path]] = _no_runs

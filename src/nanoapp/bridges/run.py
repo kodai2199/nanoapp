@@ -335,6 +335,9 @@ class Run(Bridge):
         self._hub = bench.hub
         self._experiments = experiments
         self._runs = runs
+        self.queue_on: Callable[[], bool] = (
+            _never  # the Queue bridge says when it feeds
+        )
         self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
         self._forms: dict[str, _Form] = {}
         self._offer: Offer | None = None
@@ -776,10 +779,34 @@ class Run(Bridge):
         if control is None:
             self.refused.emit("start", "no-bench", "")
             return
+        if self.queue_on():
+            self.refused.emit("start", "queue-on", "")
+            return
         if self._starting:
             self.refused.emit("start", "run-active", [""])
             return
         self._begin(control, request)
+
+    def present_request(self) -> Request | None:
+        """The form as a request (what the queue adds), or None with no experiment open."""
+        return self._request()
+
+    def fill_form(self, request: Request) -> str:
+        """Give the form a request taken back from the queue and show its experiment.
+        Answers "" when done, else the code that refused (`not-found`)."""
+        offer = self._experiments.offer(request.experiment)
+        if offer is None:
+            return "not-found"
+        form = self._forms.get(offer.ref) or _Form(_defaults(offer))
+        form.values = {**form.values, **request.values}
+        form.name, form.sample, form.notes = request.name, request.sample, request.notes
+        form.touched = form.read = True
+        self._forms[offer.ref] = form
+        self._offer = offer
+        self._since_run = False
+        self._show_form()
+        self._shell.setSection("experiments")
+        return ""
 
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
@@ -1211,6 +1238,10 @@ class Run(Bridge):
         self._plot_feeds, self._plot_columns = [], []
         self._d["plots"] = []
         self._wanted = None
+
+
+def _never() -> bool:
+    return False
 
 
 def _number(value: object) -> float:

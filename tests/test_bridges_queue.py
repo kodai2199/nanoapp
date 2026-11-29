@@ -1,0 +1,426 @@
+"""The Queue bridge: properties, adding, moving, removing, editing and clearing (M6 step 8b)."""
+
+import threading
+from typing import Any
+
+import pytest
+from nanoapp_core.experiments import Blocker
+from nanoapp_core.runcontrol import Request, RunRefused
+
+from tests.bridges_support import settle, until
+from tests.queue_support import REF, QueueSet, make_entry, ready
+from tests.run_support import make_offer
+
+pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
+
+
+def refusals(queue: Any) -> list[tuple[str, str, object]]:
+    seen: list[tuple[str, str, object]] = []
+    queue.refused.connect(
+        lambda action, code, detail: seen.append((action, code, detail))
+    )
+    return seen
+
+
+def dones(queue: Any) -> list[tuple[str, object]]:
+    seen: list[tuple[str, object]] = []
+    queue.done.connect(lambda action, detail: seen.append((action, detail)))
+    return seen
+
+
+# Properties.
+
+
+def test_nothing_shows_without_a_group(queue_set: QueueSet) -> None:
+    q = queue_set.queue
+    assert (q.entries, q.waiting, q.on, q.position, q.total, q.held, q.holdAfter) == (
+        [],
+        0,
+        False,
+        0,
+        0,
+        {},
+        False,
+    )
+
+
+def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    q = queue_set.queue
+    queue_set.fake.show(
+        entries=(make_entry(4, 0.1), make_entry(5, 0.25)),
+        on=True,
+        position=2,
+        total=5,
+        hold_after=True,
+    )
+    until(lambda: q.waiting == 2, what="the view")
+    assert (q.on, q.position, q.total, q.holdAfter, q.held) == (True, 2, 5, True, {})
+    assert q.entries == [
+        {
+            "id": 4,
+            "title": "Transfer curve",
+            "experiment": REF,
+            "differs": [
+                {
+                    "name": "vds",
+                    "label": "vds",
+                    "value": 0.1,
+                    "unit": "V",
+                    "text": "0.1",
+                }
+            ],
+            "next": True,
+        },
+        {
+            "id": 5,
+            "title": "Transfer curve",
+            "experiment": REF,
+            "differs": [
+                {
+                    "name": "vds",
+                    "label": "vds",
+                    "value": 0.25,
+                    "unit": "V",
+                    "text": "0.25",
+                }
+            ],
+            "next": False,
+        },
+    ]
+    queue_set.fake.show(
+        entries=(), on=False, position=None, total=None, hold_after=False
+    )
+    until(lambda: not q.on, what="the view off")
+    assert (q.waiting, q.position, q.total, q.holdAfter, q.entries) == (
+        0,
+        0,
+        0,
+        False,
+        [],
+    )
+
+
+def test_a_whole_value_reads_without_a_point_and_the_label_falls_back_to_the_name(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    queue_set.fake.show(entries=(make_entry(1, 5, differs=(("n", 5.0, None),)),))
+    until(lambda: queue_set.queue.waiting == 1, what="the view")
+    item = queue_set.queue.entries[0]["differs"][0]
+    assert (item["name"], item["unit"], item["text"]) == ("n", "", "5")
+    assert item["label"] == "n"  # the offers of this fixture name no label
+
+
+def test_each_hold_reason_reads_as_a_map(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    q = queue_set.queue
+    blocker = Blocker("no-limits", ("drain",))
+    cases = [
+        (("stopped", ()), {"code": "stopped"}),
+        (("asked", ()), {"code": "asked"}),
+        (("failed", ("It broke.",)), {"code": "failed", "sentence": "It broke."}),
+        (
+            ("refused", ((blocker,), {"vds": ("below-min", (-2.0, -1.0, "V"))})),
+            {
+                "code": "refused",
+                "blockers": [{"code": "no-limits", "detail": ["drain"]}],
+                "problems": {"vds": {"code": "below-min", "detail": [-2.0, -1.0, "V"]}},
+            },
+        ),
+        (
+            ("refused", ((), {"": ("error", ("RuntimeError: boom",))})),
+            {
+                "code": "refused",
+                "sentence": "RuntimeError: boom",
+                "blockers": [],
+                "problems": {},
+            },
+        ),
+        (
+            ("not-safe", ("drain", "gate")),
+            {"code": "not-safe", "notSafe": ["drain", "gate"]},
+        ),
+        (
+            ("not-safe", ((Blocker("not-safe", ("drain",)),), {})),
+            {
+                "code": "not-safe",
+                "blockers": [{"code": "not-safe", "detail": ["drain"]}],
+                "problems": {},
+                "notSafe": ["drain"],
+            },
+        ),
+    ]
+    for held, shown in cases:
+        queue_set.fake.show(held=held)
+        until(lambda shown=shown: q.held == shown, what=f"the hold {held[0]}")
+    queue_set.fake.show(held=None)
+    until(lambda: q.held == {}, what="no hold")
+
+
+def test_a_view_that_changed_on_a_core_thread_reaches_the_window_thread(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    heard: list[int] = []
+    queue_set.queue.waitingChanged.connect(lambda: heard.append(threading.get_ident()))
+    worker = threading.Thread(
+        target=lambda: queue_set.fake.show(entries=(make_entry(1),))
+    )
+    worker.start()
+    worker.join()
+    until(lambda: heard, what="the signal")
+    assert heard == [threading.get_ident()]
+
+
+def test_the_properties_empty_when_the_group_is_left(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    queue_set.fake.show(entries=(make_entry(1),), on=True, position=1, total=1)
+    until(lambda: queue_set.queue.on, what="the view")
+    queue_set.rs.base.shell.leaveGroup()
+    until(lambda: not queue_set.queue.on, what="the group left")
+    assert (queue_set.queue.waiting, queue_set.queue.total) == (0, 0)
+    assert queue_set.queue._hub.queue is None
+
+
+# Adding.
+
+
+def test_add_gives_the_queue_the_form_as_a_request_off_the_window_thread(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    run = queue_set.rs.run
+    run.setName("mine")
+    run.setSample("S1")
+    run.setValue("vds", "0.3")
+    seen = dones(queue_set.queue)
+    queue_set.queue.add()
+    until(lambda: seen, what="the entry added")
+    (request,) = queue_set.fake.called("add")[0]
+    assert (request.experiment, request.name, request.sample) == (REF, "mine", "S1")
+    assert request.values["vds"] == "0.3"
+    assert queue_set.fake.threads["add"] != threading.current_thread().name
+    assert seen == [("add", 1)]
+    until(lambda: queue_set.queue.waiting == 1, what="the entry shown")
+    assert queue_set.queue.entries[0]["experiment"] == REF
+
+
+def test_adds_go_one_at_a_time_and_in_the_order_asked(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    gate = threading.Event()
+    queue_set.fake.gate = gate
+    seen = dones(queue_set.queue)
+    for name in ("one", "two", "three"):
+        queue_set.rs.run.setName(name)
+        queue_set.queue.add()
+    until(lambda: queue_set.fake.called("add"), what="the first add")
+    settle()
+    assert len(queue_set.fake.called("add")) == 1
+    gate.set()
+    until(lambda: len(seen) == 3, what="all three")
+    assert [call[0].name for call in queue_set.fake.called("add")] == [
+        "one",
+        "two",
+        "three",
+    ]
+
+
+def test_add_with_no_experiment_open_is_refused(queue_set: QueueSet) -> None:
+    ready(queue_set, experiment=None)
+    seen = refusals(queue_set.queue)
+    queue_set.queue.add()
+    queue_set.queue.addSeries("vds", "1:2:1")
+    assert seen == [("add", "no-experiment", ""), ("addSeries", "no-experiment", "")]
+    assert queue_set.fake.called("add") == []
+
+
+def test_add_with_no_group_is_refused(queue_set: QueueSet) -> None:
+    seen = refusals(queue_set.queue)
+    queue_set.queue.add()
+    assert seen == [("add", "no-bench", "")]
+
+
+def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    queue_set.queue.leaving = lambda: True
+    seen = refusals(queue_set.queue)
+    queue_set.queue.add()
+    queue_set.queue.addSeries("vds", "1:2:1")
+    queue_set.queue.edit(1)
+    queue_set.queue.run()
+    queue_set.queue.proceed()
+    assert [r[:2] for r in seen] == [
+        ("add", "leaving"),
+        ("addSeries", "leaving"),
+        ("edit", "leaving"),
+        ("run", "leaving"),
+        ("proceed", "leaving"),
+    ]
+    assert queue_set.fake.calls == []
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "detail"),
+    [
+        (
+            RunRefused("no", (Blocker("no-limits", ("drain",)),)),
+            "no-limits",
+            ["drain"],
+        ),
+        (
+            RunRefused("no", (Blocker("unknown-experiment", (REF,)),)),
+            "unknown-experiment",
+            [REF],
+        ),
+        (
+            RunRefused("no", problems={"vds": ("below-min", (-2.0, -1.0, "V"))}),
+            "field",
+            ["vds"],
+        ),
+        (RunRefused("The sentence."), "refused", "The sentence."),
+        (RuntimeError("boom"), "internal", "boom"),
+    ],
+)
+def test_each_refusal_of_the_core_has_its_code_and_structured_detail(
+    queue_set: QueueSet, error: Exception, code: str, detail: object
+) -> None:
+    ready(queue_set)
+    queue_set.fake.refuse["add"] = error
+    seen = refusals(queue_set.queue)
+    queue_set.queue.add()
+    until(lambda: seen, what="the refusal")
+    assert seen == [("add", code, detail)]
+    assert queue_set.queue.waiting == 0
+
+
+def test_a_job_that_ends_after_the_group_went_says_nothing(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    gate = threading.Event()
+    queue_set.fake.gate = gate
+    seen = dones(queue_set.queue)
+    queue_set.queue.add()
+    until(lambda: queue_set.fake.called("add"), what="the add")
+    queue_set.rs.base.shell.leaveGroup()
+    until(lambda: queue_set.queue._hub.queue is None, what="the group left")
+    gate.set()
+    settle(8)
+    assert seen == []
+
+
+# Moving, removing, clearing.
+
+
+def test_move_remove_and_clear_go_to_the_queue(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    queue_set.fake.show(entries=(make_entry(1), make_entry(2), make_entry(3)))
+    until(lambda: queue_set.queue.waiting == 3, what="the view")
+    seen = dones(queue_set.queue)
+    queue_set.queue.move(3, -2)
+    assert queue_set.fake.called("move") == [(3, -2)]
+    until(lambda: [e["id"] for e in queue_set.queue.entries] == [3, 1, 2], what="moved")
+    assert queue_set.queue.entries[0]["next"] is True
+    queue_set.queue.remove(1)
+    until(lambda: [e["id"] for e in queue_set.queue.entries] == [3, 2], what="removed")
+    queue_set.queue.clear()
+    until(lambda: queue_set.queue.waiting == 0, what="cleared")
+    assert seen == [("move", 3), ("remove", 1), ("clear", "")]
+
+
+def test_a_stale_id_is_refused_not_found_with_the_id(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    seen = refusals(queue_set.queue)
+    queue_set.queue.move(9, 1)
+    queue_set.queue.remove(9)
+    queue_set.queue.edit(9)
+    assert seen == [
+        ("move", "not-found", 9),
+        ("remove", "not-found", 9),
+        ("edit", "not-found", 9),
+    ]
+
+
+def test_a_slot_that_fails_unexpectedly_is_refused_internal(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    queue_set.fake.refuse["remove"] = RuntimeError("boom")
+    seen = refusals(queue_set.queue)
+    queue_set.queue.remove(1)
+    assert seen == [("remove", "internal", "boom")]
+
+
+def test_move_remove_clear_with_no_group_are_refused(queue_set: QueueSet) -> None:
+    seen = refusals(queue_set.queue)
+    queue_set.queue.move(1, 1)
+    queue_set.queue.remove(1)
+    queue_set.queue.clear()
+    assert [r[:2] for r in seen] == [
+        ("move", "no-bench"),
+        ("remove", "no-bench"),
+        ("clear", "no-bench"),
+    ]
+
+
+# Editing.
+
+
+def test_edit_takes_the_entry_out_and_fills_the_form_with_it(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    request = Request(REF, {"vds": "0.7", "n": "9"}, "edited", "S9", "some notes")
+    queue_set.fake.show(entries=(make_entry(1), make_entry(2, request=request)))
+    until(lambda: queue_set.queue.waiting == 2, what="the view")
+    seen = dones(queue_set.queue)
+    queue_set.queue.edit(2)
+    assert queue_set.fake.called("take") == [(2,)]
+    run = queue_set.rs.run
+    assert (run.name, run.sample, run.notes) == ("edited", "S9", "some notes")
+    assert (run.values["vds"], run.values["n"]) == ("0.7", "9")
+    assert run.experiment["ref"] == REF
+    assert seen == [("edit", REF)]
+    until(lambda: queue_set.queue.waiting == 1, what="the entry gone")
+    assert queue_set.rs.base.shell.section == "experiments"
+
+
+def test_edit_opens_the_entrys_experiment_when_another_is_open(
+    queue_set: QueueSet,
+) -> None:
+    control = ready(queue_set, experiment=None)
+    other = "plug:mod:other"
+    control.offer_list = [make_offer(), make_offer(name="Other", entry="mod:other")]
+    queue_set.rs.experiments.reload()
+    until(lambda: len(queue_set.rs.experiments.offers) == 2, what="two offers")
+    queue_set.fake.show(entries=(make_entry(1, ref=other),))
+    until(lambda: queue_set.queue.waiting == 1, what="the view")
+    queue_set.queue.edit(1)
+    assert queue_set.rs.run.experiment["ref"] == other
+
+
+def test_edit_of_an_experiment_that_is_gone_keeps_the_entry(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    queue_set.fake.show(entries=(make_entry(1, ref="plug:mod:gone"),))
+    until(lambda: queue_set.queue.waiting == 1, what="the view")
+    seen = refusals(queue_set.queue)
+    queue_set.queue.edit(1)
+    assert seen == [("edit", "unknown-experiment", ["plug:mod:gone"])]
+    assert queue_set.fake.called("take") == []
+    assert queue_set.queue.waiting == 1
+
+
+def test_edit_while_a_run_goes_still_gives_the_form_the_entry(
+    queue_set: QueueSet,
+) -> None:
+    control = ready(queue_set)
+    control.show(state="running", busy=True, run="r1", started=1.0, experiment=REF)
+    until(lambda: queue_set.rs.run.locked, what="the run")
+    request = Request(REF, {"vds": "0.7"}, "later", "", "")
+    queue_set.fake.show(entries=(make_entry(1, request=request),))
+    until(lambda: queue_set.queue.waiting == 1, what="the view")
+    seen = refusals(queue_set.queue)
+    queue_set.queue.edit(1)
+    assert seen == []
+    assert queue_set.rs.run.name == "later"

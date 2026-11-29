@@ -207,6 +207,7 @@ def _release_bridges(bridges: Any) -> None:
     bridges.runs.release()
     bridges.experiments.release()
     bridges.run.release()
+    bridges.queue.release()
     bridges.shell.gate = None
     bridges.settings.report = None
     bridges.language.engine = None

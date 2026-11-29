@@ -448,6 +448,72 @@ Module {
         }
     }
     Component {
+        name: "Queue"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Queue 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "entries"; type: "QVariantList"; notify: "entriesChanged"; index: 0; isReadonly: true }
+        Property { name: "waiting"; type: "int"; notify: "waitingChanged"; index: 1; isReadonly: true }
+        Property { name: "on"; type: "bool"; notify: "onChanged"; index: 2; isReadonly: true }
+        Property { name: "position"; type: "int"; notify: "positionChanged"; index: 3; isReadonly: true }
+        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
+        Property { name: "held"; type: "QVariantMap"; notify: "heldChanged"; index: 5; isReadonly: true }
+        Property { name: "holdAfter"; type: "bool"; notify: "holdAfterChanged"; index: 6; isReadonly: true }
+        Signal { name: "entriesChanged" }
+        Signal { name: "waitingChanged" }
+        Signal { name: "onChanged" }
+        Signal { name: "positionChanged" }
+        Signal { name: "totalChanged" }
+        Signal { name: "heldChanged" }
+        Signal { name: "holdAfterChanged" }
+        Signal {
+            name: "refused"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+            Parameter { name: "arg3"; type: "QVariant" }
+        }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariant" }
+        }
+        Method { name: "add" }
+        Method {
+            name: "addSeries"
+            Parameter { name: "parameter"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "seriesPreview"
+            type: "QVariantMap"
+            Parameter { name: "parameter"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "move"
+            Parameter { name: "entry_id"; type: "int" }
+            Parameter { name: "by"; type: "int" }
+        }
+        Method {
+            name: "remove"
+            Parameter { name: "entry_id"; type: "int" }
+        }
+        Method {
+            name: "edit"
+            Parameter { name: "entry_id"; type: "int" }
+        }
+        Method { name: "clear" }
+        Method { name: "run" }
+        Method {
+            name: "setHoldAfter"
+            Parameter { name: "on"; type: "bool" }
+        }
+        Method { name: "proceed" }
+    }
+    Component {
         name: "PlotFeed"
         accessSemantics: "reference"
         prototype: "QObject"

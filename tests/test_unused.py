@@ -17,14 +17,8 @@ CONTROLS = QML / "Controls"
 
 # Allow-lists: name -> why it stays without a user.
 COMPONENTS: dict[str, str] = {
-    "AppBanner": "used by the run screens (M6 step 8 and 9)",
-    "AppLogView": "used by the run screens (M6 step 8 and 9)",
     "AppProgress": "used by the run screens (M6 step 8 and 9)",
     "AppQueueRow": "used by the run screens (M6 step 8 and 9)",
-    "AppResultLine": "used by the run screens (M6 step 8 and 9)",
-    "AppRunRow": "used by the run screens (M6 step 8 and 9)",
-    "AppSwitch": "used by the run screens (M6 step 8 and 9)",
-    "AppTextArea": "used by the run screens (M6 step 8 and 9)",
 }
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
@@ -57,17 +51,18 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
-# The Runs bridge and the Shell's sections are built before the screens that use them (M6 step 7b).
 for _member in ("exportCsv", "exportPng"):
     MEMBERS[f"Settings.{_member}"] = (
         "the settings screen reads the export switches (M6 step 9)"
     )
-MEMBERS["Shell.setSection"] = "the Runs screen of M6 step 7b changes the section"
+
 for _member in (
-    "rows filter total loading opened plots log valuesWanted reload close open setNotes export "
-    "exportList show trash useValues"
+    "entries waiting on position total held holdAfter add addSeries seriesPreview "
+    "move remove edit clear run setHoldAfter proceed"
 ).split():
-    MEMBERS[f"Runs.{_member}"] = "the Runs screen of M6 step 7b reads it"
+    MEMBERS[f"Queue.{_member}"] = (
+        "the queue card and the experiment page use the queue (step 9)"
+    )
 
 
 def words(text: str) -> set[str]:

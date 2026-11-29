@@ -21,6 +21,7 @@ from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.groups import Groups
 from nanoapp.bridges.language import Language
+from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
@@ -34,6 +35,7 @@ __all__ = [
     "Bridges",
     "Experiments",
     "PlotFeed",
+    "Queue",
     "Run",
     "Runs",
     "register",
@@ -41,7 +43,7 @@ __all__ = [
 
 URI = "NanoApp.Bridge"
 
-# The bridges each engine was given, by the token `register` stamps on the engine. The eight QML singleton types are
+# The bridges each engine was given, by the token `register` stamps on the engine. The QML singleton types are
 # registered once per process (see `_register_types`); their factory looks the engine up here.
 # The plot feed is no singleton: a plain creatable type, registered when this package is imported.
 register_type()
@@ -56,7 +58,7 @@ _factories: list[Callable[[Any], Any]] = []
 
 @dataclass
 class Bridges:
-    """The eight bridges, kept alive together."""
+    """The bridges, kept alive together."""
 
     shell: Shell
     users: Users
@@ -68,6 +70,7 @@ class Bridges:
     runs: Runs
     experiments: Experiments
     run: Run
+    queue: Queue
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
@@ -79,6 +82,7 @@ class Bridges:
             self.bench.shutdown(run_wait)
         self.experiments.shutdown()
         self.run.shutdown()
+        self.queue.shutdown()
 
 
 def _factory(name: str) -> Callable[[Any], Any]:
@@ -100,7 +104,7 @@ def _factory(name: str) -> Callable[[Any], Any]:
 
 
 def _register_types() -> None:
-    """Register the eight singleton types, once per process.
+    """Register the singleton types, once per process.
 
     Never use `qmlRegisterSingletonInstance` or the typed `qmlRegisterSingletonType` here: PySide
     registers those under the metatype of `QObject*`, and once any QQmlEngine exists that makes
@@ -128,6 +132,7 @@ _NAMES = (
     "Runs",
     "Experiments",
     "Run",
+    "Queue",
 )
 
 
@@ -154,9 +159,20 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     runs = Runs(context, shell)
     experiments = Experiments(context, shell, bench)
     run = Run(context, shell, bench, experiments, runs)
+    queue = Queue(context, shell, bench, experiments, run)
     language.engine = engine
     made = Bridges(
-        shell, users, groups, settings, language, finder, bench, runs, experiments, run
+        shell,
+        users,
+        groups,
+        settings,
+        language,
+        finder,
+        bench,
+        runs,
+        experiments,
+        run,
+        queue,
     )
     if engine is not None:
         _register_types()
@@ -174,6 +190,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     runs,
                     experiments,
                     run,
+                    queue,
                 ),
             )
         )

@@ -111,7 +111,7 @@ class Queue(Bridge):
         self._experiments = experiments
         self._run = run
         self.leaving: Callable[[], bool] = (
-            _no  # the leaving flow says nothing may be added
+            run.is_leaving  # the leaving flow says nothing may be added
         )
         self._d: dict[str, Any] = {
             "entries": [],

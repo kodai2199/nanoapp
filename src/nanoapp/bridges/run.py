@@ -57,6 +57,8 @@ JOIN_WAIT = 5.0
 LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
 FINAL = ("done", "aborted", "failed")
 OLDER_LINES = "Older lines are in the log file only."
+LEAVE_FORCE_AFTER = 10.0  # seconds in "stopping" before "Leave anyway" is offered
+ABANDON_REASON = "The group was left while the run was still going: it was abandoned."
 
 
 def copy_text(text: str) -> None:
@@ -320,6 +322,10 @@ class Run(Bridge):
     )  # action, code, detail (text, or a list for a blocker)
     done = Signal(str, str)  # action, detail
     ended = Signal(str)  # state
+    leavingChanged = Signal()
+    leaveFactsChanged = Signal()
+    leaveCanForceChanged = Signal()
+    leaveReasonChanged = Signal()
 
     def __init__(
         self,
@@ -332,6 +338,7 @@ class Run(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._bench: Any = bench
         self._hub = bench.hub
         self._experiments = experiments
         self._runs = runs
@@ -372,7 +379,14 @@ class Run(Bridge):
             "usedRoles": [],
             "plots": [],
             "plot": 0,
+            "leaving": "",
+            "leaveFacts": {},
+            "leaveCanForce": False,
+            "leaveReason": "",
         }
+        self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
+        self._leave_since = 0.0
+        self._abandoning = False
         self._shown = _Shown()
         self._starting = False
         self._checking = False  # a check job is out
@@ -408,6 +422,12 @@ class Run(Bridge):
         self._tick_timer = QTimer(self)
         self._tick_timer.setInterval(1000)
         self._tick_timer.timeout.connect(self._tick)
+        self._leave_timer = QTimer(self)
+        self._leave_timer.setInterval(1000)
+        self._leave_timer.timeout.connect(self._leave_tick)
+        shell.gate = (
+            self.gate
+        )  # every way out of a group asks here first, then the bench
         experiments.on_open = self._open
         experiments.offersChanged.connect(self._offers_changed)
         runs.valuesWanted.connect(self.useValues)
@@ -464,6 +484,16 @@ class Run(Bridge):
     )
     plots = Property("QVariantList", lambda s: s._plots(), notify=plotsChanged)
     plot = Property(int, lambda s: s._d["plot"], notify=plotChanged)
+    leaving = Property(str, lambda s: s._d["leaving"], notify=leavingChanged)
+    leaveFacts = Property(
+        "QVariantMap", lambda s: s._d["leaveFacts"], notify=leaveFactsChanged
+    )
+    leaveCanForce = Property(
+        bool, lambda s: s._d["leaveCanForce"], notify=leaveCanForceChanged
+    )
+    leaveReason = Property(
+        str, lambda s: s._d["leaveReason"], notify=leaveReasonChanged
+    )
     log = Property(QObject, lambda s: s._log, constant=True)
 
     def _plots(self) -> list[dict[str, Any]]:
@@ -779,6 +809,9 @@ class Run(Bridge):
         if control is None:
             self.refused.emit("start", "no-bench", "")
             return
+        if self._d["leaving"]:
+            self.refused.emit("start", "leaving", "")
+            return
         if self.queue_on():
             self.refused.emit("start", "queue-on", "")
             return
@@ -850,6 +883,8 @@ class Run(Bridge):
             self._checked(job)
         elif job.kind == "export":
             self._exported(job)
+        elif job.kind == "abandon":
+            self._abandoned(job)
         else:
             self._start_ended(job)
 
@@ -897,6 +932,167 @@ class Run(Bridge):
             self.refused.emit("start", "internal", _one_line(error))
         self._schedule()
 
+    # Leaving the group (or the app) while a run goes or runs wait.
+
+    def is_leaving(self) -> bool:
+        """True while the way out is being asked or made (the queue refuses to feed)."""
+        return bool(self._d["leaving"])
+
+    def gate(self, change: Callable[[], None], hold: bool = False) -> bool:
+        """The gate of every way out (the shell's, the window's close). Nothing going and nothing
+        waiting: the bench's own (`Bench.request`: zero, close, then `change`). Else `change` is
+        kept and `leaving` becomes "asking" (a second way out replaces it). True: `change` will be
+        made later; False: nothing open, the caller makes it."""
+        if self._shut or self._bench is None:
+            return False
+        if self._d["leaving"]:
+            self._kept = (change, hold)
+            return True
+        facts = self._leave_facts()
+        if facts is None:
+            return bool(self._bench.request(change, hold))
+        self._kept = (change, hold)
+        self._set(
+            leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason=""
+        )
+        return True
+
+    def _leave_facts(self) -> dict[str, Any] | None:
+        """`{running, title, waiting}`, or None when nothing goes and nothing waits."""
+        control = self._hub.control
+        if control is None:
+            return None
+        running, title, waiting = bool(self._d["busy"]), self._d["runTitle"], 0
+        try:
+            view = control.view()
+            running, title = running or bool(view.busy), title or view.title or ""
+            queue = self._hub.queue
+            waiting = len(queue.view().entries) if queue is not None else 0
+        except Exception:
+            log.exception("The run was not read for leaving")
+        if not running and not waiting:
+            return None
+        return {
+            "running": running,
+            "title": title if running else "",
+            "waiting": waiting,
+        }
+
+    @Slot()
+    def leaveStay(self) -> None:
+        """Drop the way out that was asked: the group stays as it is."""
+        if self._d["leaving"] != "asking":
+            self.refused.emit("leaveStay", "not-asking", "")
+            return
+        self._kept = None
+        self._set(leaving="", leaveFacts={})
+
+    @Slot()
+    @_safely("leaveConfirm")
+    def leaveConfirm(self) -> None:
+        """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
+        thread never waits for it); the way out goes on through the bench once nothing is busy."""
+        if self._d["leaving"] != "asking":
+            self.refused.emit("leaveConfirm", "not-asking", "")
+            return
+        core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
+        if core_queue is not None:
+            try:
+                core_queue.clear()
+            except Exception:
+                log.exception("The queue was not cleared")
+        control = self._hub.control
+        if control is not None:
+            try:
+                control.begin_close()
+            except Exception:
+                log.exception("The run was not asked to end")
+        self._on_changed()
+        if control is None or not self._d["busy"]:
+            self._hand_over()
+            return
+        self._leave_since = self.clock()
+        self._set(leaving="stopping")
+        self._leave_timer.start()
+
+    def _leave_check(self) -> None:
+        if self._d["leaving"] == "stopping" and not self._d["busy"]:
+            self._hand_over()
+
+    def _leave_tick(self) -> None:
+        """Once a second while stopping: after `LEAVE_FORCE_AFTER` s "Leave anyway" is offered."""
+        if (
+            self._d["leaving"] == "stopping"
+            and self.clock() - self._leave_since >= LEAVE_FORCE_AFTER
+        ):
+            self._set(leaveCanForce=True)
+            self._leave_timer.stop()
+
+    def _leave_ended(self) -> tuple[Callable[[], None], bool] | None:
+        kept, self._kept = self._kept, None
+        self._leave_timer.stop()
+        self._set(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
+        return kept
+
+    def _hand_over(self) -> None:
+        """Nothing is busy any more: the way out goes through the bench (M5's zero and close)."""
+        kept = self._leave_ended()
+        if kept is None:
+            return
+        change, hold = kept
+        try:
+            if not self._bench.request(change, hold):
+                change()
+        except Exception:
+            log.exception("The way out failed")
+
+    @Slot()
+    @_safely("leaveAnyway")
+    def leaveAnyway(self) -> None:
+        """A run that will not end: stop waiting. First time the control `abandon`s it (off the
+        window's thread); if that cannot, `leaving` is "stuck" and a second time closes the group
+        regardless through the bench's own "Leave anyway", saying what was left behind."""
+        state = self._d["leaving"]
+        if state not in ("stopping", "stuck"):
+            self.refused.emit("leaveAnyway", "not-leaving", "")
+            return
+        if not self._d["leaveCanForce"]:
+            self.refused.emit("leaveAnyway", "too-early", "")
+            return
+        if state == "stuck":
+            title = self._d["runTitle"]
+            kept = self._leave_ended()
+            if kept is not None:
+                change, hold = kept
+                if self._bench.request(change, hold):
+                    self._bench.leaveAnyway()
+                else:
+                    change()
+            self.refused.emit("leaveAnyway", "abandoned", [title])
+            return
+        if self._abandoning:
+            return
+        control = self._hub.control
+        if control is None:
+            self._hand_over()
+            return
+        self._abandoning = True
+        self._jobs.add(
+            launch(self._feed, "abandon", None, lambda: control.abandon(ABANDON_REASON))
+        )
+
+    def _abandoned(self, job: Job) -> None:
+        self._abandoning = False
+        if self._d["leaving"] != "stopping":
+            return
+        if job.error is None and job.outcome is True:
+            self._on_changed()
+            self._hand_over()
+            return
+        if job.error is not None:
+            log.error("The run was not abandoned: %s", job.error, exc_info=job.error)
+        self._set(leaving="stuck", leaveReason="abandon-failed")
+
     # The run.
 
     def _on_changed(self) -> None:
@@ -909,6 +1105,7 @@ class Run(Bridge):
             log.exception("The run view was not read")
             return
         self._apply(view)
+        self._leave_check()
 
     def _apply(self, view: Any) -> None:
         shown = self._shown
@@ -1171,6 +1368,10 @@ class Run(Bridge):
     def _group_moved(self) -> None:
         """Another group (or none), or another user: what was typed is dropped."""
         self._token += 1
+        self._kept = None
+        self._abandoning = False
+        self._leave_timer.stop()
+        self._set(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
         self._forms.clear()
         self._offer = None
         self._wanted = None
@@ -1219,6 +1420,7 @@ class Run(Bridge):
             self._slow_timer,
             self._lines_timer,
             self._tick_timer,
+            self._leave_timer,
         ):
             timer.stop()
         for job in list(self._jobs):
@@ -1233,6 +1435,8 @@ class Run(Bridge):
         """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
         self._shut = True
         release_feed(self._feed)
+        self._bench = None
+        self._kept = None
         self._offer = None
         self._forms.clear()
         self._plot_feeds, self._plot_columns = [], []

@@ -246,13 +246,13 @@ def _make_gate_class() -> Any:
         from PySide6.QtCore import QEvent, QObject
 
         class Gate(QObject):
-            def __init__(self, window: Any, bench: Any) -> None:
+            def __init__(self, window: Any, gate: Any) -> None:
                 super().__init__(window)
                 self._later = functools.partial(_close_later, weakref.ref(window))
-                self._bench = bench
+                self._ask = gate
 
             def eventFilter(self, watched: Any, event: Any) -> bool:
-                if event.type() == QEvent.Type.Close and self._bench.request(
+                if event.type() == QEvent.Type.Close and self._ask(
                     self._later, hold=True
                 ):
                     event.ignore()
@@ -263,13 +263,15 @@ def _make_gate_class() -> Any:
     return _gate_class
 
 
-def _close_gate(window: Any, bench: Any) -> Any:
+def _close_gate(window: Any, ask: Any) -> Any:
     """Hold a close request of `window` while a live bench is open, until it has closed safely.
 
-    The request is the bench's pending change, so asking again is the same request; a close that
-    leaves channels not safe keeps the window open (`leaveStuck`) until `leaveAnyway()`.
+    `ask` is the Run bridge's gate: a run going or entries waiting are asked about first
+    (`Run.leaving`), then the request is the bench's pending change, so asking again is the same
+    request; a close that leaves channels not safe keeps the window open (`leaveStuck`) until
+    `leaveAnyway()`.
     """
-    gate = _make_gate_class()(window, bench)
+    gate = _make_gate_class()(window, ask)
     window.installEventFilter(gate)
     return gate
 
@@ -319,7 +321,7 @@ def _create(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
     if running.window is not None:
-        running._gate = _close_gate(running.window, bridges.bench)
+        running._gate = _close_gate(running.window, bridges.run.gate)
     return running
 
 

@@ -178,6 +178,8 @@ def test_the_properties_empty_when_the_group_is_left(queue_set: QueueSet) -> Non
     queue_set.fake.show(entries=(make_entry(1),), on=True, position=1, total=1)
     until(lambda: queue_set.queue.on, what="the view")
     queue_set.rs.base.shell.leaveGroup()
+    assert queue_set.rs.run.leaving == "asking"  # entries wait: asked first
+    queue_set.rs.run.leaveConfirm()
     until(lambda: not queue_set.queue.on, what="the group left")
     assert (queue_set.queue.waiting, queue_set.queue.total) == (0, 0)
     assert queue_set.queue._hub.queue is None

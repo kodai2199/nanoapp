@@ -57,11 +57,28 @@ for _member in ("exportCsv", "exportPng"):
     )
 
 for _member in (
-    "entries waiting on position total held holdAfter add addSeries seriesPreview "
+    "waiting on position total held holdAfter add addSeries seriesPreview "
     "move remove edit clear run setHoldAfter proceed"
 ).split():
     MEMBERS[f"Queue.{_member}"] = (
         "the queue card and the experiment page use the queue (step 9)"
+    )
+
+for _member in ("lastUsed pluginFolders reload open prepare cancelPrepare").split():
+    MEMBERS[f"Experiments.{_member}"] = (
+        "the experiments screen and page use it (step 9)"
+    )
+
+for _member in (
+    "experiment values problems name sample notes folderName canStart blocker locked state "
+    "busy runTitle runName points doneCount total progress elapsed remaining result "
+    "awakeProblem noLimits simulated usedRoles plots plot leaving leaveFacts leaveCanForce "
+    "leaveReason log ended defaults start runAgain leaveStay leaveConfirm leaveAnyway pause "
+    "resume stop showFolder copyDetails setValue setName setSample setNotes useValues setPlot "
+    "export"
+).split():
+    MEMBERS[f"Run.{_member}"] = (
+        "the experiment page and the leaving question use it (step 9)"
     )
 
 

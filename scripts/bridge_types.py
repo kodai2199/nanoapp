@@ -112,11 +112,13 @@ def build() -> dict[str, str]:
     """The text of each file of the module, by file name."""
     from nanoapp.bridges import (
         Bench,
+        Experiments,
         Finder,
         Groups,
         Language,
         PlotFeed,
         Queue,
+        Run,
         Runs,
         Settings,
         Shell,
@@ -131,7 +133,19 @@ def build() -> dict[str, str]:
         "Module {",
     ]
     lines += _component(Bridge, None, False)
-    for cls in (Shell, Users, Groups, Settings, Language, Finder, Bench, Runs, Queue):
+    for cls in (
+        Shell,
+        Users,
+        Groups,
+        Settings,
+        Language,
+        Finder,
+        Bench,
+        Runs,
+        Experiments,
+        Run,
+        Queue,
+    ):
         lines += _component(cls, Bridge, True)
     lines += _component(
         PlotFeed, None, True, singleton=False

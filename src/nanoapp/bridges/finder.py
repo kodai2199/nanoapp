@@ -252,6 +252,10 @@ class Finder(Bridge):
         if path not in workspace.groups(user):
             self._fail("not-found", path)
             return False
+        if (self._shell.user != folder or self._shell.group != path) and (
+            self._shell.group and self._shell.gated(lambda: self.go(result))
+        ):
+            return True  # the open bench closes first, then both steps below follow
         if self._shell.user != folder and not self._shell.chooseUser(folder):
             return False
         return self._shell.chooseGroup(path)

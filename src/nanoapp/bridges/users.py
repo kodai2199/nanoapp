@@ -177,6 +177,10 @@ class Users(Bridge):
         if present != expectedRuns:
             self._fail("count-changed", str(present))
             return False
+        if self._shell.user == folder and self._shell.gated(
+            lambda: self.remove(folder, expectedRuns)
+        ):
+            return True  # the open bench closes first
         try:
             moved, why = trash.move_to_trash(user.folder)
         except OSError as error:

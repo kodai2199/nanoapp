@@ -152,8 +152,14 @@ Module {
         Property { name: "problem"; type: "QString"; notify: "problemChanged"; index: 1; isReadonly: true }
         Property { name: "problemDetail"; type: "QString"; notify: "problemChanged"; index: 2; isReadonly: true }
         Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 3; isReadonly: true }
+        Property { name: "showSimulated"; type: "bool"; notify: "showSimulatedChanged"; index: 4; isReadonly: true }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
+        Signal { name: "showSimulatedChanged" }
+        Method {
+            name: "setShowSimulated"
+            Parameter { name: "value"; type: "bool" }
+        }
         Method { name: "refreshProblem" }
         Method {
             name: "setDataFolder"
@@ -209,5 +215,134 @@ Module {
             type: "bool"
             Parameter { name: "result"; type: "QVariantMap" }
         }
+    }
+    Component {
+        name: "Bench"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Bench 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "active"; type: "bool"; notify: "activeChanged"; index: 0; isReadonly: true }
+        Property { name: "opening"; type: "bool"; notify: "openingChanged"; index: 1; isReadonly: true }
+        Property { name: "closing"; type: "bool"; notify: "closingChanged"; index: 2; isReadonly: true }
+        Property { name: "ready"; type: "bool"; notify: "readyChanged"; index: 3; isReadonly: true }
+        Property { name: "nextStep"; type: "QString"; notify: "nextStepChanged"; index: 4; isReadonly: true }
+        Property { name: "waiting"; type: "QVariantList"; notify: "waitingChanged"; index: 5; isReadonly: true }
+        Property { name: "problems"; type: "QVariantList"; notify: "problemsChanged"; index: 6; isReadonly: true }
+        Property { name: "instruments"; type: "QVariantList"; notify: "instrumentsChanged"; index: 7; isReadonly: true }
+        Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 8; isReadonly: true }
+        Property { name: "statusItems"; type: "QVariantList"; notify: "statusItemsChanged"; index: 9; isReadonly: true }
+        Property { name: "searching"; type: "bool"; notify: "searchingChanged"; index: 10; isReadonly: true }
+        Property { name: "found"; type: "QVariantList"; notify: "foundChanged"; index: 11; isReadonly: true }
+        Property { name: "searched"; type: "QVariantList"; notify: "searchedChanged"; index: 12; isReadonly: true }
+        Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 13; isReadonly: true }
+        Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 14; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 15; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 16; isReadonly: true; isConstant: true }
+        Signal { name: "activeChanged" }
+        Signal { name: "openingChanged" }
+        Signal { name: "closingChanged" }
+        Signal { name: "readyChanged" }
+        Signal { name: "nextStepChanged" }
+        Signal { name: "waitingChanged" }
+        Signal { name: "problemsChanged" }
+        Signal { name: "instrumentsChanged" }
+        Signal { name: "rolesChanged" }
+        Signal { name: "statusItemsChanged" }
+        Signal { name: "searchingChanged" }
+        Signal { name: "foundChanged" }
+        Signal { name: "searchedChanged" }
+        Signal { name: "driversChanged" }
+        Signal { name: "zeroingChanged" }
+        Signal { name: "notSafeChanged" }
+        Signal {
+            name: "refused"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+            Parameter { name: "arg3"; type: "QString" }
+        }
+        Signal { name: "left" }
+        Signal { name: "leaveStuck" }
+        Method { name: "leave" }
+        Method { name: "leaveAnyway" }
+        Method { name: "cancelLeave" }
+        Method {
+            name: "addInstrument"
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "driver"; type: "QString" }
+            Parameter { name: "address"; type: "QString" }
+        }
+        Method {
+            name: "renameInstrument"
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "newName"; type: "QString" }
+        }
+        Method {
+            name: "setAddress"
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "address"; type: "QString" }
+        }
+        Method {
+            name: "removeInstrument"
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method {
+            name: "connectInstrument"
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method {
+            name: "disconnectInstrument"
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method { name: "connectAll" }
+        Method { name: "disconnectAll" }
+        Method {
+            name: "suggestName"
+            type: "QString"
+            Parameter { name: "driver"; type: "QString" }
+        }
+        Method { name: "search" }
+        Method { name: "cancelSearch" }
+        Method {
+            name: "bind"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "channel"; type: "QString" }
+        }
+        Method {
+            name: "setLimit"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "limit"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "warn"
+            Parameter { name: "role"; type: "QString" }
+        }
+        Method {
+            name: "acceptNoLimits"
+            Parameter { name: "role"; type: "QString" }
+        }
+        Method {
+            name: "cancelWarning"
+            Parameter { name: "role"; type: "QString" }
+        }
+        Method {
+            name: "setValue"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "errorDetail"
+            type: "QString"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "limit"; type: "QString" }
+        }
+        Method {
+            name: "stop"
+            Parameter { name: "role"; type: "QString" }
+        }
+        Method { name: "zero" }
     }
 }

@@ -36,12 +36,15 @@ class Running:
     warnings: list[str] = field(default_factory=list)
     log_handler: Any = None
     _closed: bool = field(default=False, repr=False)
+    _gate: Any = field(default=None, repr=False)
 
     def close(self) -> None:
         """Close the window, remove the translator and let the engine go.
 
         Safe to call twice and after a failed load.
         """
+        if self.bridges is not None:
+            self.bridges.close()  # the live bench: outputs to zero, workers ended
         if self.window is not None:
             self.window.close()
             self.window.deleteLater()
@@ -56,6 +59,32 @@ class Running:
         if self.bridges is not None:
             self.bridges.language.close()
         self.engine.deleteLater()
+
+
+def _close_gate(window: Any, bench: Any) -> Any:
+    """Hold a close request of `window` while a live bench is open, until it has closed safely.
+
+    The request is the bench's pending change, so asking again is the same request; a close that
+    leaves channels not safe keeps the window open (`leaveStuck`) until `leaveAnyway()`.
+    """
+    from PySide6.QtCore import QEvent, QObject, QTimer
+
+    def close_later() -> None:
+        # Not inside the close event that may have asked: Qt does not close from within it.
+        QTimer.singleShot(0, window.close)
+
+    class Gate(QObject):
+        def eventFilter(self, watched: Any, event: Any) -> bool:
+            if event.type() == QEvent.Type.Close and bench.request(
+                close_later, hold=True
+            ):
+                event.ignore()
+                return True
+            return False
+
+    gate = Gate(window)
+    window.installEventFilter(gate)
+    return gate
 
 
 def create(
@@ -99,9 +128,12 @@ def create(
     bridges.shell.apply_font()  # the application font starts as the setting says
     engine.loadFromModule("NanoApp.Screens", "Main")
     roots = engine.rootObjects()
-    return Running(
+    running = Running(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
+    if running.window is not None:
+        running._gate = _close_gate(running.window, bridges.bench)
+    return running
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -118,4 +150,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     if check:
         return 0
-    return running.app.exec()
+    try:
+        return running.app.exec()
+    finally:
+        running.bridges.close()

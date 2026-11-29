@@ -4,16 +4,21 @@ import hashlib
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 _STAMP = "nanoapp-stamp"
 _TAIL_LINES = 10
+_POLL = 0.1  # how often a running uv is checked for `stop` and for the time limit
+_TERMINATE_WAIT = 2.0
 
 
 class EnvironmentProblem(Exception):
     """A plugin's environment could not be built.
 
-    `cause` is "uv-missing", "lock-outdated", "lock-missing" or "build-failed".
+    `cause` is "uv-missing", "lock-outdated", "lock-missing", "build-failed" or
+    "cancelled" (the caller asked to stop).
     """
 
     def __init__(self, plugin: str, cause: str, message: str):
@@ -63,6 +68,11 @@ def is_current(folder: Path) -> bool:
         return False
 
 
+def is_ready(plugin: str, folder: Path) -> bool:
+    """True when `ensure` would find the stamp and build nothing; starts no process."""
+    return is_current(folder)
+
+
 def _tail(text: str) -> str:
     lines = [line for line in text.splitlines() if line.strip()]
     return "\n".join(lines[-_TAIL_LINES:])
@@ -73,6 +83,66 @@ def _lock_outdated(stderr: str) -> bool:
     return "lockfile" in low and ("needs to be updated" in low or "--locked" in low)
 
 
+def _cancelled(plugin: str) -> EnvironmentProblem:
+    return EnvironmentProblem(
+        plugin,
+        "cancelled",
+        f"Building the environment of plugin {plugin} was cancelled.",
+    )
+
+
+def _run(
+    command: list[str],
+    folder: Path,
+    env: dict[str, str],
+    timeout: float,
+    stop: threading.Event | None,
+    plugin: str,
+) -> subprocess.CompletedProcess[str]:
+    """Run uv like `subprocess.run`, but end it early when `stop` is set."""
+    proc = subprocess.Popen(
+        command,
+        cwd=folder,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        errors="replace",
+    )
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            out, err = proc.communicate(
+                timeout=max(0.0, min(_POLL, deadline - time.monotonic()))
+            )
+        except subprocess.TimeoutExpired as exc:
+            if stop is not None and stop.is_set():
+                _end(proc)
+                raise _cancelled(plugin) from None
+            if time.monotonic() >= deadline:
+                partial = exc.stderr
+                _end(proc)
+                raise subprocess.TimeoutExpired(
+                    command, timeout, stderr=partial
+                ) from None
+            continue
+        except BaseException:
+            _end(proc)
+            raise
+        return subprocess.CompletedProcess(command, proc.returncode, out, err)
+
+
+def _end(proc: subprocess.Popen[str]) -> None:
+    """Terminate uv, then kill it if it does not go."""
+    proc.terminate()
+    try:
+        proc.communicate(timeout=_TERMINATE_WAIT)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+
+
 def ensure(
     plugin: str,
     folder: Path,
@@ -81,8 +151,13 @@ def ensure(
     python: str | None = None,
     offline: bool = False,
     timeout: float = 600.0,
+    stop: threading.Event | None = None,
 ) -> Path:
-    """Make `<folder>/.venv` match the plugin's lock file and return its interpreter."""
+    """Make `<folder>/.venv` match the plugin's lock file and return its interpreter.
+
+    When `stop` is set while uv runs, uv is ended and EnvironmentProblem with cause
+    "cancelled" is raised (within a fraction of a second).
+    """
     folder = Path(folder)
     if is_current(folder):
         return python_path(folder)
@@ -112,25 +187,19 @@ def ensure(
         for key, value in os.environ.items()
         if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
     }
+    if stop is not None and stop.is_set():
+        raise _cancelled(plugin)
     # A half-built environment must not look current.
     _stamp_path(folder).unlink(missing_ok=True)
     try:
-        done = subprocess.run(
-            command,
-            cwd=folder,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-        )
+        done = _run(command, folder, env, timeout, stop, plugin)
     except FileNotFoundError:
         raise EnvironmentProblem(
             plugin,
             "uv-missing",
             f"Plugin {plugin} needs its own environment, but uv was not found "
-            "and NanoApp needs it to build one.",
+            "and NanoApp needs it to build one. Install uv (https://docs.astral.sh/uv/) "
+            "and try again.",
         ) from None
     except subprocess.TimeoutExpired as exc:
         partial = exc.stderr
@@ -159,3 +228,85 @@ def ensure(
     if fingerprint is not None:
         _stamp_path(folder).write_text(fingerprint, encoding="utf-8")
     return python_path(folder)
+
+
+class _Build:
+    def __init__(self) -> None:
+        self.stop = threading.Event()
+        self.waiters: set[threading.Event] = set()
+        self.done = False
+        self.result: Path | None = None
+        self.error: BaseException | None = None
+        self.thread: threading.Thread | None = None
+
+
+class Builds:
+    """Builds environments for those who wait, one build per plugin at a time.
+
+    `wait` returns when the build is over; whoever waits can leave at any moment (by
+    setting its `wake` event) without hurting the others. The build goes on while
+    anyone still waits; when the last one leaves, uv is stopped, in the background.
+    """
+
+    def __init__(self, **options: object):
+        self._options = options
+        self._lock = threading.Lock()
+        self._running: dict[str, _Build] = {}
+
+    def wait(self, plugin: str, folder: Path, wake: threading.Event) -> Path:
+        """The interpreter of `plugin`, once built; `wake` set earlier ends the wait.
+
+        Raises what `ensure` raises, and EnvironmentProblem "cancelled" when `wake`
+        was set before the build ended. The same event is also set when the build ends.
+        """
+        with self._lock:
+            build = self._running.get(plugin)
+            fresh = build is None or build.stop.is_set()
+            if fresh:
+                previous = build.thread if build is not None else None
+                build = _Build()
+                self._running[plugin] = build
+                build.thread = threading.Thread(
+                    target=self._run,
+                    args=(plugin, Path(folder), build, previous),
+                    name=f"build-{plugin}",
+                    daemon=True,
+                )
+            assert build is not None
+            build.waiters.add(wake)
+            if fresh:
+                assert build.thread is not None
+                build.thread.start()
+        wake.wait()
+        with self._lock:
+            build.waiters.discard(wake)
+            finished = build.done
+            if not finished and not build.waiters:
+                build.stop.set()
+        if not finished:
+            raise _cancelled(plugin)
+        if build.error is not None:
+            raise build.error
+        assert build.result is not None
+        return build.result
+
+    def _run(
+        self,
+        plugin: str,
+        folder: Path,
+        build: _Build,
+        previous: threading.Thread | None,
+    ) -> None:
+        if previous is not None:
+            previous.join()  # a stopped build of the same folder is still ending
+        try:
+            build.result = ensure(plugin, folder, stop=build.stop, **self._options)
+        except BaseException as exc:
+            build.error = exc
+        with self._lock:
+            build.done = True
+            if self._running.get(plugin) is build:
+                del self._running[plugin]
+            waiting = list(build.waiters)
+        for wake in waiting:
+            wake.set()

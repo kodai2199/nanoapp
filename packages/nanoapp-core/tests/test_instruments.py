@@ -1,6 +1,7 @@
 """Instruments against real workers running the file source meter plugin."""
 
 import collections
+import dataclasses
 import importlib.util
 import os
 import signal
@@ -10,8 +11,15 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, instruments, plugins
-from nanoapp_core.instruments import InstrumentLost, Instruments, State
+from nanoapp_core import bench, environments, instruments, plugins
+from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.instruments import (
+    InstrumentBusy,
+    InstrumentExists,
+    InstrumentLost,
+    Instruments,
+    State,
+)
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk._protocol import RemoteError
 
@@ -94,6 +102,16 @@ class Rig:
 
     def directory(self, name):
         return self.tmp_path / name
+
+    def instrument(self, name, **extra):
+        """An instrument of the same kind as the rig's, not yet in it."""
+        spec = {
+            "driver": "file-source-meter",
+            "address": str(self.directory(name)),
+            **DEFAULTS,
+            **extra,
+        }
+        return bench.parse({"instruments": {name: spec}}).instruments[name]
 
     def flags(self, name, **flags):
         self.directory(name).mkdir(parents=True, exist_ok=True)
@@ -524,3 +542,526 @@ def test_neither_timeout_nor_quiet_falls_back_to_the_call_timeout(make):
     with pytest.raises(InstrumentLost):
         rig.instruments.request("m", "identify")
     assert time.monotonic() - started < 1.2
+
+
+# instruments that change while the object lives
+
+
+def test_add_takes_an_instrument_not_connected(make):
+    rig = make({"a": {}})
+    status = rig.instruments.add(rig.instrument("b"))
+    assert status.state is State.NOT_CONNECTED
+    assert status.address == str(rig.directory("b"))
+    assert rig.instruments.names() == ["a", "b"]
+    assert rig.pids == []
+    assert rig.connected("b").identity == "File source meter b"
+    assert rig.instruments.status("a").state is State.NOT_CONNECTED
+
+
+def test_add_refuses_a_name_in_use_and_a_closed_object(make):
+    rig = make({"a": {}})
+    with pytest.raises(InstrumentExists, match="named 'a'") as caught:
+        rig.instruments.add(rig.instrument("a"))
+    assert isinstance(caught.value, KeyError)
+    assert rig.instruments.names() == ["a"]
+    rig.instruments.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        rig.instruments.add(rig.instrument("b"))
+    with pytest.raises(RuntimeError, match="closed"):
+        rig.instruments.replace("a", rig.instrument("a", address="/x"))
+
+
+def test_remove_ends_the_worker_and_forgets_the_instrument(make):
+    rig = make({"a": {}, "b": {}})
+    rig.connected("a")
+    rig.instruments.remove("a")
+    assert rig.instruments.names() == ["b"]
+    assert rig.states("a") == [State.CONNECTING, State.CONNECTED, State.NOT_CONNECTED]
+    with pytest.raises(KeyError):
+        rig.instruments.status("a")
+    with pytest.raises(KeyError):
+        rig.instruments.remove("a")
+    rig.assert_gone()
+    rig.instruments.add(rig.instrument("a"))  # the name is free again
+    assert rig.state("a") is State.NOT_CONNECTED
+
+
+def test_replace_with_a_new_address_disconnects(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    other = rig.directory("elsewhere")
+    status = rig.instruments.replace("a", rig.instrument("a", address=str(other)))
+    assert status.state is State.NOT_CONNECTED
+    assert status.address == str(other)
+    assert rig.states("a")[-1] is State.NOT_CONNECTED
+    rig.assert_gone()
+    assert rig.connected("a").address == str(other)
+    assert filemeter.connects(other) == 1
+
+
+@pytest.mark.parametrize(
+    "change", [{"call_timeout": 7.0}, {"connect_timeout": 0.7}, {"check_every": 0.3}]
+)
+def test_replace_with_new_timeouts_disconnects(make, change):
+    rig = make({"a": {}})
+    rig.connected("a")
+    status = rig.instruments.replace("a", rig.instrument("a", **change))
+    assert status.state is State.NOT_CONNECTED
+    rig.assert_gone()
+
+
+def test_replace_with_another_driver_disconnects(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    status = rig.instruments.replace("a", rig.instrument("a", driver="no-such-driver"))
+    assert status.state is State.NOT_CONNECTED
+    assert status.driver == "no-such-driver"
+    assert rig.instruments.connect("a").state is State.NOT_REACHABLE
+    rig.assert_gone()
+
+
+def test_replace_of_a_not_reachable_instrument_starts_afresh(make):
+    rig = make({"a": {}})
+    rig.flags("a", fail=["connect"])
+    assert rig.instruments.connect("a").state is State.NOT_REACHABLE
+    status = rig.instruments.replace(
+        "a", rig.instrument("a", address=str(rig.directory("b")))
+    )
+    assert (status.state, status.reason) == (State.NOT_CONNECTED, None)
+
+
+def test_a_rename_keeps_a_live_connection(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    (pid,) = rig.pids
+    status = rig.instruments.replace(
+        "a", rig.instrument("z", address=str(rig.directory("a")))
+    )
+    assert (status.name, status.state) == ("z", State.CONNECTED)
+    assert rig.instruments.names() == ["z"]
+    assert rig.instruments.pids() == [pid]
+    assert rig.instruments.request("z", "identify")
+    with pytest.raises(KeyError):
+        rig.instruments.request("a", "identify")
+    assert rig.states("a") == [State.CONNECTING, State.CONNECTED]
+    assert rig.history["z"][-1].name == "z"  # the change is told under the new name
+    assert len(rig.pids) == 1
+    assert filemeter.connects(rig.directory("a")) == 1
+
+
+def test_new_limits_keep_a_live_connection_silently(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    before = list(rig.history["a"])
+    new = dataclasses.replace(rig.instrument("a"), limits={"max_voltage": 3.0})
+    status = rig.instruments.replace("a", new)
+    assert status.state is State.CONNECTED
+    assert rig.history["a"] == before
+    assert len(rig.pids) == 1
+    assert rig.instruments.pids() == rig.pids
+
+
+def test_a_rename_to_a_name_in_use_changes_nothing(make):
+    rig = make({"a": {}, "b": {}})
+    rig.connected("a")
+    with pytest.raises(InstrumentExists):
+        rig.instruments.replace("a", rig.instrument("b"))
+    assert rig.instruments.names() == ["a", "b"]
+    assert rig.state("a") is State.CONNECTED
+
+
+def test_changing_one_instrument_never_touches_another(make):
+    rig = make({"a": {}, "b": {}})
+    rig.connected("a")
+    rig.connected("b")
+    pid_b = rig.pids[1]
+    before = rig.instruments.status("b")
+    history = list(rig.history["b"])
+    instruments_ = rig.instruments
+    instruments_.replace("a", rig.instrument("a", address=str(rig.directory("a2"))))
+    instruments_.connect("a")
+    instruments_.replace("a", rig.instrument("c", address=str(rig.directory("a2"))))
+    instruments_.replace(
+        "c", dataclasses.replace(rig.instrument("c"), limits={"x": 1.0})
+    )
+    instruments_.add(rig.instrument("d"))
+    instruments_.connect("d")
+    instruments_.remove("d")
+    instruments_.remove("c")
+    assert instruments_.names() == ["b"]
+    assert instruments_.status("b") == before
+    assert instruments_.pids() == [pid_b]
+    assert rig.history["b"] == history
+    assert filemeter.connects(rig.directory("b")) == 1
+
+
+def test_a_held_instrument_cannot_be_removed_or_disconnected_by_replace(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    rig.instruments.hold(["a"])
+    with pytest.raises(InstrumentBusy) as caught:
+        rig.instruments.remove("a")
+    assert caught.value.name == "a"
+    with pytest.raises(InstrumentBusy):
+        rig.instruments.replace("a", rig.instrument("a", address="/elsewhere"))
+    assert rig.state("a") is State.CONNECTED
+    # a change that disconnects nothing is fine, and the hold follows a rename
+    rig.instruments.replace(
+        "a", dataclasses.replace(rig.instrument("a"), limits={"x": 1.0})
+    )
+    rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
+    with pytest.raises(InstrumentBusy):
+        rig.instruments.remove("z")
+    rig.instruments.release(["z"])
+    rig.instruments.remove("z")
+    assert rig.instruments.names() == []
+    rig.assert_gone()
+
+
+def test_the_idle_check_watches_an_instrument_added_later(make):
+    rig = make({"a": {"check_every": 0}})  # no check thread yet
+    rig.instruments.add(rig.instrument("n"))
+    rig.connected("n")
+    rig.flags("n", hang=["identify"])
+    assert rig.wait_for("n", State.NOT_RESPONDING)
+    assert "identify" in rig.instruments.status("n").reason
+    rig.assert_gone()
+
+
+def test_the_idle_check_forgets_a_removed_instrument(make):
+    rig = make({"a": {}, "b": {}})
+    rig.connected("a")
+    rig.connected("b")
+    rig.instruments.remove("a")
+    rig.flags("b", hang=["identify"])
+    assert rig.wait_for("b", State.NOT_RESPONDING)  # the check still goes round
+    assert rig.states("a")[-1] is State.NOT_CONNECTED
+    assert rig.instruments.names() == ["b"]
+
+
+# preparing the driver
+
+
+def test_a_driver_to_prepare_goes_through_preparing(make, monkeypatch):
+    gate = threading.Event()
+    real = environments.ensure
+
+    def slow(plugin, folder, **kwargs):
+        assert gate.wait(WAIT)
+        return real(plugin, folder, **kwargs)
+
+    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
+    monkeypatch.setattr(environments, "ensure", slow)
+    rig = make()
+    thread = threading.Thread(target=rig.instruments.connect, args=("m",), daemon=True)
+    thread.start()
+    assert rig.wait_for("m", State.PREPARING)
+    assert rig.pids == []
+    gate.set()
+    thread.join(WAIT)
+    assert rig.states("m") == [State.PREPARING, State.CONNECTING, State.CONNECTED]
+
+
+def test_a_ready_environment_skips_preparing(make, monkeypatch):
+    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: True)
+    rig = make()
+    rig.connected()
+    assert rig.states("m") == [State.CONNECTING, State.CONNECTED]
+
+
+@pytest.mark.parametrize(
+    "cause, message, words",
+    [
+        ("uv-missing", "uv was not found; install uv and try again", "install uv"),
+        ("lock-outdated", "the uv.lock is old; run `uv lock` in the folder", "uv lock"),
+        ("build-failed", "Building the environment failed.\nerror: no", "error: no"),
+    ],
+)
+def test_a_failed_build_is_not_reachable_with_the_reason(
+    make, monkeypatch, cause, message, words
+):
+    def broken(plugin, folder, **kwargs):
+        raise EnvironmentProblem(plugin, cause, message)
+
+    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
+    monkeypatch.setattr(environments, "ensure", broken)
+    rig = make()
+    status = rig.instruments.connect("m")
+    assert status.state is State.NOT_REACHABLE
+    assert status.reason == message and words in status.reason
+    assert rig.states("m") == [State.PREPARING, State.NOT_REACHABLE]
+    assert rig.pids == []
+
+
+# changes that race, and holds that follow a rename
+
+
+def in_thread(call, *args):
+    """Run `call(*args)` on a thread; returns the thread and a list for its result or error."""
+    out = []
+
+    def body():
+        try:
+            out.append(call(*args))
+        except BaseException as exc:
+            out.append(exc)
+
+    thread = threading.Thread(target=body, daemon=True)
+    thread.start()
+    return thread, out
+
+
+def test_two_concurrent_renames_of_one_instrument_leave_the_map_consistent(make):
+    rig = make({"seed": {}})
+    for round_ in range(40):
+        old = f"a{round_}"
+        rig.instruments.add(rig.instrument(old))
+        barrier = threading.Barrier(2)
+
+        def rename(new, old=old, barrier=barrier):
+            barrier.wait(WAIT)
+            return rig.instruments.replace(old, rig.instrument(new))
+
+        first, one = in_thread(rename, f"b{round_}")
+        second, two = in_thread(rename, f"c{round_}")
+        first.join(WAIT)
+        second.join(WAIT)
+        results = one + two
+        assert len(results) == 2
+        won = [r for r in results if not isinstance(r, BaseException)]
+        lost = [r for r in results if isinstance(r, BaseException)]
+        assert len(won) == 1 and len(lost) == 1, results
+        assert isinstance(lost[0], KeyError), lost  # the old name had vanished
+        (new,) = [n for n in rig.instruments.names() if n.endswith(str(round_))]
+        assert new == won[0].name
+        # Key, status and instrument all say the same.
+        assert rig.instruments.status(new).name == new
+        assert rig.instruments.entry(new)
+    assert len(rig.instruments.names()) == 41
+
+
+def test_two_concurrent_removes_of_one_instrument_leave_one_error(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    barrier = threading.Barrier(2)
+
+    def remove():
+        barrier.wait(WAIT)
+        return rig.instruments.remove("a")
+
+    first, one = in_thread(remove)
+    second, two = in_thread(remove)
+    first.join(WAIT)
+    second.join(WAIT)
+    results = one + two
+    assert sorted(type(r).__name__ for r in results) == ["KeyError", "NoneType"]
+    assert rig.instruments.names() == []
+    rig.assert_gone()
+
+
+def test_release_by_the_old_name_after_a_rename_drops_the_hold(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    rig.instruments.hold(["a"])
+    rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
+    with pytest.raises(InstrumentBusy):
+        rig.instruments.remove("z")
+    rig.instruments.release(["a"])
+    rig.instruments.remove("z")
+    assert rig.instruments.names() == []
+    rig.assert_gone()
+
+
+def test_release_by_the_new_name_after_a_rename_drops_the_hold(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    rig.instruments.hold(["a"])
+    rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
+    rig.instruments.release(["z"])
+    rig.instruments.remove("z")
+    assert rig.instruments.names() == []
+    rig.assert_gone()
+
+
+def test_a_release_that_does_not_match_changes_nothing(make):
+    rig = make({"a": {}})
+    rig.connected("a")
+    rig.instruments.hold(["a"])
+    rig.instruments.release(["nobody"])
+    with pytest.raises(InstrumentBusy):
+        rig.instruments.remove("a")
+    rig.instruments.release(["a"])
+    rig.instruments.release(["a"])  # more releases than holds: harmless
+    rig.instruments.remove("a")
+
+
+def test_a_hold_cannot_slip_in_while_the_instrument_is_being_removed(make):
+    rig = make({"a": {"call_timeout": 1.5}})
+    rig.connected("a")
+    rig.flags("a", hang=["disconnect"])  # the removal takes its while
+    thread, out = in_thread(rig.instruments.remove, "a")
+    slot = rig.instruments._slots["a"]
+    deadline = time.monotonic() + WAIT
+    while slot.going is None:
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+    with pytest.raises(KeyError, match="being removed"):
+        rig.instruments.hold(["a"])
+    thread.join(WAIT)
+    assert out == [None]
+    assert rig.instruments.names() == []
+    with pytest.raises(KeyError):
+        rig.instruments.hold(["a"])
+    assert slot.held == 0
+    rig.assert_gone()
+
+
+# a build or a connect in progress never blocks a change or `close`
+
+
+class Build:
+    """An environment that is never ready, built by a function the test controls."""
+
+    def __init__(self):
+        self.gate = threading.Event()
+        self.calls = []
+        self.stops = []
+        self.entered = threading.Event()
+        self.real = environments.ensure
+
+    def __call__(self, plugin, folder, *, stop, **kwargs):
+        self.calls.append(plugin)
+        self.stops.append(stop)
+        self.entered.set()
+        while not self.gate.wait(0.01):
+            if stop.is_set():
+                raise EnvironmentProblem(plugin, "cancelled", "stopped")
+        return self.real(plugin, folder, stop=stop, **kwargs)
+
+
+@pytest.fixture
+def slow_build(monkeypatch):
+    build = Build()
+    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
+    monkeypatch.setattr(environments, "ensure", build)
+    yield build
+    build.gate.set()  # no build is left waiting, whatever the test did
+
+
+QUICK = 1.5  # what "returns at once" means here, on a loaded machine
+
+
+def preparing(rig, build, name="m"):
+    """Start `connect(name)` and wait until it is in its build."""
+    thread, out = in_thread(rig.instruments.connect, name)
+    assert rig.wait_for(name, State.PREPARING)
+    assert build.entered.wait(WAIT)
+    return thread, out
+
+
+def timed(call, *args):
+    started = time.monotonic()
+    result = call(*args)
+    assert time.monotonic() - started < QUICK
+    return result
+
+
+def test_remove_during_a_build_returns_at_once_and_starts_no_worker(make, slow_build):
+    rig = make()
+    thread, out = preparing(rig, slow_build)
+    timed(rig.instruments.remove, "m")
+    thread.join(WAIT)
+    assert not thread.is_alive()
+    assert out[0].state is State.NOT_CONNECTED
+    assert rig.instruments.names() == []
+    assert slow_build.stops[0].is_set()  # nobody else wants the build
+    slow_build.gate.set()
+    assert rig.pids == []  # the abandoned connect never started a worker
+    assert rig.states("m") == [State.PREPARING, State.NOT_CONNECTED]
+
+
+def test_disconnect_during_a_build_returns_at_once(make, slow_build):
+    rig = make()
+    thread, out = preparing(rig, slow_build)
+    timed(rig.instruments.disconnect, "m")
+    thread.join(WAIT)
+    assert out[0].state is State.NOT_CONNECTED
+    assert rig.state("m") is State.NOT_CONNECTED
+    slow_build.gate.set()
+    assert rig.pids == []
+    assert rig.instruments.connect("m").state is State.CONNECTED  # and it still can
+
+
+def test_a_replace_that_disconnects_during_a_build_returns_at_once(make, slow_build):
+    rig = make()
+    thread, out = preparing(rig, slow_build)
+    other = str(rig.directory("elsewhere"))
+    status = timed(rig.instruments.replace, "m", rig.instrument("m", address=other))
+    assert (status.state, status.address) == (State.NOT_CONNECTED, other)
+    thread.join(WAIT)
+    assert out[0].state is State.NOT_CONNECTED
+    slow_build.gate.set()
+    assert rig.pids == []
+
+
+def test_a_rename_during_a_build_waits_for_nothing_and_the_connect_goes_on(
+    make, slow_build
+):
+    rig = make()
+    thread, out = preparing(rig, slow_build)
+    status = timed(
+        rig.instruments.replace,
+        "m",
+        rig.instrument("z", address=str(rig.directory("m"))),
+    )
+    assert (status.name, status.state) == ("z", State.PREPARING)
+    assert not slow_build.stops[0].is_set()
+    slow_build.gate.set()
+    thread.join(WAIT)
+    assert out[0].state is State.CONNECTED and out[0].name == "z"
+    assert rig.instruments.request("z", "identify")
+
+
+def test_close_during_a_build_returns_at_once(make, slow_build):
+    rig = make()
+    thread, out = preparing(rig, slow_build)
+    timed(rig.instruments.close)
+    thread.join(WAIT)
+    assert not thread.is_alive()
+    assert rig.state("m") is State.NOT_CONNECTED
+    assert slow_build.stops[0].is_set()
+    slow_build.gate.set()
+    assert rig.pids == []
+
+
+def test_leaving_one_waiter_does_not_fail_the_other_on_the_same_build(make, slow_build):
+    rig = make({"a": {}, "b": {}})
+    # Both file-source-meter instruments wait for the same plugin's build.
+    first, one = in_thread(rig.instruments.connect, "a")
+    second, two = in_thread(rig.instruments.connect, "b")
+    assert rig.wait_for("a", State.PREPARING) and rig.wait_for("b", State.PREPARING)
+    assert slow_build.entered.wait(WAIT)
+    deadline = time.monotonic() + WAIT
+    while len(rig.instruments._builds._running["file-source-meter"].waiters) < 2:
+        assert time.monotonic() < deadline  # until both are really waiting
+        time.sleep(0.005)
+    timed(rig.instruments.remove, "a")
+    first.join(WAIT)
+    assert one[0].state is State.NOT_CONNECTED
+    assert not slow_build.stops[0].is_set()  # b still wants it
+    slow_build.gate.set()
+    second.join(WAIT)
+    assert two[0].state is State.CONNECTED
+    assert len(slow_build.calls) == 1
+    assert len(rig.pids) == 1
+
+
+def test_a_connect_stopped_while_its_worker_starts_never_touches_the_instrument(make):
+    rig = make({"m": {"connect_timeout": 30}})
+    rig.flags("m", hang=["connect"])
+    thread, out = in_thread(rig.instruments.connect, "m")
+    assert rig.wait_pids(1)
+    timed(rig.instruments.remove, "m")
+    thread.join(WAIT)
+    assert not thread.is_alive()
+    rig.assert_gone()

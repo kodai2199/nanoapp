@@ -1,0 +1,91 @@
+[project]
+name = "finders"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.4.0"]
+
+# test plugin: one driver per way a search can end (found, nothing, slow, raising,
+# crashing, no search, simulated). No dev group, so its environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = [
+    "finders:Pair",
+    "finders:Bare",
+    "finders:Empty",
+    "finders:Sleeper",
+    "finders:Raiser",
+    "finders:Crasher",
+    "finders:Plain",
+    "finders:Pretend",
+]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "finders:Pair"
+kind = "driver"
+name = "Pair finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+discover = true
+
+[[tool.nanoapp.declared]]
+entry = "finders:Bare"
+kind = "driver"
+name = "Bare finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+discover = true
+
+[[tool.nanoapp.declared]]
+entry = "finders:Empty"
+kind = "driver"
+name = "Empty finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+discover = true
+
+[[tool.nanoapp.declared]]
+entry = "finders:Sleeper"
+kind = "driver"
+name = "Sleeping finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+discover = true
+
+[[tool.nanoapp.declared]]
+entry = "finders:Raiser"
+kind = "driver"
+name = "Raising finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+discover = true
+
+[[tool.nanoapp.declared]]
+entry = "finders:Crasher"
+kind = "driver"
+name = "Crashing finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+discover = true
+
+[[tool.nanoapp.declared]]
+entry = "finders:Plain"
+kind = "driver"
+name = "Plain driver"
+roles = ["SourceMeter"]
+channels = ["a"]
+
+[[tool.nanoapp.declared]]
+entry = "finders:Pretend"
+kind = "driver"
+name = "Pretend finder"
+roles = ["SourceMeter"]
+channels = ["a"]
+simulated = true
+discover = true
+# <<< nanoapp

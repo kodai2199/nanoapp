@@ -221,8 +221,9 @@ def test_a_loan_stops_the_bench_and_a_give_back_starts_it_again(
     assert "in-run" in [r.code for r in view.waiting]
     assert "paused" not in [r.code for r in view.waiting]
     during = reads(tmp_path)
-    # a negative: give the bench the time of several ticks (READ is 0.05 s) to read
-    threading.Event().wait(0.4)
+    # a negative, counted: the agent goes round its loop (a tick, READ) several more
+    # times and reads nothing
+    rig.waits.wait_for_rounds(rig.waits.rounds + 3)
     assert reads(tmp_path) == during
     assert rig.live.pids() == pids and rig.live.instruments is loan.instruments
     assert [i.state for i in rig.view().instruments] == ["connected"]
@@ -489,6 +490,7 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
         ("remove", lambda: live.remove_instrument("m")),
         ("rename", lambda: live.rename_instrument("m", "m2")),
         ("set_address", lambda: live.set_address("m", str(tmp_path / "other"))),
+        ("search", live.search),
         ("close", live.close),
     ]
     for label, action in actions:
@@ -501,7 +503,6 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
     live.rename_instrument("n", "n2")
     live.set_address("n2", str(tmp_path / "n-elsewhere"))
     live.add_instrument("x", "file-source-meter", str(tmp_path / "x"))
-    live.search()
     live.cancel_search()
     live.remove_instrument("x")
     live.remove_instrument("n2")

@@ -1,4 +1,4 @@
-"""One rule for numbers a person types, and it is the same as the live bench's."""
+"""One rule for the numbers a person types, pinned: the live bench and the experiments use it."""
 
 from __future__ import annotations
 
@@ -8,19 +8,34 @@ import pytest
 from nanoapp_core import live
 from nanoapp_core.numtext import parse_number
 
-TABLE = [
-    "25",
-    "+5",
-    "-5",
-    "1e-3",
-    "1E3",
-    " 0,01 ",
-    "0.5",
-    ".5",
-    "5.",
-    ",5",
-    "1,0",
-    "1,000",
+# the text, and the number it is (None: refused)
+ACCEPTED = [
+    ("25", 25.0),
+    ("+5", 5.0),
+    ("-5", -5.0),
+    ("1e-3", 0.001),
+    ("1E3", 1000.0),
+    (" 0,01 ", 0.01),
+    ("0,5", 0.5),
+    ("0.5", 0.5),
+    (".5", 0.5),
+    ("5.", 5.0),
+    (",5", 0.5),
+    ("1,0", 1.0),
+    ("1,000", 1.0),  # the comma is a decimal separator, never a thousands one
+    (" 1", 1.0),
+    ("1 ", 1.0),
+    ("\t7\n", 7.0),
+    ("-0", 0.0),
+    ("0", 0.0),
+    ("-0.0", 0.0),
+    ("1e+2", 100.0),
+    ("1.5e-2", 0.015),
+    ("1,5e1", 15.0),
+    ("1.", 1.0),
+    ("1e-400", 0.0),
+]
+REFUSED = [
     "1,0,0",
     "1.0.0",
     "1_0",
@@ -28,7 +43,6 @@ TABLE = [
     "1 0",
     "",
     " ",
-    "  ",
     "abc",
     "1e",
     "e5",
@@ -37,31 +51,26 @@ TABLE = [
     "0x10",
     "1e400",
     "-1e400",
-    "1e-400",
     "inf",
     "-inf",
     "Infinity",
     "+nan",
     "nan",
     "NaN",
-    "١٢",
-    "٣.٥",
-    " 1",
-    "1 ",
-    "\t7\n",
-    "-0",
-    "0",
-    "-0.0",
-    "1e+2",
-    "1.5e-2",
-    "1,5e1",
-    "1.",
     "+",
     "-",
     ".",
     ",",
     "12abc",
+    # digits of other scripts are not digits here
+    "١٢",
+    "٣.٥",
     "٣",
+    "१२",
+    "１２",  # full-width
+    "1e٣",
+    "²",
+    # not text
     5,
     5.0,
     None,
@@ -71,25 +80,39 @@ TABLE = [
 ]
 
 
-def live_answer(text):
-    try:
-        return live._parse_number(text)
-    except live._Invalid:
-        return None
+@pytest.mark.parametrize("text, number", ACCEPTED, ids=[repr(t) for t, _ in ACCEPTED])
+def test_it_reads_what_it_accepts(text, number) -> None:
+    found = parse_number(text)
+    assert found == number and type(found) is float
+    assert math.copysign(1, found) == math.copysign(1, number)  # never -0
 
 
-@pytest.mark.parametrize("text", TABLE, ids=repr)
-def test_it_answers_as_the_live_bench_does(text) -> None:
-    mine, theirs = parse_number(text), live_answer(text)
-    assert mine == theirs
-    assert type(mine) is type(theirs)
-    if mine is not None:
-        assert math.copysign(1, mine) == math.copysign(1, theirs)  # no -0
+@pytest.mark.parametrize("text", REFUSED, ids=repr)
+def test_it_refuses_everything_else(text) -> None:
+    assert parse_number(text) is None
 
 
-def test_what_it_reads_and_what_it_refuses() -> None:
-    assert parse_number("0,5") == 0.5
-    assert parse_number(" 1e-3 ") == 0.001
-    assert parse_number("-0") == 0.0 and math.copysign(1, parse_number("-0")) == 1
-    for refused in ["1_0", "1 000", "1,0,0", "inf", "nan", "", "1e400", None, 5]:
-        assert parse_number(refused) is None
+@pytest.mark.parametrize(
+    "text, code",
+    [
+        ("abc", "not-a-number"),
+        ("1_0", "not-a-number"),
+        ("١٢", "not-a-number"),
+        ("", "not-a-number"),
+        (5, "not-a-number"),
+        ("inf", "not-finite"),
+        ("-Infinity", "not-finite"),
+        ("nan", "not-finite"),
+        ("1e999", "not-finite"),
+    ],
+    ids=repr,
+)
+def test_the_live_bench_uses_it_and_says_why_not(text, code) -> None:
+    with pytest.raises(live._Invalid) as caught:
+        live._typed(text)
+    assert caught.value.args[0] == code
+    assert not hasattr(live, "_parse_number")  # the one copy is `numtext`'s
+
+
+def test_the_live_bench_reads_what_it_reads() -> None:
+    assert live._typed("0,5") == 0.5 and live._typed("1,000") == 1.0

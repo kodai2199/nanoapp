@@ -155,10 +155,11 @@ class _Slot:
 class _Listener:
     """One more set of callbacks beside the constructor's; `live` False once removed."""
 
-    def __init__(self, on_change, on_notice, on_log):
+    def __init__(self, on_change, on_notice, on_log, on_request=None):
         self.on_change = on_change
         self.on_notice = on_notice
         self.on_log = on_log
+        self.on_request = on_request
         self.live = True
 
 
@@ -605,6 +606,7 @@ class Instruments:
         with `quiet` alone there is no total limit (a long call that keeps talking lives).
         """
         slot = self._slot(name)
+        self._asked(name, method)
         with slot.op:
             conn = self._connected(slot)
             if conn is None:
@@ -836,11 +838,13 @@ class Instruments:
         on_change: Callable[[Status], None] | None = None,
         on_notice: Callable[[str, str, dict], None] | None = None,
         on_log: Callable[[str, str], None] | None = None,
+        on_request: Callable[[str, str], None] | None = None,
     ) -> Callable[[], None]:
         """Also tell these callbacks, after the ones given at construction; returns the
         function that stops telling them (safe to call twice, or while being told: a
-        callback removed is never called again, though one call already begun may end)."""
-        listener = _Listener(on_change, on_notice, on_log)
+        callback removed is never called again, though one call already begun may end).
+        `on_request(name, method)` is told of every request just before it is sent."""
+        listener = _Listener(on_change, on_notice, on_log, on_request)
         with self._lock:
             self._listeners.append(listener)
 
@@ -900,6 +904,15 @@ class Instruments:
         for call in self._callbacks(self._on_notice, "on_notice"):
             try:
                 call(name, method, params)
+            except Exception:
+                pass
+
+    def _asked(self, name: str, method: str) -> None:
+        """Tell the listeners that `method` is about to be sent to `name`: before the
+        request goes, so a notice the call brings is told after it."""
+        for call in self._callbacks(None, "on_request"):
+            try:
+                call(name, method)
             except Exception:
                 pass
 

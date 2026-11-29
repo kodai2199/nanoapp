@@ -119,6 +119,7 @@ class Waits:
         self.seen = {}
         self.released = threading.Event()
         self.stepped = threading.Condition()
+        self.rounds = 0  # tick pauses begun: one more each time an agent goes round
 
     def tick(self):
         with self.cond:
@@ -141,7 +142,20 @@ class Waits:
                 assert left > 0, f"only {self.steps} step delays, wanted {count}"
                 self.stepped.wait(left)
 
+    def wait_for_rounds(self, count, timeout=WAIT):
+        """Block until `count` tick pauses were begun (an agent went round its loop)."""
+        deadline = time.monotonic() + timeout
+        with self.stepped:
+            while self.rounds < count:
+                left = deadline - time.monotonic()
+                assert left > 0, f"only {self.rounds} rounds, wanted {count}"
+                self.stepped.wait(left)
+
     def __call__(self, event, seconds):
+        if seconds == READ:
+            with self.stepped:
+                self.rounds += 1
+                self.stepped.notify_all()
         if seconds != READ:
             with self.stepped:
                 self.steps += 1

@@ -1,0 +1,690 @@
+"""Lending, settled after review: what a loan must never leave undone, and what the bench
+believes of the outputs when it ends. Real workers on file meters; events, not sleeps."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from nanoapp_core import session as session_module
+from nanoapp_core.instruments import Instruments
+from nanoapp_core.live import BenchRefused, LiveBench
+from nanoapp_core.runstate import RunState
+from nanoapp_core.session import Refused
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+running = load("test_lend_run_for_review", HERE / "test_lend_run.py")
+lending = running.lending
+support = running.support
+make_rig = running.make_rig
+token = running.token
+lend = running.lend
+borrow = running.borrow
+calls = running.calls
+short_waits = running.short_waits
+two_rig = running.two_rig
+bench_rig = lending.bench_rig
+refusal = lending.refusal
+until = lending.until
+BOTH = lending.BOTH
+WAIT = lending.WAIT
+
+OK = session_module.RunResult("r", RunState.DONE, None, None, True, ())
+NOT_SAFE = session_module.RunResult(
+    "r", RunState.FAILED, "x", None, False, ("m: boom",)
+)
+
+
+class Boom(BaseException):
+    """What a Ctrl+C is to the code: not an `Exception`."""
+
+
+@pytest.fixture
+def loan_holds(monkeypatch):
+    """The holds and releases the loan itself makes (`hold` / `release` of `Instruments`
+    called from the lending code), as (kind, names)."""
+    made = []
+    for kind in ("hold", "release"):
+
+        def spy(self, names, _kind=kind, _real=getattr(Instruments, kind)):
+            names = list(names)
+            frame, callers = sys._getframe(1), set()
+            while frame is not None:
+                callers.add(frame.f_code.co_name)
+                frame = frame.f_back
+            if callers & {"_hold_lent", "_finish_loan"}:
+                made.append((_kind, names))
+            return _real(self, names)
+
+        monkeypatch.setattr(Instruments, kind, spy)
+    return made
+
+
+def tell(rig, params, method="run.readings", name="m"):
+    rig.live.instruments._noticed(name, method, params)
+
+
+def notice(run="r1", channel="a", **fields):
+    return {
+        "run": run,
+        "readings": [{"role": "SourceMeter", "channel": channel, **fields}],
+    }
+
+
+def not_safe(rig):
+    return [(e.role, e.reason, e.value) for e in rig.view().zero.not_safe]
+
+
+def settled(rig):
+    """The bench is as it was: not lent, not paused, reading again."""
+    view = rig.view()
+    assert not view.lent and not view.paused
+    rig.wait_until(
+        lambda v: rig.role("gate").readings[0].value is not None,
+        what="the bench read again",
+    )
+
+
+def blocking(monkeypatch, rig, attribute):
+    """Make `LiveBench.<attribute>` (an op the bench spawns) wait until `release`, then
+    do its work. Returns (entered, release)."""
+    entered, release = threading.Event(), threading.Event()
+    real = getattr(LiveBench, attribute)
+
+    def op(*args):
+        entered.set()
+        assert release.wait(WAIT)
+        return real(rig.live, *args)
+
+    monkeypatch.setattr(rig.live, attribute, op)
+    return entered, release
+
+
+# 1. nothing wanted or under way on a lent instrument
+
+
+def test_lend_is_refused_busy_while_a_disconnect_is_queued(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = bench_rig(make_rig, tmp_path)
+    entered, release = blocking(monkeypatch, rig, "_disconnect_op")
+    rig.live.disconnect("m")
+    assert entered.wait(WAIT)
+    assert rig.instrument_view("m").state == "connected"  # the op has not run yet
+    with pytest.raises(BenchRefused) as caught:
+        rig.live.lend(BOTH)
+    assert (caught.value.code, caught.value.detail) == ("busy", "m")
+    assert not rig.view().lent and not rig.view().paused
+    release.set()
+    rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
+    assert refusal(rig.live.lend, BOTH) == "not-connected"
+
+
+def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = bench_rig(make_rig, tmp_path)
+    entered, release = blocking(monkeypatch, rig, "_replace_op")
+    rig.live.rename_instrument("m", "m2")
+    assert entered.wait(WAIT)
+    with pytest.raises(BenchRefused) as caught:
+        rig.live.lend(BOTH)
+    assert (caught.value.code, caught.value.detail) == ("busy", "m2")
+    release.set()
+    until(lambda: rig.live._agents["m2"].ops == 0, "the replace to end")
+    rig.connected("m2")
+    entered, release = blocking(monkeypatch, rig, "_connect_op")
+    agent = rig.live._agents["m2"]
+    rig.live._want_connected(agent)  # a connect wanted of a connected instrument
+    assert entered.wait(WAIT) and agent.ops == 1
+    assert refusal(rig.live.lend, BOTH) == "busy"
+    release.set()
+    until(lambda: agent.ops == 0, "the connect to end")
+    rig.live.lend(BOTH).give_back(None)  # nothing wanted now: granted
+
+
+def test_a_connected_instrument_that_is_wanted_off_is_busy(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    rig.live._agents["m"].want = False
+    assert refusal(rig.live.lend, BOTH) == "busy"
+    rig.live._agents["m"].want = True
+    rig.live.lend(BOTH).give_back(None)
+
+
+def test_the_check_and_the_loan_are_one_step_under_the_lock(
+    make_rig, tmp_path, monkeypatch, calls
+):
+    """A disconnect asked while `lend` is between its check and its declare waits for the
+    lock and then finds the loan: refused in-run, never queued."""
+    rig = bench_rig(make_rig, tmp_path)
+    calls.clear()
+    seen, racers = [], []
+    real = LiveBench._hold_lent
+
+    def racer():
+        try:
+            rig.live.disconnect("m")
+        except BenchRefused as error:
+            seen.append(error.code)
+
+    def hold(self, loan):
+        racers.append(threading.Thread(target=racer))
+        racers[0].start()
+        return real(self, loan)
+
+    monkeypatch.setattr(LiveBench, "_hold_lent", hold)
+    loan = rig.live.lend(BOTH)
+    racers[0].join(WAIT)
+    assert seen == ["in-run"] and rig.live._agents["m"].ops == 0
+    assert rig.instrument_view("m").state == "connected" and calls == []
+    loan.give_back(None)
+
+
+def test_nothing_is_queued_for_a_lent_instrument(make_rig, tmp_path, lend, calls):
+    rig = bench_rig(make_rig, tmp_path)
+    lend(rig, BOTH)
+    agent = rig.live._agents["m"]
+    calls.clear()
+    rig.live._want_connected(agent)  # what `bind` or a replace op would call
+    assert agent.ops == 0 and calls == []
+    assert rig.instrument_view("m").state == "connected"
+
+
+# 2. a loan is never left declared and abandoned
+
+
+@pytest.mark.parametrize(
+    "where, error",
+    [
+        ("_loan_bench", RuntimeError("compose failed")),
+        ("_loan_bench", Boom()),
+        ("_declare_pause", Boom()),
+        ("_simulated_among", KeyError("m")),
+    ],
+    ids=lambda x: x if isinstance(x, str) else type(x).__name__,
+)
+def test_whatever_fails_after_the_declare_undoes_the_loan(
+    make_rig, tmp_path, monkeypatch, loan_holds, where, error
+):
+    rig = bench_rig(make_rig, tmp_path)
+
+    def fail(self, *args):
+        raise error
+
+    monkeypatch.setattr(LiveBench, where, fail)
+    with pytest.raises(type(error)):
+        rig.live.lend(BOTH)
+    monkeypatch.undo()
+    settled(rig)
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert rig.live.lend(BOTH).give_back(None) is None  # and it can be done again
+
+
+def test_a_listener_that_fails_leaves_no_loan(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+
+    def listen(**callbacks):
+        raise KeyError("closed")
+
+    monkeypatch.setattr(rig.live.instruments, "listen", listen)
+    with pytest.raises(KeyError):
+        rig.live.lend(BOTH)
+    monkeypatch.undo()
+    settled(rig)
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert rig.close() == ()  # and the bench can quit
+
+
+def test_an_interrupt_in_the_wait_undoes_the_loan(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    real = threading.Event.wait
+
+    def wait(self, timeout=None):
+        if timeout == 7.5:  # the lend's own
+            raise Boom()
+        return real(self, timeout)
+
+    monkeypatch.setattr(threading.Event, "wait", wait)
+    with pytest.raises(Boom):
+        rig.live.lend(BOTH, timeout=7.5)
+    monkeypatch.undo()
+    settled(rig)
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+
+
+def test_a_lend_that_times_out_releases_its_holds(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    held, release = threading.Event(), threading.Event()
+
+    def seam(kind, name):
+        if kind == "begun":
+            held.set()
+            assert release.wait(WAIT)
+
+    rig = make_rig(
+        instruments=[support.instrument(tmp_path, "m")],
+        roles=support.group(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
+        waits=support.Waits("real"),
+    )
+    rig.live._seam = seam
+    rig.open()
+    try:
+        assert held.wait(WAIT)
+        rig.connected("m")
+        assert refusal(rig.live.lend, BOTH, timeout=0.2) == "timeout"
+    finally:
+        release.set()
+    settled(rig)
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+
+
+# 2. the way out for a borrower that never returns
+
+
+def test_reclaim_takes_the_loan_back_and_the_bench_can_close(
+    make_rig, tmp_path, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    assert rig.live.reclaim() is False  # nothing lent
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 1.5}))
+    assert refusal(rig.live.close) == "in-run"  # still refused while lent
+    assert rig.live.reclaim("the run controller gave up") is True
+    assert rig.live.reclaim() is False
+    settled(rig)
+    entries = {e.role: e for e in rig.view().zero.not_safe}
+    assert set(entries) == {"gate", "drain"}
+    assert entries["gate"].value == 1.5 and entries["drain"].value is None
+    assert entries["gate"].reason.startswith("was in a run that did not end")
+    assert "the run controller gave up" in entries["gate"].reason
+    loan.give_back(OK)  # the borrower turns up late: nothing
+    tell(rig, notice(set={"voltage": 7.0}))  # and so does its notice
+    assert rig.role("gate").output == 1.5
+    assert not_safe(rig)[0][0] == "gate"
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert isinstance(rig.live.close(timeout=30.0), tuple)
+    assert rig.live.pids() == []
+
+
+def test_reclaim_while_the_lend_still_waits_ends_that_lend(
+    make_rig, tmp_path, monkeypatch
+):
+    reached, release = threading.Event(), threading.Event()
+
+    def seam(kind, name):
+        if kind == "begun":
+            reached.set()
+            assert release.wait(WAIT)
+
+    rig = make_rig(
+        instruments=[support.instrument(tmp_path, "m")],
+        roles=support.group(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
+        waits=support.Waits("real"),
+    )
+    rig.live._seam = seam
+    rig.open()
+    caught = []
+
+    def lend_it():
+        try:
+            rig.live.lend(BOTH, timeout=WAIT)
+        except BaseException as error:
+            caught.append(error)
+
+    thread = threading.Thread(target=lend_it)
+    try:
+        assert reached.wait(WAIT)
+        rig.connected("m")
+        thread.start()
+        rig.wait_until(lambda v: v.lent, what="the loan declared")
+        assert rig.live.reclaim() is True
+    finally:
+        release.set()
+        thread.join(WAIT)
+    assert len(caught) == 1 and isinstance(caught[0], BenchRefused)
+    assert not rig.view().lent and rig.live.instruments._listeners == []
+
+
+# 3. give_back always ends the loan
+
+
+def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
+    make_rig, tmp_path, monkeypatch, loan_holds, capsys
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 2.0}))
+
+    def broken(self, *args):
+        raise RuntimeError("bookkeeping broke")
+
+    monkeypatch.setattr(LiveBench, "_note_not_safe", broken)
+    loan.give_back(NOT_SAFE)  # never raises
+    monkeypatch.undo()
+    settled(rig)
+    assert [(role, value) for role, _, value in not_safe(rig)] == [
+        ("gate", 2.0),
+        ("drain", None),
+    ]
+    assert "bookkeeping broke" in capsys.readouterr().err  # logged, not silent
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+
+
+def test_a_failure_while_resuming_still_releases_the_holds(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+
+    def broken(self):
+        raise RuntimeError("resume broke")
+
+    monkeypatch.setattr(LiveBench, "_resume", broken)
+    loan.give_back(None)  # never raises
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert not rig.view().lent
+
+
+def test_two_give_backs_at_once_end_it_once(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    noted = []
+    real = LiveBench._note_not_safe
+
+    def note(self, *args):
+        noted.append(args)
+        return real(self, *args)
+
+    monkeypatch.setattr(LiveBench, "_note_not_safe", note)
+    barrier = threading.Barrier(2)
+
+    def give():
+        barrier.wait(WAIT)
+        loan.give_back(NOT_SAFE)
+
+    threads = [threading.Thread(target=give) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(WAIT)
+    assert len(noted) == 1
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert not rig.view().lent
+
+
+def test_a_give_back_racing_close_lets_close_through_once_it_ends(
+    make_rig, tmp_path, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    gate = threading.Event()
+
+    def give():
+        gate.wait(WAIT)
+        loan.give_back(None)
+
+    thread = threading.Thread(target=give)
+    thread.start()
+    gate.set()
+    result = None
+    deadline = time.monotonic() + WAIT
+    while result is None:
+        try:
+            result = rig.live.close(timeout=30.0)
+        except BenchRefused as error:
+            assert error.code == "in-run" and time.monotonic() < deadline
+            time.sleep(0.005)
+    thread.join(WAIT)
+    assert isinstance(result, tuple) and loan_holds.count(("release", ["m"])) == 1
+
+
+# 4. a result that is not there, and instruments not known to be safe
+
+
+def test_give_back_none_with_nothing_named_means_nothing_began(
+    make_rig, tmp_path, lend
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = lend(rig, BOTH)
+    loan.give_back(None, not_safe_unknown=())
+    assert not_safe(rig) == []
+
+
+def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
+    make_rig, tmp_path
+):
+    rig = two_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 2.0}), name="m")
+    loan.give_back(None, not_safe_unknown=["n", "nobody"])
+    assert [role for role, _, _ in not_safe(rig)] == ["drain"]
+    assert not rig.view().ready
+    rig.live.zero()
+    rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
+
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 2.0}), name="m")
+    loan.give_back(None, not_safe_unknown="m")  # a plain name, not its letters
+    assert [(role, value) for role, _, value in not_safe(rig)] == [("gate", 2.0)]
+    assert rig.role("gate").output == 2.0  # the last value known
+    assert refusal(rig.live.lend, BOTH) == "output-not-zero"
+
+
+def test_the_unknown_ones_are_not_cleared_by_a_safe_result(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    loan.give_back(OK, not_safe_unknown=["m"])
+    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}
+
+
+# 5. after a result that says safe, the bench believes the lent roles are at the safe state
+
+
+def test_a_safe_result_with_no_final_notice_leaves_every_lent_role_at_zero(
+    make_rig, tmp_path
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 5.0}))
+    assert rig.role("gate").output == 5.0
+    loan.give_back(OK)  # the last notice (zero) never came
+    assert rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0
+    assert rig.view().zero.not_safe == ()
+    rig.live.lend(BOTH).give_back(None)  # not blocked by the stale 5 V
+    rig.live.disconnect("m")
+
+
+def test_a_safe_result_keeps_the_value_of_the_last_notice_after_safe(
+    make_rig, tmp_path
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    ins = rig.live.instruments
+    tell(rig, notice(set={"voltage": 5.0}))
+    ins._asked("m", "safe")  # the run asks safe of the driver
+    tell(rig, notice(set={"voltage": 0.25}))  # what it was left at
+    tell(rig, notice(set={"voltage": 0.0}, channel="b"))
+    loan.give_back(OK)
+    assert rig.role("gate").output == 0.25 and rig.role("drain").output == 0.0
+    assert refusal(rig.live.lend, BOTH) == "output-not-zero"
+
+
+def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 5.0}))
+    rig.live.instruments._asked("m", "safe")
+    loan.give_back(OK)
+    tell(rig, notice(set={"voltage": 5.0}))  # late
+    rig.live.instruments._asked("m", "safe")
+    assert rig.role("gate").output == 0.0 and rig.view().zero.not_safe == ()
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(set={"voltage": 3.0}))
+    loan.give_back(NOT_SAFE)
+    tell(rig, notice(set={"voltage": 0.0}))  # late, and it would look safe
+    assert [(r, v) for r, _, v in not_safe(rig)] == [("gate", 3.0), ("drain", 0.0)]
+
+
+def test_the_request_hook_tells_before_a_request_goes(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    ins = rig.live.instruments
+    told = []
+    stop = ins.listen(on_request=lambda name, method: told.append((name, method)))
+    ins.request("m", "identify")
+    stop()
+    ins.request("m", "identify")
+    assert told == [("m", "identify")]
+    stop = ins.listen(on_request=lambda name, method: 1 / 0)  # a bad listener
+    ins.request("m", "identify")
+    stop()
+
+
+# 6. readings notices: only a loan's, only from runs that are not the bench's own
+
+
+def test_a_notice_of_a_bench_run_or_without_a_run_is_ignored(make_rig, tmp_path, lend):
+    rig = bench_rig(make_rig, tmp_path)
+    lend(rig, BOTH)
+    tell(rig, notice(run="r1", set={"voltage": 1.0}))
+    for run in ("bench-7", "bench-", None, 5, ""):
+        tell(rig, notice(run=run, set={"voltage": 9.0}, read={"voltage": 9.0}))
+    params = notice(set={"voltage": 9.0})
+    del params["run"]
+    tell(rig, params)
+    assert rig.role("gate").output == 1.0
+    assert {r.name: r.value for r in rig.role("gate").readings}["voltage"] != 9.0
+
+
+def test_a_notice_with_no_loan_out_is_ignored_and_reclaim_stops_them(
+    make_rig, tmp_path
+):
+    rig = bench_rig(make_rig, tmp_path)
+    tell(rig, notice(set={"voltage": 4.0}))
+    assert rig.role("gate").output is None
+    rig.live.lend(BOTH)
+    rig.live.reclaim()
+    tell(rig, notice(set={"voltage": 4.0}))
+    assert rig.role("gate").output is None
+
+
+# 7. holds
+
+
+def test_the_bench_holds_the_lent_instruments_from_the_declare_to_the_end(
+    make_rig, tmp_path, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    ins = rig.live.instruments
+    loan = rig.live.lend(BOTH)
+    assert loan_holds == [("hold", ["m"])]
+    with ins._lock:
+        assert ins._slots["m"].held == 1 and not ins._checkable(ins._slots["m"])
+    loan.give_back(None)
+    loan.give_back(None)
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+
+
+def test_the_holds_overlap_with_the_sessions_own(
+    make_rig, tmp_path, borrow, loan_holds
+):
+    rig = two_rig(make_rig, tmp_path)
+    ins = rig.live.instruments
+    loan, session = borrow(rig)
+    with ins._lock:
+        assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
+    session.start(running.exp("sweep"), {"stop": 1.0, "step": 0.5})
+    result = session.wait(WAIT)
+    assert result.state == RunState.DONE
+    session.close()
+    with ins._lock:  # the session's holds are gone, the bench's remain
+        assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
+    loan.give_back(result)
+    until(lambda: not rig.view().lent, "the loan to end")
+    assert loan_holds[-1] == ("release", ["m", "n"])
+
+
+# 8. search, and the session's safe path
+
+
+def test_search_is_refused_while_lent_and_cancel_is_not(make_rig, tmp_path, lend):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = lend(rig, BOTH)
+    assert refusal(rig.live.search) == "in-run"
+    rig.live.cancel_search()
+    loan.give_back(None)
+    rig.live.search()
+    rig.live.cancel_search()
+
+
+@running.linux_only
+def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_session_alone(
+    make_rig, tmp_path, borrow, monkeypatch
+):
+    rig = two_rig(make_rig, tmp_path)
+    loan, session = borrow(rig)
+    reconnected = []
+    real = Instruments.reconnect
+
+    def reconnect(self, name):
+        reconnected.append((name, rig.view().lent, rig.view().paused))
+        return real(self, name)
+
+    monkeypatch.setattr(Instruments, "reconnect", reconnect)
+    result = running.end_driver_killed(rig, tmp_path, session, None)
+    monkeypatch.undo()
+    assert result.state == RunState.FAILED and result.safe
+    assert reconnected and all(item == ("m", True, False) for item in reconnected)
+    # the loan is still out: the bench's agents did not take the instrument back
+    assert rig.view().lent
+    running.back_to_normal(rig, loan, session, result, same_pids=None)
+
+
+# 9. a run's acceptance is per role, by the roles' names
+
+
+def test_acceptance_names_roles_not_channels_and_a_string_is_not_a_collection(
+    make_rig, tmp_path, borrow
+):
+    rig = bench_rig(
+        make_rig,
+        tmp_path,
+        names=("m", "n"),
+        roles=support.group(gate="m:a", drain=("n:a", running.SLOW)),
+    )
+    rig.connected("m", "n")
+    loan, session = borrow(rig)
+    for accepted in (["m:a"], ["m"], "gate", "m:a"):
+        with pytest.raises(Refused, match="m:a"):
+            session.start(
+                running.exp("sweep"),
+                {"stop": 1.0, "step": 0.5},
+                accept_no_limits=accepted,
+            )
+    assert support.filemeter.voltages(tmp_path / "m") == []
+    session.close()
+    assert (
+        len(rig.live.instruments._listeners) == 1
+    )  # the loan's own; the session's is gone
+    loan.give_back(None)
+    assert rig.live.instruments._listeners == []

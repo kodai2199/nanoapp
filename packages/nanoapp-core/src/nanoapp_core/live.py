@@ -379,7 +379,13 @@ class LiveBench:
     """The bench of one open group: this PC's instruments, the group's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
-    docstring. Every action returns at once or is refused with `BenchRefused`."""
+    docstring. An action is refused with `BenchRefused` or returns without waiting for the
+    instruments: connecting, searching, setting outputs and zeroing go on in threads. What can
+    block is short: the bench's lock (held only to change state, never across a call out to
+    an instrument), and, in the actions that edit a settings file (`add_instrument`,
+    `rename_instrument`, `set_address`, `remove_instrument`, `bind`, `set_limit`), the write
+    of that file (milliseconds, longer on a slow disk). `open()` reads the two files before it
+    returns. `close()` waits up to its `timeout`."""
 
     def __init__(
         self,
@@ -2078,8 +2084,13 @@ class LiveBench:
 
         Returns what could not be made safe, within about `timeout` seconds. May be
         called twice, from any thread (also from `on_change`), also during `open()`.
-        If the closing itself raised, that error is raised again by every later call
-        (never `()`, which would say that all is safe).
+        `()` is only ever returned when everything is at zero. A call that finds another
+        closing still running when its own `timeout` is up (or that is made from
+        `on_change` while it runs) answers one `NotSafe` with the reason
+        "close-still-running". If the closing itself raised an `Exception`, that error is
+        raised again by every later call. A `KeyboardInterrupt` or `SystemExit` in the
+        closing propagates once, to the caller it hit; later calls answer one `NotSafe`
+        with the reason "close-failed" (it is not known that the outputs are at zero).
         After it returns nothing runs and `on_change` is never called again.
         """
         deadline = time.monotonic() + timeout
@@ -2091,12 +2102,19 @@ class LiveBench:
         if waiter:
             if threading.current_thread() is not self._notifier:
                 self._closed_event.wait(max(0.0, deadline - time.monotonic()))
-            return self._answer() if self._result is not None else ()
+            if self._result is not None:
+                return self._answer()
+            return (NotSafe("", "", "close-still-running"),)
         report: list[NotSafe] = []
         try:
             report = self._shutdown(deadline)
-        except BaseException as error:
+        except Exception as error:
             self._close_error = error
+            raise
+        except BaseException:
+            report = [
+                NotSafe("", "", "close-failed")
+            ]  # Ctrl+C is not the close's result
             raise
         finally:
             self._result = tuple(report)

@@ -42,16 +42,29 @@ from nanoapp_core.worker import (
     worker_command,
 )
 
-__all__ = ["Event", "Refused", "RunResult", "SaveTo", "Session", "Settings"]
+__all__ = [
+    "Event",
+    "Refused",
+    "RunResult",
+    "SaveTo",
+    "Session",
+    "Settings",
+    "StoppedBeforeStart",
+]
 
 _STARTED_WAIT = 5.0  # longest the end of a run waits for its start to be recorded
 _FINAL_WAIT = 5.0  # longest it waits for the final change to reach the events
 _CLOSE_WAIT = 60.0  # longest `close` waits for an active run to end
 _STDERR_LINES = 5
+_SETTLE_TRIES = 50  # most times a Ctrl+C may bring `start` back into its safe path
 
 
 class Refused(Exception):
     """A request the session did not carry out; the message is one plain sentence."""
+
+
+class StoppedBeforeStart(Refused):
+    """A Stop came while `start` was still checking or connecting: nothing began, nothing is held."""
 
 
 @dataclass(frozen=True)
@@ -133,6 +146,26 @@ class _Run:
         self.save_error: str | None = None  # the data could not be written
         self.record_lock = threading.Lock()  # never held with the session lock
         self.record_closed = False
+        self.begun: list[str] = []  # instruments whose run.begin was answered, in order
+        self.beginning: str | None = (
+            None  # the one whose run.begin was sent, unanswered
+        )
+        self.held = False  # the instruments are held for this run
+        self.abandon = False  # the end was forced: kill the experiment before `safe`
+        self.finisher: threading.Thread | None = None
+
+    def touched(self) -> list[str]:
+        """Instruments that may have a run in their driver: those begun, then the one in flight."""
+        names = list(self.begun)
+        beginning = self.beginning
+        if beginning is not None and beginning not in names:
+            names.append(beginning)
+        return names
+
+    def armed(self) -> bool:
+        """An instrument's run.begin was sent, or the experiment's process exists: the safe
+        path is the only way out."""
+        return bool(self.begun) or self.beginning is not None or self.worker is not None
 
 
 class Session:
@@ -158,6 +191,7 @@ class Session:
         self._run: _Run | None = None  # the current run, or the last one
         self._starting = False  # a start is in its checks and nothing else exists yet
         self._closed = False
+        self._stop_early = False  # a Stop came while a start was still checking
         self._events: queue.SimpleQueue[Event | None] = queue.SimpleQueue()
         self._sealed = False
         self._recording: _Run | None = None  # the run whose events are written
@@ -269,9 +303,10 @@ class Session:
             if active or self._starting:
                 raise Refused("A run is already active; one run at a time.")
             self._starting = True
-        run: _Run | None = None
+            self._stop_early = False
         previous = self._run
         pending: _Run | None = None
+        ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
         try:
             entry, roles, used, values = self._check(
                 experiment, params, accept_no_limits
@@ -291,29 +326,25 @@ class Session:
             self._connect_used(used)
             self._record_instruments(pending)
             run = self._begin(pending, entry, values)
-        except BaseException as exc:
-            if run is None and pending is not None and pending.live:
-                run = (
-                    pending  # _begin returned; the interrupt came before the assignment
-                )
-            if run is not None and isinstance(exc, KeyboardInterrupt):
-                with self._lock:
-                    self._starting = False
-                self.stop()  # the run exists: Ctrl+C is Stop, and start() has succeeded
-                return run.id
-            if pending is not None:
-                reason = _refusal(exc) or str(exc)
-                if pending.writer is not None and not hasattr(pending, "machine"):
-                    self._log_unstarted(pending, reason)  # no run events exist yet
-                self._close_record(pending, "failed", reason, True, ())
             with self._lock:
                 self._starting = False
-                if run is None:
-                    self._run = previous
-            raise
-        with self._lock:
-            self._starting = False
-        return run.id
+                ctx["over"] = True
+            return run.id
+        except BaseException as exc:
+            # One way out, whatever came and whenever (see `_settle`). A Ctrl+C that lands
+            # inside it, or after `_begin` returned, only brings us back here.
+            outcome: str | BaseException = exc
+            for _ in range(_SETTLE_TRIES):
+                try:
+                    outcome = self._settle(exc, pending, previous, ctx)
+                    break
+                except KeyboardInterrupt:
+                    ctx["again"] = True
+            if isinstance(outcome, str):
+                return outcome
+            if outcome is exc:
+                raise
+            raise outcome from None
 
     def _check(self, experiment, params, accept_no_limits):
         """Steps 2 to 5: nothing is touched. Returns entry, roles, used, values."""
@@ -392,127 +423,184 @@ class Session:
                 )
 
     def _begin(self, run: _Run, entry, values) -> _Run:
-        """Step 7: the run exists from here; any failure leaves nothing behind."""
+        """Step 7: the run exists from here. `start` settles any failure (`_settle`).
+
+        `run.begun` says which instruments have a run in their driver; `run.armed()` says
+        when the run may have outputs up. Nothing here undoes anything: that is the safe path.
+        """
         roles, used = run.roles, run.used
         run.machine = RunMachine(run.id, lambda change: self._run_changed(run, change))
         with self._lock:
+            if self._stop_early:  # a Stop came in while the checks and connects ran
+                raise StoppedBeforeStart("Stopped before the run started.")
             self._run = run
         kinds = {item["name"]: item["role"] for item in entry.declared["roles"]}
-        begun: list[str] = []
-        worker: WorkerProcess | None = None
-        self._instruments.hold(used)
+        run.held = True
         try:
-            for name in used:
-                bindings = [
-                    {
-                        "name": argument,
-                        "channel": channel,
-                        "role": kinds[argument],
-                        # a whole-instrument role has no limits of its own to give
-                        "limits": (
-                            self._bench.instruments[name].limits_for(channel)
-                            if channel is not None
-                            else {}
-                        ),
-                    }
-                    for argument, (instrument, channel) in roles.items()
-                    if instrument == name
-                ]
-                run.bindings[name] = bindings
-                try:
-                    self._instruments.request(
-                        name, "run.begin", run=run.id, bindings=bindings
-                    )
-                except RemoteError as exc:
-                    raise Refused(
-                        f"Instrument {name} refused the run: {exc.message}"
-                    ) from None
-                begun.append(name)
-            plugin = next(p for p in self.plugins if p.name == entry.plugin)
-            python = environments.ensure(
-                plugin.name, plugin.folder, **self._settings.env
-            )
-            worker = WorkerProcess(
-                "experiment",
-                worker_command(python, entry.ref),
-                plugin.folder,
-                on_notice=lambda method, params: self._notice(None, method, params),
-                on_request=lambda method, params: self._serve(run, method, params),
-                on_exit=lambda code: self._worker_exit(run, code),
-                on_stderr=lambda line: self._emit(
-                    "log", run.id, source="experiment", text=line
-                ),
-            )
-            run.worker = worker
-            hello = worker.start(self._settings.hello_timeout)
-            self._update_record(run, "experiment", {"sdk": hello.sdk})
-            worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
-            worker.request(
-                "start",
-                timeout=self._settings.hello_timeout,
-                run=run.id,
-                params=values,
-            )
-            run.live = True
-            try:
-                run.machine.started()  # a no-op if Stop came first
-            except IllegalTransition:
-                pass
-            run.started.set()
-            if run.machine.stop_requested:
-                self._signal(run, "run.stop")
-            if not worker.alive:  # it ended before we looked: its exit was not counted
-                self._worker_exit(run, worker.exit_code)
-        except BaseException as exc:
-            if isinstance(exc, KeyboardInterrupt) and run.bindings:
-                self._stop_begun(run, worker)
-                return run
-            reason = _refusal(exc)
-            self._undo(run, begun, worker, reason or str(exc))
-            if isinstance(exc, Refused):
-                raise
-            if reason is not None:
-                raise Refused(reason) from None
+            self._instruments.hold(used)
+        except Exception:
+            run.held = False  # nothing was held
             raise
-        return run
-
-    def _stop_begun(self, run: _Run, worker: WorkerProcess | None) -> None:
-        """Ctrl+C once the instruments' run began is Stop: the run ends aborted, and safe.
-
-        The experiment may already be setting voltages, so its process is killed first; the
-        end is then the normal one: the instruments are made safe, the run ended, the record
-        closed. start() returns and the run finishes by itself.
-        """
-        run.live = False  # the exit of the worker is ours, not a crash
-        if worker is not None:
-            worker.kill()
-        run.machine.stop()
-        run.started.set()
-        self._claim(run, "aborted", None, None)
-
-    def _undo(
-        self,
-        run: _Run,
-        begun: Sequence[str],
-        worker: WorkerProcess | None,
-        reason: str,
-    ) -> None:
-        """A start that failed: end what began, release, and close the run's story."""
-        if worker is not None:
-            worker.kill()
-        for name in begun:
+        for name in used:
+            bindings = [
+                {
+                    "name": argument,
+                    "channel": channel,
+                    "role": kinds[argument],
+                    # a whole-instrument role has no limits of its own to give
+                    "limits": (
+                        self._bench.instruments[name].limits_for(channel)
+                        if channel is not None
+                        else {}
+                    ),
+                }
+                for argument, (instrument, channel) in roles.items()
+                if instrument == name
+            ]
+            run.bindings[name] = bindings
+            run.beginning = name  # sent, not answered: it may have begun
             try:
-                self._instruments.request(name, "run.end", run=run.id)
-            except Exception:
-                pass
-        self._instruments.release(run.used)
-        run.ending = True
+                self._instruments.request(
+                    name, "run.begin", run=run.id, bindings=bindings
+                )
+            except RemoteError as exc:
+                run.beginning = None  # it answered: it did not begin
+                raise Refused(
+                    f"Instrument {name} refused the run: {exc.message}"
+                ) from None
+            run.begun.append(name)
+            run.beginning = None
+        plugin = next(p for p in self.plugins if p.name == entry.plugin)
+        python = environments.ensure(plugin.name, plugin.folder, **self._settings.env)
+        worker = WorkerProcess(
+            "experiment",
+            worker_command(python, entry.ref),
+            plugin.folder,
+            on_notice=lambda method, params: self._notice(None, method, params),
+            on_request=lambda method, params: self._serve(run, method, params),
+            on_exit=lambda code: self._worker_exit(run, code),
+            on_stderr=lambda line: self._emit(
+                "log", run.id, source="experiment", text=line
+            ),
+        )
+        run.worker = worker
+        hello = worker.start(self._settings.hello_timeout)
+        self._update_record(run, "experiment", {"sdk": hello.sdk})
+        worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
+        worker.request(
+            "start",
+            timeout=self._settings.hello_timeout,
+            run=run.id,
+            params=values,
+        )
+        run.live = True
         try:
-            run.machine.body_ended("failed", reason)
-            run.machine.made_safe(())
+            run.machine.started()  # a no-op if a Stop came first
         except IllegalTransition:
             pass
-        self._close_record(run, "failed", reason, True, ())
+        run.started.set()
+        if run.machine.stop_requested:
+            self._signal(run, "run.stop")
+        if not worker.alive:  # it ended before we looked: its exit was not counted
+            self._worker_exit(run, worker.exit_code)
+        return run
+
+    def _settle(
+        self,
+        exc: BaseException,
+        pending: _Run | None,
+        previous: _Run | None,
+        ctx: dict[str, bool],
+    ) -> str | BaseException:
+        """The one way a start that did not complete ends. Returns the run id (the run exists
+        and Ctrl+C is Stop) or the exception `start` raises.
+
+        Once an instrument's run.begin was sent (`pending.armed()`) the run is on the safe
+        path: `_claim` with `abandon` (the experiment is killed first), then every instrument
+        that began gets `safe` and `run.end`, the record is closed with the true outcome and
+        the instruments are released, all on the run's own thread. Before that, only the run's
+        own books are closed and no instrument is touched. It may be entered again after a
+        further Ctrl+C landed inside it: every step is idempotent.
+        """
+        interrupted = isinstance(exc, KeyboardInterrupt)
+        stopped = isinstance(exc, StoppedBeforeStart)
+        known = _refusal(exc)
+        if pending is not None and pending.armed():
+            if interrupted:
+                self._claim(pending, "aborted", None, None, abandon=True)
+                self._start_over(pending, previous, False, ctx)
+                self._note_held(pending, ctx)
+                return pending.id
+            reason = known or str(exc) or type(exc).__name__
+            self._claim(pending, "failed", reason, None, abandon=True)
+            pending.finished.wait(_CLOSE_WAIT)
+            self._start_over(pending, previous, True, ctx)
+            self._note_held(
+                pending, ctx
+            )  # the instruments are safe: held Ctrl+C is spent
+        else:
+            if interrupted:
+                reason = "Interrupted before the run started."
+            else:
+                reason = known or str(exc) or type(exc).__name__
+            if pending is not None:
+                self._abandon(
+                    pending, "aborted" if interrupted or stopped else "failed", reason
+                )
+            self._start_over(pending, previous, True, ctx)
+            if ctx.get("again") and not interrupted:
+                return KeyboardInterrupt()  # nothing was touched: let the user out
+        if known is None or isinstance(exc, Refused):
+            return exc
+        error = Refused(known)
+        error.__cause__ = None
+        error.__suppress_context__ = True
+        return error
+
+    def _start_over(
+        self,
+        pending: _Run | None,
+        previous: _Run | None,
+        restore: bool,
+        ctx: dict[str, bool],
+    ) -> None:
+        """start() is over (once): another may begin. A failed start gives `_run` back."""
+        with self._lock:
+            if ctx.get("over"):
+                return
+            ctx["over"] = True
+            self._starting = False
+            if restore and pending is not None and self._run is pending:
+                self._run = previous
+
+    def _note_held(self, run: _Run, ctx: dict[str, bool]) -> None:
+        """Say that a further Ctrl+C was held back until the instruments were safe."""
+        if ctx.get("again") and not ctx.get("noted"):
+            ctx["noted"] = True
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text="Ctrl+C was pressed again while the instruments were being made "
+                "safe; it was held back until they were.",
+            )
+
+    def _abandon(self, run: _Run, outcome: str, reason: str) -> None:
+        """A start ended before any instrument began: close the run's story.
+
+        No instrument is asked anything. Safe to repeat.
+        """
+        self._release(run)
+        run.ending = True
+        if hasattr(run, "machine"):
+            try:
+                run.machine.body_ended(outcome, reason)
+                run.machine.made_safe(())
+            except IllegalTransition:
+                pass
+        elif run.writer is not None:
+            self._log_unstarted(run, reason)  # no run events exist yet
+        self._close_record(run, outcome, reason, True, ())
         run.finished.set()
 
     # saving
@@ -834,7 +922,11 @@ class Session:
         self._signal(run, "run.resume")
 
     def stop(self) -> bool:
-        run = self._run
+        with self._lock:
+            run = self._run
+            if self._starting and (run is None or run.finished.is_set()):
+                self._stop_early = True  # `_begin` honours it before it makes the run
+                return True
         if run is None or run.finished.is_set():
             return False
         try:
@@ -901,21 +993,56 @@ class Session:
             }
         self._claim(run, str(state), _describe(detail) if detail else None, detail)
 
-    def _claim(self, run: _Run, outcome: str, text: str | None, detail) -> None:
-        """Claim the end of the run's body (once) and finish it on a session thread."""
-        with self._lock:
-            if run.ending:
-                return
-            run.ending = True
-        threading.Thread(
+    def _claim(
+        self,
+        run: _Run,
+        outcome: str,
+        text: str | None,
+        detail,
+        *,
+        abandon: bool = False,
+    ) -> None:
+        """Claim the end of the run's body (once) and finish it on a session thread.
+
+        `abandon`: the experiment is not asked, it is killed before the instruments are made
+        safe, and nothing waits for it to have started. Safe to call again, and again after an
+        interrupt: the first call fixes the outcome, every call makes sure the thread runs.
+        """
+        thread = threading.Thread(
             target=self._finish,
             args=(run, outcome, text, detail),
             name="session-finish",
             daemon=True,
-        ).start()
+        )
+        with self._lock:
+            if not run.ending:
+                run.ending = True
+                run.finisher = thread
+                run.abandon = abandon
+        if run.abandon:
+            run.started.set()
+        self._launch(run)
+
+    def _launch(self, run: _Run) -> None:
+        """Start the run's finishing thread if no one has; a Ctrl+C may have come between."""
+        thread = run.finisher
+        if thread is None:
+            return
+        try:
+            thread.start()
+        except RuntimeError:
+            pass  # already started
+
+    def _release(self, run: _Run) -> None:
+        """Give back the instruments the run held (once)."""
+        if run.held:
+            self._instruments.release(run.used)
+            run.held = False
 
     def _finish(self, run, outcome, error, detail) -> None:
         try:
+            if run.abandon and run.worker is not None:
+                run.worker.kill()  # the experiment first: it may be setting voltages
             run.started.wait(_STARTED_WAIT)
             with self._lock:
                 timer = run.timer
@@ -934,12 +1061,17 @@ class Session:
             if crashed:
                 self._signal(run, "run.stop")  # a call still running must end
             not_safe = self._make_safe(run)
-            for name in run.used:
+            for name in run.touched():
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
                 try:
                     self._instruments.request(name, "run.end", run=run.id)
                 except Exception as exc:
+                    if (
+                        getattr(exc, "type", None) == "StaleRun"
+                        and name not in run.begun
+                    ):
+                        continue  # its begin never arrived
                     self._emit(
                         "log",
                         run.id,
@@ -951,7 +1083,7 @@ class Session:
         finally:
             if run.worker is not None:
                 run.worker.stop(2.0)
-            self._instruments.release(run.used)
+            self._release(run)
             final = run.final
             machine_state = run.machine.state
             result = RunResult(
@@ -974,9 +1106,9 @@ class Session:
             run.finished.set()
 
     def _make_safe(self, run: _Run) -> tuple[str, ...]:
-        """`safe` on each instrument in use, each on its own; the texts of failures."""
+        """`safe` on each instrument that began, each on its own; the texts of failures."""
         not_safe: list[str] = []
-        for name in run.used:
+        for name in run.touched():
             if name not in run.lost_names:
                 try:
                     not_safe += self._ask_safe(run, name)
@@ -984,6 +1116,8 @@ class Session:
                 except InstrumentLost as exc:
                     self._note_lost(run, name, exc)
                 except RemoteError as exc:
+                    if exc.type == "StaleRun" and name not in run.begun:
+                        continue  # its begin never arrived: nothing to make safe
                     not_safe.append(f"{name}: {exc.type}: {exc.message}")
                     continue
                 except Exception as exc:

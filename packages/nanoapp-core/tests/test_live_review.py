@@ -480,6 +480,55 @@ def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
     rig.live._shutdown(time.monotonic() + 20)
 
 
+def test_a_second_close_that_times_out_does_not_say_all_is_safe(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = one_meter(make_rig, tmp_path)
+    rig.live.set("gate", "1")
+    finished(rig)
+    inside, release = threading.Event(), threading.Event()
+    real = rig.live._shutdown
+
+    def slow(deadline):
+        inside.set()
+        assert release.wait(support.WAIT)
+        return real(time.monotonic() + 20)
+
+    monkeypatch.setattr(rig.live, "_shutdown", slow)
+    first = []
+    thread = threading.Thread(target=lambda: first.append(rig.live.close(timeout=20)))
+    thread.start()
+    assert inside.wait(support.WAIT)
+    answer = rig.live.close(timeout=0.2)  # the first is still shutting down
+    assert [(e.reason) for e in answer] == ["close-still-running"]
+    assert answer != ()
+    release.set()
+    thread.join(support.WAIT)
+    assert not thread.is_alive() and first == [()]
+    assert rig.live.close() == ()  # once it is over, everyone gets the real answer
+
+
+@pytest.mark.parametrize("signal", [KeyboardInterrupt, SystemExit])
+def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
+    make_rig, tmp_path, monkeypatch, signal
+):
+    rig = one_meter(make_rig, tmp_path)
+    rig.live.set("gate", "1")
+    finished(rig)
+
+    def interrupted(deadline):
+        raise signal()
+
+    monkeypatch.setattr(rig.live, "_shutdown", interrupted)
+    with pytest.raises(signal):
+        rig.live.close(timeout=5)
+    for _ in range(2):  # a later close (a cleanup, an atexit) is not interrupted
+        answer = rig.live.close(timeout=5)
+        assert [e.reason for e in answer] == ["close-failed"]
+    monkeypatch.undo()
+    rig.live._shutdown(time.monotonic() + 20)
+
+
 def test_close_during_open_waits_for_it_and_open_after_close_is_refused(
     make_rig, tmp_path, monkeypatch
 ):

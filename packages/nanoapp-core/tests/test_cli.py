@@ -404,10 +404,11 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
 # A Ctrl+C that arrives while start() is still running, at an exact moment: the child sends
 # SIGINT to itself from inside the start. "ensure": the instruments began, the experiment's
 # process is not there yet. "started": the experiment is running and setting voltages.
+# "twice": as "ensure", and a second Ctrl+C lands inside the safe path itself.
 EARLY_CTRL_C = """
 import json, os, signal, sys, time
 from pathlib import Path
-from nanoapp_core import cli, environments
+from nanoapp_core import cli, environments, session
 from nanoapp_core.runstate import RunMachine
 
 where = os.environ["EARLY_CTRL_C"]
@@ -423,10 +424,19 @@ def moving():
 
 real_ensure = environments.ensure
 def ensure(name, *args, **kwargs):
-    if where == "ensure" and name == "scenarios":  # not the driver's: that is before begin
+    if where in ("ensure", "twice") and name == "scenarios":  # not the driver's: before begin
         hit()
     return real_ensure(name, *args, **kwargs)
 environments.ensure = ensure
+
+real_claim = session.Session._claim
+claims = []
+def claim(self, *args, **kwargs):
+    if where == "twice" and not claims:
+        claims.append(1)
+        hit()
+    return real_claim(self, *args, **kwargs)
+session.Session._claim = claim
 
 real_started = RunMachine.started
 def started(machine):
@@ -444,7 +454,7 @@ sys.exit(cli.main())
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
-@pytest.mark.parametrize("where", ["ensure", "started"])
+@pytest.mark.parametrize("where", ["ensure", "started", "twice"])
 def test_a_ctrl_c_while_the_run_starts_ends_aborted_at_zero_volts(env, tmp_path, where):
     path = write_bench(tmp_path, limits=SLOW)
     proc = subprocess.Popen(

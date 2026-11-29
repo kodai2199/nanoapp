@@ -8,7 +8,13 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SKIPPED = {".venv", "node_modules", "old"}
+# Only the folders that belong to the repository: never `.venv`, `.claude` (agent worktrees hold
+# other branches' locks), `old` or any dot-folder.
+FOLDERS = (
+    "plugins",
+    "packages/nanoapp-core/tests/plugins",
+    "packages/nanoapp-core/tests/search_plugins",
+)
 
 
 def _sdk_version() -> str:
@@ -19,11 +25,10 @@ def _sdk_version() -> str:
 
 
 def _locks() -> list[Path]:
-    return sorted(
-        path
-        for path in ROOT.rglob("uv.lock")
-        if not SKIPPED.intersection(path.relative_to(ROOT).parts)
-    )
+    found = [ROOT / "uv.lock"]  # the workspace's own: it records the SDK member
+    for folder in FOLDERS:
+        found += (ROOT / folder).glob("*/uv.lock")
+    return sorted(path for path in found if path.is_file())
 
 
 def _recorded(lock: Path) -> str | None:
@@ -37,6 +42,8 @@ def _recorded(lock: Path) -> str | None:
 def test_the_plugin_locks_are_found() -> None:
     names = {path.parent.name for path in _locks()}
     assert {"scenarios", "file-source-meter", "finders", "sim-source-meter"} <= names
+    for path in _locks():
+        assert not any(part.startswith(".") for part in path.relative_to(ROOT).parts)
 
 
 def test_every_lock_records_the_sdk_version_of_the_workspace() -> None:

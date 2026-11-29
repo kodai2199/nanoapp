@@ -376,6 +376,9 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
     assert entry.startswith("[instruments.sim1]") and "SIM::1" in entry
     roles_before = bench.load_group(rig.bench_path).roles
     rig.open()
+    # the precondition: the simulated instrument really is hidden in the view
+    assert "sim1" not in [i.name for i in rig.view().instruments]
+    assert rig.role("gate").missing == ("simulated-off", "sim1")
     act, touched = WRITES[write]
     act(rig, tmp_path)
     assert _entry(rig.instruments_path, "sim1") == entry

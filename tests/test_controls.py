@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.item_walk import checked, walk, within
 
 ROOT = Path(__file__).resolve().parent.parent
 QML_DIR = ROOT / "src" / "nanoapp" / "qml" / "NanoApp"
@@ -308,11 +309,9 @@ def test_the_clear_button_of_the_search_field_clears_it(
 ) -> None:
     shown = show_window(FIELDS, scheme=scheme)
     search = shown.find("search")
-    from PySide6.QtQuick import QQuickItem
-
     clear = [
         i
-        for i in search.findChildren(QQuickItem)
+        for i in walk(search, "the search field")
         if i.property("label") == "Clear" and i.isVisible()
     ]
     assert len(clear) == 1
@@ -411,14 +410,6 @@ DIALOG = """
 """
 
 
-def _inside(item: Any, ancestor: Any) -> bool:
-    while item is not None:
-        if item == ancestor:
-            return True
-        item = item.parentItem()
-    return False
-
-
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_dialog_traps_tab_closes_on_escape_and_returns_focus(
     show_window: Callable[..., Any], scheme: str
@@ -434,13 +425,13 @@ def test_the_dialog_traps_tab_closes_on_escape_and_returns_focus(
     shown.wait_until(lambda: dialog.property("opened"), "the dialog did not open")
     assert dialog.property("visible")
     inside = dialog.property("contentItem")
-    assert _inside(shown.focus_item(), inside)
+    assert within(shown.focus_item(), inside)
     for _ in range(8):
         shown.tab()
-        assert _inside(shown.focus_item(), inside), "focus left the dialog"
+        assert within(shown.focus_item(), inside), "focus left the dialog"
     for _ in range(3):
         shown.key(Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
-        assert _inside(shown.focus_item(), inside), "focus left the dialog"
+        assert within(shown.focus_item(), inside), "focus left the dialog"
     shown.key(Qt.Key.Key_Escape)
     shown.wait_until(lambda: not dialog.property("visible"), "the dialog did not close")
     assert not dialog.property("visible")
@@ -560,12 +551,12 @@ def test_the_message_emits_its_signal(
         """,
         scheme=scheme,
     )
-    from PySide6.QtQuick import QQuickItem
-
     for name, label, counter in (("message", "Close", "closes"),):
         owner = shown.find(name)
         button = [
-            i for i in owner.findChildren(QQuickItem) if i.property("label") == label
+            i
+            for i in walk(owner, f"the {name} message")
+            if i.property("label") == label
         ]
         assert len(button) == 1
         shown.click(button[0])
@@ -685,7 +676,7 @@ def paints_outside(root: Any) -> list[str]:
     problems = []
     stack = list(root.childItems())
     while stack:
-        item = stack.pop()
+        item = checked(stack.pop(), "an item to check")
         if (
             not item.isVisible()
             or item.opacity() == 0

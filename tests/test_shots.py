@@ -227,9 +227,27 @@ BENCH_VIEWS = (
     "bench-walking",
     "bench-missing",
     "bench-zeroing",
+    "bench-zeroing-long",
     "bench-stuck",
+    "bench-away",
+    "bench-problem",
+    "bench-incomplete",
+    "bench-preparing",
+    "bench-notsafe",
+    "bench-back",
+    "bench-needs",
+    "bench-sim-off",
     "settings",
 )
+
+
+def test_every_state_of_the_bench_screen_has_a_picture() -> None:
+    from nanoapp import _bench_fake as bench_fake, shots
+
+    for state in bench_fake.STATES:
+        name = "bench" if state == "ready" else f"bench-{state}"
+        assert name in BENCH_VIEWS and name in shots.VIEWS, state
+        assert shots.VIEWS[name].bench == state, name
 
 
 def test_every_bench_view_is_drawn_in_each_scheme_and_language(
@@ -251,6 +269,8 @@ def test_every_bench_view_is_drawn_in_each_scheme_and_language(
         timeout=900,
     )
     assert done.returncode == 0, done.stderr
+    # A wait that runs out is a named problem, so a non-zero exit above names the view.
+    # No limit on the time here: a shared CI runner is several times slower than a desk.
     assert sorted(p.name for p in out.iterdir()) == sorted(
         f"{view}-{scheme}-{language}.png"
         for view in BENCH_VIEWS
@@ -261,7 +281,8 @@ def test_every_bench_view_is_drawn_in_each_scheme_and_language(
     for view in BENCH_VIEWS:
         for scheme in ("light", "dark"):
             image = QImage(str(out / f"{view}-{scheme}-en.png"))
-            assert (image.width(), image.height()) == (1280, 800)
+            assert (image.width(), image.height()) == (1280, 800), (view, scheme)
+            assert not shots._is_flat(image), f"{view}-{scheme}: a blank picture"
             images[view, scheme] = image
             assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
                 f"{view} not translated"
@@ -271,3 +292,18 @@ def test_every_bench_view_is_drawn_in_each_scheme_and_language(
     for scheme in ("light", "dark"):
         shown = [images[view, scheme] for view in BENCH_VIEWS]
         assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
+    """A click or a focus on an item that is not there was silent; now it stops the picture."""
+    from nanoapp import shots
+
+    class Empty:
+        def contentItem(self) -> object:  # noqa: N802
+            from PySide6.QtQuick import QQuickItem
+
+            return QQuickItem()
+
+    for step in ("click:noSuchItem", "focus:noSuchItem"):
+        with pytest.raises(shots.ShotTimeout, match=step):
+            shots._step(Empty(), step)

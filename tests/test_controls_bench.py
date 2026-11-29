@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.item_walk import checked_object, parent_of
 from tests.test_controls import LONG, MIN_WIDTH, SCHEMES, SPACINGS, paints_outside
 from tests.test_controls_frame import child_named, has_pixel, walk
 from tests.test_theme import TOKENS
@@ -97,7 +98,10 @@ def animators(root: Any) -> list[Any]:
     return [
         found
         for found in root.findChildren(QObject)
-        if found.metaObject().className().startswith("QQuickRotationAnimator")
+        if checked_object(found, "an animator")
+        .metaObject()
+        .className()
+        .startswith("QQuickRotationAnimator")
     ]
 
 
@@ -1526,7 +1530,7 @@ def test_the_combo_box_list_is_on_the_overlay_surface_with_a_shadow_and_menu_lik
     assert window.property("popupWidth") == field.property("width")
     rows = [i for i in walk(content) if i.property("text") in ("smu2 · channel a",)]
     assert rows
-    row = rows[0].parentItem().parentItem()
+    row = parent_of(parent_of(rows[0], "a choice"), "a choice row")
     assert row.property("height") == TOKENS["menuItemHeight"]
     # A shadow: just below the list the window is darker than far from it.
     near = image.pixelColor((x0 + x1) // 2, y1 + 6)

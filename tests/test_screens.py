@@ -6,9 +6,10 @@ a recorder; keys go through QTest and nothing waits a fixed time.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,6 +19,7 @@ from nanoapp_core.settings import AppSettings
 from nanoapp_core.workspace import Workspace
 from tests.bridges_support import make_run
 from tests.conftest import ShownApp
+from tests.item_walk import walk
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -55,10 +57,7 @@ def ctrl(app: ShownApp, key) -> None:
 def cards(app: ShownApp) -> list:
     """The group cards on screen, top to bottom, left to right."""
     found = []
-    stack = [app.window.contentItem()]
-    while stack:
-        item = stack.pop()
-        stack.extend(item.childItems())
+    for item in walk(app.window.contentItem(), "the group cards"):
         if item.objectName() == "groupCard" and item.isVisible():
             found.append(item)
 
@@ -229,10 +228,7 @@ def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
 
 def rows(app: ShownApp, name: str) -> list:
     found = []
-    stack = [app.window.contentItem()]
-    while stack:
-        item = stack.pop()
-        stack.extend(item.childItems())
+    for item in walk(app.window.contentItem(), f"the {name} rows"):
         if item.objectName() == name and item.isVisible():
             found.append(item)
     return sorted(found, key=lambda item: box(item)[1])
@@ -258,10 +254,6 @@ def test_the_side_bar_lists_users_at_the_start_and_the_group_inside_one(
     app.key(Key.Key_Return)
     wait_group(app, "Curves")
     assert not rows(app, "userRow") and rows(app, "benchRow") and rows(app, "backRow")
-    session = [
-        c for c in app.window.findChildren(object, "") if False
-    ]  # the card is found by its text
-    assert session == []
     assert app.find("benchHeader").property("crumbs").toVariant() == ["Alice", "Curves"]
     app.key(Key.Key_Escape)  # Esc steps out
     app.wait_until(lambda: app.bridges.shell.group == "", "out of the group")
@@ -743,13 +735,16 @@ def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
     app = start_app()
     ctrl(app, Key.Key_Comma)
     app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
-    sheet = app.find("settingsSheet")
-    sheet.useFolder(QUrl.fromLocalFile(str(tmp_path / "file" / "data")).toString())
+    app.find("settingsSheet").useFolder(
+        QUrl.fromLocalFile(str(tmp_path / "file" / "data")).toString()
+    )
     app.wait_until(lambda: app.find("settingsMessage").isVisible(), "the reason")
     assert app.bridges.settings.dataFolder == str(tmp_path / "data") and open_state(
         app, "settingsSheet"
     )
-    sheet.useFolder(QUrl.fromLocalFile(str(tmp_path / "good")).toString())
+    app.find("settingsSheet").useFolder(
+        QUrl.fromLocalFile(str(tmp_path / "good")).toString()
+    )
     app.wait_until(lambda: not open_state(app, "settingsSheet"), "the sheet closes")
     app.wait_until(
         lambda: app.find("startScreen").property("welcome") is True,
@@ -772,12 +767,9 @@ def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
 # --- L12, L10 --------------------------------------------------------------------------------------
 
 
-def walk(app: ShownApp):
-    stack = [app.window.contentItem()]
-    while stack:
-        item = stack.pop()
-        stack.extend(item.childItems())
-        yield item
+def app_items(app: ShownApp) -> Iterator[Any]:
+    """Every item of the window, each checked; use before the next event, never keep one."""
+    return walk(app.window.contentItem(), "the window's items")
 
 
 def test_every_interactive_item_is_28_high_named_and_reached_by_tab(
@@ -786,7 +778,7 @@ def test_every_interactive_item_is_28_high_named_and_reached_by_tab(
     populate(tmp_path / "data")
     app = start_app()
     names = set()
-    for item in walk(app):
+    for item in app_items(app):
         if not (
             item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
         ):
@@ -816,7 +808,7 @@ def test_nothing_is_elided_at_the_default_size_in_either_language(
         app.settle()
         elided = [
             (item.objectName(), item.property("text"))
-            for item in walk(app)
+            for item in app_items(app)
             if item.isVisible() and item.property("truncated") is True
         ]
         assert elided == [], f"{code}: {elided}"
@@ -837,7 +829,7 @@ def test_long_names_and_the_smallest_window_paint_nothing_outside(
     app.wait_until(lambda: app.window.width() == 960, "the minimum size")
     app.settle()
     width = app.window.width()
-    for item in walk(app):
+    for item in app_items(app):
         if (
             item.objectName()
             in ("userRow", "groupCard", "startHeader", "statusLine", "sidebar")
@@ -884,7 +876,7 @@ def test_a_widened_font_paints_nothing_outside_the_frame(
     app = start_app()
     app.settle()
     width, height = app.window.width(), app.window.height()
-    for item in walk(app):
+    for item in app_items(app):
         if (
             item.objectName()
             in (

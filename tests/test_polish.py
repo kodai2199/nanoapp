@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.workspace import Workspace
 from tests.conftest import ShownApp
+from tests.item_walk import checked, walk
 from tests.test_screens import (
     Start,
     box,
@@ -36,13 +37,7 @@ I18N = REPO / "src" / "nanoapp" / "i18n"
 
 def descend(item, name: str) -> list:
     """The items named `name` below `item`, by the visual tree."""
-    found, stack = [], [item]
-    while stack:
-        current = stack.pop()
-        stack.extend(current.childItems())
-        if current.objectName() == name:
-            found.append(current)
-    return found
+    return [c for c in walk(item, f"looking for {name!r}") if c.objectName() == name]
 
 
 def inside_view(app: ShownApp, item) -> bool:
@@ -240,8 +235,10 @@ def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
     # The reason is under the sentence, in the muted colour.
     sentence = [
         item
-        for item in warning.findChildren(object, "")
-        if item.property("text") == warning.property("text") and item.isVisible()
+        for item in walk(warning, "the folder warning")
+        if item is not warning
+        and item.property("text") == warning.property("text")
+        and item.isVisible()
     ]
     assert sentence and box(detail)[1] >= box(sentence[0])[1] + box(sentence[0])[3]
     assert detail.property("color") != sentence[0].property("color")
@@ -336,7 +333,9 @@ def test_only_the_current_step_is_a_button(start_app: Start) -> None:
     app = start_app()
     steps = app.find("startSteps")
     buttons = [
-        child for child in steps.childItems() if child.property("isLive") is True
+        child
+        for child in map(checked, steps.childItems())
+        if child.property("isLive") is True
     ]
     assert len(buttons) == 1
 

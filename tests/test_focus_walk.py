@@ -11,6 +11,7 @@ from pathlib import Path
 
 from nanoapp_core.workspace import Workspace
 from tests.conftest import ShownApp
+from tests.item_walk import within
 from tests.test_screens import (
     Start,
     keys,
@@ -34,14 +35,6 @@ OVERLAYS = (
 )
 
 
-def inside(item, ancestor) -> bool:
-    while item is not None:
-        if item == ancestor:
-            return True
-        item = item.parentItem()
-    return False
-
-
 def usable(app: ShownApp) -> bool:
     """The focus sits on a visible, enabled item of the open overlay, or of the frame when none is open."""
     item = app.focus_item()
@@ -50,9 +43,9 @@ def usable(app: ShownApp) -> bool:
     opened = [name for name in OVERLAYS if open_state(app, name)]
     if opened:
         return any(
-            inside(item, app.find(name).property("contentItem")) for name in opened
+            within(item, app.find(name).property("contentItem")) for name in opened
         )
-    return inside(item, app.find("frame"))
+    return within(item, app.find("frame"))
 
 
 def check(app: ShownApp, what: str, ring: bool = True) -> None:
@@ -306,7 +299,7 @@ def test_the_focus_is_always_usable_walking_the_bench_and_its_overlays(
 ) -> None:  # noqa: ANN001
     from PySide6.QtCore import Qt
 
-    from nanoapp import bench_fake
+    from nanoapp import _bench_fake as bench_fake
     from tests.bridges_support import until
 
     screen = bench_screen(bench_fake.attention_view())

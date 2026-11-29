@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp import fonts
+from tests.item_walk import walk
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -128,10 +129,7 @@ def test_the_system_family_is_a_name_and_ignores_the_application_font(
 def _text_families(shown) -> set[str]:
     """Font families of the visible texts of a running window."""
     families = set()
-    stack = [shown.window.contentItem()]
-    while stack:
-        item = stack.pop()
-        stack.extend(item.childItems())
+    for item in walk(shown.window.contentItem(), "the texts of the window"):
         if (
             item.isVisible()
             and item.property("text")

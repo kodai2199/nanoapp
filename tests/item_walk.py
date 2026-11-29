@@ -1,0 +1,307 @@
+"""Find QML items in tests without ever trusting a Python wrapper twice.
+
+The screen destroys and recreates its delegates while a test runs, and PySide is not told when the
+engine deletes an item it made: the old wrapper stays in shiboken's table, and a later object at the
+same address comes back typed as that stale wrapper (a `QMetaObject`, a dead item). Calling anything
+on such a wrapper, or letting `repr` or the collector touch it, is undefined behaviour. So:
+
+- a wrapper never lives across an event-loop turn; a test keeps a `Handle`, which finds its item
+  again, by object name, on every use;
+- every wrapper that is used is first checked (`checked`): a dead or wrong-typed one fails the
+  test with a message, it is never skipped.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+import shiboken6
+from PySide6.QtCore import QMetaObject, QObject, QPointF, QRectF
+from PySide6.QtQuick import QQuickItem
+
+
+def checked(item: Any, where: str = "") -> Any:
+    """`item` when it is a live QQuickItem; otherwise fail the test, saying where it came from."""
+    seen = f" ({where})" if where else ""
+    if not shiboken6.isValid(item):
+        pytest.fail(f"a stale item wrapper{seen}: its C++ object is gone")
+    if not isinstance(item, QQuickItem):
+        pytest.fail(
+            f"a {type(item).__name__}{seen} where a QQuickItem should be: "
+            "a stale wrapper at a reused address"
+        )
+    return item
+
+
+def checked_object(obj: Any, where: str = "") -> Any:
+    """`obj` when it is a live QObject (a dialog, a popup, an item); otherwise fail the test."""
+    seen = f" ({where})" if where else ""
+    if not shiboken6.isValid(obj):
+        pytest.fail(f"a stale object wrapper{seen}: its C++ object is gone")
+    if not isinstance(obj, QObject):
+        pytest.fail(
+            f"a {type(obj).__name__}{seen} where a QObject should be: "
+            "a stale wrapper at a reused address"
+        )
+    return obj
+
+
+def parent_of(item: Any, where: str = "") -> Any | None:
+    """The parent item of `item` (None at the top), checked: walking up is as unsafe as down."""
+    parent = checked(item, where).parentItem()
+    return None if parent is None else checked(parent, where)
+
+
+def ancestors(item: Any, where: str = "") -> Iterator[Any]:
+    """`item`, then its parent, and so on up, each checked."""
+    current = checked(item, where)
+    while current is not None:
+        yield current
+        current = parent_of(current, where)
+
+
+def within(item: Any, ancestor: Any) -> bool:
+    """Whether `item` is `ancestor` or sits below it (`item` may be None: then False)."""
+    if item is None:
+        return False
+    target = address_of(ancestor)
+    return any(address_of(found) == target for found in ancestors(item, "walking up"))
+
+
+def address_of(item: Any) -> int:
+    """The C++ address of a live object (a plain number, safe to keep)."""
+    checked_object(item)
+    return shiboken6.getCppPointer(item)[0]
+
+
+def walk(root: Any, where: str = "") -> Iterator[Any]:
+    """`root` and every item below it, each checked; depth first, last child first.
+
+    Nothing may run the event loop while the generator is being consumed.
+    """
+    stack = [root]
+    while stack:
+        item = checked(stack.pop(), where)
+        stack.extend(item.childItems())
+        yield item
+
+
+def position(item: Any) -> tuple[float, float]:
+    """Where `item` is on the scene: row (rounded) then column, to sort top to bottom."""
+    point = item.mapToScene(item.boundingRect().topLeft())
+    return (round(point.y()), point.x())
+
+
+def centre_of(item: Any) -> tuple[float, float]:
+    point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+    return (point.x(), point.y())
+
+
+def items_named(
+    root: Any,
+    name: str,
+    match: tuple[str, Any] | None = None,
+    visible: bool = True,
+    where: Callable[[Any], bool] | None = None,
+) -> list[Any]:
+    """The items called `name` below `root`, top to bottom then left to right (fresh wrappers)."""
+    found = []
+    for item in walk(root, f"looking for {name!r}"):
+        if item.objectName() != name or (visible and not item.isVisible()):
+            continue
+        if match is not None and item.property(match[0]) != match[1]:
+            continue
+        if where is not None and not where(item):
+            continue
+        found.append(item)
+    return sorted(found, key=position)
+
+
+class Missing(Exception):
+    """A handle found nothing (yet), or too much: not an error of the wrappers."""
+
+
+class Handle:
+    """A way to find one item again; every use looks it up afresh, so it may be kept across waits.
+
+    Anything not defined here goes to the item itself (`handle.property("text")`,
+    `handle.width()`, `handle.isVisible()`), through a wrapper found just then and dropped at once.
+    `item()` returns such a wrapper: use it on the same line, never keep it.
+    """
+
+    def __init__(
+        self,
+        label: str,
+        find: Callable[[], Any],
+        check: Callable[[Any, str], Any] = checked,
+    ) -> None:
+        self._label = label
+        self._find = find
+        self._check = check
+        self._anchor: Any = None  # see `below`
+
+    @classmethod
+    def named(
+        cls,
+        root_of: Callable[[], Any],
+        name: str,
+        index: int = 0,
+        match: tuple[str, Any] | None = None,
+        unique: bool = False,
+        where: Callable[[Any], bool] | None = None,
+    ) -> Handle:
+        """The `index`-th visible item called `name` (with `match=(property, value)`), found from
+        `root_of()` each time; `unique` also fails when there is more than one."""
+        what = f"{name!r}" + (f" with {match[0]}={match[1]!r}" if match else "")
+        if index:
+            what += f" no. {index}"
+
+        def find() -> Any:
+            found = items_named(root_of(), name, match, where=where)
+            if unique and len(found) != 1:
+                raise Missing(f"{len(found)} visible items called {what}, wanted one")
+            if index >= len(found):
+                raise Missing(f"no visible item called {what} ({len(found)} found)")
+            return found[index]
+
+        return cls(what, find)
+
+    @classmethod
+    def below(
+        cls,
+        parent: Handle,
+        label: str,
+        pick: Callable[[Any], Any | None],
+        check: Callable[[Any, str], Any] = checked,
+    ) -> Handle:
+        """The thing `pick(item)` returns for the item `parent` finds now (None: not there)."""
+
+        def find() -> Any:
+            # The parent's wrapper must outlive the child's: PySide drops a child it found with
+            # `findChild` when the parent's wrapper dies. It is kept until the next lookup.
+            anchor = parent.item()
+            found = pick(anchor)
+            if found is None:
+                raise Missing(f"no {label} inside {parent}")
+            handle._anchor = anchor
+            return found
+
+        handle = cls(f"{label} in {parent}", find, check)
+        return handle
+
+    def descendant(self, label: str, wanted: Callable[[Any], bool]) -> Handle:
+        """The first item (top to bottom, left to right) below this one, this one included, for which `wanted(item)`
+        is true; found again on every use."""
+
+        def pick(root: Any) -> Any | None:
+            found = [c for c in walk(root, f"looking for {label}") if wanted(c)]
+            return min(found, key=position) if found else None
+
+        return Handle.below(self, label, pick)
+
+    def named_below(self, name: str, visible: bool = True, **match: Any) -> Handle:
+        """The first item called `name` below this one (visible ones unless `visible` is False),
+        with the given property values."""
+        return self.descendant(
+            repr(name),
+            lambda i: (
+                i.objectName() == name
+                and (i.isVisible() or not visible)
+                and all(i.property(k) == v for k, v in match.items())
+            ),
+        )
+
+    def with_text(self, text: str, **match: Any) -> Handle:
+        """The first visible item below this one whose `text` is `text` (and other properties)."""
+        return self.descendant(
+            f"text {text!r}",
+            lambda i: (
+                i.isVisible()
+                and i.property("text") == text
+                and all(i.property(k) == v for k, v in match.items())
+            ),
+        )
+
+    def rect_in(self, other: Handle) -> QRectF:
+        """This item's rectangle in the coordinates of `other` (plain data)."""
+        mine = self.item()
+        return mine.mapRectToItem(
+            other.item(), QRectF(0, 0, mine.width(), mine.height())
+        )
+
+    def contains(self, other: Any) -> bool:
+        """This item is `other` or one of its ancestors (`other` is a handle or an item)."""
+        mine = self.address()
+        target = other.item() if isinstance(other, Handle) else other
+        return any(address_of(i) == mine for i in ancestors(target, "walking up"))
+
+    def object_below(self, name: str) -> Handle:
+        """The QObject called `name` that is a child of this item (a tooltip, a timer, a popup)."""
+
+        def pick(root: Any) -> Any | None:
+            return root.findChild(QObject, name)
+
+        return Handle.below(self, f"object {name!r}", pick, checked_object)
+
+    @classmethod
+    def object(cls, window: Any, name: str) -> Handle:
+        """The QObject called `name` in `window` (a dialog, a sheet, an item), found each time."""
+        return cls(
+            f"object {name!r}", lambda: object_named(window, name), checked_object
+        )
+
+    def item(self) -> Any:
+        """A fresh wrapper of the item; a missing one fails the test, saying what was looked for."""
+        try:
+            return self._check(self._find(), self._label)
+        except Missing as why:
+            pytest.fail(str(why))
+
+    def exists(self) -> bool:
+        """Whether the item is there now; a stale wrapper still fails the test."""
+        try:
+            self._check(self._find(), self._label)
+        except Missing:
+            return False
+        return True
+
+    def invoke(self, member: str) -> None:
+        """Call a method (or a QML function) of the item that takes no argument."""
+        QMetaObject.invokeMethod(self.item(), member)
+
+    def address(self) -> int:
+        """The C++ address of the item now: plain data to say "the same item" across turns."""
+        return address_of(self.item())
+
+    def __eq__(self, other: object) -> bool:
+        """A handle equals a handle that finds the same item now, or that item itself."""
+        if isinstance(other, Handle):
+            return self.address() == other.address()
+        if other is None:
+            return False
+        return self.address() == address_of(other)
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self.item(), name)
+
+    def __repr__(
+        self,
+    ) -> str:  # never touches an item: pytest calls this on failing locals
+        return f"<Handle {self._label}>"
+
+
+def object_named(window: Any, name: str) -> Any:
+    """The QObject called `name` (a dialog, a sheet, an item) or `Missing`; not yet checked."""
+    found = window.findChild(QObject, name)
+    if found is None:
+        for item in walk(window.contentItem(), f"looking for {name!r}"):
+            if item.objectName() == name:
+                return item
+        raise Missing(f"no object named {name!r}")
+    return found

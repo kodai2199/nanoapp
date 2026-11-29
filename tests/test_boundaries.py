@@ -155,7 +155,9 @@ def test_app_may_import_pyside6_and_the_core_and_nothing_else(
 def test_app_imports_only_what_it_may() -> None:
     source_dir = SRC / "nanoapp"
     assert source_dir.is_dir(), f"{source_dir} is missing"
-    assert violations(source_dir, "nanoapp", {"PySide6", "nanoapp_core"}) == []
+    # shiboken6 ships with PySide6: the app checks its Python wrappers are alive before use.
+    allowed = {"PySide6", "shiboken6", "nanoapp_core"}
+    assert violations(source_dir, "nanoapp", allowed) == []
 
 
 def nanoapp_imports(source: str) -> list[str]:

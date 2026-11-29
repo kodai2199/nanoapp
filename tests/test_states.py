@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.conftest import ShownApp
+from tests.item_walk import walk
 from tests.test_screens import (
     Start,
     box,
@@ -21,8 +23,8 @@ from tests.test_screens import (
     keys,
     open_state,
     populate,
+    app_items,
     rows,
-    walk,
     wait_group,
 )
 
@@ -247,18 +249,12 @@ def test_a_text_field_never_triggers_a_shortcut_meant_for_the_lists(
 # --- menus -----------------------------------------------------------------------------------------
 
 
-def child_named(item, name: str):
-    return next(child for child in walk_from(item) if child.objectName() == name)
-
-
-def walk_from(item):
-    stack = [item]
-    while stack:
-        item = stack.pop()
-        if not hasattr(item, "childItems"):
-            continue  # not an item (a popup's meta object, while it opens or closes)
-        stack.extend(item.childItems())
-        yield item
+def child_named(item: Any, name: str) -> Any:
+    """The first item called `name` at or below `item`; a missing one fails the test."""
+    for child in walk(item, f"looking for {name!r}"):
+        if child.objectName() == name:
+            return child
+    pytest.fail(f"no item called {name!r} below the given one")
 
 
 def ask_menu(app: ShownApp, kind: str, how: str) -> None:
@@ -267,11 +263,16 @@ def ask_menu(app: ShownApp, kind: str, how: str) -> None:
     from PySide6.QtTest import QTest
 
     Key, _ = keys()
-    item = rows(app, "userRow")[0] if kind == "user" else cards(app)[0]
+
+    def first() -> Any:
+        """The row or card, found now: the screen may rebuild it between events."""
+        return rows(app, "userRow")[0] if kind == "user" else cards(app)[0]
+
     if how == "button":
-        app.hover(item)
-        app.click(child_named(item, "moreButton"))
+        app.hover(first())
+        app.click(child_named(first(), "moreButton"))
     elif how == "right click":
+        item = first()
         point = item.mapToScene(QPointF(item.width() / 3, item.height() / 2)).toPoint()
         QTest.mouseClick(
             app.window,
@@ -357,7 +358,7 @@ CASES = [
 def interactive(app: ShownApp) -> dict[str, object]:
     """objectName -> item of everything visible that takes Tab, each at least 28 high and named."""
     found: dict[str, object] = {}
-    for item in walk(app):
+    for item in app_items(app):
         if not (
             item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
         ):
@@ -416,7 +417,7 @@ def test_tab_reaches_every_item_which_is_28_high_and_nothing_paints_outside(
         }
     assert missing == set(), (state, overlay, missing)
     width, height = app.window.width(), app.window.height()
-    for item in walk(app):
+    for item in app_items(app):
         if (
             item.objectName()
             in (
@@ -495,11 +496,13 @@ def test_the_status_text_is_flush_right_at_the_content_padding(
     resized(app, width)
     line = app.find("statusLine")
     text = line.property("stateText")
-    label = next(
+    labels = [
         item
-        for item in walk_from(line)
+        for item in walk(line, "the status line")
         if item.property("text") == text and item is not line
-    )
+    ]
+    assert labels, f"no item shows the state text {text!r}"
+    label = labels[0]
     assert label.mapToScene(label.boundingRect().topRight()).x() == width - PADDING
     assert app.warnings == []
 
@@ -559,18 +562,10 @@ def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_an
     scheme: str,
     language: str,  # noqa: ANN001
 ) -> None:
-    from nanoapp import bench_fake
+    from nanoapp import _bench_fake as bench_fake
     from tests.bridges_support import until
 
-    views = {
-        "ready": bench_fake.view,
-        "attention": bench_fake.attention_view,
-        "empty": bench_fake.empty_view,
-        "nodriver": bench_fake.nodriver_view,
-        "missing": bench_fake.missing_view,
-        "accepted": bench_fake.accepted_view,
-        "walking": bench_fake.walking_view,
-    }
+    views = bench_fake.STATES  # every state of the bench screen
     screen = bench_screen(bench_fake.view())
     until(lambda: screen.bench.active, what="the bench")
     app = screen.shown

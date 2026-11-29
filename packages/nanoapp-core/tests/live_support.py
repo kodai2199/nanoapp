@@ -1,0 +1,329 @@
+"""What the live bench's tests share: a rig over file source meters, hooks for time, helpers.
+
+Loaded by path from each `test_live_*.py` (the tests run in importlib mode), and cached in
+`sys.modules` so every file sees one copy.
+"""
+
+import importlib.util
+import json
+import os
+import signal
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+from nanoapp_core import bench, plugins
+from nanoapp_core.live import LiveBench
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+PLUGINS = HERE / "plugins"
+ENV = {"offline": True, "python": sys.executable}
+WAIT = 20.0
+READ = 0.05  # the reading tick the rigs use
+STEP = 0.0123  # the step delay the walks use (not the tick's READ)
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+filemeter = load("filemeter_live", HERE / "filemeter.py")
+
+
+def all_plugins():
+    return plugins.find([REPO / "plugins", PLUGINS])
+
+
+def processes_with(token):
+    """The pids whose environment holds `token`; None where /proc is not there."""
+    if not Path("/proc/self/environ").exists():
+        return None
+    needle = token.encode()
+    found = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            if needle in (entry / "environ").read_bytes():
+                found.append(int(entry.name))
+        except OSError:
+            continue
+    return found
+
+
+def alive(pid):
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
+        handle = kernel.OpenProcess(0x1000, False, pid)  # query limited information
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+        kernel.CloseHandle(handle)
+        return code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def kill(pid):
+    """End a process without giving it a say: SIGKILL, or TerminateProcess on Windows."""
+    os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+
+
+@pytest.fixture
+def token(monkeypatch):
+    """Marks every process a test starts; none may be left when it ends."""
+    value = f"NANOAPP_LIVE_TEST_{uuid.uuid4().hex}"
+    monkeypatch.setenv(value, "1")
+    yield value
+    deadline = time.monotonic() + 15
+    left = processes_with(value)
+    while left and time.monotonic() < deadline:
+        time.sleep(0.1)
+        left = processes_with(value)
+    assert not left, f"processes left running: {left}"
+
+
+class Waits:
+    """The bench's pauses, under the test's hand, modelled on the real wait.
+
+    A pause of `READ` seconds is the reading tick: "manual" waits for `tick()`, "real"
+    waits for real, "none" does not wait. Any other pause is a step delay, as in real
+    life: it returns True at once when the event is set, and otherwise lets the fake
+    clock of the rig move on by the pause and returns False. Step delays are counted;
+    while `hold_at` is a number, the step delay with that number or a later one blocks
+    until `release()`.
+    """
+
+    def __init__(self, ticks="manual"):
+        self.ticks = ticks
+        self.rig = None  # the rig whose fake clock a step delay moves
+        self.steps = 0
+        self.hold_at = None
+        self.cond = threading.Condition()
+        self.generation = 0
+        self.seen = {}
+        self.released = threading.Event()
+        self.stepped = threading.Condition()
+
+    def tick(self):
+        with self.cond:
+            self.generation += 1
+            self.cond.notify_all()
+
+    def release(self):
+        self.hold_at = None
+        self.released.set()
+
+    def hold(self, number):
+        self.released.clear()
+        self.hold_at = number
+
+    def wait_for_steps(self, count, timeout=WAIT):
+        deadline = time.monotonic() + timeout
+        with self.stepped:
+            while self.steps < count:
+                left = deadline - time.monotonic()
+                assert left > 0, f"only {self.steps} step delays, wanted {count}"
+                self.stepped.wait(left)
+
+    def __call__(self, event, seconds):
+        if seconds != READ:
+            with self.stepped:
+                self.steps += 1
+                number = self.steps
+                self.stepped.notify_all()
+            if self.hold_at is not None and number >= self.hold_at:
+                while not self.released.wait(0.01):
+                    if event.is_set():
+                        return True
+            if event.is_set():
+                return True
+            if self.rig is not None:
+                with self.rig.clock_lock:
+                    self.rig.now += seconds
+            return False
+        if self.ticks == "real":
+            return event.wait(seconds)
+        if self.ticks == "none":
+            time.sleep(0.001)
+            return event.is_set()
+        ident = threading.get_ident()
+        with self.cond:
+            while self.seen.get(ident, 0) >= self.generation:
+                if event.is_set():
+                    return True
+                self.cond.wait(0.02)
+            self.seen[ident] = self.generation
+        return False
+
+
+class Changes:
+    """What `on_change` told: every call, with its time, and a way to wait for a state."""
+
+    def __init__(self):
+        self.calls = []
+        self.cond = threading.Condition()
+        self.live = None
+
+    def __call__(self, parts):
+        with self.cond:
+            self.calls.append((time.monotonic(), parts))
+            self.cond.notify_all()
+
+    def wait_until(self, predicate, timeout=WAIT, what="the bench to change"):
+        """Wait until `predicate(view)` is true; the view it was true on."""
+        deadline = time.monotonic() + timeout
+        with self.cond:
+            while True:
+                view = self.live.view()
+                if predicate(view):
+                    return view
+                left = deadline - time.monotonic()
+                states = [(i.name, i.state) for i in view.instruments]
+                assert left > 0, (
+                    f"timed out waiting for {what}: {states} "
+                    f"waiting={[(r.code, r.detail) for r in view.waiting]} "
+                    f"problems={view.problems} zero={view.zero} paused={view.paused}"
+                )
+                self.cond.wait(min(left, 0.2))
+
+
+def instrument(tmp_path, name, **keys):
+    """A file source meter instrument whose record lives in `tmp_path/<name>`."""
+    keys = {"check_every": 0.0, "connect_timeout": 5.0, "call_timeout": 5.0, **keys}
+    return bench.Instrument(
+        name, "file-source-meter", str(tmp_path / name), {}, {}, **keys
+    )
+
+
+def group(**roles):
+    """A GroupBench from `role="inst:channel"` or `role=(channel, {limits})`."""
+    built = {}
+    for role, value in roles.items():
+        channel, limits = value if isinstance(value, tuple) else (value, {})
+        built[role] = bench.GroupRole(channel, dict(limits))
+    return bench.GroupBench(built)
+
+
+FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
+
+
+class Rig:
+    """A LiveBench over files in a temporary folder, with its hooks."""
+
+    def __init__(
+        self,
+        tmp_path,
+        *,
+        instruments=(),
+        roles=None,
+        simulated=False,
+        waits=None,
+        plugins_=None,
+        seed=(),
+        write=True,
+        **kwargs,
+    ):
+        self.tmp_path = tmp_path
+        self.instruments_path = tmp_path / "settings" / "instruments.toml"
+        self.bench_path = tmp_path / "group" / "bench.toml"
+        self.now = 0.0
+        self.clock_lock = threading.Lock()
+        self.waits = waits or Waits()
+        self.waits.rig = self
+        self.changes = Changes()
+        if write and instruments:
+            bench.save_instruments(
+                self.instruments_path, {i.name: i for i in instruments}
+            )
+        if write and roles is not None:
+            bench.save_group(self.bench_path, roles)
+        options = {
+            "instruments_path": self.instruments_path,
+            "bench_path": self.bench_path,
+            "plugins": plugins_ if plugins_ is not None else all_plugins(),
+            "simulated": simulated,
+            "on_change": self.changes,
+            "seed": seed,
+            "read_every": READ,
+            "clock": lambda: self.now,
+            "env": ENV,
+            "wait": self.waits,
+        }
+        options.update(kwargs)
+        self.live = LiveBench(**options)
+        self.changes.live = self.live
+        self.closed = None
+
+    def open(self):
+        self.live.open()
+        return self
+
+    def view(self):
+        return self.live.view()
+
+    def role(self, name):
+        (found,) = [r for r in self.live.view().roles if r.name == name]
+        return found
+
+    def instrument_view(self, name):
+        (found,) = [i for i in self.live.view().instruments if i.name == name]
+        return found
+
+    def wait_until(self, predicate, **kwargs):
+        return self.changes.wait_until(predicate, **kwargs)
+
+    def connected(self, *names):
+        return self.wait_until(
+            lambda v: all(
+                i.state == "connected" for i in v.instruments if i.name in names
+            ),
+            what=f"{names} to connect",
+        )
+
+    def voltages(self, name):
+        return filemeter.voltages(self.tmp_path / name)
+
+    def close(self, **kwargs):
+        if self.closed is None:
+            self.closed = self.live.close(**kwargs)
+        return self.closed
+
+
+@pytest.fixture
+def make_rig(tmp_path, token):
+    """Build rigs; each is closed when the test ends, and no worker may be left."""
+    made = []
+
+    def make(**kwargs):
+        rig = Rig(kwargs.pop("tmp_path", tmp_path), **kwargs)
+        made.append(rig)
+        return rig
+
+    yield make
+    for rig in made:
+        try:
+            rig.close(timeout=30.0)
+        except Exception:
+            pass
+        assert rig.live.pids() == [], "a driver worker was left"
+
+
+def read_lines(path):
+    text = Path(path).read_text(encoding="utf-8") if Path(path).exists() else ""
+    return [json.loads(line) for line in text.splitlines() if line.strip()]

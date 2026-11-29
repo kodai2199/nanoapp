@@ -303,9 +303,13 @@ class ShownWindow:
         return names[0] if names else ""
 
     def click(self, item: Any) -> None:
+        """Click the middle of `item`, where it is once the layout waiting to be polished is done."""
         from PySide6.QtCore import QPointF, Qt
         from PySide6.QtTest import QTest
 
+        # A layout is polished at the next frame, not by the event loop: a click that works out its
+        # point before that hits where the item was (a card still `-10` wide), and nothing.
+        self.window.grabWindow()
         centre = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
         QTest.mouseClick(
             self.window,

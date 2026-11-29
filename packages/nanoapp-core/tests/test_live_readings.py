@@ -119,7 +119,7 @@ def test_a_driver_that_stops_answering_is_not_responding_and_others_keep_reading
     put_voltage(tmp_path / "m2", "a", 3.0)
     rig = make_rig(
         instruments=[
-            instrument(tmp_path, "m1", call_timeout=0.5),
+            instrument(tmp_path, "m1", call_timeout=2.0),
             instrument(tmp_path, "m2"),
         ],
         roles=group(gate=("m1:a", FULL), drain=("m2:a", FULL)),

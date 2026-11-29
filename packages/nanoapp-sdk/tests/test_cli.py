@@ -1,5 +1,6 @@
 """``python -m nanoapp_sdk``: sync, check and run, in a plugin folder."""
 
+import os
 import signal
 import subprocess
 import sys
@@ -337,6 +338,16 @@ def test_sync_in_an_empty_folder_fails_plainly(tmp_path):
     assert "Traceback" not in done.stderr
 
 
+def _sigint_default():
+    """Runs in the child before it starts: a job started in the background has SIGINT
+    ignored and every child inherits that, so a Ctrl+C would be silently lost."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
+# `preexec_fn` is refused on Windows; the test that sends SIGINT is POSIX only anyway
+SIGINT_DEFAULT = {"preexec_fn": _sigint_default} if os.name == "posix" else {}
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX signals")
 def test_sigint_to_a_running_process_stops_it_with_130(tmp_path):
     folder = plugin(tmp_path, entries=("plugin:wait",))
@@ -346,6 +357,7 @@ def test_sigint_to_a_running_process_stops_it_with_130(tmp_path):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        **SIGINT_DEFAULT,
     )
     try:
         process.stdout.readline()  # the header

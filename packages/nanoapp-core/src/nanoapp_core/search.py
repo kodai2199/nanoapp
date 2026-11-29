@@ -32,6 +32,8 @@ _CANNOT_SEARCH = "This driver cannot search; add the instrument by its address."
 
 @dataclass(frozen=True)
 class Found:
+    """An instrument a driver's `discover` reported, ready to be added."""
+
     plugin: str
     driver: str  # what goes in an instrument's `driver` key
     driver_name: str  # the driver's declared name, for people

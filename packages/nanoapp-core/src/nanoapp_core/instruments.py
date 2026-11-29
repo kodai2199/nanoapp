@@ -44,6 +44,8 @@ _TICK = 0.5  # the check thread looks at most this long between rounds
 
 
 class State(enum.Enum):
+    """What an instrument is doing: the words the window shows."""
+
     NOT_CONNECTED = "not connected"
     PREPARING = "preparing"  # the driver's environment is being built (first time only)
     CONNECTING = "connecting"
@@ -54,6 +56,8 @@ class State(enum.Enum):
 
 @dataclass(frozen=True)
 class Status:
+    """The state of one instrument, with the reason and the identity it reported."""
+
     name: str
     state: State
     reason: str | None = None
@@ -193,6 +197,7 @@ class Instruments:
             ) from None
 
     def names(self) -> list[str]:
+        """The names of the instruments, as they are now."""
         with self._lock:
             return list(self._slots)
 
@@ -201,11 +206,13 @@ class Instruments:
             return list(self._slots.values())
 
     def status(self, name: str) -> Status:
+        """The state of one instrument."""
         slot = self._slot(name)
         with self._lock:
             return slot.status
 
     def all(self) -> dict[str, Status]:
+        """The state of every instrument, by name."""
         with self._lock:
             return {name: slot.status for name, slot in self._slots.items()}
 
@@ -372,6 +379,7 @@ class Instruments:
     # connecting
 
     def connect(self, name: str) -> Status:
+        """Connect an instrument (nothing happens when it is connected); returns its state."""
         slot = self._slot(name)
         with slot.op:
             self._check_open()
@@ -383,6 +391,7 @@ class Instruments:
             return self._connect(slot)
 
     def reconnect(self, name: str) -> Status:
+        """Drop the link of an instrument and connect it again; returns its state."""
         slot = self._slot(name)
         with slot.op:
             self._check_open()
@@ -392,6 +401,7 @@ class Instruments:
             return self._connect(slot)
 
     def disconnect(self, name: str) -> None:
+        """Drop an instrument's link, or end a connect that is still waiting."""
         slot = self._slot(name)
         # A connect still waiting for its instrument or its build ends at once
         # instead of making this call wait for it.
@@ -673,6 +683,7 @@ class Instruments:
                 slot.held += 1
 
     def release(self, names: Iterable[str]) -> None:
+        """Give back the instruments a run held."""
         with self._lock:
             for name in names:
                 slot = self._aliases.get(name)

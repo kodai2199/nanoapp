@@ -71,6 +71,25 @@ def driver(*, name: str, channels, simulated: bool = False):
         [('SIM::1', 'Toy meter 1'), 'SIM::2']
         >>> Finder.__nanoapp__.simulated
         True
+
+    What ``connect`` may do. NanoApp connects an instrument as soon as a group opens,
+    before anyone has chosen a voltage. So ``connect`` must only open the link and
+    identify the instrument. It must never switch an output on, reset the instrument or
+    change a level; leave that to ``set_voltage`` and the other role methods::
+
+        def connect(self, address):      # right: open the link, ask who is there
+            self.link = open_link(address); self.idn = self.link.query("*IDN?")
+        def connect(self, address):      # wrong: the output goes on at once
+            self.link = open_link(address); self.link.write("OUTP ON")
+
+    How long ``discover`` may take. NanoApp asks every driver in a short-lived worker
+    and gives up on one that has not answered after 15 seconds, saying so next to that
+    driver. So answer within a few seconds and do not wait for a connection::
+
+        def discover(self):              # right: one quick look at the bus
+            return [a for a in list_resources(timeout=2)]
+        def discover(self):              # wrong: needs a link and a long scan
+            self.connect(self.default); return self.scan_every_address()
     """
 
     def decorate(cls):

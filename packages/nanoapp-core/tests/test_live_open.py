@@ -314,3 +314,94 @@ def test_cancel_search_ends_it(make_rig):
     rig.live.search()
     rig.live.cancel_search()
     rig.wait_until(lambda v: not v.search.searching, what="the search to end")
+
+
+def _entry(path, name):
+    """The text of one instrument's entry in instruments.toml."""
+    lines, inside = [], False
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            inside = line == f"[instruments.{name}]"
+        if inside:
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def _hidden_bench(tmp_path):
+    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+    return dict(
+        instruments=[
+            instrument(tmp_path, "m1"),
+            instrument(tmp_path, "m2"),
+            instrument(tmp_path, "m3"),
+            sim,
+        ],
+        roles=group(
+            gate=("sim1:a", {"max_voltage": 3.0}),
+            drain=("m1:a", {"max_voltage": 5.0}),
+            extra=("m2:a", {"max_voltage": 4.0}),
+        ),
+    )
+
+
+WRITES = {
+    "add": (
+        lambda rig, tmp: rig.live.add_instrument(
+            "m4", "file-source-meter", str(tmp / "m4")
+        ),
+        (),
+    ),
+    "rename": (lambda rig, tmp: rig.live.rename_instrument("m3", "m3x"), ()),
+    "address": (
+        lambda rig, tmp: rig.live.set_address("m3", str(tmp / "elsewhere")),
+        (),
+    ),
+    "remove": (lambda rig, tmp: rig.live.remove_instrument("m3"), ()),
+    "limit": (
+        lambda rig, tmp: rig.live.set_limit("drain", "max_voltage", "7"),
+        ("drain",),
+    ),
+    "bind": (lambda rig, tmp: rig.live.bind("drain", "m2:b"), ("drain",)),
+    "bind-hidden-away": (lambda rig, tmp: rig.live.bind("gate", "m1:b"), ("gate",)),
+    "bind-hidden-none": (lambda rig, tmp: rig.live.bind("gate", None), ("gate",)),
+}
+
+
+@pytest.mark.parametrize("write", WRITES)
+def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_bindings(
+    make_rig, tmp_path, write
+):
+    rig = make_rig(**_hidden_bench(tmp_path))
+    entry = _entry(rig.instruments_path, "sim1")
+    assert entry.startswith("[instruments.sim1]") and "SIM::1" in entry
+    roles_before = bench.load_group(rig.bench_path).roles
+    rig.open()
+    act, touched = WRITES[write]
+    act(rig, tmp_path)
+    assert _entry(rig.instruments_path, "sim1") == entry
+    assert (
+        bench.load_instruments(rig.instruments_path)["sim1"].driver
+        == "sim-source-meter"
+    )
+    roles_after = bench.load_group(rig.bench_path).roles
+    assert set(roles_after) == set(roles_before)
+    for name, role in roles_before.items():
+        if name not in touched:
+            assert roles_after[name] == role, name
+    if write == "bind-hidden-none":
+        assert roles_after["gate"].channel is None
+    if write == "bind-hidden-away":
+        assert roles_after["gate"].channel == "m1:b"
+    assert _entry(rig.instruments_path, "sim1") == entry
+
+
+def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
+    make_rig, tmp_path
+):
+    rig = make_rig(**_hidden_bench(tmp_path)).open()
+    entry = _entry(rig.instruments_path, "sim1")
+    rig.live.bind("gate", "m1:b")
+    rig.live.bind("gate", None)
+    assert bench.load_group(rig.bench_path).roles["gate"].channel is None
+    assert _entry(rig.instruments_path, "sim1") == entry
+    assert bench.load_group(rig.bench_path).roles["extra"].channel == "m2:a"

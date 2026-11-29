@@ -301,6 +301,8 @@ class WorkerProcess:
         if proc is None:
             return
         try:
+            # On Windows this ends the launcher that was started; the real worker (its
+            # child) ends with it only because the launcher keeps it in a kill-on-close job.
             proc.kill()
         except OSError:
             pass

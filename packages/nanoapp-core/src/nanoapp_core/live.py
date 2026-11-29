@@ -112,12 +112,16 @@ class NotSafe:
 
 @dataclass(frozen=True)
 class ZeroView:
+    """How the outputs-to-zero action stands, and the channels not known to be at zero."""
+
     state: str  # "idle" | "running" | "failed"
     not_safe: tuple[NotSafe, ...] = ()
 
 
 @dataclass(frozen=True)
 class SearchView:
+    """The instrument search: whether it runs, what it found and how each driver ended."""
+
     searching: bool
     found: tuple[search_module.Found, ...] = ()
     searched: tuple[search_module.Searched, ...] = ()
@@ -125,6 +129,8 @@ class SearchView:
 
 @dataclass(frozen=True)
 class InstrumentView:
+    """One instrument of this PC as the window shows it: its file entry and its live state."""
+
     name: str
     driver: str
     driver_name: str
@@ -141,6 +147,8 @@ class InstrumentView:
 
 @dataclass(frozen=True)
 class Choice:
+    """One thing a role could be bound to: a channel, or a whole instrument, and who has it."""
+
     value: str  # "smu1:a", or "smu1" for a role that takes a whole instrument
     instrument: str
     channel: str | None
@@ -149,6 +157,8 @@ class Choice:
 
 @dataclass(frozen=True)
 class LimitView:
+    """One limit of a role (name, unit) and its value, None while unset."""
+
     name: str
     unit: str
     value: float | None
@@ -156,6 +166,8 @@ class LimitView:
 
 @dataclass(frozen=True)
 class ReadingView:
+    """One reading of a role's channel (name, unit), None until the first one, with its time."""
+
     name: str
     unit: str
     value: float | None
@@ -164,18 +176,27 @@ class ReadingView:
 
 @dataclass(frozen=True)
 class SettingView:
+    """What a role's value is set in: its name and unit."""
+
     name: str
     unit: str
 
 
 @dataclass(frozen=True)
 class WalkView:
+    """A walk of a role's voltage towards `target`, running or being stopped."""
+
     target: float
     state: str  # "walking" | "stopping"
 
 
 @dataclass(frozen=True)
 class RoleView:
+    """One role of the experiment as the window shows it: its channel, limits, readings and state.
+
+    `missing` says why a bound channel is not usable; `limits_state` is "set", "none" (accepted
+    without limits), "incomplete" or "not-needed"; `output` is the last voltage the bench set."""
+
     name: str
     kind: str
     needed_by: tuple[str, ...]
@@ -196,6 +217,10 @@ class RoleView:
 
 @dataclass(frozen=True)
 class BenchView:
+    """Everything the window shows of the bench at one moment; a snapshot, never changed.
+
+    `ready` is the core's verdict, `next` the one thing to do next and `waiting` why it is not ready."""
+
     instruments: tuple[InstrumentView, ...]
     roles: tuple[RoleView, ...]
     ready: bool
@@ -351,6 +376,11 @@ class _Agent:
 
 
 class LiveBench:
+    """The bench of one open group: this PC's instruments, the group's roles, and everything live.
+
+    Open it, call its actions from any thread, read `view()`, then `close()`; see the module
+    docstring. Every action returns at once or is refused with `BenchRefused`."""
+
     def __init__(
         self,
         *,
@@ -1554,6 +1584,7 @@ class LiveBench:
             self._lost.pop(role, None)
 
     def add_instrument(self, name: str, driver: str, address: str) -> None:
+        """Add an instrument (name, driver, address) to this PC's file and to the bench."""
         with self._lock:
             self._check_not_closed()
             text = self._check_name(name)
@@ -1594,6 +1625,7 @@ class LiveBench:
         agent.wake.set()
 
     def rename_instrument(self, name: str, new: str) -> None:
+        """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
             self._check_not_closed()
             old = self._instrument(name)
@@ -1636,6 +1668,7 @@ class LiveBench:
         self._mark("instruments", "roles", "ready")
 
     def set_address(self, name: str, address: str) -> None:
+        """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
             self._check_not_closed()
             old = self._instrument(name)
@@ -1670,6 +1703,7 @@ class LiveBench:
             self._want_connected(agent)
 
     def remove_instrument(self, name: str) -> None:
+        """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
             self._check_not_closed()
             self._instrument(name)
@@ -1808,6 +1842,7 @@ class LiveBench:
         self._mark("search")
 
     def cancel_search(self) -> None:
+        """End a running search for instruments; nothing happens when none runs."""
         with self._lock:
             current = self._search if self._searching else None
         if current is not None:
@@ -1961,6 +1996,7 @@ class LiveBench:
         self._mark("roles", "ready")
 
     def cancel_warning(self, role: str) -> None:
+        """Drop the 10-second warning of a role that was asked to work without limits."""
         with self._lock:
             self._role_info(role)
             self._check_still(role)

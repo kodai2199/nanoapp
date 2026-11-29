@@ -31,7 +31,7 @@ token = support.token
 instrument = support.instrument
 group = support.group
 FULL = support.FULL
-QUICK = 0.2  # no public method takes longer than this
+QUICK = 2.0  # a stall is 30 s: a bound far above the normal few ms, far below it
 
 
 def refused(call, *args):

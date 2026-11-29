@@ -317,7 +317,7 @@ def test_run_names_the_authors_file_and_line_when_the_experiment_fails(env, tmp_
     source = PLUGINS / "scenarios" / "scenarios.py"
     line = next(
         n
-        for n, text in enumerate(source.read_text().splitlines(), 1)
+        for n, text in enumerate(source.read_text(encoding="utf-8").splitlines(), 1)
         if "1 / 0" in text
     )
     assert "failed:" in err

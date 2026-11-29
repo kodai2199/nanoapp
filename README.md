@@ -109,6 +109,26 @@ uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml --da
 uv run python -m nanoapp_core runs --data runs
 ```
 
+The same bench as the window uses, instead of one `--bench` file, is composed from this PC's instruments and the
+group's channels and limits. `run … --data DIR --user U --group G [--settings DIR]` runs an experiment on it, and
+`bench --data DIR --user U --group G [--settings DIR]` connects it and shows it:
+
+
+```bash
+uv run python -m nanoapp_core run transfer-curve --data runs --user Giulio --group FETs --settings ~/nanoapp-settings
+```
+
+```bash
+uv run python -m nanoapp_core bench --data runs --user Giulio --group FETs
+```
+
+
+The window keeps `instruments.toml` in the settings folder (beside `settings.json`, the system's folder for
+NanoApp, which `--settings` replaces) and each group's `bench.toml` in the group's folder, `<data>/<user>/<group>/`.
+The window looks for plugins in `plugins/` of the checkout and in `plugins/` of the settings folder; the command
+line looks only in `./plugins` (the current folder) unless `--plugins DIR` names others (repeatable), so a plugin
+kept in the settings folder is found by the window and not by the command line unless you pass that folder.
+
 `show <run folder>` prints a run's record, first points and log; `export <run folder> --to csv|feather|png`
 writes its files again.
 

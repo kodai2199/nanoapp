@@ -44,14 +44,14 @@ ACTIONS = (
     "cancel_warning",
     "set",
     "stop",
-    "zero",
 )
 
 
 class StillLive:
     """A live bench that shows one view, does nothing when asked and can be made to wait.
 
-    `open_gate` and `close_gate` make `open` and `close` wait; `not_safe` is what `close` returns.
+    `open_gate` and `close_gate` make `open` and `close` wait; `not_safe` is what `close` returns
+    (the same on every call, as the core's) and `zero_not_safe` what a `zero()` ends with.
     """
 
     def __init__(self, view: BenchView, **kwargs: Any) -> None:
@@ -61,6 +61,12 @@ class StillLive:
         self.open_gate: threading.Event | None = None
         self.close_gate: threading.Event | None = None
         self.not_safe: tuple[Any, ...] = ()
+        self.zero_not_safe: tuple[Any, ...] = ()
+        self.zero_gate: threading.Event | None = (
+            None  # a zero stays "running" until set
+        )
+        self._zeroed: tuple[Any, ...] | None = None
+        self._answer: tuple[Any, ...] | None = None
 
     def open(self) -> None:
         if self.open_gate is not None:
@@ -69,10 +75,21 @@ class StillLive:
     def close(self, timeout: float = 60.0) -> tuple[Any, ...]:
         if self.close_gate is not None:
             self.close_gate.wait(60)
-        return self.not_safe
+        if self._answer is None:
+            self._answer = tuple(self.not_safe)
+        return self._answer
+
+    def zero(self) -> None:
+        self.calls.append(("zero",))
+        self._zeroed = tuple(self.zero_not_safe)
 
     def view(self) -> BenchView:
-        return self.current
+        if self._zeroed is None or self.current.zero != ZeroView("idle"):
+            return self.current
+        if self.zero_gate is not None and not self.zero_gate.is_set():
+            return replace(self.current, zero=ZeroView("running"))
+        state = "failed" if self._zeroed else "idle"
+        return replace(self.current, zero=ZeroView(state, self._zeroed))
 
     def fire(self, *parts: str) -> None:
         self.kwargs["on_change"](frozenset(parts or ("roles",)))

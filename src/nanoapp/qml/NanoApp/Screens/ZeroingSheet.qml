@@ -6,13 +6,14 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// Leaving the bench: while the outputs are brought to zero it cannot be dismissed; when a channel could not be
-// made safe it turns red, says which and why, and offers the way on.
+// Leaving the bench, in two phases: the outputs are brought to zero (the sheet cannot be dismissed), then the bench
+// is closed. When a channel could not be made safe the bench is still open and connected: the sheet turns red,
+// says which and why, and offers three ways on.
 AppDialog {
     id: root
     objectName: "zeroingSheet"
 
-    readonly property bool stuck: !Bench.active && !Bench.closing && !Bench.opening && Bench.notSafe.length > 0
+    readonly property bool stuck: Bench.stuck && !Bench.closing
     readonly property bool needed: Bench.closing || stuck
     // The channels the bench holds, with their last readings (kept while it closes).
     readonly property var bound: Bench.roles.filter(role => role.channel !== "")
@@ -54,7 +55,7 @@ AppDialog {
     }
     AppLabel {
         visible: root.stuck
-        text: qsTr("NanoApp could not make these channels safe. Check the instruments before you go on.")
+        text: qsTr("NanoApp could not make these channels safe. Check the instruments.")
         wrap: true
         color: Theme.danger
         Layout.fillWidth: true
@@ -85,6 +86,15 @@ AppDialog {
         }
     }
 
+    AppLabel {
+        objectName: "stuckExplanation"
+        visible: root.stuck
+        text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+
     buttons: [
         AppButton {
             objectName: "stayButton"
@@ -98,7 +108,7 @@ AppDialog {
             objectName: "tryAgainButton"
             visible: root.stuck
             text: qsTr("Try again")
-            onClicked: Bench.leave()
+            onClicked: Bench.leave()  // asked again: the zero is really tried again
         },
         AppButton {
             objectName: "leaveAnywayButton"

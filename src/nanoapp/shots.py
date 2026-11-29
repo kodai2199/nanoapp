@@ -283,10 +283,10 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
         live = bench_fake.StillLive(views[name], **kwargs)
         if name == "opening":
             live.open_gate = threading.Event()
-        if name in ("ready-slow", "stuck"):
-            live.close_gate = threading.Event()
+        if name == "ready-slow":
+            live.zero_gate = threading.Event()
         if name == "stuck":
-            live.not_safe = bench_fake.stuck_notes()
+            live.zero_not_safe = bench_fake.stuck_notes()
         made.append(live)
         return live
 
@@ -374,10 +374,8 @@ def _draw_app(
             ):
                 problems.append(f"the dialog {view.dialog} did not open")
         if view.bench == "stuck":
-            for live in benches:
-                live.close_gate.set()
             sheet = window.findChild(QObject, "zeroingSheet")
-            # It may close and open again as the close ends: wait for the open sheet, turned red.
+            # The zero ends at once, the sheet turns red: wait for it, open.
             _settle(lambda: sheet.property("stuck") and sheet.property("opened"))
         for _ in range(3):
             QGuiApplication.processEvents()
@@ -385,7 +383,7 @@ def _draw_app(
         return window.grabWindow()
     finally:
         for live in benches:  # a bench held open or closed must end before the app does
-            for gate in (live.open_gate, live.close_gate):
+            for gate in (live.open_gate, live.close_gate, live.zero_gate):
                 if gate is not None:
                     gate.set()
         running.bridges.language.setLanguage("en")

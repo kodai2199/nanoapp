@@ -343,6 +343,8 @@ ApplicationWindow {
         function onRefused(action, code, detail) {
             if (action === "setShowSimulated")
                 settings.message = Messages.bench(code, detail)
+            else if (action === "leave")  // the bench is left already: the message is for the screen that follows
+                win.message = Messages.bench(code, detail)
         }
     }
     Connections {

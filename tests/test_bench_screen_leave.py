@@ -23,9 +23,9 @@ def gated(
     gate = threading.Event()
 
     def setup(live: Any) -> None:
-        live.close_gate = gate
+        live.zero_gate = gate
         if stuck:
-            live.not_safe = bench_fake.stuck_notes()
+            live.zero_not_safe = bench_fake.stuck_notes()
 
     screen = make(view if view is not None else bench_fake.view(), setup=setup)
     until(lambda: screen.bench.active, what="the bench")
@@ -76,6 +76,7 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     until(lambda: at_the_groups(screen), what="the groups")
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
     assert screen.live.closed.is_set()
+    assert screen.live.calls.index(("zero",)) < screen.live.calls.index(("close",))
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
     assert screen.shown.warnings == []
 
@@ -137,14 +138,14 @@ def test_a_window_close_request_shows_the_sheet_and_closes_after(
     assert screen.live.closed.is_set()
 
 
-# --- a close that leaves channels not safe -------------------------------------------------------------
+# --- the zero leaves channels not safe: the bench stays open and connected -------------------------------
 
 
 def stuck(screen: Screen, gate: threading.Event) -> None:
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.bench.closing, what="closing")
     gate.set()
-    until(lambda: not screen.bench.closing and screen.bench.notSafe != [], what="stuck")
+    until(lambda: screen.bench.stuck and not screen.bench.closing, what="stuck")
     screen.open_sheet("zeroingSheet")
     until(
         lambda: screen.shown.focus_item() == screen.one("tryAgainButton"),
@@ -152,7 +153,11 @@ def stuck(screen: Screen, gate: threading.Event) -> None:
     )
 
 
-def test_a_stuck_close_turns_the_sheet_red_lists_the_channels_and_offers_the_way_on(
+def count(screen: Screen, name: str) -> int:
+    return len([c for c in screen.live.calls if c[0] == name])
+
+
+def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_ways_on(
     bench_screen: Make,
 ) -> None:
     screen, gate = gated(bench_screen, stuck=True)
@@ -162,61 +167,90 @@ def test_a_stuck_close_turns_the_sheet_red_lists_the_channels_and_offers_the_way
     assert sheet(screen).property("title") == "Some outputs are not at zero"
     assert screen.shown.bridges.shell.group != ""  # nothing changed
     shown = rows(screen)
-    assert len(shown) == 2 and "gate" in shown[0] and "drain" in shown[1]
+    assert shown == [
+        "smu1 was lost with gate at 2.000 V: check the instrument",
+        "drain could not be brought to zero: failed",
+    ]
     assert [r["role"] for r in screen.bench.notSafe] == ["gate", "drain"]
-    retry = screen.one("tryAgainButton")
-    until(lambda: screen.shown.focus_item() == retry, what="Try again focused")
-    assert screen.prop("leaveAnywayButton", "text") == "Leave anyway"
+    # Still open and connected: nothing was closed or released.
+    assert screen.bench.active and count(screen, "close") == 0
+    assert "still connected" in screen.prop("stuckExplanation", "text")
+    assert screen.prop("tryAgainButton", "text") == "Try again"
     assert screen.prop("stayButton", "text") == "Stay"
+    assert screen.prop("leaveAnywayButton", "text") == "Leave anyway"
+    assert screen.prop("leaveAnywayButton", "variant") == "danger"
+    assert screen.shown.warnings == []
 
 
-def test_try_again_closes_once_more_and_leaves_when_the_outputs_are_safe(
+def test_try_again_zeroes_again_and_leaves_when_the_outputs_are_safe(
     bench_screen: Make,
 ) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
-    closes = len([c for c in screen.live.calls if c[0] == "close"])
-    screen.live.not_safe = ()
-    screen.key(Qt.Key.Key_Return)  # Try again is focused
+    assert count(screen, "zero") == 1
+    screen.live.zero_not_safe = ()
+    screen.key(Qt.Key.Key_Return)  # Try again has the focus
     until(lambda: at_the_groups(screen), what="the groups")
-    assert len([c for c in screen.live.calls if c[0] == "close"]) == closes + 1
+    assert count(screen, "zero") == 2 and count(screen, "close") == 1
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
 
 
-def test_try_again_that_fails_again_stays_stuck(bench_screen: Make) -> None:
+def test_try_again_that_fails_again_stays_stuck_and_the_bench_open(
+    bench_screen: Make,
+) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
     screen.key(Qt.Key.Key_Return)
-    until(
-        lambda: len([c for c in screen.live.calls if c[0] == "close"]) == 2,
-        what="a second close",
-    )
-    until(
-        lambda: not screen.bench.closing and screen.bench.notSafe != [],
-        what="stuck again",
-    )
-    assert sheet(screen).property("stuck") is True
-    assert at_the_groups(screen) is False
+    until(lambda: count(screen, "zero") == 2, what="a second zero")
+    until(lambda: screen.bench.stuck and not screen.bench.closing, what="stuck again")
+    assert sheet(screen).property("stuck") is True and not at_the_groups(screen)
+    assert count(screen, "close") == 0 and screen.bench.active
     until(
         lambda: screen.shown.focus_item() == screen.one("tryAgainButton"), what="focus"
     )
 
 
-def test_leave_anyway_leaves_with_the_channels_not_safe(bench_screen: Make) -> None:
+def test_leave_anyway_closes_the_bench_and_leaves(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
     screen.shown.click(screen.one("leaveAnywayButton"))
     until(lambda: at_the_groups(screen), what="the groups")
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
+    assert count(screen, "close") == 1 and screen.live.closed.is_set()
     assert screen.shown.warnings == []
 
 
-def test_stay_drops_the_leave_and_opens_the_bench_again(bench_screen: Make) -> None:
+def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
+    bench_screen: Make,
+) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
-    screen.live.not_safe = ()
     screen.shown.click(screen.one("stayButton"))
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-    assert at_the_groups(screen) is False
-    until(lambda: screen.bench.active, what="the bench again")
+    assert not at_the_groups(screen) and screen.bench.active
+    assert not screen.bench.stuck and not screen.bench.opening
+    assert len(screen.fake.made) == 1 and count(screen, "close") == 0
+    assert [r["name"] for r in screen.bench.roles] == ["gate", "drain"]
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
+    # The channels are still not safe, and the bench says so where the user works.
+    until(lambda: screen.items("notSafeMessage") != [], what="the banner")
+    # The user can leave again later, and it tries the zero again.
+    screen.live.zero_not_safe = ()
+    screen.key(Qt.Key.Key_Escape)
+    until(lambda: at_the_groups(screen), what="the groups")
+    assert count(screen, "zero") == 2 and count(screen, "close") == 1
+
+
+def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_screen(
+    bench_screen: Make,
+) -> None:
+    screen, gate = gated(bench_screen)
+    screen.live.not_safe = bench_fake.stuck_notes()
+    gate.set()
+    screen.key(Qt.Key.Key_Escape)
+    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: screen.items("startMessage") != [], what="the message")
+    text = screen.prop("startMessage", "text")
+    assert "Check the instruments" in text and "gate smu1:a" in text
+    assert "drain smu1:b" in text
+    assert screen.shown.warnings == []

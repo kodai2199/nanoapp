@@ -308,7 +308,12 @@ class Flow:
     def bind(self, role: str, keys: bool) -> None:
         if keys:
             self.tab_to_card(role, "channelChoice")
+            self.key(Qt.Key.Key_Down)  # opens the list: an arrow never binds
+            self.wait(
+                lambda: self.popup_row(role) is not None, f"the choices of {role}"
+            )
             self.key(Qt.Key.Key_Down)
+            self.key(Qt.Key.Key_Return)
         else:
             card = self.card_item(role)
             (combo,) = self.inside(card, "channelChoice")

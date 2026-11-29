@@ -389,6 +389,7 @@ class LiveBench:
         self._closed = False
         self._closed_event = threading.Event()
         self._result: tuple[NotSafe, ...] | None = None
+        self._close_error: BaseException | None = None
         self._file: dict[str, Instrument] = {}
         self._group: dict[str, GroupRole] = {}
         self._problems: list[Problem] = []
@@ -2041,25 +2042,36 @@ class LiveBench:
 
         Returns what could not be made safe, within about `timeout` seconds. May be
         called twice, from any thread (also from `on_change`), also during `open()`.
+        If the closing itself raised, that error is raised again by every later call
+        (never `()`, which would say that all is safe).
         After it returns nothing runs and `on_change` is never called again.
         """
         deadline = time.monotonic() + timeout
         with self._lock:
             if self._result is not None:
-                return self._result
+                return self._answer()
             waiter = self._closing
             self._closing = True
         if waiter:
             if threading.current_thread() is not self._notifier:
                 self._closed_event.wait(max(0.0, deadline - time.monotonic()))
-            return self._result if self._result is not None else ()
+            return self._answer() if self._result is not None else ()
         report: list[NotSafe] = []
         try:
             report = self._shutdown(deadline)
+        except BaseException as error:
+            self._close_error = error
+            raise
         finally:
             self._result = tuple(report)
             self._closed = True
             self._closed_event.set()
+        return self._result
+
+    def _answer(self) -> tuple[NotSafe, ...]:
+        if self._close_error is not None:
+            raise self._close_error
+        assert self._result is not None
         return self._result
 
     def _left(self, deadline: float, least: float = 0.0) -> float:

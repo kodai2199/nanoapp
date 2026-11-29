@@ -82,7 +82,7 @@ STATES = [
     (
         "accepted",
         bench_fake.accepted_view,
-        READY,
+        "Ready · gate smu1·a, drain smu1·b · gate without limits",
         None,
         True,
         [SMU1, ("warn", "gate: no limits")],
@@ -158,7 +158,7 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     assert [f.property("label") for f in screen.limits("gate")] == [
         "Maximum voltage",
         "Largest step",
-        "Delay between steps",
+        "Step delay",
     ]
     assert [f.property("unit") for f in screen.limits("gate")] == ["V", "V", "s"]
     assert drain.property("tag") == "Limits set"

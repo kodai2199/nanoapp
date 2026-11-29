@@ -142,6 +142,45 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     until(lambda: gate_set.property("errorText") == "", what="the words gone")
 
 
+def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_leaves(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen)
+    gate_set = screen.items("setField")[0]
+    screen.type_into(gate_set, "5")
+    screen.key(Qt.Key.Key_Return)
+    until(lambda: ("set", "gate", "5") in screen.live.calls, what="the set call")
+    # a new edit: Esc brings back the 5, not an empty field
+    screen.type_into(gate_set, "7")
+    assert gate_set.property("text") == "7"
+    screen.key(Qt.Key.Key_Escape)
+    assert gate_set.property("text") == "5"
+    assert screen.shown.bridges.shell.group != ""
+    assert not [c for c in screen.live.calls if c[:3] == ("set", "gate", "7")]
+    screen.key(Qt.Key.Key_Escape)
+    until(
+        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
+        what="the second Esc",
+    )
+
+
+def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen)
+    gate_set = screen.items("setField")[0]
+    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.type_into(gate_set, "30")
+    screen.key(Qt.Key.Key_Return)
+    until(lambda: gate_set.property("errorText") != "", what="the refusal")
+    sets = len(screen.live.called("set"))
+    screen.key(Qt.Key.Key_Escape)
+    until(lambda: gate_set.property("errorText") == "", what="the refusal gone")
+    assert gate_set.property("text") == ""
+    assert len(screen.live.called("set")) == sets
+    assert screen.shown.bridges.shell.group != ""
+
+
 def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:
     screen = ready(bench_screen)
     gate_set = screen.items("setField")[0]
@@ -398,7 +437,12 @@ def test_choosing_a_free_channel_binds_it_and_a_taken_one_does_not(
     screen = ready(bench_screen, free_drain())
     box = screen.field(screen.items("channelChoice")[1])
     screen.focus_on(box)
-    screen.key(Qt.Key.Key_Down)  # a is gate's: the step goes on to b, the free one
+    screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)  # opens the list
+    screen.shown.settle()
+    screen.key(
+        Qt.Key.Key_Down
+    )  # a is gate's: the list steps over it to b, the free one
+    screen.key(Qt.Key.Key_Return)
     until(lambda: binds(screen) != [], what="the bind")
     assert binds(screen)[0] == ("bind", "drain", "smu1:b")
 

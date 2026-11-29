@@ -20,6 +20,11 @@ QtObject {
         return needed !== "" ? qsTr("%1 · %2").arg(kind(entry.kind)).arg(needed) : kind(entry.kind)
     }
 
+    // The long form of a limit's label: the field's accessible description (the label itself is short, so it never elides).
+    function limitDescription(name) {
+        return name === "step_delay" ? qsTr("Delay between steps") : ""
+    }
+
     function limitLabel(name) {
         switch (name) {
         case "max_voltage":
@@ -27,7 +32,7 @@ QtObject {
         case "max_step":
             return qsTr("Largest step")
         case "step_delay":
-            return qsTr("Delay between steps")
+            return qsTr("Step delay")
         default:
             return name
         }
@@ -61,7 +66,7 @@ QtObject {
 
     function missingText(entry) {
         return entry.missingCode === "simulated-off"
-            ? qsTr("%1 is simulated: turned off in Settings").arg(entry.missingInstrument)
+            ? qsTr("%1 is simulated, turned off in Settings").arg(entry.missingInstrument)
             : qsTr("%1 is not on this PC").arg(entry.missingInstrument)
     }
 
@@ -92,8 +97,9 @@ QtObject {
         return item.status === "bad"
     }
 
-    // The header's reasons, in words, from `Bench.waiting` (`instruments` says which are not reachable).
-    function waitingTexts(waiting, instruments) {
+    // The header's reasons, in words, from `Bench.waiting` (`instruments` says which are not reachable, `roles`
+    // why an instrument is missing).
+    function waitingTexts(waiting, instruments, roles) {
         const lost = []
         const parts = []
         for (const reason of waiting) {
@@ -115,7 +121,8 @@ QtObject {
                 parts.push(qsTr("%1 connecting").arg(reason.instrument))
                 break
             case "missing":
-                parts.push(qsTr("%1: %2 is not on this PC").arg(reason.role).arg(reason.instrument))
+                const entry = roles.find(item => item.name === reason.role)
+            parts.push(qsTr("%1: %2").arg(reason.role).arg(missingText(entry ?? { missingCode: "", missingInstrument: reason.instrument })))
                 break
             case "no-limits":
                 parts.push(qsTr("%1 has no limits").arg(reason.role))
@@ -198,7 +205,12 @@ QtObject {
             return qsTr("%1 was lost with %2 at %3 %4: check the instrument").arg(item.channel.split(":")[0]).arg(item.role).arg(item.value).arg(item.unit)
         if (item.reason === "close-failed")
             return item.detail !== "" ? qsTr("The bench did not close: %1").arg(item.detail) : qsTr("The bench did not close")
-        return qsTr("%1 could not be brought to zero").arg(item.role)
+        if (item.reason === "zero-failed")
+            return item.detail !== "" ? qsTr("The outputs could not be brought to zero: %1").arg(item.detail) : qsTr("The outputs could not be brought to zero")
+        if (item.reason === "did not finish in time")
+            return qsTr("%1 did not reach zero in time").arg(item.role)
+        // The driver's own words follow, as it wrote them.
+        return item.reason !== "" ? qsTr("%1 could not be brought to zero: %2").arg(item.role).arg(item.reason) : qsTr("%1 could not be brought to zero").arg(item.role)
     }
 
     // The right side of the status line: the instruments in use, then the roles that work without limits.

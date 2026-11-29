@@ -227,20 +227,21 @@ Module {
         Property { name: "active"; type: "bool"; notify: "activeChanged"; index: 0; isReadonly: true }
         Property { name: "opening"; type: "bool"; notify: "openingChanged"; index: 1; isReadonly: true }
         Property { name: "closing"; type: "bool"; notify: "closingChanged"; index: 2; isReadonly: true }
-        Property { name: "ready"; type: "bool"; notify: "readyChanged"; index: 3; isReadonly: true }
-        Property { name: "nextStep"; type: "QString"; notify: "nextStepChanged"; index: 4; isReadonly: true }
-        Property { name: "waiting"; type: "QVariantList"; notify: "waitingChanged"; index: 5; isReadonly: true }
-        Property { name: "problems"; type: "QVariantList"; notify: "problemsChanged"; index: 6; isReadonly: true }
-        Property { name: "instruments"; type: "QVariantList"; notify: "instrumentsChanged"; index: 7; isReadonly: true }
-        Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 8; isReadonly: true }
-        Property { name: "statusItems"; type: "QVariantList"; notify: "statusItemsChanged"; index: 9; isReadonly: true }
-        Property { name: "searching"; type: "bool"; notify: "searchingChanged"; index: 10; isReadonly: true }
-        Property { name: "found"; type: "QVariantList"; notify: "foundChanged"; index: 11; isReadonly: true }
-        Property { name: "searched"; type: "QVariantList"; notify: "searchedChanged"; index: 12; isReadonly: true }
-        Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 13; isReadonly: true }
-        Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 14; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 15; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 16; isReadonly: true; isConstant: true }
+        Property { name: "stuck"; type: "bool"; notify: "stuckChanged"; index: 3; isReadonly: true }
+        Property { name: "ready"; type: "bool"; notify: "readyChanged"; index: 4; isReadonly: true }
+        Property { name: "nextStep"; type: "QString"; notify: "nextStepChanged"; index: 5; isReadonly: true }
+        Property { name: "waiting"; type: "QVariantList"; notify: "waitingChanged"; index: 6; isReadonly: true }
+        Property { name: "problems"; type: "QVariantList"; notify: "problemsChanged"; index: 7; isReadonly: true }
+        Property { name: "instruments"; type: "QVariantList"; notify: "instrumentsChanged"; index: 8; isReadonly: true }
+        Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 9; isReadonly: true }
+        Property { name: "statusItems"; type: "QVariantList"; notify: "statusItemsChanged"; index: 10; isReadonly: true }
+        Property { name: "searching"; type: "bool"; notify: "searchingChanged"; index: 11; isReadonly: true }
+        Property { name: "found"; type: "QVariantList"; notify: "foundChanged"; index: 12; isReadonly: true }
+        Property { name: "searched"; type: "QVariantList"; notify: "searchedChanged"; index: 13; isReadonly: true }
+        Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 14; isReadonly: true }
+        Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 15; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 16; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 17; isReadonly: true; isConstant: true }
         Signal { name: "activeChanged" }
         Signal { name: "openingChanged" }
         Signal { name: "closingChanged" }
@@ -265,6 +266,7 @@ Module {
         }
         Signal { name: "left" }
         Signal { name: "leaveStuck" }
+        Signal { name: "stuckChanged" }
         Method { name: "leave" }
         Method { name: "leaveAnyway" }
         Method { name: "cancelLeave" }
@@ -338,6 +340,10 @@ Module {
             type: "QString"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "limit"; type: "QString" }
+        }
+        Method {
+            name: "discardSet"
+            Parameter { name: "role"; type: "QString" }
         }
         Method {
             name: "stop"

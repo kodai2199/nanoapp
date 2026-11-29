@@ -182,6 +182,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ready · %1 · %2 without limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not ready · %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -293,6 +313,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Step delay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No limits, accepted</source>
         <translation type="unfinished"></translation>
     </message>
@@ -314,10 +338,6 @@
     </message>
     <message>
         <source>%1 (%2)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is simulated: turned off in Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -370,10 +390,6 @@
     </message>
     <message>
         <source>%1 connecting</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: %2 is not on this PC</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -480,7 +496,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The outputs could not be brought to zero: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The outputs could not be brought to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 did not reach zero in time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 could not be brought to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be brought to zero: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -509,6 +541,10 @@
     </message>
     <message>
         <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is simulated, turned off in Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1556,6 +1592,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp could not confirm that the channels are at zero. Check the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Bring outputs to zero first.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2081,7 +2125,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>NanoApp could not make these channels safe. Check the instruments before you go on.</source>
+        <source>NanoApp could not make these channels safe. Check the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

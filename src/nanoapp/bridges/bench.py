@@ -34,6 +34,7 @@ from nanoapp.bridges.shell import Shell
 
 DASH = "–"
 COUNTDOWN_MS = 250  # how often `warningRemaining` is read again while a warning is open
+ZERO_POLL = 0.02  # how often the wait for a zero looks at the view
 CLOSE_WAIT = 90.0  # how long a close, or quitting, waits for a job of this bridge (the core's own bound is 60)
 
 _PREFIXES = {
@@ -304,16 +305,27 @@ def _not_safe(items: Any) -> list[dict[str, str]]:
     return found
 
 
-def _failed_entry(text: str) -> dict[str, str]:
-    """The `notSafe` entry of a close that raised or did not finish: nothing is known."""
+def _failed_entry(text: str, reason: str = "close-failed") -> dict[str, str]:
+    """The `notSafe` entry of a zero or close that raised or did not finish: nothing is known."""
     return {
         "role": "",
         "channel": "",
-        "reason": "close-failed",
+        "reason": reason,
         "value": "",
         "unit": "",
         "detail": text,
     }
+
+
+def _channels_text(entries: list[dict[str, str]]) -> str:
+    """The channels (or, when none is known, the failure) of `notSafe` entries, as one text."""
+    parts = []
+    for entry in entries:
+        if entry["role"]:
+            parts.append(f"{entry['role']} {entry['channel']}".strip())
+        elif entry["detail"]:
+            parts.append(entry["detail"])
+    return ", ".join(parts)
 
 
 def _file_names(path: Any) -> set[str]:
@@ -445,11 +457,16 @@ class Bench(Bridge):
 
     It is also the gate of the group: every way out of it (the Shell's, the Finder's, removing
     the user or group, moving the data, switching the simulated instruments) asks `request`
-    first. While a bench is there, the way out is kept as the pending change; the bench is
-    closed (outputs to zero) and the change is made only when that ended safely. A close that
-    leaves channels not safe, or that fails, keeps the change pending: `leaveStuck` is
-    emitted and `notSafe` says why; `leave()` (or asking again) tries once more,
-    `leaveAnyway()` makes the pending change anyway, `cancelLeave()` drops it.
+    first. While a bench is there, the way out is kept as the pending change and the bench is
+    left in two phases (`closing` is true during both): the outputs are brought to zero (the
+    live bench's `zero()`, waited for through its view), and only when nothing is left unsafe
+    the bench is closed and the change made. If the zero failed or something is not safe, the
+    way out is STUCK with the bench still open and connected: `notSafe` says why, `stuck` is
+    true and `leaveStuck` is emitted, the change stays pending. `leave()` (or asking the same
+    way again) tries the zero once more; `cancelLeave()` drops the change and goes back to the
+    open bench; `leaveAnyway()` closes it (each driver makes its own last attempt at zero) and
+    makes the change. A close that then reports channels, or raises, is said once, after the
+    change, as `refused("leave", "close-failed", detail)`.
     """
 
     activeChanged = Signal()
@@ -471,6 +488,7 @@ class Bench(Bridge):
     refused = Signal(str, str, str)  # action, code, detail
     left = Signal()
     leaveStuck = Signal()
+    stuckChanged = Signal()
 
     def __init__(
         self,
@@ -501,8 +519,10 @@ class Bench(Bridge):
         self._hold = (
             False  # no bench opens (the window is closing) until the group moves
         )
-        self._stuck_live: Any = None  # a bench that closed with channels not safe
-        self._stuck: list[dict[str, str]] = []
+        self._phase = ""  # "zero" or "close" while the bench is being left
+        self._stuck: list[
+            dict[str, str]
+        ] = []  # the zero left these: the bench stays open
         self._open_error = ""
         self._internal_slot = (
             ""  # an unexpected failure of a slot, until the bench changes
@@ -534,6 +554,7 @@ class Bench(Bridge):
     active = Property(bool, lambda self: self._active, notify=activeChanged)
     opening = Property(bool, lambda self: self._opening, notify=openingChanged)
     closing = Property(bool, lambda self: self._closing, notify=closingChanged)
+    stuck = Property(bool, lambda self: bool(self._stuck), notify=stuckChanged)
     ready = Property(bool, lambda self: self._data["ready"], notify=readyChanged)
     nextStep = Property(
         str, lambda self: self._data["nextStep"], notify=nextStepChanged
@@ -639,17 +660,12 @@ class Bench(Bridge):
 
     def _sync(self) -> None:
         """Bring the live bench to what the Shell and the settings ask, one step at a time."""
-        if (
-            self._shut
-            or self._hold
-            or self._job is not None
-            or self._stuck_live is not None
-        ):
+        if self._shut or self._hold or self._job is not None or self._stuck:
             return
         want = self._desired()
         if self._live is not None:
             if want != self._live_key:  # a way out that did not ask the gate
-                self._start_close(self._live)
+                self._start_zero(self._live)
             return
         if self._parked is not None:
             if want == self._parked:
@@ -723,9 +739,32 @@ class Bench(Bridge):
         self._set_flag("opening", True)
         self._start(job)
 
+    def _start_zero(self, live: Any) -> None:
+        """First phase of leaving: every output to zero. The wait is a job; it asks the view."""
+
+        def work(job: _Job) -> Any:
+            live.zero()
+            while not job.abandoned:
+                zero = live.view().zero
+                if zero.state != "running":
+                    if zero.state == "failed" and not zero.not_safe:
+                        raise RuntimeError("the zero failed")
+                    return zero.not_safe
+                time.sleep(ZERO_POLL)
+            return ()
+
+        job = _Job("zero", self._live_key, work)
+        job.live = live
+        self._phase = "zero"
+        self._set_flag("closing", True)
+        self._start(job)
+        self._close_timer.start(int(CLOSE_WAIT * 1000))
+
     def _start_close(self, live: Any) -> None:
+        """Second phase: close the bench (the core zeroes by itself and lets everything go)."""
         job = _Job("close", self._live_key, lambda job: live.close())
         job.live = live
+        self._phase = "close"
         self._set_flag("closing", True)
         self._start(job)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
@@ -738,7 +777,7 @@ class Bench(Bridge):
             pass
 
     def _on_core_changed(self, gen: int) -> None:
-        if self._live is not None and gen == self._live_gen and not self._closing:
+        if self._live is not None and gen == self._live_gen and self._phase != "close":
             self._refresh()
 
     def _on_job(self, job: _Job) -> None:
@@ -748,22 +787,32 @@ class Bench(Bridge):
         job.thread.join()
         if job.kind == "open":
             self._opened(job)
+            return
+        self._close_timer.stop()
+        reason = "zero-failed" if job.kind == "zero" else "close-failed"
+        if job.error is not None:
+            log.error("Bench %s failed: %s", job.kind, job.error, exc_info=job.error)
+            entries = [
+                _failed_entry(f"{type(job.error).__name__}: {job.error}", reason)
+            ]
         else:
-            self._close_timer.stop()
-            if job.error is not None:
-                log.error("Bench not closed cleanly: %s", job.error, exc_info=job.error)
-                entries = [_failed_entry(f"{type(job.error).__name__}: {job.error}")]
-            else:
-                entries = _not_safe(job.outcome or ())
+            entries = _not_safe(job.outcome or ())
+        if job.kind == "zero":
+            self._zero_ended(job.live, entries)
+        else:
             self._close_ended(job.live, entries)
 
     def _close_timed_out(self) -> None:
         job = self._job
-        if job is None or job.kind != "close" or not job.abandon():
+        if job is None or job.kind == "open" or not job.abandon():
             return
         self._job = None
-        log.error("The bench did not close in %s seconds", CLOSE_WAIT)
-        self._close_ended(job.live, [_failed_entry("did not finish in time")])
+        log.error("The bench did not %s in %s seconds", job.kind, CLOSE_WAIT)
+        if job.kind == "zero":
+            entry = _failed_entry("did not finish in time", "zero-failed")
+            self._zero_ended(job.live, [entry])
+        else:
+            self._close_ended(job.live, [_failed_entry("did not finish in time")])
 
     def _open_failed(self, key: tuple, error: BaseException) -> None:
         log.error("Bench not opened: %s", error, exc_info=error)
@@ -785,36 +834,51 @@ class Bench(Bridge):
         self._live = job.outcome
         self._live_key = job.key
         self._live_gen = job.gen
-        if self._pending is not None:  # asked to go while the open ended: close at once
-            self._start_close(self._live)
+        if self._pending is not None:  # asked to go while the open ended: leave at once
+            self._start_zero(self._live)
             return
         self._set_flag("active", True)
         self._refresh()
         self._sync()
 
     def _close_ended(self, live: Any, entries: list[dict[str, str]]) -> None:
-        """A close is over: stuck when it says so, else make the pending change."""
+        """The close is over: the bench is gone, the pending change is made, and a close that
+        left channels unsafe (or failed) is said once, afterwards."""
         self._live = None
         self._live_key = None
+        self._phase = ""
         self._set_flag("closing", False)
         self._set_flag("active", False)
         self._reset()
-        if entries:
-            self._stuck_live = live
-            self._stuck = entries
-            self.notSafeChanged.emit()
-            self.leaveStuck.emit()
-            return
         self._run_pending()
+        if entries:
+            self.refused.emit("leave", "close-failed", _channels_text(entries))
+
+    def _zero_ended(self, live: Any, entries: list[dict[str, str]]) -> None:
+        """The zero is over: clean, the bench is closed; otherwise it stays open and connected
+        and the way out is stuck."""
+        if not entries:
+            self._start_close(live)
+            return
+        self._phase = ""
+        self._set_flag("closing", False)
+        self._set_stuck(entries)
+        self.leaveStuck.emit()
+        self._refresh()
+
+    def _set_stuck(self, entries: list[dict[str, str]]) -> None:
+        was = bool(self._stuck)
+        self._stuck = entries
+        self.notSafeChanged.emit()
+        if was != bool(entries):
+            self.stuckChanged.emit()
 
     def _run_pending(self) -> None:
-        """Nothing is open any more: make the pending change (if any), then look again."""
+        """Nothing open any more: make the pending change (if any), then look again."""
         change, self._pending = self._pending, None
         self._hold, self._pending_hold = self._pending_hold, False
-        had = bool(self._stuck)
-        self._stuck_live, self._stuck = None, []
-        if had:
-            self.notSafeChanged.emit()
+        if self._stuck:
+            self._set_stuck([])
         if change is not None:
             try:
                 change()
@@ -836,46 +900,55 @@ class Bench(Bridge):
 
     def request(self, change: Callable[[], None], hold: bool = False) -> bool:
         """The gate of the group. True: a bench is there, `change` is kept (it replaces any
-        other) and is made when the bench has closed safely; False: nothing is open, the
-        caller makes the change itself. `hold`: no bench opens after it (a closing window)
-        until the group moves."""
+        other) and made when the bench has been left (zeroed, then closed); False: nothing is
+        open and the caller makes the change itself. Asked while stuck, it tries the zero
+        again. `hold`: no bench opens after it (a closing window) until the group moves."""
         if self._shut:
             return False
         job = self._job
-        if self._live is None and job is None and self._stuck_live is None:
+        if self._live is None and job is None:
             return False
         self._pending, self._pending_hold = change, hold
         if job is not None:
-            if job.kind == "open" and job.abandon():  # nothing was set yet: go now
+            if job.kind == "open" and job.abandon():  # nothing set yet: go now
                 self._job = None
                 self._set_flag("opening", False)
                 self._run_pending()
-            return True  # a close is on its way, or the open's end will start it
-        self._start_close(self._stuck_live if self._live is None else self._live)
+            return True  # a zero or close on its way, or the open's end will start it
+        self._set_stuck([])
+        self._start_zero(self._live)
         return True
 
     @Slot()
     @_safely()
     def leave(self) -> None:
-        """Leave the group (closing the bench first); asked again after a stuck close, it tries again."""
+        """Leave the group: the outputs are zeroed, then the bench is closed. Asked again
+        while stuck (after `leaveStuck`), it tries the zero once more."""
+        if self._stuck and self._live is not None and self._job is None:
+            self._set_stuck([])  # the same change stays pending
+            self._start_zero(self._live)
+            return
         self._shell.leaveGroup()
 
     @Slot()
     @_safely()
     def leaveAnyway(self) -> None:
-        """After `leaveStuck`: make the pending change although channels are not safe."""
-        if self._stuck_live is not None:
-            self._run_pending()
+        """While stuck: close the bench (the core lets the instruments go; each driver
+        makes its own last attempt at zero) and make the pending change."""
+        if self._stuck and self._live is not None and self._job is None:
+            self._set_stuck([])
+            self._start_close(self._live)
         elif self._job is None:
             self.leave()
 
     @Slot()
     @_safely()
     def cancelLeave(self) -> None:
-        """After `leaveStuck`: drop the pending change and open the bench of the group again."""
-        if self._stuck_live is not None:
-            self._pending = None
-            self._run_pending()
+        """While stuck: drop the pending change and go back to the open bench, as it was."""
+        if self._stuck:
+            self._pending, self._pending_hold = None, False
+            self._set_stuck([])
+            self._refresh()
 
     def shutdown(self) -> None:
         """Close the bench and wait for it (the app is quitting); safe twice."""
@@ -905,7 +978,7 @@ class Bench(Bridge):
 
     def _refresh(self) -> None:
         live = self._live
-        if live is None or self._closing:
+        if live is None or self._phase == "close":
             return
         try:
             view = live.view()
@@ -1096,6 +1169,13 @@ class Bench(Bridge):
         """What goes with the code of a refused limit (or, with `limit` empty, a refused
         "Set to"): the reason of "invalid", the value of "below-output"; "" if none."""
         return self._error_details.get((role, limit), "")
+
+    @Slot(str)
+    @_safely()
+    def discardSet(self, role: str) -> None:
+        """Forget the text (and the refusal) a refused `setValue` left; asks the bench nothing."""
+        self._clear_set(role)
+        self._refresh()
 
     @Slot(str)
     @_safely()

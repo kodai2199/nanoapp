@@ -16,6 +16,8 @@ ColumnLayout {
     property alias field: input
     property string unit
     property string errorText
+    // Said to a screen reader before the unit and the error (the long form of a short label).
+    property string description
     property bool warn: false
     property bool compact: false
     signal accepted
@@ -68,7 +70,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
         Accessible.role: Accessible.EditableText
         Accessible.name: root.label !== "" ? root.label : placeholderText
-        Accessible.description: [root.unit, root.errorText].filter(s => s !== "").join(" ")
+        Accessible.description: [root.description, root.unit, root.errorText].filter(s => s !== "").join(" ")
 
         onAccepted: {
             textAtFocus = text

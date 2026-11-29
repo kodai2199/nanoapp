@@ -15,6 +15,8 @@ AppDialog {
     // The refusal of the last Add, as a code (empty when it went through).
     property string refusedCode
     property string driver
+    // The driver box's list is open.
+    readonly property bool choosing: driverChoice.field.popup.visible
     property bool nameEdited: false
     // The name of the instrument that was added: the screen puts the focus on its card.
     signal added(string name)
@@ -111,6 +113,8 @@ AppDialog {
                     Accessible.name: modelData.address
                     Accessible.description: [BenchWords.found(modelData), modelData.known ? qsTr("already here") : ""].filter(s => s !== "").join(", ")
                     onClicked: root.pick(modelData)
+            Keys.onReturnPressed: root.pick(modelData)
+            Keys.onEnterPressed: root.pick(modelData)
 
                     background: Rectangle {
                         radius: Theme.radiusMedium

@@ -183,6 +183,11 @@ def press_hint(screen: Screen, label: str, section: str) -> None:
             lambda: ("set_limit", "gate", "max_voltage", "21") in calls(screen),
             what="apply",
         )
+    elif label == "open":
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: "choose" in hints(screen), what="the list open")
+        screen.key(Qt.Key.Key_Escape)
+        until(lambda: "choose" not in hints(screen), what="the list closed")
     elif label == "groups":
         return  # leaves the group: pressed last by the caller
     else:
@@ -247,10 +252,10 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
     screen.shown.settle()
     assert hints(screen)[1] == "connect"
     screen.focus_on(screen.field(screen.items("channelChoice")[0]))
-    assert hints(screen) == ["next field", "apply", "add instrument", "find", "groups"]
+    assert hints(screen) == ["next field", "open", "add instrument", "find", "groups"]
     screen.ctrl(Qt.Key.Key_I)
     screen.open_sheet("addInstrumentSheet")
-    assert hints(screen) == ["next field", "add", "close"]
+    assert hints(screen)[-1] == "close"
     settle_closed(screen)
     screen.show(bench_fake.empty_view())
     screen.focus_on(screen.shown.find("instrumentGrid"))
@@ -468,3 +473,148 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
     screen.shown.type("s")
     screen.open_sheet("finder")
     assert replace is not None and QObject is not None
+
+
+# --- the hints are true for the item that has the focus (card and add sheet) -------------------
+
+TAIL = ["add instrument", "find", "groups"]
+
+
+def focus_card_item(screen: Screen, kind: str) -> None:
+    gate = screen.card("gate")
+
+    def inside(name: str) -> Any:
+        return next(c for c in screen.items(name) if gate.isAncestorOf(c))
+
+    items = {
+        "box": lambda: screen.field(inside("channelChoice")),
+        "limit": lambda: screen.field(inside("limitField")),
+        "set field": lambda: screen.field(inside("setField")),
+        "warn": lambda: inside("warnButton"),
+        "set button": lambda: inside("setButton"),
+    }
+    screen.focus_on(items[kind]())
+
+
+CARD_HINTS = {
+    "box": ["next field", "open"] + TAIL,
+    "limit": ["next field", "apply"] + TAIL,
+    "set field": ["next field", "apply"] + TAIL,
+    "warn": ["next field"] + TAIL,
+    "set button": ["next field", "set"] + TAIL,
+}
+
+
+@pytest.mark.parametrize("kind", list(CARD_HINTS))
+def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
+    bench_screen: Make, kind: str
+) -> None:
+    screen = ready(bench_screen, bench_fake.attention_view())
+    focus_card_item(screen, kind)
+    assert hints(screen) == CARD_HINTS[kind]
+    before = calls(screen)
+    if kind == "box":
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: hints(screen) == ["move", "choose", "close"], what="list hints")
+        screen.key(Qt.Key.Key_Escape)
+        until(lambda: hints(screen) == CARD_HINTS["box"], what="closed again")
+        assert screen.shown.bridges.shell.group != ""
+        assert [c for c in calls(screen) if c not in before] == []
+    elif kind in ("limit", "set field"):
+        gate = screen.card("gate")
+        name = "limitField" if kind == "limit" else "setField"
+        screen.type_into(
+            next(c for c in screen.items(name) if gate.isAncestorOf(c)), "21"
+        )
+        screen.key(Qt.Key.Key_Return)
+        want = (
+            ("set_limit", "gate", "max_voltage", "21")
+            if kind == "limit"
+            else ("set", "gate", "21")
+        )
+        until(lambda: want in calls(screen), what="apply")
+    elif kind == "set button":
+        screen.type_into(screen.items("setField")[0], "3")
+        focus_card_item(screen, "set button")
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: ("set", "gate", "3") in calls(screen), what="set")
+    else:  # the warning button: Enter opens the warning, which the hint does not promise
+        assert "apply" not in hints(screen)
+        screen.key(Qt.Key.Key_Return)
+        screen.open_sheet("noLimitsDialog")
+        assert [c for c in calls(screen) if c not in before] in ([], [("warn", "gate")])
+    assert screen.shown.warnings == []
+
+
+def sheet_item(screen: Screen, kind: str) -> Any:
+    names = {
+        "found": "foundRow",
+        "search again": "searchAgain",
+        "address": "addressField",
+        "name": "instrumentName",
+        "cancel": "addCancel",
+        "add": "addConfirm",
+        "driver": "driverChoice",
+    }
+    rows = screen.items(names[kind])
+    return rows[-1] if kind == "found" else rows[0]
+
+
+SHEET_HINTS = {
+    "found": ["next field", "choose", "close"],
+    "search again": ["next field", "search", "close"],
+    "driver": ["next field", "open", "close"],
+    "address": ["next field", "add", "close"],
+    "name": ["next field", "add", "close"],
+    "cancel": ["next field", "close"],
+    "add": ["next field", "add", "close"],
+}
+
+
+@pytest.mark.parametrize("kind", list(SHEET_HINTS))
+def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
+    bench_screen: Make, kind: str
+) -> None:
+    screen = ready(bench_screen, bench_fake.add_view())
+    screen.ctrl(Qt.Key.Key_I)
+    screen.open_sheet("addInstrumentSheet")
+    until(lambda: not screen.bench.searching, what="the search done")
+    item = sheet_item(screen, kind)
+    screen.focus_on(
+        screen.field(item) if kind in ("address", "name", "driver") else item
+    )
+    assert hints(screen) == SHEET_HINTS[kind]
+    before = calls(screen)
+    sent = lambda: [c for c in calls(screen) if c[0] == "add_instrument"]  # noqa: E731
+    if kind in ("address", "name", "add"):
+        screen.type_into(screen.one("addressField"), "SIM::9")
+        screen.focus_on(screen.field(item) if kind in ("address", "name") else item)
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: sent() != [], what="add")
+    elif kind == "found":
+        screen.key(Qt.Key.Key_Return)
+        until(
+            lambda: screen.one("addressField").property("text") == "SIM::2",
+            what="the row chosen",
+        )
+        assert sent() == []
+    elif kind == "search again":
+        searches = len(calls(screen))
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: len(calls(screen)) > searches, what="a new search")
+        assert sent() == []
+    elif kind == "driver":
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: hints(screen) == ["move", "choose", "close"], what="list hints")
+        screen.key(Qt.Key.Key_Escape)
+        until(lambda: hints(screen) == SHEET_HINTS["driver"], what="closed again")
+        assert screen.shown.find("addInstrumentSheet").property("opened")
+        assert [c for c in calls(screen) if c not in before] == []
+    else:  # cancel: Enter and Esc both close the sheet
+        screen.key(Qt.Key.Key_Return)
+        until(
+            lambda: not screen.shown.find("addInstrumentSheet").property("opened"),
+            what="closed",
+        )
+        assert sent() == []
+    assert screen.shown.warnings == []

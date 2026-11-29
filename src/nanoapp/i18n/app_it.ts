@@ -88,7 +88,7 @@
     </message>
     <message>
         <source>Set to</source>
-        <translation>Imposta a</translation>
+        <translation>Valore</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -180,6 +180,26 @@
     <message>
         <source>Ready · %1 · limits set</source>
         <translation>Pronto · %1 · limiti impostati</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>stop</source>
+        <translation>ferma</translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation>imposta</translation>
+    </message>
+    <message>
+        <source>search</source>
+        <translation>cerca</translation>
+    </message>
+    <message>
+        <source>Ready · %1 · %2 without limits</source>
+        <translation>Pronto · %1 · %2 senza limiti</translation>
     </message>
     <message>
         <source>Not ready · %1</source>
@@ -293,6 +313,10 @@
         <translation>Ritardo tra i passi</translation>
     </message>
     <message>
+        <source>Step delay</source>
+        <translation>Ritardo tra passi</translation>
+    </message>
+    <message>
         <source>No limits, accepted</source>
         <translation>Senza limiti, accettato</translation>
     </message>
@@ -315,10 +339,6 @@
     <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
-    </message>
-    <message>
-        <source>%1 is simulated: turned off in Settings</source>
-        <translation>%1 è simulato: disattivato nelle Impostazioni</translation>
     </message>
     <message>
         <source>%1 is not on this PC</source>
@@ -371,10 +391,6 @@
     <message>
         <source>%1 connecting</source>
         <translation>%1 in connessione</translation>
-    </message>
-    <message>
-        <source>%1: %2 is not on this PC</source>
-        <translation>%1: %2 non è su questo PC</translation>
     </message>
     <message>
         <source>%1 has no limits</source>
@@ -469,7 +485,7 @@
     </message>
     <message>
         <source>%1 was lost with %2 at %3 %4: check the instrument</source>
-        <translation>%1 si è perso con %2 a %3 %4: controlla lo strumento</translation>
+        <translation>%1 non risponde più: %2 era a %3 %4. Controlla lo strumento</translation>
     </message>
     <message>
         <source>The bench did not close: %1</source>
@@ -480,8 +496,24 @@
         <translation>Il banco non si è chiuso</translation>
     </message>
     <message>
+        <source>The outputs could not be brought to zero: %1</source>
+        <translation>Non è stato possibile portare le uscite a zero: %1</translation>
+    </message>
+    <message>
+        <source>The outputs could not be brought to zero</source>
+        <translation>Non è stato possibile portare le uscite a zero</translation>
+    </message>
+    <message>
+        <source>%1 did not reach zero in time</source>
+        <translation>%1 non è arrivato a zero in tempo</translation>
+    </message>
+    <message>
         <source>%1 could not be brought to zero</source>
         <translation>%1 non è stato portato a zero</translation>
+    </message>
+    <message>
+        <source>%1 could not be brought to zero: %2</source>
+        <translation>%1 non è stato portato a zero: %2</translation>
     </message>
     <message>
         <source>%1 connected</source>
@@ -510,6 +542,10 @@
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1 is simulated, turned off in Settings</source>
+        <translation>%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
     </message>
     <message>
         <source>%1: could not search</source>
@@ -876,7 +912,7 @@
     </message>
     <message>
         <source>Set to</source>
-        <translation>Imposta a</translation>
+        <translation>Valore</translation>
     </message>
     <message>
         <source>Set</source>
@@ -1556,6 +1592,14 @@
         <translation>Aspetta che il canale arrivi.</translation>
     </message>
     <message>
+        <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
+        <translation>NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controlla gli strumenti.</translation>
+    </message>
+    <message>
+        <source>NanoApp could not confirm that the channels are at zero. Check the instruments.</source>
+        <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controlla gli strumenti.</translation>
+    </message>
+    <message>
         <source>Bring outputs to zero first.</source>
         <translation>Porta prima le uscite a zero.</translation>
     </message>
@@ -2074,15 +2118,19 @@
     </message>
     <message>
         <source>Bringing outputs to zero…</source>
-        <translation>Uscite a zero in corso…</translation>
+        <translation>Porto le uscite a zero…</translation>
     </message>
     <message>
         <source>NanoApp is bringing every channel to zero before it lets go of the instruments.</source>
         <translation>NanoApp porta ogni canale a zero prima di lasciare gli strumenti.</translation>
     </message>
     <message>
-        <source>NanoApp could not make these channels safe. Check the instruments before you go on.</source>
-        <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controlla gli strumenti prima di continuare.</translation>
+        <source>NanoApp could not make these channels safe. Check the instruments.</source>
+        <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controlla gli strumenti.</translation>
+    </message>
+    <message>
+        <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
+        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna al banco e “Esci comunque” lascia andare gli strumenti: ciascuno fa un ultimo tentativo di portarsi a zero.</translation>
     </message>
     <message>
         <source>Stay</source>

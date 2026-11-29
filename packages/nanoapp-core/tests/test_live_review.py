@@ -460,6 +460,26 @@ def test_close_from_inside_on_change_does_not_deadlock(make_rig, tmp_path):
     assert rig.live.close() == ()
 
 
+def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = one_meter(make_rig, tmp_path)
+    rig.live.set("gate", "1")
+    finished(rig)
+    boom = RuntimeError("the close broke")
+
+    def broken(deadline):
+        raise boom
+
+    monkeypatch.setattr(rig.live, "_shutdown", broken)
+    for _ in range(3):
+        with pytest.raises(RuntimeError) as caught:
+            rig.live.close(timeout=5)
+        assert caught.value is boom
+    monkeypatch.undo()
+    rig.live._shutdown(time.monotonic() + 20)
+
+
 def test_close_during_open_waits_for_it_and_open_after_close_is_refused(
     make_rig, tmp_path, monkeypatch
 ):

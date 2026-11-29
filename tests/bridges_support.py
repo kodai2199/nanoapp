@@ -178,7 +178,6 @@ ACTIONS = (
     "cancel_warning",
     "set",
     "stop",
-    "zero",
 )
 
 
@@ -201,8 +200,11 @@ def blank_view(**changes: Any) -> BenchView:
 class FakeLive:
     """A live bench that records its calls, shows the view a test sets and can refuse.
 
-    `open_gate` and `close_gate` (events) make `open` and `close` wait; `refuse` maps an
-    action name to the exception it raises; `fire` calls `on_change` as the core does.
+    `open_gate`, `zero_gate` and `close_gate` (events) make `open`, a zero and `close` wait;
+    `refuse` maps an action name to the exception it raises; `fire` calls `on_change` as the
+    core does. Like the core: `zero()` starts a zero that ends as `zero_not_safe` was when it
+    began (the view says "running" until `zero_gate` is set, then "idle" or "failed"), and
+    `close()` gives the answer of its first call (`close_error` raised, else `not_safe`) every time.
     """
 
     def __init__(self, **kwargs: Any) -> None:
@@ -211,7 +213,11 @@ class FakeLive:
         self.current = blank_view()
         self.dynamic: Callable[[], BenchView] | None = None
         self.refuse: dict[str, Exception] = {}
-        self.not_safe: tuple[Any, ...] = ()
+        self.not_safe: tuple[Any, ...] = ()  # what the (first) close returns
+        self.zero_not_safe: tuple[Any, ...] = ()  # what the next zero ends with
+        self.zero_gate: threading.Event | None = None
+        self._zero: tuple[tuple[Any, ...], threading.Event | None] | None = None
+        self._answer: Any = None
         self.open_gate: threading.Event | None = None
         self.close_gate: threading.Event | None = None
         self.open_error: Exception | None = None
@@ -237,16 +243,32 @@ class FakeLive:
         self.closing.set()
         if self.close_gate is not None:
             assert self.close_gate.wait(30)
-        if self.close_error is not None:
-            raise self.close_error
+        if self._answer is None:
+            self._answer = self.close_error or tuple(self.not_safe)
+        if isinstance(self._answer, Exception):
+            raise self._answer
         self.closed.set()
-        return self.not_safe
+        return self._answer
+
+    def zero(self) -> None:
+        self.threads["zero"] = threading.current_thread().name
+        self.calls.append(("zero",))
+        if "zero" in self.refuse:
+            raise self.refuse["zero"]
+        if self._zero is None or self._zero[1] is None or self._zero[1].is_set():
+            self._zero = (tuple(self.zero_not_safe), self.zero_gate)
 
     def pids(self) -> list[int]:
         return list(self.worker_pids)
 
     def view(self) -> BenchView:
-        return self.dynamic() if self.dynamic is not None else self.current
+        view = self.dynamic() if self.dynamic is not None else self.current
+        if self._zero is None or view.zero != ZeroView("idle"):
+            return view  # a test that sets the view's zero itself has the last word
+        report, gate = self._zero
+        if gate is not None and not gate.is_set():
+            return replace(view, zero=ZeroView("running"))
+        return replace(view, zero=ZeroView("failed" if report else "idle", report))
 
     def fire(self, *parts: str) -> None:
         """Say a change happened, from the calling thread (a test calls it from its own)."""

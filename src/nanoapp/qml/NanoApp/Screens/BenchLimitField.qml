@@ -17,6 +17,7 @@ AppNumberField {
     property string good
 
     placeholderText: "–"
+    description: BenchWords.limitDescription(limit)
     errorText: BenchWords.fieldError(code, detail)
     onSavedChanged: {
         if (code === "")

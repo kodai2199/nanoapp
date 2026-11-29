@@ -31,23 +31,48 @@ FocusScope {
         && Bench.instruments.length === 0
     // A message that is not a field's: the last refusal.
     property string message
+    // True while `Bench.warn` is called and the core refused it: no dialog then.
+    property bool warnRefused: false
+    // The bound roles that work without limits.
+    readonly property var unlimited: Bench.roles.filter(entry => entry.channel !== "" && entry.accepted)
     // The role whose warning is open.
     property string warnRole
     readonly property var warnEntry: Bench.roles.find(entry => entry.name === warnRole)
-    readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments)
+    readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments, Bench.roles)
+    // What the focused item is, by the name of the control (or of the component around it).
+    readonly property string focusKind: kindOf(focused)
+    // A channel box's list is open: its keys are the only ones that act.
+    readonly property bool cardChoosing: {
+        for (let i = 0; i < cardRepeater.count; i++) {
+            if ((cardRepeater.itemAt(i) as BenchChannelCard)?.choosing)
+                return true
+        }
+        return false
+    }
     readonly property var hints: {
         const find = { keys: [KeyLabels.ctrlK], label: qsTr("find") }
         const groups = { keys: [KeyLabels.esc], label: qsTr("groups") }
         const add = { keys: [KeyLabels.ctrlI], label: qsTr("add instrument") }
+        const tab = { keys: [KeyLabels.tab], label: qsTr("next field") }
+        const pick = [{ keys: KeyLabels.vertical, label: qsTr("move") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
+                      { keys: [KeyLabels.esc], label: qsTr("close") }]
         if (section === "overlay") {
             if (zeroing.opened)
                 return zeroing.stuck ? [{ keys: [KeyLabels.tab], label: qsTr("next") }, { keys: [KeyLabels.enter], label: qsTr("choose") }] : []
-            if (addSheet.opened)
-                return [{ keys: [KeyLabels.tab], label: qsTr("next field") }, { keys: [KeyLabels.enter], label: qsTr("add") },
-                        { keys: [KeyLabels.esc], label: qsTr("close") }]
+            if (addSheet.opened) {
+                if (addSheet.choosing)
+                    return pick
+                const close = { keys: [KeyLabels.esc], label: qsTr("close") }
+                const what = enterLabel(focusKind)
+                if (focusKind === "addCancel")
+                    return [tab, { keys: [KeyLabels.enter, KeyLabels.esc], label: qsTr("close") }]
+                return what === "" ? [tab, close] : [tab, { keys: [KeyLabels.enter], label: what }, close]
+            }
             return [{ keys: [KeyLabels.tab], label: qsTr("next") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
                     { keys: [KeyLabels.esc], label: qsTr("cancel") }]
         }
+        if (cardChoosing)
+            return pick
         if (section === "grid") {
             const picked = current
             const keys = [{ keys: KeyLabels.arrows, label: qsTr("move") },
@@ -57,13 +82,15 @@ FocusScope {
                 keys.push({ keys: [KeyLabels.del], label: qsTr("remove") })
             return keys.concat([find, groups])
         }
-        if (section === "card")
-            return [{ keys: [KeyLabels.tab], label: qsTr("next field") }, { keys: [KeyLabels.enter], label: qsTr("apply") }, add, find, groups]
+        if (section === "card") {
+            const what = enterLabel(focusKind)
+            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what }]).concat([add, find, groups])
+        }
         return Bench.active ? [add, find, groups] : [find, groups]
     }
     readonly property bool canZero: Bench.roles.some(entry => entry.channel !== ""
         && Bench.instruments.some(item => item.name === entry.channel.split(":")[0] && item.state === "connected"))
-    readonly property var notSafe: !Bench.active || Bench.closing || Bench.zeroing ? [] : Bench.notSafe
+    readonly property var notSafe: !Bench.active || Bench.closing || Bench.stuck || Bench.zeroing ? [] : Bench.notSafe
 
     signal enterSidebar
 
@@ -75,6 +102,36 @@ FocusScope {
         return false
     }
 
+    readonly property var kinds: ["channelChoiceBox", "limitField", "setField", "warnButton", "setButton", // lint-ok: control names, not shown
+        "foundRow", "searchAgain", "driverChoice", "addressField", "instrumentName", "addCancel", "addConfirm"] // lint-ok: control names, not shown
+
+    function kindOf(item) {
+        for (let found = item; found; found = found.parent) {
+            if (kinds.includes(found.objectName))
+                return found.objectName
+        }
+        return ""
+    }
+
+    // What Enter does on the focused item, in a word; "" when the hint would say nothing true.
+    function enterLabel(kind) {
+        switch (kind) {
+        case "channelChoiceBox": case "driverChoice":
+            return qsTr("open")
+        case "limitField": case "setField":
+            return qsTr("apply")
+        case "setButton":
+            return cardOf(focused)?.entry.walking ? qsTr("stop") : qsTr("set")
+        case "foundRow":
+            return qsTr("choose")
+        case "searchAgain":
+            return qsTr("search")
+        case "addressField": case "instrumentName": case "addConfirm":
+            return qsTr("add")
+        }
+        return ""
+    }
+
     function cardOf(item) {
         for (let found = item; found; found = found.parent) {
             if (found.objectName === "channelCard")
@@ -83,17 +140,26 @@ FocusScope {
         return null
     }
 
+    // The model follows the list of roles by name: a role that stays keeps its card (and what is typed
+    // in it), whatever appears, goes or moves around it.
     function syncRoles() {
         const roles = Bench.roles
-        let same = roles.length === roleModel.count
-        for (let i = 0; same && i < roles.length; i++)
-            same = roleModel.get(i).entry.name === roles[i].name
-        if (!same) {
-            roleModel.clear()
-            for (const entry of roles)
-                roleModel.append({ entry: entry })
-        } else {
-            for (let i = 0; i < roles.length; i++)
+        const names = roles.map(entry => entry.name)
+        for (let i = roleModel.count - 1; i >= 0; i--) {
+            if (!names.includes(roleModel.get(i).entry.name))
+                roleModel.remove(i)
+        }
+        for (let i = 0; i < roles.length; i++) {
+            let at = -1
+            for (let j = i; j < roleModel.count && at < 0; j++) {
+                if (roleModel.get(j).entry.name === roles[i].name)
+                    at = j
+            }
+            if (at < 0)
+                roleModel.insert(i, { entry: roles[i] })
+            else if (at !== i)
+                roleModel.move(at, i, 1)
+            else
                 roleModel.set(i, { entry: roles[i] })
         }
     }
@@ -232,19 +298,25 @@ FocusScope {
         function onRolesChanged() { root.syncRoles() }
         function onActiveChanged() { root.message = "" }
         function onRefused(action, code, detail) {
-            if (action === "setShowSimulated" || action === "open")
+            if (action === "setShowSimulated" || action === "open" || action === "leave")
                 return
             const sentence = Messages.bench(code, detail)
-            if (action === "addInstrument" && addSheet.opened)
+            // A refusal shown inside a sheet or a dialog is shown only there, never behind it as well.
+            if (action === "addInstrument" && addSheet.opened) {
                 addSheet.refuse(code, detail)
-            else if (dialogs.refuse(action, sentence))
                 return
-            else if (action === "acceptNoLimits" && code === "too-early") {
+            }
+            if (dialogs.refuse(action, sentence))
+                return
+            if (action === "acceptNoLimits" && code === "too-early") {
                 warning.error = sentence
                 // The dialog closes itself right after `confirmed`: open it again once that is done.
                 Qt.callLater(warning.open)
-            } else
-                root.message = sentence
+                return
+            }
+            if (action === "warn")
+                root.warnRefused = true
+            root.message = sentence
         }
     }
 
@@ -267,7 +339,7 @@ FocusScope {
             detail: AppStateDot {
                 objectName: "benchStatus"
                 maxLines: 1
-                status: Bench.opening ? "busy" : Bench.ready ? "ok" : "warn"
+                status: Bench.opening ? "busy" : Bench.ready && root.unlimited.length === 0 ? "ok" : "warn"
                 text: {
                     if (Bench.opening)
                         return qsTr("Opening the bench…")
@@ -276,8 +348,11 @@ FocusScope {
                             .map(entry => qsTr("%1 %2").arg(entry.name).arg(BenchWords.channelName(entry.channel))).join(", ")
                         if (bound === "")
                             return qsTr("Ready")
-                        return Bench.roles.every(entry => entry.accepted) ? qsTr("Ready · %1 · no limits, accepted").arg(bound)
-                            : qsTr("Ready · %1 · limits set").arg(bound)
+                        if (root.unlimited.length === 0)
+                            return qsTr("Ready · %1 · limits set").arg(bound)
+                        return root.unlimited.length === Bench.roles.filter(entry => entry.channel !== "").length
+                            ? qsTr("Ready · %1 · no limits, accepted").arg(bound)
+                            : qsTr("Ready · %1 · %2 without limits").arg(bound).arg(root.unlimited.map(entry => entry.name).join(", "))
                     }
                     return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
                 }
@@ -484,10 +559,11 @@ FocusScope {
                             onWarnRequested: role => {
                                 root.warnRole = role
                                 warning.error = ""
-                                Bench.warn(role)
-                                warning.open()
+                                root.warnRefused = false
+                                Bench.warn(role)  // a refusal comes back at once (onRefused): then there is nothing to read
+                                if (!root.warnRefused)
+                                    warning.open()
                             }
-                            onLeaveUp: grid.forceActiveFocus(Qt.TabFocusReason)
                         }
                     }
                 }
@@ -497,7 +573,10 @@ FocusScope {
 
     AddInstrumentSheet {
         id: addSheet
-        onAdded: name => Qt.callLater(() => root.focusInstrument(name))
+        onAdded: name => {
+            root.message = ""
+            Qt.callLater(() => root.focusInstrument(name))
+        }
     }
 
     InstrumentDialogs {

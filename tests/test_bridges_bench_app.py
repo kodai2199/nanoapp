@@ -182,7 +182,7 @@ def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
     bridges = in_group(shown, context)
-    fake.live.not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    fake.live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
     stuck: list[tuple] = []
     bridges.bench.leaveStuck.connect(lambda: stuck.append(()))
     window = shown.running.window
@@ -190,11 +190,32 @@ def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
     until(lambda: stuck, what="leaveStuck")
     settle()
     assert window.isVisible() and bridges.bench.notSafe[0]["role"] == "gate"
-    window.close()  # asked again: tried again, still stuck, still open
+    window.close()  # asked again: the zero is tried again, still stuck, still open
     until(lambda: len(stuck) == 2)
-    assert window.isVisible()
+    assert window.isVisible() and fake.live.called("zero") == [(), ()]
+    assert fake.live.called("close") == [] and bridges.bench.active
     bridges.bench.leaveAnyway()
     until(lambda: not window.isVisible(), what="the window to close")
+    assert fake.live.called("close") == [()]
+
+
+def test_a_window_close_zeroes_then_closes_and_shows_a_failed_close_nowhere(
+    qapp: Any, start_app: Any, tmp_path: Path
+) -> None:
+    from nanoapp_core.live import NotSafe
+
+    fake = FakeFactory()
+    context = context_for(tmp_path, fake)
+    shown = start_app(context=context)
+    bridges = in_group(shown, context)
+    fake.live.not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
+    told: list[tuple] = []
+    bridges.bench.refused.connect(lambda *args: told.append(args))
+    window = shown.running.window
+    window.close()
+    until(lambda: not window.isVisible(), what="the window to close")
+    assert fake.live.calls[-2:] == [("zero",), ("close",)]
+    assert told == [("leave", "close-failed", "gate smu1:a")]
 
 
 def test_a_window_close_during_the_open_does_not_wait_for_it(

@@ -130,9 +130,9 @@ def test_a_bench_that_could_not_be_made_safe_keeps_the_group(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     fake_live.setup = lambda live: setattr(
-        live, "not_safe", (NotSafe("gate", "smu1:a", "did not answer"),)
+        live, "zero_not_safe", (NotSafe("gate", "smu1:a", "did not answer"),)
     )
-    opened(bench_set, fake_live)
+    live = opened(bench_set, fake_live)
     bench, shell = bench_set.bench, bench_set.shell
     stuck, left = seen(bench.leaveStuck), seen(bench.left)
     bench.leave()
@@ -147,7 +147,8 @@ def test_a_bench_that_could_not_be_made_safe_keeps_the_group(
             "detail": "",
         }
     ]
-    assert shell.group == "g" and not left and not bench.active and not bench.closing
+    assert shell.group == "g" and not left and not bench.closing
+    assert bench.active and bench.stuck and live.called("close") == []
     settle()
     assert len(fake_live.made) == 1  # a bench that is stuck is not opened again
     bench.leaveAnyway()

@@ -40,6 +40,8 @@ QtObject {
             return detail === "zeroing" ? qsTr("Outputs are going to zero. Try again in a moment.")
                 : detail === "paused" ? qsTr("The bench is paused for a run.")
                 : qsTr("Wait for the channel to arrive.")
+        case "close-failed":
+            return detail !== "" ? qsTr("NanoApp could not confirm these channels at zero: %1. Check the instruments.").arg(detail) : qsTr("NanoApp could not confirm that the channels are at zero. Check the instruments.")
         case "output-not-zero":
             return qsTr("Bring outputs to zero first.")
         case "below-output":

@@ -16,14 +16,14 @@ AppChannelCard {
     // The choices of the box, rebuilt only when they differ so a refresh never closes an open list.
     property var choices: []
     readonly property alias choice: choice
+    // The channel box's list is open.
+    readonly property bool choosing: choice.field.popup.visible
     readonly property alias setField: setField
     readonly property alias setButton: setButton
     readonly property alias warnButton: warnButton
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The role asks to be set without limits (the screen opens its warning).
     signal warnRequested(string role)
-    // Up from the first control: the screen moves the focus to the instruments.
-    signal leaveUp
 
     // The controls that take the focus, in Tab order.
     function stops(): var {
@@ -39,8 +39,9 @@ AppChannelCard {
     }
 
     function apply(): void {
-        setField.applied = setField.text
         Bench.setValue(root.entry.name, setField.text)
+        if (root.entry.setError === "")
+            setField.before = setField.text
     }
 
     function syncChoices(): void {
@@ -76,9 +77,8 @@ AppChannelCard {
         label: ""
         model: root.choices
         currentValue: root.entry.channel
-        upLeaves: true
+        arrowsOpen: true
         Accessible.name: qsTr("Channel of %1").arg(root.entry.name)
-        onLeaveUp: root.leaveUp()
         // A step with the arrow keys onto a channel another role holds goes on to the next free one.
         onActivated: value => {
             const from = root.choices.findIndex(item => item.value === root.entry.channel)
@@ -188,20 +188,27 @@ AppChannelCard {
                 id: setField
                 objectName: "setField"
                 compact: true
+                // A little narrower than the usual compact field: the Italian "Imposta" button must leave the readings their room.
+                Layout.preferredWidth: Theme.compactFieldWidth - Theme.space3
                 placeholderText: qsTr("Set to")
                 unit: root.entry.output.unit
                 errorText: BenchWords.fieldError(root.entry.setError, root.entry.setError !== "" ? Bench.errorDetail(root.entry.name, "") : "")
                 enabled: root.entry.canSet
-                // What was last applied: Esc brings it back.
-                property string applied: ""
+                // The text when the edit started (focus came, or the last value went through): Esc brings it back.
+                property string before: ""
                 property string saved: root.entry.setText
                 Accessible.description: root.entry.canSet ? "" : root.entry.cannotSetWhy
                 onSavedChanged: if (saved !== "" && text !== saved) text = saved
                 onAccepted: root.apply()
+                field.onActiveFocusChanged: if (field.activeFocus) before = text
                 Keys.onEscapePressed: event => {
-                    event.accepted = text !== applied
-                    if (event.accepted)
-                        text = applied
+                    const refused = root.entry.setError !== ""
+                    event.accepted = text !== before || refused
+                    if (!event.accepted)
+                        return
+                    text = before
+                    if (refused)
+                        Bench.discardSet(root.entry.name)
                 }
                 HoverHandler {
                     id: setHover

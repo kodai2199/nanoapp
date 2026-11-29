@@ -164,6 +164,65 @@ def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
     assert gone(pids)
 
 
+def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
+    bench_set: Set, tmp_path: Path, worker_token: str
+) -> None:
+    """The real core: the driver cannot set the voltage; the bench stays open and connected
+    (the workers live) until a second zero works; then it closes and the channel is at zero."""
+    bridge, folder = file_bench(bench_set, tmp_path)
+    support = core_support()
+    until(lambda: role(bridge, "gate")["canSet"], what="can set")
+    bridge.setValue("gate", "2")
+    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
+    pids = live_pids(bench_set)
+    assert pids
+    stuck: list[int] = []
+    left: list[int] = []
+    bridge.leaveStuck.connect(lambda: stuck.append(1))
+    bridge.left.connect(lambda: left.append(1))
+    support.filemeter.set_flags(folder, fail=["set_voltage"])
+    bridge.leave()
+    until(lambda: stuck, what="stuck")
+    assert bench_set.shell.group == "g" and bridge.active and bridge.stuck
+    assert [e["role"] for e in bridge.notSafe] == ["gate"]
+    assert "told to fail" in bridge.notSafe[0]["reason"]
+    assert support.filemeter.last(folder)["a"] == 2.0
+    assert not gone(pids, timeout=0.5)  # still connected: the workers are there
+    assert bridge.instruments[0]["state"] == "connected"
+    support.filemeter.set_flags(folder)  # the instrument can set again
+    bridge.leave()  # Try again: a new zero, on the same bench
+    until(lambda: left, what="left")
+    assert support.filemeter.last(folder)["a"] == 0.0
+    assert len(stuck) == 1 and bench_set.shell.group == ""
+    assert gone(pids)
+
+
+def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
+    bench_set: Set, tmp_path: Path, worker_token: str
+) -> None:
+    bridge, folder = file_bench(bench_set, tmp_path)
+    support = core_support()
+    until(lambda: role(bridge, "gate")["canSet"], what="can set")
+    bridge.setValue("gate", "2")
+    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
+    pids = live_pids(bench_set)
+    stuck: list[int] = []
+    left: list[int] = []
+    told: list[tuple] = []
+    bridge.leaveStuck.connect(lambda: stuck.append(1))
+    bridge.left.connect(lambda: left.append(1))
+    bridge.refused.connect(lambda *args: told.append(args))
+    support.filemeter.set_flags(folder, fail=["set_voltage"])
+    bridge.leave()
+    until(lambda: stuck, what="stuck")
+    bridge.leaveAnyway()
+    until(lambda: left, what="left")
+    assert bench_set.shell.group == "" and gone(pids)
+    until(lambda: told, what="the message about the close")
+    assert told[0][:2] == ("leave", "close-failed")
+    assert "gate" in told[0][2]
+
+
 class _Engine:
     def deleteLater(self) -> None:
         pass

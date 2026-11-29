@@ -45,3 +45,20 @@ def test_the_plugin_folders_are_the_places_plugins_are_looked_for(
 ) -> None:
     folders = bench_set.bench.pluginFolders
     assert folders == [str(bench_set.context.folders.settings / "plugins")]
+
+
+def test_dropping_a_refused_value_forgets_it_without_calling_the_bench(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    live = with_view(bench_set, fake_live)
+    bench = bench_set.bench
+    live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    bench.setValue("gate", "30")
+    shown = next(r for r in bench.roles if r["name"] == "gate")
+    assert (shown["setText"], shown["setError"]) == ("30", "beyond-limit")
+    calls = list(live.calls)
+    bench.discardSet("gate")
+    gate = next(r for r in bench.roles if r["name"] == "gate")
+    assert (gate["setText"], gate["setError"]) == ("", "")
+    assert bench.errorDetail("gate", "") == ""
+    assert list(live.calls) == calls

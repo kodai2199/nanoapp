@@ -14,10 +14,10 @@ ColumnLayout {
     property var model: []
     property var currentValue
     property alias field: box
-    // True: Up on the closed box does not change the choice but says `leaveUp` (the screen moves focus).
-    property bool upLeaves: false
+    // True: Up and Down on the closed box open the list instead of stepping to another choice (so that a
+    // stray arrow never commits one): only Enter, or a click, on an item of the open list does.
+    property bool arrowsOpen: false
     signal activated(var value)
-    signal leaveUp
 
     spacing: Theme.space1
     implicitWidth: Math.max(Theme.space7 * 2 * 2, labelItem.implicitWidth)
@@ -72,15 +72,15 @@ ColumnLayout {
             root.activated(root.currentValue)
         }
 
-        // Alt+Down opens the list.
+        // Alt+Down opens the list (so do Up and Down, with `arrowsOpen`).
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Down && (event.modifiers & Qt.AltModifier)) {
                 if (!popup.visible)
                     popup.open()
                 event.accepted = true
-            } else if (event.key === Qt.Key_Up && root.upLeaves && !popup.visible) {
-                root.leaveUp()
+            } else if (root.arrowsOpen && !popup.visible && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                popup.open()
                 event.accepted = true
             }
         }

@@ -14,6 +14,7 @@ nanoapp_sdk.DeclarationError
 nanoapp_sdk.LimitError
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
+nanoapp_sdk.Plot
 nanoapp_sdk.driver
 nanoapp_sdk.experiment
 nanoapp_sdk.manifest.BEGIN

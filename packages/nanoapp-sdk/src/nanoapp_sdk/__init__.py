@@ -3,10 +3,10 @@
 from nanoapp_sdk import roles
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import Aborted, DeclarationError, LimitError, ParameterError
-from nanoapp_sdk.experiment import experiment
+from nanoapp_sdk.experiment import Plot, experiment
 from nanoapp_sdk.params import Param
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "Aborted",
@@ -14,6 +14,7 @@ __all__ = [
     "LimitError",
     "Param",
     "ParameterError",
+    "Plot",
     "driver",
     "experiment",
     "roles",

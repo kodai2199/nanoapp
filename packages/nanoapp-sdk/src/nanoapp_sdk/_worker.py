@@ -51,6 +51,7 @@ from nanoapp_sdk.params import check_values
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
 _HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
 _POINTS_EVERY = 0.05  # how often waiting points are sent
+READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
 _QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
 _LAST_RESORT = 30  # seconds after which the end of input leaves whatever is stuck
 
@@ -398,11 +399,146 @@ class _LogSink:
         self._notify("run.log", run=self._run, text=text)
 
 
+class _Readings:
+    """``run.readings``: what each binding of a run last set and read, and when.
+
+    Fed by ``_NotingLink`` from the calls the run makes anyway: it never asks the driver
+    for anything. A notice carries the bindings that changed since the last one, at most
+    one per ``READINGS_EVERY``: a call inside the interval leaves its values here (the
+    latest win) and a timer sends them when it is over. ``close`` sends what waits, once
+    more, whatever the interval, and ends the bookkeeping. A failure here is printed to
+    stderr once and never reaches the driver's call.
+
+    Notice: ``run.readings`` ``{"run", "readings": [{"role", "channel", "set", "read",
+    "age"}]}``; ``set`` is ``{quantity: value}`` (or ``{}``), ``read`` the same for what
+    was read, ``age`` the seconds since the binding was last set or read.
+    """
+
+    def __init__(self, notify, run, clock=time.monotonic, every=READINGS_EVERY):
+        self._notify = notify
+        self._run = run
+        self._clock = clock
+        self._every = every
+        self._lock = threading.Lock()
+        self._state: dict = {}  # binding name -> its entry and when it was touched
+        self._dirty: list = []  # names changed since the last notice, in order
+        self._sent = float("-inf")
+        self._timer = None
+        self._closed = False
+        self._failed = False
+
+    def note(self, binding, quantity, kind, value) -> None:
+        """``binding`` set (``kind`` "set") or read ("read") ``quantity`` to ``value``."""
+        try:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return
+            if value != value or value in (float("inf"), float("-inf")):
+                return
+            now = self._clock()
+            with self._lock:
+                if self._closed:
+                    return
+                entry = self._state.setdefault(
+                    binding.argument,
+                    {
+                        "role": binding.role.__name__,
+                        "channel": binding.channel,
+                        "set": {},
+                        "read": {},
+                        "at": now,
+                    },
+                )
+                entry[kind][quantity] = value
+                entry["at"] = now
+                if binding.argument not in self._dirty:
+                    self._dirty.append(binding.argument)
+                due = self._sent + self._every - now
+                if due > 0:
+                    if self._timer is None:
+                        self._timer = threading.Timer(due, self._fire)
+                        self._timer.daemon = True
+                        self._timer.start()
+                    return
+            self.flush()
+        except Exception:
+            self._fail()
+
+    def close(self) -> None:
+        """Send what waits, whatever the interval, and send nothing after it."""
+        try:
+            self.flush()
+        except Exception:
+            self._fail()
+        with self._lock:
+            self._closed = True
+            timer, self._timer = self._timer, None
+        if timer is not None:
+            timer.cancel()
+
+    def _fire(self) -> None:
+        try:
+            with self._lock:
+                self._timer = None
+            self.flush()
+        except Exception:
+            self._fail()
+
+    def flush(self) -> None:
+        """Send what waits now, whatever the interval."""
+        with self._lock:
+            if self._closed or not self._dirty:
+                return
+            now = self._clock()
+            readings = [
+                {
+                    "role": entry["role"],
+                    "channel": entry["channel"],
+                    "set": dict(entry["set"]),
+                    "read": dict(entry["read"]),
+                    "age": max(0.0, now - entry["at"]),
+                }
+                for entry in (self._state[name] for name in self._dirty)
+            ]
+            self._dirty = []
+            self._sent = now
+            timer, self._timer = self._timer, None
+            if timer is not None:
+                timer.cancel()
+            # Written under the lock, so two notices never swap places on the wire.
+            self._notify("run.readings", run=self._run, readings=readings)
+
+    def _fail(self) -> None:
+        if not self._failed:
+            self._failed = True
+            print("run.readings: not sent, the run goes on", file=sys.stderr)
+            traceback.print_exc()
+
+
+class _NotingLink(Link):
+    """A ``Link`` that tells ``_Readings`` of each call that sets or reads a quantity."""
+
+    def __init__(self, binding, control, sink, readings):
+        super().__init__(binding, control, sink)
+        self._readings = readings
+
+    def send(self, method, *args):
+        value = super().send(method, *args)
+        role = self._binding.role
+        setting = role.setting
+        if setting and method == setting[2] and args:
+            self._readings.note(self._binding, setting[0], "set", args[0])
+        for quantity, _unit, reader in role.readings:
+            if method == reader:
+                self._readings.note(self._binding, quantity, "read", value)
+        return value
+
+
 class _DriverRun:
     """One run seen by a driver worker: its control and one link for each binding."""
 
-    def __init__(self, run, control, watcher):
+    def __init__(self, run, control, watcher, readings):
         self.id = run
+        self.readings = readings
         self.control = control
         self.watcher = watcher
         self.links: dict = {}  # name -> (role class, Link)
@@ -559,13 +695,14 @@ class _DriverWorker(_Worker):
                 lambda held: self.notify("run.held", run=run, held=held),
                 alive,
             )
-            active = _DriverRun(run, control, watcher)
+            readings = _Readings(self.notify, run)
+            active = _DriverRun(run, control, watcher, readings)
             sink = _LogSink(self.notify, run)
             beat = _Beat(control, alive)
             for binding in bindings:
                 active.links[binding.argument] = (
                     binding.role,
-                    Link(binding, beat, sink),
+                    _NotingLink(binding, beat, sink, readings),
                 )
             watcher.start()
             with self._state:
@@ -618,6 +755,7 @@ class _DriverWorker(_Worker):
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
+            active.readings.flush()  # the true last state: after the walk, 0 V
             return {"results": results}
 
     def _end(self, params):
@@ -626,6 +764,7 @@ class _DriverWorker(_Worker):
             with self._state:
                 self._active, self._last = None, active
             active.watcher.end()
+            active.readings.close()  # what waits, if the run was not made safe first
         return {}
 
     def _control_of(self, params, action) -> None:

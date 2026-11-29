@@ -284,7 +284,8 @@ def play(spec, values, ports, control, sink, result, stop_after=None) -> None:
     """
     error = None
     try:
-        spec.func(Run(control, spec.columns, sink, stop_after), **ports, **values)
+        run = Run(control, spec.columns, sink, stop_after, spec.log_columns)
+        spec.func(run, **ports, **values)
     except Aborted:
         pass
     except Exception as exc:

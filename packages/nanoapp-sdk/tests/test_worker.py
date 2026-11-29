@@ -20,7 +20,7 @@ import pytest
 from nanoapp_sdk import __version__, driver, manifest, roles, testing
 from nanoapp_sdk._engine import Result
 from nanoapp_sdk._protocol import PROTOCOL, Channel, RemoteError, decode
-from nanoapp_sdk._worker import _StreamSink
+from nanoapp_sdk._worker import READINGS_EVERY, _StreamSink
 
 WAIT = 5  # seconds: far more than anything here needs
 
@@ -1123,3 +1123,70 @@ def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
         core.request("discover")
     assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
     assert caught.value.where and "finder.py" in caught.value.where
+
+
+# --- the readings a driver's worker sends during a run -----------------------------
+
+
+def last_state(core):
+    """Fold every ``run.readings`` notice so far into ``{channel: (set, read)}``."""
+    state = {}
+    with core.cond:
+        notices = list(core.notices)
+    for method, params in notices:
+        if method == "run.readings":
+            for entry in params["readings"]:
+                set_, read = state.get(entry["channel"], ({}, {}))
+                state[entry["channel"]] = (
+                    {**set_, **entry["set"]},
+                    {**read, **entry["read"]},
+                )
+    return state
+
+
+def test_a_worker_sends_the_last_state_before_run_end_answers(meter):
+    core, path = meter
+    begin(core, binding("gate", "a"))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.request("call", run=1, name="gate", method="measure_current", args=[])
+    core.request("safe", run=1)
+    core.request("run.end", run=1)
+    # the notices are written before the reply to run.end: all there, no wait needed
+    state = last_state(core)
+    assert state["a"][0] == {"voltage": 0.0}  # after the safe walk: 0 V
+    assert "current" in state["a"][1]
+    notice = core.wait_notice("run.readings")
+    assert set(notice) == {"run", "readings"} and notice["run"] == 1
+    (entry,) = notice["readings"]
+    assert set(entry) == {"role", "channel", "set", "read", "age"}
+    assert entry["role"] == "SourceMeter" and entry["channel"] == "a"
+    assert core.stderr == ""
+
+
+def test_a_worker_sends_nothing_outside_a_run_and_at_most_four_a_second(meter):
+    core, path = meter
+    core.request("identify")
+    assert core.count("run.readings") == 0
+    begin(core, binding("gate", "a"))
+    started = time.monotonic()
+    for i in range(60):
+        core.request("call", run=1, name="gate", method="set_voltage", args=[i / 100])
+    elapsed = time.monotonic() - started
+    core.request("safe", run=1)
+    core.request("run.end", run=1)
+    sent = core.count("run.readings")
+    # one at once, then at most one per READINGS_EVERY, and the last one at the end
+    assert 2 <= sent <= int(elapsed / READINGS_EVERY) + 3
+    assert last_state(core)["a"][0] == {"voltage": 0.0}
+
+
+def test_nothing_is_sent_after_the_run_has_ended(meter):
+    core, path = meter
+    begin(core, binding("gate", "a"))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.1])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.2])
+    core.request("safe", run=1)
+    core.request("run.end", run=1)
+    count = core.count("run.readings")
+    time.sleep(2.5 * READINGS_EVERY)  # the assertion is that nothing more arrives
+    assert core.count("run.readings") == count

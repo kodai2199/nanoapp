@@ -5,11 +5,41 @@ from __future__ import annotations
 import inspect
 import linecache
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import roles as _roles
 from .errors import DeclarationError
 from .params import Param
+
+
+@dataclass(frozen=True)
+class Plot:
+    """A plot of one column against another, with the options a pair cannot carry.
+
+    ``Plot("vg", "ids", log_y=True)`` is the pair ``("vg", "ids")`` that asks for a log
+    axis: ``log_x`` and ``log_y`` (keyword only, ``False`` by default) draw that axis as the
+    log of the absolute value, which is how a transfer curve is read. Give it in
+    ``@experiment(plots=[...])``, alone or mixed with plain pairs. A column on a log axis
+    must hold numbers: emitting text or ``True``/``False`` there fails the run.
+
+    Example:
+
+    >>> from nanoapp_sdk import Plot, experiment
+    >>> @experiment(
+    ...     name="Gate sweep",
+    ...     columns={"vg": "V", "ids": "A"},
+    ...     plots=[("vg", "ids"), Plot("vg", "ids", log_y=True)],
+    ... )
+    ... def gate_sweep(run):
+    ...     pass
+    >>> gate_sweep.__nanoapp__.plots[1]
+    Plot(x='vg', y='ids', log_x=False, log_y=True)
+    """
+
+    x: str
+    y: str
+    log_x: bool = field(default=False, kw_only=True)
+    log_y: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -20,12 +50,23 @@ class ExperimentSpec:
     func: object
     roles: tuple  # ((argument name, role class), ...) in the order of the arguments
     columns: dict  # column name -> unit, in the declared order
-    plots: tuple  # ((x column, y column), ...)
+    plots: tuple  # (x column, y column) pairs; a Plot where it asks for a log axis
     parameters: (
         tuple  # plain-data parameters (see nanoapp_sdk.params), in argument order
     )
     in_name: tuple = ()  # names of the parameters that go into the run folder's name
     kind: str = "experiment"
+
+    @property
+    def log_columns(self) -> frozenset:
+        """Names of the columns a plot draws on a log axis."""
+        return frozenset(
+            column
+            for plot in self.plots
+            if isinstance(plot, Plot)
+            for column, log in ((plot.x, plot.log_x), (plot.y, plot.log_y))
+            if log
+        )
 
 
 def experiment(*, name: str, columns: dict, plots=(), in_name=()):
@@ -36,11 +77,12 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
     (``step: float = Param(0.5, unit="V")``). ``*args``, ``**kwargs`` and anything else are
     refused.
 
-    ``columns`` maps each value of a point to its unit (``""`` when it has none) and must
-    not be empty. ``plots`` is a list of ``(x, y)`` pairs of declared columns; an entry of
-    three columns is refused with a message saying that maps are not drawn yet. The
-    column ``elapsed`` is reserved: NanoApp adds the time of each point itself, in seconds
-    since the run began, so a column of that name is refused.
+    ``columns`` maps each value of a point to its unit (``""`` for none) and must not be
+    empty. ``plots`` lists the plots drawn live: ``(x, y)`` pairs of declared columns, or
+    ``Plot(x, y, log_y=True)`` where a plot asks for a log axis, mixed as you like; an
+    entry of three columns is refused with a message saying maps are not drawn yet. The
+    column ``elapsed`` is reserved: NanoApp adds the time of each point itself, in
+    seconds since the run began, and a column of that name is refused.
 
     ``in_name`` lists the parameters (``in_name=("vds",)``) whose values go into the name
     of the run's folder; each must be a parameter of the function, and none may be
@@ -51,18 +93,41 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
     or the column, and says what to write instead. Annotations written as text
     (``from __future__ import annotations``) are understood.
 
-    Example:
+    Example, with everything the window draws from a declaration. This is all the
+    window needs: the form, the plots, the progress bar and the log are drawn from it.
 
-        >>> from nanoapp_sdk import Param, experiment, roles, testing
-        >>> @experiment(name="Gate sweep", columns={"vg": "V", "i": "A"}, plots=[("vg", "i")])
-        ... def gate_sweep(run, gate: roles.SourceMeter, top: float = Param(1.0, unit="V")):
-        ...     for vg in run.sweep(0, top, 0.5):
-        ...         gate.set_voltage(vg)
-        ...         run.emit(vg=vg, i=gate.measure_current())
-        >>> gate_sweep.__nanoapp__.name
-        'Gate sweep'
-        >>> [point["vg"] for point in testing.run(gate_sweep).points]
-        [0.0, 0.5, 1.0]
+    >>> from nanoapp_sdk import Param, Plot, experiment, roles, testing
+    >>> @experiment(
+    ...     name="Gate sweep",
+    ...     columns={"vg": "V", "ids": "A"},
+    ...     plots=[("vg", "ids"), Plot("vg", "ids", log_y=True)],
+    ...     in_name=("vds",),
+    ... )
+    ... def gate_sweep(
+    ...     run,
+    ...     gate: roles.SourceMeter,
+    ...     drain: roles.SourceMeter,
+    ...     top: float = Param(
+    ...         1.0, unit="V", min=0.1, max=5, label="Top gate voltage", help="Where the sweep ends."
+    ...     ),
+    ...     vds: float = Param(0.1, unit="V", min=-1, max=1, label="Drain voltage"),
+    ...     settle: int = Param(2, min=0, label="Checks at the end"),
+    ...     way: str = Param("up", choices=["up", "down"], label="Direction"),
+    ... ):
+    ...     drain.set_voltage(vds)
+    ...     for vg in run.sweep(0, top if way == "up" else -top, 0.5):
+    ...         gate.set_voltage(vg)
+    ...         run.emit(vg=vg, ids=drain.measure_current())
+    ...     run.log(f"swept {way} to {top} V")
+    ...     for done in range(1, settle + 1):
+    ...         run.progress(done, settle)
+    >>> gate_sweep.__nanoapp__.name
+    'Gate sweep'
+    >>> result = testing.run(gate_sweep)
+    >>> [point["vg"] for point in result.points]
+    [0.0, 0.5, 1.0]
+    >>> result.log, result.progress
+    (['swept up to 1.0 V'], (2, 2))
     """
 
     def decorate(func):
@@ -88,21 +153,34 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
             )
         plot_list = []
         for plot in plots:
-            if not isinstance(plot, (list, tuple)):
+            if isinstance(plot, Plot):
+                pair = (plot.x, plot.y)
+                for flag in ("log_x", "log_y"):
+                    if not isinstance(getattr(plot, flag), bool):
+                        refuse(
+                            f"plot {pair!r}: {flag} must be True or False; "
+                            f"got {getattr(plot, flag)!r}"
+                        )
+            elif not isinstance(plot, (list, tuple)):
                 refuse(f'plots must be pairs such as ("x", "y"); got {plot!r}')
-            if len(plot) == 3:
-                refuse(
-                    f"plot {tuple(plot)!r}: maps are not drawn yet; give two columns"
-                )
-            if len(plot) != 2:
-                refuse(f'plots must be pairs such as ("x", "y"); got {plot!r}')
-            for column in plot:
+            else:
+                if len(plot) == 3:
+                    refuse(
+                        f"plot {tuple(plot)!r}: maps are not drawn yet; give two columns"
+                    )
+                if len(plot) != 2:
+                    refuse(f'plots must be pairs such as ("x", "y"); got {plot!r}')
+                pair = tuple(plot)
+            for column in pair:
                 if column not in columns:
                     refuse(
-                        f"plot {tuple(plot)!r} uses '{column}', which is not in columns "
+                        f"plot {pair!r} uses '{column}', which is not in columns "
                         f"({', '.join(columns)})"
                     )
-            plot_list.append(tuple(plot))
+            if isinstance(plot, Plot) and (plot.log_x or plot.log_y):
+                plot_list.append(plot)
+            else:
+                plot_list.append(pair)
 
         arguments = list(inspect.signature(func, eval_str=True).parameters.values())
         if not arguments or arguments[0].name != "run":

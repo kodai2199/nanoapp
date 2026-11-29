@@ -1,5 +1,7 @@
 """F1: a plain function marked with @experiment, and every way to mark it wrongly."""
 
+import doctest
+
 import pytest
 
 from nanoapp_sdk import DeclarationError, Param, experiment, roles
@@ -207,3 +209,34 @@ def test_in_name_must_list_declared_parameters_once():
     assert "'gate'" in message and "vds" in message and "step" in message
     assert "twice" in refused(lambda: build(("vds", "vds")))
     assert "in_name" in refused(lambda: build("vds"))
+
+
+def test_the_docstring_example_is_complete_and_runs():
+    doc = experiment.__doc__
+    assert (
+        "This is all the window needs: the form, the plots, the progress bar and the "
+        "log are drawn from it."
+    ) in " ".join(doc.split())
+    example = doc[doc.index(">>> from nanoapp_sdk import") :]
+    for part in (
+        "roles.SourceMeter",
+        "unit=",
+        "min=",
+        "max=",
+        "choices=",
+        "label=",
+        "help=",
+        "columns=",
+        "plots=",
+        "Plot(",
+        "in_name=",
+        "run.sweep",
+        "run.emit",
+        "run.progress",
+        "run.log",
+    ):
+        assert part in example, part
+    test = doctest.DocTestParser().get_doctest(doc, {}, "experiment", None, 0)
+    runner = doctest.DocTestRunner()
+    runner.run(test)
+    assert runner.tries >= 5 and runner.failures == 0

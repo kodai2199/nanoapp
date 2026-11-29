@@ -9,6 +9,17 @@ and 0.4.0 of the SDK adds a request to it without changing the version: ``discov
 a driver worker's search for instruments, with no parameters, answered
 ``{"found": [{"address", "description"}]}``. A worker that lacks it answers
 ``UnknownMethod``.
+
+0.5.0 adds a notice, again at version 2: ``run.readings``, sent by a driver worker during
+a run (between ``run.begin`` and ``run.end``) as ``{"run": <id>, "readings": [{"role",
+"channel", "set", "read", "age"}]}``. ``role`` is the role class's name, ``channel`` the
+channel (``None`` for a whole-instrument role), ``set`` is ``{quantity: value}`` for what
+the role declares as its ``setting`` (or ``{}``), ``read`` the same for its ``readings``,
+and ``age`` the seconds since the binding was last set or read, by the worker's clock.
+The list holds only the bindings that changed since the previous notice; at most four
+notices a second per worker (the latest values win), and one last notice after ``safe``
+and before ``run.end`` is answered. The worker makes no call to the driver for it. A
+core that does not know the notice ignores it.
 """
 
 import json

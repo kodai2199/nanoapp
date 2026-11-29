@@ -1,0 +1,1219 @@
+"""The Run bridge: the form of the experiment opened, and the run that goes (or went last).
+
+The form is kept per experiment while the group is open. The run comes from the control's
+`RunView`, read on the window's thread whenever the control says it changed (through a feed:
+never touched from a core thread). Every refusal of the core is `refused(action, code, detail)`;
+a blocker's detail is JSON text (a list), a form field's is its name.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+import math
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from nanoapp_core.experiments import Offer
+from nanoapp_core.runcontrol import Request, RunRefused
+from nanoapp_core.session import Refused
+from nanoapp_core.workspace import last_values
+from PySide6.QtCore import (
+    Property,
+    QAbstractListModel,
+    QModelIndex,
+    QObject,
+    QPersistentModelIndex,
+    Qt,
+    QTimer,
+    Signal,
+    Slot,
+)
+from PySide6.QtGui import QGuiApplication
+
+from nanoapp.bridges._hub import Feed, Job, launch, release_feed
+from nanoapp.bridges.base import Bridge, reason
+from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.experiments import Experiments, _plain
+from nanoapp.bridges.runs import (
+    EXPORT_KINDS,
+    Runs,
+    _one_line,
+    _plot_spec,
+    _write_code,
+    _write_export,
+)
+from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.users import show_folder
+from nanoapp.plot import PlotFeed
+
+log = logging.getLogger("nanoapp.run")
+
+JOIN_WAIT = 5.0
+LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
+FINAL = ("done", "aborted", "failed")
+OLDER_LINES = "Older lines are in the log file only."
+
+
+def copy_text(text: str) -> None:
+    """Put `text` on the clipboard. Tests replace this."""
+    QGuiApplication.clipboard().setText(text)
+
+
+def _text(value: object) -> str:
+    """A number as a person would type it."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        if math.isfinite(value) and value == int(value) and abs(value) < 1e15:
+            return str(int(value))
+        return repr(value)
+    return "" if value is None else str(value)
+
+
+def _kind(spec: Mapping[str, Any]) -> str:
+    if spec.get("choices"):
+        return "choice"
+    return {"float": "number", "int": "integer", "bool": "switch"}.get(
+        str(spec.get("type")), "text"
+    )
+
+
+def _typed(spec: Mapping[str, Any], value: object) -> object:
+    """What a field holds for `value`: a bool for a switch, else text."""
+    if _kind(spec) == "switch":
+        return bool(value)
+    return value if isinstance(value, str) else _text(value)
+
+
+def _parameter(spec: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "name": str(spec["name"]),
+        "label": str(spec.get("label") or spec["name"]),
+        "help": str(spec.get("help") or ""),
+        "kind": _kind(spec),
+        "unit": str(spec.get("unit") or ""),
+        "min": spec.get("min"),
+        "max": spec.get("max"),
+        "choices": list(spec.get("choices") or []),
+        "default": _typed(spec, spec.get("default")),
+    }
+
+
+def _experiment_map(offer: Offer) -> dict[str, Any]:
+    plots = []
+    for plot in offer.plots:
+        found = _plot_spec(plot)
+        if found is not None:
+            plots.append({"x": found[0], "y": found[1]})
+    return {
+        "ref": offer.ref,
+        "name": offer.name,
+        "plugin": offer.plugin,
+        "parameters": [_parameter(spec) for spec in offer.parameters],
+        "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
+        "plots": plots,
+    }
+
+
+def _defaults(offer: Offer) -> dict[str, object]:
+    return {str(s["name"]): _typed(s, s.get("default")) for s in offer.parameters}
+
+
+def _read_start(
+    workspace: Any, folder: Path | None, name: str
+) -> tuple[Mapping | None, str]:
+    """What a new form starts from: the last values of the experiment in the group, and the
+    sample of the group's newest run."""
+    if folder is None:
+        return None, ""
+    values = last_values(folder, name)
+    runs = workspace.runs(folder, below=False)
+    sample = ""
+    if runs:
+        sample = max(runs, key=lambda run: (run.started, run.folder.name)).sample
+    return values, sample
+
+
+def _detail_text(detail: object) -> str:
+    if isinstance(detail, Mapping):
+        return "\n".join(str(value) for value in detail.values() if value)
+    return "" if detail is None else str(detail)
+
+
+@dataclass
+class _Form:
+    """What is typed for one experiment."""
+
+    values: dict[str, object]
+    name: str = ""
+    sample: str = ""
+    notes: str = ""
+    touched: bool = (
+        False  # a person changed something: the last values no longer replace it
+    )
+    read: bool = False  # the last values were asked for
+
+
+@dataclass
+class _Shown:
+    """The run on show, as the last view told it."""
+
+    started: float | None = None
+    run: str = ""
+    busy: bool = False
+    base: float = (
+        0.0  # the view's elapsed and remaining, and when (our clock) it was read
+    )
+    remaining: float | None = None
+    at: float = 0.0
+    ended: bool = False
+    extra: list[Path] = field(default_factory=list)  # exports asked for after the run
+
+
+class LogModel(QAbstractListModel):
+    """The run's log lines: roles `time`, `level`, `source`, `text`. Appended in batches; at
+    `LOG_CAP` the oldest go and the first line says so."""
+
+    TIME, LEVEL, SOURCE, TEXT = (Qt.ItemDataRole.UserRole + n for n in range(1, 5))
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._rows: list[dict[str, str]] = []
+        self._dropped = False
+
+    def roleNames(self) -> dict:  # noqa: N802
+        return {
+            self.TIME: b"time",
+            self.LEVEL: b"level",
+            self.SOURCE: b"source",
+            self.TEXT: b"text",
+        }
+
+    def rowCount(
+        self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()
+    ) -> int:  # noqa: N802
+        return 0 if parent.isValid() else len(self._rows)
+
+    def data(self, index: QModelIndex | QPersistentModelIndex, role: int = 0) -> Any:
+        if not index.isValid() or not 0 <= index.row() < len(self._rows):
+            return None
+        names = {
+            self.TIME: "time",
+            self.LEVEL: "level",
+            self.SOURCE: "source",
+            self.TEXT: "text",
+        }
+        key = names.get(role)  # type: ignore[call-overload]
+        return self._rows[index.row()][key] if key else None
+
+    def clear(self) -> None:
+        if self._rows:
+            self.beginResetModel()
+            self._rows, self._dropped = [], False
+            self.endResetModel()
+
+    def append(self, lines: list[dict[str, str]]) -> None:
+        if not lines:
+            return
+        if len(lines) > LOG_CAP:  # one batch over the cap: only its end stays
+            lines = lines[-LOG_CAP:]
+        start = len(self._rows)
+        self.beginInsertRows(QModelIndex(), start, start + len(lines) - 1)
+        self._rows.extend(lines)
+        self.endInsertRows()
+        excess = len(self._rows) - LOG_CAP - (1 if self._dropped else 0)
+        if excess > 0:
+            first = 1 if self._dropped else 0
+            self.beginRemoveRows(QModelIndex(), first, first + excess - 1)
+            del self._rows[first : first + excess]
+            self.endRemoveRows()
+            if not self._dropped:
+                self._dropped = True
+                self.beginInsertRows(QModelIndex(), 0, 0)
+                self._rows.insert(
+                    0,
+                    {
+                        "time": "",
+                        "level": "info",
+                        "source": "nanoapp",
+                        "text": OLDER_LINES,
+                    },
+                )
+                self.endInsertRows()
+
+
+def _safely(action: str) -> Callable:
+    """Wrap a slot so nothing leaves it: a failure is `refused(action, code, detail)`."""
+
+    def wrap(slot: Callable) -> Callable:
+        @functools.wraps(slot)
+        def run(self: Run, *args: Any) -> Any:
+            try:
+                return slot(self, *args)
+            except PermissionError as error:
+                self.refused.emit(action, "not-writable", reason(error))
+            except OSError as error:
+                self.refused.emit(action, "os-error", reason(error))
+            except Exception as error:
+                log.exception("Run.%s failed", action)
+                self.refused.emit(action, "internal", _one_line(error))
+            return None
+
+        return run
+
+    return wrap
+
+
+def _check_form(control: Any, request: Request) -> tuple[Mapping, tuple, str]:
+    """The control's own check and the folder's name: files are read here, off the window's thread."""
+    _converted, problems, blockers = control.check(request)
+    return problems, blockers, control.folder_name(request)
+
+
+class Run(Bridge):
+    """The form of the opened experiment and the run that goes or went last.
+
+    Form: `experiment`, `values`, `problems` (name -> {code, detail}), `name`, `sample`, `notes`,
+    `folderName`, `canStart`, `blocker` ({code, detail}: a wrong field is code "field", detail [name],
+    before a bench blocker), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
+    `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
+    `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`.
+    `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
+    `no-run`, `not-saved`, `invalid`, `refused` (the session's), a blocker's code (detail: JSON list)
+    and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
+    """
+
+    experimentChanged = Signal()
+    valuesChanged = Signal()
+    problemsChanged = Signal()
+    nameChanged = Signal()
+    sampleChanged = Signal()
+    notesChanged = Signal()
+    folderNameChanged = Signal()
+    canStartChanged = Signal()
+    blockerChanged = Signal()
+    lockedChanged = Signal()
+    stateChanged = Signal()
+    busyChanged = Signal()
+    runTitleChanged = Signal()
+    runNameChanged = Signal()
+    pointsChanged = Signal()
+    progressChanged = Signal()
+    elapsedChanged = Signal()
+    remainingChanged = Signal()
+    startedChanged = Signal()
+    folderChanged = Signal()
+    resultChanged = Signal()
+    awakeProblemChanged = Signal()
+    noLimitsChanged = Signal()
+    simulatedChanged = Signal()
+    usedRolesChanged = Signal()
+    plotsChanged = Signal()
+    plotChanged = Signal()
+    refused = Signal(
+        str, str, "QVariant"
+    )  # action, code, detail (text, or a list for a blocker)
+    done = Signal(str, str)  # action, detail
+    ended = Signal(str)  # state
+
+    def __init__(
+        self,
+        context: AppContext,
+        shell: Shell,
+        bench: Bench,
+        experiments: Experiments,
+        runs: Runs,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(context, parent)
+        self._shell = shell
+        self._hub = bench.hub
+        self._experiments = experiments
+        self._runs = runs
+        self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
+        self._forms: dict[str, _Form] = {}
+        self._offer: Offer | None = None
+        self._wanted: tuple[str, Mapping, str] | None = None
+        self._d: dict[str, Any] = {
+            "experiment": {},
+            "values": {},
+            "problems": {},
+            "name": "",
+            "sample": "",
+            "notes": "",
+            "folderName": "",
+            "canStart": False,
+            "blocker": {},
+            "locked": False,
+            "state": "idle",
+            "busy": False,
+            "runTitle": "",
+            "runName": "",
+            "points": 0,
+            "doneCount": 0,
+            "total": 0,
+            "progress": -1.0,
+            "elapsed": -1.0,
+            "remaining": -1.0,
+            "started": 0.0,
+            "folder": "",
+            "result": {},
+            "awakeProblem": "",
+            "noLimits": [],
+            "simulated": False,
+            "usedRoles": [],
+            "plots": [],
+            "plot": 0,
+        }
+        self._shown = _Shown()
+        self._starting = False
+        self._checking = False  # a check job is out
+        self._check_again = False  # the form changed while it was
+        self._since_run = (
+            False  # the form is as the last run left it: notes go to its record
+        )
+        self._plot_feeds: list[PlotFeed] = []
+        self._plot_columns: list[tuple[str, str]] = []
+        self._pending_lines: list[dict[str, str]] = []
+        self._jobs: set[Job] = set()
+        self._token = 0
+        self._shut = False
+        self._log = LogModel(self)
+        self._feed = Feed(self._on_job, self)
+        self._hub.pipe.add(self._feed)
+        queued = Qt.ConnectionType.QueuedConnection
+        self._feed.changed.connect(self._on_changed, queued)
+        self._feed.points.connect(self._on_points, queued)
+        self._feed.lines.connect(self._on_lines, queued)
+        self._check_timer = QTimer(self)
+        self._check_timer.setSingleShot(True)
+        self._check_timer.setInterval(0)
+        self._check_timer.timeout.connect(self._recheck)
+        self._slow_timer = QTimer(self)
+        self._slow_timer.setSingleShot(True)
+        self._slow_timer.setInterval(300)
+        self._slow_timer.timeout.connect(self._recheck)
+        self._lines_timer = QTimer(self)
+        self._lines_timer.setSingleShot(True)
+        self._lines_timer.setInterval(0)
+        self._lines_timer.timeout.connect(self._flush_lines)
+        self._tick_timer = QTimer(self)
+        self._tick_timer.setInterval(1000)
+        self._tick_timer.timeout.connect(self._tick)
+        experiments.on_open = self._open
+        experiments.offersChanged.connect(self._offers_changed)
+        runs.valuesWanted.connect(self.useValues)
+        self._hub.subscribe(self._control_moved)
+        shell.groupChanged.connect(self._group_moved)
+        shell.userChanged.connect(self._group_moved)
+        for signal in (
+            bench.rolesChanged,
+            bench.instrumentsChanged,
+            bench.zeroingChanged,
+            bench.notSafeChanged,
+            bench.readyChanged,
+        ):
+            signal.connect(self._bench_moved)
+
+    # Properties.
+
+    experiment = Property(
+        "QVariantMap", lambda s: s._d["experiment"], notify=experimentChanged
+    )
+    values = Property("QVariantMap", lambda s: s._d["values"], notify=valuesChanged)
+    problems = Property(
+        "QVariantMap", lambda s: s._d["problems"], notify=problemsChanged
+    )
+    name = Property(str, lambda s: s._d["name"], notify=nameChanged)
+    sample = Property(str, lambda s: s._d["sample"], notify=sampleChanged)
+    notes = Property(str, lambda s: s._d["notes"], notify=notesChanged)
+    folderName = Property(str, lambda s: s._d["folderName"], notify=folderNameChanged)
+    canStart = Property(bool, lambda s: s._d["canStart"], notify=canStartChanged)
+    blocker = Property("QVariantMap", lambda s: s._d["blocker"], notify=blockerChanged)
+    locked = Property(bool, lambda s: s._d["locked"], notify=lockedChanged)
+    state = Property(str, lambda s: s._d["state"], notify=stateChanged)
+    busy = Property(bool, lambda s: s._d["busy"], notify=busyChanged)
+    runTitle = Property(str, lambda s: s._d["runTitle"], notify=runTitleChanged)
+    runName = Property(str, lambda s: s._d["runName"], notify=runNameChanged)
+    points = Property(int, lambda s: s._d["points"], notify=pointsChanged)
+    doneCount = Property(int, lambda s: s._d["doneCount"], notify=progressChanged)
+    total = Property(int, lambda s: s._d["total"], notify=progressChanged)
+    progress = Property(float, lambda s: s._d["progress"], notify=progressChanged)
+    elapsed = Property(float, lambda s: s._d["elapsed"], notify=elapsedChanged)
+    remaining = Property(float, lambda s: s._d["remaining"], notify=remainingChanged)
+    started = Property(float, lambda s: s._d["started"], notify=startedChanged)
+    folder = Property(str, lambda s: s._d["folder"], notify=folderChanged)
+    result = Property("QVariantMap", lambda s: s._d["result"], notify=resultChanged)
+    awakeProblem = Property(
+        str, lambda s: s._d["awakeProblem"], notify=awakeProblemChanged
+    )
+    noLimits = Property(
+        "QVariantList", lambda s: s._d["noLimits"], notify=noLimitsChanged
+    )
+    simulated = Property(bool, lambda s: s._d["simulated"], notify=simulatedChanged)
+    usedRoles = Property(
+        "QVariantList", lambda s: s._d["usedRoles"], notify=usedRolesChanged
+    )
+    plots = Property("QVariantList", lambda s: s._plots(), notify=plotsChanged)
+    plot = Property(int, lambda s: s._d["plot"], notify=plotChanged)
+    log = Property(QObject, lambda s: s._log, constant=True)
+
+    def _plots(self) -> list[dict[str, Any]]:
+        return self._d["plots"]
+
+    def _set(self, **changes: Any) -> None:
+        """Change what differs and tell it (a name's `<name>Changed`; the progress ones share one)."""
+        told = set()
+        for key, value in changes.items():
+            if self._d[key] == value and type(self._d[key]) is type(value):
+                continue
+            self._d[key] = value
+            signal = (
+                "progressChanged"
+                if key in ("doneCount", "total", "progress")
+                else f"{key}Changed"
+            )
+            if signal not in told:
+                told.add(signal)
+                getattr(self, signal).emit()
+
+    # The form.
+
+    @property
+    def _form(self) -> _Form | None:
+        offer = self._offer
+        return self._forms.get(offer.ref) if offer is not None else None
+
+    def _open(self, offer: Offer) -> None:
+        """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
+        then the last values of the group, read in a job)."""
+        self._offer = offer
+        form = self._forms.get(offer.ref)
+        if form is None:
+            form = _Form(_defaults(offer))
+            self._forms[offer.ref] = form
+            self._read_last(offer, form)
+        self._show_form()
+
+    def _read_last(self, offer: Offer, form: _Form) -> None:
+        user = self._shell.current_user()
+        group = self._shell.group
+        folder = user.folder / group if user is not None and group else None
+        workspace = self._context.workspace
+        name = offer.name
+        form.read = True
+        self._jobs.add(
+            launch(
+                self._feed,
+                "last",
+                (offer.ref, self._token),
+                lambda: _read_start(workspace, folder, name),
+            )
+        )
+
+    def _show_form(self) -> None:
+        offer, form = self._offer, self._form
+        if offer is None or form is None:
+            self._set(experiment={}, values={}, name="", sample="", notes="")
+            return
+        self._set(
+            experiment=_experiment_map(offer),
+            values=dict(form.values),
+            name=form.name,
+            sample=form.sample,
+            notes=form.notes,
+            usedRoles=self._used_roles(),
+        )
+        self._schedule()
+
+    def _used_roles(self) -> list[str]:
+        view = self._view()
+        offer = self._offer
+        if view is not None and view.busy and view.experiment:
+            found = self._experiments.offer(view.experiment)
+            offer = found or offer
+        return [name for name, _kind in offer.roles] if offer is not None else []
+
+    def _view(self) -> Any:
+        control = self._hub.control
+        return control.view() if control is not None else None
+
+    def _touch(self) -> None:
+        form = self._form
+        if form is not None:
+            form.touched = True
+        self._since_run = False
+
+    def _locked(self, action: str) -> bool:
+        if self._d["locked"]:
+            self.refused.emit(action, "locked", "")
+            return True
+        return False
+
+    @Slot(str, "QVariant")
+    @_safely("setValue")
+    def setValue(self, name: str, value: Any) -> None:
+        """Set a field of the form to what was typed (text, or a bool for a switch)."""
+        form, offer = self._form, self._offer
+        if form is None or offer is None:
+            self.refused.emit("setValue", "no-experiment", name)
+            return
+        spec = next((s for s in offer.parameters if s["name"] == name), None)
+        if spec is None:
+            self.refused.emit("setValue", "not-found", name)
+            return
+        if self._locked("setValue"):
+            return
+        form.values[name] = _typed(spec, value)
+        self._touch()
+        self._set(values=dict(form.values))
+        self._schedule()
+
+    @Slot(str)
+    @_safely("setName")
+    def setName(self, text: str) -> None:
+        form = self._form
+        if form is None or self._locked("setName"):
+            return
+        form.name = text
+        self._touch()
+        self._set(name=text)
+        self._schedule()
+
+    @Slot(str)
+    @_safely("setSample")
+    def setSample(self, text: str) -> None:
+        form = self._form
+        if form is None or self._locked("setSample"):
+            return
+        form.sample = text
+        self._touch()
+        self._set(sample=text)
+        self._schedule()
+
+    @Slot(str)
+    @_safely("setNotes")
+    def setNotes(self, text: str) -> None:
+        """Set the notes: of the form, and, while a run goes or when the form is as the last run left
+        it, of that run's record (through the control)."""
+        form = self._form
+        if form is None:
+            return
+        form.notes = text
+        self._set(notes=text)
+        control = self._hub.control
+        if control is None or not (
+            self._d["locked"] or (self._since_run and self._shown.ended)
+        ):
+            return
+        try:
+            control.set_notes(text)
+        except ValueError as error:
+            self.refused.emit("setNotes", "not-saved", _one_line(error))
+        except Exception as error:
+            self.refused.emit("setNotes", "refused", _one_line(error))
+
+    @Slot()
+    @_safely("defaults")
+    def defaults(self) -> None:
+        """Put the declared defaults in every field."""
+        form, offer = self._form, self._offer
+        if form is None or offer is None or self._locked("defaults"):
+            return
+        form.values = _defaults(offer)
+        self._touch()
+        self._set(values=dict(form.values))
+        self._schedule()
+
+    @Slot(str, "QVariantMap", str)
+    @_safely("useValues")
+    def useValues(self, ref: str, values: Mapping, sample: str) -> None:
+        """Open the experiment `ref` with these values and sample (what a past run used)."""
+        offer = self._experiments.offer(ref)
+        if offer is None:
+            if self._experiments.loading or not self._experiments.offers:
+                self._wanted = (
+                    ref,
+                    dict(values),
+                    sample,
+                )  # the offers are not read yet
+            else:
+                self.refused.emit("useValues", "not-found", ref)
+            return
+        self._wanted = None
+        self._use(offer, values, sample)
+
+    def _use(self, offer: Offer, values: Mapping, sample: str) -> None:
+        if self._locked("useValues"):
+            return
+        form = self._forms.get(offer.ref) or _Form(_defaults(offer))
+        form.read = True
+        form.touched = True
+        known = {str(s["name"]): s for s in offer.parameters}
+        for name, value in values.items():
+            if name in known and value is not None:
+                form.values[name] = _typed(known[name], value)
+        form.sample = sample
+        self._forms[offer.ref] = form
+        self._offer = offer
+        self._since_run = False
+        self._show_form()
+        self._shell.setSection("experiments")
+
+    def _offers_changed(self) -> None:
+        offer = self._offer
+        if offer is not None:
+            fresh = self._experiments.offer(offer.ref)
+            if fresh is not None and fresh is not offer:
+                self._offer = fresh
+                self._set(experiment=_experiment_map(fresh))
+        wanted = self._wanted
+        if wanted is not None and not self._experiments.loading:
+            self._wanted = None
+            self.useValues(*wanted)
+        self._schedule()
+
+    # The check.
+
+    def _request(self) -> Request | None:
+        form, offer = self._form, self._offer
+        if form is None or offer is None:
+            return None
+        return Request(offer.ref, dict(form.values), form.name, form.sample, form.notes)
+
+    def _schedule(self) -> None:
+        if not self._shut and not self._check_timer.isActive():
+            self._check_timer.start()
+
+    def _bench_moved(self) -> None:
+        if (
+            not self._shut
+            and self._offer is not None
+            and not self._slow_timer.isActive()
+        ):
+            self._slow_timer.start()
+
+    def _recheck(self) -> None:
+        """Check the form, in a job (the core reads the plugins' files); changes made while one is
+        out are checked in one more, so typing never waits for a file. The control's check is the rule."""
+        request = self._request()
+        control = self._hub.control
+        if request is None or control is None:
+            self._set(problems={}, blocker={}, canStart=False, folderName="")
+            return
+        if self._checking:
+            self._check_again = True
+            return
+        self._checking = True
+        self._jobs.add(
+            launch(
+                self._feed,
+                "check",
+                (self._token, request.experiment),
+                lambda: _check_form(control, request),
+            )
+        )
+
+    def _checked(self, job: Job) -> None:
+        self._checking = False
+        again, self._check_again = self._check_again, False
+        offer = self._offer
+        if (
+            job.key == (self._token, offer.ref if offer is not None else None)
+            and self._hub.control is not None
+        ):
+            self._show_check(job)
+        if again:
+            self._recheck()
+
+    def _show_check(self, job: Job) -> None:
+        if job.error is not None:
+            log.error("The form was not checked: %s", job.error)
+            self._set(
+                problems={},
+                blocker={"code": "internal", "detail": [_one_line(job.error)]},
+                canStart=False,
+            )
+            return
+        problems, blockers, folder_name = job.outcome
+        mine = {
+            name: {"code": code, "detail": _plain(detail)}
+            for name, (code, detail) in problems.items()
+        }
+        order = [
+            str(s["name"]) for s in (self._offer.parameters if self._offer else ())
+        ]
+        first = next((n for n in order if n in mine), next(iter(mine), None))
+        if first is not None:
+            blocker: dict[str, Any] = {"code": "field", "detail": [first]}
+        elif blockers:
+            blocker = {"code": blockers[0].code, "detail": _plain(blockers[0].detail)}
+        else:
+            blocker = {}
+        self._set(
+            problems=mine,
+            blocker=blocker,
+            canStart=not blocker and not self._starting,
+            folderName=folder_name,
+        )
+
+    # Starting.
+
+    @Slot()
+    @_safely("start")
+    def start(self) -> None:
+        """Start the run of the form. The check is the control's: a refusal says why."""
+        request = self._request()
+        control = self._hub.control
+        if request is None:
+            self.refused.emit("start", "no-experiment", "")
+            return
+        if control is None:
+            self.refused.emit("start", "no-bench", "")
+            return
+        if self._starting:
+            self.refused.emit("start", "run-active", [""])
+            return
+        self._begin(control, request)
+
+    def _begin(self, control: Any, request: Request) -> None:
+        self._starting = True
+        self._since_run = True
+        self._set(busy=True, locked=True, canStart=False)
+        self._jobs.add(
+            launch(self._feed, "start", None, lambda: control.start(request))
+        )
+
+    @Slot()
+    @_safely("runAgain")
+    def runAgain(self) -> None:
+        """Start the last request again: its experiment, values, name, sample and notes."""
+        view = self._view()
+        request = view.request if view is not None else None
+        if request is None:
+            self.refused.emit("runAgain", "no-run", "")
+            return
+        offer = self._experiments.offer(request.experiment)
+        if offer is None:
+            self.refused.emit("runAgain", "not-found", request.experiment)
+            return
+        if self._locked("runAgain"):
+            return
+        form = self._forms.get(offer.ref) or _Form(_defaults(offer))
+        form.values = {**form.values, **request.values}
+        form.name, form.sample, form.notes = request.name, request.sample, request.notes
+        form.touched = form.read = True
+        self._forms[offer.ref] = form
+        self._offer = offer
+        self._show_form()
+        self.start()
+
+    def _on_job(self, job: Job) -> None:
+        self._jobs.discard(job)
+        if self._shut:
+            return
+        if job.kind == "last":
+            self._last_read(job)
+        elif job.kind == "check":
+            self._checked(job)
+        elif job.kind == "export":
+            self._exported(job)
+        else:
+            self._start_ended(job)
+
+    def _last_read(self, job: Job) -> None:
+        ref, token = job.key  # type: ignore[misc]
+        form = self._forms.get(ref)
+        if (
+            job.error is not None
+            or form is None
+            or token != self._token
+            or form.touched
+        ):
+            return
+        values, sample = job.outcome
+        offer = self._experiments.offer(ref) or self._offer
+        known = {str(s["name"]): s for s in (offer.parameters if offer else ())}
+        if values:
+            for name, value in (values.get("parameters") or {}).items():
+                if name in known and value is not None:
+                    form.values[name] = _typed(known[name], value)
+        if sample and not form.sample:
+            form.sample = sample
+        if self._form is form:
+            self._set(values=dict(form.values), sample=form.sample)
+            self._schedule()
+
+    def _start_ended(self, job: Job) -> None:
+        self._starting = False
+        error = job.error
+        self._on_changed()  # the view is what says busy
+        if error is None:
+            return
+        if isinstance(error, RunRefused):
+            blocker = error.blockers[0] if error.blockers else None
+            if blocker is not None:
+                self.refused.emit("start", blocker.code, _plain(blocker.detail))
+            elif error.problems:
+                self.refused.emit("start", "field", [next(iter(error.problems))])
+            else:
+                self.refused.emit("start", "refused", _one_line(error))
+        elif isinstance(error, Refused):
+            self.refused.emit("start", "refused", _one_line(error))
+        else:
+            log.error("The run did not start: %s", error, exc_info=error)
+            self.refused.emit("start", "internal", _one_line(error))
+        self._schedule()
+
+    # The run.
+
+    def _on_changed(self) -> None:
+        control = self._hub.control
+        if control is None or self._shut:
+            return
+        try:
+            view = control.view()
+        except Exception:
+            log.exception("The run view was not read")
+            return
+        self._apply(view)
+
+    def _apply(self, view: Any) -> None:
+        shown = self._shown
+        if view.started is not None and view.started != shown.started:
+            self._new_run(view)
+        if view.state == "idle" and view.started is None and shown.started is None:
+            busy = self._starting
+            self._set(busy=busy, locked=busy)
+            return
+        now = self.clock()
+        final = view.state in FINAL
+        shown.run = view.run or shown.run
+        shown.base, shown.at = view.elapsed, now
+        shown.remaining = view.remaining
+        request = view.request
+        done = view.done or 0
+        total = view.total or 0
+        busy = bool(view.busy) or self._starting
+        self._set(
+            state=view.state,
+            busy=busy,
+            locked=busy,
+            runTitle=view.title or "",
+            runName=request.name if request is not None else "",
+            points=view.points,
+            doneCount=done,
+            total=total,
+            progress=(min(done / total, 1.0) if total else -1.0),
+            started=float(view.started or 0.0),
+            folder=str(view.folder) if view.folder is not None else "",
+            awakeProblem=view.awake or "",
+            noLimits=list(view.no_limits),
+            simulated=bool(view.simulated),
+            usedRoles=self._used_roles(),
+        )
+        self._set(
+            elapsed=float(view.elapsed),
+            remaining=-1.0 if view.remaining is None else float(view.remaining),
+        )
+        if final:
+            self._set(result=self._result(view))
+        running = busy and not final
+        if running != self._tick_timer.isActive():
+            self._tick_timer.start() if running else self._tick_timer.stop()
+        if busy != shown.busy:
+            shown.busy = busy
+            self._experiments.refresh()
+            if not busy and view.started is not None:
+                shown.ended = True
+                self._since_run = True
+                self._runs.reload()
+                self._schedule()
+                self.ended.emit(view.state)
+
+    def _new_run(self, view: Any) -> None:
+        """A run began: what the last one left is cleared (plots, log, result)."""
+        shown = self._shown
+        shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
+        self._set(result={}, plot=0)
+        self._clear_plots()
+        self._pending_lines.clear()
+        self._log.clear()
+        offer = self._experiments.offer(view.experiment) if view.experiment else None
+        feeds, columns, maps = [], [], []
+        if offer is not None:
+            units = dict(offer.columns)
+            for plot in offer.plots:
+                spec = _plot_spec(plot)
+                if spec is None:
+                    continue
+                x, y, log_y = spec
+                feed = PlotFeed(self)
+                feed.logY = log_y
+                feed.xName, feed.xUnit = x, units.get(x, "")
+                feed.yName, feed.yUnit = y, units.get(y, "")
+                feeds.append(feed)
+                columns.append((x, y))
+                maps.append({"title": f"{y} / {x}", "feed": feed, "logY": log_y})
+        self._plot_feeds, self._plot_columns = feeds, columns
+        self._set(plots=maps)
+
+    def _clear_plots(self) -> None:
+        for feed in self._plot_feeds:
+            feed.deleteLater()
+        self._plot_feeds, self._plot_columns = [], []
+        self._set(plots=[])
+
+    def _result(self, view: Any) -> dict[str, Any]:
+        paths = [Path(p) for p in view.exported]
+        for extra in self._shown.extra:
+            if extra not in paths:
+                paths.append(extra)
+        return {
+            "state": view.state,
+            "points": view.points,
+            "duration": float(view.elapsed),
+            "safe": view.safe,
+            "notSafe": list(view.not_safe),
+            "error": view.error or "",
+            "errorDetail": _detail_text(view.error_detail),
+            "exported": [
+                {"kind": p.suffix.lstrip("."), "name": p.name, "path": str(p)}
+                for p in paths
+            ],
+            "exportProblems": list(view.export_problems),
+        }
+
+    def _tick(self) -> None:
+        """Once a second while a run goes: elapsed and remaining from the bridge's own clock."""
+        shown = self._shown
+        gone = self.clock() - shown.at
+        self._set(elapsed=shown.base + gone)
+        if shown.remaining is not None:
+            self._set(remaining=max(shown.remaining - gone, 0.0))
+
+    def _on_points(self, run: str, points: list) -> None:
+        shown = self._shown
+        if run and shown.run and run != shown.run:
+            return  # a late batch of an earlier run
+        if run and not shown.run:
+            shown.run = run
+        for feed, (x, y) in zip(self._plot_feeds, self._plot_columns):
+            feed.append(
+                [_number(p.get(x)) for p in points], [_number(p.get(y)) for p in points]
+            )
+
+    def _on_lines(self, run: str, line: dict) -> None:
+        self._pending_lines.append(
+            {k: str(line.get(k, "")) for k in ("time", "level", "source", "text")}
+        )
+        if not self._lines_timer.isActive():
+            self._lines_timer.start()
+
+    def _flush_lines(self) -> None:
+        lines, self._pending_lines = self._pending_lines, []
+        self._log.append(lines)
+
+    @Slot(int)
+    def setPlot(self, index: int) -> None:
+        """Show plot number `index` (a wrong one changes nothing)."""
+        if 0 <= index < len(self._d["plots"]):
+            self._set(plot=index)
+
+    # What a person asks of the run.
+
+    def _ask(self, action: str, call: Callable[[Any], Any]) -> bool:
+        control = self._hub.control
+        if control is None:
+            self.refused.emit(action, "no-run", "")
+            return False
+        try:
+            call(control)
+        except Exception as error:
+            code = "refused" if isinstance(error, Refused) else "internal"
+            if code == "internal":
+                log.exception("Run.%s failed", action)
+            self.refused.emit(action, code, _one_line(error))
+            return False
+        return True
+
+    @Slot()
+    def pause(self) -> None:
+        self._ask("pause", lambda control: control.pause())
+
+    @Slot()
+    def resume(self) -> None:
+        self._ask("resume", lambda control: control.resume())
+
+    @Slot()
+    def stop(self) -> None:
+        """Ask the run to stop (never lost, even while it starts)."""
+        control = self._hub.control
+        if control is None:
+            self.refused.emit("stop", "no-run", "")
+            return
+        try:
+            asked = control.stop()
+        except Exception as error:
+            self.refused.emit("stop", "internal", _one_line(error))
+            return
+        if not asked:
+            self.refused.emit("stop", "no-run", "")
+
+    def _folder(self, action: str) -> Path | None:
+        folder = self._d["folder"]
+        if not folder:
+            self.refused.emit(action, "no-run", "")
+            return None
+        return Path(folder)
+
+    @Slot()
+    @_safely("showFolder")
+    def showFolder(self) -> None:
+        """Show the run's folder in the file manager."""
+        folder = self._folder("showFolder")
+        if folder is None:
+            return
+        shown = show_folder(folder, self._context.data_folder)
+        if shown is None:
+            self.refused.emit("showFolder", "not-found", str(folder))
+        elif not shown:
+            self.refused.emit("showFolder", "os-error", str(folder))
+        else:
+            self.done.emit("showFolder", str(folder))
+
+    @Slot(str)
+    @_safely("export")
+    def export(self, kind: str) -> None:
+        """Write the finished run as `csv`, `feather` or `png` into its `exports/` folder."""
+        if kind not in EXPORT_KINDS:
+            self.refused.emit("export", "invalid", kind)
+            return
+        folder = self._folder("export")
+        if folder is None:
+            return
+        if self._d["busy"]:
+            self.refused.emit("export", "in-run", str(folder))
+            return
+        self._jobs.add(
+            launch(
+                self._feed, "export", None, lambda: _write_export(folder, kind, False)
+            )
+        )
+
+    def _exported(self, job: Job) -> None:
+        if job.error is not None:
+            self.refused.emit("export", _write_code(job.error), _one_line(job.error))
+            return
+        paths: list[str] = job.outcome
+        self._shown.extra.extend(Path(p) for p in paths)
+        view = self._view()
+        if view is not None and view.state in FINAL:
+            self._set(result=self._result(view))
+        shown = (
+            paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
+        )
+        self.done.emit("export", shown)
+
+    @Slot()
+    @_safely("copyDetails")
+    def copyDetails(self) -> None:
+        """Put the failure's details on the clipboard."""
+        result = self._d["result"]
+        if not result:
+            self.refused.emit("copyDetails", "no-run", "")
+            return
+        copy_text("\n".join(t for t in (result["error"], result["errorDetail"]) if t))
+        self.done.emit("copyDetails", "")
+
+    # Following the hub and the shell.
+
+    def _control_moved(self, now: Any, before: Any) -> None:
+        if now is not None:
+            self._on_changed()
+            self._schedule()
+        else:
+            self._set(canStart=False)
+            self._tick_timer.stop()
+
+    def _group_moved(self) -> None:
+        """Another group (or none), or another user: what was typed is dropped."""
+        self._token += 1
+        self._forms.clear()
+        self._offer = None
+        self._wanted = None
+        self._shown = _Shown()
+        self._starting = False
+        self._check_again = False
+        self._since_run = False
+        self._pending_lines.clear()
+        self._log.clear()
+        self._clear_plots()
+        self._tick_timer.stop()
+        self._show_form()
+        self._set(
+            problems={},
+            blocker={},
+            canStart=False,
+            folderName="",
+            locked=False,
+            state="idle",
+            busy=False,
+            runTitle="",
+            runName="",
+            points=0,
+            doneCount=0,
+            total=0,
+            progress=-1.0,
+            elapsed=-1.0,
+            remaining=-1.0,
+            started=0.0,
+            folder="",
+            result={},
+            awakeProblem="",
+            noLimits=[],
+            simulated=False,
+            usedRoles=[],
+            plot=0,
+        )
+
+    # The end.
+
+    def shutdown(self) -> None:
+        """Wait for the jobs (the app is quitting; a start ends when the control closed)."""
+        self._shut = True
+        for timer in (
+            self._check_timer,
+            self._slow_timer,
+            self._lines_timer,
+            self._tick_timer,
+        ):
+            timer.stop()
+        for job in list(self._jobs):
+            job.thread.join(JOIN_WAIT)
+            if job.thread.is_alive():
+                log.error(
+                    "A run job (%s) did not end in %s seconds", job.kind, JOIN_WAIT
+                )
+        self._jobs.clear()
+
+    def release(self) -> None:
+        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
+        self._shut = True
+        release_feed(self._feed)
+        self._offer = None
+        self._forms.clear()
+        self._plot_feeds, self._plot_columns = [], []
+        self._d["plots"] = []
+        self._wanted = None
+
+
+def _number(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return math.nan
+    return float(value)

@@ -13,7 +13,18 @@ from nanoapp_core.names import SystemFolders
 pytest_plugins = ("tests.bridges_support",)
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "nanoapp"
-NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder", "Bench", "Runs")
+NAMES = (
+    "Shell",
+    "Users",
+    "Groups",
+    "Settings",
+    "Language",
+    "Finder",
+    "Bench",
+    "Runs",
+    "Experiments",
+    "Run",
+)
 
 
 def test_register_builds_and_wires_the_six(
@@ -59,6 +70,33 @@ def test_the_singletons_are_found_from_qml(
     assert root.property("lang") == "en"
     assert root.property("groups") == 0
     assert root.property("isDefault") is True
+
+
+def test_the_experiments_and_run_singletons_are_found_from_qml(
+    qapp, load_qml, qml_engine, context: AppContext, tmp_path: Path
+) -> None:
+    register(context, tmp_path / "i18n", qml_engine)
+    root = load_qml(
+        """
+import QtQml
+import NanoApp.Bridge
+QtObject {
+    property int offers: Experiments.offers.length
+    property bool loading: Experiments.loading
+    property string last: Experiments.lastUsed
+    property string state: Run.state
+    property bool locked: Run.locked
+    property int rows: Run.log.rowCount()
+    property var experiment: Run.experiment
+    property bool csv: Settings.exportCsv
+    property bool png: Settings.exportPng
+}
+"""
+    )
+    assert root.property("offers") == 0 and root.property("last") == ""
+    assert root.property("state") == "idle" and not root.property("locked")
+    assert root.property("rows") == 0 and root.property("experiment") == {}
+    assert root.property("csv") is True and root.property("png") is True
 
 
 CONNECTIONS = "import QtQuick\nItem { Connections { } }"

@@ -266,3 +266,47 @@ def test_the_final_close_of_a_process_that_is_ending_never_gives_the_collector_b
     running = make(tmp_path)
     running.close(resume_gc=False)
     assert not gc.isenabled()
+
+
+def test_close_frees_the_runs_experiments_and_run_bridges_by_reference_counting(
+    tmp_path: Path,
+) -> None:
+    """The bridges of the run screens hold timers, feeds and a log model: none waits for a collection."""
+    running = make(tmp_path)
+    names = ("runs", "experiments", "run")
+    refs = {n: weakref.ref(getattr(running.bridges, n)) for n in names}
+    died: dict[str, int] = {}
+    for name in names:
+        bridge = getattr(running.bridges, name)
+        bridge.destroyed.connect(
+            lambda *_, name=name: died.setdefault(name, threading.get_ident())
+        )
+    del bridge
+    alive_at_first_collection: list[list[str]] = []
+    gc.callbacks.append(
+        lambda phase, info: (
+            alive_at_first_collection.append(
+                [n for n, r in refs.items() if r() is not None]
+            )
+            if phase == "start"
+            else None
+        )
+    )
+    running.close()
+    assert alive_at_first_collection, "close() did not collect"
+    assert alive_at_first_collection[0] == [], (
+        f"kept for a cyclic collection: {alive_at_first_collection[0]}"
+    )
+    assert died == dict.fromkeys(names, threading.get_ident())
+
+
+def test_close_with_the_run_bridge_after_a_group_was_opened_leaves_no_thread(
+    tmp_path: Path,
+) -> None:
+    running = make(tmp_path)
+    before = {t.name for t in threading.enumerate()}
+    running.bridges.experiments.reload()
+    running.close()
+    assert {
+        t.name for t in threading.enumerate() if t.name.startswith("nanoapp-run-")
+    } <= before

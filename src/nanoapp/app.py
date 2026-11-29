@@ -144,7 +144,7 @@ class Running:
     _gate: Any = field(default=None, repr=False)
     _collector: Any = field(default=None, repr=False)
 
-    def close(self, *, resume_gc: bool = True) -> None:
+    def close(self, *, resume_gc: bool = True, run_wait: float | None = None) -> None:
         """Close the window, remove the translator and let the engine go.
 
         Safe to call twice and after a failed load. Whatever fails on the way, the collector is dealt with.
@@ -162,7 +162,9 @@ class Running:
                 collector.pause()
             try:
                 if self.bridges is not None:
-                    self.bridges.close()  # the live bench: outputs to zero, workers ended, threads joined
+                    self.bridges.close() if run_wait is None else self.bridges.close(
+                        run_wait
+                    )  # a going run ends first (for about `run_wait` s), then the live bench: outputs to zero, workers ended, threads joined
             finally:  # a bench that would not close does not keep the window and the engine alive
                 self._delete_window_and_engine()
         finally:
@@ -203,6 +205,8 @@ def _release_bridges(bridges: Any) -> None:
     counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
     bridges.bench.release()
     bridges.runs.release()
+    bridges.experiments.release()
+    bridges.run.release()
     bridges.shell.gate = None
     bridges.settings.report = None
     bridges.language.engine = None

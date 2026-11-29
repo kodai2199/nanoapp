@@ -142,13 +142,15 @@ def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
     from nanoapp import app
-    from nanoapp.bridges import Bridges, Runs
+    from nanoapp.bridges import Bridges, Experiments, Run, Runs
 
     bridge, folder = file_bench(bench_set, tmp_path)
     until(lambda: role(bridge, "gate")["canSet"], what="can set")
     bridge.setValue("gate", "2")
     until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
     assert core_support().filemeter.last(folder)["a"] == 2.0
+    runs = Runs(bench_set.context, bench_set.shell)
+    experiments = Experiments(bench_set.context, bench_set.shell, bridge)
     made = Bridges(
         bench_set.shell,
         bench_set.users,
@@ -157,7 +159,9 @@ def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
         bench_set.language,
         bench_set.finder,
         bridge,
-        Runs(bench_set.context, bench_set.shell),
+        runs,
+        experiments,
+        Run(bench_set.context, bench_set.shell, bridge, experiments, runs),
     )
     running = app.Running(None, _Engine(), made, None)
     pids = live_pids(bench_set)

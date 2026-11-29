@@ -160,9 +160,13 @@ Module {
         Property { name: "problemDetail"; type: "QString"; notify: "problemChanged"; index: 2; isReadonly: true }
         Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 3; isReadonly: true }
         Property { name: "showSimulated"; type: "bool"; notify: "showSimulatedChanged"; index: 4; isReadonly: true }
+        Property { name: "exportCsv"; type: "bool"; notify: "exportCsvChanged"; index: 5 }
+        Property { name: "exportPng"; type: "bool"; notify: "exportPngChanged"; index: 6 }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
         Signal { name: "showSimulatedChanged" }
+        Signal { name: "exportCsvChanged" }
+        Signal { name: "exportPngChanged" }
         Method {
             name: "setShowSimulated"
             Parameter { name: "value"; type: "bool" }

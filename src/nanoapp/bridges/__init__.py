@@ -17,16 +17,27 @@ from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext, log
+from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.groups import Groups
 from nanoapp.bridges.language import Language
+from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
 from nanoapp.plot import PlotFeed, register_type
 
-__all__ = ["AppContext", "Bench", "Bridges", "PlotFeed", "Runs", "register"]
+__all__ = [
+    "AppContext",
+    "Bench",
+    "Bridges",
+    "Experiments",
+    "PlotFeed",
+    "Run",
+    "Runs",
+    "register",
+]
 
 URI = "NanoApp.Bridge"
 
@@ -55,11 +66,19 @@ class Bridges:
     finder: Finder
     bench: Bench
     runs: Runs
+    experiments: Experiments
+    run: Run
 
-    def close(self) -> None:
-        """Wait for the runs' jobs, close the live bench and wait for it: no worker process outlives the app."""
+    def close(self, run_wait: float | None = None) -> None:
+        """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
+        live bench and wait for it: no worker process outlives the app."""
         self.runs.shutdown()
-        self.bench.shutdown()
+        if run_wait is None:
+            self.bench.shutdown()
+        else:
+            self.bench.shutdown(run_wait)
+        self.experiments.shutdown()
+        self.run.shutdown()
 
 
 def _factory(name: str) -> Callable[[Any], Any]:
@@ -98,7 +117,18 @@ def _register_types() -> None:
     _types_registered = True
 
 
-_NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder", "Bench", "Runs")
+_NAMES = (
+    "Shell",
+    "Users",
+    "Groups",
+    "Settings",
+    "Language",
+    "Finder",
+    "Bench",
+    "Runs",
+    "Experiments",
+    "Run",
+)
 
 
 def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges:
@@ -122,12 +152,30 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     finder = Finder(context, shell, users, groups)
     bench = Bench(context, shell, settings)
     runs = Runs(context, shell)
+    experiments = Experiments(context, shell, bench)
+    run = Run(context, shell, bench, experiments, runs)
     language.engine = engine
-    made = Bridges(shell, users, groups, settings, language, finder, bench, runs)
+    made = Bridges(
+        shell, users, groups, settings, language, finder, bench, runs, experiments, run
+    )
     if engine is not None:
         _register_types()
         bridges = dict(
-            zip(_NAMES, (shell, users, groups, settings, language, finder, bench, runs))
+            zip(
+                _NAMES,
+                (
+                    shell,
+                    users,
+                    groups,
+                    settings,
+                    language,
+                    finder,
+                    bench,
+                    runs,
+                    experiments,
+                    run,
+                ),
+            )
         )
         for bridge in bridges.values():
             QQmlEngine.setObjectOwnership(

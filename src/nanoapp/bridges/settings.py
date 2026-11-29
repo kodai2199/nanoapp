@@ -67,6 +67,8 @@ class Settings(Bridge):
     dataFolderChanged = Signal()
     problemChanged = Signal()
     showSimulatedChanged = Signal()
+    exportCsvChanged = Signal()
+    exportPngChanged = Signal()
 
     def __init__(
         self,
@@ -79,6 +81,7 @@ class Settings(Bridge):
         self._shell = shell
         self._users = users
         self._problem = folder_problem(context.data_folder)
+        shell.userChanged.connect(self._exports_moved)
         # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
         self.report: Callable[[str, str, str], None] | None = None
 
@@ -96,6 +99,44 @@ class Settings(Bridge):
     # Whether simulated instruments are offered; the open bench reopens when it changes.
     showSimulated = Property(
         bool, lambda self: self._context.settings.simulated, notify=showSimulatedChanged
+    )
+
+    def _exports(self) -> tuple[str, ...]:
+        user = self._shell.current_user()
+        return (
+            tuple(user.profile.export_after_run) if user is not None else ("csv", "png")
+        )
+
+    def _get_export(self, kind: str) -> bool:
+        return kind in self._exports()
+
+    @guarded()
+    def _set_export(self, kind: str, value: bool) -> None:
+        """Write (or stop writing) `kind` after a run; saved in the user's profile, which is where
+        `RunControl`'s `exports` read it from. Nothing happens without a user."""
+        if self._shell.current_user() is None or value == self._get_export(kind):
+            return
+        kinds = [k for k in self._exports() if k != kind]
+        if value:
+            kinds.append(kind)
+        self._shell.update_profile(export_after_run=tuple(kinds))
+        getattr(self, f"export{kind.capitalize()}Changed").emit()
+
+    def _exports_moved(self) -> None:
+        self.exportCsvChanged.emit()
+        self.exportPngChanged.emit()
+
+    exportCsv = Property(
+        bool,
+        lambda self: self._get_export("csv"),
+        lambda self, value: self._set_export("csv", bool(value)),
+        notify=exportCsvChanged,
+    )
+    exportPng = Property(
+        bool,
+        lambda self: self._get_export("png"),
+        lambda self, value: self._set_export("png", bool(value)),
+        notify=exportPngChanged,
     )
 
     @Slot(bool)

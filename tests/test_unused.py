@@ -58,6 +58,10 @@ MEMBERS: dict[str, str] = {
 }
 
 # The Runs bridge and the Shell's sections are built before the screens that use them (M6 step 7b).
+for _member in ("exportCsv", "exportPng"):
+    MEMBERS[f"Settings.{_member}"] = (
+        "the settings screen reads the export switches (M6 step 9)"
+    )
 MEMBERS["Shell.setSection"] = "the Runs screen of M6 step 7b changes the section"
 for _member in (
     "rows filter total loading opened plots log valuesWanted reload close open setNotes export "

@@ -30,6 +30,11 @@ def checkout_root() -> Path | None:
     return None
 
 
+def _no_runs() -> Collection[Path]:
+    """The default `AppContext.active_runs`: no run goes."""
+    return ()
+
+
 @dataclass
 class AppContext:
     """The system folders and the settings read from them; the workspace follows the data folder."""
@@ -44,9 +49,12 @@ class AppContext:
     live_factory: Callable[..., Any] | None = None
     # Epoch seconds, for what the bench dates (when an instrument's state began). Tests replace it.
     clock: Callable[[], float] = time.time
-    # The folders of the runs going now (step 8 gives the run controller's); a run that is going is not
-    # trashed and keeps its notes in its writer.
-    active_runs: Callable[[], Collection[Path]] = lambda: ()
+    # Builds the run control of a group's live bench (`RunControl`'s keyword arguments); None: the
+    # core's `RunControl`. Tests replace it.
+    control_factory: Callable[..., Any] | None = None
+    # The folders of the runs going now (the Bench bridge puts the run hub's here unless a test did);
+    # a run that is going is not trashed and keeps its notes in its writer.
+    active_runs: Callable[[], Collection[Path]] = _no_runs
     _workspace: Workspace | None = field(default=None, init=False, repr=False)
 
     @classmethod

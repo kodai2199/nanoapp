@@ -30,14 +30,16 @@ from nanoapp_core.live import BenchRefused, BenchView, LiveBench, RoleView
 from nanoapp_core.settings import instruments_path, plugin_folders
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 
+from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.base import Bridge, reason
-from nanoapp.bridges.context import AppContext, log
+from nanoapp.bridges.context import AppContext, _no_runs, log
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 
 DASH = "–"
 COUNTDOWN_MS = 250  # how often `warningRemaining` is read again while a warning is open
 ZERO_POLL = 0.02  # how often the wait for a zero looks at the view
+RUN_WAIT = 30.0  # longest a quitting app waits for a going run to end
 CLOSE_WAIT = 90.0  # how long a close, or quitting, waits for a job of this bridge (the core's own bound is 60)
 
 _PREFIXES = {
@@ -677,6 +679,11 @@ class Bench(Bridge):
         self._close_timer.timeout.connect(self._close_timed_out)
         self._relay = _Relay(self._on_core_changed, self._on_job, self)
         self._notifier = _Notifier(self._relay)
+        # The run control of the open group lives as long as the live bench: made right after it
+        # opened, closed before it closes.
+        self.hub = RunHub(context, shell)
+        if context.active_runs is _no_runs:
+            context.active_runs = self.hub.active_runs
         shell.gate = self.request
         settings.report = self.refused.emit
         shell.groupChanged.connect(self._group_moved)
@@ -896,7 +903,13 @@ class Bench(Bridge):
 
     def _start_close(self, live: Any) -> None:
         """Second phase: close the bench (the core zeroes by itself and lets everything go)."""
-        job = _Job("close", self._live_key, lambda job: live.close())
+        ended = self.hub.closing()  # a going run ends first, on the closing thread
+
+        def close(job: _Job) -> Any:
+            ended()
+            return live.close()
+
+        job = _Job("close", self._live_key, close)
         job.live = live
         self._phase = "close"
         self._set_flag("closing", True)
@@ -961,6 +974,7 @@ class Bench(Bridge):
         self._live = job.outcome
         self._live_key = job.key
         self._live_gen = job.gen
+        self.hub.opened(self._live)
         if self._pending is not None:  # asked to go while the open ended: leave at once
             self._start_zero(self._live)
             return
@@ -1135,9 +1149,11 @@ class Bench(Bridge):
         clock = self._context.clock
         return float(_monotonic() if clock is _WALL_CLOCK else clock())
 
-    def shutdown(self) -> None:
-        """Close the bench and wait for it (the app is quitting); safe twice."""
+    def shutdown(self, run_wait: float = RUN_WAIT) -> None:
+        """Close the bench and wait for it (the app is quitting); safe twice. A run that is going is
+        ended first, for about `run_wait` seconds at most."""
         self._shut = True
+        self.hub.shutdown(run_wait)
         self._timer.stop()
         self._close_timer.stop()
         job, self._job = self._job, None
@@ -1174,6 +1190,9 @@ class Bench(Bridge):
         self._live = None
         self._view = None
         self._pending = None
+        self.hub.release()
+        if self._context.active_runs == self.hub.active_runs:
+            self._context.active_runs = _no_runs
 
     # The view.
 

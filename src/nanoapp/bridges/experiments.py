@@ -1,0 +1,363 @@
+"""The Experiments bridge: what the open group's bench can run, and what is in the way of each."""
+
+from __future__ import annotations
+
+import functools
+import logging
+import threading
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from nanoapp_core import environments
+from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.settings import plugin_folders
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+
+from nanoapp.bridges._hub import Feed, Job, launch, release_feed
+from nanoapp.bridges.base import Bridge
+from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.shell import Shell
+
+log = logging.getLogger("nanoapp.experiments")
+
+REFRESH_MS = (
+    300  # the offers are worked out at most this often (the bench changes all the time)
+)
+JOIN_WAIT = 5.0  # seconds a closing app waits for a job
+
+
+def _one_line(text: object) -> str:
+    return " ".join(str(text).split())
+
+
+def _plain(value: object) -> Any:
+    """A detail as QML takes it: tuples become lists, paths text."""
+    if isinstance(value, (tuple, list)):
+        return [_plain(item) for item in value]
+    if isinstance(value, Path):
+        return str(value)
+    return value
+
+
+def _blocker(blocker: Blocker) -> dict[str, Any]:
+    return {"code": blocker.code, "detail": _plain(blocker.detail)}
+
+
+def _offer_map(offer: Offer, preparing: Mapping[str, float]) -> dict[str, Any]:
+    """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
+    blockers = [_blocker(b) for b in offer.blockers]
+    building = offer.plugin in preparing
+    return {
+        "ref": offer.ref,
+        "name": offer.name,
+        "plugin": offer.plugin,
+        "version": offer.version,
+        "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
+        "canStart": not blockers and not offer.problem and not building,
+        "blocker": blockers[0] if blockers else {},
+        "blockers": blockers,
+        "problem": offer.problem or "",
+        "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
+        "preparing": building,
+        "since": preparing.get(offer.plugin, 0.0) if building else 0.0,
+    }
+
+
+def _read(control: Any, group_folder: Path | None, workspace: Any) -> tuple[list, str]:
+    """The offers, and the experiment of the group's newest run, as a name ("" when none)."""
+    offers = list(control.offers())
+    newest = ""
+    if group_folder is not None:
+        runs = workspace.runs(group_folder, below=False)
+        if runs:
+            newest = max(
+                runs, key=lambda run: (run.started, run.folder.name)
+            ).experiment
+    return offers, newest
+
+
+def _safely(action: str) -> Callable:
+    """Wrap a slot so nothing leaves it: a failure is `refused(action, "internal", text)`."""
+
+    def wrap(slot: Callable) -> Callable:
+        @functools.wraps(slot)
+        def run(self: Experiments, *args: Any) -> Any:
+            try:
+                return slot(self, *args)
+            except Exception as error:
+                log.exception("Experiments.%s failed", action)
+                self.refused.emit(action, "internal", _one_line(error))
+            return None
+
+        return run
+
+    return wrap
+
+
+class Experiments(Bridge):
+    """The experiments of the open group.
+
+    `offers` (maps: ref, name, plugin, version, roles, canStart, blocker, blockers, problem, file,
+    preparing, since), `lastUsed` (the ref of the experiment of the group's newest run), `pluginFolders`
+    and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
+    environment. `refused(action, code, detail)` says why a slot did nothing (`not-found`,
+    `unreadable`, an environment's `uv-missing`, `lock-outdated`, `lock-missing`, `build-failed`,
+    `internal`); `done(action, detail)` that it did.
+    """
+
+    offersChanged = Signal()
+    lastUsedChanged = Signal()
+    loadingChanged = Signal()
+    refused = Signal(str, str, str)  # action, code, detail
+    done = Signal(str, str)  # action, detail
+
+    def __init__(
+        self,
+        context: AppContext,
+        shell: Shell,
+        bench: Bench,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(context, parent)
+        self._shell = shell
+        self._hub = bench.hub
+        self._offers: list[dict[str, Any]] = []
+        self._found: dict[str, Offer] = {}
+        self._last_used = ""
+        self._loading = False
+        self._preparing: dict[str, float] = {}
+        self._stops: dict[str, threading.Event] = {}
+        self._token = 0
+        self._running = False  # a job reads the offers
+        self._again = False  # the offers changed again meanwhile
+        self._jobs: set[Job] = set()
+        self._shut = False
+        # Set by the Run bridge: called with the offer that `open` chose.
+        self.on_open: Callable[[Offer], None] | None = None
+        self.clock: Callable[[], float] = time.time
+        self._feed = Feed(self._on_job, self)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(REFRESH_MS)
+        self._timer.timeout.connect(self._recompute)
+        self._hub.subscribe(self._control_moved)
+        bench.rolesChanged.connect(self.refresh)
+        bench.instrumentsChanged.connect(self.refresh)
+        bench.zeroingChanged.connect(self.refresh)
+        bench.notSafeChanged.connect(self.refresh)
+        bench.readyChanged.connect(self.refresh)
+        shell.groupChanged.connect(self._control_moved)
+
+    # Properties.
+
+    offers = Property("QVariantList", lambda self: self._offers, notify=offersChanged)
+    lastUsed = Property(str, lambda self: self._last_used, notify=lastUsedChanged)
+    loading = Property(bool, lambda self: self._loading, notify=loadingChanged)
+    pluginFolders = Property(
+        "QVariantList", lambda self: self._plugin_places(), constant=True
+    )
+
+    def _plugin_places(self) -> list[str]:
+        folders = plugin_folders(self._context.folders.settings, self._context.app_root)
+        return [str(folder) for folder in folders]
+
+    def offer(self, ref: str) -> Offer | None:
+        """The core's offer for `ref` as last read (Python side, for the Run bridge)."""
+        return self._found.get(ref)
+
+    # Following the bench.
+
+    def _control_moved(self, *unused: object) -> None:
+        if self._hub.control is None:
+            self._token += 1
+            self._set_offers([], {}, "")
+            self._set_loading(False)
+        else:
+            self._recompute()
+
+    @Slot()
+    def refresh(self) -> None:
+        """The bench or a run changed: read the offers again soon (once per `REFRESH_MS`)."""
+        if (
+            self._hub.control is not None
+            and not self._shut
+            and not self._timer.isActive()
+        ):
+            self._timer.start()
+
+    @Slot()
+    @_safely("reload")
+    def reload(self) -> None:
+        """Read the plugin folders again, in a job."""
+        self._recompute()
+
+    def _recompute(self) -> None:
+        control = self._hub.control
+        if control is None or self._shut:
+            return
+        if self._running:
+            self._again = True
+            return
+        user = self._shell.current_user()
+        group = self._shell.group
+        folder = user.folder / group if user is not None and group else None
+        workspace = self._context.workspace
+        self._token += 1
+        self._running = True
+        self._set_loading(not self._offers)
+        self._jobs.add(
+            launch(
+                self._feed,
+                "offers",
+                self._token,
+                lambda: _read(control, folder, workspace),
+            )
+        )
+
+    def _set_loading(self, loading: bool) -> None:
+        if loading != self._loading:
+            self._loading = loading
+            self.loadingChanged.emit()
+
+    def _set_offers(
+        self, found: list[Offer], preparing: Mapping[str, float], newest: str
+    ) -> None:
+        maps = [_offer_map(offer, preparing) for offer in found]
+        self._found = {offer.ref: offer for offer in found}
+        if maps != self._offers:
+            self._offers = maps
+            self.offersChanged.emit()
+        last = next((o.ref for o in found if o.name == newest and not o.problem), "")
+        if last != self._last_used:
+            self._last_used = last
+            self.lastUsedChanged.emit()
+
+    def _on_job(self, job: Job) -> None:
+        self._jobs.discard(job)
+        if self._shut:
+            return
+        if job.kind == "offers":
+            self._offers_read(job)
+        else:
+            self._prepared(job)
+
+    def _offers_read(self, job: Job) -> None:
+        self._running = False
+        again, self._again = self._again, False
+        if self._hub.control is not None and job.key == self._token:
+            self._set_loading(False)
+            if job.error is not None:
+                log.error("The offers were not read: %s", job.error)
+                self.refused.emit("reload", "internal", _one_line(job.error))
+            else:
+                offers, newest = job.outcome
+                self._set_offers(offers, self._preparing, newest)
+        if again:
+            self._recompute()
+
+    # Opening and preparing.
+
+    @Slot(str)
+    @_safely("open")
+    def open(self, ref: str) -> None:
+        """Make `ref` the experiment of the Run bridge and show its page."""
+        offer = self._found.get(ref)
+        if offer is None:
+            self.refused.emit("open", "not-found", ref)
+            return
+        if offer.problem:
+            self.refused.emit("open", "unreadable", ref)
+            return
+        if self.on_open is not None:
+            self.on_open(offer)
+        self._shell.setSection("experiments")
+        self.done.emit("open", ref)
+
+    @Slot(str)
+    @_safely("prepare")
+    def prepare(self, ref: str) -> None:
+        """Build the environment of the experiment's plugin, in a job."""
+        offer = self._found.get(ref)
+        if offer is None or offer.problem:
+            self.refused.emit("prepare", "not-found", ref)
+            return
+        plugin, folder = offer.plugin, Path(offer.folder)
+        if plugin in self._preparing:
+            return
+        stop = threading.Event()
+        self._stops[plugin] = stop
+        self._preparing[plugin] = self.clock()
+        self._set_offers(
+            list(self._found.values()), self._preparing, self._last_used_name()
+        )
+        self._jobs.add(
+            launch(
+                self._feed,
+                "prepare",
+                (plugin, ref),
+                lambda: environments.ensure(plugin, folder, stop=stop),
+            )
+        )
+
+    def _last_used_name(self) -> str:
+        found = self._found.get(self._last_used)
+        return found.name if found is not None else ""
+
+    @Slot(str)
+    @_safely("cancelPrepare")
+    def cancelPrepare(self, ref: str) -> None:
+        """Stop building the environment of the experiment's plugin."""
+        offer = self._found.get(ref)
+        stop = self._stops.get(offer.plugin) if offer is not None else None
+        if stop is None:
+            self.refused.emit("cancelPrepare", "not-found", ref)
+            return
+        stop.set()
+
+    def _prepared(self, job: Job) -> None:
+        plugin, ref = job.key  # type: ignore[misc]
+        cancelled = self._stops.pop(plugin, None)
+        self._preparing.pop(plugin, None)
+        error = job.error
+        cause = getattr(error, "cause", "")
+        if error is None:
+            self.done.emit("prepare", ref)
+        elif cause == "cancelled" or (cancelled is not None and cancelled.is_set()):
+            self.done.emit("cancelPrepare", ref)
+        elif isinstance(error, environments.EnvironmentProblem):
+            self.refused.emit("prepare", cause, _one_line(error))
+        else:
+            log.error("The environment of %s was not built: %s", plugin, error)
+            self.refused.emit("prepare", "internal", _one_line(error))
+        self._set_offers(
+            list(self._found.values()), self._preparing, self._last_used_name()
+        )
+        self._recompute()
+
+    # The end.
+
+    def shutdown(self) -> None:
+        """Stop the builds and wait for the jobs (the app is quitting)."""
+        self._shut = True
+        self._timer.stop()
+        for stop in self._stops.values():
+            stop.set()
+        for job in list(self._jobs):
+            job.thread.join(JOIN_WAIT)
+            if job.thread.is_alive():
+                log.error(
+                    "An experiments job (%s) did not end in %s seconds",
+                    job.kind,
+                    JOIN_WAIT,
+                )
+        self._jobs.clear()
+
+    def release(self) -> None:
+        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
+        self._shut = True
+        release_feed(self._feed)
+        self.on_open = None
+        self._offers, self._found = [], {}

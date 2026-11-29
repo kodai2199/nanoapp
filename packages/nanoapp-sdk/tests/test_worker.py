@@ -88,6 +88,51 @@ class FileMeter(roles.SourceMeter):
         return 0.0
 '''
 
+FINDER = '''
+import json
+
+from nanoapp_sdk import driver, roles
+
+
+def flags():
+    try:
+        with open("flags.json") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+@driver(name="Finder", channels=("a",), simulated=True)
+class Finder(roles.SourceMeter):
+    """Says what flags.json says it finds."""
+
+    def __init__(self):
+        self.address = None
+
+    def connect(self, address):
+        self.address = address
+
+    def set_voltage(self, channel, volts):
+        pass
+
+    def measure_voltage(self, channel):
+        return 0.0
+
+    def measure_current(self, channel):
+        return 0.0
+
+    def discover(self):
+        now = flags()
+        if "boom" in now:
+            raise OSError(now["boom"])
+        if "raw" in now:
+            return now["raw"]
+        found = now.get("found", [])
+        if self.address is not None:  # connected: the same list, plus a mark
+            found = found + ["CONNECTED"]
+        return found
+'''
+
 EXPERIMENTS = """
 from nanoapp_sdk import LimitError, Param, experiment, roles
 
@@ -162,6 +207,7 @@ def folder(tmp_path):
     (tmp_path / "file_meter.py").write_text(DRIVER)
     (tmp_path / "exps.py").write_text(EXPERIMENTS)
     (tmp_path / "bad.py").write_text(BROKEN_IMPORT)
+    (tmp_path / "finder.py").write_text(FINDER)
     return tmp_path
 
 
@@ -930,3 +976,150 @@ def test_the_port_refuses_keywords_and_unknown_methods_as_in_one_process(start):
         assert state["state"] == "failed"
         assert state["error"]["type"] == kind and word in state["error"]["message"]
         assert core.on_call.calls == []
+
+
+# --- discover ---------------------------------------------------------------------
+
+
+def finds(folder, **flags):
+    (folder / "flags.json").write_text(json.dumps(flags))
+
+
+def test_describe_reports_discover_and_simulated_as_the_manifest_does(start, folder):
+    finder = load(folder / "finder.py").Finder
+    core = start("finder:Finder")
+    answer = core.request("describe")
+    assert answer == json.loads(json.dumps(manifest.describe("finder:Finder", finder)))
+    assert answer["discover"] is True and answer["simulated"] is True
+    plain = start("file_meter:FileMeter").request("describe")
+    assert "discover" not in plain and "simulated" not in plain
+
+
+def test_discover_gives_addresses_pairs_or_both(start, folder):
+    core = start("finder:Finder")
+    core.hello()
+    finds(folder, found=["SIM::1", "SIM::2"])
+    assert core.request("discover") == {
+        "found": [
+            {"address": "SIM::1", "description": None},
+            {"address": "SIM::2", "description": None},
+        ]
+    }
+    finds(folder, found=[["GPIB::5", "Source meter, GPIB 5"]])
+    assert core.request("discover") == {
+        "found": [{"address": "GPIB::5", "description": "Source meter, GPIB 5"}]
+    }
+    finds(folder, found=["A", ["B", "second"], "C"])
+    assert [
+        (f["address"], f["description"]) for f in core.request("discover")["found"]
+    ] == [
+        ("A", None),
+        ("B", "second"),
+        ("C", None),
+    ]
+    finds(folder, found=[])
+    assert core.request("discover") == {"found": []}
+
+
+def test_discover_works_before_connect_and_while_connected(start, folder):
+    core = start("finder:Finder")
+    core.hello()
+    finds(folder, found=["A"])
+    before = core.request("discover")["found"]
+    assert [f["address"] for f in before] == ["A"]
+    core.request("connect", address="somewhere")
+    after = core.request("discover")["found"]
+    assert [f["address"] for f in after] == ["A", "CONNECTED"]
+    assert core.request("identify") == {"identity": None}  # still connected
+
+
+def test_discover_is_refused_with_busy_while_a_run_is_active(start, folder):
+    core = start("finder:Finder")
+    core.hello()
+    finds(folder, found=["A"])
+    core.request("connect", address="somewhere")
+    begin(core, binding("out"))
+    with pytest.raises(RemoteError) as caught:
+        core.request("discover")
+    assert caught.value.type == "Busy"
+    core.request("run.end", run=1)
+    assert core.request("discover")["found"][0]["address"] == "A"
+
+
+def test_a_driver_without_discover_cannot_search(start):
+    core = start("file_meter:FileMeter")
+    core.hello()
+    with pytest.raises(RemoteError) as caught:
+        core.request("discover")
+    assert caught.value.type == "NotSupported"
+    assert caught.value.message == (
+        "driver 'File meter' cannot search; add the instrument by its address"
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw", "quoted"),
+    [
+        (7531, None),
+        ({"zq": 1}, None),
+        ([7531], "7531 as item 1"),
+        (["fine", ["only-one"]], "['only-one'] as item 2"),
+        (["ok", "ok2", ["x1", "x2", "x3"]], "['x1', 'x2', 'x3'] as item 3"),
+        ([["a1", 7531]], "['a1', 7531] as item 1"),
+        ([["a1", None]], "['a1', None] as item 1"),
+        (["fine", None], "None as item 2"),
+        (["fine", {"zq": 1}], "{'zq': 1} as item 2"),
+    ],
+)
+def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
+    start, folder, raw, quoted
+):
+    core = start("finder:Finder")
+    core.hello()
+    finds(folder, raw=raw)
+    with pytest.raises(RemoteError) as caught:
+        core.request("discover")
+    assert caught.value.type == "ParameterError"
+    message = caught.value.message
+    assert "discover" in message
+    assert (quoted or f"got {raw!r}") in message
+    finds(folder, found=["A"])  # the worker is still up
+    assert core.request("discover")["found"][0]["address"] == "A"
+
+
+def test_a_huge_bad_item_is_quoted_only_in_part(start, folder):
+    core = start("finder:Finder")
+    core.hello()
+    for raw in (["fine", ["x" * 1_000_000 + "END", "y", "z"]], {"k": "y" * 1_000_000}):
+        finds(folder, raw=raw)
+        with pytest.raises(RemoteError) as caught:
+            core.request("discover")
+        message = caught.value.message
+        assert caught.value.type == "ParameterError"
+        assert len(message) < 400 and "..." in message
+        assert "END" not in message
+
+
+def test_discover_while_connected_leaves_the_connection_usable(start, folder):
+    core = start("finder:Finder")
+    core.hello()
+    finds(folder, found=["A"])
+    core.request("connect", address="somewhere")
+    core.request("discover")
+    core.request("discover")
+    assert core.request("identify") == {"identity": None}
+    begin(core, binding("out"))
+    assert core.request(
+        "call", run=1, name="out", method="measure_voltage", args=[]
+    ) == {"value": 0.0}
+    core.request("run.end", run=1)
+
+
+def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
+    core = start("finder:Finder")
+    core.hello()
+    finds(folder, boom="no bus found")
+    with pytest.raises(RemoteError) as caught:
+        core.request("discover")
+    assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
+    assert caught.value.where and "finder.py" in caught.value.where

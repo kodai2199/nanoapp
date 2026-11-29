@@ -2,7 +2,7 @@
 name = "sim-source-meter"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.4.0"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -29,4 +29,6 @@ kind = "driver"
 name = "Simulated source meter"
 roles = ["SourceMeter", "Raw"]
 channels = ["a", "b"]
+simulated = true
+discover = true
 # <<< nanoapp

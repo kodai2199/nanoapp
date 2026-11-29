@@ -3,6 +3,12 @@
 One JSON object per line (UTF-8), in three shapes: a request ``{"id", "method",
 "params"}``, a reply ``{"id", "result"}`` or ``{"id", "error"}``, and a notice
 ``{"method", "params"}`` that is never answered. Private: not part of the plugin API.
+
+The methods are the keys of ``_handlers`` in ``_worker.py``. The protocol version is 2,
+and 0.4.0 of the SDK adds a request to it without changing the version: ``discover``,
+a driver worker's search for instruments, with no parameters, answered
+``{"found": [{"address", "description"}]}``. A worker that lacks it answers
+``UnknownMethod``.
 """
 
 import json

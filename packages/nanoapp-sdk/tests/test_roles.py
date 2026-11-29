@@ -504,3 +504,62 @@ def test_a_new_role_gets_ports_limits_and_a_safe_state():
     assert (hot.state, hot.error.type) == ("failed", "LimitError")
     with pytest.raises(ParameterError, match="max_step"):
         testing.run(warm_up, roles={"stage": FakeStage()}, limits={"max_step": 1.0})
+
+
+def sdk_roles():
+    return [getattr(roles, name) for name in roles.__all__ if name != "by_name"]
+
+
+@pytest.mark.parametrize("role", sdk_roles(), ids=lambda role: role.__name__)
+def test_a_role_gives_one_unit_to_each_limit_and_readings_and_setting_are_methods(
+    role,
+):
+    assert set(role.limit_units) == set(role.limits)
+    assert all(isinstance(unit, str) for unit in role.limit_units.values())
+    for name, unit, method in role.readings:
+        assert name and isinstance(unit, str)
+        assert method in role.methods
+    if role.setting is not None:
+        name, unit, method = role.setting
+        assert name and isinstance(unit, str)
+        assert method in role.methods
+
+
+def test_a_role_says_nothing_about_itself_until_it_is_told_to():
+    class Bare(roles.Role):
+        methods = ("poke",)
+
+    assert (Bare.limit_units, Bare.readings, Bare.setting) == ({}, (), None)
+
+
+def test_the_source_meter_describes_its_form_and_its_panel():
+    assert roles.SourceMeter.limit_units == {
+        "max_voltage": "V",
+        "max_step": "V",
+        "step_delay": "s",
+    }
+    assert roles.SourceMeter.readings == (
+        ("voltage", "V", "measure_voltage"),
+        ("current", "A", "measure_current"),
+    )
+    assert roles.SourceMeter.setting == ("voltage", "V", "set_voltage")
+
+
+def test_raw_has_no_limits_no_readings_and_nothing_to_set():
+    assert (roles.Raw.limits, roles.Raw.limit_units) == ((), {})
+    assert (roles.Raw.readings, roles.Raw.setting) == ((), None)
+
+
+def test_by_name_finds_a_role_and_lists_the_known_names_when_it_cannot():
+    assert roles.by_name("SourceMeter") is roles.SourceMeter
+    assert roles.by_name("Raw") is roles.Raw
+
+    class Spectrometer(roles.Role):
+        methods = ("scan",)
+
+    assert roles.by_name("Spectrometer") is Spectrometer
+    with pytest.raises(LookupError) as caught:
+        roles.by_name("Frobnicator")
+    message = str(caught.value)
+    assert "Frobnicator" in message
+    assert "SourceMeter" in message and "Raw" in message

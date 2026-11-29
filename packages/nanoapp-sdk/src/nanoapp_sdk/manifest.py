@@ -200,7 +200,9 @@ def describe(entry: str, obj) -> dict:
     role being the role class's name), ``columns`` (``[{"name", "unit"}]``), ``plots``
     (``[[x, y]]``), ``in_name`` (a list of parameter names, left out when empty),
     ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
-    list of role class names) and ``channels``. Keys in that order.
+    list of role class names) and ``channels``, then ``simulated`` and ``discover`` (each
+    ``true``, and left out when not: a driver that says neither keeps the block it
+    always had). Keys in that order.
 
     Example:
 
@@ -228,13 +230,18 @@ def describe(entry: str, obj) -> dict:
             block["in_name"] = list(spec.in_name)
         block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
         return block
-    return {
+    block = {
         "entry": entry,
         "kind": "driver",
         "name": spec.name,
         "roles": [role.__name__ for role in spec.roles],
         "channels": [str(channel) for channel in spec.channels],
     }
+    if spec.simulated:
+        block["simulated"] = True
+    if callable(getattr(spec.cls, "discover", None)):
+        block["discover"] = True
+    return block
 
 
 def declared_from_code(folder) -> list:

@@ -1,4 +1,5 @@
-from nanoapp_sdk import Param, experiment, roles, testing
+import pytest
+from nanoapp_sdk import Param, experiment, manifest, roles, testing
 from sim_source_meter import SimSourceMeter
 
 
@@ -27,21 +28,15 @@ def test_the_manifest_matches_the_code():
 
 def test_the_same_address_gives_the_same_numbers():
     first, second = SimSourceMeter(), SimSourceMeter()
-    first.connect("SIM::7")
-    second.connect("SIM::7")
+    first.connect("SIM::3")
+    second.connect("SIM::3")
     assert readings(first) == readings(second)
 
 
 def test_the_address_number_is_the_seed():
     meter = SimSourceMeter()
-    meter.connect("SIM::7")
-    assert readings(meter) == readings(testing.SimSourceMeter(seed=7))
-
-
-def test_an_address_without_a_number_uses_seed_zero():
-    meter = SimSourceMeter()
-    meter.connect("SIM")
-    assert readings(meter) == readings(testing.SimSourceMeter(seed=0))
+    meter.connect("SIM::4")
+    assert readings(meter) == readings(testing.SimSourceMeter(seed=4))
 
 
 def test_a_sweep_runs_with_the_driver_on_both_roles():
@@ -51,3 +46,30 @@ def test_a_sweep_runs_with_the_driver_on_both_roles():
     assert result.state == "done"
     assert len(result.points) == 11
     assert meter.voltages == {"a": 0.0, "b": 0.0}
+
+
+def test_the_manifest_says_the_driver_is_simulated():
+    assert SimSourceMeter.__nanoapp__.simulated is True
+    declared = manifest.read(".")["declared"]
+    assert declared[0]["simulated"] is True and declared[0]["discover"] is True
+
+
+def test_discover_offers_two_simulated_meters_without_a_connection():
+    assert SimSourceMeter().discover() == [
+        ("SIM::1", "Simulated source meter 1"),
+        ("SIM::2", "Simulated source meter 2"),
+    ]
+
+
+@pytest.mark.parametrize("address", ["SIM::1", "SIM::2", "SIM::3", "SIM::4"])
+def test_the_four_simulated_addresses_connect(address):
+    SimSourceMeter().connect(address)
+
+
+@pytest.mark.parametrize(
+    "address", ["SIM::9", "SIM::7", "SIM::0", "SIM::x", "SIM", "GPIB::5", ""]
+)
+def test_any_other_address_finds_nothing(address):
+    meter = SimSourceMeter()
+    with pytest.raises(ConnectionError, match=f"nothing answers at {address}"):
+        meter.connect(address)

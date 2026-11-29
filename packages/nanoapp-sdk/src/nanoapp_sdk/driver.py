@@ -19,14 +19,17 @@ class DriverSpec:
     roles: tuple  # the role classes it plays, Raw included when it has write and query
     channels: tuple  # channel names, as text
     kind: str = "driver"
+    simulated: bool = False  # the driver only pretends: the window tags it as such
 
 
-def driver(*, name: str, channels):
+def driver(*, name: str, channels, simulated: bool = False):
     """Mark a class as a driver and return it unchanged, with ``__nanoapp__`` set.
 
     The class builds on at least one role class and has ``connect(address)`` and every
     method of the roles it builds on. ``disconnect()`` and ``identify()`` are optional.
-    ``channels`` is a non-empty list of distinct names (text).
+    ``channels`` is a non-empty list of distinct names (text). ``simulated=True`` says
+    that the driver only pretends to be an instrument, so that NanoApp tags it as such
+    (a plain ``True`` or ``False``; anything else is refused).
 
     Every mistake raises ``DeclarationError`` when the file is loaded, starting with the
     file name and the class's line and naming what is missing. A class that is not
@@ -50,6 +53,24 @@ def driver(*, name: str, channels):
         ('a',)
         >>> Toy.__nanoapp__.roles == (roles.SourceMeter,)
         True
+        >>> Toy.__nanoapp__.simulated
+        False
+
+    Letting NanoApp find your instrument:
+
+    A driver may also define ``discover(self)``, which lists the instruments it can find.
+    Each item is an address (text) or a pair ``(address, description)`` of two texts.
+    It may be called before ``connect`` and while connected, on the same object: it must
+    not need a connection and must not change the instrument's state. Without it, the instrument is added by typing its address.
+
+        >>> @driver(name="Toy finder", channels=("a",), simulated=True)
+        ... class Finder(Toy):
+        ...     def discover(self):
+        ...         return [("SIM::1", "Toy meter 1"), "SIM::2"]
+        >>> Finder().discover()
+        [('SIM::1', 'Toy meter 1'), 'SIM::2']
+        >>> Finder.__nanoapp__.simulated
+        True
     """
 
     def decorate(cls):
@@ -60,6 +81,11 @@ def driver(*, name: str, channels):
 
         if not isinstance(name, str) or not name.strip():
             refuse('the driver needs a name, for example name="Keithley 2636B"')
+        if not isinstance(simulated, bool):
+            refuse(
+                f"{cls.__name__}: simulated must be True or False, "
+                f"for example simulated=True; got {simulated!r}"
+            )
         if (
             isinstance(channels, (str, bytes))
             or not isinstance(channels, (list, tuple))
@@ -95,7 +121,11 @@ def driver(*, name: str, channels):
                     )
 
         cls.__nanoapp__ = DriverSpec(
-            name=name, cls=cls, roles=played, channels=tuple(channels)
+            name=name,
+            cls=cls,
+            roles=played,
+            channels=tuple(channels),
+            simulated=simulated,
         )
         return cls
 

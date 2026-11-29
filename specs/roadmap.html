@@ -62,6 +62,10 @@
   <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M6</span><h3 class="text-xl font-semibold">Run screen</h3></div>
   <dl><dt>Builds</dt><dd>The form generated from an experiment&#x27;s parameters, live plots, Start, Stop, Pause and Resume, progress, the log viewer, readable errors, and keeping the PC awake during a run.</dd><dt>Done when</dt><dd class="rule-text">Step 5: the whole example flow on the simulated source meter, from choosing a user to an exported file.</dd><dt>Serves</dt><dd class="opacity-85">A2, A8, A10. Sleep can no longer interrupt a measurement.</dd><dt>Needs</dt><dd class="opacity-85">M3, M5</dd></dl>
 </div></article>
+<article id="M6.1" class="rule card card-border bg-base-200" data-lavish-revision="r3"><div class="card-body gap-1">
+  <div class="flex flex-wrap items-center gap-3"><span class="badge badge-primary">M6.1</span><h3 class="text-xl font-semibold">Tidy runs</h3></div>
+  <dl><dt>Builds</dt><dd>Renaming and moving runs and groups, and searching runs across groups.</dd><dt>Done when</dt><dd class="rule-text">A run or a group can be renamed or moved from the window and everything that points to it still opens.</dd><dt>Serves</dt><dd class="opacity-85">A9.</dd><dt>Needs</dt><dd class="opacity-85">M6</dd></dl>
+</div></article>
 </div></section>
 <section class="space-y-4"><h2 class="text-2xl font-bold">Phase 3 · Into the lab</h2><p class="opacity-80 max-w-3xl">The order is yours: install first, then analyses, and the real instruments only once both pass in our tests. Version 1.0 is M0 to M9.</p><div class="grid md:grid-cols-2 gap-4">
 <article id="M7" class="rule card card-border bg-base-200" data-lavish-revision="r1"><div class="card-body gap-1">
@@ -109,14 +113,15 @@
 <section class="space-y-4" id="amendments">
   <h2 class="text-2xl font-bold">Amendments</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
-    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr><td>0.2</td><td>2026-11-28</td><td>Follows tech stack 0.3: pytest named in M0, array storage format fixed, native installers built by CI later.</td></tr><tr data-lavish-revision='r1'><td>0.3</td><td>2026-11-28</td><td>R1 to R4 answered. Phase 3 reordered and renumbered: M7 install, M8 analyses, M9 Keithley with output and transfer characteristics. Version 1.0 is M0 to M9. The 2D map moves to later.</td></tr><tr data-lavish-revision='r2'><td>1.0</td><td>2026-11-28</td><td>Ratified.</td></tr></tbody></table></div>
+    <tbody><tr><td>0.1</td><td>2026-11-28</td><td>First draft, for review.</td></tr><tr><td>0.2</td><td>2026-11-28</td><td>Follows tech stack 0.3: pytest named in M0, array storage format fixed, native installers built by CI later.</td></tr><tr data-lavish-revision='r1'><td>0.3</td><td>2026-11-28</td><td>R1 to R4 answered. Phase 3 reordered and renumbered: M7 install, M8 analyses, M9 Keithley with output and transfer characteristics. Version 1.0 is M0 to M9. The 2D map moves to later.</td></tr><tr data-lavish-revision='r2'><td>1.0</td><td>2026-11-28</td><td>Ratified.</td></tr><tr data-lavish-revision='r3'><td>1.1</td><td>2026-11-29</td><td>M6.1 added (decided in the review of M6, 29 Nov 2026).</td></tr></tbody></table></div>
 </section>
 
 <footer class="text-sm opacity-60 border-t border-base-content/10 pt-4">Sibling pages: <code class="p">constitution.html</code>, <code class="p">tech_stack.html</code>. Feature specs will live in <code class="p">specs/features/</code>, one per milestone, written when its turn comes.</footer>
 </main>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Draft 0.3", "timestamp": "2026-11-28T09:30:00Z", "summary": "R1 to R4 recorded; phase 3 reordered and renumbered; ratification form" },
- { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T10:00:00Z", "summary": "Ratified" }]
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T10:00:00Z", "summary": "Ratified" },
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-11-29T23:40:00Z", "summary": "M6.1 added (decided in the review of M6, 29 Nov 2026)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

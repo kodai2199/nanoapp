@@ -188,6 +188,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
 
     monkeypatch.setattr(LiveBench, "_hold_lent", hold)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     racers[0].join(WAIT)
     assert seen == ["in-run"] and rig.live._agents["m"].ops == 0
     assert rig.instrument_view("m").state == "connected" and calls == []
@@ -306,6 +307,7 @@ def test_reclaim_takes_the_loan_back_and_the_bench_can_close(
     rig = bench_rig(make_rig, tmp_path)
     assert rig.live.reclaim() is False  # nothing lent
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 1.5}))
     assert refusal(rig.live.close) == "in-run"  # still refused while lent
     assert rig.live.reclaim("the run controller gave up") is True
@@ -372,6 +374,7 @@ def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 2.0}))
 
     def broken(self, *args):
@@ -394,6 +397,7 @@ def test_a_failure_while_resuming_still_releases_the_holds(
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
 
     def broken(self):
         raise RuntimeError("resume broke")
@@ -409,6 +413,7 @@ def test_two_give_backs_at_once_end_it_once(
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     noted = []
     real = LiveBench._note_not_safe
 
@@ -438,6 +443,7 @@ def test_a_give_back_racing_close_lets_close_through_once_it_ends(
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     gate = threading.Event()
 
     def give():
@@ -476,6 +482,7 @@ def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
 ):
     rig = two_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 2.0}), name="m")
     loan.give_back(None, not_safe_unknown=["n", "nobody"])
     assert [role for role, _, _ in not_safe(rig)] == ["drain"]
@@ -484,6 +491,7 @@ def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
     rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
 
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 2.0}), name="m")
     loan.give_back(None, not_safe_unknown="m")  # a plain name, not its letters
     assert [(role, value) for role, _, value in not_safe(rig)] == [("gate", 2.0)]
@@ -494,6 +502,7 @@ def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
 def test_the_unknown_ones_are_not_cleared_by_a_safe_result(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     loan.give_back(OK, not_safe_unknown=["m"])
     assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}
 
@@ -506,6 +515,7 @@ def test_a_safe_result_with_no_final_notice_leaves_every_lent_role_at_zero(
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 5.0}))
     assert rig.role("gate").output == 5.0
     loan.give_back(OK)  # the last notice (zero) never came
@@ -520,6 +530,7 @@ def test_a_safe_result_keeps_the_value_of_the_last_notice_after_safe(
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     ins = rig.live.instruments
     tell(rig, notice(set={"voltage": 5.0}))
     ins._asked("m", "safe")  # the run asks safe of the driver
@@ -533,6 +544,7 @@ def test_a_safe_result_keeps_the_value_of_the_last_notice_after_safe(
 def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 5.0}))
     rig.live.instruments._asked("m", "safe")
     loan.give_back(OK)
@@ -540,6 +552,7 @@ def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
     rig.live.instruments._asked("m", "safe")
     assert rig.role("gate").output == 0.0 and rig.view().zero.not_safe == ()
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     tell(rig, notice(set={"voltage": 3.0}))
     loan.give_back(NOT_SAFE)
     tell(rig, notice(set={"voltage": 0.0}))  # late, and it would look safe
@@ -597,6 +610,7 @@ def test_the_bench_holds_the_lent_instruments_from_the_declare_to_the_end(
     rig = bench_rig(make_rig, tmp_path)
     ins = rig.live.instruments
     loan = rig.live.lend(BOTH)
+    loan.expect("r1")
     assert loan_holds == [("hold", ["m"])]
     with ins._lock:
         assert ins._slots["m"].held == 1 and not ins._checkable(ins._slots["m"])

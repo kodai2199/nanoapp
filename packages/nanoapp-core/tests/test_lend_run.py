@@ -87,10 +87,11 @@ def borrow(make_rig, lend):
     sessions = []
 
     def take(rig, roles=BOTH, **settings):
-        loan = lend(rig, roles)
+        loan = lend(rig, roles, expect=None)
         session = Session(
             [support.REPO / "plugins", support.PLUGINS],
             loan.bench,
+            on_event=lambda event: event.run and loan.expect(event.run),
             instruments=loan.instruments,
             settings=Settings(env=support.ENV, **settings),
         )

@@ -90,8 +90,10 @@ def lend(make_rig):
     """`lend(rig, roles)`; every loan still out is given back before the rigs close."""
     loans = []
 
-    def take(rig, roles, **kwargs):
+    def take(rig, roles, expect="r1", **kwargs):
         loan = rig.live.lend(roles, **kwargs)
+        if expect:  # the run the notices of these tests name
+            loan.expect(expect)
         loans.append(loan)
         return loan
 

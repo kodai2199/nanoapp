@@ -260,6 +260,9 @@ class Loan:
     asked `safe`, else zero). `not_safe_unknown` names the instruments a refused start
     could not tell were made safe (`Refused.not_safe_unknown`): their lent roles go into
     the not-safe list. `give_back(None)` with nothing named means nothing began.
+    `expect(run_id)` names the borrower's run as soon as the session has given it its id:
+    until then, and for any other run id, the run's readings are ignored. The first name
+    stays; `give_back` and `reclaim` forget it.
     """
 
     bench: bench_module.Bench
@@ -267,6 +270,7 @@ class Loan:
     accepted: frozenset[str]
     simulated: frozenset[str]
     give_back: Callable[..., None]  # (result=None, *, not_safe_unknown=())
+    expect: Callable[[str], None] = lambda run_id: None  # (run_id)
 
 
 # small helpers
@@ -438,6 +442,7 @@ class _Lent:
         self.roles = tuple(roles)
         self.instruments = frozenset(instruments)
         self.done = False
+        self.expected: str | None = None  # the one run whose readings this loan takes
         self.unlisten: Callable[[], None] | None = None
         self.held: list[
             str
@@ -1793,6 +1798,7 @@ class LiveBench:
                     lambda result=None, *, not_safe_unknown=(): self._give_back(
                         loan, result, not_safe_unknown
                     ),
+                    lambda run_id: self._expect(loan, run_id),
                 )
                 loan.unlisten = self._instruments.listen(
                     on_notice=self._on_run_notice, on_request=self._on_run_request
@@ -1847,7 +1853,8 @@ class LiveBench:
         return bench_module.compose(instruments, bench_module.GroupBench(group)).bench
 
     def reclaim(self, reason: str = "") -> bool:
-        """Take the loan back without its borrower; False when nothing is lent.
+        """Take the loan back without its borrower; False when nothing is lent or the loan
+        had already ended (a `give_back` won the race and recorded the ending, not this call).
 
         For a borrower that never returns. The caller must first have ended the
         borrower's run or killed its experiment worker: the bench starts reading and
@@ -1860,10 +1867,10 @@ class LiveBench:
             if loan is None or loan.done:
                 return False
         try:
-            self._end_loan(loan, None, reclaimed=reason)
+            return self._end_loan(loan, None, reclaimed=reason)
         except Exception:
             traceback.print_exc(file=sys.stderr)
-        return True
+        return True  # the ending was taken, and failed half way: nothing is lent
 
     def _give_back(
         self,
@@ -1884,13 +1891,15 @@ class LiveBench:
         not_safe_unknown: Collection[str] = (),
         *,
         reclaimed: str | None = None,
-    ) -> None:
-        """End the loan, once. Recording what is known of the outputs may fail; the loan
-        still ends: cleared, the bench resumed, the holds released, in that order."""
+    ) -> bool:
+        """End the loan, once; True for the one call that did (the others return False
+        at once). Recording what is known of the outputs may fail; the loan still ends:
+        cleared, the bench resumed, the holds released, in that order."""
         with self._lock:
             if loan.done:
-                return
+                return False
             loan.done = True
+            loan.expected = None
             unlisten, loan.unlisten = loan.unlisten, None
         try:
             if unlisten is not None:
@@ -1900,6 +1909,15 @@ class LiveBench:
                 self._record_end(loan, result, not_safe_unknown, reclaimed)
             finally:
                 self._finish_loan(loan)
+        return True
+
+    def _expect(self, loan: _Lent, run_id: str) -> None:
+        """`Loan.expect`: the first run named is the loan's run."""
+        if not isinstance(run_id, str) or not run_id:
+            return
+        with self._lock:
+            if not loan.done and loan.expected is None:
+                loan.expected = run_id
 
     def _record_end(
         self,
@@ -2005,6 +2023,8 @@ class LiveBench:
         with self._lock:
             loan = self._loan
             if loan is None or loan.done or name not in loan.instruments:
+                return
+            if run != loan.expected:  # not named yet, or another run's late notice
                 return
             for item in items:
                 changed = self._take_reading(loan, name, item) or changed

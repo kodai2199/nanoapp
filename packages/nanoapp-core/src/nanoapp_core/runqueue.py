@@ -24,6 +24,7 @@ from nanoapp_core.experiments import Blocker
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.runcontrol import Request, RunControl, RunRefused
 from nanoapp_core.runstate import RunState
+from nanoapp_core.session import StoppedBeforeStart
 
 __all__ = ["Entry", "QueueView", "RunQueue"]
 
@@ -329,18 +330,37 @@ class RunQueue:
                 item = self._items.pop(0)
                 self._started += 1
                 self._starting = True
-            outcome = self._try(item)
+            raised = None
+            try:
+                outcome = self._try(item)
+            except (
+                BaseException
+            ) as error:  # an interrupt: the queue holds, then it goes on
+                raised = error
+                sentence = f"{type(error).__name__}: {error}"
+                outcome = "refused", ((), {"": ("error", (sentence,))})
             with self._lock:
                 self._starting = False
                 late, self._late = self._late, None
-                if outcome == "started":
-                    ended = None if self._closed else late
-                else:
+                closed = self._closed
+                if not closed and outcome != "started":
                     self._items.insert(0, item)
                     self._started -= 1
-                    if outcome != "busy":
+                    if outcome == "busy":
+                        # the run's ending has not been called yet, or came while the
+                        # start was answered (`late`): it is processed now, never dropped
+                        ended = late
+                    else:
                         self._hold_it(outcome)
-            if outcome != "started":
+                elif outcome == "started":
+                    ended = None if closed else late
+            if raised is not None:
+                self._sync_awake()
+                self._changed()
+                raise raised
+            if closed or outcome not in ("started", "busy"):
+                break
+            if outcome == "busy" and ended is None:
                 break
             self._changed()
             if ended is None:
@@ -361,6 +381,8 @@ class RunQueue:
                 return _refusal(blockers, problems)
             self._control.start(item.request)
             return "started"
+        except StoppedBeforeStart:
+            return "stopped", ()  # a Stop pressed while the run was "Starting"
         except RunRefused as error:
             if any(b.code == "run-active" for b in error.blockers):
                 return "busy"

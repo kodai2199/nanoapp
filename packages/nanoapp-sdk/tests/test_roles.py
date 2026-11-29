@@ -563,3 +563,34 @@ def test_by_name_finds_a_role_and_lists_the_known_names_when_it_cannot():
     message = str(caught.value)
     assert "Frobnicator" in message
     assert "SourceMeter" in message and "Raw" in message
+
+
+@driver(name="Stubborn", channels=("a", "b"))
+class Stubborn(Recorder):
+    """Tells the truth the first time it is asked, then 9 V; counts the questions."""
+
+    def __init__(self):
+        super().__init__()
+        self.measured = 0
+
+    def measure_voltage(self, channel):
+        self.measured += 1
+        return self.volts[channel] if self.measured == 1 else 9.0
+
+
+@experiment(name="Up twice", columns={"v": "V"})
+def up_twice(run, out: roles.SourceMeter):
+    out.set_voltage(1.0)
+    out.set_voltage(2.0)
+    run.emit(v=2.0)
+
+
+def test_the_walk_starts_from_the_last_voltage_set_not_from_a_new_measurement():
+    meter = Stubborn()
+    result = testing.run(
+        up_twice, roles={"out": (meter, "a")}, limits={"max_step": 0.5}
+    )
+    assert result.state == "done"
+    assert meter.sent_to("a")[:4] == [0.5, 1.0, 1.5, 2.0]
+    assert meter.sent_to("a")[-1] == 0.0
+    assert meter.measured == 1  # the first walk only, before anything was set

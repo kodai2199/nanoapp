@@ -1320,8 +1320,6 @@ class LiveBench:
                 self._zero_not_safe = [
                     entry for entry in self._zero_not_safe if entry.role != role
                 ]
-                if not self._zero_not_safe and self._zero_state == "failed":
-                    self._zero_state = "idle"
         self._mark("roles", "zero", "ready")
 
     # walks
@@ -1540,7 +1538,7 @@ class LiveBench:
             self._zero_open.discard(name)
             if self._zero_open:
                 return
-            self._zero_state = "failed" if self._zero_not_safe else "idle"
+            self._zero_state = "idle"  # `not_safe` tells a failed one, in the view
             self._zero_event.set()
         self._mark("zero", "roles", "ready")
 

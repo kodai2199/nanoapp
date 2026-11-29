@@ -63,6 +63,7 @@ __all__ = [
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _NUMBER = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?")
 _NOT_FINITE = {"inf", "infinity", "nan"}
+_MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
 _GAP = 0.05  # least time between two `on_change` calls: at most 20 a second
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
@@ -116,6 +117,9 @@ class ZeroView:
 
     state: str  # "idle" | "running" | "failed"
     not_safe: tuple[NotSafe, ...] = ()
+    remaining_seconds: float | None = (
+        None  # while "running": at most, from now to its end
+    )
 
 
 @dataclass(frozen=True)
@@ -162,6 +166,7 @@ class LimitView:
     name: str
     unit: str
     value: float | None
+    error: str | None = None  # "too-large": a file's value the bench refuses to use
 
 
 @dataclass(frozen=True)
@@ -188,6 +193,7 @@ class WalkView:
 
     target: float
     state: str  # "walking" | "stopping"
+    remaining_seconds: float = 0.0  # at most, from now to its last step
 
 
 @dataclass(frozen=True)
@@ -261,7 +267,16 @@ def _parse_limit(name: str, text: str) -> float:
         raise _Invalid("negative")
     if name == "max_step" and value == 0:
         raise _Invalid("zero-step")
+    if name == "step_delay" and value > _MAX_STEP_DELAY:
+        raise _Invalid("too-large", _MAX_STEP_DELAY)
     return value
+
+
+def _limit_error(name: str, value: float | None) -> str | None:
+    """Why a value a file holds cannot be used: only a `step_delay` over the bound."""
+    if name == "step_delay" and value is not None and value > _MAX_STEP_DELAY:
+        return "too-large"
+    return None
 
 
 def _off_zero(value: float | None) -> bool:
@@ -648,6 +663,8 @@ class LiveBench:
                 limits = {}
                 if target.channel is not None:
                     limits = dict(self._group[role].limits)
+                if any(_limit_error(key, value) for key, value in limits.items()):
+                    continue  # a limit the bench refuses: never sent to a driver
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -686,10 +703,67 @@ class LiveBench:
                 self._cache is None
                 or self._cache_version != self._version
                 or self._warned
+                or self._timed()
             ):
                 self._cache = self._build()
                 self._cache_version = self._version
             return self._cache
+
+    def _timed(self) -> bool:
+        """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
+        return self._zero_state == "running" or any(
+            a.walks for a in self._agents.values()
+        )
+
+    def _steps_left(self, a: _Agent, role: str, walk: _Walk) -> int:
+        """Steps a walk has still to send. Before its first step, from the last voltage the
+        bench set (zero if it set none); a channel whose voltage is unknown counts one."""
+        if walk.plan is not None:
+            _, delta, steps, done = walk.plan
+            return 0 if delta == 0 and done == 0 else steps - done
+        start = a.last_set.get(role, self._out.get(role))
+        if start is None:
+            return 1
+        delta = walk.target - start
+        if delta == 0:
+            return 0
+        largest = walk.limits.get("max_step")
+        if not largest:
+            return 1
+        return max(1, math.ceil(abs(delta) / largest - 1e-9))
+
+    def _walk_left(self, a: _Agent, role: str, walk: _Walk, now: float) -> float:
+        """Seconds a walk has still to run, at most: the wait for its next step, then one
+        delay for each step after it."""
+        left = self._steps_left(a, role, walk)
+        if left == 0:
+            return 0.0
+        delay = float(walk.limits.get("step_delay") or 0.0)
+        return max(0.0, a.due.get(role, 0.0) - now) + (left - 1) * delay
+
+    def _zero_left(self) -> float | None:
+        """Seconds the zero in progress has still to run, at most: the longest of the
+        channels' walks to zero, each followed by the delay `safe` waits for."""
+        if self._zero_state != "running":
+            return None
+        now = self._clock()
+        longest = 0.0
+        for a in list(self._agents.values()):
+            if not (a.zero_requested or a.zero_active):
+                continue
+            with a.plock:
+                walks = dict(a.walks)
+            for role, binding in list(a.bindings.items()):
+                if self._kinds[binding["role"]].setting is None:
+                    continue
+                walk = walks.get(role) or _Walk(
+                    0.0, "stopping", binding["limits"], True
+                )
+                delay = float(binding["limits"].get("step_delay") or 0.0)
+                wait = max(0.0, a.due.get(role, 0.0) - now)
+                left = self._steps_left(a, role, walk)
+                longest = max(longest, wait + left * delay)
+        return longest
 
     def _not_safe(self) -> list[NotSafe]:
         """Every channel not known to be at zero: the zero's failures, then the lost."""
@@ -766,7 +840,7 @@ class LiveBench:
                 self._searching, tuple(self._found), tuple(self._searched)
             ),
             drivers=self._drivers,
-            zero=ZeroView(zero_state, tuple(not_safe)),
+            zero=ZeroView(zero_state, tuple(not_safe), self._zero_left()),
             problems=tuple(self._problems) + tuple(self._live_problems()),
             paused=self._paused,
         )
@@ -856,11 +930,16 @@ class LiveBench:
         saved = self._group.get(info.name)
         values = saved.limits if saved is not None else {}
         limits = tuple(
-            LimitView(name, unit, values.get(name)) for name, unit in kind.limits
+            LimitView(
+                name, unit, values.get(name), _limit_error(name, values.get(name))
+            )
+            for name, unit in kind.limits
         )
         if not limits:
             return limits, "not-needed"
         have = [limit.value is not None for limit in limits]
+        if any(limit.error for limit in limits):
+            return limits, "incomplete"  # until corrected
         if all(have):
             return limits, "set"
         return limits, "incomplete" if any(have) else "none"
@@ -877,7 +956,9 @@ class LiveBench:
             return "busy", info.name
         if self._state_of(target.instrument) is not State.CONNECTED:
             return "not-connected", target.instrument
-        _, state = self._limits_state(info)
+        limits, state = self._limits_state(info)
+        if any(limit.error for limit in limits):
+            return "no-limits", info.name
         if state in ("none", "incomplete") and info.name not in self._accepted:
             return "no-limits", info.name
         return None
@@ -919,7 +1000,11 @@ class LiveBench:
             with agent.plock:
                 current = agent.walks.get(info.name)
                 if current is not None:
-                    walk = WalkView(current.target, current.state)
+                    walk = WalkView(
+                        current.target,
+                        current.state,
+                        self._walk_left(agent, info.name, current, self._clock()),
+                    )
         return RoleView(
             name=info.name,
             kind=info.kind,
@@ -1601,6 +1686,7 @@ class LiveBench:
             place = address.strip() if isinstance(address, str) else ""
             if not place:
                 raise BenchRefused("empty-address")
+            self._check_address(text, ref, place)
             item = Instrument(text, ref, place, {}, {})
             before = dict(self._file)
             self._file[text] = item
@@ -1618,6 +1704,17 @@ class LiveBench:
             agent.ready.clear()
             self._spawn(text, self._add_op, agent, item, pending)
         self._mark("instruments", "roles", "ready")
+
+    def _check_address(self, name: str, driver: str, address: str) -> None:
+        """Refuse an address another instrument of this PC has under the same driver,
+        the hidden simulated ones included."""
+        for other in self._file.values():
+            if (
+                other.name != name
+                and other.driver == driver
+                and other.address.strip() == address
+            ):
+                raise BenchRefused("address-in-use", other.name)
 
     def _add_op(
         self, agent: _Agent, item: Instrument, pending: threading.Event
@@ -1684,6 +1781,7 @@ class LiveBench:
                 raise BenchRefused("empty-address")
             if place == old.address:
                 return
+            self._check_address(name, old.driver, place)
             self._check_detach([name])
             item = dataclasses.replace(old, address=place)
             before = dict(self._file)
@@ -1939,7 +2037,10 @@ class LiveBench:
                 try:
                     value = _parse_limit(limit, text)
                 except _Invalid as error:
-                    raise BenchRefused("invalid", error.args[0]) from None
+                    raise BenchRefused(
+                        "invalid",
+                        error.args[0] if len(error.args) == 1 else error.args,
+                    ) from None
             self._check_still(role)
             out = self._out.get(role)
             if value is None and _off_zero(out):
@@ -1975,7 +2076,11 @@ class LiveBench:
             self._check_not_closed()
             info = self._role_info(role)
             self._check_still(role)
-            if self._limits_state(info)[1] in ("set", "not-needed"):
+            limits, state = self._limits_state(info)
+            for limit in limits:
+                if limit.error:  # no way round a value the bench refuses
+                    raise BenchRefused("invalid", (limit.error, _MAX_STEP_DELAY))
+            if state in ("set", "not-needed"):
                 raise BenchRefused("limits-set", role)
             if role in self._accepted:
                 return  # accepted already: nothing to count down

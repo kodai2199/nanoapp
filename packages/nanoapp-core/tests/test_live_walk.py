@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from nanoapp_core.live import BenchRefused, NotSafe, WalkView
+from nanoapp_core.live import BenchRefused, NotSafe
 
 HERE = Path(__file__).resolve().parent
 
@@ -72,7 +72,10 @@ def test_the_view_shows_the_walk_while_it_goes(make_rig, tmp_path):
     rig.waits.hold(2)
     rig.live.set("gate", "2")
     rig.waits.wait_for_steps(2)
-    assert rig.role("gate").walk == WalkView(2.0, "walking")
+    assert (rig.role("gate").walk.target, rig.role("gate").walk.state) == (
+        2.0,
+        "walking",
+    )
     assert rig.role("drain").walk is None
     rig.waits.release()
     finished(rig)
@@ -102,7 +105,10 @@ def test_a_new_target_in_the_middle_replaces_the_old_one(make_rig, tmp_path):
     rig.live.set("gate", "2")
     rig.waits.wait_for_steps(2)
     rig.live.set("gate", "-1")
-    assert rig.role("gate").walk == WalkView(-1.0, "walking")
+    assert (rig.role("gate").walk.target, rig.role("gate").walk.state) == (
+        -1.0,
+        "walking",
+    )
     rig.waits.release()
     finished(rig)
     assert volts(rig) == [0.5, 1.0, 0.5, 0.0, -0.5, -1.0]
@@ -114,7 +120,10 @@ def test_stop_brings_the_channel_back_to_zero_in_steps(make_rig, tmp_path):
     rig.live.set("gate", "2")
     rig.waits.wait_for_steps(3)
     rig.live.stop("gate")
-    assert rig.role("gate").walk == WalkView(0.0, "stopping")
+    assert (rig.role("gate").walk.target, rig.role("gate").walk.state) == (
+        0.0,
+        "stopping",
+    )
     rig.waits.release()
     finished(rig)
     assert volts(rig) == [0.5, 1.0, 1.5, 1.0, 0.5, 0.0]

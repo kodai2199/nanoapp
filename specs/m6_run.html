@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6 Run screen</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-29</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6 · Run screen</h1>
+  <p class="text-xl opacity-90 max-w-3xl" data-lavish-revision="r2">Step 5 of the example flow: choose an experiment, fill its form, start it, watch it, stop it, and find it again afterwards. Needs M3 (<a class="link" href="m3_data.html">data</a>) and M5 (<a class="link" href="m5_bench.html">bench</a>). Serves A2, A8, A9, A10, A13. Rule numbers (A1…) are the <a class="link" href="constitution.html">constitution</a>’s; “M5 F7” means requirement F7 of <a class="link" href="m5_bench.html">m5_bench.html</a>.</p>
+</header>
+
+<section class="space-y-4" id="summary">
+  <h2 class="text-2xl font-bold">In one paragraph</h2>
+  <p class="max-w-3xl">Inside a group the side bar gets its two missing entries: <strong>Experiments</strong> and <strong>Runs</strong>, beside the Bench. An experiment’s page is drawn from what its plugin declares: a form for the parameters, a live plot for each declared plot, progress, the run’s log. Start, Pause, Resume and Stop are always in the same place; Stop never closes anything, and every ending brings the instruments to their safe state and says so. Runs can be lined up in a queue and go one after another. The PC is kept awake while a run goes. Each run is saved as <a class="link" href="m3_data.html">M3</a> defined it, and <strong>Runs</strong> lists what was measured in this group, opens any run again, and exports it.</p>
+  <dl class="grid md:grid-cols-3 gap-4">
+    <div class="rounded-box bg-base-200 p-4"><dt class="font-semibold">Why now</dt><dd class="opacity-80">Everything in phase 3 (install, analyses, the Keithley, authoring tools) needs a run in the window.</dd></div>
+    <div class="rounded-box bg-base-200 p-4"><dt class="font-semibold">Done when</dt><dd class="opacity-80">The whole example flow on the simulated source meter, by keyboard alone, from choosing a user to an exported file (<a class="link" href="roadmap.html">roadmap</a>).</dd></div>
+    <div class="rounded-box bg-base-200 p-4"><dt class="font-semibold">Not in M6</dt><dd class="opacity-80">Output curves, maps, hysteresis and the Keithley (M9); analyses and comparing runs (M8); renaming and moving runs and groups, and searching across groups (M6.1); images and 2D maps in plots (with the first experiment that makes them); custom panels drawn by a plugin.</dd></div>
+  </dl>
+</section>
+
+<section class="space-y-4" id="old">
+  <h2 class="text-2xl font-bold">What the old app did (keep the good, drop the bad)</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Old app</th><th>Now</th><th>Why</th></tr></thead>
+    <tbody>
+    <tr><td>Three panels stacked in one window, each with its own Start and Stop</td><td>One page per experiment, the same layout for all, drawn from the declaration</td><td>A2; a new experiment needs no window code</td></tr>
+    <tr><td>“Sample” and “Notes” with every run</td><td>Kept: Name, Sample and Notes, all optional</td><td>The logbook’s good half (M3)</td></tr>
+    <tr><td>File name holds the parameters (vgate, vds)</td><td>The run folder’s name holds the parameters the experiment lists (M3, <code class="p">in_name</code>); the form shows the folder name before Start</td><td>Example flow, step 5</td></tr>
+    <tr><td>No plot in the window; progress on the console only</td><td>Live plot and progress on the page</td><td>Roadmap</td></tr>
+    <tr><td>The fields are read after Start, in the thread</td><td>The form is checked and frozen at Start; what the record says is what ran</td><td>A9</td></tr>
+    <tr><td>Stop ends the whole app and leaves the outputs where they were</td><td>Stop ends the run only; outputs go to zero under the limits; the app stays</td><td>A8, features list</td></tr>
+    <tr><td>“Return to 0 V” is a checkbox, off by default</td><td>Always: every run ends safe</td><td>A8</td></tr>
+    <tr><td>A failed sweep is a console traceback and nothing else</td><td>A sentence in the page, details one key away, the whole log kept with the run</td><td>A10</td></tr>
+    <tr><td>Negative cycles measure nothing and report success</td><td>Parameters are checked against their declared bounds before Start</td><td>A2</td></tr>
+    <tr><td>The PC sleeps mid-measurement</td><td>Kept awake from Start to the safe ending</td><td>Features list</td></tr>
+    <tr><td><code class="p">logbook.txt</code></td><td>The Runs list, read from the records (M3 Q5)</td><td>A9</td></tr>
+    <tr><td>Hysteresis cycles: several sweeps from one press</td><td>A queue: runs one after another, each with its own record; cycles inside one run stay the experiment’s matter (M9)</td><td>Q5</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="picture">
+  <h2 class="text-2xl font-bold">The picture</h2>
+  <p class="max-w-3xl">The reference for where things live is the lower half of the <a class="link" href="m4_1_look.html">M4.1</a> sheet (<code class="p">m4_1_frame/sheet.png</code>, source <code class="p">m4_1_frame/run.html</code>), chosen then. The pictures below apply it to each state of M6.</p>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m4_1_frame/sheet.png" alt="The M4.1 sheet: the reference for the run screen, in its lower half" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">The reference: the M4.1 sheet (<code class="p">m4_1_frame/sheet.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/experiments.png" alt="The Experiments screen: a card per experiment with whether it can start on this bench" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">The list of experiments (<code class="p">m6_run_frame/experiments.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/ready.png" alt="An experiment’s page before Start: the form and the instruments, the plot empty" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">The form before Start (<code class="p">m6_run_frame/ready.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/running.png" alt="An experiment’s page during a run: progress, live plot, readings and log" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">A run going (<code class="p">m6_run_frame/running.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/queue.png" alt="An experiment’s page during a run with two more runs waiting in the queue card" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">A run going with two more waiting in the queue (<code class="p">m6_run_frame/queue.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/done.png" alt="An experiment’s page after a run: the result line and the four actions" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">A run done (<code class="p">m6_run_frame/done.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/notsafe.png" alt="A screen of the group with the red NOT safe banner at the top" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">NOT safe: the red banner on every screen of the group (<code class="p">m6_run_frame/notsafe.png</code>).</figcaption></figure>
+  <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m6_run_frame/runs.png" alt="The Runs screen: the runs of this group, newest first, with their tags" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">The runs of this group (<code class="p">m6_run_frame/runs.png</code>).</figcaption></figure>
+  <p class="max-w-3xl opacity-80">Each picture is a PNG with its HTML source beside it, in the folder <code class="p">m6_run_frame/</code>.</p>
+</section>
+
+<section class="space-y-4" id="places">
+  <h2 class="text-2xl font-bold">The three places</h2>
+
+  <article class="rounded-box bg-base-200 p-4 space-y-3"><h3 class="font-semibold text-lg">1 · Experiments (what can be run here)</h3>
+    <ul class="list-disc pl-5 space-y-2 opacity-90">
+      <li>A card per experiment found in the plugin folders: its name, the plugin and version, the roles it needs (“gate, drain: source meters”), and one line saying whether it can start on this bench.</li>
+      <li>“Can start” is said in words, never by greying alone: “Ready”, or the first thing missing with the way to it: “Needs drain: no channel chosen” (→ Bench), “smu1 is not connected” (→ Connect), “gate has no limits” (→ Bench), “Preparing the plugin (first time only) · 0:42”, “A run is going: Transfer curve” (→ that run).</li>
+      <li>A plugin that cannot be read is listed too, with its problem in a sentence and the file it came from (A10): an author sees why their experiment is missing.</li>
+      <li>Enter opens the focused experiment; the last one used in this group is focused first. The bench header’s main action, once the bench is ready, is “Experiments ↵” (promised in M5).</li>
+      <li>No experiment found: an empty state that says where plugins are looked for (the folders) and “Look again”.</li>
+    </ul></article>
+
+  <article class="rounded-box bg-base-200 p-4 space-y-4"><h3 class="font-semibold text-lg">2 · An experiment’s page (the run screen)</h3>
+    <p class="opacity-90">Layout as the reference: header with title, state and the actions; left column the form and the instruments; right the plot with progress above it and the log below.</p>
+
+    <h4 class="font-semibold">Before a run</h4>
+    <ul class="list-disc pl-5 space-y-2 opacity-90">
+      <li>Form (A2): one field per declared parameter, in declared order. Number fields show the unit and check the type and the bounds as you type; a parameter with choices is a choice box; a boolean is a switch; text is a text field. Label and help come from the declaration (<code class="p">label</code>, <code class="p">help</code>), else the parameter’s name. A wrong field says why in place (“at most 1 V”) and Start says which field stops it.</li>
+      <li>The form starts from the values of the last run of this experiment in this group, else from the declared defaults (Q3). “Defaults” puts the declared defaults back.</li>
+      <li>Name, Sample, Notes: optional text. Name goes into the run folder’s name; Sample stays from one run to the next until changed; Notes start empty for every run and can be edited during the run and afterwards. Under them the folder name the run will get is shown live, e.g. <code class="p">2026-11-29_140213_transfer-curve_S12_vds=0.1V</code>.</li>
+      <li>Instruments card: each role the experiment needs with the channel that plays it and its limits in one line (“gate · smu1 channel a · ±20 V, 0.5 V steps”), the “Simulated” tag where it applies, “No limits, accepted” in amber where it applies. A role with nothing behind it says so with “Go to the bench”.</li>
+      <li>Start (Ctrl+Enter anywhere on the page, Enter on the button) runs the form now; “Add to queue” (Ctrl+Shift+Enter) lines it up instead. Start is enabled only when the core would accept the run; otherwise the button’s line says the first reason, with the same words as the list. One run at a time in the app.</li>
+      <li>A channel away from zero stops Start (“gate is at 2.000 V: bring outputs to zero first”, with the button), because a run begins from a known state.</li>
+    </ul>
+
+    <h4 class="font-semibold">During a run</h4>
+    <ul class="list-disc pl-5 space-y-2 opacity-90">
+      <li>The form is locked (“Locked in a run”); Notes stay editable. On the Bench, channels, limits, “Set to”, connect, disconnect and remove are locked for the instruments in the run, each saying “in a run”.</li>
+      <li>State, in the header and the status line, always in words: Starting · Running · Paused · Stopping · Bringing instruments safe · then Done, Stopped or Failed.</li>
+      <li>Progress: “47 of 81 points · 00:38 elapsed · about 00:26 left”. The bar and the estimate need the experiment to report progress (<code class="p">run.progress</code>); without it the page shows points and elapsed time only, and never invents a total.</li>
+      <li>Live plot: one per declared plot; with several, a row of choices above the plot picks one (keys Alt+1…9). Line with a mark per point; axes labelled “Ids (µA)” with SI prefixes; the range follows the data. Moving the pointer, or ←/→ with the plot focused, reads the nearest point (“Vg 3.0 V · Ids 6.0 µA”). A “Log” switch draws the y axis as log of the absolute value (what a transfer curve is read in); a plugin can ask for it by default (Q2). The plot keeps up with 100,000 points without the window stalling; what is drawn may be thinned, what is saved never is.</li>
+      <li>Readings: each channel in the run shows what the run last set and read, at most a second old, with no extra traffic to the instrument (M5’s panel, now fed by the run).</li>
+      <li>Log: the run’s log as it grows (time, source, message), newest at the bottom; it follows the end unless you scrolled up, and says “N new lines” then. A switch shows warnings and errors only. Lines can be selected and copied.</li>
+      <li>Pause (Space, when no text field has the focus) holds the experiment at its next checkpoint; outputs stay where they are and the page says so: “Paused · gate at 3.000 V”. Resume is the same key. Stop works while paused.</li>
+      <li>Stop (Ctrl+.) asks nothing: the experiment ends at its next checkpoint, the instruments are brought to their safe state under their limits, the points so far are kept. The page says “Stopping…”, then “Bringing instruments safe…” with the readings, then “Stopped · 47 points · safe”.</li>
+      <li>The PC is kept awake from Start until the safe ending (see “Keeping the PC awake”).</li>
+      <li>Moving to Bench or Runs and back is free during a run: the run goes on, the side bar’s Experiments entry wears a running dot, and the status line says “Running 00:38” on every screen of the group. Leaving the group or closing the app asks: “A run is going. Stop it and leave / Stay”; leaving then goes through the run’s safe ending and M5’s outputs-to-zero sheet. The window never closes on a run that has not ended safe without saying so.</li>
+    </ul>
+
+    <h4 class="font-semibold">After a run</h4>
+    <ul class="list-disc pl-5 space-y-2 opacity-90">
+      <li>A result line above the plot: “Done · 81 points · 01:04 · safe”, or “Stopped · 47 points · safe”, or “Failed: &lt;one sentence&gt;” with “Details” (the error as the plugin raised it, where, and the last log lines) and “Copy details”.</li>
+      <li><strong>NOT safe</strong> cannot be missed (M2): a red banner at the top of every screen of the group, naming the instrument, the channel and the reason (“smu1 did not answer while gate was at 3.000 V”), with what to do (“Check the instrument. Outputs to zero”). It stays until the outputs are confirmed at zero (M5’s rule) and is written in the run’s record.</li>
+      <li>Actions: “Run again” (the same values; Enter), “Export…”, “Show in the file manager”, “Open in Runs”. The form unlocks; the plot stays until the next Start.</li>
+      <li>A new profile exports CSV and PNG after every run (M3 Q4): the result line says “Exported: CSV, PNG” or why it failed, and Settings gets the switches (“After each run also write: CSV, PNG”).</li>
+    </ul></article>
+
+  <article class="rounded-box bg-base-200 p-4 space-y-3"><h3 class="font-semibold text-lg">The queue (several runs in a row)</h3>
+    <ul class="list-disc pl-5 space-y-2 opacity-90">
+      <li>“Add to queue” puts the form as it stands (parameters, Name, Sample, Notes) at the end of the queue; it works before, during and after a run. An entry is checked when it is added and again when its turn comes.</li>
+      <li>“Add a series…” lines up one entry per value of one numeric parameter: a list (“0.1, 0.2, 0.5”) or a range (“0.1:0.5:0.1”, from:to:step). The dialog says how many runs that makes and refuses a value outside the parameter’s bounds, naming it.</li>
+      <li>The queue card, under the form, lists what waits: experiment, name and the parameters that differ from one entry to the next (“vds = 0.2 V”). An entry can be moved up or down (Alt+↑/↓), removed (Del) or put back into the form (“Edit”: it leaves the queue). Entries of different experiments of this group can be mixed.</li>
+      <li>“Run the queue” starts the first entry when nothing is going. While the queue runs, the header and the status line say “Run 2 of 5”; each run is a run like any other: its own record, its own safe ending with outputs at zero before the next begins.</li>
+      <li>The next entry starts by itself only after a run that ended Done. Anything else holds the queue and says why, with “Continue” and “Clear the queue”: a run you stopped, a failed run, an entry the core refuses when its turn comes (a limit changed, an instrument gone). After NOT safe nothing starts until the outputs are confirmed at zero.</li>
+      <li>“Hold after this run” (a switch on the card) lets the current run finish and keeps the rest waiting.</li>
+      <li>The queue belongs to the open group and is not saved: leaving the group or closing the app with entries waiting says how many will be dropped and asks. The PC is kept awake until the queue is empty or held.</li>
+    </ul></article>
+
+  <article class="rounded-box bg-base-200 p-4 space-y-3"><h3 class="font-semibold text-lg">3 · Runs (what was measured here)</h3>
+    <ul class="list-disc pl-5 space-y-2 opacity-90">
+      <li>The runs of this group, newest first, read from the records (M3 F16): when, experiment, name, sample, the parameters in the folder name, points, how long, how it ended. Tags where they apply: “Stopped”, “Failed”, “Interrupted”, “NOT safe”, “Simulated”, “No limits”.</li>
+      <li>“/” filters as you type over name, sample, experiment, notes and date. A thousand runs list and filter without a pause.</li>
+      <li>Enter opens a run on the same page layout, read-only: its parameters as they ran, instruments and limits, the plot from its saved points, its log, its notes (editable). An interrupted run (the app or the PC died) opens with its points, and says so.</li>
+      <li>A run’s actions: “Use these values” (opens the experiment’s form filled with them), “Export as CSV / Feather / PNG” (into the run’s <code class="p">exports/</code> folder, never over an existing file; the result is named with “Show”), “Show in the file manager”, “Move to the trash” (the system’s trash, as for groups; refused for the run that is going).</li>
+      <li>“Export the list” writes the list as CSV or Feather (M3 F16), for Excel or Origin.</li>
+    </ul></article>
+</section>
+
+<section class="space-y-4" id="awake">
+  <h2 class="text-2xl font-bold">Keeping the PC awake</h2>
+  <ul class="list-disc pl-5 space-y-2 max-w-3xl opacity-90">
+    <li>From Start until the run has ended safe, the system is asked not to sleep when idle. The screen may still turn off or lock.</li>
+    <li>Done with what each system offers and no new dependency: Windows <code class="p">SetThreadExecutionState</code>; macOS <code class="p">caffeinate</code>; Linux <code class="p">systemd-inhibit</code> (or the desktop’s inhibit service). It lives in the core, so a run from the command line is kept awake too.</li>
+    <li>If the system refuses or has no such service, the run still starts; the status line and the run’s log say “Could not keep this PC awake: &lt;reason&gt;”.</li>
+    <li>No request can stop a closed laptop lid or a forced sleep. If the PC slept anyway, the run’s log says so when it wakes (“This PC slept for 12 min during this run”), so the gap in the data has a reason.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="states">
+  <h2 class="text-2xl font-bold">Every state</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>State</th><th>What you see</th></tr></thead>
+    <tbody>
+    <tr><th>No experiment found</th><td>Empty state naming the plugin folders, “Look again”</td></tr>
+    <tr><th>An experiment that cannot start</th><td>Its card and its Start line say the first reason and the way to it</td></tr>
+    <tr><th>A plugin that cannot be read</th><td>Listed with its problem and file; cannot be opened</td></tr>
+    <tr><th>Preparing the plugin (first run after install or change)</th><td>“Preparing (first time only) · 0:42”; Start waits; can be cancelled</td></tr>
+    <tr><th>A field is wrong</th><td>The reason under the field; Start names the field</td></tr>
+    <tr><th>Starting</th><td>“Starting…” (checks, the instruments are handed to the run); Stop already works and ends it before anything is set</td></tr>
+    <tr><th>Running</th><td>State, progress, plot, log, readings; Pause and Stop</td></tr>
+    <tr><th>Running, no progress reported</th><td>Points and elapsed time; no bar, no estimate</td></tr>
+    <tr><th>Paused</th><td>“Paused · gate at 3.000 V” in amber; Resume and Stop</td></tr>
+    <tr><th>Stopping / Bringing instruments safe</th><td>In words, with the readings going to zero; no action needed</td></tr>
+    <tr><th>Done</th><td>Result line, the four actions, exports named</td></tr>
+    <tr><th>Stopped</th><td>As Done, “Stopped · 47 points · safe”</td></tr>
+    <tr><th>Failed (the experiment raised, a bound was passed, a worker died)</th><td>“Failed: &lt;sentence&gt;”, Details, Copy details; the points so far are kept; safe or NOT safe is said</td></tr>
+    <tr><th>NOT safe</th><td>Red banner on every screen of the group until the outputs are confirmed at zero</td></tr>
+    <tr><th>An instrument is lost during the run</th><td>Failed, naming it; the others are brought safe; NOT safe if its output was up</td></tr>
+    <tr><th>Leaving or closing during a run</th><td>“A run is going. Stop it and leave / Stay”</td></tr>
+    <tr><th>Entries waiting, nothing going</th><td>The queue card with “Run the queue ↵” and the number waiting</td></tr>
+    <tr><th>The queue is running</th><td>“Run 2 of 5” in the header and the status line; the card shows what is next</td></tr>
+    <tr><th>The queue is held</th><td>In amber: why (“Stopped by you”, “Failed: …”, “Cannot start: gate has no limits”), with “Continue” and “Clear the queue”</td></tr>
+    <tr><th>Leaving with entries waiting</th><td>“3 runs are waiting in the queue and will be dropped. Leave / Stay”</td></tr>
+    <tr><th>The PC could not be kept awake</th><td>A warning in the status line and the log; the run goes on</td></tr>
+    <tr><th>The run cannot be saved (disk full, folder gone)</th><td>The run is stopped safe and the reason is said; nothing is silently lost (M3)</td></tr>
+    <tr><th>No runs yet</th><td>Empty state in Runs with “Experiments ↵”</td></tr>
+    <tr><th>An interrupted run</th><td>Opens with its points and the tag “Interrupted”</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="keys">
+  <h2 class="text-2xl font-bold">Keys</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+    <tr><th>1 / 2 / 3</th><td>Bench, Experiments, Runs (when no text field has the focus)</td></tr>
+    <tr><th>Enter</th><td>open the focused experiment or run; “Run again” after a run</td></tr>
+    <tr><th>Ctrl+Enter</th><td>Start</td></tr>
+    <tr><th>Ctrl+Shift+Enter</th><td>add the form to the queue</td></tr>
+    <tr><th>Space</th><td>Pause, Resume</td></tr>
+    <tr><th>Ctrl+.</th><td>Stop</td></tr>
+    <tr><th>Alt+1…9</th><td>choose the plot</td></tr>
+    <tr><th>←/→ on the plot</th><td>read the points</td></tr>
+    <tr><th>L on the plot</th><td>log or linear</td></tr>
+    <tr><th>/</th><td>filter (lists)</td></tr>
+    <tr><th>Ctrl+E</th><td>export the open run</td></tr>
+    <tr><th>Del</th><td>move the focused run to the trash (asks)</td></tr>
+    <tr><th>Alt+↑ / Alt+↓, Del on the queue</th><td>move or remove an entry</td></tr>
+    <tr><th>Esc</th><td>back to the list; in a group’s first screen, leave as today</td></tr>
+    <tr><th>Ctrl+K</th><td>every command above is also in the finder (“Start Transfer curve”, “Stop the run”, “Export as CSV”…)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="author">
+  <h2 class="text-2xl font-bold">What a plugin author notices</h2>
+  <ul class="list-disc pl-5 space-y-2 max-w-3xl opacity-90">
+    <li>Nothing to draw. <code class="p">Param(default, unit=, min=, max=, choices=, label=, help=)</code> is the form; <code class="p">plots=</code> are the live plots; <code class="p">run.progress(done, total)</code> is the bar and the estimate; <code class="p">run.log("…")</code> is a line in the log; an exception is the “Failed” sentence, with the file and line in Details.</li>
+    <li>One addition (SDK 0.5.0, Q2): a plot may be written <code class="p">Plot("vg", "ids", log_y=True)</code> instead of the pair <code class="p">("vg", "ids")</code>; pairs keep working (A4).</li>
+    <li>An experiment that never calls <code class="p">run.progress</code> still runs: the page shows points and time.</li>
+    <li>The docstring of <code class="p">@experiment</code> gets one complete example and the sentence “this is all the window needs”.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="under">
+  <h2 class="text-2xl font-bold">What changes under the window</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Part</th><th>Change</th></tr></thead>
+    <tbody>
+    <tr><th>Core, live bench</th><td>Lends its connected instruments to a run and takes them back: no reconnect between bench and run (M5 plan). Refused while a walk or a zero goes on or an output is not at zero. Readings by the bench stop for the run and start again after it.</td></tr>
+    <tr><th>Core and SDK worker</th><td>A driver’s worker reports what the run last set and read on each channel, at most a few times a second (a new notice; older peers ignore it). The run’s own traffic to the instrument is unchanged.</td></tr>
+    <tr><th>Core</th><td>For a bench, the list of experiments with the reasons each cannot start, as codes; the window turns codes into words.</td></tr>
+    <tr><th>Core</th><td><code class="p">awake</code>: ask the system not to sleep, per system, standard library only; notice a sleep that happened anyway.</td></tr>
+    <tr><th>Core</th><td>Exports after a run by the user’s preference, for the window as for the command line (one code path).</td></tr>
+    <tr><th>Core</th><td>A queue of runs for a bench: entries, order, start of the next after a clean ending, holding with a reason; no Qt, so it is tested without a window.</td></tr>
+    <tr><th>Core</th><td>A run’s notes can be changed after it ended (the record is rewritten whole, as M3 writes it).</td></tr>
+    <tr><th>Core, run record</th><td>Each instrument says whether it was simulated; the run list and the PNG’s title show it.</td></tr>
+    <tr><th>SDK 0.5.0</th><td><code class="p">Plot(x, y, log_x=False, log_y=False)</code>; the manifest carries it; pairs still accepted.</td></tr>
+    <tr><th>App</th><td>Four bridges: Experiments, Run, Queue, Runs. The plot is one component on Qt Graphs (tech stack), the one place to swap if it falls short. QML never works out a safety fact from text (M5’s rule).</td></tr>
+    <tr><th>App</th><td>Every state above has a picture view (light, dark, English, Italian) and is in the focus and language tests, as for the bench.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>#</th><th>Requirement</th><th>How it is checked</th><th>Serves</th></tr></thead>
+    <tbody>
+    <tr id="f1"><th>F1</th><td>Inside a group the side bar shows Bench, Experiments and Runs (keys 1, 2, 3); the bench header’s main action, when ready, is “Experiments ↵”</td><td>screen tests</td><td>M4.1 frame, M5</td></tr>
+    <tr id="f2"><th>F2</th><td>Experiments lists every experiment of the plugin folders with its roles and, in words, whether it can start on this bench and what is missing; an unreadable plugin is listed with its problem</td><td>tests with plugins made for each reason</td><td>A2, A10</td></tr>
+    <tr id="f3"><th>F3</th><td>The form is drawn from the declaration alone: every type, unit, bound, choice, label and help; a wrong value is refused in place with the reason; Start names what stops it</td><td>a test plugin that uses every kind of parameter</td><td>A2</td></tr>
+    <tr id="f4"><th>F4</th><td>The form starts from the last run of this experiment in this group, else the defaults; “Defaults” restores them</td><td>tests</td><td>A2</td></tr>
+    <tr id="f5"><th>F5</th><td>Name, Sample and Notes are saved with the run; the folder name shown before Start is the one the run gets</td><td>tests comparing the page with the folder</td><td>A9</td></tr>
+    <tr id="f6"><th>F6</th><td>Start is accepted only when the core accepts the run; each refusal (parameter, role, connection, limits, output not at zero, a run going) is said in words with the way to fix it</td><td>one test per refusal</td><td>A8, A10</td></tr>
+    <tr id="f7"><th>F7</th><td>A run uses the bench’s connected instruments without reconnecting; the bench’s readings stop for the run and resume after it</td><td>tests counting connects and reads on the fake</td><td>M5 plan</td></tr>
+    <tr id="f8"><th>F8</th><td>During a run the form and the bench of the instruments in use are locked; Notes stay editable</td><td>tests of every locked action</td><td>A8</td></tr>
+    <tr id="f9"><th>F9</th><td>State, progress and elapsed time are shown in words and numbers and are right within a second; an estimate only when the experiment reports progress</td><td>tests with an injected clock</td><td>A10</td></tr>
+    <tr id="f10"><th>F10</th><td>Each declared plot is drawn live; the pointer and the arrow keys read the nearest point with units; log and linear y; a default from the declaration</td><td>tests on the plot’s data and on its picture</td><td>A2</td></tr>
+    <tr id="f11"><th>F11</th><td>100,000 points: the window is never blocked for more than 50 ms by an update, and every point is in the saved table</td><td>a timed test</td><td>A9, A15</td></tr>
+    <tr id="f12"><th>F12</th><td>The log grows live, follows its end unless scrolled, filters to warnings and errors, and copies</td><td>screen tests</td><td>A10</td></tr>
+    <tr id="f13"><th>F13</th><td>Pause holds at the next checkpoint and says where each output stands; Resume goes on; Stop works from every state before the ending</td><td>tests on the simulated source meter</td><td>A8</td></tr>
+    <tr id="f14"><th>F14</th><td>Stop never closes or blocks the window; the run ends safe and the points so far are kept; the page says each step</td><td>tests of Stop in every state, including Starting</td><td>A8, features list</td></tr>
+    <tr id="f15"><th>F15</th><td>Every ending (done, stopped, failed, a worker’s death, an instrument lost) shows a result line that is true, and “NOT safe” is shown on every screen of the group until the outputs are confirmed at zero</td><td>one test per ending</td><td>A8, M2</td></tr>
+    <tr id="f16"><th>F16</th><td>A failure is one sentence in the page, with details and “Copy details”; nothing is shown as a bare traceback</td><td>tests with a plugin that fails in each way</td><td>A10</td></tr>
+    <tr id="f17"><th>F17</th><td>The PC is asked to stay awake from Start to the safe ending, on the three systems; a refusal is a warning, never a failure; a sleep that happened is a line in the log</td><td>unit tests with fakes; one real call per system in CI</td><td>features list</td></tr>
+    <tr id="f18"><th>F18</th><td>Leaving the group or closing the app during a run asks first, and then goes through the run’s safe ending and the outputs-to-zero sheet</td><td>tests of every way out</td><td>A8</td></tr>
+    <tr id="f19"><th>F19</th><td>After a run: Run again, Export, Show in the file manager, Open in Runs; exports after each run follow the user’s preference and are named in the result line</td><td>tests</td><td>A9, M3 Q4</td></tr>
+    <tr id="f20"><th>F20</th><td>Runs lists the group’s runs newest first with their tags, filters as you type, and opens any run read-only with its plot, log and notes; a thousand runs in under a second</td><td>tests, one timed</td><td>A9, M3 F16</td></tr>
+    <tr id="f21"><th>F21</th><td>A run can be exported (CSV, Feather, PNG), shown in the file manager, used as the form’s values, and moved to the system’s trash; the list exports as CSV or Feather</td><td>tests (never the real trash or file manager)</td><td>A9</td></tr>
+    <tr id="f22"><th>F22</th><td>A run made on a simulated instrument says so in its record, in the list, on its page and in its PNG</td><td>tests</td><td>M5 F3</td></tr>
+    <tr id="f23"><th>F23</th><td>Everything works by keyboard alone, in English and Italian, light and dark, from the minimum window size, with 60-character names and long parameter labels, a queue of 50 entries</td><td>focus, language and geometry tests; a picture of every state</td><td>A13</td></tr>
+    <tr id="f24"><th>F24</th><td>The whole example flow, by keys, on the real simulated source meter: user, group, bench ready, experiment, Start, done, an exported CSV with VDS as a column</td><td>one end-to-end test</td><td>roadmap</td></tr>
+    <tr id="f25"><th>F25</th><td>A plugin author changes a parameter or adds a plot and sees it in the window with no other edit than <code class="p">sync</code></td><td>a test that edits a copy of a plugin</td><td>A1, A2</td></tr>
+    <tr id="f26"><th>F26</th><td>The form can be added to a queue, alone or as a series over one numeric parameter (a list or from:to:step); entries can be reordered, removed and edited; each is checked when added and when its turn comes</td><td>tests of the core queue and of the screen</td><td>Q5</td></tr>
+    <tr id="f27"><th>F27</th><td>A queue runs its entries one after another, each with its own record and its own safe ending; the next starts only after “Done”; a stop, a failure, a refusal or NOT safe holds the queue with the reason, and nothing starts while outputs are not confirmed at zero</td><td>one test per way of holding, on the simulated source meter</td><td>A8</td></tr>
+    <tr id="f28"><th>F28</th><td>“Run 2 of 5” is shown on every screen of the group; leaving with entries waiting asks and says how many are dropped; the PC is kept awake until the queue is empty or held</td><td>tests</td><td>A10</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="questions">
+  <h2 class="text-2xl font-bold">Questions</h2>
+  <p class="max-w-3xl">All five were answered in review on 29 Nov 2026; the answers are in Decisions.</p>
+</section>
+
+<section class="space-y-4" id="decisions">
+  <h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>When</th><th>Decision</th><th>Source</th></tr></thead>
+    <tbody>
+    <tr><th>Before the draft</th><td>Exports after every run: CSV and PNG, a preference per user</td><td>M3 Q4</td></tr>
+    <tr><th>Before the draft</th><td>Plots are drawn with Qt Graphs</td><td>tech stack</td></tr>
+    <tr><th>Before the draft</th><td>The layout of the run screen</td><td>M4.1, direction “Frame”</td></tr>
+    <tr><th>Review, 29 Nov</th><td>Q1: Runs in M6 is the list, the filter, opening a run, export, “Use these values”, show in the file manager and the trash. Renaming and moving runs and groups, and searching across groups, become M6.1</td><td>Giulio, answer a</td></tr>
+    <tr><th>Review, 29 Nov</th><td>Q2: a plugin may ask for a log axis, <code class="p">Plot("vg", "ids", log_y=True)</code>; families of curves come with M9</td><td>Giulio, answer a</td></tr>
+    <tr><th>Review, 29 Nov</th><td>Q3: the form starts from the last run of this experiment in this group, else the defaults</td><td>Giulio, answer a</td></tr>
+    <tr><th>Review, 29 Nov</th><td>Q4: Name and Sample are optional; Sample is kept from run to run</td><td>Giulio, answer a</td></tr>
+    <tr><th>Review, 29 Nov</th><td>Q5: a queue of runs is part of M6 (not the recommendation)</td><td>Giulio, answer b</td></tr>
+    <tr><th>Review, 29 Nov</th><td>Approved as version 1.0</td><td>Giulio</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-11-29T21:30:00Z", "summary": "First draft, for review" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-29T23:00:00Z", "summary": "Approved. Q1 to Q4 as recommended; Q5: a queue of runs is part of M6 (new section, F26 to F28)" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

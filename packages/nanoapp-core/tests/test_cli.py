@@ -353,7 +353,7 @@ def test_run_stopped_with_ctrl_c_ends_aborted_at_zero_volts(env, tmp_path):
         proc.kill()
     assert proc.returncode == 130, err
     assert len(out.splitlines()) < 30
-    assert "stopped:" in err
+    assert "stopping:" in err and "stopped:" in err
     assert "NOT SAFE" not in err
     assert "Traceback" not in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
@@ -401,22 +401,41 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
     assert filemeter.connects(tmp_path / "m") == 1
 
 
-# A Ctrl+C that arrives while start() is still running, at an exact moment: the child sends
-# SIGINT to itself from inside the start. "ensure": the instruments began, the experiment's
-# process is not there yet. "started": the experiment is running and setting voltages.
-# "twice": as "ensure", and a second Ctrl+C lands inside the safe path itself.
+# Ctrl+C is a handler's business, not an exception's: the command counts the presses, a
+# watcher asks the session to stop, and only the third press gives up. The child below sends
+# SIGINT to itself from inside the start, at an exact moment. "ensure": the instruments
+# began, the experiment's process is not there yet. "started": the experiment is running
+# and setting voltages. "checks": the start is still connecting, before anything began.
+# "twice": as "ensure", and a second press lands while the instruments are being made safe.
 EARLY_CTRL_C = """
-import json, os, signal, sys, time
+import json, os, signal, sys, threading, time
 from pathlib import Path
 from nanoapp_core import cli, environments, session
 from nanoapp_core.runstate import RunMachine
 
 where = os.environ["EARLY_CTRL_C"]
 voltages = Path(os.environ["EARLY_CTRL_C_METER"]) / "voltages.jsonl"
+stopped, said = threading.Event(), []
 
-def hit():
-    os.kill(os.getpid(), signal.SIGINT)
-    time.sleep(10)  # the KeyboardInterrupt comes here, at once
+real_stop = RunMachine.stop
+def stop(machine):
+    taken = real_stop(machine)
+    stopped.set()
+    return taken
+RunMachine.stop = stop
+
+real_say = cli._CtrlC._say
+def say(self, text):
+    real_say(self, text)
+    said.append(text)
+cli._CtrlC._say = say
+
+def press(until):
+    os.kill(os.getpid(), signal.SIGINT)  # the handler runs on this thread, at once
+    deadline = time.monotonic() + 30
+    while not until():
+        assert time.monotonic() < deadline, "the press was not taken"
+        time.sleep(0.01)
 
 def moving():
     lines = voltages.read_text().splitlines() if voltages.exists() else []
@@ -424,17 +443,24 @@ def moving():
 
 real_ensure = environments.ensure
 def ensure(name, *args, **kwargs):
-    if where in ("ensure", "twice") and name == "scenarios":  # not the driver's: before begin
-        hit()
+    if where in ("ensure", "twice") and name == "scenarios":  # not the driver's
+        press(stopped.is_set)
     return real_ensure(name, *args, **kwargs)
 environments.ensure = ensure
+
+real_connect = session.Session._connect_used
+def connect(self, used):
+    if where == "checks":
+        press(lambda: self._stop_early)
+    return real_connect(self, used)
+session.Session._connect_used = connect
 
 real_claim = session.Session._claim
 claims = []
 def claim(self, *args, **kwargs):
     if where == "twice" and not claims:
         claims.append(1)
-        hit()
+        press(lambda: any("still bringing" in text for text in said))
     return real_claim(self, *args, **kwargs)
 session.Session._claim = claim
 
@@ -445,7 +471,7 @@ def started(machine):
         while not moving():
             assert time.monotonic() < deadline
             time.sleep(0.01)
-        hit()
+        press(stopped.is_set)
     return real_started(machine)
 RunMachine.started = started
 
@@ -453,42 +479,163 @@ sys.exit(cli.main())
 """
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
-@pytest.mark.parametrize("where", ["ensure", "started", "twice"])
-def test_a_ctrl_c_while_the_run_starts_ends_aborted_at_zero_volts(env, tmp_path, where):
+def child(env, tmp_path, script, mode, *args, **extra):
     path = write_bench(tmp_path, limits=SLOW)
-    proc = subprocess.Popen(
+    return subprocess.Popen(
         [
             sys.executable,
             "-c",
-            EARLY_CTRL_C,
+            script,
             "run",
-            "scenarios:scenarios:sweep",
+            str(args[0]),
             *map(str, common(path)),
-            "--set",
-            "stop=30",
-            "--set",
-            "step=1",
+            *map(str, args[1:]),
         ],
-        env={**env, "EARLY_CTRL_C": where, "EARLY_CTRL_C_METER": str(tmp_path / "m")},
+        env={**env, "EARLY_CTRL_C": mode, "EARLY_CTRL_C_METER": str(tmp_path / "m")},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         encoding="utf-8",
         **SIGINT_DEFAULT,
+        **extra,
     )
+
+
+def finish(proc):
     try:
         out, err = proc.communicate(timeout=WAIT)
     except subprocess.TimeoutExpired:
         proc.kill()
         out, err = proc.communicate()
         pytest.fail(f"the command did not end in time\n{out}\n{err}")
+    return out, err
+
+
+LONG_SWEEP = ["scenarios:scenarios:sweep", "--set", "stop=30", "--set", "step=1"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+@pytest.mark.parametrize("where", ["ensure", "started", "twice"])
+def test_a_ctrl_c_while_the_run_starts_ends_aborted_at_zero_volts(env, tmp_path, where):
+    proc = child(env, tmp_path, EARLY_CTRL_C, where, *LONG_SWEEP)
+    out, err = finish(proc)
     assert proc.returncode == 130, err
     assert "stopped:" in err
+    assert "stopping:" in err
     assert "before the run started" not in err
     assert "NOT SAFE" not in err
     assert "Traceback" not in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+    if where == "twice":
+        assert "still bringing the instruments to their safe state" in err
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+def test_a_ctrl_c_while_the_start_is_checking_stops_it_before_anything_began(
+    env, tmp_path
+):
+    proc = child(env, tmp_path, EARLY_CTRL_C, "checks", *LONG_SWEEP)
+    out, err = finish(proc)
+    assert proc.returncode == 130, err
+    assert "stopped before the run started" in err
+    assert "Traceback" not in err
+    assert filemeter.voltages(tmp_path / "m") == []
+
+
+def press_after_first_row(proc, presses, pause=0.0):
+    """Wait for the first row, then send SIGINT `presses` times."""
+    timer = threading.Timer(WAIT, proc.kill)
+    timer.start()
+    try:
+        assert "vg" in proc.stdout.readline()  # the header
+        assert proc.stdout.readline().strip()  # the first row
+        for _ in range(presses):
+            proc.send_signal(signal.SIGINT)
+            time.sleep(pause)
+        return proc.communicate()
+    finally:
+        timer.cancel()
+        proc.kill()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+def test_the_second_ctrl_c_says_the_instruments_are_still_being_made_safe(
+    env, tmp_path
+):
+    # An experiment that ignores Stop is killed after the grace (5 s): the run is still
+    # being ended when the second press comes, and the press changes nothing.
+    path = write_bench(tmp_path, limits=SLOW)
+    proc = spawn(
+        env,
+        "run",
+        "scenarios:scenarios:ignores_stop",
+        *common(path),
+        **SIGINT_DEFAULT,
+    )
+    out, err = press_after_first_row(proc, 2, pause=0.3)
+    assert proc.returncode == 130, err
+    assert err.count("stopping:") == 1
+    assert "still bringing the instruments to their safe state" in err
+    assert "stopped:" in err and "NOT SAFE" not in err
+    assert "gave up" not in err
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
+def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
+    env, tmp_path
+):
+    path = write_bench(tmp_path, limits=SLOW)
+    proc = spawn(
+        env,
+        "run",
+        "scenarios:scenarios:ignores_stop",
+        *common(path),
+        **SIGINT_DEFAULT,
+    )
+    out, err = press_after_first_row(proc, 3, pause=0.2)
+    assert proc.returncode == 130, err
+    assert "gave up" in err and "NOT confirmed" in err
+    assert "Traceback" not in err
+    deadline = time.monotonic() + WAIT
+    while filemeter.last(tmp_path / "m") not in (None, {"a": 0.0, "b": 0.0}):
+        assert time.monotonic() < deadline, "the outputs were left up"
+        time.sleep(0.05)
+
+
+# A start that fails after an instrument began says how the instruments ended.
+FAILED_START = """
+import os, sys
+from nanoapp_core import cli, environments, session
+from nanoapp_sdk._protocol import RemoteError
+
+def ensure(name, *args, **kwargs):
+    raise session.Refused("the environment could not be built")
+if os.environ["EARLY_CTRL_C"] == "unsafe":
+    def ask(self, run, name):
+        raise RemoteError("Broken", "the output cannot be set to zero")
+    session.Session._ask_safe = ask
+real = environments.ensure
+environments.ensure = lambda name, *a, **k: ensure(name) if name == "scenarios" else real(name, *a, **k)
+sys.exit(cli.main())
+"""
+
+
+@pytest.mark.parametrize("mode", ["safe", "unsafe"])
+def test_a_start_that_fails_after_the_instruments_began_says_how_they_ended(
+    env, tmp_path, mode
+):
+    proc = child(env, tmp_path, FAILED_START, mode, "scenarios:scenarios:sweep")
+    out, err = finish(proc)
+    assert "error: " in err and "environment could not be built" in err
+    if mode == "safe":
+        assert proc.returncode == 1, err
+        assert "the instruments are at their safe state" in err
+        assert "NOT SAFE" not in err
+    else:
+        assert proc.returncode == 3, err
+        assert "NOT SAFE" in err and "cannot be set to zero" in err
+    assert "Traceback" not in err
 
 
 def test_run_without_limits_needs_the_flag(env, tmp_path):

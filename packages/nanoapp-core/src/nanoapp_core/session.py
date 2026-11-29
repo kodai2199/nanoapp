@@ -55,12 +55,22 @@ __all__ = [
 _STARTED_WAIT = 5.0  # longest the end of a run waits for its start to be recorded
 _FINAL_WAIT = 5.0  # longest it waits for the final change to reach the events
 _CLOSE_WAIT = 60.0  # longest `close` waits for an active run to end
+_SETTLE_WAIT = 60.0  # longest a failed start waits for its run to be made safe
 _STDERR_LINES = 5
 _SETTLE_TRIES = 50  # most times a Ctrl+C may bring `start` back into its safe path
 
 
 class Refused(Exception):
-    """A request the session did not carry out; the message is one plain sentence."""
+    """A request the session did not carry out; the message is one plain sentence.
+
+    A start that failed after an instrument's run began carries how that run ended:
+    `run_result` is its result (`safe`, `not_safe`), or None when the run was still being
+    made safe when `start` gave up waiting, and then `not_safe_unknown` is True: the state
+    of the instruments is not known.
+    """
+
+    run_result: "RunResult | None" = None
+    not_safe_unknown: bool = False
 
 
 class StoppedBeforeStart(Refused):
@@ -192,6 +202,8 @@ class Session:
         self._starting = False  # a start is in its checks and nothing else exists yet
         self._closed = False
         self._stop_early = False  # a Stop came while a start was still checking
+        self._start_over_event = threading.Event()  # no start is in its checks
+        self._start_over_event.set()
         self._events: queue.SimpleQueue[Event | None] = queue.SimpleQueue()
         self._sealed = False
         self._recording: _Run | None = None  # the run whose events are written
@@ -296,17 +308,40 @@ class Session:
         accept_no_limits: bool = False,
         save: SaveTo | None = None,
     ) -> str:
+        """Check, connect and begin the run; returns its id once the experiment is going.
+
+        From the first instrument's `run.begin` on, whatever ends the start (an error, a
+        timeout, a crash, a Stop from another thread, a Ctrl+C) takes one path: the
+        experiment is killed, every instrument that began gets `safe` and then `run.end`,
+        the record is closed, and the instruments are released. A start that fails that way
+        raises with the run's result (`Refused.run_result`); one that is stopped by a
+        KeyboardInterrupt returns the id and the run ends "aborted". `stop()` from another
+        thread during the checks ends the start with `StoppedBeforeStart`.
+
+        A KeyboardInterrupt that lands inside this method is handled on a best-effort basis:
+        it can arrive between any two lines. A program that wants Ctrl+C to be Stop should
+        install a signal handler that sets a flag, and have another thread call `stop()`
+        (the command line does).
+        """
+        pending: _Run | None = None
+        ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
         with self._lock:
             if self._closed:
                 raise Refused("The session is closed.")
-            active = self._run is not None and not self._run.finished.is_set()
-            if active or self._starting:
+            run = self._run
+            if run is not None and not run.finished.is_set():
+                if run.ending:
+                    raise Refused(
+                        "The previous run is still being brought to its safe state; "
+                        "one run at a time."
+                    )
+                raise Refused("A run is already active; one run at a time.")
+            if self._starting:
                 raise Refused("A run is already active; one run at a time.")
             self._starting = True
+            self._start_over_event.clear()
             self._stop_early = False
-        previous = self._run
-        pending: _Run | None = None
-        ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
+            previous = run
         try:
             entry, roles, used, values = self._check(
                 experiment, params, accept_no_limits
@@ -328,18 +363,26 @@ class Session:
             run = self._begin(pending, entry, values)
             with self._lock:
                 self._starting = False
+                self._start_over_event.set()
                 ctx["over"] = True
             return run.id
         except BaseException as exc:
             # One way out, whatever came and whenever (see `_settle`). A Ctrl+C that lands
             # inside it, or after `_begin` returned, only brings us back here.
-            outcome: str | BaseException = exc
+            outcome: str | BaseException | None = None
             for _ in range(_SETTLE_TRIES):
                 try:
                     outcome = self._settle(exc, pending, previous, ctx)
                     break
                 except KeyboardInterrupt:
                     ctx["again"] = True
+            if outcome is None:  # interrupted over and over: nothing more can be said
+                error = Refused(
+                    "Interrupted again and again while the run was being ended: the "
+                    "instruments may NOT be at their safe state."
+                )
+                error.not_safe_unknown = True
+                raise error from None
             if isinstance(outcome, str):
                 return outcome
             if outcome is exc:
@@ -501,6 +544,7 @@ class Session:
         run.started.set()
         if run.machine.stop_requested:
             self._signal(run, "run.stop")
+            self._arm_grace(run)  # a Stop that came before the experiment existed
         if not worker.alive:  # it ended before we looked: its exit was not counted
             self._worker_exit(run, worker.exit_code)
         return run
@@ -521,10 +565,19 @@ class Session:
         the instruments are released, all on the run's own thread. Before that, only the run's
         own books are closed and no instrument is touched. It may be entered again after a
         further Ctrl+C landed inside it: every step is idempotent.
+
+        A failed start gives `_run` back to the previous run only once the finishing thread
+        has really ended; if it has not after `_SETTLE_WAIT`, the run stays the current one
+        (no new start, `close()` waits for it) and the error says the state is unknown.
         """
         interrupted = isinstance(exc, KeyboardInterrupt)
         stopped = isinstance(exc, StoppedBeforeStart)
         known = _refusal(exc)
+        error: BaseException = exc
+        if known is not None and not isinstance(exc, Refused):
+            error = Refused(known)
+            error.__cause__ = None
+            error.__suppress_context__ = True
         if pending is not None and pending.armed():
             if interrupted:
                 self._claim(pending, "aborted", None, None, abandon=True)
@@ -532,29 +585,28 @@ class Session:
                 self._note_held(pending, ctx)
                 return pending.id
             reason = known or str(exc) or type(exc).__name__
-            self._claim(pending, "failed", reason, None, abandon=True)
-            pending.finished.wait(_CLOSE_WAIT)
-            self._start_over(pending, previous, True, ctx)
-            self._note_held(
-                pending, ctx
-            )  # the instruments are safe: held Ctrl+C is spent
-        else:
-            if interrupted:
-                reason = "Interrupted before the run started."
+            self._claim(
+                pending, "aborted" if stopped else "failed", reason, None, abandon=True
+            )
+            if pending.finished.wait(_SETTLE_WAIT):
+                self._start_over(pending, previous, True, ctx)
+                self._note_held(pending, ctx)  # the instruments are safe: Ctrl+C spent
+                _carry(error, pending.result)
             else:
-                reason = known or str(exc) or type(exc).__name__
-            if pending is not None:
-                self._abandon(
-                    pending, "aborted" if interrupted or stopped else "failed", reason
-                )
-            self._start_over(pending, previous, True, ctx)
-            if ctx.get("again") and not interrupted:
-                return KeyboardInterrupt()  # nothing was touched: let the user out
-        if known is None or isinstance(exc, Refused):
-            return exc
-        error = Refused(known)
-        error.__cause__ = None
-        error.__suppress_context__ = True
+                self._start_over(pending, previous, False, ctx)
+                error = _still_unsafe(reason)
+            return error
+        if interrupted:
+            reason = "Interrupted before the run started."
+        else:
+            reason = known or str(exc) or type(exc).__name__
+        if pending is not None:
+            self._abandon(
+                pending, "aborted" if interrupted or stopped else "failed", reason
+            )
+        self._start_over(pending, previous, True, ctx)
+        if ctx.get("again") and not interrupted:
+            return KeyboardInterrupt()  # nothing was touched: let the user out
         return error
 
     def _start_over(
@@ -570,6 +622,7 @@ class Session:
                 return
             ctx["over"] = True
             self._starting = False
+            self._start_over_event.set()
             if restore and pending is not None and self._run is pending:
                 self._run = previous
 
@@ -922,6 +975,13 @@ class Session:
         self._signal(run, "run.resume")
 
     def stop(self) -> bool:
+        """Ask the run to stop. True if a Stop was started (or, while a start is still
+        checking or connecting, remembered: that start then ends with `StoppedBeforeStart`).
+
+        Call it from any thread; do not call it from inside a signal handler, which may have
+        interrupted code holding a lock of the session: let the handler set a flag and have
+        another thread call `stop()`.
+        """
         with self._lock:
             run = self._run
             if self._starting and (run is None or run.finished.is_set()):
@@ -938,17 +998,27 @@ class Session:
         if not run.machine.stop():
             return False
         self._signal(run, "run.stop")
+        if run.worker is not None:  # else `_begin` arms it when the experiment is there
+            self._arm_grace(run)
+        return True
+
+    def _arm_grace(self, run: _Run) -> None:
+        """Start the clock after which an experiment that ignores Stop is killed (once)."""
         timer = threading.Timer(self._settings.stop_grace, self._overdue, args=(run,))
         timer.daemon = True
         with self._lock:
+            if run.timer is not None:
+                return
             run.timer = timer
             if run.ending:
-                return True
+                return
         timer.start()
-        return True
 
     def _overdue(self, run: _Run) -> None:
         """The experiment ignored Stop for the whole grace: kill its worker."""
+        worker = run.worker
+        if worker is None:
+            return
         with self._lock:
             if run.ending:
                 return
@@ -960,8 +1030,7 @@ class Session:
             text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
             f"its process is killed.",
         )
-        if run.worker is not None:
-            run.worker.kill()
+        worker.kill()
 
     # the end
 
@@ -1005,8 +1074,10 @@ class Session:
         """Claim the end of the run's body (once) and finish it on a session thread.
 
         `abandon`: the experiment is not asked, it is killed before the instruments are made
-        safe, and nothing waits for it to have started. Safe to call again, and again after an
-        interrupt: the first call fixes the outcome, every call makes sure the thread runs.
+        safe, and nothing waits for it to have started. Safe to call again, and again after
+        an interrupt: the claim is the one assignment `ending = True`, made after the
+        finisher and `abandon` are in place, so an interrupt can never leave a run claimed
+        and without a finisher; every call makes sure the thread has started.
         """
         thread = threading.Thread(
             target=self._finish,
@@ -1016,10 +1087,10 @@ class Session:
         )
         with self._lock:
             if not run.ending:
-                run.ending = True
                 run.finisher = thread
                 run.abandon = abandon
-        if run.abandon:
+                run.ending = True  # last: the claim
+        if abandon:
             run.started.set()
         self._launch(run)
 
@@ -1031,36 +1102,57 @@ class Session:
         try:
             thread.start()
         except RuntimeError:
-            pass  # already started
+            if thread.ident is None:  # not "already started": it could not start
+                raise
 
     def _release(self, run: _Run) -> None:
         """Give back the instruments the run held (once)."""
         if run.held:
-            self._instruments.release(run.used)
             run.held = False
+            self._instruments.release(run.used)
+
+    def _note(self, run: _Run, notes: list[str], text: str) -> None:
+        """An error of the ending itself, swallowed so the ending goes on: kept and logged."""
+        notes.append(text)
+        try:
+            self._emit("log", run.id, source="core", text=text, level="error")
+        except Exception:
+            pass
 
     def _finish(self, run, outcome, error, detail) -> None:
+        """The one ending of a run. No step may stop the others: each is guarded, and the
+        instruments' `safe` comes before anything that can fail for another reason."""
+        notes: list[str] = []  # errors of the ending itself
+        not_safe: tuple[str, ...] = ()
+        made_safe = False
         try:
             if run.abandon and run.worker is not None:
-                run.worker.kill()  # the experiment first: it may be setting voltages
+                self._guard(run, notes, "kill the experiment", run.worker.kill)
             run.started.wait(_STARTED_WAIT)
             with self._lock:
                 timer = run.timer
                 lost = run.lost
             if timer is not None:
-                timer.cancel()
+                self._guard(run, notes, "cancel the stop timer", timer.cancel)
             if lost is not None:
                 outcome, error = "failed", lost
             crashed = outcome == "crashed"
-            unsaved = self._save_problem(run)
+            unsaved = self._guard(
+                run, notes, "look for a failed write", self._save_problem, run
+            )
             if unsaved is not None:  # the data was not kept: the run failed
                 outcome, error = "failed", unsaved
                 detail = {"type": "RecordError", "message": unsaved}
             run.detail = detail
-            run.machine.body_ended(outcome, error)
-            if crashed:
-                self._signal(run, "run.stop")  # a call still running must end
-            not_safe = self._make_safe(run)
+            self._guard(
+                run, notes, "end the run's body", run.machine.body_ended, outcome, error
+            )
+            if crashed:  # a call still running must end
+                self._guard(
+                    run, notes, "signal the stop", self._signal, run, "run.stop"
+                )
+            not_safe = self._make_safe(run, notes)
+            made_safe = True
             for name in run.touched():
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
@@ -1072,59 +1164,112 @@ class Session:
                         and name not in run.begun
                     ):
                         continue  # its begin never arrived
-                    self._emit(
-                        "log",
-                        run.id,
-                        source="core",
-                        text=f"run.end of {name} failed: {exc}",
-                    )
-            run.machine.made_safe(not_safe)
+                    self._note(run, notes, f"run.end of {name} failed: {exc}")
+            self._guard(
+                run,
+                notes,
+                "report the instruments safe",
+                run.machine.made_safe,
+                not_safe,
+            )
             run.final_seen.wait(_FINAL_WAIT)
+        except Exception as exc:  # nothing above should get here; if it does, say so
+            self._note(run, notes, f"the ending failed: {type(exc).__name__}: {exc}")
         finally:
-            if run.worker is not None:
-                run.worker.stop(2.0)
-            self._release(run)
+            self._end_of(run, error, not_safe, made_safe, notes)
+
+    def _guard(self, run: _Run, notes: list[str], what: str, step, *args):
+        """Call `step`; an error is recorded (in `notes` and the log) and the ending goes on."""
+        try:
+            return step(*args)
+        except Exception as exc:
+            self._note(run, notes, f"could not {what}: {type(exc).__name__}: {exc}")
+            return None
+
+    def _end_of(self, run, error, not_safe, made_safe, notes) -> None:
+        """The last steps of every ending; each in its own `finally`, `finished` the last."""
+        result: RunResult | None = None
+        try:
+            try:
+                worker = run.worker
+                if worker is not None:
+                    try:
+                        worker.stop(2.0)
+                    except Exception as exc:
+                        self._note(run, notes, f"could not stop the experiment: {exc}")
+                        self._guard(run, notes, "kill the experiment", worker.kill)
+            finally:
+                try:
+                    self._release(run)
+                except Exception as exc:
+                    self._note(run, notes, f"could not release: {exc}")
             final = run.final
-            machine_state = run.machine.state
+            if final is not None:
+                state, text = final.new, final.error
+                safe, unsafe = bool(final.safe), final.not_safe
+            else:  # the machine did not finish: say what the ending knows
+                state, text = RunState.FAILED, error
+                unsafe = tuple(not_safe)
+                safe = made_safe and not unsafe
+                if made_safe and not unsafe:
+                    pass
+                elif not unsafe:
+                    unsafe = ("the instruments were not made safe",)
+            if notes:
+                extra = "; ".join(notes)
+                text = f"{text} ({extra})" if text else extra
             result = RunResult(
                 run=run.id,
-                state=final.new if final else machine_state,
-                error=final.error if final else error,
+                state=state,
+                error=text,
                 error_detail=run.detail,
-                safe=bool(final.safe) if final else False,
-                not_safe=final.not_safe if final else (),
+                safe=safe,
+                not_safe=unsafe,
                 folder=run.folder,
             )
-            self._close_record(
-                run,
-                result.state.value if final else "failed",
-                result.error,
-                result.safe,
-                result.not_safe,
-            )
+            try:
+                self._close_record(
+                    run,
+                    state.value,
+                    result.error,
+                    result.safe,
+                    result.not_safe,
+                )
+            except Exception as exc:
+                self._note(run, notes, f"could not close the record: {exc}")
+        finally:
             run.result = result
             run.finished.set()
 
-    def _make_safe(self, run: _Run) -> tuple[str, ...]:
-        """`safe` on each instrument that began, each on its own; the texts of failures."""
+    def _make_safe(self, run: _Run, notes: list[str] | None = None) -> tuple[str, ...]:
+        """`safe` on each instrument that began, each on its own; the texts of failures.
+
+        Nothing an instrument (or the bookkeeping around it) raises keeps `safe` from the
+        ones after it.
+        """
         not_safe: list[str] = []
         for name in run.touched():
-            if name not in run.lost_names:
-                try:
-                    not_safe += self._ask_safe(run, name)
-                    continue
-                except InstrumentLost as exc:
-                    self._note_lost(run, name, exc)
-                except RemoteError as exc:
-                    if exc.type == "StaleRun" and name not in run.begun:
-                        continue  # its begin never arrived: nothing to make safe
-                    not_safe.append(f"{name}: {exc.type}: {exc.message}")
-                    continue
-                except Exception as exc:
-                    not_safe.append(f"{name}: {type(exc).__name__}: {exc}")
-                    continue
-            not_safe += self._recover(run, name)
+            try:
+                not_safe += self._safe_one(run, name)
+            except Exception as exc:
+                text = f"{name}: could not be made safe: {type(exc).__name__}: {exc}"
+                not_safe.append(text)
+                self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
+
+    def _safe_one(self, run: _Run, name: str) -> list[str]:
+        if name not in run.lost_names:
+            try:
+                return self._ask_safe(run, name)
+            except InstrumentLost as exc:
+                self._note_lost(run, name, exc)
+            except RemoteError as exc:
+                if exc.type == "StaleRun" and name not in run.begun:
+                    return []  # its begin never arrived: nothing to make safe
+                return [f"{name}: {exc.type}: {exc.message}"]
+            except Exception as exc:
+                return [f"{name}: {type(exc).__name__}: {exc}"]
+        return self._recover(run, name)
 
     def _ask_safe(self, run: _Run, name: str) -> list[str]:
         """One `safe` call; the texts of the roles that did not reach it."""
@@ -1231,11 +1376,17 @@ class Session:
     # closing
 
     def close(self) -> None:
-        """Stop an active run, wait for it to end safely, then close everything."""
+        """Stop an active run (or a start still checking), wait for it to end safely, then
+        close everything."""
         with self._lock:
             if self._closed:
                 return
             self._closed = True
+            run = self._run
+            if self._starting and (run is None or run.finished.is_set()):
+                self._stop_early = True  # that start ends before anything begins
+        self._start_over_event.wait(_CLOSE_WAIT)
+        with self._lock:
             run = self._run
         if run is not None and not run.finished.is_set():
             self.stop()
@@ -1259,6 +1410,23 @@ _NO_LIMITS = (
     "The operator accepted a run without limits and takes responsibility "
     "for any damage."
 )
+
+
+def _carry(error: BaseException, result: RunResult | None) -> None:
+    """Hang the result of a run that was made safe (or not) on the error of its start."""
+    try:
+        error.run_result = result  # type: ignore[attr-defined]
+    except AttributeError:
+        pass
+
+
+def _still_unsafe(reason: str) -> Refused:
+    error = Refused(
+        f"{reason} The run is still being brought to its safe state and the instruments "
+        f"may NOT be safe."
+    )
+    error.not_safe_unknown = True
+    return error
 
 
 def _core_version() -> str:

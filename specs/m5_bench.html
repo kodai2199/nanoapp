@@ -13,9 +13,9 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M5</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-29</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M5</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-11-29</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M5 · Bench</h1>
-  <p class="text-xl opacity-90 max-w-3xl" data-lavish-revision="r2">Version 1.0 · approved by Giulio · 29 Nov 2026. Needs M2, M4, M4.1. Serves A3 (roles, not models) and A8 (every run ends safe). Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
+  <p class="text-xl opacity-90 max-w-3xl" data-lavish-revision="r3">Version 1.1 · approved as 1.0 by Giulio, tightened while building · 29 Nov 2026. Needs M2, M4, M4.1. Serves A3 (roles, not models) and A8 (every run ends safe). Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
 </header>
 
 <section class="space-y-4" id="summary">
@@ -26,6 +26,26 @@
     <div class="rounded-box bg-base-200 p-4"><dt class="font-semibold">Done when</dt><dd class="opacity-80">from an empty data folder, with keyboard only: new user, new group, open; turn on simulated instruments in Settings; add the simulated source meter; bind gate and drain; set limits; set the gate to 2 V by hand and watch it walk there; the bench reads "ready" and shows live readings; close and reopen the app: one Enter and the same bench is ready again. <code class="p">python -m nanoapp_core run transfer-curve --data ... --user ... --group ...</code> runs on the bench the window saved.</dd></div>
     <div class="rounded-box bg-base-200 p-4"><dt class="font-semibold">Not in M5</dt><dd class="opacity-80">experiments, Start/Stop, plots (M6). The Keithley driver and the search of real buses (M9): M5 builds the search mechanism and the simulated driver uses it. Installing plugins from the window (M7). Named bench presets. A current limit per channel (M9, with the Keithley driver).</dd></div>
   </dl>
+</section>
+
+<section class="space-y-4" id="tightened">
+  <h2 class="text-2xl font-bold">Tightened while building (version 1.1)</h2>
+  <p class="max-w-3xl">Reviews of the code found places where version 1.0 was silent or too loose. Each rule below is in the code and has a test. They all make the bench stricter, never looser.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>What</th><th>Rule now</th><th>Why</th></tr></thead>
+    <tbody>
+    <tr><th>The delay between steps</th><td>Between two steps of a channel the delay always passes, whatever else is pressed meanwhile</td><td>Pressing Set repeatedly could send steps faster than the limit</td></tr>
+    <tr><th>Limits and channel during a walk</th><td>While a channel walks, or outputs go to zero, its limits and its channel cannot be changed</td><td>Clearing the largest step mid-walk turned the rest into one jump</td></tr>
+    <tr><th>A maximum below the present value</th><td>Refused: bring the channel down first</td><td>The channel would sit above its own limit</td></tr>
+    <tr><th>A channel away from zero</th><td>Nothing detaches it: disconnecting or removing its instrument, changing its address or its channel, and clearing its limits are refused until outputs are at zero. Leaving the group still brings them to zero by itself</td><td>A 2 V output was left on a disconnected instrument with nothing on screen saying so</td></tr>
+    <tr><th>An instrument lost with an output up</th><td>Shown as not safe, with the last value, until it is connected again and brought to zero; the bench is not ready meanwhile</td><td>The window must never look calm while a sample may be under voltage</td></tr>
+    <tr><th>Leaving when outputs do not reach zero</th><td>Two phases: zero first, with the instruments still connected; they are released only after a clean zero or your “Leave anyway”. “Try again” really tries again, “Stay” goes back to the bench</td><td>The first version released the instruments before asking</td></tr>
+    <tr><th>Every way out of a group</th><td>Leaving, another group or user, the finder, removing the user or group, changing the data folder, the simulated switch and closing the window all pass through the same check</td><td>Some paths skipped it</td></tr>
+    <tr><th>Limits incomplete</th><td>A channel with only some limits set is treated as without limits: amber “Limits incomplete”, and it needs the 10-second acceptance</td><td>A maximum without a largest step still allows a jump</td></tr>
+    <tr><th>Enter on an instrument</th><td>Connects it, or tries again; on a connected instrument it opens the menu, where Disconnect lives</td><td>A stray Enter must never disconnect</td></tr>
+    <tr><th>Ctrl+C on the command line</th><td>A Ctrl+C at any moment after a run has begun ends it as aborted with outputs at zero</td><td>Found while testing: an early Ctrl+C skipped the safe stop (a defect of M2, fixed here)</td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section class="space-y-4" id="old">
@@ -46,6 +66,7 @@
   <h2 class="text-2xl font-bold">The picture</h2>
   <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m5_bench_frame/bench.png" alt="The bench screen in the light scheme, ready state: side bar, header with Ready, instrument and channel cards, status line" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">The bench in the frame of M4.1. Nothing new in the frame itself: side bar, header with one main action, cards, status line.</figcaption></figure>
   <figure class="rounded-box bg-base-200 p-3 space-y-2"><img src="m5_bench_frame/bench-attention.png" alt="The bench screen in the dark scheme: one channel card with no limits in amber and one instrument not reachable in red" width="100%" style="max-width:100%;border-radius:8px"><figcaption class="opacity-80">The same screen when something needs attention: amber for a channel without limits, red for an instrument that cannot be reached.</figcaption></figure>
+  <p class="max-w-3xl opacity-80">Pictures of every state as built, in both schemes and languages, are drawn by <code class="p">python -m nanoapp.shots</code>; labels are a little shorter than in these mockups (“Step delay”).</p>
 </section>
 
 <section class="space-y-4" id="screen">
@@ -69,11 +90,11 @@
       </ul></article>
     <article class="rounded-box bg-base-200 p-4 space-y-3"><h3 class="font-semibold text-lg">3 · Limits and readings (on each channel card)</h3>
       <ul class="list-disc pl-5 space-y-2 opacity-90">
-        <li>Limits: the fields the role declares. For a source meter: Maximum voltage (V, either sign), Largest step (V), Delay between steps (s). Checked as you type (a number, not negative, step above zero), saved at once, sent to the driver at the start of every run (M2). During a run (M6) they are locked.</li>
-        <li>A channel with every limit set shows "Limits set". A channel with none shows "No limits" in amber and the button "Work without limits…".</li>
+        <li>Limits: the fields the role declares. For a source meter: Maximum voltage (V, either sign), Largest step (V), Step delay (s). Checked as you type (a number, not negative, step above zero), saved at once, sent to the driver at the start of every run (M2). During a run (M6) they are locked.</li>
+        <li>A channel with every limit set shows "Limits set". A channel with none shows "No limits" in amber, one with only some set shows “Limits incomplete” and the button "Work without limits…".</li>
         <li>The 10-second warning (rule A8): "Work without limits…" opens a dialog that names the channel and says what it means ("NanoApp will send gate whatever voltage an experiment asks, in one jump"). Its confirm button is disabled and counts down from 10; Cancel has the focus; "Set limits" is the other way out. Accepting lasts until you leave the group, change that channel or close the app; it is never saved. While it lasts, the card and the status line say "No limits, accepted" in amber, and (M6) the run's log records it.</li>
         <li>Readings: each bound, connected channel shows its voltage and current, refreshed about once a second while no run is active, with the time of the reading; "–" when not connected. During a run (M6) the same panel shows what the run last set and read, without extra traffic to the instrument: the panel is built in M5 so that M6 places it on the run screen.</li>
-        <li>Setting a voltage by hand: each bound, connected channel has a field 'Set to' and a Set button (Enter in the field). The channel walks there under its limits: beyond the maximum voltage it is refused in place, a larger change goes in steps with the delay, and the reading follows. Esc or 'Outputs to zero' stops a walk and returns to 0 V. It is not offered on a channel without limits (unless the 10-second acceptance was given) and is locked during a run (M6). The value is never saved.</li>
+        <li>Setting a voltage by hand: each bound, connected channel has a field 'Set to' and a Set button (Enter in the field). The channel walks there under its limits: beyond the maximum voltage it is refused in place, a larger change goes in steps with the delay, and the reading follows. Esc or 'Outputs to zero' stops a walk and returns to 0 V. It is not offered on a channel without limits (unless the 10-second acceptance was given) and is locked during a run (M6). The value is never saved. While a channel is away from zero its quiet line says “set to 2 V”.</li>
         <li>"Outputs to zero" (header's secondary button; also in the finder): walks every bound channel back to 0 V under its limits, the same safe state a run ends with. Leaving the group or closing the app does the same first, and says so while it does; if the window dies, each driver brings its own channels to zero before it exits.</li>
       </ul></article>
   </div>
@@ -82,7 +103,7 @@
 <section class="space-y-4" id="ready">
   <h2 class="text-2xl font-bold">Ready, and the one main action</h2>
   <p class="max-w-3xl">The header's main action is always the next thing the bench needs: "Add instrument" → "Choose channels" (focus goes to the first unbound channel) → "Connect" → none: the header says "Ready" in green with a one-line summary ("gate smu1·a, drain smu1·b · limits set"). M6 puts "Experiments ↵" there. The status line's right side always shows the instruments in use and their state ("smu1 connected", "smu1 not reachable", "No instruments in use"), on every screen inside the group.</p>
-  <p class="max-w-3xl">Ready means: at least one role is bound; every instrument in use is connected; every bound channel has limits, or the 10-second acceptance.</p>
+  <p class="max-w-3xl">Ready means: at least one role is bound; every instrument in use is connected; every bound channel has limits, or the 10-second acceptance; no channel is reported as not safe; every bound role's instrument is on this PC. With a channel accepted without limits the header says so in amber (“Ready · … · gate without limits”), never “limits set”.</p>
 </section>
 
 <section class="space-y-4" id="states">
@@ -101,7 +122,9 @@
     <tr><th>Damaged bench or instrument file</th><td>Kept beside itself as <code class="p">.damaged</code>, the bench starts empty, a message says where the copy is (as Settings does)</td></tr>
     <tr><th>Plugin with a problem, or not for this operating system</th><td>Listed with the reason; its instruments show it; nothing else is blocked</td></tr>
     <tr><th>Simulated instruments turned off</th><td>Simulated instruments are hidden; a channel bound to one says 'smu1 is simulated: turned off in Settings'; with no real driver the empty bench offers the switch</td></tr>
-    <tr><th>Leaving or closing with an output not at zero</th><td>'Bringing outputs to zero…' with the channels and their readings; the window waits; a channel that cannot be brought to zero is reported in red and the user decides</td></tr>
+    <tr><th>Leaving or closing with an output not at zero</th><td>“Bringing outputs to zero…” with the channels and their readings; the instruments stay connected. If a channel does not reach zero: a red list with the reason of each and three ways on: Try again, Stay, Leave anyway</td></tr>
+    <tr><th>Limits incomplete</th><td>Amber tag and “Work without limits…”, as with no limits</td></tr>
+    <tr><th>An instrument lost with an output up</th><td>Red “not safe” with the last value on the header and when leaving; not ready until it is connected again and at zero</td></tr>
     <tr><th>Leaving the group, or closing the app</th><td>Instruments are disconnected and their worker processes end; no process is left behind</td></tr>
     </tbody>
   </table></div>
@@ -110,7 +133,7 @@
 <section class="space-y-4" id="keys">
   <h2 class="text-2xl font-bold">Keys</h2>
   <p class="max-w-3xl">Same rules as M4.1; the status line shows exactly these.</p>
-  <p class="max-w-3xl">Arrows move among cards · Tab into a card's fields · Enter on an instrument: connect or disconnect; in a field: apply · Enter in 'Set to': walk there · Esc during a walk: stop and return to zero · Ctrl+I add instrument · Menu key or Shift+F10: the card's menu · Del: remove the focused instrument (confirmation) · Ctrl+K finder, which gains: Add instrument, Connect all, Disconnect all, Outputs to zero, Search again · Esc: close what is open, else back to all groups.</p>
+  <p class="max-w-3xl">Arrows move among cards · Tab into a card's fields · Enter on an instrument: connect it or try again; on a connected one, its menu; in a field: apply · Enter in 'Set to': walk there · Esc during a walk: stop and return to zero · Ctrl+I add instrument · Menu key or Shift+F10: the card's menu · Del: remove the focused instrument (confirmation) · Ctrl+K finder, which gains: Add instrument, Connect all, Disconnect all, Outputs to zero, Search again · Esc: close what is open, else back to all groups. · Up and Down on a closed channel box open its list (they never change the channel by themselves)</p>
 </section>
 
 <section class="space-y-4" id="author">
@@ -143,7 +166,7 @@
     <tr id="f4"><th>F4</th><td>Every instrument state of M2 plus "preparing the driver" is shown with colour and words and its reason; connecting, a slow driver build and a dead instrument never freeze the window (the window answers a key within 100 ms throughout)</td><td>tests with a driver that never answers, one that fails, one that builds slowly</td><td>A8, A10</td></tr>
     <tr id="f5"><th>F5</th><td>Only channels that can play a role are offered; one channel, one role; an unknown instrument is shown, not dropped</td><td>tests</td><td>A3</td></tr>
     <tr id="f6"><th>F6</th><td>Limit fields come from the role's declaration; invalid input is refused in place with the reason and never saved; valid input is saved at once and is what the next run receives</td><td>tests, plus a command-line run on the saved bench that is refused beyond the limit</td><td>A8</td></tr>
-    <tr id="f7"><th>F7</th><td>The 10-second warning: confirm cannot be pressed, clicked or reached by any key before 10 s (clock injected in tests); Cancel focused; acceptance ends on leaving the group, changing the channel, or restart; it is never written to a file</td><td>tests</td><td>A8</td></tr>
+    <tr id="f7"><th>F7</th><td>The 10-second warning: confirm cannot be pressed, clicked or reached by any key before 10 s (clock injected in tests); Cancel focused; acceptance ends on leaving the group, changing the channel, or restart; it is never written to a file. A channel with incomplete limits is under the same rule.</td><td>tests</td><td>A8</td></tr>
     <tr id="f8"><th>F8</th><td>Readings refresh about once a second while connected and idle, show "–" otherwise, and stop when the screen is left; reading never changes an output</td><td>tests on the simulated meter (its history shows no set)</td><td></td></tr>
     <tr id="f9"><th>F9</th><td>"Outputs to zero" brings every bound channel to 0 V under its limits and reports a channel that could not be made safe</td><td>tests</td><td>A8</td></tr>
     <tr id="f10"><th>F10</th><td>Ready is computed by the core, not the window; the header's main action is always the next thing needed</td><td>tests of each state</td><td></td></tr>
@@ -151,9 +174,10 @@
     <tr id="f12"><th>F12</th><td>Every state above exists in both schemes and both languages, by keyboard alone and by mouse alone, at the minimum window size, with 60-character names; pictures of each by <code class="p">python -m nanoapp.shots</code></td><td>the M4.1 lint, focus-walk and picture tests extended</td><td></td></tr>
     <tr id="f13"><th>F13</th><td>A driver with no <code class="p">discover</code> and an experiment plugin unchanged since M2 work on the bench; the SDK still imports the standard library only and still runs on Python 3.11</td><td>the existing test plugins, boundary tests</td><td></td></tr>
     <tr id="f14"><th>F14</th><td>Tests never open a real instrument, never write under the real home; no real VISA anywhere in M5</td><td>the home guard, source check</td><td></td></tr>
-    <tr id="f15"><th>F15</th><td>Setting a voltage by hand walks the channel under its limits (refused beyond the maximum; steps and delay as in a run), can be stopped, is refused on a channel without limits unless accepted, and is never saved</td><td>tests on the simulated meter's history</td><td>A8</td></tr>
-    <tr id="f16"><th>F16</th><td>Leaving the group, closing the app or losing the window brings every output to zero before the instruments are released; a channel that cannot be made safe is reported, never hidden</td><td>tests, including killing the app's process while a channel is at 2 V</td><td>A8</td></tr>
+    <tr id="f15"><th>F15</th><td>Setting a voltage by hand walks the channel under its limits (refused beyond the maximum; steps and delay as in a run), can be stopped, is refused on a channel without limits unless accepted, and is never saved. The delay between two steps always holds; limits and the channel cannot change during a walk.</td><td>tests on the simulated meter's history</td><td>A8</td></tr>
+    <tr id="f16"><th>F16</th><td>Leaving the group, closing the app or any other way out first brings every output to zero with the instruments still connected; they are released only after a clean zero or the user’s “Leave anyway”. If the window dies, each driver brings its own channels to zero. A channel that cannot be made safe, or an instrument lost with an output up, is reported, never hidden</td><td>tests, including killing the app's process while a channel is at 2 V</td><td>A8</td></tr>
     <tr id="f17"><th>F17</th><td>With "Show simulated instruments" off, no simulated driver is searched, offered or listed, and benches that name one keep their content</td><td>tests of both positions of the switch</td><td></td></tr>
+    <tr id="f18"><th>F18</th><td>Nothing detaches a channel that is away from zero (disconnect, remove, change of address or channel, clearing limits are refused until outputs are at zero)</td><td>tests on the simulated meter</td><td>A8</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -168,6 +192,7 @@
     <tr><th>Q3 · Current limit (compliance)</th><td>With the Keithley driver in M9; the bench form shows it by itself then</td><td>Lavish, 29 Nov</td></tr>
     <tr><th>Q4 · Setting a voltage by hand</th><td>Yes: a field per channel, under the same limits and steps</td><td>Lavish, 29 Nov</td></tr>
     <tr><th>Q5 · Simulated source meter</th><td>Offered only after turning on "Show simulated instruments" in Settings</td><td>Lavish, 29 Nov</td></tr>
+    <tr><th>After approval</th><td>The rules of “Tightened while building”</td><td>Reviews, 29 Nov</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -175,7 +200,8 @@
 </main>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Draft 0.1", "timestamp": "2026-11-28T23:00:00Z", "summary": "First draft for review: bench in the M4.1 frame, five open questions" },
- { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-29T08:00:00Z", "summary": "Approved. Q1 to Q5 decided: voltage by hand under limits (F15, F16), simulated instruments behind a setting (F17), current limit moved to M9" }]
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-29T08:00:00Z", "summary": "Approved. Q1 to Q5 decided: voltage by hand under limits (F15, F16), simulated instruments behind a setting (F17), current limit moved to M9" },
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-11-29T16:00:00Z", "summary": "As built: ten stricter rules found by reviews (step delay, limits locked during a walk, nothing detaches a channel away from zero, two-phase leaving, incomplete limits, F18)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

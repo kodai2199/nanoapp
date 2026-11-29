@@ -6,6 +6,7 @@ and a recording spy on the instruments' requests; no real sleeping."""
 
 import importlib.util
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -199,6 +200,18 @@ def snapshot(root):
     }
 
 
+def accepts(node, folder):
+    """Every key or string value under node that says "accept" (the folder's name may)."""
+    if isinstance(node, dict):
+        found = [k for k in node if "accept" in k.lower()]
+        return found + [m for v in node.values() for m in accepts(v, folder)]
+    if isinstance(node, list):
+        return [m for v in node for m in accepts(v, folder)]
+    if isinstance(node, str) and "accept" in node.replace(str(folder), "").lower():
+        return [node]
+    return []
+
+
 def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
     rig = connected(make_rig, tmp_path, group(gate="m1:a", drain=("m1:b", FULL)))
     before = snapshot(tmp_path)
@@ -213,8 +226,9 @@ def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
     rig.live.set_limit("gate", "max_voltage", "3")
     assert rig.role("gate").accepted  # still, in memory: three limits not all set
     for path in (rig.instruments_path, rig.bench_path):
-        text = path.read_text(encoding="utf-8").replace(str(tmp_path), "")
-        assert "accept" not in text.lower()  # the folder's name has the word in it
+        # parsed, not raw: a Windows path is written with doubled backslashes
+        mentions = accepts(tomllib.loads(path.read_text(encoding="utf-8")), tmp_path)
+        assert not mentions, f"{path.name}: {mentions}"
         assert [p.name for p in path.parent.iterdir()] == [path.name]
     rig.close()
     again = make_rig(write=False).open()

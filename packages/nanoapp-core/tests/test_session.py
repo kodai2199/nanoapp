@@ -141,9 +141,28 @@ class Rig:
     def count_points(self):
         return len(self.points())
 
-    def finish(self, timeout=20.0):
+    def wait_final(self, run=None, timeout=WAIT):
+        """Wait until the listener has been given the run's final state: the session
+        delivers events on its own thread, so a run can be over (`wait()` returns, a
+        failed `start()` raises) before the last event has reached `events`."""
+
+        def final(events):
+            return any(
+                e.kind == "run"
+                and e.data["state"] in ("done", "aborted", "failed")
+                and (run is None or e.run == run)
+                for e in events
+            )
+
+        assert self.wait_for(final, timeout), "the final run event was not delivered"
+
+    def finish(self, timeout=20.0, final_event=True):
+        """The run's result, once its final event has been delivered too (not for a run
+        whose state machine was broken on purpose: it says no final state)."""
         result = self.session.wait(timeout)
         assert result is not None, "the run did not end"
+        if final_event:
+            self.wait_final(result.run)  # in order: all earlier events are in too
         return result
 
     def run(self, experiment, params=None, **kwargs):

@@ -335,6 +335,7 @@ def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
         rig.session.start(exp("sweep"))
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
     assert rig.session.wait(0.1) is None  # no run is left behind
+    rig.wait_final()
     assert rig.states() == ["starting", "making safe", "failed"]
     monkeypatch.undo()
     result = rig.run(exp("sweep"))  # a later start works
@@ -357,6 +358,7 @@ def test_a_refusal_by_the_second_instrument_is_not_a_failure_to_be_safe(make, tm
         ("m", "safe"),
         ("m", "run.end"),
     ]
+    rig.wait_final()
     assert rig.states()[-1] == "failed"
 
 
@@ -445,6 +447,7 @@ def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
     assert filemeter.last(tmp_path / "m") in (ZERO, None)
     assert_no_experiment(rig)
+    rig.wait_final()
     assert rig.states()[-1] == "failed"
 
 
@@ -462,6 +465,7 @@ def test_a_worker_that_dies_during_start_ends_safe(make, tmp_path, monkeypatch):
     with pytest.raises(Refused):
         rig.session.start(exp("sweep"))
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
+    rig.wait_final()
     assert rig.states()[-1] == "failed"
     assert rig.session.wait(0.1) is None and rig.session._starting is False
     monkeypatch.undo()

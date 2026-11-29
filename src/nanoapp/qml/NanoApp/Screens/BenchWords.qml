@@ -3,6 +3,9 @@ import QtQuick
 
 // The words of the bench: what the Bench bridge says in codes, as sentences people read.
 QtObject {
+    // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
+    readonly property var blankLimit: ({ name: "", unit: "", text: "", error: "", good: "", fromFile: false })
+
     function kind(name) {
         switch (name) {
         case "SourceMeter":

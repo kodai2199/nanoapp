@@ -36,7 +36,7 @@ AppChannelCard {
 
     function limitAt(index: int): var {
         // A field outlives its limit for a moment when the role changes: it reads blank, never undefined.
-        return root.entry.limits[index] ?? { name: "", unit: "", text: "", error: "", good: "", fromFile: false }
+        return root.entry.limits[index] ?? BenchWords.blankLimit
     }
 
     // Set to: nothing typed, nothing asked. Once the walk has started the field is empty (the quiet line says
@@ -126,24 +126,29 @@ AppChannelCard {
 
         Repeater {
             id: limitRow
-            model: root.entry.limits.length
+            model: root ? root.entry.limits.length : 0
 
             BenchLimitField {
+                id: field
                 required property int index
+                // `root` is null while the card is torn down and the delegate is still told to update: the
+                // delegate reads the card once here, and every binding below reads this.
+                readonly property var shown: root ? root.limitAt(index) : BenchWords.blankLimit
+                readonly property var owner: root ? root.entry : null
                 objectName: "limitField"
                 // A third each, whatever the label; a label that does not fit elides.
                 Layout.preferredWidth: 1
                 Layout.minimumWidth: 0
-                role: root.entry.name
-                limit: root.limitAt(index).name
-                label: BenchWords.limitLabel(root.limitAt(index).name)
-                unit: root.limitAt(index).unit
-                saved: root.limitAt(index).text
-                good: root.limitAt(index).good
-                fromFile: root.limitAt(index).fromFile
-                code: root.limitAt(index).error
-                detail: root.limitAt(index).error !== "" ? Bench.errorDetail(root.entry.name, root.limitAt(index).name) : ""
-                warn: root.limitAt(index).text === "" && !root.entry.accepted
+                role: field.owner ? field.owner.name : ""
+                limit: field.shown.name
+                label: BenchWords.limitLabel(field.shown.name)
+                unit: field.shown.unit
+                saved: field.shown.text
+                good: field.shown.good
+                fromFile: field.shown.fromFile
+                code: field.shown.error
+                detail: field.shown.error !== "" && field.owner ? Bench.errorDetail(field.owner.name, field.shown.name) : ""
+                warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
             }
         }
     }

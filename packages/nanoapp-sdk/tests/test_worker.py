@@ -1190,3 +1190,31 @@ def test_nothing_is_sent_after_the_run_has_ended(meter):
     count = core.count("run.readings")
     time.sleep(2.5 * READINGS_EVERY)  # the assertion is that nothing more arrives
     assert core.count("run.readings") == count
+
+
+def test_the_last_notice_comes_after_the_safe_walk_and_before_run_end_answers(meter):
+    core, path = meter
+    begin(core, binding("gate", "a"))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.4])
+    before = core.mark()
+    core.request("safe", run=1)
+    after_safe = core.mark()
+    core.request("run.end", run=1)
+    after_end = core.mark()
+    methods = [method for method, _ in core.notices]
+    last = max(i for i, method in enumerate(methods) if method == "run.readings")
+    assert before <= last < after_safe  # written before the reply to safe
+    assert core.notices[last][1]["readings"][-1]["set"] == {"voltage": 0.0}
+    assert "run.readings" not in methods[after_safe:after_end]  # nothing waited at end
+
+
+def test_the_end_of_input_with_a_notice_waiting_makes_safe_and_leaves_quietly(meter):
+    core, path = meter
+    begin(core, binding("gate", "a", max_step=0.25))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.25])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.close_input()  # the owner dies; the last notice is held back by the interval
+    assert core.exit_code() == 0
+    assert volts(path)[-1] == 0.0
+    assert core.stderr == ""

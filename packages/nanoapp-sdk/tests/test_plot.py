@@ -96,6 +96,24 @@ def test_a_plot_on_an_unknown_column_is_refused_like_a_pair():
     assert line == build.__code__.co_firstlineno + 4  # the "def bad" line
 
 
+@pytest.mark.parametrize("bad", [["a"], 3, None, ""])
+@pytest.mark.parametrize("side", [0, 1])
+def test_a_plot_column_must_be_a_non_empty_text_and_the_error_says_where(bad, side):
+    pair = ["x", "y"]
+    pair[side] = bad
+
+    def build():
+        @experiment(name="Bad", columns={"x": "", "y": ""}, plots=[Plot(*pair)])
+        def bad_one(run):
+            pass
+
+    message = refused(build)
+    assert message.startswith("test_plot.py:")
+    assert "column name" in message
+    line = int(message.split(":")[1].split()[0])
+    assert line == build.__code__.co_firstlineno + 2  # the "def bad_one" line
+
+
 def test_a_log_flag_must_be_true_or_false():
     def build():
         @experiment(

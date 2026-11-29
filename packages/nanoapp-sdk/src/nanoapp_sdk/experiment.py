@@ -172,6 +172,11 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
                     refuse(f'plots must be pairs such as ("x", "y"); got {plot!r}')
                 pair = tuple(plot)
             for column in pair:
+                if not isinstance(column, str) or not column:
+                    refuse(
+                        f"plot {pair!r}: each of the two must be a column name "
+                        f"(a non-empty text); got {column!r}"
+                    )
                 if column not in columns:
                     refuse(
                         f"plot {pair!r} uses '{column}', which is not in columns "

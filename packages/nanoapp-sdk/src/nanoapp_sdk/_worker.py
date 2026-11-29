@@ -13,8 +13,10 @@ notices it understands are the keys of ``_handlers`` and ``_notices`` of each cl
 from __future__ import annotations
 
 import builtins
+import collections
 import dataclasses
 import importlib
+import math
 import os
 import queue
 import signal
@@ -409,17 +411,33 @@ class _Readings:
     more, whatever the interval, and ends the bookkeeping. A failure here is printed to
     stderr once and never reaches the driver's call.
 
+    What is noted is recorded under ``_lock``; a notice is written to the pipe outside it,
+    so a reader that is slow holds up no other ``note``. ``_outbox`` keeps the notices in
+    the order they were made, and one sender at a time (``_send_lock``) writes them.
+
     Notice: ``run.readings`` ``{"run", "readings": [{"role", "channel", "set", "read",
     "age"}]}``; ``set`` is ``{quantity: value}`` (or ``{}``), ``read`` the same for what
     was read, ``age`` the seconds since the binding was last set or read.
     """
 
-    def __init__(self, notify, run, clock=time.monotonic, every=READINGS_EVERY):
+    def __init__(
+        self,
+        notify,
+        run,
+        clock=time.monotonic,
+        every=READINGS_EVERY,
+        timer=threading.Timer,
+    ):
         self._notify = notify
         self._run = run
         self._clock = clock
         self._every = every
+        self._make_timer = timer  # a seam: tests drive the timer by hand
         self._lock = threading.Lock()
+        self._send_lock = (
+            threading.Lock()
+        )  # one writer at a time; never taken under _lock
+        self._outbox: collections.deque = collections.deque()  # notices not yet written
         self._state: dict = {}  # binding name -> its entry and when it was touched
         self._dirty: list = []  # names changed since the last notice, in order
         self._sent = float("-inf")
@@ -430,9 +448,8 @@ class _Readings:
     def note(self, binding, quantity, kind, value) -> None:
         """``binding`` set (``kind`` "set") or read ("read") ``quantity`` to ``value``."""
         try:
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                return
-            if value != value or value in (float("inf"), float("-inf")):
+            value = _real(value)
+            if value is None:
                 return
             now = self._clock()
             with self._lock:
@@ -455,11 +472,12 @@ class _Readings:
                 due = self._sent + self._every - now
                 if due > 0:
                     if self._timer is None:
-                        self._timer = threading.Timer(due, self._fire)
+                        self._timer = self._make_timer(due, self._fire)
                         self._timer.daemon = True
                         self._timer.start()
                     return
-            self.flush()
+                self._queue(now)
+            self._send(wait=False)  # another sender, if there is one, takes it on
         except Exception:
             self._fail()
 
@@ -483,29 +501,61 @@ class _Readings:
         except Exception:
             self._fail()
 
+    def flush_quietly(self) -> None:
+        """``flush``, but a failure is only printed (once): for a caller that must go on."""
+        try:
+            self.flush()
+        except Exception:
+            self._fail()
+
     def flush(self) -> None:
-        """Send what waits now, whatever the interval."""
+        """Send what waits now, whatever the interval; it is written when this returns."""
         with self._lock:
             if self._closed or not self._dirty:
                 return
-            now = self._clock()
-            readings = [
-                {
-                    "role": entry["role"],
-                    "channel": entry["channel"],
-                    "set": dict(entry["set"]),
-                    "read": dict(entry["read"]),
-                    "age": max(0.0, now - entry["at"]),
-                }
-                for entry in (self._state[name] for name in self._dirty)
-            ]
-            self._dirty = []
-            self._sent = now
-            timer, self._timer = self._timer, None
-            if timer is not None:
-                timer.cancel()
-            # Written under the lock, so two notices never swap places on the wire.
-            self._notify("run.readings", run=self._run, readings=readings)
+            self._queue(self._clock())
+        self._send(wait=True)
+
+    def _queue(self, now) -> None:
+        """Make the notice of what waits and put it in the outbox (``_lock`` is held)."""
+        readings = [
+            {
+                "role": entry["role"],
+                "channel": entry["channel"],
+                "set": dict(entry["set"]),
+                "read": dict(entry["read"]),
+                "age": max(0.0, now - entry["at"]),
+            }
+            for entry in (self._state[name] for name in self._dirty)
+        ]
+        self._dirty = []
+        self._sent = now
+        timer, self._timer = self._timer, None
+        if timer is not None:
+            timer.cancel()
+        self._outbox.append(readings)
+
+    def _send(self, wait) -> None:
+        """Write the outbox in order. ``wait``: be sure it is written when this returns.
+
+        Without ``wait`` a call that finds another sender busy leaves its notices to it:
+        the sender looks at the outbox again after letting go, so none is left behind.
+        """
+        while True:
+            if not self._send_lock.acquire(blocking=wait):
+                return
+            try:
+                while True:
+                    with self._lock:
+                        if not self._outbox:
+                            break
+                        readings = self._outbox.popleft()
+                    self._notify("run.readings", run=self._run, readings=readings)
+            finally:
+                self._send_lock.release()
+            with self._lock:
+                if wait or not self._outbox:
+                    return
 
     def _fail(self) -> None:
         if not self._failed:
@@ -755,7 +805,7 @@ class _DriverWorker(_Worker):
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
-            active.readings.flush()  # the true last state: after the walk, 0 V
+            active.readings.flush_quietly()  # the true last state: after the walk, 0 V
             return {"results": results}
 
     def _end(self, params):
@@ -795,10 +845,32 @@ class _DriverWorker(_Worker):
                     except BaseException:
                         print(f"safe state failed: {name}", file=sys.stderr)
                         traceback.print_exc()
+            if run is not None:
+                run.readings.close()  # the pipe may be dead: nothing is left running
             self._release()
         finally:
             if got:
                 self._busy.release()
+
+
+def _real(value):
+    """``value`` as a number to send, or ``None``: a real, finite number that is no bool.
+
+    Anything with a ``__float__`` counts (a numpy float32, a ``Decimal``), without
+    importing what defines it; text is not a number here.
+    """
+    if isinstance(value, (bool, str, bytes, bytearray)):
+        return None
+    number = value
+    if not isinstance(value, (int, float)):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+    try:
+        return number if math.isfinite(number) else None
+    except OverflowError:  # an int too big for a float
+        return None
 
 
 def _role_names() -> set:

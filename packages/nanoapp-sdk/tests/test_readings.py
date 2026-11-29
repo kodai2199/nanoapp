@@ -6,15 +6,18 @@ on an event or a queue; the only sleeps are the ones where the assertion is that
 more arrives.
 """
 
+import io
 import queue
+import threading
 import time
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
 
-from nanoapp_sdk import roles
+from nanoapp_sdk import driver, roles
 from nanoapp_sdk._engine import Link
-from nanoapp_sdk._worker import READINGS_EVERY, _NotingLink, _Readings
+from nanoapp_sdk._worker import READINGS_EVERY, _DriverWorker, _NotingLink, _Readings
 
 WAIT = 5
 
@@ -201,3 +204,185 @@ def test_a_failure_of_the_bookkeeping_never_fails_the_call_and_is_logged_once(ca
 def test_the_interval_is_a_quarter_of_a_second_and_the_link_keeps_its_contract():
     assert READINGS_EVERY == 0.25
     assert issubclass(_NotingLink, Link)
+
+
+class Single:
+    """A number that is not an ``int`` or a ``float`` (a numpy float32, say)."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def __float__(self):
+        return self.value
+
+
+def test_any_real_number_is_taken_and_comes_out_as_a_plain_number():
+    readings, sent, clock = make(every=0.0)
+    for value in (Single(0.5), Decimal("0.25"), 3):
+        readings.note(binding(), "voltage", "read", value)
+    seen = [sent.get_nowait()[1]["readings"][0]["read"]["voltage"] for _ in range(3)]
+    assert seen == [0.5, 0.25, 3]
+    assert [type(v) for v in seen[:2]] == [float, float]
+    assert sent.empty()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        Single(float("nan")),
+        Decimal("Infinity"),
+        True,
+        False,
+        None,
+        "1.5",
+        b"1",
+        [1.0],
+        1j,
+        object(),
+        pytest.param(10**400, id="huge-int"),
+    ],
+)
+def test_what_is_not_a_finite_real_number_is_left_out(value):
+    readings, sent, clock = make(every=0.0)
+    readings.note(binding(), "voltage", "read", value)
+    readings.close()
+    assert sent.empty()
+
+
+def in_thread(call):
+    """Run ``call`` in a thread; the caller learns whether it came back."""
+    thread = threading.Thread(target=call, daemon=True)
+    thread.start()
+    return thread
+
+
+def blocking_writer():
+    """A ``notify`` that records the voltage of what it sends, and waits for ``gate``."""
+    sent, entered, gate = [], threading.Event(), threading.Event()
+
+    def notify(method, **params):
+        entered.set()
+        assert gate.wait(WAIT)
+        sent.append(params["readings"][0]["set"]["voltage"])
+
+    return notify, sent, entered, gate
+
+
+def test_a_slow_reader_holds_up_no_other_note_and_nothing_is_lost_or_reordered():
+    notify, sent, entered, gate = blocking_writer()
+    readings = _Readings(notify, 7, every=0.0)
+    gate_link, _ = noting(readings)
+    first = in_thread(lambda: gate_link.send("set_voltage", 0.1))
+    assert entered.wait(WAIT)  # the first write is now blocked
+    others = in_thread(lambda: [gate_link.send("set_voltage", v) for v in (0.2, 0.3)])
+    others.join(WAIT)
+    assert not others.is_alive()  # both notes came back while the write waits
+    assert sent == []
+    gate.set()
+    first.join(WAIT)
+    assert not first.is_alive()
+    assert sent == [0.1, 0.2, 0.3]
+
+
+class FakeTimer:
+    """A ``threading.Timer`` that runs only when the test calls ``fn``."""
+
+    made: list
+
+    def __init__(self, delay, fn):
+        self.delay, self.fn = delay, fn
+        self.daemon = False
+        self.started = self.cancelled = False
+
+    def start(self):
+        self.started = True
+
+    def cancel(self):
+        self.cancelled = True
+
+
+def test_a_note_racing_the_timer_is_neither_lost_nor_doubled_nor_out_of_order():
+    notify, sent, entered, gate = blocking_writer()
+    timers = []
+
+    def fake(delay, fn):
+        timers.append(FakeTimer(delay, fn))
+        return timers[-1]
+
+    clock = Clock()
+    readings = _Readings(notify, 7, clock=clock, every=1.0, timer=fake)
+    link, _ = noting(readings)
+    gate.set()
+    link.send("set_voltage", 0.1)  # at once
+    link.send("set_voltage", 0.2)  # inside the interval: the timer is set
+    assert len(timers) == 1 and timers[0].started and sent == [0.1]
+    gate.clear()
+    entered.clear()
+    firing = in_thread(timers[0].fn)  # the timer goes off and blocks in the write
+    assert entered.wait(WAIT)
+    noting_now = in_thread(lambda: link.send("set_voltage", 0.3))  # races it
+    noting_now.join(WAIT)
+    assert not noting_now.is_alive()
+    assert len(timers) == 2  # one timer, set again: not one per note
+    gate.set()
+    firing.join(WAIT)
+    assert not firing.is_alive()
+    timers[1].fn()  # the second timer
+    assert sent == [0.1, 0.2, 0.3]
+    readings.close()
+    assert len(timers) == 2
+
+
+def test_close_leaves_neither_a_timer_nor_a_thread():
+    before = threading.active_count()
+    readings, sent, clock = make(every=60)
+    link, _ = noting(readings)
+    link.send("set_voltage", 0.1)
+    link.send("set_voltage", 0.2)  # held: a real timer is waiting
+    timer = readings._timer
+    assert timer is not None
+    readings.close()
+    assert readings._timer is None
+    timer.join(WAIT)
+    assert not timer.is_alive()
+    assert threading.active_count() == before
+
+
+@driver(name="Memory", channels=("a",))
+class Memory(roles.SourceMeter):
+    def __init__(self):
+        self.v = 0.0
+
+    def connect(self, address=None):
+        pass
+
+    def set_voltage(self, channel, volts):
+        self.v = volts
+
+    def measure_voltage(self, channel):
+        return self.v
+
+    def measure_current(self, channel):
+        return 0.0
+
+
+def test_a_failing_flush_at_safe_changes_neither_the_reply_nor_the_results():
+    worker = _DriverWorker("m:Memory", Memory, io.BytesIO(), io.BytesIO())
+    failing = []
+
+    def notify(method, **params):
+        if failing:
+            raise ValueError("the notice cannot be written")
+
+    worker.notify = notify
+    worker._connect({"address": "x"})
+    bound = {"name": "gate", "channel": "a", "role": "SourceMeter", "limits": {}}
+    worker._begin({"run": 1, "bindings": [bound]})
+    worker._call({"run": 1, "name": "gate", "method": "set_voltage", "args": [0.5]})
+    worker._active.readings._every = 3600  # the walk's notice is held for the flush
+    failing.append(True)
+    assert worker._safe({"run": 1}) == {"results": {"gate": None}}
+    worker._end({"run": 1})

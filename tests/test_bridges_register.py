@@ -13,7 +13,7 @@ from nanoapp_core.names import SystemFolders
 pytest_plugins = ("tests.bridges_support",)
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "nanoapp"
-NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder", "Bench")
+NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder", "Bench", "Runs")
 
 
 def test_register_builds_and_wires_the_six(

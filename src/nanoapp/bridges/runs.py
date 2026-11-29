@@ -1,0 +1,927 @@
+"""The runs bridge: the runs of the open group, one of them opened, and what can be done with them.
+
+The list, an opened run and the exports are read and written off the window's thread, in jobs; what a
+job holds is plain data, never this bridge or any QObject (a PySide wrapper dropped on a thread would be
+destroyed there). The weak `_Notifier` is the only way back, as in the Bench bridge.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+import math
+import threading
+import weakref
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from nanoapp_core import export as core_export
+from nanoapp_core.record import RUN_FILE, read_json
+from nanoapp_core.table import RecordFormatError, open_run
+from nanoapp_core.workspace import RunSummary, Workspace, is_run, set_notes
+from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
+
+from nanoapp.bridges import trash as system_trash
+from nanoapp.bridges.base import Bridge, reason
+from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.users import show_folder
+from nanoapp.plot import PlotFeed
+
+log = logging.getLogger("nanoapp.runs")
+
+# How a record's state shows in the list; a state not named here counts as failed.
+ENDINGS = {
+    "done": "done",
+    "aborted": "stopped",
+    "failed": "failed",
+    "interrupted": "interrupted",
+    "running": "running",
+}
+EXPORT_KINDS = ("csv", "feather", "png")
+LIST_KINDS = ("csv", "feather")
+JOIN_WAIT = 5.0  # seconds a closing app waits for a job
+LOG_TAIL = 5  # log lines the error's details end with
+
+
+def _nothing(*args: Any) -> None:
+    """What a job holds once it ended, and a relay once released: no closure, no bridge."""
+
+
+def _one_line(text: object) -> str:
+    return " ".join(str(text).split())
+
+
+class _Always:
+    """A container that holds everything: `open_run`'s `active` for the run that is going."""
+
+    def __contains__(self, item: object) -> bool:
+        return True
+
+
+class _Job:
+    """One thing the bridge does off the GUI thread; its result is plain data."""
+
+    def __init__(self, kind: str, epoch: int, token: int, work: Callable[[], Any]):
+        self.kind = kind
+        self.epoch = epoch
+        self.token = token
+        self.work: Callable[[], Any] = work
+        self.outcome: Any = None
+        self.error: BaseException | None = None
+        self.on_done: Callable[[_Job], None] = _nothing
+        self.thread = threading.Thread(
+            target=self.run, name=f"nanoapp-runs-{kind}", daemon=True
+        )
+
+    def run(self) -> None:
+        try:
+            self.outcome = self.work()
+        except BaseException as error:  # reported on the GUI thread
+            self.error = error
+        finally:
+            self.work = (
+                _nothing  # the thread must not keep what the work captured alive
+            )
+            on_done, self.on_done = self.on_done, _nothing
+            on_done(self)
+
+
+class _Notifier:
+    """What the jobs hold: a way to the GUI thread that never owns the bridge, only the relay, weakly."""
+
+    def __init__(self, relay: _Relay) -> None:
+        self._relay = weakref.ref(relay)
+
+    def finished(self, job: _Job) -> None:
+        relay = self._relay()
+        if relay is None:
+            return
+        try:
+            relay.finished.emit(job)
+        except RuntimeError:  # the bridge is gone
+            pass
+
+
+class _Relay(QObject):
+    """Carries the end of a job to the GUI thread (a queued signal)."""
+
+    finished = Signal(object)
+
+    def __init__(self, on_job: Callable[[_Job], None], parent: QObject) -> None:
+        super().__init__(parent)
+        self._on_job = on_job
+        self.finished.connect(self._job, Qt.ConnectionType.QueuedConnection)
+
+    @Slot(object)
+    def _job(self, job: Any) -> None:
+        self._on_job(job)
+
+
+# What the jobs do. Plain functions on plain data; tests hold one back to hold a job.
+
+
+def _resolved(folder: Path) -> Path:
+    try:
+        return folder.resolve()
+    except OSError:
+        return folder
+
+
+def _is_active(folder: Path, active: Collection[Path]) -> bool:
+    return bool(active) and _resolved(folder) in active
+
+
+def _value_text(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return format(value, ".10g")
+    return str(value)
+
+
+def _with_unit(value: object, unit: object) -> str:
+    return f"{_value_text(value)} {unit}".strip() if unit else _value_text(value)
+
+
+def _duration_text(seconds: float | None) -> str:
+    if seconds is None:
+        return ""
+    hours, rest = divmod(int(round(seconds)), 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
+
+
+def _tags(
+    safe: object, not_safe: object, simulated: bool, no_limits: object
+) -> list[str]:
+    tags = []
+    if safe is False or not_safe:
+        tags.append("not-safe")
+    if simulated:
+        tags.append("simulated")
+    if no_limits:
+        tags.append("no-limits")
+    return tags
+
+
+def _first_line(text: str) -> str:
+    stripped = text.strip()
+    return stripped.splitlines()[0] if stripped else ""
+
+
+def _local(stamp: str) -> str:
+    try:
+        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return ""
+
+
+def _row(summary: RunSummary, active: Collection[Path]) -> dict[str, Any]:
+    """The list row of one run."""
+    state = summary.state
+    if state == "running" and not _is_active(summary.folder, active):
+        ending = "interrupted"  # left running by an app that ended: the core completes it on opening
+    else:
+        ending = ENDINGS.get(state, "failed")
+    listed = {name: (name, value, unit) for name, value, unit in summary.parameters}
+    chosen = [listed[name] for name in summary.in_name if name in listed]
+    chosen = chosen or list(summary.parameters[:2])
+    return {
+        "folder": str(summary.folder),
+        "when": summary.started,
+        "experiment": summary.experiment,
+        "name": summary.name,
+        "sample": summary.sample,
+        "parameters": ", ".join(
+            f"{name} = {_with_unit(value, unit)}" for name, value, unit in chosen
+        ),
+        "points": summary.points,
+        "duration": _duration_text(summary.duration),
+        "ending": ending,
+        "tags": _tags(
+            summary.safe, summary.not_safe, summary.simulated, summary.no_limits
+        ),
+        "notes": _first_line(summary.notes),
+    }
+
+
+def _haystack(summary: RunSummary) -> str:
+    """What the filter looks in: name, sample, experiment, notes and the time, both as stored and local."""
+    return "\n".join(
+        (
+            summary.name,
+            summary.sample,
+            summary.experiment,
+            summary.notes,
+            summary.started,
+            _local(summary.started),
+        )
+    ).casefold()
+
+
+def _read_list(
+    workspace: Workspace, folder: Path, active: Collection[Path]
+) -> tuple[list[RunSummary], list[dict[str, Any]], list[str]]:
+    """The runs directly in `folder`, newest first: their summaries, rows and filter texts."""
+    summaries = workspace.runs(folder, below=False)
+    return (
+        summaries,
+        [_row(summary, active) for summary in summaries],
+        [_haystack(summary) for summary in summaries],
+    )
+
+
+def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
+    """A declared plot as (x column, y column, log y): a pair or a mapping; None if neither."""
+    if isinstance(plot, Mapping):
+        x, y, log_y = plot.get("x"), plot.get("y"), bool(plot.get("log_y"))
+    elif isinstance(plot, (list, tuple)) and len(plot) == 2:
+        (x, y), log_y = plot, False
+    else:
+        return None
+    return (x, y, log_y) if isinstance(x, str) and isinstance(y, str) else None
+
+
+def _numbers(table: Any, name: str) -> list[float]:
+    """A column as floats; what is no number (text, missing) is NaN, which the plot leaves out."""
+    if name not in table.column_names:
+        return []
+    out = []
+    for value in table.column(name).to_pylist():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            out.append(math.nan)
+        else:
+            out.append(float(value))
+    return out
+
+
+def _limits_text(limits: object) -> str:
+    if not isinstance(limits, Mapping):
+        return ""
+    return ", ".join(f"{key} {_value_text(value)}" for key, value in limits.items())
+
+
+def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[dict]:
+    instruments = {
+        item.get("name"): item
+        for item in record.get("instruments") or ()
+        if isinstance(item, Mapping)
+    }
+    found = []
+    for role in record.get("roles") or ():
+        if not isinstance(role, Mapping):
+            continue
+        argument, name, channel = (
+            role.get("name"),
+            role.get("instrument"),
+            role.get("channel"),
+        )
+        item = instruments.get(name) or {}
+        limits = item.get("limits") if isinstance(item.get("limits"), Mapping) else {}
+        found.append(
+            {
+                "role": str(argument or ""),
+                "instrument": str(name or ""),
+                "channel": "" if channel is None else str(channel),
+                "limits": _limits_text(limits.get(argument)),
+                "simulated": item.get("simulated") is True,
+                "noLimits": name in names_without_limits
+                or f"{name}:{channel}" in names_without_limits,
+            }
+        )
+    return found
+
+
+def _exports_of(folder: Path) -> list[dict[str, str]]:
+    """The files already in the run's `exports/` folder, by name."""
+    try:
+        entries = sorted(
+            (entry for entry in (folder / "exports").iterdir() if entry.is_file()),
+            key=lambda entry: entry.name.casefold(),
+        )
+    except OSError:
+        return []
+    return [
+        {
+            "kind": entry.suffix.lstrip(".").lower(),
+            "path": str(entry),
+            "name": entry.name,
+        }
+        for entry in entries
+    ]
+
+
+def _error_details(error: str, lines: list[dict]) -> str:
+    """Where and what, and the last log lines: the text behind "Details"."""
+    parts = [error]
+    where = next(
+        (
+            str(line["where"])
+            for line in reversed(lines)
+            if line.get("level") == "error" and line.get("where")
+        ),
+        "",
+    )
+    if where:
+        parts.append(where)
+    parts.extend(
+        f"{line.get('time', '')} {line.get('level', '')} {line.get('source', '')}: {line.get('message', '')}"
+        for line in lines[-LOG_TAIL:]
+    )
+    return "\n".join(parts)
+
+
+def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
+    """Open the run (the core completes an interrupted one) and read its table and log."""
+    stored = open_run(folder, active=_Always() if active else ())
+    record = stored.record
+    table = stored.table()
+    lines = stored.log()
+    state = str(record.get("state") or "")
+    ended = record.get("ended")
+    started = str(record.get("started") or "")
+    seconds = None
+    if isinstance(ended, str):
+        try:
+            seconds = max(
+                0.0,
+                (
+                    datetime.fromisoformat(ended) - datetime.fromisoformat(started)
+                ).total_seconds(),
+            )
+        except ValueError:
+            seconds = None
+    experiment = record.get("experiment")
+    experiment = experiment if isinstance(experiment, Mapping) else {}
+    no_limits = record.get("no_limits")
+    without = (
+        {str(name) for name in no_limits.get("instruments") or ()}
+        if isinstance(no_limits, Mapping)
+        else set()
+    )
+    simulated = any(
+        isinstance(item, Mapping) and item.get("simulated") is True
+        for item in record.get("instruments") or ()
+    )
+    units = {
+        str(column.get("name")): str(column.get("unit") or "")
+        for column in record.get("columns") or ()
+        if isinstance(column, Mapping)
+    }
+    parameters = []
+    for item in record.get("parameters") or ():
+        if isinstance(item, Mapping) and "name" in item:
+            parameters.append(
+                {
+                    "name": str(item["name"]),
+                    "label": str(item["name"]),
+                    "value": item.get("value"),
+                    "unit": str(item.get("unit") or ""),
+                    "text": _with_unit(item.get("value"), item.get("unit")),
+                }
+            )
+    plots = []
+    for plot in record.get("plots") or ():
+        spec = _plot_spec(plot)
+        if spec is None:
+            continue
+        x, y, log_y = spec
+        plots.append(
+            {
+                "title": f"{y} / {x}",
+                "x": x,
+                "y": y,
+                "xUnit": units.get(x, ""),
+                "yUnit": units.get(y, ""),
+                "logY": log_y,
+                "xs": _numbers(table, x),
+                "ys": _numbers(table, y),
+            }
+        )
+    error = _first_line(str(record.get("error") or ""))
+    not_safe = [str(item) for item in record.get("not_safe") or ()]
+    safe = record.get("safe")
+    shown = [
+        {
+            "time": str(line.get("time") or ""),
+            "level": str(line.get("level") or "info"),
+            "source": str(line.get("source") or ""),
+            "text": str(line.get("message") or ""),
+        }
+        for line in lines
+    ]
+    opened = {
+        "folder": str(folder),
+        "folderName": folder.name,
+        "title": str(experiment.get("name") or ""),
+        "name": str(record.get("name") or ""),
+        "sample": str(record.get("sample") or ""),
+        "notes": str(record.get("notes") or ""),
+        "when": started,
+        "ending": ENDINGS.get(state, "failed"),
+        "tags": _tags(safe, not_safe, simulated, without),
+        "points": table.num_rows,
+        "duration": _duration_text(seconds),
+        "safe": safe if isinstance(safe, bool) else None,
+        "notSafe": not_safe,
+        "error": error,
+        "errorDetail": _error_details(str(record.get("error") or ""), lines)
+        if error
+        else "",
+        "parameters": parameters,
+        "roles": _roles(record, without),
+        "exports": _exports_of(folder),
+        "interrupted": stored.interrupted_now or state == "interrupted",
+    }
+    return {
+        "opened": opened,
+        "plots": plots,
+        "log": shown,
+        "completed": stored.interrupted_now,
+    }
+
+
+def _write_export(folder: Path, kind: str, active: bool) -> list[str]:
+    """Export the run into its `exports/` folder; the files written."""
+    stored = open_run(folder, active=_Always() if active else ())
+    return [str(path) for path in core_export.export(stored, [kind])]
+
+
+def _write_list(rows: list[dict[str, Any]], path: Path, kind: str) -> str:
+    return str(core_export.export_run_list(rows, path, kind))
+
+
+def _safely(action: str) -> Callable:
+    """Wrap a slot so nothing leaves it: a failure is `refused(action, code, detail)`."""
+
+    def wrap(slot: Callable) -> Callable:
+        @functools.wraps(slot)
+        def run(self: Runs, *args: Any) -> Any:
+            try:
+                return slot(self, *args)
+            except PermissionError as error:
+                self.refused.emit(action, "not-writable", reason(error))
+            except OSError as error:
+                self.refused.emit(action, "os-error", reason(error))
+            except ValueError as error:
+                self.refused.emit(action, "invalid", _one_line(error))
+            except Exception as error:
+                log.exception("Runs.%s failed", action)
+                self.refused.emit(action, "internal", _one_line(error))
+            return None
+
+        return run
+
+    return wrap
+
+
+def _write_code(error: BaseException) -> str:
+    if isinstance(error, PermissionError):
+        return "not-writable"
+    if isinstance(error, OSError):
+        return "os-error"
+    return "invalid" if isinstance(error, ValueError) else "internal"
+
+
+def _code_of(error: BaseException) -> str:
+    if isinstance(error, RecordFormatError):
+        return "newer-format"
+    if isinstance(error, FileNotFoundError):
+        return "not-found"
+    return "unreadable"
+
+
+class Runs(Bridge):
+    """The runs of the open group and the one opened.
+
+    ``rows`` (maps: folder, when, experiment, name, sample, parameters, points, duration, ending, tags,
+    notes), ``filter``, ``total``, ``loading``, ``opened`` (a map, ``{}`` when none), ``plots``
+    (``{title, feed, logY}``) and ``log`` follow the group the Shell has open. A slot that does not do
+    what it was asked says ``refused(action, code, detail)``; one that did says ``done(action, detail)``.
+    Codes: ``not-found``, ``in-run``, ``unreadable``, ``newer-format``, ``not-writable``, ``os-error``,
+    ``no-trash``, ``invalid``, ``internal``.
+    """
+
+    rowsChanged = Signal()
+    filterChanged = Signal()
+    totalChanged = Signal()
+    loadingChanged = Signal()
+    openedChanged = Signal()
+    plotsChanged = Signal()
+    logChanged = Signal()
+    refused = Signal(str, str, str)  # action, code, detail
+    done = Signal(str, str)  # action, detail
+    valuesWanted = Signal(
+        str, "QVariantMap", str
+    )  # experiment, parameter values, sample
+
+    def __init__(
+        self, context: AppContext, shell: Shell, parent: QObject | None = None
+    ) -> None:
+        super().__init__(context, parent)
+        self._shell = shell
+        self._group_folder: Path | None = None
+        self._summaries: list[RunSummary] = []
+        self._all: list[dict[str, Any]] = []
+        self._haystacks: list[str] = []
+        self._shown: list[int] = []
+        self._rows: list[dict[str, Any]] = []
+        self._filter = ""
+        self._loading = False
+        self._opened: dict[str, Any] = {}
+        self._opened_folder: Path | None = None
+        self._plots: list[dict[str, Any]] = []
+        self._log: list[dict[str, str]] = []
+        self._epoch = 0
+        self._tokens = {"list": 0, "open": 0}
+        self._jobs: set[_Job] = set()
+        self._shut = False
+        self._relay = _Relay(self._on_job, self)
+        self._notifier = _Notifier(self._relay)
+        shell.groupChanged.connect(self._sync)
+        shell.userChanged.connect(self._sync)
+        shell.sectionChanged.connect(self._section_changed)
+        self._sync()
+
+    # Properties.
+
+    def _get_rows(self) -> list:
+        return self._rows
+
+    def _get_filter(self) -> str:
+        return self._filter
+
+    def _set_filter(self, text: str) -> None:
+        if text != self._filter:
+            self._filter = text
+            self._apply_filter()
+            self.filterChanged.emit()
+
+    def _get_total(self) -> int:
+        return len(self._all)
+
+    def _get_loading(self) -> bool:
+        return self._loading
+
+    def _get_opened(self) -> dict:
+        return self._opened
+
+    def _get_plots(self) -> list:
+        return [
+            {"title": plot["title"], "feed": plot["feed"], "logY": plot["logY"]}
+            for plot in self._plots
+        ]
+
+    def _get_log(self) -> list:
+        return self._log
+
+    rows = Property("QVariantList", _get_rows, notify=rowsChanged)
+    filter = Property(str, _get_filter, _set_filter, notify=filterChanged)
+    total = Property(int, _get_total, notify=totalChanged)
+    loading = Property(bool, _get_loading, notify=loadingChanged)
+    opened = Property("QVariantMap", _get_opened, notify=openedChanged)
+    plots = Property("QVariantList", _get_plots, notify=plotsChanged)
+    log = Property("QVariantList", _get_log, notify=logChanged)
+
+    # Following the shell.
+
+    def _sync(self) -> None:
+        """The group the shell has open changed (or the user): forget the old one, read the new one."""
+        user = self._shell.current_user()
+        group = self._shell.group
+        folder = user.folder / group if user is not None and group else None
+        if folder == self._group_folder:
+            return
+        self._group_folder = folder
+        self._epoch += 1  # what jobs bring for the old group is dropped
+        self._clear_opened()
+        if folder is None:
+            self._set_list([], [], [])
+            self._set_loading(False)
+        else:
+            self._load()
+
+    def _section_changed(self) -> None:
+        if self._shell.section == "runs":
+            self.reload()
+
+    # The list.
+
+    def _active(self) -> set[Path]:
+        return {_resolved(Path(one)) for one in self._context.active_runs()}
+
+    def _launch(self, kind: str, work: Callable[[], Any]) -> None:
+        if kind in self._tokens:
+            self._tokens[kind] += 1
+        job = _Job(kind, self._epoch, self._tokens.get(kind, 0), work)
+        job.on_done = self._notifier.finished
+        self._jobs.add(job)
+        job.thread.start()
+
+    def _load(self) -> None:
+        folder = self._group_folder
+        if folder is None or self._shut:
+            return
+        workspace = self._context.workspace
+        active = self._active()
+        self._set_loading(True)
+        self._launch("list", lambda: _read_list(workspace, folder, active))
+
+    @Slot()
+    def reload(self) -> None:
+        """Read the runs of the open group again, off the window's thread."""
+        if self._group_folder is None:
+            return
+        self._load()
+
+    def _set_loading(self, loading: bool) -> None:
+        if loading != self._loading:
+            self._loading = loading
+            self.loadingChanged.emit()
+
+    def _set_list(
+        self, summaries: list[RunSummary], rows: list[dict], haystacks: list[str]
+    ) -> None:
+        before = len(self._all)
+        self._summaries, self._all, self._haystacks = summaries, rows, haystacks
+        self._apply_filter(force=True)
+        if len(rows) != before:
+            self.totalChanged.emit()
+
+    def _apply_filter(self, force: bool = False) -> None:
+        """Keep the rows that have every word of the filter, in any of the texts (case ignored)."""
+        words = self._filter.casefold().split()
+        if words:
+            shown = [
+                index
+                for index, text in enumerate(self._haystacks)
+                if all(word in text for word in words)
+            ]
+        else:
+            shown = list(range(len(self._all)))
+        if force or shown != self._shown:
+            self._shown = shown
+            self._rows = [self._all[index] for index in shown]
+            self.rowsChanged.emit()
+
+    def _on_job(self, job: _Job) -> None:
+        self._jobs.discard(job)
+        if self._shut:
+            return
+        handler = getattr(self, f"_done_{job.kind}")
+        handler(job)
+
+    def _current(self, job: _Job) -> bool:
+        return job.epoch == self._epoch and job.token == self._tokens[job.kind]
+
+    def _done_list(self, job: _Job) -> None:
+        if not self._current(job):
+            return
+        self._set_loading(False)
+        if job.error is not None:
+            self._set_list([], [], [])
+            self.refused.emit("reload", _code_of(job.error), _one_line(job.error))
+            return
+        summaries, rows, haystacks = job.outcome
+        self._set_list(summaries, rows, haystacks)
+
+    # One run.
+
+    def _run_folder(self, text: str) -> Path | None:
+        """The folder of a run directly in the open group named by `text`, or None."""
+        group = self._group_folder
+        if group is None or not text:
+            return None
+        folder = Path(text)
+        return folder if folder.parent == group and is_run(folder) else None
+
+    @Slot(str)
+    @_safely("open")
+    def open(self, folder: str) -> None:
+        """Read the run in `folder` (its table and log) and show it as `opened`."""
+        path = self._run_folder(folder)
+        if path is None:
+            self.refused.emit("open", "not-found", folder)
+            return
+        active = _is_active(path, self._active())
+        self._launch("open", lambda: _read_opened(path, active))
+
+    def _done_open(self, job: _Job) -> None:
+        if not self._current(job):
+            return
+        if job.error is not None:
+            self.refused.emit("open", _code_of(job.error), _one_line(job.error))
+            return
+        found = job.outcome
+        self._drop_plots()
+        self._plots = [self._feed(spec) for spec in found["plots"]]
+        self._opened = found["opened"]
+        self._opened_folder = Path(found["opened"]["folder"])
+        self._log = found["log"]
+        self.openedChanged.emit()
+        self.plotsChanged.emit()
+        self.logChanged.emit()
+        self.done.emit("open", found["opened"]["folder"])
+        if found["completed"]:  # the core completed it: its row is out of date
+            self.reload()
+
+    def _feed(self, spec: dict[str, Any]) -> dict[str, Any]:
+        feed = PlotFeed(self)
+        feed.logY = spec["logY"]
+        feed.xName, feed.xUnit = spec["x"], spec["xUnit"]
+        feed.yName, feed.yUnit = spec["y"], spec["yUnit"]
+        feed.append(spec["xs"], spec["ys"])
+        feed.flush()
+        return {"title": spec["title"], "feed": feed, "logY": spec["logY"]}
+
+    def _drop_plots(self) -> None:
+        for plot in self._plots:
+            plot["feed"].deleteLater()
+        self._plots = []
+
+    def _clear_opened(self) -> None:
+        self._tokens["open"] += 1
+        if not (self._opened or self._plots or self._log):
+            return
+        self._opened, self._opened_folder, self._log = {}, None, []
+        self._drop_plots()
+        self.openedChanged.emit()
+        self.plotsChanged.emit()
+        self.logChanged.emit()
+
+    @Slot()
+    def close(self) -> None:
+        """Leave the opened run."""
+        self._clear_opened()
+
+    @Slot(str)
+    @_safely("setNotes")
+    def setNotes(self, text: str) -> None:
+        """Write the notes of the opened run; the run that is going keeps its own."""
+        folder = self._opened_folder
+        if folder is None:
+            self.refused.emit("setNotes", "not-found", "")
+            return
+        active = self._active()
+        if _is_active(folder, active):
+            self.refused.emit("setNotes", "in-run", str(folder))
+            return
+        try:
+            set_notes(folder, text, active=active)
+        except ValueError as error:
+            self.refused.emit("setNotes", "unreadable", _one_line(error))
+            return
+        self._opened = {**self._opened, "notes": text}
+        self.openedChanged.emit()
+        for index, summary in enumerate(self._summaries):
+            if summary.folder == folder:
+                changed = replace(summary, notes=text)
+                self._summaries[index] = changed
+                self._all[index] = _row(changed, active)
+                self._haystacks[index] = _haystack(changed)
+                self._apply_filter(force=True)
+                break
+        self.done.emit("setNotes", str(folder))
+
+    # Exports.
+
+    @Slot(str)
+    @_safely("export")
+    def export(self, kind: str) -> None:
+        """Write the opened run as ``csv``, ``feather`` or ``png`` into its `exports/` folder."""
+        folder = self._opened_folder
+        if kind not in EXPORT_KINDS:
+            self.refused.emit("export", "invalid", kind)
+            return
+        if folder is None:
+            self.refused.emit("export", "not-found", "")
+            return
+        active = _is_active(folder, self._active())
+        self._launch("export", lambda: _write_export(folder, kind, active))
+
+    def _done_export(self, job: _Job) -> None:
+        if job.error is not None:
+            self.refused.emit("export", _write_code(job.error), _one_line(job.error))
+            return
+        paths: list[str] = job.outcome
+        folder = self._opened_folder
+        if folder is not None and paths and Path(paths[0]).parent.parent == folder:
+            self._opened = {**self._opened, "exports": _exports_of(folder)}
+            self.openedChanged.emit()
+        # One file: its path; several (a plot each): the folder they are in.
+        shown = (
+            paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
+        )
+        self.done.emit("export", shown)
+
+    @Slot(str)
+    @_safely("exportList")
+    def exportList(self, kind: str) -> None:
+        """Write the runs now listed (after the filter) as ``csv`` or ``feather`` into the group folder."""
+        group = self._group_folder
+        if kind not in LIST_KINDS:
+            self.refused.emit("exportList", "invalid", kind)
+            return
+        if group is None:
+            self.refused.emit("exportList", "not-found", "")
+            return
+        rows = [self._summaries[index].row(relative_to=group) for index in self._shown]
+        path = group / f"runs.{kind}"
+        self._launch("exportList", lambda: _write_list(rows, path, kind))
+
+    def _done_exportList(self, job: _Job) -> None:
+        if job.error is not None:
+            self.refused.emit(
+                "exportList", _write_code(job.error), _one_line(job.error)
+            )
+            return
+        self.done.emit("exportList", job.outcome)
+
+    # The file manager, the trash and the form.
+
+    @Slot(str)
+    @_safely("show")
+    def show(self, folder: str) -> None:
+        """Show a run's folder in the file manager (``""``: the opened run's)."""
+        path = self._opened_folder if not folder else self._run_folder(folder)
+        if path is None:
+            self.refused.emit("show", "not-found", folder)
+            return
+        shown = show_folder(path, self._context.data_folder)
+        if shown is None:
+            self.refused.emit("show", "not-found", folder)
+        elif not shown:
+            self.refused.emit("show", "os-error", str(path))
+        else:
+            self.done.emit("show", str(path))
+
+    @Slot(str)
+    @_safely("trash")
+    def trash(self, folder: str) -> None:
+        """Move a run's folder to the system's trash; not the run that is going."""
+        path = self._run_folder(folder)
+        if path is None:
+            self.refused.emit("trash", "not-found", folder)
+            return
+        if _is_active(path, self._active()):
+            self.refused.emit("trash", "in-run", folder)
+            return
+        moved, why = system_trash.move_to_trash(path)
+        if not moved:
+            self.refused.emit("trash", "no-trash", why)
+            return
+        if self._opened_folder == path:
+            self._clear_opened()
+        self.reload()
+        self.done.emit("trash", folder)
+
+    @Slot(str)
+    @_safely("useValues")
+    def useValues(self, folder: str) -> None:
+        """Ask for the form of this run's experiment to start from its values and sample."""
+        path = self._run_folder(folder)
+        if path is None:
+            self.refused.emit("useValues", "not-found", folder)
+            return
+        record = read_json(path / RUN_FILE)
+        experiment = record.get("experiment")
+        ref = experiment.get("entry") if isinstance(experiment, Mapping) else None
+        if not isinstance(ref, str) or not ref:
+            self.refused.emit("useValues", "unreadable", folder)
+            return
+        values = {
+            str(item["name"]): item.get("value")
+            for item in record.get("parameters") or ()
+            if isinstance(item, Mapping) and "name" in item
+        }
+        self.valuesWanted.emit(ref, values, str(record.get("sample") or ""))
+
+    # The end.
+
+    def shutdown(self) -> None:
+        """Wait for the jobs (the app is quitting); one that does not end is left, its result unread."""
+        self._shut = True
+        for job in list(self._jobs):
+            job.thread.join(JOIN_WAIT)
+            if job.thread.is_alive():
+                log.error(
+                    "A runs job (%s) did not end in %s seconds", job.kind, JOIN_WAIT
+                )
+        self._jobs.clear()
+
+    def release(self) -> None:
+        """Cut what this bridge keeps to itself, after `shutdown()`: the relay's callback and the data.
+
+        The bridge then dies with the last name of it, by reference counting, on the thread that calls
+        this (see `Running.close`)."""
+        self._shut = True
+        self._relay._on_job = _nothing
+        self._jobs.clear()
+        self._plots = []
+        self._summaries, self._all, self._haystacks, self._rows = [], [], [], []

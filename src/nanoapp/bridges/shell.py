@@ -15,6 +15,7 @@ from nanoapp.bridges.context import AppContext
 
 DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
+SECTIONS = ("bench", "experiments", "runs")
 
 
 class Shell(Bridge):
@@ -23,6 +24,7 @@ class Shell(Bridge):
     userChanged = Signal()
     userNameChanged = Signal()
     groupChanged = Signal()
+    sectionChanged = Signal()
     lastGroupChanged = Signal()
     schemeChanged = Signal()
     windowSizeChanged = Signal()
@@ -35,6 +37,7 @@ class Shell(Bridge):
         super().__init__(context, parent)
         self._user: User | None = None
         self._group = ""
+        self._section = "bench"
         # The user's last group as it was before the latest `chooseGroup` saved the new one: the
         # bench of a group that is new starts from it.
         self.previous_group = ""
@@ -110,6 +113,9 @@ class Shell(Bridge):
     def _get_group(self) -> str:
         return self._group
 
+    def _get_section(self) -> str:
+        return self._section
+
     def _get_scheme(self) -> str:
         return self._scheme
 
@@ -161,6 +167,7 @@ class Shell(Bridge):
     userName = Property(str, _get_user_name, notify=userNameChanged)
     group = Property(str, _get_group, notify=groupChanged)
     lastGroup = Property(str, _get_last_group, notify=lastGroupChanged)
+    section = Property(str, _get_section, notify=sectionChanged)
     scheme = Property(str, _get_scheme, notify=schemeChanged)
     font = Property(str, _get_font, notify=fontChanged)
     fontFamily = Property(str, _get_font_family, notify=fontFamilyChanged)
@@ -174,7 +181,13 @@ class Shell(Bridge):
     def _set_group(self, group: str) -> None:
         if group != self._group:
             self._group = group
+            moved = self._section != "bench"
+            self._section = (
+                "bench"  # a group is opened or left: its first section shows
+            )
             self.groupChanged.emit()
+            if moved:
+                self.sectionChanged.emit()
 
     def _set_scheme(self, scheme: str) -> None:
         if scheme != self._scheme:
@@ -257,6 +270,18 @@ class Shell(Bridge):
         except ProfileDamaged as error:  # the group still holds for the session
             self._fail("damaged-profile", str(error.path))
         self._set_group(path)
+        return True
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def setSection(self, name: str) -> bool:
+        """Show ``"bench"``, ``"experiments"`` or ``"runs"`` of the open group; the live bench is untouched."""
+        if name not in SECTIONS:
+            self._fail("invalid", name)
+            return False
+        if name != self._section:
+            self._section = name
+            self.sectionChanged.emit()
         return True
 
     @Slot()

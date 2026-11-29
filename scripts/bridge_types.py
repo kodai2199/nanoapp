@@ -116,6 +116,7 @@ def build() -> dict[str, str]:
         Groups,
         Language,
         PlotFeed,
+        Runs,
         Settings,
         Shell,
         Users,
@@ -129,7 +130,7 @@ def build() -> dict[str, str]:
         "Module {",
     ]
     lines += _component(Bridge, None, False)
-    for cls in (Shell, Users, Groups, Settings, Language, Finder, Bench):
+    for cls in (Shell, Users, Groups, Settings, Language, Finder, Bench, Runs):
         lines += _component(cls, Bridge, True)
     lines += _component(
         PlotFeed, None, True, singleton=False

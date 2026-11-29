@@ -11,6 +11,7 @@ import logging
 import os
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from nanoapp_core.names import folder_name, unique_folder
@@ -163,6 +164,8 @@ class RunSummary:
     no_limits: tuple[str, ...] = ()
     safe: bool | None = None
     not_safe: tuple[str, ...] = ()
+    in_name: tuple[str, ...] = ()
+    duration: float | None = None
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -241,7 +244,20 @@ def _summary(folder: Path, record: object) -> RunSummary:
         no_limits=_names(record.get("no_limits"), "instruments"),
         safe=record["safe"] if isinstance(record.get("safe"), bool) else None,
         not_safe=_names(record.get("not_safe")),
+        in_name=_names(record.get("in_name")),
+        duration=_seconds(started, ended),
     )
+
+
+def _seconds(started: str, ended: object) -> float | None:
+    """Seconds from ``started`` to ``ended``; None when either is missing or not a time."""
+    if not isinstance(ended, str):
+        return None
+    try:
+        span = datetime.fromisoformat(ended) - datetime.fromisoformat(started)
+    except ValueError, TypeError:
+        return None
+    return max(0.0, span.total_seconds())
 
 
 def _simulated(record: dict) -> bool:
@@ -437,11 +453,13 @@ class Workspace:
                 raise ValueError(f"{part!r} in group {group!r} is a run, not a group")
         return folder
 
-    def runs(self, folder: Path) -> list[RunSummary]:
+    def runs(self, folder: Path, *, below: bool = True) -> list[RunSummary]:
         """Every run under ``folder``, newest first, read from ``run.json`` alone.
 
         A run folder is not searched further. A record that cannot be read is skipped
         with one warning naming it; this never raises.
+
+        ``below=False`` lists only the runs directly in ``folder``, none of its subgroups.
         """
         found: list[RunSummary] = []
 
@@ -451,7 +469,8 @@ class Workspace:
                 try:
                     record = read_json(path / RUN_FILE)
                 except FileNotFoundError, NotADirectoryError, IsADirectoryError:
-                    walk(path)
+                    if below:
+                        walk(path)
                     continue
                 except (OSError, ValueError) as error:
                     log.warning("Run %s skipped, record unreadable: %s", path, error)

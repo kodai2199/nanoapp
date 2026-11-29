@@ -724,3 +724,48 @@ def test_stats_of_a_thousand_runs_in_under_a_second(thousand_runs: Path) -> None
         ws.user_stats,
     ):
         assert _best_of(call)[0] < 1.0
+
+
+# --- what a list of runs shows: the folder-name parameters, the duration, one level ---------
+
+
+def test_runs_below_false_lists_only_the_runs_directly_in_the_folder(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    base = user.folder / "g"
+    _make_run(base / "a", started="2026-01-01T10:00:00.000+00:00", name="a")
+    _make_run(base / "deep" / "b", started="2026-02-01T10:00:00.000+00:00", name="b")
+    (base / "empty").mkdir()
+    assert [r.name for r in workspace.runs(base, below=False)] == ["a"]
+    assert [r.name for r in workspace.runs(base)] == [
+        "b",
+        "a",
+    ]  # the default: all below
+
+
+def test_a_summary_has_the_parameters_of_the_folder_name_and_the_duration(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    _make_run(user.folder / "r", in_name=["vds", "n"])
+    (summary,) = workspace.runs(user.folder)
+    assert summary.in_name == ("vds", "n")
+    assert summary.duration == 60.0
+
+
+def test_an_old_record_has_no_folder_name_parameters_and_may_have_no_duration(
+    workspace: Workspace,
+) -> None:
+    user = workspace.create_user("Giulio")
+    _make_run(user.folder / "open", ended=None, state="running")
+    _make_run(user.folder / "odd", ended="not a time")
+    _make_run(
+        user.folder / "back",
+        started="2026-11-28T13:02:13.512+00:00",
+        ended="2026-11-28T13:00:00+00:00",
+    )
+    by = {r.folder.name: r for r in workspace.runs(user.folder)}
+    assert by["open"].in_name == () and by["open"].duration is None
+    assert by["odd"].duration is None
+    assert by["back"].duration == 0.0  # a clock that went back is not a negative time

@@ -202,6 +202,7 @@ def _release_bridges(bridges: Any) -> None:
     """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
     counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
     bridges.bench.release()
+    bridges.runs.release()
     bridges.shell.gate = None
     bridges.settings.report = None
     bridges.language.engine = None

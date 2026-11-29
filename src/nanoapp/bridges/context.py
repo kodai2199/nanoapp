@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -44,6 +44,9 @@ class AppContext:
     live_factory: Callable[..., Any] | None = None
     # Epoch seconds, for what the bench dates (when an instrument's state began). Tests replace it.
     clock: Callable[[], float] = time.time
+    # The folders of the runs going now (step 8 gives the run controller's); a run that is going is not
+    # trashed and keeps its notes in its writer.
+    active_runs: Callable[[], Collection[Path]] = lambda: ()
     _workspace: Workspace | None = field(default=None, init=False, repr=False)
 
     @classmethod

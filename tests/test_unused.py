@@ -57,6 +57,14 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
+# The Runs bridge and the Shell's sections are built before the screens that use them (M6 step 7b).
+MEMBERS["Shell.setSection"] = "the Runs screen of M6 step 7b changes the section"
+for _member in (
+    "rows filter total loading opened plots log valuesWanted reload close open setNotes export "
+    "exportList show trash useValues"
+).split():
+    MEMBERS[f"Runs.{_member}"] = "the Runs screen of M6 step 7b reads it"
+
 
 def words(text: str) -> set[str]:
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))

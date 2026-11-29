@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +42,8 @@ class AppContext:
     app_root: Path | None = field(default_factory=checkout_root)
     # Builds the live bench of a group; None is the core's `LiveBench`. Tests replace it.
     live_factory: Callable[..., Any] | None = None
+    # Epoch seconds, for what the bench dates (when an instrument's state began). Tests replace it.
+    clock: Callable[[], float] = time.time
     _workspace: Workspace | None = field(default=None, init=False, repr=False)
 
     @classmethod

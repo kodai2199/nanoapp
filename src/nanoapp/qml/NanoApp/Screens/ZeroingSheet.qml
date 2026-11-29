@@ -15,6 +15,11 @@ AppDialog {
 
     readonly property bool stuck: Bench.stuck && !Bench.closing
     readonly property bool needed: Bench.closing || stuck
+    // The outputs are on their way to zero and the bench waits for them: "Stay" is there from the
+    // start, "Leave anyway" once `lateAfter` milliseconds have passed.
+    readonly property bool waiting: Bench.closing && Bench.zeroing
+    property int lateAfter: 10000
+    property bool late: false
     // The channels the bench holds, with their last readings (kept while it closes).
     readonly property var bound: Bench.roles.filter(role => role.channel !== "")
 
@@ -24,7 +29,7 @@ AppDialog {
 
     title: stuck ? qsTr("Some outputs are not at zero") : qsTr("Bringing outputs to zero…")
     closePolicy: Popup.NoAutoClose
-    initialFocus: stuck ? retry : null
+    initialFocus: stuck ? retry : waiting ? stayButton : null
     width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
 
     onNeededChanged: {
@@ -38,6 +43,14 @@ AppDialog {
         }
     }
     Component.onCompleted: if (needed) open()
+    onWaitingChanged: if (!waiting) late = false
+
+    Timer {
+        objectName: "lateTimer"
+        interval: root.lateAfter
+        running: root.waiting
+        onTriggered: root.late = true
+    }
 
     // A close that ends stuck puts the focus on "Try again" every time; once the group is left, nothing stays.
     Connections {
@@ -87,6 +100,23 @@ AppDialog {
     }
 
     AppLabel {
+        objectName: "zeroEstimate"
+        visible: root.waiting && Bench.zeroRemaining > 0
+        text: BenchWords.estimate(Bench.zeroRemaining)
+        color: Theme.textMuted
+        font.features: Theme.tabularDigits
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "waitingExplanation"
+        visible: root.waiting && !root.stuck
+        text: root.late ? qsTr("It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
+            : qsTr("“Stay” goes back to the bench: the outputs keep going to zero there.")
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    AppLabel {
         objectName: "stuckExplanation"
         visible: root.stuck
         text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
@@ -97,8 +127,9 @@ AppDialog {
 
     buttons: [
         AppButton {
+            id: stayButton
             objectName: "stayButton"
-            visible: root.stuck
+            visible: root.stuck || root.waiting
             text: qsTr("Stay")
             variant: "quiet"
             onClicked: Bench.cancelLeave()
@@ -112,7 +143,7 @@ AppDialog {
         },
         AppButton {
             objectName: "leaveAnywayButton"
-            visible: root.stuck
+            visible: root.stuck || (root.waiting && root.late)
             text: qsTr("Leave anyway")
             variant: "danger"
             onClicked: Bench.leaveAnyway()

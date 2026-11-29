@@ -58,7 +58,7 @@ FocusScope {
                       { keys: [KeyLabels.esc], label: qsTr("close") }]
         if (section === "overlay") {
             if (zeroing.opened)
-                return zeroing.stuck ? [{ keys: [KeyLabels.tab], label: qsTr("next") }, { keys: [KeyLabels.enter], label: qsTr("choose") }] : []
+                return zeroing.stuck || zeroing.waiting ? [{ keys: [KeyLabels.tab], label: qsTr("next") }, { keys: [KeyLabels.enter], label: qsTr("choose") }] : []
             if (addSheet.opened) {
                 if (addSheet.choosing)
                     return pick
@@ -88,9 +88,20 @@ FocusScope {
         }
         return Bench.active ? [add, find, groups] : [find, groups]
     }
-    readonly property bool canZero: Bench.roles.some(entry => entry.channel !== ""
-        && Bench.instruments.some(item => item.name === entry.channel.split(":")[0] && item.state === "connected"))
+    // The bridge's clock (`Bench.now()`): "Preparing the driver" counts from `since` on it. It ticks only while
+    // some instrument is preparing and the screen is shown.
+    readonly property bool preparing: Bench.instruments.some(item => item.state === "preparing")
+    property real now: Bench.now()
     readonly property var notSafe: !Bench.active || Bench.closing || Bench.stuck || Bench.zeroing ? [] : Bench.notSafe
+    readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe)
+    // The channels the bench set away from zero.
+    readonly property var away: BenchWords.awayTexts(Bench.roles)
+    // The refusal the banner shows: what was asked, why not, and the bench as it was then.
+    property string messageAction
+    property string messageCode
+    property string messageDetail
+    property string messageWorld
+    property bool closeOverlays: false
 
     signal enterSidebar
 
@@ -164,9 +175,43 @@ FocusScope {
         }
     }
 
+    // What a refusal can name: instruments and their states, channels and limits (not the readings).
+    function world() {
+        return JSON.stringify([Bench.instruments.map(item => [item.name, item.state]),
+                               Bench.roles.map(item => [item.name, item.channel, item.limitsState, item.accepted])])
+    }
+
+    // The banner goes when its cause is gone: a wait ends, a channel is at zero, an instrument is connected,
+    // or what it names changed.
+    function causeGone() {
+        switch (messageCode) {
+        case "busy":
+            return !Bench.zeroing && !Bench.roles.some(item => item.walking)
+        case "output-not-zero":
+            return !Bench.roles.some(item => item.away)
+        case "not-connected":
+            return Bench.instruments.find(item => item.name === messageDetail)?.state === "connected"
+        default:
+            return world() !== messageWorld
+        }
+    }
+
+    function checkMessage() {
+        if (message !== "" && causeGone())
+            message = ""
+    }
+
     function openAdd() {
         if (Bench.active && !root.overlayOpen)
             addSheet.open()
+    }
+
+    // "Search for instruments": the sheet opens and searches, and one that is open searches again.
+    function searchInstruments() {
+        if (addSheet.opened)
+            Bench.search()
+        else
+            root.openAdd()
     }
 
     function focusMain(reason) {
@@ -271,7 +316,7 @@ FocusScope {
         const card = root.cardOf(root.focused)
         event.accepted = card !== null && card.entry.walking
         if (event.accepted)
-            Bench.stop(card.entry.name)
+            card.stopWalk()
     }
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
@@ -288,6 +333,15 @@ FocusScope {
         }
     }
 
+    Timer {
+        objectName: "preparingTimer"
+        interval: 1000
+        repeat: true
+        running: root.preparing && root.visible
+        triggeredOnStart: true
+        onTriggered: root.now = Bench.now()
+    }
+
     ListModel {
         id: roleModel
         dynamicRoles: true
@@ -295,8 +349,26 @@ FocusScope {
 
     Connections {
         target: Bench
-        function onRolesChanged() { root.syncRoles() }
-        function onActiveChanged() { root.message = "" }
+        function onRolesChanged() { root.syncRoles(); root.checkMessage() }
+        function onInstrumentsChanged() { root.checkMessage() }
+        function onZeroingChanged() { root.checkMessage() }
+        function onDone(action) {
+            if (root.message !== "" && action === root.messageAction)
+                root.message = ""
+        }
+        function onActiveChanged() {
+            root.message = ""
+            if (!Bench.active) {
+                // The bench is being reopened: what was open on the old one goes, and the focus comes back here.
+                root.closeOverlays = true
+                addSheet.close()
+                dialogs.closeAll()
+                warning.close()
+            } else if (root.closeOverlays) {
+                root.closeOverlays = false
+                Qt.callLater(root.focusMain)
+            }
+        }
         function onRefused(action, code, detail) {
             if (action === "setShowSimulated" || action === "open" || action === "leave")
                 return
@@ -316,6 +388,10 @@ FocusScope {
             }
             if (action === "warn")
                 root.warnRefused = true
+            root.messageAction = action
+            root.messageCode = code
+            root.messageDetail = detail
+            root.messageWorld = root.world()
             root.message = sentence
         }
     }
@@ -339,20 +415,25 @@ FocusScope {
             detail: AppStateDot {
                 objectName: "benchStatus"
                 maxLines: 1
-                status: Bench.opening ? "busy" : Bench.ready && root.unlimited.length === 0 ? "ok" : "warn"
+                status: Bench.opening ? "busy" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
                 text: {
                     if (Bench.opening)
                         return qsTr("Opening the bench…")
                     if (Bench.ready) {
                         const bound = Bench.roles.filter(entry => entry.channel !== "")
                             .map(entry => qsTr("%1 %2").arg(entry.name).arg(BenchWords.channelName(entry.channel))).join(", ")
-                        if (bound === "")
-                            return qsTr("Ready")
-                        if (root.unlimited.length === 0)
-                            return qsTr("Ready · %1 · limits set").arg(bound)
-                        return root.unlimited.length === Bench.roles.filter(entry => entry.channel !== "").length
-                            ? qsTr("Ready · %1 · no limits, accepted").arg(bound)
-                            : qsTr("Ready · %1 · %2 without limits").arg(bound).arg(root.unlimited.map(entry => entry.name).join(", "))
+                        // Never a plain "Ready" while a channel is away from zero: the voltage comes first.
+                        const parts = [qsTr("Ready")]
+                        if (root.away.length > 0)
+                            parts.push(root.away.join(", "))
+                        if (bound !== "") {
+                            parts.push(bound)
+                            parts.push(root.unlimited.length === 0 ? qsTr("limits set")
+                                : root.unlimited.length === Bench.roles.filter(entry => entry.channel !== "").length
+                                ? qsTr("no limits, accepted")
+                                : qsTr("%1 without limits").arg(root.unlimited.map(entry => entry.name).join(", ")))
+                        }
+                        return parts.join(" · ")
                     }
                     return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
                 }
@@ -362,9 +443,10 @@ FocusScope {
             AppButton {
                 id: zeroButton
                 objectName: "zeroButton"
-                text: qsTr("Outputs to zero")
+                text: Bench.zeroing && Bench.zeroRemaining > 0
+                    ? qsTr("Outputs to zero · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("Outputs to zero")
                 large: true
-                enabled: root.canZero && !Bench.zeroing
+                enabled: Bench.canZero && !Bench.zeroing
                 busy: Bench.zeroing
                 KeyNavigation.backtab: root.prevItem
                 onClicked: Bench.zero()
@@ -423,8 +505,8 @@ FocusScope {
                     objectName: "notSafeMessage"
                     visible: root.notSafe.length > 0
                     tone: "error"
-                    text: root.notSafe.map(item => BenchWords.notSafe(item)).join("; ")
-                    actionLabel: qsTr("Try again")
+                    text: root.notSafeBanner.text
+                    actionLabel: root.notSafeBanner.back ? qsTr("Outputs to zero") : qsTr("Try again")
                     actionButton.objectName: "notSafeAction"
                     onAction: Bench.zero()
                     Layout.fillWidth: true
@@ -449,6 +531,11 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight + Theme.space6
 
+                    AppButton {
+                        objectName: "lookAgain"
+                        text: qsTr("Look again")
+                        onClicked: Bench.reload()
+                    }
                     AppButton {
                         objectName: "showSimulated"
                         visible: !Settings.showSimulated
@@ -511,7 +598,9 @@ FocusScope {
                         description: BenchWords.instrumentDescription(modelData)
                         address: modelData.address
                         status: modelData.status
-                        statusText: BenchWords.instrumentStatus(modelData)
+                        statusText: BenchWords.instrumentStatus(modelData, root.now)
+                        statusNote: modelData.needs.length > 0 && (modelData.status === "bad" || modelData.problem !== "")
+                            ? BenchWords.needsText(modelData.needs) : ""
                         channels: modelData.state === "connected" ? modelData.channels.map(item => item.split(":").pop()) : []
                         actionText: modelData.state === "not reachable" || modelData.state === "not responding" ? qsTr("Try again") : ""
                         hasMenu: true

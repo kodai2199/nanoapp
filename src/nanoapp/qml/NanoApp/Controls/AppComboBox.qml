@@ -22,6 +22,17 @@ ColumnLayout {
     spacing: Theme.space1
     implicitWidth: Math.max(Theme.space7 * 2 * 2, labelItem.implicitWidth)
 
+    // The two parts of a choice's text: the `lead` it names, and what follows it.
+    function leadOf(index, whole) {
+        const lead = index >= 0 && index < model.length ? (model[index].lead ?? "") : ""
+        return lead !== "" && whole.startsWith(lead) ? lead : whole
+    }
+
+    function restOf(index, whole) {
+        const lead = leadOf(index, whole)
+        return lead === whole ? "" : whole.slice(lead.length)
+    }
+
     function syncIndex() {
         const index = box.indexOfValue(currentValue)
         if (index !== box.currentIndex)
@@ -92,13 +103,36 @@ ColumnLayout {
             }
         }
 
-        contentItem: Text {
-            text: box.displayText
-            font: box.font
-            color: box.enabled ? Theme.text : Theme.textDisabled
-            elide: Text.ElideRight
-            verticalAlignment: Text.AlignVCenter
-            rightPadding: box.indicator.width + Theme.space2
+        // A choice with a `lead` (the start of its text) elides in the middle of the lead and keeps the
+        // rest whole: "smu1 · channel a" with a long name is "nnnn…nnnn · channel a", never a cut "channel".
+        contentItem: RowLayout {
+            spacing: 0
+
+            Text {
+                objectName: "choiceLead"
+                text: root.leadOf(box.currentIndex, box.displayText)
+                font: box.font
+                color: box.enabled ? Theme.text : Theme.textDisabled
+                elide: root.restOf(box.currentIndex, box.displayText) !== "" ? Text.ElideMiddle : Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+            }
+            Text {
+                objectName: "choiceRest"
+                visible: text !== ""
+                text: root.restOf(box.currentIndex, box.displayText)
+                font: box.font
+                color: box.enabled ? Theme.text : Theme.textDisabled
+                verticalAlignment: Text.AlignVCenter
+                Layout.fillWidth: false
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.minimumWidth: box.indicator.width + Theme.space2
+            }
         }
 
         indicator: Icon {

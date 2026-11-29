@@ -17,6 +17,8 @@ RowControl {
     property string description
     property string address
     property string statusText
+    // More about the state (what the driver needs): in the tooltip and in the accessible description.
+    property string statusNote
     property var channels: []
     property string actionText
     signal actionClicked
@@ -25,7 +27,7 @@ RowControl {
     implicitWidth: Theme.cardMinWidth
     moreAtTop: true
     accessibleTitle: name
-    Accessible.description: [description, address, statusText, channels.join(" ")]
+    Accessible.description: [description, address, statusText, statusNote, channels.join(" ")]
         .filter(s => s !== "").join(", ")
     leftPadding: Theme.space5 - Theme.space1
     rightPadding: Theme.space4
@@ -106,6 +108,7 @@ RowControl {
 
             AppStateDot {
                 objectName: "instrumentStatus"
+                tooltip: false
                 status: root.status
                 text: root.statusText
                 Layout.fillWidth: true
@@ -118,7 +121,7 @@ RowControl {
                 }
                 AppToolTip {
                     objectName: "instrumentStatusTip"
-                    text: root.statusText
+                    text: [root.statusText, root.statusNote].filter(part => part !== "").join("\n")
                     visible: statusHover.hovered && root.statusText !== ""
                 }
             }

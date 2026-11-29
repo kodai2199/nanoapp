@@ -201,8 +201,8 @@ class FakeLive:
     """A live bench that records its calls, shows the view a test sets and can refuse.
 
     `open_gate`, `zero_gate` and `close_gate` (events) make `open`, a zero and `close` wait;
-    `refuse` maps an action name to the exception it raises; `fire` calls `on_change` as the
-    core does. Like the core: `zero()` starts a zero that ends as `zero_not_safe` was when it
+    `zero_seconds` is the estimate its running zero shows; `refuse` maps an action name to the
+    exception it raises; `fire` calls `on_change` as the core does. Like the core: `zero()` starts a zero that ends as `zero_not_safe` was when it
     began (the view says "running" until `zero_gate` is set, then "idle" or "failed"), and
     `close()` gives the answer of its first call (`close_error` raised, else `not_safe`) every time.
     """
@@ -216,6 +216,9 @@ class FakeLive:
         self.not_safe: tuple[Any, ...] = ()  # what the (first) close returns
         self.zero_not_safe: tuple[Any, ...] = ()  # what the next zero ends with
         self.zero_gate: threading.Event | None = None
+        self.zero_seconds: float | None = (
+            None  # what a running zero says it still takes
+        )
         self._zero: tuple[tuple[Any, ...], threading.Event | None] | None = None
         self._answer: Any = None
         self.open_gate: threading.Event | None = None
@@ -267,7 +270,9 @@ class FakeLive:
             return view  # a test that sets the view's zero itself has the last word
         report, gate = self._zero
         if gate is not None and not gate.is_set():
-            return replace(view, zero=ZeroView("running"))
+            return replace(
+                view, zero=ZeroView("running", remaining_seconds=self.zero_seconds)
+            )
         return replace(view, zero=ZeroView("failed" if report else "idle", report))
 
     def fire(self, *parts: str) -> None:

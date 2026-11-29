@@ -7,27 +7,18 @@ from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
-from PySide6.QtCore import QObject
 
-from nanoapp import bench_fake
-from nanoapp_core.live import Reason, ZeroView
-from tests.bench_screen_support import Screen
+from nanoapp import _bench_fake as bench_fake
+from nanoapp_core.live import NotSafe, Reason, ZeroView
+from tests.bench_screen_support import Make, Screen, accessible, ready
 from tests.bridges_support import until
 from tests.test_screens import box
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
-Make = Callable[..., Screen]
 
 READY = "Ready · gate smu1·a, drain smu1·b · limits set"
 SMU1 = ("ok", "smu1 connected · Simulated")
-
-
-def settled(make: Make, view: object, **kwargs: object) -> Screen:
-    screen = make(view, **kwargs)
-    until(lambda: screen.bench.active, what="the bench")
-    screen.shown.settle()
-    return screen
 
 
 def two_lost() -> object:
@@ -74,7 +65,7 @@ STATES = [
     (
         "missing",
         bench_fake.missing_view,
-        "Not ready · gate: smu9 is not on this PC",
+        "Not ready · no instrument · gate: smu9 is not on this PC",
         "Add instrument",
         False,
         [],
@@ -85,9 +76,16 @@ STATES = [
         "Ready · gate smu1·a, drain smu1·b · gate without limits",
         None,
         True,
-        [SMU1, ("warn", "gate: no limits")],
+        [SMU1, ("warn", "gate: no limits, accepted")],
     ),
-    ("walking", bench_fake.walking_view, READY, None, True, [SMU1]),
+    (
+        "walking",
+        bench_fake.walking_view,
+        "Ready · gate at 0.800 V · gate smu1·a, drain smu1·b · limits set",
+        None,
+        True,
+        [SMU1, ("warn", "gate at 0.800 V")],
+    ),
     (
         "warning",
         bench_fake.warning_view,
@@ -112,7 +110,7 @@ def test_each_state_shows_its_header_main_action_and_status_line(
     zero: bool,
     entries: list[tuple[str, str]],
 ) -> None:
-    screen = settled(bench_screen, view())
+    screen = ready(bench_screen, view())
     assert screen.prop("benchStatus", "text") == status
     if main is None:
         assert screen.items("mainButton") == []
@@ -129,7 +127,7 @@ def test_each_state_shows_its_header_main_action_and_status_line(
 def test_the_header_status_has_a_dot_that_says_how_things_are(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.view())
+    screen = ready(bench_screen, bench_fake.view())
     assert screen.prop("benchStatus", "status") == "ok"
     screen.show(bench_fake.attention_view())
     assert screen.prop("benchStatus", "status") == "warn"
@@ -138,7 +136,7 @@ def test_the_header_status_has_a_dot_that_says_how_things_are(
 def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.view())
+    screen = ready(bench_screen, bench_fake.view())
     card = screen.instrument("smu1")
     assert card.property("tag") == "Simulated"
     assert card.property("statusText") == "Connected"
@@ -171,7 +169,7 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
 
 
 def test_the_three_limit_fields_of_a_card_are_a_third_each(bench_screen: Make) -> None:
-    screen = settled(bench_screen, bench_fake.view())
+    screen = ready(bench_screen, bench_fake.view())
     for role in ("gate", "drain"):
         fields = screen.limits(role)
         widths = [round(f.width()) for f in fields]
@@ -183,7 +181,7 @@ def test_the_three_limit_fields_of_a_card_are_a_third_each(bench_screen: Make) -
 def test_a_role_without_limits_says_so_and_offers_to_work_without(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.attention_view())
+    screen = ready(bench_screen, bench_fake.attention_view())
     gate = screen.card("gate")
     assert gate.property("tag") == "No limits" and gate.property("tagTone") == "warning"
     assert [f.property("text") for f in screen.limits("gate")] == ["", "", ""]
@@ -195,36 +193,25 @@ def test_a_role_without_limits_says_so_and_offers_to_work_without(
 def test_an_accepted_role_shows_it_on_its_card_and_in_the_status_line(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.accepted_view())
+    screen = ready(bench_screen, bench_fake.accepted_view())
     assert screen.card("gate").property("tag") == "No limits, accepted"
     assert screen.items("warnButton") == []
     assert all(f.property("warn") is False for f in screen.limits("gate"))
-    assert ("warn", "gate: no limits") in screen.entries()
-
-
-def accessible(item, what: str) -> str:
-    from PySide6.QtGui import QAccessible
-
-    QAccessible.setActive(True)
-    return QAccessible.queryAccessibleInterface(item).text(
-        getattr(QAccessible.Text, what)
-    )
+    assert ("warn", "gate: no limits, accepted") in screen.entries()
 
 
 def test_an_instrument_that_cannot_be_reached_says_why_whole(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.attention_view())
+    screen = ready(bench_screen, bench_fake.attention_view())
     card = screen.instrument("smu2")
     reason = "Not reachable: nothing answers at SIM::7"
     assert card.property("statusText") == reason
     assert card.property("actionText") == "Try again"
     assert reason in accessible(card, "Description")
-    dot = next(
-        c for c in screen.items("instrumentStatus") if c.property("text") == reason
-    )
-    tip = dot.findChild(QObject, "instrumentStatusTip")
-    assert tip is not None and tip.property("text") == reason
+    dot = card.with_text(reason, objectName="instrumentStatus")
+    tip = dot.object_below("instrumentStatusTip")
+    assert tip.property("text") == reason
     assert tip.property("visible") is False
     screen.shown.hover(dot)
     screen.shown.wait_until(
@@ -237,31 +224,17 @@ def test_a_long_instrument_name_elides_before_the_menu_button(
 ) -> None:
     name = "an-instrument-with-a-very-long-name-of-sixty-characters-x"[:60]
     view = bench_fake.view(instruments=(bench_fake.instrument(name=name),))
-    screen = settled(bench_screen, view)
+    screen = ready(bench_screen, view)
     card = screen.instrument(name)
-    more = next(c for c in _descend(card) if c.objectName() == "moreButton")
-    label = next(
-        c
-        for c in _descend(card)
-        if c.property("text") == name and c.property("role") == "card"
-    )
-    right = label.mapToItem(card, label.boundingRect().topRight()).x()
-    left = more.mapToItem(card, more.boundingRect().topLeft()).x()
-    assert right <= left
-
-
-def _descend(item):
-    stack = [item]
-    while stack:
-        current = stack.pop()
-        yield current
-        stack.extend(current.childItems())
+    more = card.named_below("moreButton")
+    label = card.with_text(name, role="card")
+    assert label.rect_in(card).right() <= more.rect_in(card).left()
 
 
 def test_the_body_without_an_instrument_shows_the_steps_and_the_dashed_card(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.empty_view())
+    screen = ready(bench_screen, bench_fake.empty_view())
     assert len(screen.items("benchSteps")) == 1
     assert screen.items("channelCard") == [] and screen.items("instrumentCard") == []
     assert len(screen.items("addInstrumentCard")) == 1
@@ -271,7 +244,7 @@ def test_the_body_without_an_instrument_shows_the_steps_and_the_dashed_card(
 def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.nodriver_view(), simulated=False)
+    screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
     assert len(screen.items("noDriver")) == 1
     assert screen.items("benchSteps") == []
     button = screen.one("showSimulated")
@@ -284,7 +257,7 @@ def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
 def test_with_simulated_instruments_on_and_no_driver_there_is_no_button(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.nodriver_view(), simulated=True)
+    screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=True)
     assert len(screen.items("noDriver")) == 1
     assert screen.items("showSimulated") == []
 
@@ -292,7 +265,7 @@ def test_with_simulated_instruments_on_and_no_driver_there_is_no_button(
 def test_a_role_bound_to_an_instrument_this_pc_lacks_says_so(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.missing_view())
+    screen = ready(bench_screen, bench_fake.missing_view())
     assert screen.prop("missingLine", "text") == "smu9 is not on this PC"
     assert screen.items("warnButton") == []
     assert screen.card("drain").property("tag") == ""
@@ -301,7 +274,7 @@ def test_a_role_bound_to_an_instrument_this_pc_lacks_says_so(
 def test_a_damaged_file_is_shown_first_with_where_its_copy_is(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.problem_view())
+    screen = ready(bench_screen, bench_fake.problem_view())
     text = screen.prop("benchProblem", "text")
     assert "bench.toml.damaged" in text and "could not be read" in text
 
@@ -309,10 +282,10 @@ def test_a_damaged_file_is_shown_first_with_where_its_copy_is(
 def test_a_walking_role_says_where_it_goes_and_offers_to_stop(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.walking_view())
+    screen = ready(bench_screen, bench_fake.walking_view())
     gate = screen.card("gate")
     lines = [x.property("text") for x in screen.items("liveLine")]
-    assert lines[0] == "going to 2 V"
+    assert lines[0] == "going to 2 V · about 4 s"
     buttons = [b.property("text") for b in screen.items("setButton")]
     assert buttons == ["Stop", "Set"]
     screen.shown.click(screen.items("setButton")[0])
@@ -349,7 +322,7 @@ def test_the_bench_that_is_opening_shows_a_quiet_line_and_no_cards(
 def test_outputs_to_zero_shows_busy_and_is_disabled_while_it_runs(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.view())
+    screen = ready(bench_screen, bench_fake.view())
     button = screen.one("zeroButton")
     assert button.property("enabled") is True and button.property("busy") is False
     screen.shown.click(button)
@@ -364,11 +337,18 @@ def test_outputs_to_zero_shows_busy_and_is_disabled_while_it_runs(
 def test_a_zero_that_failed_lists_the_channels_with_try_again(
     bench_screen: Make,
 ) -> None:
-    screen = settled(bench_screen, bench_fake.view())
+    screen = ready(bench_screen, bench_fake.view())
     failed = bench_fake.view(zero=ZeroView("failed", bench_fake.stuck_notes()))
     screen.show(failed)
     message = screen.prop("notSafeMessage", "text")
-    assert "gate" in message and "drain" in message
+    # the gate was lost and its instrument answers again (C2): the banner says so and offers the zero
+    assert "drain" in message and "smu1 is back." in message
+    assert screen.prop("notSafeAction", "text") == "Outputs to zero"
+    # nothing lost, only a zero that failed: the plain "Try again"
+    both = (NotSafe("gate", "smu1:a", "failed"), NotSafe("drain", "smu1:b", "failed"))
+    screen.show(bench_fake.view(zero=ZeroView("failed", both)))
+    message = screen.prop("notSafeMessage", "text")
+    assert "gate" in message and "drain" in message and "is back" not in message
     assert screen.prop("notSafeAction", "text") == "Try again"
 
 
@@ -385,7 +365,7 @@ def frame(screen: Screen) -> tuple:
 
 
 def test_the_frame_is_the_same_in_every_state(bench_screen: Make) -> None:
-    screen = settled(bench_screen, bench_fake.view())
+    screen = ready(bench_screen, bench_fake.view())
     reference = frame(screen)
     views = [
         ("attention", bench_fake.attention_view()),
@@ -409,7 +389,7 @@ def test_the_frame_is_the_same_in_every_state(bench_screen: Make) -> None:
 def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> None:
     from PySide6.QtCore import Qt
 
-    screen = settled(bench_screen, bench_fake.attention_view())
+    screen = ready(bench_screen, bench_fake.attention_view())
     reference = frame(screen)
     app = screen.shown
 

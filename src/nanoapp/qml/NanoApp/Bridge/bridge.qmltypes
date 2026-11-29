@@ -240,8 +240,10 @@ Module {
         Property { name: "searched"; type: "QVariantList"; notify: "searchedChanged"; index: 13; isReadonly: true }
         Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 14; isReadonly: true }
         Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 15; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 16; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 17; isReadonly: true; isConstant: true }
+        Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 16; isReadonly: true }
+        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 17; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 18; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 19; isReadonly: true; isConstant: true }
         Signal { name: "activeChanged" }
         Signal { name: "openingChanged" }
         Signal { name: "closingChanged" }
@@ -258,6 +260,12 @@ Module {
         Signal { name: "driversChanged" }
         Signal { name: "zeroingChanged" }
         Signal { name: "notSafeChanged" }
+        Signal { name: "canZeroChanged" }
+        Signal { name: "zeroRemainingChanged" }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+        }
         Signal {
             name: "refused"
             Parameter { name: "arg1"; type: "QString" }
@@ -270,6 +278,8 @@ Module {
         Method { name: "leave" }
         Method { name: "leaveAnyway" }
         Method { name: "cancelLeave" }
+        Method { name: "reload" }
+        Method { name: "now"; type: "double" }
         Method {
             name: "addInstrument"
             Parameter { name: "name"; type: "QString" }
@@ -338,6 +348,11 @@ Module {
         Method {
             name: "errorDetail"
             type: "QString"
+            Parameter { name: "role"; type: "QString" }
+            Parameter { name: "limit"; type: "QString" }
+        }
+        Method {
+            name: "discardLimit"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "limit"; type: "QString" }
         }

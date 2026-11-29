@@ -180,6 +180,7 @@ def test_the_instruments_and_the_status_items() -> None:
         "channels": ["smu1:a", "smu1:b"],
         "inUse": False,
         "problem": "",
+        "needs": [],
     }
     assert [s["name"] for s in shown["statusItems"]] == ["i0", "i2", "i4"]
     assert shown["statusItems"][1] == {
@@ -209,14 +210,35 @@ def test_the_roles() -> None:
                 "instrument": "smu1",
                 "channel": "a",
                 "takenBy": "gate",
+                "simulated": False,
             },
-            {"value": "smu1:b", "instrument": "smu1", "channel": "b", "takenBy": ""},
+            {
+                "value": "smu1:b",
+                "instrument": "smu1",
+                "channel": "b",
+                "takenBy": "",
+                "simulated": False,
+            },
         ],
         "missingCode": "",
         "missingInstrument": "",
         "limits": [
-            {"name": "max_voltage", "unit": "V", "text": "25", "error": ""},
-            {"name": "max_step", "unit": "V", "text": "", "error": ""},
+            {
+                "name": "max_voltage",
+                "unit": "V",
+                "text": "25",
+                "error": "",
+                "good": "25",
+                "fromFile": False,
+            },
+            {
+                "name": "max_step",
+                "unit": "V",
+                "text": "",
+                "error": "",
+                "good": "",
+                "fromFile": False,
+            },
         ],
         "limitsState": "incomplete",
         "accepted": False,
@@ -231,8 +253,10 @@ def test_the_roles() -> None:
         "setText": "",
         "setError": "",
         "walking": True,
+        "away": True,
         "output": {"value": "1.500", "unit": "V"},
         "walkTarget": "2",
+        "walkRemaining": 0,
     }
 
 
@@ -286,6 +310,8 @@ def test_typed_text_stands_in_for_the_value_until_it_is_valid() -> None:
         "unit": "V",
         "text": "abc",
         "error": "invalid",
+        "good": "",
+        "fromFile": False,
     }
     assert one["limits"][0]["text"] == "25"
     assert (one["setText"], one["setError"]) == ("2,x", "beyond-limit")
@@ -348,6 +374,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
             "value": "",
             "unit": "",
             "detail": "",
+            "back": True,
         },
         {
             "role": "drain",
@@ -356,6 +383,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
             "value": "2.000",
             "unit": "V",
             "detail": "",
+            "back": False,
         },
     ]
     running = convert(blank_view(zero=ZeroView("running")), {}, {})
@@ -401,7 +429,8 @@ def test_search_and_drivers() -> None:
     ]
     assert shown["drivers"] == [
         {"driver": "sim-source-meter", "name": "Sim", "simulated": True,
-         "canSearch": True, "problem": "", "needs": ["lib"]},
+         "canSearch": True, "problem": "",
+         "needs": [{"name": "lib", "why": "", "url": ""}]},
         {"driver": "q", "name": "Q", "simulated": False,
          "canSearch": False, "problem": "not for linux", "needs": []},
     ]  # fmt: skip
@@ -477,7 +506,12 @@ def test_an_instrument_change_says_instruments_and_status_items(
     )
     threading.Thread(target=live.fire, args=("instruments",)).start()
     until(lambda: len(fired) >= 2, what="the change")
-    assert sorted(fired) == ["instrumentsChanged", "statusItemsChanged"]
+    # the channel is no longer on a connected instrument: zero can not act
+    assert sorted(fired) == [
+        "canZeroChanged",
+        "instrumentsChanged",
+        "statusItemsChanged",
+    ]
     assert bench_set.bench.statusItems[0]["status"] == "bad"
 
 

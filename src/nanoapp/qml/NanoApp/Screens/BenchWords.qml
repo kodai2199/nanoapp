@@ -61,7 +61,8 @@ QtObject {
     function choiceText(choice, role) {
         const where = choice.channel !== ""
             ? qsTr("%1 · channel %2").arg(choice.instrument).arg(choice.channel) : choice.instrument
-        return choice.takenBy !== "" && choice.takenBy !== role ? qsTr("%1 (%2)").arg(where).arg(choice.takenBy) : where
+        const text = choice.takenBy !== "" && choice.takenBy !== role ? qsTr("%1 (%2)").arg(where).arg(choice.takenBy) : where
+        return choice.simulated ? qsTr("%1 · Simulated").arg(text) : text
     }
 
     function missingText(entry) {
@@ -70,12 +71,40 @@ QtObject {
             : qsTr("%1 is not on this PC").arg(entry.missingInstrument)
     }
 
-    function instrumentStatus(item) {
+    // Why a channel cannot be set now: the core's code, in words.
+    function cannotSet(entry) {
+        switch (entry.cannotSetWhy) {
+        case "":
+            return ""
+        case "no-setting":
+            return qsTr("%1 has nothing to set").arg(entry.name)
+        case "not-bound":
+            return entry.missingCode !== "" ? missingText(entry) : qsTr("no channel chosen")
+        case "busy":
+            return qsTr("wait for the bench to finish")
+        case "not-connected":
+            return qsTr("%1 is not connected").arg(entry.channel.split(":")[0])
+        case "no-limits":
+            return qsTr("%1 has no limits").arg(entry.name)
+        default:
+            return entry.cannotSetWhy
+        }
+    }
+
+    // "0:42": whole seconds as minutes and seconds.
+    function elapsed(seconds) {
+        const whole = Math.max(0, Math.floor(seconds))
+        const rest = whole % 60
+        return Math.floor(whole / 60) + ":" + (rest < 10 ? "0" : "") + rest
+    }
+
+    // `now` is the bridge's clock (`Bench.now()`), the same one `item.since` was read from.
+    function instrumentStatus(item, now) {
         if (item.problem !== "")
             return item.problem
         switch (item.state) {
         case "preparing":
-            return qsTr("Preparing the driver (first time only)")
+            return qsTr("Preparing the driver (first time only) · %1").arg(elapsed(now - item.since))
         case "connecting":
             return qsTr("Connecting")
         case "connected":
@@ -87,6 +116,13 @@ QtObject {
         default:
             return qsTr("Not connected")
         }
+    }
+
+    // What a driver needs, in the plugin's own words and link: "Needs NI-VISA: the vendor driver https://...".
+    function needsText(needs) {
+        return needs.filter(need => need.name !== "" || need.why !== "" || need.url !== "")
+            .map(need => qsTr("Needs %1").arg([need.name + (need.why !== "" ? ": " + need.why : ""), need.url]
+                .filter(part => part !== "").join(" "))).join("; ")
     }
 
     function instrumentDescription(item) {
@@ -101,6 +137,7 @@ QtObject {
     // why an instrument is missing).
     function waitingTexts(waiting, instruments, roles) {
         const lost = []
+        const silent = []
         const parts = []
         for (const reason of waiting) {
             const found = instruments.find(item => item.name === reason.instrument)
@@ -109,11 +146,13 @@ QtObject {
                 parts.push(qsTr("no instrument"))
                 break
             case "no-channel":
-                parts.push(qsTr("no channel chosen"))
+                // With no instrument there is nothing to choose a channel on: the first word says it.
+                if (!waiting.some(item => item.code === "no-instrument"))
+                    parts.push(qsTr("no channel chosen"))
                 break
             case "not-connected":
                 if (found && isBad(found))
-                    lost.push(reason.instrument)
+                    (found.state === "not responding" ? silent : lost).push(reason.instrument)
                 else
                     parts.push(qsTr("%1 not connected").arg(reason.instrument))
                 break
@@ -143,6 +182,8 @@ QtObject {
                 parts.push(reason.code)
             }
         }
+        if (silent.length > 0)
+            parts.unshift(qsTr("%n instrument(s) not responding", "", silent.length))
         if (lost.length > 0)
             parts.unshift(qsTr("%n instrument(s) not reachable", "", lost.length))
         return parts
@@ -162,6 +203,9 @@ QtObject {
             case "not-finite":
                 return qsTr("A finite number.")
             default:
+                // "too-large 60": the bound follows the reason
+                if (typeof detail === "string" && detail.startsWith("too-large "))
+                    return qsTr("At most %1 s.").arg(detail.slice("too-large ".length))  // lint-ok: "too-large " is the reason the bridge puts before the bound, not shown
                 return qsTr("A number, please.")
             }
         case "below-output":
@@ -203,8 +247,11 @@ QtObject {
     function notSafe(item) {
         if (item.reason === "lost")
             return qsTr("%1 was lost with %2 at %3 %4: check the instrument").arg(item.channel.split(":")[0]).arg(item.role).arg(item.value).arg(item.unit)
+        if (item.reason === "close-still-running" && item.role === "")
+            return qsTr("The bench was still closing")
         if (item.reason === "close-failed")
-            return item.detail !== "" ? qsTr("The bench did not close: %1").arg(item.detail) : qsTr("The bench did not close")
+            return item.detail !== "" ? qsTr("The bench did not close: %1").arg(item.detail)
+                : item.role === "" ? qsTr("The bench did not close cleanly: check the instruments") : qsTr("The bench did not close")
         if (item.reason === "zero-failed")
             return item.detail !== "" ? qsTr("The outputs could not be brought to zero: %1").arg(item.detail) : qsTr("The outputs could not be brought to zero")
         if (item.reason === "did not finish in time")
@@ -222,8 +269,10 @@ QtObject {
                 text = qsTr("%1 connected").arg(item.name)
                 break
             case "not reachable":
-            case "not responding":
                 text = qsTr("%1 not reachable").arg(item.name)
+                break
+            case "not responding":
+                text = qsTr("%1 not responding").arg(item.name)
                 break
             case "connecting":
             case "preparing":
@@ -236,9 +285,48 @@ QtObject {
         })
         for (const role of roles) {
             if (role.accepted)
-                found.push({ text: qsTr("%1: no limits").arg(role.name), status: "warn" })
+                found.push({ text: qsTr("%1: no limits, accepted").arg(role.name), status: "warn" })
         }
+        for (const text of awayTexts(roles))
+            found.push({ text: text, status: "warn" })
         return found
+    }
+
+    // "gate at 2.000 V": each channel the bench set away from zero (and has not been told is lost).
+    function awayTexts(roles) {
+        return roles.filter(role => role.channel !== "" && role.away)
+            .map(role => qsTr("%1 at %2 %3").arg(role.name).arg(role.output.value).arg(role.output.unit))
+    }
+
+    // "about 12 s": how long a zero or a walk still takes, at most.
+    function estimate(seconds) {
+        return qsTr("about %1 s").arg(seconds)
+    }
+
+    // A channel lost with an output up whose instrument answers again (the bridge says `back`).
+    function isBack(item) {
+        return item.reason === "lost" && item.back
+    }
+
+    // The not-safe banner: what is wrong, and for the instruments that came back, what to do.
+    function notSafeBanner(items) {
+        const back = []
+        const rest = []
+        for (const item of items) {
+            if (isBack(item)) {
+                const name = item.channel.split(":")[0]
+                if (!back.includes(name))
+                    back.push(name)
+            } else {
+                rest.push(notSafe(item))
+            }
+        }
+        const sentences = rest.length > 0 ? [rest.join("; ")] : []
+        for (const name of back)
+            sentences.push(qsTr("%1 is back.").arg(name))
+        if (back.length > 0)
+            sentences.push(qsTr("Bring outputs to zero to clear this."))
+        return { text: sentences.join(" "), back: back.length > 0 }
     }
 
     function found(item) {

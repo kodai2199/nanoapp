@@ -21,11 +21,14 @@ AppDialog {
     // The name of the instrument that was added: the screen puts the focus on its card.
     signal added(string name)
 
+    // The driver chosen: the sheet says what it needs, in the plugin's own words.
+    readonly property var chosen: Bench.drivers.find(item => item.driver === driver)
     readonly property var choosable: Bench.drivers.filter(item => item.problem === "")
     readonly property var nameCodes: ["empty-name", "bad-name", "exists"]  // lint-ok: refusal codes, not shown
     readonly property string nameError: nameCodes.includes(refusedCode)
         ? Messages.bench(refusedCode, nameField.text) : ""
-    readonly property string addressError: refusedCode === "empty-address" ? Messages.bench(refusedCode, "") : ""
+    readonly property string addressError: refusedCode === "empty-address" ? Messages.bench(refusedCode, "")
+        : refusedCode === "address-in-use" ? Messages.bench(refusedCode, refusedDetail) : ""
     readonly property string driverError: refusedCode === "unknown-driver" ? Messages.bench(refusedCode, "") : ""
     readonly property string otherError: refusedCode !== "" && nameError === "" && addressError === "" && driverError === ""
         ? Messages.bench(refusedCode, refusedDetail) : ""
@@ -156,6 +159,7 @@ AppDialog {
                             }
                         }
                         AppTag {
+                            objectName: "foundTag"
                             visible: row.modelData.simulated
                             text: qsTr("Simulated")
                             tone: "neutral"
@@ -221,17 +225,31 @@ AppDialog {
             id: driverChoice
             objectName: "driverChoice"
             label: qsTr("Driver")
-            model: Bench.drivers.map(item => ({ value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(item.name).arg(item.problem) : item.name }))
+            model: Bench.drivers.map(item => {
+                const name = item.simulated ? qsTr("%1 · Simulated").arg(item.name) : item.name
+                return { value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(name).arg(item.problem) : name }
+            })
             currentValue: root.driver
             Accessible.name: qsTr("Driver")
             onActivated: value => {
                 if (Bench.drivers.find(item => item.driver === value)?.problem === "") {
+                    if (root.refusedCode === "address-in-use")
+                        root.refusedCode = ""
                     root.driver = value
                     root.suggest()
                 } else {
                     driverChoice.currentValue = root.driver
                 }
             }
+        }
+        AppLabel {
+            objectName: "driverNeeds"
+            visible: text !== ""
+            text: root.chosen ? BenchWords.needsText(root.chosen.needs) : ""
+            role: "small"
+            color: Theme.textMuted
+            wrap: true
+            Layout.fillWidth: true
         }
         AppLabel {
             visible: root.driverError !== ""
@@ -250,7 +268,7 @@ AppDialog {
         errorText: root.addressError
         Layout.fillWidth: true
         onAccepted: root.submit()
-        onTextChanged: if (root.refusedCode === "empty-address") root.refusedCode = ""
+        onTextChanged: if (root.refusedCode === "empty-address" || root.refusedCode === "address-in-use") root.refusedCode = ""
     }
     AppTextField {
         id: nameField

@@ -183,6 +183,8 @@ def test_clearing_a_field_is_a_valid_value(
         "unit": "V",
         "text": "",
         "error": "",
+        "good": "",
+        "fromFile": False,
     }
 
 

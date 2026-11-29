@@ -194,6 +194,8 @@ ApplicationWindow {
             settings.open()
         } else if (id === "bench-add") {
             bench.openAdd()
+        } else if (id === "bench-search") {
+            bench.searchInstruments()
         } else if (id === "bench-connect") {
             Bench.connectAll()
         } else if (id === "bench-disconnect") {
@@ -218,6 +220,7 @@ ApplicationWindow {
         ]
         if (Bench.active) {
             commands.push({ id: "bench-add", title: qsTr("Add instrument") },  // lint-ok: bench-add are codes or formats, not shown
+                          { id: "bench-search", title: qsTr("Search for instruments") }, // lint-ok: bench-search is a code or format, not shown
                           { id: "bench-connect", title: qsTr("Connect all") },  // lint-ok: bench-connect are codes or formats, not shown
                           { id: "bench-disconnect", title: qsTr("Disconnect all") },  // lint-ok: bench-disconnect are codes or formats, not shown
                           { id: "bench-zero", title: qsTr("Outputs to zero") })  // lint-ok: bench-zero are codes or formats, not shown
@@ -238,7 +241,7 @@ ApplicationWindow {
             return ""
         if (entry.kind === "group")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -483,35 +486,73 @@ ApplicationWindow {
             }
             Layout.fillWidth: true
 
-            // One entry per instrument in use, and one for each role that works without limits; when
-            // they do not fit, the left ones are cut.
+            // One entry per instrument in use, and one for each role that works without limits. When they
+            // do not fit, the first one that does not (from the right) is cut from its left, with an
+            // ellipsis, and the ones left of it are not shown: no letter is ever cut in half.
             Item {
                 id: statusEntries
                 objectName: "statusEntries"
+
+                // What each entry wants, as the entries themselves report it.
+                property var naturals: []
+                readonly property real gap: Theme.space4
+                // The least an entry shows when it is cut: its dot and some letters.
+                readonly property real shortest: Theme.space7 * 2
+                // `x` and `width` of each entry: right to left, each takes what it wants while there is room.
+                readonly property var places: {
+                    const xs = []
+                    const widths = []
+                    let right = width
+                    for (let i = statusLine.entries.length - 1; i >= 0; i--) {
+                        const natural = naturals[i] ?? 0
+                        const taken = Math.min(natural, right)
+                        if (taken < Math.min(natural, shortest)) {
+                            xs[i] = 0
+                            widths[i] = 0
+                            right = 0
+                        } else {
+                            xs[i] = right - taken
+                            widths[i] = taken
+                            right = xs[i] - gap
+                        }
+                    }
+                    return { xs: xs, widths: widths }
+                }
+
+                function measured(index, wanted) {
+                    if (naturals[index] === wanted)
+                        return
+                    const found = naturals.slice()
+                    found[index] = wanted
+                    naturals = found
+                }
+
                 visible: statusLine.trailingShown
-                clip: true
-                implicitWidth: entriesRow.implicitWidth
-                implicitHeight: entriesRow.implicitHeight
+                implicitWidth: naturals.slice(0, statusLine.entries.length).reduce((sum, one) => sum + one + gap, 0) - gap
+                Layout.fillHeight: true
                 Layout.maximumWidth: Math.max(0, statusLine.width / 2)
                 Layout.preferredWidth: Math.min(implicitWidth, Layout.maximumWidth)
-                Layout.alignment: Qt.AlignVCenter
 
-                Row {
-                    id: entriesRow
-                    anchors.right: parent.right
-                    spacing: Theme.space4
+                Repeater {
+                    model: statusLine.entries
 
-                    Repeater {
-                        model: statusLine.entries
+                    AppStateDot {
+                        id: entry
 
-                        AppStateDot {
-                            required property var modelData
+                        required property var modelData
+                        required property int index
 
-                            quiet: true
-                            maxLines: 1
-                            status: modelData.status
-                            text: modelData.text
-                        }
+                        quiet: true
+                        maxLines: 1
+                        elide: Text.ElideLeft
+                        status: modelData.status
+                        text: modelData.text
+                        x: statusEntries.places.xs[index] ?? 0
+                        width: statusEntries.places.widths[index] ?? 0
+                        visible: width > 0
+                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                        onNaturalWidthChanged: statusEntries.measured(index, naturalWidth)
+                        Component.onCompleted: statusEntries.measured(index, naturalWidth)
                     }
                 }
             }

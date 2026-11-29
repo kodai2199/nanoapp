@@ -9,13 +9,13 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF, Qt
 
-from nanoapp import bench_fake
-from tests.bench_screen_support import Screen
+from nanoapp import _bench_fake as bench_fake
+from tests.bench_screen_support import Make, Screen, overflows, ready
 from tests.bridges_support import until
+from tests.item_walk import ancestors, checked
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
-Make = Callable[..., Screen]
 LONG = "N" * 60
 
 
@@ -52,47 +52,28 @@ def long_view() -> Any:
 
 
 VIEWS = {
-    "ready": bench_fake.view,
-    "attention": bench_fake.attention_view,
-    "empty": bench_fake.empty_view,
-    "nodriver": bench_fake.nodriver_view,
-    "missing": bench_fake.missing_view,
-    "accepted": bench_fake.accepted_view,
-    "walking": bench_fake.walking_view,
-    "warning": bench_fake.warning_view,
-    "problem": bench_fake.problem_view,
+    **bench_fake.STATES,
     "long": long_view,
-}
-
-
-def ready(make: Make, view: Any, **kwargs: Any) -> Screen:
-    screen = make(view, **kwargs)
-    until(lambda: screen.bench.active, what="the bench")
-    screen.shown.settle()
-    return screen
+}  # every state of the screen, and long names
 
 
 def _clipped(item: Any, rect: QRectF) -> QRectF:
     """`rect` cut by every clipping ancestor of `item`: what is really painted."""
-    parent = item.parentItem()
-    while parent is not None:
+    for parent in list(ancestors(item, "the clipping ancestors"))[1:]:
         if parent.clip():
             box = parent.mapRectToScene(QRectF(0, 0, parent.width(), parent.height()))
             rect = rect.intersected(box)
-        parent = parent.parentItem()
     return rect
 
 
 def problems(screen: Screen) -> list[str]:
     """What is wrong with the visible texts: painted outside the window, outside the column, or cut."""
     window = screen.shown.window
-    body = screen.shown.find("benchBody")
+    body = screen.find("benchBody")
     found = []
     stack = [window.contentItem()]
     while stack:
-        item = stack.pop()
-        if not hasattr(item, "childItems"):
-            continue
+        item = checked(stack.pop(), "the visible texts")
         if (
             not item.isVisible()
             or item.opacity() == 0
@@ -114,10 +95,7 @@ def problems(screen: Screen) -> list[str]:
             name = text[:14]
             if rect.left() < -1 or rect.right() > window.width() + 1:
                 found.append(f"{name!r} outside the window: {rect}")
-            if (
-                item.property("truncated") is not True
-                and item.property("contentWidth") > width + 1
-            ):
+            if overflows(item):
                 found.append(f"{name!r}: text wider than its item")
     # whole cards stay inside the body horizontally
     left = body.mapToScene(body.boundingRect().topLeft()).x()
@@ -155,7 +133,7 @@ def test_a_widened_font_paints_nothing_outside(
     assert problems(screen) == [], state
     # the frame never leaves the window
     for name in ("sidebar", "benchHeader", "statusLine"):
-        item = screen.shown.find(name)
+        item = screen.find(name)
         rect = item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))
         assert 0 <= rect.left() and rect.right() <= window.width() + 1, name
         assert 0 <= rect.top() and rect.bottom() <= window.height() + 1, name
@@ -168,28 +146,9 @@ def test_a_long_instrument_name_stays_left_of_the_menu_button(
     screen.shown.window.resize(960, 600)
     screen.shown.settle()
     card = screen.instrument("A" * 60)
-    more = next(c for c in _descend(card) if c.objectName() == "moreButton")
-    label = next(
-        c
-        for c in _descend(card)
-        if c.property("text") == "A" * 60 and c.property("role") == "card"
-    )
-    right = label.mapRectToItem(
-        card, QRectF(0, 0, label.width(), label.height())
-    ).right()
-    assert (
-        right
-        <= more.mapRectToItem(card, QRectF(0, 0, more.width(), more.height())).left()
-        + 1
-    )
-
-
-def _descend(item: Any) -> Any:
-    stack = [item]
-    while stack:
-        current = stack.pop()
-        yield current
-        stack.extend(current.childItems())
+    more = card.named_below("moreButton")
+    label = card.with_text("A" * 60, role="card")
+    assert label.rect_in(card).right() <= more.rect_in(card).left() + 1
 
 
 def test_overlays_with_long_names_stay_inside_the_window(bench_screen: Make) -> None:
@@ -202,10 +161,10 @@ def test_overlays_with_long_names_stay_inside_the_window(bench_screen: Make) -> 
     assert problems(screen) == []
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: not screen.shown.find("addInstrumentSheet").property("visible"),
+        lambda: not screen.find("addInstrumentSheet").property("visible"),
         what="closing",
     )
-    screen.focus_on(screen.shown.find("instrumentGrid"))
+    screen.focus_on(screen.find("instrumentGrid"))
     screen.key(Qt.Key.Key_Delete)
     screen.open_sheet("removeInstrumentDialog")
     assert problems(screen) == []
@@ -262,7 +221,7 @@ def test_the_header_status_in_italian_has_real_plurals(bench_screen: Make) -> No
     assert (
         screen.prop("benchStatus", "text") == "Not ready · 2 instruments not reachable"
     )
-    screen.shown.find("languageSwitch").activated.emit("it")
+    screen.find("languageSwitch").activated.emit("it")
     until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
     screen.shown.settle()
     assert (
@@ -281,7 +240,7 @@ def test_the_simulated_switch_lines_up_with_the_other_settings(
     bench_screen: Make, language: str
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    screen.shown.find("languageSwitch").activated.emit(language)
+    screen.find("languageSwitch").activated.emit(language)
     until(
         lambda: screen.shown.bridges.language.language == language, what="the language"
     )
@@ -290,7 +249,7 @@ def test_the_simulated_switch_lines_up_with_the_other_settings(
     screen.shown.settle()
 
     def right(name: str) -> float:
-        item = screen.shown.find(name)
+        item = screen.find(name)
         return item.mapRectToScene(QRectF(0, 0, item.width(), item.height())).right()
 
     assert abs(right("settingsSimulated") - right("settingsAppearance")) <= 1

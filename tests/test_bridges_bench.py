@@ -145,6 +145,7 @@ def test_a_bench_that_could_not_be_made_safe_keeps_the_group(
             "value": "",
             "unit": "",
             "detail": "",
+            "back": False,
         }
     ]
     assert shell.group == "g" and not left and not bench.closing

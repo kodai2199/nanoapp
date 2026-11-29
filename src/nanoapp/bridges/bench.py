@@ -13,9 +13,11 @@ from __future__ import annotations
 import functools
 import math
 import os
+import re
 import signal
 import threading
 import time
+import weakref
 from collections.abc import Callable
 from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
@@ -23,6 +25,7 @@ from typing import Any
 
 from nanoapp_core import bench as bench_module
 from nanoapp_core import plugins as plugins_module
+from nanoapp_core.live import _MAX_STEP_DELAY as STEP_DELAY_MAX
 from nanoapp_core.live import BenchRefused, BenchView, LiveBench, RoleView
 from nanoapp_core.settings import instruments_path, plugin_folders
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
@@ -56,6 +59,16 @@ _LOOK = {
     "not responding": "bad",
 }
 _BASE_UNITS = {"V", "A", "Ohm", "Ω", "W", "S", "Hz", "s", "F", "H", "C", "J"}
+_WALL_CLOCK = (
+    time.time
+)  # the context's default clock; `_seconds` swaps it for the monotonic one
+
+
+def _monotonic() -> float:
+    return time.monotonic()
+
+
+_URL_END = re.compile(r" \((\S+://\S+)\)$")
 _ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe")
 _INSTRUMENT_WAITS = ("not-connected", "connecting")
 
@@ -125,6 +138,22 @@ def _detail(detail: object) -> str:
     return str(detail)
 
 
+def _needs(texts: Any) -> list[dict[str, str]]:
+    """What a plugin says must be installed, as `{name, why, url}` maps.
+
+    The core words each item "name: why (url)"; the parts are taken apart here, so that
+    QML never parses words. A url is a parenthesised address with a scheme at the very end.
+    """
+    found = []
+    for text in texts:
+        url = _URL_END.search(text)
+        if url is not None:
+            text = text[: url.start()]
+        name, _, why = text.partition(": ")
+        found.append({"name": name, "why": why, "url": url.group(1) if url else ""})
+    return found
+
+
 def _empty() -> dict[str, Any]:
     return {
         "ready": False,
@@ -139,7 +168,9 @@ def _empty() -> dict[str, Any]:
         "searched": [],
         "drivers": [],
         "zeroing": False,
+        "zeroRemaining": -1,
         "notSafe": [],
+        "canZero": False,
     }
 
 
@@ -149,10 +180,16 @@ def _output(role: RoleView, unit: str) -> dict[str, str]:
     return {"value": value, "unit": shown}
 
 
+def _seconds_left(seconds: float | None) -> int:
+    """Whole seconds an estimate says are left, rounded up; -1 when there is none."""
+    return -1 if seconds is None else max(0, math.ceil(seconds - 1e-9))
+
+
 def _role(
     role: RoleView,
     typed_limits: dict[tuple[str, str], tuple[str, str]],
     typed_set: tuple[str, str] | None,
+    simulated: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     unit = role.setting.unit if role.setting is not None else ""
     readings = []
@@ -168,7 +205,12 @@ def _role(
                 "name": limit.name,
                 "unit": limit.unit,
                 "text": typed[0] if typed else short_number(limit.value),
-                "error": typed[1] if typed else "",
+                "error": typed[1] if typed else ("invalid" if limit.error else ""),
+                # what the core holds, which Esc brings back; a value the FILE holds that
+                # the core refuses (`error` "invalid", `errorDetail` says why) is shown with
+                # its error, and is not what was typed
+                "good": short_number(limit.value),
+                "fromFile": not typed and bool(limit.error),
             }
         )
     remaining = role.warning_remaining
@@ -183,6 +225,7 @@ def _role(
                 "instrument": c.instrument,
                 "channel": c.channel or "",
                 "takenBy": c.taken_by or "",
+                "simulated": c.instrument in simulated,
             }
             for c in role.choices
         ],
@@ -201,7 +244,11 @@ def _role(
         "setText": typed_set[0] if typed_set else "",
         "setError": typed_set[1] if typed_set else "",
         "walking": role.walk is not None,
+        "walkRemaining": _seconds_left(
+            role.walk.remaining_seconds if role.walk else None
+        ),
         "output": _output(role, unit),
+        "away": role.output is not None and role.output != 0.0,
         "walkTarget": (short_number(role.walk.target) if role.walk is not None else ""),
     }
 
@@ -213,6 +260,7 @@ def convert(
 ) -> dict[str, Any]:
     """Everything QML reads, as plain data, from one view of the core."""
     known = {(i.driver, i.address) for i in view.instruments}
+    simulated = frozenset(i.name for i in view.instruments if i.simulated)
     instruments = [
         {
             "name": i.name,
@@ -226,6 +274,7 @@ def convert(
             "channels": list(i.channels),
             "inUse": i.in_use,
             "problem": i.problem or "",
+            "needs": _needs(i.needs),
         }
         for i in view.instruments
     ]
@@ -235,7 +284,10 @@ def convert(
         "waiting": [_waiting(w) for w in view.waiting],
         "problems": [{"code": p.code, "detail": list(p.detail)} for p in view.problems],
         "instruments": instruments,
-        "roles": [_role(r, typed_limits, typed_sets.get(r.name)) for r in view.roles],
+        "roles": [
+            _role(r, typed_limits, typed_sets.get(r.name), simulated)
+            for r in view.roles
+        ],
         "statusItems": [
             {
                 "name": i["name"],
@@ -269,13 +321,31 @@ def convert(
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
                 "problem": d.problem or "",
-                "needs": list(d.needs),
+                "needs": _needs(d.needs),
             }
             for d in view.drivers
         ],
         "zeroing": view.zero.state == "running",
-        "notSafe": _not_safe(view.zero.not_safe),
+        "zeroRemaining": _seconds_left(view.zero.remaining_seconds),
+        "notSafe": _not_safe(view.zero.not_safe, view),
+        "canZero": _can_zero(view),
     }
+
+
+def _owner(role: RoleView) -> str:
+    """The instrument a bound role's channel is on ("" when unbound)."""
+    if role.channel is None:
+        return ""
+    return next(
+        (c.instrument for c in role.choices if c.value == role.channel),
+        role.channel.split(":")[0],
+    )
+
+
+def _can_zero(view: BenchView) -> bool:
+    """Whether some bound channel is on an instrument connected (so zero can act)."""
+    connected = {i.name for i in view.instruments if i.state == "connected"}
+    return any(_owner(role) in connected for role in view.roles if role.channel)
 
 
 def _waiting(item: Any) -> dict[str, str]:
@@ -287,8 +357,22 @@ def _waiting(item: Any) -> dict[str, str]:
     return {"code": item.code, "role": role, "instrument": instrument}
 
 
-def _not_safe(items: Any) -> list[dict[str, str]]:
-    """A channel that could not be made safe; `value` is what it was left at, when known."""
+def _back(role: str, view: BenchView | None) -> bool:
+    """Whether the instrument of `role`'s channel is connected again."""
+    if not role or view is None:
+        return False
+    connected = {i.name for i in view.instruments if i.state == "connected"}
+    return any(
+        _owner(r) in connected for r in view.roles if r.name == role and r.channel
+    )
+
+
+def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]:
+    """A channel that could not be made safe; `value` is what it was left at, when known.
+
+    `back`: its instrument is connected again (the view says), so a zero can clear it. An
+    entry with no role ("close-still-running", "close-failed") is about the whole bench.
+    """
     found = []
     for n in items:
         value, unit = ("", "") if n.value is None else format_reading(n.value, "V")
@@ -300,12 +384,13 @@ def _not_safe(items: Any) -> list[dict[str, str]]:
                 "value": value,
                 "unit": unit,
                 "detail": "",
+                "back": _back(n.role, view),
             }
         )
     return found
 
 
-def _failed_entry(text: str, reason: str = "close-failed") -> dict[str, str]:
+def _failed_entry(text: str, reason: str = "close-failed") -> dict[str, Any]:
     """The `notSafe` entry of a zero or close that raised or did not finish: nothing is known."""
     return {
         "role": "",
@@ -314,10 +399,11 @@ def _failed_entry(text: str, reason: str = "close-failed") -> dict[str, str]:
         "value": "",
         "unit": "",
         "detail": text,
+        "back": False,
     }
 
 
-def _channels_text(entries: list[dict[str, str]]) -> str:
+def _channels_text(entries: list[dict[str, Any]]) -> str:
     """The channels (or, when none is known, the failure) of `notSafe` entries, as one text."""
     parts = []
     for entry in entries:
@@ -325,6 +411,8 @@ def _channels_text(entries: list[dict[str, str]]) -> str:
             parts.append(f"{entry['role']} {entry['channel']}".strip())
         elif entry["detail"]:
             parts.append(entry["detail"])
+        else:
+            parts.append(entry["reason"])  # "close-still-running": the screen words it
     return ", ".join(parts)
 
 
@@ -404,11 +492,16 @@ class _Job:
             self.outcome = self.work(self)
         except BaseException as error:  # reported on the GUI thread
             self.error = error
+        finally:
+            self.work = (
+                _nothing  # the thread must not be what keeps the work's captures alive
+            )
         with self.lock:
             self.done = True
             abandoned = self.abandoned
+        on_done, self.on_done = self.on_done, _nothing
         if not abandoned:
-            self.on_done(self)
+            on_done(self)
         elif self.kind == "open" and self.error is None and self.outcome is not None:
             try:
                 self.outcome.close()
@@ -422,6 +515,41 @@ class _Job:
                 return False
             self.abandoned = True
             return True
+
+
+def _nothing(*args: Any) -> None:
+    """What a job holds once it has ended: no closure, no bridge."""
+
+
+class _Notifier:
+    """What the threads of the core and of the jobs hold: a way to the GUI thread, never the bridge.
+
+    A PySide wrapper is destroyed on the thread that drops its last reference, and a QObject must go on the
+    GUI thread. So nothing a worker thread holds may own the bridge: this holds the relay, which the bridge
+    parents (the bridge's children are kept by C++, so a reference taken for an instant here is never the
+    last one), and only weakly.
+    """
+
+    def __init__(self, relay: _Relay) -> None:
+        self._relay = weakref.ref(relay)
+
+    def core_changed(self, gen: int) -> None:
+        relay = self._relay()
+        if relay is None:
+            return
+        try:
+            relay.core_changed.emit(gen)
+        except RuntimeError:  # the bridge is gone
+            pass
+
+    def job_finished(self, job: Any) -> None:
+        relay = self._relay()
+        if relay is None:
+            return
+        try:
+            relay.job_finished.emit(job)
+        except RuntimeError:  # the bridge is gone
+            pass
 
 
 class _Relay(QObject):
@@ -485,6 +613,10 @@ class Bench(Bridge):
     driversChanged = Signal()
     zeroingChanged = Signal()
     notSafeChanged = Signal()
+    canZeroChanged = Signal()
+    zeroRemainingChanged = Signal()
+    # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
+    done = Signal(str)
     refused = Signal(str, str, str)  # action, code, detail
     left = Signal()
     leaveStuck = Signal()
@@ -521,7 +653,7 @@ class Bench(Bridge):
         )
         self._phase = ""  # "zero" or "close" while the bench is being left
         self._stuck: list[
-            dict[str, str]
+            dict[str, Any]
         ] = []  # the zero left these: the bench stays open
         self._open_error = ""
         self._internal_slot = (
@@ -534,6 +666,7 @@ class Bench(Bridge):
         self._typed_limits: dict[tuple[str, str], tuple[str, str]] = {}
         self._typed_sets: dict[str, tuple[str, str]] = {}
         self._error_details: dict[tuple[str, str], str] = {}  # (role, limit | "")
+        self._since: dict[str, tuple[str, float]] = {}  # instrument: (state, when seen)
         self._shut = False
         self._last_group = shell.group
         self._timer = QTimer(self)
@@ -543,6 +676,7 @@ class Bench(Bridge):
         self._close_timer.setSingleShot(True)
         self._close_timer.timeout.connect(self._close_timed_out)
         self._relay = _Relay(self._on_core_changed, self._on_job, self)
+        self._notifier = _Notifier(self._relay)
         shell.gate = self.request
         settings.report = self.refused.emit
         shell.groupChanged.connect(self._group_moved)
@@ -591,6 +725,11 @@ class Bench(Bridge):
         "QVariantList", lambda self: self._data["drivers"], notify=driversChanged
     )
     zeroing = Property(bool, lambda self: self._data["zeroing"], notify=zeroingChanged)
+    canZero = Property(bool, lambda self: self._data["canZero"], notify=canZeroChanged)
+    # About how many seconds the zero in progress still takes, at most; -1 when none runs.
+    zeroRemaining = Property(
+        int, lambda self: self._data["zeroRemaining"], notify=zeroRemainingChanged
+    )
     notSafe = Property(
         "QVariantList", lambda self: self._not_safe_now(), notify=notSafeChanged
     )
@@ -615,7 +754,7 @@ class Bench(Bridge):
             extra.append({"code": "internal", "detail": [internal]})
         return extra + self._data["problems"]
 
-    def _not_safe_now(self) -> list[dict[str, str]]:
+    def _not_safe_now(self) -> list[dict[str, Any]]:
         return self._stuck or self._data["notSafe"]
 
     def _set_flag(self, name: str, value: bool) -> None:
@@ -679,14 +818,8 @@ class Bench(Bridge):
 
     def _start(self, job: _Job) -> None:
         self._job = job
-        job.on_done = self._finished_off_thread
+        job.on_done = self._notifier.job_finished
         job.thread.start()
-
-    def _finished_off_thread(self, job: _Job) -> None:
-        try:
-            self._relay.job_finished.emit(job)
-        except RuntimeError:  # the bridge is gone
-            pass
 
     def _start_open(self, key: tuple) -> None:
         user = self._shell.current_user()
@@ -709,6 +842,7 @@ class Bench(Bridge):
         context = self._context
         factory = context.live_factory or LiveBench
         names_path = instruments_path(context.folders.settings)
+        notifier = self._notifier  # not `self`: the core's threads hold this closure
 
         def work(job: _Job) -> Any:
             job.names = _file_names(names_path)
@@ -720,7 +854,7 @@ class Bench(Bridge):
                 bench_path=bench_path,
                 plugins=found,
                 simulated=key[2],
-                on_change=lambda parts: self._notify(gen),
+                on_change=lambda parts: notifier.core_changed(gen),
                 seed=seed,
             )
             job.live = live
@@ -769,13 +903,6 @@ class Bench(Bridge):
         self._start(job)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 
-    def _notify(self, gen: int) -> None:
-        """The core's `on_change`, on a thread of the core's: hand over to the GUI thread."""
-        try:
-            self._relay.core_changed.emit(gen)
-        except RuntimeError:  # the bridge is gone
-            pass
-
     def _on_core_changed(self, gen: int) -> None:
         if self._live is not None and gen == self._live_gen and self._phase != "close":
             self._refresh()
@@ -796,7 +923,7 @@ class Bench(Bridge):
                 _failed_entry(f"{type(job.error).__name__}: {job.error}", reason)
             ]
         else:
-            entries = _not_safe(job.outcome or ())
+            entries = _not_safe(job.outcome or (), self._view)
         if job.kind == "zero":
             self._zero_ended(job.live, entries)
         else:
@@ -841,7 +968,7 @@ class Bench(Bridge):
         self._refresh()
         self._sync()
 
-    def _close_ended(self, live: Any, entries: list[dict[str, str]]) -> None:
+    def _close_ended(self, live: Any, entries: list[dict[str, Any]]) -> None:
         """The close is over: the bench is gone, the pending change is made, and a close that
         left channels unsafe (or failed) is said once, afterwards."""
         self._live = None
@@ -854,7 +981,7 @@ class Bench(Bridge):
         if entries:
             self.refused.emit("leave", "close-failed", _channels_text(entries))
 
-    def _zero_ended(self, live: Any, entries: list[dict[str, str]]) -> None:
+    def _zero_ended(self, live: Any, entries: list[dict[str, Any]]) -> None:
         """The zero is over: clean, the bench is closed; otherwise it stays open and connected
         and the way out is stuck."""
         if not entries:
@@ -866,7 +993,7 @@ class Bench(Bridge):
         self.leaveStuck.emit()
         self._refresh()
 
-    def _set_stuck(self, entries: list[dict[str, str]]) -> None:
+    def _set_stuck(self, entries: list[dict[str, Any]]) -> None:
         was = bool(self._stuck)
         self._stuck = entries
         self.notSafeChanged.emit()
@@ -893,6 +1020,7 @@ class Bench(Bridge):
         self._typed_limits.clear()
         self._typed_sets.clear()
         self._error_details.clear()
+        self._since.clear()
         self._internal_view = ""
         self._internal_slot = ""
         self._known_names.clear()
@@ -933,22 +1061,79 @@ class Bench(Bridge):
     @Slot()
     @_safely()
     def leaveAnyway(self) -> None:
-        """While stuck: close the bench (the core lets the instruments go; each driver
-        makes its own last attempt at zero) and make the pending change."""
+        """While stuck, or while the outputs are on their way to zero: stop waiting, close the
+        bench (the core lets the instruments go; each driver makes its own last attempt at zero)
+        and make the pending change. Without a way out on its way it does nothing, so a late
+        second call cannot leave the group."""
         if self._stuck and self._live is not None and self._job is None:
             self._set_stuck([])
             self._start_close(self._live)
-        elif self._job is None:
-            self.leave()
+        elif self._zero_job() is not None:  # the zero is slow: stop waiting and close
+            self._job = None
+            self._close_timer.stop()
+            self._start_close(self._live)
+
+    def _zero_job(self) -> _Job | None:
+        """The zero the way out waits for, taken off the bridge (its end is not heard, also when
+        it ended this very moment and its result is on its way); the core's zero itself goes
+        on. None when no zero is being waited for."""
+        job = self._job
+        if self._live is None or job is None or job.kind != "zero":
+            return None
+        job.abandon()
+        return job
 
     @Slot()
     @_safely()
     def cancelLeave(self) -> None:
-        """While stuck: drop the pending change and go back to the open bench, as it was."""
+        """While stuck, or while the outputs are on their way to zero: drop the pending change
+        and go back to the open bench, as it was (a zero in progress goes on there). Once the
+        bench is closing it is too late: nothing happens."""
         if self._stuck:
             self._pending, self._pending_hold = None, False
             self._set_stuck([])
             self._refresh()
+        elif self._zero_job() is not None:
+            self._pending, self._pending_hold = None, False
+            self._job = None
+            self._close_timer.stop()
+            self._phase = ""
+            self._set_flag("closing", False)
+            self._refresh()
+
+    @Slot()
+    @_safely()
+    def reload(self) -> None:
+        """Read the plugin folders again: the bench is reopened through the usual gate
+        (outputs zeroed first). Nothing happens while a way out is waiting, the bench closes or a job
+        (an open, say) is running: pressed twice, it reloads once."""
+        if (
+            self._shut
+            or self._closing
+            or self._stuck
+            or self._pending is not None
+            or self._job is not None
+        ):
+            return
+        self._parked = None
+        if self._open_error:
+            self._open_error = ""
+            self.problemsChanged.emit()
+        if not self.request(lambda: None):
+            self._sync()
+
+    @Slot(result=float)
+    @_safely(0.0)
+    def now(self) -> float:
+        """The bridge's own clock, in monotonic seconds: what `instruments[i].since` is measured on."""
+        return self._seconds()
+
+    def _seconds(self) -> float:
+        """Monotonic seconds: only differences are shown, and a change of the wall clock must not move them.
+        A clock injected into the context (tests) is used as it is; the context's default, the wall
+        clock, is replaced by the monotonic one."""
+        clock = self._context.clock
+        return float(_monotonic() if clock is _WALL_CLOCK else clock())
 
     def shutdown(self) -> None:
         """Close the bench and wait for it (the app is quitting); safe twice."""
@@ -974,6 +1159,22 @@ class Bench(Bridge):
             except Exception:
                 log.exception("The bench did not close")
 
+    def release(self) -> None:
+        """Cut the references this bridge keeps to itself, after `shutdown()`: the relay's callbacks, the
+        job and the live bench (the shell's `gate` and the settings' `report`, which point at this bridge,
+        are cut by the app: see `Running.close()`). The bridge then dies when the last name of it goes, by
+        reference counting, on the thread that calls this, instead of waiting for a cyclic collection on
+        whichever thread runs it (a QObject with children must be deleted on the GUI thread)."""
+        self._shut = True
+        self._timer.stop()
+        self._close_timer.stop()
+        self._relay._on_core = _nothing
+        self._relay._on_job = _nothing
+        self._job = None
+        self._live = None
+        self._view = None
+        self._pending = None
+
     # The view.
 
     def _refresh(self) -> None:
@@ -990,18 +1191,43 @@ class Bench(Bridge):
             self._internal_view = ""
             self.problemsChanged.emit()
         self._view = view
+        fresh = [{**e, "back": _back(e["role"], view)} for e in self._stuck]
+        moved = (
+            fresh != self._stuck
+        )  # a stuck bench is still open: its instruments may return
+        self._stuck = fresh
+        self._date(data["instruments"])
         self._known_names |= {i["name"].casefold() for i in data["instruments"]}
-        self._publish(data)
-        warned = any(r.warning_remaining is not None for r in view.roles)
-        if warned != self._timer.isActive():
-            self._timer.start() if warned else self._timer.stop()
+        if "notSafe" not in self._publish(data) and moved:
+            self.notSafeChanged.emit()
+        # the countdown of a warning and the estimate of a walk or a zero age with the clock
+        timed = (
+            any(r.warning_remaining is not None for r in view.roles)
+            or view.zero.state == "running"
+            or any(r.walk is not None for r in view.roles)
+        )
+        if timed != self._timer.isActive():
+            self._timer.start() if timed else self._timer.stop()
 
-    def _publish(self, new: dict[str, Any]) -> None:
-        """Keep `new`, and say only what is different from what QML holds."""
+    def _date(self, instruments: list[dict[str, Any]]) -> None:
+        """Give each instrument `since`: when this bridge first saw it in its present state."""
+        now = self._seconds()
+        seen: dict[str, tuple[str, float]] = {}
+        for item in instruments:
+            state, when = self._since.get(item["name"], (None, now))
+            if state != item["state"]:
+                when = now
+            seen[item["name"]] = (item["state"], when)
+            item["since"] = when
+        self._since = seen
+
+    def _publish(self, new: dict[str, Any]) -> list[str]:
+        """Keep `new`, and say only what is different from what QML holds; returns the names."""
         changed = [k for k, value in new.items() if self._data[k] != value]
         self._data.update(new)
         for key in changed:
             getattr(self, f"{key}Changed").emit()
+        return changed
 
     # Slots: each returns at once.
 
@@ -1033,8 +1259,10 @@ class Bench(Bridge):
         failure = self._try(method, *args)
         if failure is not None:
             self.refused.emit(action, *failure)
-        elif done is not None:
-            done()
+        else:
+            if done is not None:
+                done()
+            self.done.emit(action)
         self._refresh()
         return failure is None
 
@@ -1132,6 +1360,7 @@ class Bench(Bridge):
         if failure is None:
             self._typed_limits.pop((role, limit), None)
             self._error_details.pop((role, limit), None)
+            self.done.emit("setLimit")
         else:
             self._typed_limits[(role, limit)] = (text, failure[0])
             self._error_details[(role, limit)] = failure[1]
@@ -1158,6 +1387,7 @@ class Bench(Bridge):
         failure = self._try("set", role, text)
         if failure is None:
             self._clear_set(role)
+            self.done.emit("setValue")
         else:
             self._typed_sets[role] = (text, failure[0])
             self._error_details[(role, "")] = failure[1]
@@ -1167,8 +1397,25 @@ class Bench(Bridge):
     @_safely("")
     def errorDetail(self, role: str, limit: str) -> str:
         """What goes with the code of a refused limit (or, with `limit` empty, a refused
-        "Set to"): the reason of "invalid", the value of "below-output"; "" if none."""
-        return self._error_details.get((role, limit), "")
+        "Set to"): the reason of "invalid", the value of "below-output"; "" if none. For a value
+        the FILE holds and the core refuses (the limit's `fromFile`) it is the reason and the
+        bound as text: "too-large 60", for "At most 60 s." """
+        typed = self._error_details.get((role, limit))
+        if typed is not None or self._view is None:
+            return typed or ""
+        for entry in self._view.roles:
+            for held in entry.limits if entry.name == role else ():
+                if held.name == limit and held.error:  # the file holds it, refused
+                    return _detail((held.error, STEP_DELAY_MAX))
+        return ""
+
+    @Slot(str, str)
+    @_safely()
+    def discardLimit(self, role: str, limit: str) -> None:
+        """Forget the text (and the refusal) a refused `setLimit` left; asks the bench nothing."""
+        self._typed_limits.pop((role, limit), None)
+        self._error_details.pop((role, limit), None)
+        self._refresh()
 
     @Slot(str)
     @_safely()

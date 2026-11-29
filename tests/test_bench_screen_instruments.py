@@ -2,45 +2,25 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import Qt
 
-from nanoapp import bench_fake
+from nanoapp import _bench_fake as bench_fake
 from nanoapp_core.live import BenchRefused
-from tests.bench_screen_support import Screen
+from tests.bench_screen_support import Make, Screen, accessible, open_add, ready
 from tests.bridges_support import until
-from tests.test_bench_screen import accessible
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
-
-Make = Callable[..., Screen]
-
-
-def ready(make: Make, view: Any = None, **kwargs: Any) -> Screen:
-    screen = make(view if view is not None else bench_fake.view(), **kwargs)
-    until(lambda: screen.bench.active, what="the bench")
-    screen.shown.settle()
-    return screen
 
 
 def calls(screen: Screen, name: str) -> list[tuple[Any, ...]]:
     return [c for c in screen.live.calls if c[0] == name]
 
 
-def open_add(screen: Screen) -> Any:
-    screen.ctrl(Qt.Key.Key_I)
-    return screen.open_sheet("addInstrumentSheet")
-
-
-def child(screen: Screen, name: str, of: str = "addInstrumentSheet") -> Any:
-    return screen.shown.find(of).findChild(QObject, name)
-
-
 def text_of(screen: Screen, name: str) -> str:
-    return screen.shown.find(name).property("text")
+    return screen.find(name).property("text")
 
 
 def errors(screen: Screen) -> dict[str, str]:
@@ -51,7 +31,7 @@ def errors(screen: Screen) -> dict[str, str]:
 
 
 def text_of_prop(screen: Screen, name: str) -> str:
-    return screen.shown.find(name).property("errorText")
+    return screen.find(name).property("errorText")
 
 
 def adds_instruments(screen: Screen) -> None:
@@ -113,9 +93,7 @@ def test_choosing_a_found_row_fills_the_fields_and_selects_the_row(
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
     assert screen.prop("addressField", "text") == "SIM::2"
-    assert (
-        screen.shown.find("driverChoice").property("currentValue") == "sim-source-meter"
-    )
+    assert screen.find("driverChoice").property("currentValue") == "sim-source-meter"
     suggested = screen.bench.suggestName("sim-source-meter")
     assert screen.prop("instrumentName", "text") == suggested != ""
     assert screen.shown.selection_ring(row) is not None
@@ -140,7 +118,7 @@ def test_editing_the_address_or_the_driver_by_hand_clears_the_selection(
     screen.key(
         Qt.Key.Key_Down
     )  # the next driver cannot be chosen? (visa-raw has no problem)
-    if screen.shown.find("addInstrumentSheet").property("driver") != "sim-source-meter":
+    if screen.find("addInstrumentSheet").property("driver") != "sim-source-meter":
         assert screen.shown.selection_ring(row) is None
 
 
@@ -169,7 +147,7 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
         "sim-source-meter",
         "SIM::2",
     )
-    sheet = screen.shown.find("addInstrumentSheet")
+    sheet = screen.find("addInstrumentSheet")
     until(lambda: not sheet.property("opened"), what="the sheet closing")
     until(
         lambda: screen.shown.focus_name() == "instrumentGrid", what="the grid focused"
@@ -178,7 +156,7 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
         "smu1",
         "smu7",
     ]
-    assert screen.shown.find("instrumentGrid").property("currentIndex") == 1
+    assert screen.find("instrumentGrid").property("currentIndex") == 1
     until(lambda: calls(screen, "cancel_search") != [], what="the search cancelled")
 
 
@@ -201,14 +179,14 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
         screen.live.refuse["add_instrument"] = BenchRefused(code, detail)
         screen.type_into(screen.one("instrumentName"), "x")
         screen.key(Qt.Key.Key_Return)
-        sheet = screen.shown.find("addInstrumentSheet")
+        sheet = screen.find("addInstrumentSheet")
         assert sheet.property("opened") is True, code
-        assert screen.shown.find(field).property("errorText") == words, code
+        assert screen.find(field).property("errorText") == words, code
         other = "addressField" if field == "instrumentName" else "instrumentName"
-        assert screen.shown.find(other).property("errorText") == "", code
+        assert screen.find(other).property("errorText") == "", code
         # typing in the field takes its refusal away
         screen.type_into(screen.one(field), "y", replace=False)
-        assert screen.shown.find(field).property("errorText") == "", code
+        assert screen.find(field).property("errorText") == "", code
         assert screen.items("benchMessage") == []
     assert screen.shown.warnings == []
 
@@ -219,7 +197,7 @@ def test_an_unknown_driver_is_refused_under_the_driver_box(bench_screen: Make) -
     screen.live.refuse["add_instrument"] = BenchRefused("unknown-driver", "x")
     screen.type_into(screen.one("instrumentName"), "x")
     screen.key(Qt.Key.Key_Return)
-    sheet = screen.shown.find("addInstrumentSheet")
+    sheet = screen.find("addInstrumentSheet")
     assert sheet.property("opened") is True
     assert sheet.property("driverError") == "Choose a driver first."
 
@@ -230,7 +208,7 @@ def test_closing_the_sheet_cancels_the_search_and_esc_closes_it(
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     screen.key(Qt.Key.Key_Escape)
-    sheet = screen.shown.find("addInstrumentSheet")
+    sheet = screen.find("addInstrumentSheet")
     until(lambda: not sheet.property("opened"), what="closing")
     until(lambda: calls(screen, "cancel_search") != [], what="the search cancelled")
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
@@ -240,7 +218,7 @@ def test_the_dashed_card_the_main_action_and_the_finder_open_the_sheet(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    sheet = screen.shown.find("addInstrumentSheet")
+    sheet = screen.find("addInstrumentSheet")
     screen.shown.click(screen.one("addInstrumentCard"))
     screen.open_sheet("addInstrumentSheet")
     screen.key(Qt.Key.Key_Escape)
@@ -306,7 +284,7 @@ def test_the_menu_opens_by_the_menu_key_shift_f10_and_a_right_click(
     screen = ready(bench_screen)
     grid = screen.one("instrumentGrid")
     screen.focus_on(grid)
-    menu = screen.shown.find("instrumentMenu")
+    menu = screen.find("instrumentMenu")
     for key, modifier in (
         (Qt.Key.Key_Menu, None),
         (Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier),
@@ -316,19 +294,9 @@ def test_the_menu_opens_by_the_menu_key_shift_f10_and_a_right_click(
         screen.key(Qt.Key.Key_Escape)
         until(lambda: not menu.property("opened"), what="the menu closing")
         screen.focus_on(grid)
-    button = next(
-        i for i in _descend(screen.instrument("smu1")) if i.objectName() == "moreButton"
-    )
+    button = screen.instrument("smu1").named_below("moreButton")
     screen.shown.click(button)
     screen.open_sheet("instrumentMenu")
-
-
-def _descend(item: Any) -> Any:
-    stack = [item]
-    while stack:
-        current = stack.pop()
-        yield current
-        stack.extend(current.childItems())
 
 
 def test_disconnect_lives_in_the_menu_and_a_stray_enter_never_disconnects(
@@ -360,7 +328,7 @@ def test_enter_on_an_instrument_that_is_not_connected_connects_it(
 def test_try_again_on_a_card_connects_again(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
     card = screen.instrument("smu2")
-    button = next(i for i in _descend(card) if i.property("text") == "Try again")
+    button = card.with_text("Try again")
     screen.shown.click(button)
     until(lambda: calls(screen, "connect") != [], what="Connect")
 
@@ -383,7 +351,7 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     assert dialog.property("title") == "Rename smu1"
     assert dialog.property("value") == "smu1"
     screen.live.refuse["rename_instrument"] = BenchRefused("exists", "smu9")
-    screen.type_into(screen.shown.find("instrumentFieldInput"), "smu9", replace=True)
+    screen.type_into(screen.find("instrumentFieldInput"), "smu9", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "rename_instrument") != [], what="Rename")
     assert calls(screen, "rename_instrument")[0][1:] == ("smu1", "smu9")
@@ -394,7 +362,7 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     )
     assert screen.items("benchMessage") == []
     del screen.live.refuse["rename_instrument"]
-    screen.type_into(screen.shown.find("instrumentFieldInput"), "smu8", replace=True)
+    screen.type_into(screen.find("instrumentFieldInput"), "smu8", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
     assert calls(screen, "rename_instrument")[-1][1:] == ("smu1", "smu8")
@@ -410,13 +378,13 @@ def test_change_address_asks_in_a_small_dialog_and_refuses_in_place(
     assert dialog.property("title") == "Change the address of smu1"
     assert dialog.property("value") == "SIM::1"
     screen.live.refuse["set_address"] = BenchRefused("empty-address", None)
-    screen.type_into(screen.shown.find("instrumentFieldInput"), "", replace=True)
+    screen.type_into(screen.find("instrumentFieldInput"), "", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "set_address") != [], what="Change address")
     assert dialog.property("opened") is True
     assert dialog.property("error") == "Type an address first."
     del screen.live.refuse["set_address"]
-    screen.type_into(screen.shown.find("instrumentFieldInput"), "SIM::3", replace=True)
+    screen.type_into(screen.find("instrumentFieldInput"), "SIM::3", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
     assert calls(screen, "set_address")[-1][1:] == ("smu1", "SIM::3")

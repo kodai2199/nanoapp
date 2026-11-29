@@ -35,25 +35,52 @@ AppChannelCard {
     }
 
     function limitAt(index: int): var {
-        return root.entry.limits[index]
+        // A field outlives its limit for a moment when the role changes: it reads blank, never undefined.
+        return root.entry.limits[index] ?? { name: "", unit: "", text: "", error: "", good: "", fromFile: false }
     }
 
+    // Set to: nothing typed, nothing asked. Once the walk has started the field is empty (the quiet line says
+    // where the channel goes); a refusal keeps the text, with the reason under it.
     function apply(): void {
+        if (setField.text.trim() === "")
+            return
         Bench.setValue(root.entry.name, setField.text)
         if (root.entry.setError === "")
-            setField.before = setField.text
+            emptySet()
+    }
+
+    function emptySet(): void {
+        setField.text = ""
+        setField.before = ""
+    }
+
+    // Stop (button or Esc): the channel goes back to zero, and the field is empty.
+    function stopWalk(): void {
+        Bench.stop(root.entry.name)
+        emptySet()
     }
 
     function syncChoices(): void {
         const next = [{ value: "", text: qsTr("None") }]
         for (const item of root.entry.choices)
-            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name),
+            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name), lead: item.instrument,
                           taken: item.takenBy !== "" && item.takenBy !== root.entry.name })
         if (JSON.stringify(next) !== JSON.stringify(root.choices))
             root.choices = next
     }
 
     onEntryChanged: syncChoices()
+
+    // The words of the choices are assigned, not bound: a new language words them again.
+    Connections {
+        target: Language
+        function onLanguageChanged() { root.syncChoices() }
+    }
+    // Outputs to zero: every field is empty.
+    Connections {
+        target: Bench
+        function onDone(action) { if (action === "zero") root.emptySet() }
+    }
     Component.onCompleted: syncChoices()
 
     title: entry.name
@@ -112,6 +139,8 @@ AppChannelCard {
                 label: BenchWords.limitLabel(root.limitAt(index).name)
                 unit: root.limitAt(index).unit
                 saved: root.limitAt(index).text
+                good: root.limitAt(index).good
+                fromFile: root.limitAt(index).fromFile
                 code: root.limitAt(index).error
                 detail: root.limitAt(index).error !== "" ? Bench.errorDetail(root.entry.name, root.limitAt(index).name) : ""
                 warn: root.limitAt(index).text === "" && !root.entry.accepted
@@ -138,8 +167,16 @@ AppChannelCard {
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.borderWidth
     }
-    RowLayout {
-        spacing: Theme.space3
+    GridLayout {
+        id: lower
+
+        // The readings never elide: when they and the "Set to" controls do not fit on one row, the controls
+        // go to a second row under them.
+        readonly property bool sideBySide: readingsRow.implicitWidth + controls.implicitWidth + columnSpacing <= width
+
+        columns: sideBySide ? 2 : 1
+        columnSpacing: Theme.space3
+        rowSpacing: Theme.space2
         Layout.fillWidth: true
 
         ColumnLayout {
@@ -149,6 +186,7 @@ AppChannelCard {
             Layout.alignment: Qt.AlignTop
 
             RowLayout {
+                id: readingsRow
                 objectName: "readings"
                 spacing: Theme.space3
                 Layout.fillWidth: true
@@ -174,13 +212,15 @@ AppChannelCard {
                 objectName: "liveLine"
                 quiet: true
                 status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"
-                text: root.entry.walking ? qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)
-                    : root.nonZero ? qsTr("set to %1 %2").arg(root.entry.output.value).arg(root.entry.output.unit)
+                text: root.entry.walking ? (qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)
+                        + (root.entry.walkRemaining > 0 ? " · " + BenchWords.estimate(root.entry.walkRemaining) : ""))
+                    : root.entry.away ? qsTr("set to %1 %2").arg(root.entry.output.value).arg(root.entry.output.unit)
                     : root.live ? qsTr("live · %1").arg(root.entry.readAt) : qsTr("not connected")
                 Layout.fillWidth: true
             }
         }
         RowLayout {
+            id: controls
             spacing: Theme.space2
             Layout.alignment: Qt.AlignTop
 
@@ -197,7 +237,7 @@ AppChannelCard {
                 // The text when the edit started (focus came, or the last value went through): Esc brings it back.
                 property string before: ""
                 property string saved: root.entry.setText
-                Accessible.description: root.entry.canSet ? "" : root.entry.cannotSetWhy
+                Accessible.description: root.entry.canSet ? "" : BenchWords.cannotSet(root.entry)
                 onSavedChanged: if (saved !== "" && text !== saved) text = saved
                 onAccepted: root.apply()
                 field.onActiveFocusChanged: if (field.activeFocus) before = text
@@ -214,7 +254,7 @@ AppChannelCard {
                     id: setHover
                 }
                 AppToolTip {
-                    text: root.entry.cannotSetWhy
+                    text: BenchWords.cannotSet(root.entry)
                     visible: setHover.hovered && !root.entry.canSet && root.entry.cannotSetWhy !== ""
                 }
             }
@@ -227,13 +267,12 @@ AppChannelCard {
                 Layout.fillWidth: false
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: Theme.space1 / 2
-                Accessible.description: root.entry.canSet || root.entry.walking ? "" : root.entry.cannotSetWhy
-                onClicked: root.entry.walking ? Bench.stop(root.entry.name) : root.apply()
+                Accessible.description: root.entry.canSet || root.entry.walking ? "" : BenchWords.cannotSet(root.entry)
+                onClicked: root.entry.walking ? root.stopWalk() : root.apply()
             }
         }
     }
 
     // Live: the channel is connected and read.
     readonly property bool live: entry.readAt !== ""
-    readonly property bool nonZero: entry.output.value !== "–" && parseFloat(entry.output.value) !== 0
 }

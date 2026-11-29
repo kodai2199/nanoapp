@@ -36,6 +36,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 · Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -174,14 +178,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ready · %1 · no limits, accepted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ready · %1 · limits set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>open</source>
         <translation type="unfinished"></translation>
     </message>
@@ -198,7 +194,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ready · %1 · %2 without limits</source>
+        <source>limits set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no limits, accepted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 without limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -211,6 +215,10 @@
     </message>
     <message>
         <source>Outputs to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs to zero · %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -239,6 +247,10 @@
     </message>
     <message>
         <source>A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -345,10 +357,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Preparing the driver (first time only)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Connecting</source>
         <translation type="unfinished"></translation>
     </message>
@@ -377,6 +385,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Needs %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>no instrument</source>
         <translation type="unfinished"></translation>
     </message>
@@ -397,6 +409,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 has nothing to set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>wait for the bench to finish</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: limits incomplete</source>
         <translation type="unfinished"></translation>
     </message>
@@ -411,6 +435,13 @@
     <message>
         <source>paused for a run</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n instrument(s) not responding</source>
+        <translation>
+            <numerusform>%n instrument not responding</numerusform>
+            <numerusform>%n instruments not responding</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>%n instrument(s) not reachable</source>
@@ -429,6 +460,10 @@
     </message>
     <message>
         <source>A finite number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>At most %1 s.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -488,11 +523,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The bench was still closing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The bench did not close: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The bench did not close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench did not close cleanly: check the instruments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -528,10 +571,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: no limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1: nothing found</source>
         <translation type="unfinished"></translation>
     </message>
@@ -545,6 +584,34 @@
     </message>
     <message>
         <source>%1 is simulated, turned off in Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing the driver (first time only) · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 not responding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: no limits, accepted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 at %2 %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>about %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bring outputs to zero to clear this.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1435,6 +1502,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search for instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Connect all</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1589,6 +1660,18 @@
     </message>
     <message>
         <source>Wait for the channel to arrive.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is already at this address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench was still closing. Check the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench did not close cleanly: check the instruments.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2126,6 +2209,14 @@
     </message>
     <message>
         <source>NanoApp could not make these channels safe. Check the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“Stay” goes back to the bench: the outputs keep going to zero there.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

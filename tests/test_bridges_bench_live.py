@@ -80,6 +80,8 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
         "unit": "V",
         "text": "10",
         "error": "",
+        "good": "10",
+        "fromFile": False,
     }
     until(lambda: reading(bridge, "gate")["value"] != "–", what="a reading")
     assert reading(bridge, "gate")["unit"] == "V"

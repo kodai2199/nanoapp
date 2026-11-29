@@ -9,14 +9,13 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QObject, Qt
 
-from nanoapp import bench_fake
-from tests.bench_screen_support import Screen
+from nanoapp import _bench_fake as bench_fake
+from tests.bench_screen_support import Make, Screen, accessible, ready
 from tests.bridges_support import until
-from tests.test_bench_screen import accessible
+from tests.item_walk import address_of, checked, walk
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
-Make = Callable[..., Screen]
 OVERLAYS = (
     "addInstrumentSheet",
     "noLimitsDialog",
@@ -29,27 +28,17 @@ OVERLAYS = (
 )
 
 
-def ready(make: Make, view: Any = None, **kwargs: Any) -> Screen:
-    screen = make(view if view is not None else bench_fake.view(), **kwargs)
-    until(lambda: screen.bench.active, what="the bench")
-    screen.shown.settle()
-    return screen
-
-
 def hints(screen: Screen) -> list[str]:
-    return [
-        h["label"]
-        for h in screen.shown.find("statusLine").property("hints").toVariant()
-    ]
+    return [h["label"] for h in screen.find("statusLine").property("hints").toVariant()]
 
 
 def hint_keys(screen: Screen) -> dict[str, list[str]]:
-    found = screen.shown.find("statusLine").property("hints").toVariant()
+    found = screen.find("statusLine").property("hints").toVariant()
     return {h["label"]: list(h["keys"]) for h in found}
 
 
 def opened(screen: Screen) -> list[str]:
-    return [n for n in OVERLAYS if screen.shown.find(n).property("opened")]
+    return [n for n in OVERLAYS if screen.find(n).property("opened")]
 
 
 def calls(screen: Screen) -> list[tuple[Any, ...]]:
@@ -60,8 +49,7 @@ def settle_closed(screen: Screen) -> None:
     # An overlay that is still fading in takes no key yet: wait for it to be open or gone.
     until(
         lambda: all(
-            screen.shown.find(n).property("opened")
-            or not screen.shown.find(n).property("visible")
+            screen.find(n).property("opened") or not screen.find(n).property("visible")
             for n in OVERLAYS
         ),
         what="the overlays settled",
@@ -73,7 +61,7 @@ def settle_closed(screen: Screen) -> None:
         screen.shown.wait_until(lambda: True, "x")
         screen.shown.settle()
     until(
-        lambda: not any(screen.shown.find(n).property("visible") for n in OVERLAYS),
+        lambda: not any(screen.find(n).property("visible") for n in OVERLAYS),
         what="the overlays closed",
     )
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
@@ -101,7 +89,7 @@ def test_the_focus_on_entering_is_the_first_instrument_card_or_the_dashed_card(
 ) -> None:
     screen = ready(bench_screen, view())
     until(lambda: screen.shown.focus_name() == where, what="focus on the grid")
-    assert screen.shown.find("instrumentGrid").property("currentIndex") == 0
+    assert screen.find("instrumentGrid").property("currentIndex") == 0
     assert usable(screen)
 
 
@@ -220,7 +208,7 @@ def test_every_hinted_key_does_what_its_hint_says(
     view, section, index = STATES[state]
     screen = ready(bench_screen, view())
     if section == "grid":
-        grid = screen.shown.find("instrumentGrid")
+        grid = screen.find("instrumentGrid")
         grid.setProperty("currentIndex", index)
         screen.focus_on(grid)
     else:
@@ -247,7 +235,7 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
         "groups",
     ]
     assert hint_keys(screen)["add instrument"] == ["Ctrl I"]
-    grid = screen.shown.find("instrumentGrid")
+    grid = screen.find("instrumentGrid")
     grid.setProperty("currentIndex", 1)
     screen.shown.settle()
     assert hints(screen)[1] == "connect"
@@ -258,13 +246,13 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
     assert hints(screen)[-1] == "close"
     settle_closed(screen)
     screen.show(bench_fake.empty_view())
-    screen.focus_on(screen.shown.find("instrumentGrid"))
+    screen.focus_on(screen.find("instrumentGrid"))
     assert hints(screen)[:2] == ["move", "add"]
 
 
 def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.shown.find("instrumentGrid"))
+    screen.focus_on(screen.find("instrumentGrid"))
     screen.key(Qt.Key.Key_Delete)
     screen.open_sheet("removeInstrumentDialog")
     assert hints(screen) == ["next", "choose", "cancel"]
@@ -275,7 +263,7 @@ def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> 
 
 def open_overlay(screen: Screen, name: str) -> None:
     screen.show(bench_fake.warning_view())
-    grid = screen.shown.find("instrumentGrid")
+    grid = screen.find("instrumentGrid")
     screen.focus_on(grid)
     if name == "addInstrumentSheet":
         screen.ctrl(Qt.Key.Key_I)
@@ -318,7 +306,7 @@ def test_with_an_overlay_open_no_key_acts_behind_it(
     ):
         if overlay == "instrumentMenu" and key == Qt.Key.Key_Menu:
             continue
-        if not screen.shown.find(overlay).property("opened"):
+        if not screen.find(overlay).property("opened"):
             open_overlay(screen, overlay)
         screen.key(key, modifier)
         others = [n for n in opened(screen) if n != overlay]
@@ -340,7 +328,7 @@ def test_esc_closes_what_is_open_and_only_that(
     screen = ready(bench_screen, bench_fake.warning_view())
     open_overlay(screen, overlay)
     screen.key(Qt.Key.Key_Escape)
-    until(lambda: not screen.shown.find(overlay).property("visible"), what="closing")
+    until(lambda: not screen.find(overlay).property("visible"), what="closing")
     assert screen.shown.bridges.shell.group != ""
     until(lambda: usable(screen), what="a usable focus")
 
@@ -348,20 +336,16 @@ def test_esc_closes_what_is_open_and_only_that(
 # --- Tab reaches everything ------------------------------------------------------------------------
 
 
-def candidates(screen: Screen) -> list[Any]:
-    found = []
-    stack = [screen.shown.find("benchScreen")]
-    while stack:
-        item = stack.pop()
-        if not hasattr(item, "childItems"):
-            continue
-        stack.extend(item.childItems())
+def candidates(screen: Screen) -> dict[int, str]:
+    """Every visible, enabled item that takes the focus by Tab: its address, and a name for it."""
+    found = {}
+    for item in walk(screen.find("benchScreen").item(), "the tab candidates"):
         if (
             item.isVisible()
             and item.isEnabled()
             and item.property("activeFocusOnTab") is True
         ):
-            found.append(item)
+            found[address_of(item)] = item.objectName() or item.metaObject().className()
     return found
 
 
@@ -371,22 +355,24 @@ def test_tab_reaches_every_interactive_item_each_at_least_28_high_with_a_name(
     screen = ready(bench_screen, bench_fake.attention_view())
     wanted = candidates(screen)
     assert len(wanted) >= 12
-    seen: list[Any] = []
-    screen.focus_on(screen.shown.find("instrumentGrid"))
+    seen: dict[
+        int, tuple[str, float, bool]
+    ] = {}  # what each focused item was, when it was
+    screen.focus_on(screen.find("instrumentGrid"))
     for _ in range(60):
         screen.shown.tab()
         item = screen.shown.focus_item()
         assert item is not None
-        if item not in seen:
-            seen.append(item)
-    missing = [
-        i.objectName() or i.metaObject().className() for i in wanted if i not in seen
-    ]
+        item = checked(item, "the focus")
+        if address_of(item) not in seen:
+            label = item.objectName() or item.metaObject().className()
+            named = accessible(item, "Name") != "" or bool(item.property("text"))
+            seen[address_of(item)] = (label, item.height(), named)
+    missing = [label for address, label in wanted.items() if address not in seen]
     assert missing == []
-    for item in seen:
-        label = item.objectName() or item.metaObject().className()
-        assert item.height() >= 28, label
-        assert accessible(item, "Name") != "" or item.property("text"), label
+    for label, height, named in seen.values():
+        assert height >= 28, label
+        assert named, label
     assert screen.shown.warnings == []
 
 
@@ -394,7 +380,7 @@ def test_tab_walks_the_header_the_grid_then_every_control_of_every_card(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.shown.find("zeroButton"))
+    screen.focus_on(screen.find("zeroButton"))
     order: list[str] = []
     for _ in range(14):
         screen.shown.tab()
@@ -435,13 +421,13 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
         screen.type_into(field, "")
         inner = screen.field(field)
     else:
-        screen.focus_on(screen.shown.find("instrumentGrid"))
+        screen.focus_on(screen.find("instrumentGrid"))
         screen.key(Qt.Key.Key_Menu)
         screen.open_sheet("instrumentMenu")
         screen.key(Qt.Key.Key_Down)
         screen.key(Qt.Key.Key_Return)
         screen.open_sheet("renameDialog")
-        field = screen.shown.find("instrumentFieldInput")
+        field = screen.find("instrumentFieldInput")
         screen.type_into(field, "")
         inner = screen.field(field)
     before = calls(screen)
@@ -452,8 +438,8 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
     if which in ("address", "name", "rename"):  # Ctrl I inside a dialog does nothing
         screen.ctrl(Qt.Key.Key_I)
     assert screen.shown.focus_item() == inner
-    assert not screen.shown.find("finder").property("opened")
-    assert not screen.shown.find("removeInstrumentDialog").property("opened")
+    assert not screen.find("finder").property("opened")
+    assert not screen.find("removeInstrumentDialog").property("opened")
     assert screen.shown.bridges.shell.group != ""
     new = [c for c in calls(screen) if c not in before]
     assert not [
@@ -469,7 +455,7 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.shown.find("instrumentGrid"))
+    screen.focus_on(screen.find("instrumentGrid"))
     screen.shown.type("s")
     screen.open_sheet("finder")
     assert replace is not None and QObject is not None
@@ -484,7 +470,7 @@ def focus_card_item(screen: Screen, kind: str) -> None:
     gate = screen.card("gate")
 
     def inside(name: str) -> Any:
-        return next(c for c in screen.items(name) if gate.isAncestorOf(c))
+        return gate.named_below(name)
 
     items = {
         "box": lambda: screen.field(inside("channelChoice")),
@@ -509,7 +495,10 @@ CARD_HINTS = {
 def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
     bench_screen: Make, kind: str
 ) -> None:
-    screen = ready(bench_screen, bench_fake.attention_view())
+    # the set field and button of a role with no limits are off and take no focus
+    can_set = kind in ("set field", "set button")
+    view = bench_fake.view() if can_set else bench_fake.attention_view()
+    screen = ready(bench_screen, view)
     focus_card_item(screen, kind)
     assert hints(screen) == CARD_HINTS[kind]
     before = calls(screen)
@@ -523,9 +512,7 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
     elif kind in ("limit", "set field"):
         gate = screen.card("gate")
         name = "limitField" if kind == "limit" else "setField"
-        screen.type_into(
-            next(c for c in screen.items(name) if gate.isAncestorOf(c)), "21"
-        )
+        screen.type_into(gate.named_below(name), "21")
         screen.key(Qt.Key.Key_Return)
         want = (
             ("set_limit", "gate", "max_voltage", "21")
@@ -608,12 +595,12 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         until(lambda: hints(screen) == ["move", "choose", "close"], what="list hints")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: hints(screen) == SHEET_HINTS["driver"], what="closed again")
-        assert screen.shown.find("addInstrumentSheet").property("opened")
+        assert screen.find("addInstrumentSheet").property("opened")
         assert [c for c in calls(screen) if c not in before] == []
     else:  # cancel: Enter and Esc both close the sheet
         screen.key(Qt.Key.Key_Return)
         until(
-            lambda: not screen.shown.find("addInstrumentSheet").property("opened"),
+            lambda: not screen.find("addInstrumentSheet").property("opened"),
             what="closed",
         )
         assert sent() == []

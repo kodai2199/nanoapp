@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import Qt
 
-from nanoapp import bench_fake
-from tests.bench_screen_support import Screen
+from nanoapp import _bench_fake as bench_fake
+from tests.bench_screen_support import Make, Screen
 from tests.bridges_support import until
+from tests.item_walk import walk
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
-
-Make = Callable[..., Screen]
 
 
 def gated(
@@ -34,24 +32,21 @@ def gated(
 
 
 def sheet(screen: Screen) -> Any:
-    return screen.shown.find("zeroingSheet")
+    return screen.find("zeroingSheet")
 
 
 def rows(screen: Screen) -> list[str]:
     """The text of each channel the sheet lists."""
-    return [d.property("text") for r in screen.items("zeroingRow") for d in _dots(r)]
+    return [text for r in screen.items("zeroingRow") for text in _dots(r)]
 
 
-def _dots(item: Any) -> list[Any]:
-    found = []
-    stack = [item]
-    while stack:
-        current = stack.pop()
-        if hasattr(current, "property") and current.property("status") is not None:
-            found.append(current)
-        if hasattr(current, "childItems"):
-            stack.extend(current.childItems())
-    return found
+def _dots(handle: Any) -> list[str]:
+    """The status text of every status dot below `handle`."""
+    return [
+        d.property("text")
+        for d in walk(handle.item(), "the dots of a zeroing row")
+        if d.property("status") is not None
+    ]
 
 
 def at_the_groups(screen: Screen) -> bool:
@@ -91,7 +86,7 @@ def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
 
 def test_the_all_groups_row_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
-    screen.shown.click(screen.shown.find("backRow"))
+    screen.shown.click(screen.find("backRow"))
     screen.open_sheet("zeroingSheet")
     assert at_the_groups(screen) is False
     gate.set()

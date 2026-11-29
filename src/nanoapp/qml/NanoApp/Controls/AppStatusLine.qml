@@ -43,6 +43,8 @@ Rectangle {
                 model: root.hints
 
                 RowLayout {
+                    objectName: "statusHint"
+
                     required property var modelData
 
                     spacing: Theme.space2 - Theme.space1 / 2
@@ -61,6 +63,13 @@ Rectangle {
                         Layout.fillWidth: true
                     }
                 }
+            }
+            // What the keys leave is empty: they sit together at the left, a token apart.
+            Item {
+                objectName: "hintsRest"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.minimumWidth: 0
             }
         }
         AppLabel {

@@ -18,6 +18,7 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
+from tests.item_walk import Handle, Missing, ancestors, items_named, position, walk
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -78,30 +79,32 @@ class Flow:
         )
 
     def opened(self, name: str) -> bool:
-        item = self.shown.find(name)
+        item = Handle.object(self.shown.window, name)
         return bool(item.property("opened")) and bool(item.property("visible"))
 
     def closed(self, name: str) -> bool:
-        return not self.shown.find(name).property("visible")
+        return not Handle.object(self.shown.window, name).property("visible")
 
     def focus_in(self, name: str) -> bool:
         return name in self.shown.focus_names()
 
-    def up_to(self, name: str) -> Any:
+    def up_prop(self, name: str, prop: str) -> Any:
+        """`prop` of the nearest item called `name` from the focused item upwards; None when none."""
         item = self.shown.focus_item()
-        while item is not None:
-            if item.objectName() == name:
-                return item
-            item = item.parentItem()
+        if item is None:
+            return None
+        for current in ancestors(item, "the focus"):
+            if current.objectName() == name:
+                return current.property(prop)
         return None
 
     def card(self) -> str:
-        found = self.up_to("channelCard")
-        return found.property("title") if found is not None else ""
+        found = self.up_prop("channelCard", "title")
+        return found if found is not None else ""
 
     def limit(self) -> str:
-        found = self.up_to("limitField")
-        return found.property("limit") if found is not None else ""
+        found = self.up_prop("limitField", "limit")
+        return found if found is not None else ""
 
     def role(self, name: str) -> dict[str, Any]:
         (found,) = [r for r in self.bench.roles if r["name"] == name]
@@ -139,56 +142,35 @@ class Flow:
     # --- mouse ------------------------------------------------------------------------------
 
     def click(self, name: str, index: int = 0) -> None:
-        found = [i for i in self.visible(name)]
+        found = self.visible(name)
         assert found, f"nothing visible called {name!r}"
         self.shown.click(found[index])
 
-    def visible(self, name: str) -> list[Any]:
-        found = []
-        stack = [self.shown.window.contentItem()]
-        while stack:
-            item = stack.pop()
-            if not hasattr(item, "childItems"):
-                continue
-            stack.extend(item.childItems())
-            if item.objectName() == name and item.isVisible() and item.width() > 0:
-                found.append(item)
-        return sorted(
-            found,
-            key=lambda i: (
-                round(i.mapToScene(i.boundingRect().topLeft()).y()),
-                i.mapToScene(i.boundingRect().topLeft()).x(),
-            ),
-        )
+    def visible(self, name: str) -> list[Handle]:
+        """Handles to the visible items called `name` that have a width, top to bottom."""
+
+        def wide(item: Any) -> bool:
+            return item.width() > 0
+
+        found = len(items_named(self.root(), name, where=wide))
+        return [Handle.named(self.root, name, i, where=wide) for i in range(found)]
+
+    def root(self) -> Any:
+        return self.shown.window.contentItem()
 
     def click_text(self, text: str) -> None:
         """Click the visible item whose `text` is `text` (a button, a menu row)."""
-        stack = [self.shown.window.contentItem()]
-        while stack:
-            item = stack.pop()
-            if not hasattr(item, "childItems"):
-                continue
-            stack.extend(item.childItems())
+        for item in walk(self.root(), f"looking for the text {text!r}"):
             if item.isVisible() and item.width() > 0 and item.property("text") == text:
                 self.shown.click(item)
                 return
-        raise AssertionError(f"no visible item with the text {text!r}")
+        raise AssertionError(f"no visible text {text!r}")
 
-    def card_item(self, role: str) -> Any:
-        (found,) = [
-            c for c in self.visible("channelCard") if c.property("title") == role
-        ]
-        return found
-
-    def inside(self, root: Any, name: str) -> list[Any]:
-        found = []
-        stack = [root]
-        while stack:
-            item = stack.pop()
-            stack.extend(item.childItems())
-            if item.objectName() == name and item.isVisible():
-                found.append(item)
-        return sorted(found, key=lambda i: i.mapToScene(i.boundingRect().topLeft()).x())
+    def card_item(self, role: str) -> Handle:
+        return Handle.named(
+            self.root, "channelCard", 0, ("title", role), unique=True,
+            where=lambda c: c.width() > 0,
+        )  # fmt: skip
 
     # --- the steps, in both ways ----------------------------------------------------------
 
@@ -235,14 +217,14 @@ class Flow:
             self.click("mainButton")
         self.wait(lambda: self.bench.active, "the bench opens", SLOW)
         self.wait(
-            lambda: self.shown.find("benchScreen").property("visible"),
+            lambda: Handle.object(self.shown.window, "benchScreen").property("visible"),
             "the bench screen",
         )
 
     def turn_on_simulated(self, keys: bool) -> None:
         assert not self.bridges.settings.showSimulated
         self.wait(
-            lambda: self.shown.find("noDriver").property("visible"),
+            lambda: Handle.object(self.shown.window, "noDriver").property("visible"),
             "no driver to choose",
         )
         if keys:
@@ -309,54 +291,50 @@ class Flow:
         if keys:
             self.tab_to_card(role, "channelChoice")
             self.key(Qt.Key.Key_Down)  # opens the list: an arrow never binds
-            self.wait(
-                lambda: self.popup_row(role) is not None, f"the choices of {role}"
-            )
+            self.wait(lambda: self.popup_row(role).exists(), f"the choices of {role}")
             self.key(Qt.Key.Key_Down)
             self.key(Qt.Key.Key_Return)
         else:
             card = self.card_item(role)
-            (combo,) = self.inside(card, "channelChoice")
-            self.shown.click(combo)
-            self.wait(
-                lambda: self.popup_row(role) is not None, f"the choices of {role}"
-            )
+            self.shown.click(card.named_below("channelChoice"))
+            self.wait(lambda: self.popup_row(role).exists(), f"the choices of {role}")
             self.shown.click(self.popup_row(role))
         self.wait(lambda: self.role(role)["channel"] != "", f"{role} bound")
-        self.wait(lambda: self.popup_row(role) is None, f"the list of {role} closed")
+        self.wait(
+            lambda: not self.popup_row(role).exists(), f"the list of {role} closed"
+        )
 
-    def popup_row(self, role: str) -> Any:
-        """The first free choice row (not 'None', not taken) of the open combo box."""
-        stack = [self.shown.window.contentItem()]
-        rows = []
-        while stack:
-            item = stack.pop()
-            if not hasattr(item, "childItems"):
-                continue
-            stack.extend(item.childItems())
-            text = item.property("text")
-            if (
-                isinstance(text, str)
-                and " · channel " in text
-                and "(" not in text
-                and item.isVisible()
-                and item.width() > 0
-                and item.metaObject().className().startswith("QQuickText")
-                and self.in_list(item)
-            ):
-                rows.append(item)
-        rows.sort(key=lambda i: i.mapToScene(i.boundingRect().topLeft()).y())
-        return rows[0] if rows else None
+    def popup_row(self, role: str) -> Handle:
+        """The first free choice row (not 'None', not taken) of the open combo box, as a handle."""
+
+        def find() -> Any:
+            rows = []
+            for item in walk(self.root(), "looking for a choice"):
+                text = item.property("text")
+                if (
+                    isinstance(text, str)
+                    and " · channel " in text
+                    and "(" not in text
+                    and item.isVisible()
+                    and item.width() > 0
+                    and item.metaObject().className().startswith("QQuickText")
+                    and self.in_list(item)
+                ):
+                    rows.append(item)
+            if not rows:
+                raise Missing(f"no free choice for {role}")
+            return min(rows, key=position)
+
+        return Handle(f"a free choice of {role}", find)
 
     @staticmethod
     def in_list(item: Any) -> bool:
         """Whether `item` sits in a row of an open list (the delegate has `highlighted`)."""
-        parent = item.parentItem()
-        while parent is not None:
-            if parent.property("highlighted") is not None:
-                return True
-            parent = parent.parentItem()
-        return False
+        return any(
+            parent.property("highlighted") is not None
+            for parent in ancestors(item, "a choice")
+            if parent is not item
+        )
 
     def tab_to_card(self, role: str, name: str) -> None:
         self.tab_to(
@@ -405,15 +383,15 @@ class Flow:
             self.key(Qt.Key.Key_Return)
         else:
             card = self.card_item("gate")
-            self.shown.click(self.inside(card, "setField")[0])
+            self.shown.click(card.named_below("setField"))
             self.type_over("2")
-            self.shown.click(self.inside(card, "setButton")[0])
+            self.shown.click(card.named_below("setButton"))
         self.wait(lambda: self.voltage("gate") == 2.0, "the gate reads 2 V", SLOW)
         self.wait(lambda: not self.role("gate")["walking"], "the walk ends")
 
     def leave(self, keys: bool) -> None:
         seen: list[bool] = []
-        sheet = self.shown.find("zeroingSheet")
+        sheet = Handle.object(self.shown.window, "zeroingSheet")
         sheet.visibleChanged.connect(
             lambda: seen.append(bool(sheet.property("visible")))
         )

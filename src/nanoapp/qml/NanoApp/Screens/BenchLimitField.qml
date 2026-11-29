@@ -13,32 +13,29 @@ AppNumberField {
     property string saved
     property string code
     property string detail
-    // The last text the core accepted.
+    // What the core holds, which Esc brings back (the bridge says it: a refused text is not it).
     property string good
+    // The error belongs to a value the file holds, not to what was typed: Esc has nothing to undo.
+    property bool fromFile: false
 
     placeholderText: "–"
     description: BenchWords.limitDescription(limit)
     errorText: BenchWords.fieldError(code, detail)
     onSavedChanged: {
-        if (code === "")
-            good = saved
         if (text !== saved)
             text = saved
     }
-    onCodeChanged: if (code === "") good = saved
-    Component.onCompleted: {
-        good = saved
-        text = saved
-    }
+    Component.onCompleted: text = saved
     onAccepted: send()
     onEdited: send()
     Keys.onEscapePressed: event => {
-        event.accepted = text !== good || code !== ""
+        const refused = code !== "" && !fromFile
+        event.accepted = text !== good || refused
         if (!event.accepted)
             return
         text = good
-        if (code !== "")
-            Bench.setLimit(role, limit, good)
+        if (refused)
+            Bench.discardLimit(role, limit)
     }
 
     function send(): void {

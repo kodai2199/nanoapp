@@ -3,29 +3,20 @@ the words of a missing instrument, the warning only when allowed."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 
-from nanoapp import bench_fake
+from nanoapp import _bench_fake as bench_fake
 from nanoapp_core.live import BenchRefused, Reason
 from PySide6.QtCore import Qt
 
-from tests.bench_screen_support import Screen
+from tests.item_walk import Handle, walk
+from tests.bench_screen_support import Make, Screen, accessible, fits, ready
 from tests.bridges_support import until
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
-
-Make = Callable[..., Screen]
-
-
-def ready(make: Make, view: Any = None, **kwargs: Any) -> Screen:
-    screen = make(view if view is not None else bench_fake.view(), **kwargs)
-    until(lambda: screen.bench.active, what="the bench")
-    screen.shown.settle()
-    return screen
 
 
 def status(screen: Screen) -> tuple[str, str]:
@@ -46,7 +37,7 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
     screen.type_into(screen.one("instrumentName"), "smu1")
     screen.key(Qt.Key.Key_Return)
     until(
-        lambda: screen.shown.find("instrumentName").property("errorText") != "",
+        lambda: screen.find("instrumentName").property("errorText") != "",
         what="the refusal in the sheet",
     )
     screen.shown.settle()
@@ -57,7 +48,7 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
     screen.type_into(screen.one("instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
     until(
-        lambda: not screen.shown.find("addInstrumentSheet").property("opened"),
+        lambda: not screen.find("addInstrumentSheet").property("opened"),
         what="the sheet closing",
     )
     screen.shown.settle()
@@ -132,7 +123,9 @@ def test_a_missing_instrument_is_not_on_this_pc_in_the_header(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.missing_view())
-    assert status(screen)[1] == "Not ready · gate: smu9 is not on this PC"
+    assert (
+        status(screen)[1] == "Not ready · no instrument · gate: smu9 is not on this PC"
+    )
 
 
 def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
@@ -170,7 +163,7 @@ def test_a_refused_warning_shows_its_reason_and_no_dialog(bench_screen: Make) ->
     screen.shown.click(screen.items("warnButton")[0])
     until(lambda: screen.items("benchMessage") != [], what="the reason")
     screen.shown.settle()
-    assert screen.shown.find("noLimitsDialog").property("opened") is False
+    assert screen.find("noLimitsDialog").property("opened") is False
     assert "Wait for the channel" in screen.prop("benchMessage", "text")
     assert ("warn", "gate") in screen.live.calls
     assert screen.shown.warnings == []
@@ -234,37 +227,43 @@ LABELS = {
 LONG_FORM = {"en": "Delay between steps", "it": "Ritardo tra i passi"}
 
 
-def _texts(item: Any) -> list[Any]:
-    found, stack = [], [item]
-    while stack:
-        current = stack.pop()
-        if not hasattr(current, "childItems"):
-            continue
-        stack.extend(current.childItems())
-        if current.isVisible() and isinstance(current.property("text"), str):
-            found.append(current)
-    return found
+class Text(NamedTuple):
+    """What a text item showed when it was looked at: plain data, no item."""
+
+    text: str
+    fits: bool
+    measured: bool  # the item reports a `contentWidth`
+
+
+def _texts(handle: Handle) -> list[Text]:
+    """The visible text items below `handle`, as data: the wrappers live only inside this call."""
+    return [
+        Text(
+            t.property("text"),
+            fits(t) if t.property("implicitWidth") is not None else True,
+            t.property("contentWidth") is not None,
+        )
+        for t in walk(handle.item(), "the texts of a card")
+        if t.isVisible() and isinstance(t.property("text"), str)
+    ]
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
 def test_the_limit_labels_do_not_elide_and_the_long_form_stays_as_description(
     bench_screen: Make, language: str
 ) -> None:
-    from tests.test_bench_screen import accessible
 
     screen = ready(bench_screen)
-    screen.shown.find("languageSwitch").activated.emit(language)
+    screen.find("languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what="language")
     screen.shown.settle()
     for role in ("gate", "drain"):
         fields = screen.limits(role)
         assert len(fields) == 3
         for field, words in zip(fields, LABELS[language], strict=True):
-            labels = [t for t in _texts(field) if t.property("text") == words]
+            labels = [t for t in _texts(field) if t.text == words]
             assert len(labels) == 1, (role, words)
-            label = labels[0]
-            assert label.property("truncated") is not True, (role, words)
-            assert label.property("contentWidth") <= label.width() + 1, (role, words)
+            assert labels[0].fits, (role, words)
         delay = accessible(screen.field(fields[2]), "Description")
         assert LONG_FORM[language] in delay
 
@@ -277,7 +276,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
     gate = screen.card("gate")
     assert gate.property("title") == "gate"
     for kind in ("limitField", "setField", "setButton"):
-        item = next(c for c in screen.items(kind) if gate.isAncestorOf(c))
+        item = gate.named_below(kind)
         screen.focus_on(screen.field(item) if kind != "setButton" else item)
         before = len(screen.live.called("stop"))
         screen.key(Qt.Key.Key_Escape)
@@ -289,7 +288,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
         assert screen.shown.bridges.shell.group != ""
     # a card that is not walking: Esc does not stop anything, it leaves the group as usual
     drain = screen.card("drain")
-    field = next(c for c in screen.items("limitField") if drain.isAncestorOf(c))
+    field = drain.named_below("limitField")
     screen.focus_on(screen.field(field))
     stops = len(screen.live.called("stop"))
     screen.key(Qt.Key.Key_Escape)
@@ -302,8 +301,8 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
 
 def _texts_of(screen: Screen, role: str) -> tuple[str, str]:
     card = screen.card(role)
-    limit = next(c for c in screen.limits(role)[2:3] if card.isAncestorOf(c))
-    set_to = next(c for c in screen.items("setField") if card.isAncestorOf(c))
+    limit = screen.limits(role)[2]
+    set_to = card.named_below("setField")
     return limit.property("text"), set_to.property("text")
 
 
@@ -318,12 +317,12 @@ def test_roles_appearing_disappearing_and_changing_order_keep_each_typed_text(
     def type_in(role: str, delay: str, value: str) -> None:
         screen.type_into(screen.limits(role)[2], delay)
         card = screen.card(role)
-        field = next(c for c in screen.items("setField") if card.isAncestorOf(c))
+        field = card.named_below("setField")
         screen.type_into(field, value)
 
     type_in("drain", "0.5", "7")
     type_in("gate", "0.2", "3")
-    screen.focus_on(screen.shown.find("instrumentGrid"))
+    screen.focus_on(screen.find("instrumentGrid"))
     assert _texts_of(screen, "drain") == ("0.5", "7")
     # a role appears, in front: the order changes
     screen.show(replace(base, roles=(source, gate, drain)))
@@ -355,18 +354,17 @@ def test_the_readings_and_the_set_to_row_never_elide_at_the_default_width(
     bench_screen: Make, language: str
 ) -> None:
     screen = ready(bench_screen)
-    screen.shown.find("languageSwitch").activated.emit(language)
+    screen.find("languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what="language")
     screen.shown.settle()
     for role in ("gate", "drain"):
         card = screen.card(role)
-        for item in _texts(card):
-            if item.property("contentWidth") is None:
-                continue
-            assert item.property("truncated") is not True, (role, item.property("text"))
-            assert item.property("contentWidth") <= item.width() + 1, (
-                role,
-                item.property("text"),
-            )
-        placeholder = next(c for c in screen.items("setField") if card.isAncestorOf(c))
+        screen.shown.wait_until(
+            lambda: card.named_below("setField").exists(),
+            f"the set field of {role} after the language change",
+        )
+        for shown in _texts(card):
+            if shown.measured:
+                assert shown.fits, (role, shown.text)
+        placeholder = card.named_below("setField")
         assert placeholder.property("width") > 0

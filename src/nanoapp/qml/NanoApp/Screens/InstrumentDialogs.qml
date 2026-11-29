@@ -26,6 +26,14 @@ Item {
         menu.openAt(anchor, where)
     }
 
+    // The bench is reopened: whatever is open on the old one goes.
+    function closeAll() {
+        menu.close()
+        rename.close()
+        address.close()
+        remove.close()
+    }
+
     function askRemove(row) {
         root.target = row
         remove.open()

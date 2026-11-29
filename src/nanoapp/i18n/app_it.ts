@@ -36,6 +36,10 @@
         <translation>Driver</translation>
     </message>
     <message>
+        <source>%1 · Simulated</source>
+        <translation>%1 · Simulato</translation>
+    </message>
+    <message>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
@@ -174,14 +178,6 @@
         <translation>Pronto</translation>
     </message>
     <message>
-        <source>Ready · %1 · no limits, accepted</source>
-        <translation>Pronto · %1 · senza limiti, accettato</translation>
-    </message>
-    <message>
-        <source>Ready · %1 · limits set</source>
-        <translation>Pronto · %1 · limiti impostati</translation>
-    </message>
-    <message>
         <source>open</source>
         <translation>apri</translation>
     </message>
@@ -198,8 +194,16 @@
         <translation>cerca</translation>
     </message>
     <message>
-        <source>Ready · %1 · %2 without limits</source>
-        <translation>Pronto · %1 · %2 senza limiti</translation>
+        <source>limits set</source>
+        <translation>limiti impostati</translation>
+    </message>
+    <message>
+        <source>no limits, accepted</source>
+        <translation>senza limiti (accettato)</translation>
+    </message>
+    <message>
+        <source>%1 without limits</source>
+        <translation>%1 senza limiti</translation>
     </message>
     <message>
         <source>Not ready · %1</source>
@@ -212,6 +216,10 @@
     <message>
         <source>Outputs to zero</source>
         <translation>Uscite a zero</translation>
+    </message>
+    <message>
+        <source>Outputs to zero · %1</source>
+        <translation>Uscite a zero · %1</translation>
     </message>
     <message>
         <source>Add instrument</source>
@@ -242,6 +250,10 @@
         <translation>Un driver è un plugin che sa parlare con un tipo di strumento. NanoApp cerca i plugin in %1.</translation>
     </message>
     <message>
+        <source>Look again</source>
+        <translation>Cerca di nuovo</translation>
+    </message>
+    <message>
         <source>Show simulated instruments</source>
         <translation>Mostra gli strumenti simulati</translation>
     </message>
@@ -259,7 +271,7 @@
     </message>
     <message>
         <source>Set limits</source>
-        <translation>Imposta i limiti</translation>
+        <translation>Imposta limiti</translation>
     </message>
     <message>
         <source>The most each channel may be asked for.</source>
@@ -318,7 +330,7 @@
     </message>
     <message>
         <source>No limits, accepted</source>
-        <translation>Senza limiti, accettato</translation>
+        <translation>Senza limiti (accettato)</translation>
     </message>
     <message>
         <source>Limits set</source>
@@ -343,10 +355,6 @@
     <message>
         <source>%1 is not on this PC</source>
         <translation>%1 non è su questo PC</translation>
-    </message>
-    <message>
-        <source>Preparing the driver (first time only)</source>
-        <translation>Preparazione del driver (solo la prima volta)</translation>
     </message>
     <message>
         <source>Connecting</source>
@@ -377,6 +385,10 @@
         <translation>Non connesso</translation>
     </message>
     <message>
+        <source>Needs %1</source>
+        <translation>Richiede %1</translation>
+    </message>
+    <message>
         <source>no instrument</source>
         <translation>nessuno strumento</translation>
     </message>
@@ -397,6 +409,18 @@
         <translation>%1 non ha limiti</translation>
     </message>
     <message>
+        <source>%1 has nothing to set</source>
+        <translation>%1 non ha nulla da impostare</translation>
+    </message>
+    <message>
+        <source>wait for the bench to finish</source>
+        <translation>aspetta che il banco finisca</translation>
+    </message>
+    <message>
+        <source>%1 is not connected</source>
+        <translation>%1 non è connesso</translation>
+    </message>
+    <message>
         <source>%1: limits incomplete</source>
         <translation>%1: limiti incompleti</translation>
     </message>
@@ -406,11 +430,18 @@
     </message>
     <message>
         <source>bringing outputs to zero</source>
-        <translation>azzeramento delle uscite</translation>
+        <translation>uscite a zero in corso</translation>
     </message>
     <message>
         <source>paused for a run</source>
         <translation>in pausa per una misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n instrument(s) not responding</source>
+        <translation>
+            <numerusform>%n&#xa0;strumento non risponde</numerusform>
+            <numerusform>%n&#xa0;strumenti non rispondono</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>%n instrument(s) not reachable</source>
@@ -421,15 +452,19 @@
     </message>
     <message>
         <source>Not below zero.</source>
-        <translation>Non sotto zero.</translation>
+        <translation>Zero o più.</translation>
     </message>
     <message>
         <source>Above zero.</source>
-        <translation>Sopra zero.</translation>
+        <translation>Maggiore di zero.</translation>
     </message>
     <message>
         <source>A finite number.</source>
-        <translation>Un numero finito.</translation>
+        <translation>Serve un numero finito.</translation>
+    </message>
+    <message>
+        <source>At most %1 s.</source>
+        <translation>Al massimo %1 s.</translation>
     </message>
     <message>
         <source>A number, please.</source>
@@ -445,7 +480,7 @@
     </message>
     <message>
         <source>Wait for the channel to arrive.</source>
-        <translation>Aspetta che il canale arrivi.</translation>
+        <translation>Aspetta che il canale raggiunga il valore.</translation>
     </message>
     <message>
         <source>Beyond the safety limit (%1).</source>
@@ -453,7 +488,7 @@
     </message>
     <message>
         <source>The list of instruments could not be read. A copy is kept in %1.</source>
-        <translation>Non è stato possibile leggere l&apos;elenco degli strumenti. Una copia è conservata in %1.</translation>
+        <translation>Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1.</translation>
     </message>
     <message>
         <source>The bench file of this group could not be read. A copy is kept in %1.</source>
@@ -481,11 +516,15 @@
     </message>
     <message>
         <source>Something went wrong: %1</source>
-        <translation>Qualcosa è andato storto: %1</translation>
+        <translation>Si è verificato un errore: %1</translation>
     </message>
     <message>
         <source>%1 was lost with %2 at %3 %4: check the instrument</source>
-        <translation>%1 non risponde più: %2 era a %3 %4. Controlla lo strumento</translation>
+        <translation>Contatto con %1 perso: %2 era a %3 %4. Controlla lo strumento</translation>
+    </message>
+    <message>
+        <source>The bench was still closing</source>
+        <translation>Il banco si stava ancora chiudendo</translation>
     </message>
     <message>
         <source>The bench did not close: %1</source>
@@ -494,6 +533,10 @@
     <message>
         <source>The bench did not close</source>
         <translation>Il banco non si è chiuso</translation>
+    </message>
+    <message>
+        <source>The bench did not close cleanly: check the instruments</source>
+        <translation>Il banco non si è chiuso bene: controlla gli strumenti</translation>
     </message>
     <message>
         <source>The outputs could not be brought to zero: %1</source>
@@ -505,15 +548,15 @@
     </message>
     <message>
         <source>%1 did not reach zero in time</source>
-        <translation>%1 non è arrivato a zero in tempo</translation>
+        <translation>%1 non ha raggiunto lo zero in tempo</translation>
     </message>
     <message>
         <source>%1 could not be brought to zero</source>
-        <translation>%1 non è stato portato a zero</translation>
+        <translation>Non è stato possibile portare %1 a zero</translation>
     </message>
     <message>
         <source>%1 could not be brought to zero: %2</source>
-        <translation>%1 non è stato portato a zero: %2</translation>
+        <translation>Non è stato possibile portare %1 a zero: %2</translation>
     </message>
     <message>
         <source>%1 connected</source>
@@ -526,10 +569,6 @@
     <message>
         <source>%1 · Simulated</source>
         <translation>%1 · Simulato</translation>
-    </message>
-    <message>
-        <source>%1: no limits</source>
-        <translation>%1: senza limiti</translation>
     </message>
     <message>
         <source>%1: nothing found</source>
@@ -546,6 +585,34 @@
     <message>
         <source>%1 is simulated, turned off in Settings</source>
         <translation>%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
+    </message>
+    <message>
+        <source>Preparing the driver (first time only) · %1</source>
+        <translation>Preparazione del driver (solo la prima volta) · %1</translation>
+    </message>
+    <message>
+        <source>%1 not responding</source>
+        <translation>%1 non risponde</translation>
+    </message>
+    <message>
+        <source>%1: no limits, accepted</source>
+        <translation>%1: senza limiti (accettato)</translation>
+    </message>
+    <message>
+        <source>%1 at %2 %3</source>
+        <translation>%1 a %2 %3</translation>
+    </message>
+    <message>
+        <source>about %1 s</source>
+        <translation>circa %1 s</translation>
+    </message>
+    <message>
+        <source>%1 is back.</source>
+        <translation>%1 è di nuovo qui.</translation>
+    </message>
+    <message>
+        <source>Bring outputs to zero to clear this.</source>
+        <translation>Porta le uscite a zero per toglierlo.</translation>
     </message>
     <message>
         <source>%1: could not search</source>
@@ -608,7 +675,7 @@
     </message>
     <message>
         <source>Top level</source>
-        <translation>Primo livello</translation>
+        <translation>Livello principale</translation>
     </message>
     <message>
         <source>2 runs</source>
@@ -632,7 +699,7 @@
     </message>
     <message>
         <source>User menu</source>
-        <translation>Menu dell&apos;utente</translation>
+        <translation>Menu utente</translation>
     </message>
     <message>
         <source>Session</source>
@@ -664,11 +731,11 @@
     </message>
     <message>
         <source>Sorted by last opened</source>
-        <translation>In ordine di apertura</translation>
+        <translation>Ordinati per ultimo aperto</translation>
     </message>
     <message>
         <source>Last used</source>
-        <translation>Ultimo usato</translation>
+        <translation>Ultimo aperto</translation>
     </message>
     <message>
         <source>Group menu</source>
@@ -680,7 +747,7 @@
     </message>
     <message>
         <source>Top level · 2 groups inside</source>
-        <translation>Primo livello · 2 gruppi dentro</translation>
+        <translation>Livello principale · 2 gruppi all’interno</translation>
     </message>
     <message>
         <source>MoS₂ pilot</source>
@@ -708,7 +775,7 @@
     </message>
     <message>
         <source>move</source>
-        <translation>sposta</translation>
+        <translation>muovi</translation>
     </message>
     <message>
         <source>open</source>
@@ -724,7 +791,7 @@
     </message>
     <message>
         <source>move to trash</source>
-        <translation>nel cestino</translation>
+        <translation>cestino</translation>
     </message>
     <message>
         <source>Loose parts</source>
@@ -968,7 +1035,7 @@
     </message>
     <message>
         <source>NanoApp will send gate whatever voltage an experiment asks, in one jump.</source>
-        <translation>NanoApp invierà a gate qualunque tensione chieda un esperimento, in un solo salto.</translation>
+        <translation>NanoApp invierà a gate qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo.</translation>
     </message>
     <message>
         <source>Confirm (10)</source>
@@ -976,7 +1043,7 @@
     </message>
     <message>
         <source>Set limits</source>
-        <translation>Imposta i limiti</translation>
+        <translation>Imposta limiti</translation>
     </message>
     <message>
         <source>New group inside</source>
@@ -988,7 +1055,7 @@
     </message>
     <message>
         <source>Goes to the system trash. Nothing is deleted.</source>
-        <translation>Va nel cestino di sistema. Niente viene eliminato.</translation>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
     </message>
     <message>
         <source>Find a user, a group or a command</source>
@@ -1060,7 +1127,7 @@
     </message>
     <message>
         <source>Kept for each user.</source>
-        <translation>Valido per ogni utente.</translation>
+        <translation>Salvato per ogni utente.</translation>
     </message>
     <message>
         <source>On</source>
@@ -1084,7 +1151,7 @@
     </message>
     <message>
         <source>Your settings are kept for each user.</source>
-        <translation>Le impostazioni sono valide per ogni utente.</translation>
+        <translation>Le impostazioni sono salvate per ogni utente.</translation>
     </message>
     <message>
         <source>The data folder is almost full.</source>
@@ -1208,11 +1275,11 @@
     </message>
     <message>
         <source>Your measurements are kept in a folder of your own.</source>
-        <translation>Le tue misure sono conservate in una cartella tua.</translation>
+        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
     </message>
     <message>
         <source>Make a group</source>
-        <translation>Crea un gruppo</translation>
+        <translation>Crea un gruppo di esperimenti</translation>
     </message>
     <message>
         <source>One per sample, device or study.</source>
@@ -1323,7 +1390,7 @@
     </message>
     <message>
         <source>Change the address of %1</source>
-        <translation>Cambia l&apos;indirizzo di %1</translation>
+        <translation>Cambia l’indirizzo di %1</translation>
     </message>
     <message>
         <source>New address</source>
@@ -1408,7 +1475,7 @@
     </message>
     <message>
         <source>New group inside</source>
-        <translation>Nuovo gruppo all&apos;interno</translation>
+        <translation>Nuovo gruppo all’interno</translation>
     </message>
     <message>
         <source>New group</source>
@@ -1433,6 +1500,10 @@
     <message>
         <source>Add instrument</source>
         <translation>Aggiungi strumento</translation>
+    </message>
+    <message>
+        <source>Search for instruments</source>
+        <translation>Cerca strumenti</translation>
     </message>
     <message>
         <source>Connect all</source>
@@ -1569,7 +1640,7 @@
     </message>
     <message>
         <source>“%1” is not there any more.</source>
-        <translation>“%1” non c&apos;è più.</translation>
+        <translation>“%1” non c’è più.</translation>
     </message>
     <message>
         <source>Choose a driver first.</source>
@@ -1589,7 +1660,19 @@
     </message>
     <message>
         <source>Wait for the channel to arrive.</source>
-        <translation>Aspetta che il canale arrivi.</translation>
+        <translation>Aspetta che il canale raggiunga il valore.</translation>
+    </message>
+    <message>
+        <source>%1 is already at this address.</source>
+        <translation>%1 ha già questo indirizzo.</translation>
+    </message>
+    <message>
+        <source>The bench was still closing. Check the instruments.</source>
+        <translation>Il banco si stava ancora chiudendo. Controlla gli strumenti.</translation>
+    </message>
+    <message>
+        <source>The bench did not close cleanly: check the instruments.</source>
+        <translation>Il banco non si è chiuso bene: controlla gli strumenti.</translation>
     </message>
     <message>
         <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
@@ -1625,7 +1708,7 @@
     </message>
     <message>
         <source>Read the warning first.</source>
-        <translation>Leggi prima l&apos;avviso.</translation>
+        <translation>Leggi prima l’avviso.</translation>
     </message>
     <message>
         <source>Not yet: wait for the countdown.</source>
@@ -1653,7 +1736,7 @@
     </message>
     <message>
         <source>Nothing was changed: the file could not be written (%1).</source>
-        <translation>Non è cambiato nulla: non è stato possibile scrivere il file (%1).</translation>
+        <translation>Non è stato modificato nulla: non è stato possibile scrivere il file (%1).</translation>
     </message>
     <message>
         <source>The bench is not open.</source>
@@ -1661,7 +1744,7 @@
     </message>
     <message>
         <source>The system reported a problem: %1. Nothing was changed.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è cambiato nulla.</translation>
+        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla.</translation>
     </message>
     <message>
         <source>“%1” already exists here. Choose another name.</source>
@@ -1685,11 +1768,11 @@
     </message>
     <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è stato cambiato nulla. Riprova o controlla la cartella.</translation>
+        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla. Riprova o controlla la cartella.</translation>
     </message>
     <message>
         <source>The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.</source>
-        <translation>Il file delle impostazioni non si poteva leggere, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1.</translation>
+        <translation>Non è stato possibile leggere il file delle impostazioni, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1.</translation>
     </message>
     <message>
         <source>This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.</source>
@@ -1717,11 +1800,11 @@
     </message>
     <message>
         <source>Something went wrong: %1</source>
-        <translation>Qualcosa è andato storto: %1</translation>
+        <translation>Si è verificato un errore: %1</translation>
     </message>
     <message>
         <source>Something went wrong. Nothing was changed.</source>
-        <translation>Qualcosa è andato storto. Non è stato cambiato nulla.</translation>
+        <translation>Si è verificato un errore. Non è stato modificato nulla.</translation>
     </message>
 </context>
 <context>
@@ -1859,11 +1942,11 @@
     </message>
     <message>
         <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, in un solo salto. Canale: %2.</translation>
+        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo. Canale: %2.</translation>
     </message>
     <message>
         <source>NanoApp will send %1 whatever voltage an experiment asks, in one jump.</source>
-        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, in un solo salto.</translation>
+        <translation>NanoApp invierà a %1 qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1871,7 +1954,7 @@
     </message>
     <message>
         <source>Set limits</source>
-        <translation>Imposta i limiti</translation>
+        <translation>Imposta limiti</translation>
     </message>
     <message>
         <source>Work without limits (%1)</source>
@@ -1934,7 +2017,7 @@
     </message>
     <message>
         <source>For training, and for trying an experiment before touching a sample. Always tagged Simulated.</source>
-        <translation>Per esercitarsi e per provare un esperimento prima di toccare un campione. Sempre con l&apos;etichetta Simulato.</translation>
+        <translation>Per esercitarsi e per provare un esperimento prima di toccare un campione. Sempre con l’etichetta Simulato.</translation>
     </message>
     <message>
         <source>Off</source>
@@ -1954,7 +2037,7 @@
     </message>
     <message>
         <source>Use default</source>
-        <translation>Usa quella predefinita</translation>
+        <translation>Predefinita</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1981,8 +2064,8 @@
     <message numerus="yes">
         <source>Top level · %n group(s) inside</source>
         <translation>
-            <numerusform>Livello principale · %n&#xa0;gruppo all&apos;interno</numerusform>
-            <numerusform>Livello principale · %n&#xa0;gruppi all&apos;interno</numerusform>
+            <numerusform>Livello principale · %n&#xa0;gruppo all’interno</numerusform>
+            <numerusform>Livello principale · %n&#xa0;gruppi all’interno</numerusform>
         </translation>
     </message>
     <message>
@@ -1992,8 +2075,8 @@
     <message numerus="yes">
         <source>in %1 · %n group(s) inside</source>
         <translation>
-            <numerusform>in %1 · %n&#xa0;gruppo all&apos;interno</numerusform>
-            <numerusform>in %1 · %n&#xa0;gruppi all&apos;interno</numerusform>
+            <numerusform>in %1 · %n&#xa0;gruppo all’interno</numerusform>
+            <numerusform>in %1 · %n&#xa0;gruppi all’interno</numerusform>
         </translation>
     </message>
     <message>
@@ -2118,19 +2201,27 @@
     </message>
     <message>
         <source>Bringing outputs to zero…</source>
-        <translation>Porto le uscite a zero…</translation>
+        <translation>Uscite a zero in corso…</translation>
     </message>
     <message>
         <source>NanoApp is bringing every channel to zero before it lets go of the instruments.</source>
-        <translation>NanoApp porta ogni canale a zero prima di lasciare gli strumenti.</translation>
+        <translation>NanoApp porta ogni canale a zero prima di scollegarsi dagli strumenti.</translation>
     </message>
     <message>
         <source>NanoApp could not make these channels safe. Check the instruments.</source>
         <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controlla gli strumenti.</translation>
     </message>
     <message>
+        <source>It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>
+        <translation>Ci vuole tempo. “Resta” torna al banco, dove le uscite continuano ad andare a zero; “Esci comunque” lascia andare gli strumenti: ognuno fa un ultimo tentativo di andare a zero.</translation>
+    </message>
+    <message>
+        <source>“Stay” goes back to the bench: the outputs keep going to zero there.</source>
+        <translation>“Resta” torna al banco: le uscite continuano ad andare a zero lì.</translation>
+    </message>
+    <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
-        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna al banco e “Esci comunque” lascia andare gli strumenti: ciascuno fa un ultimo tentativo di portarsi a zero.</translation>
+        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna al banco e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
     </message>
     <message>
         <source>Stay</source>

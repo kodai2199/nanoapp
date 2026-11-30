@@ -30,6 +30,8 @@ _ES_SYSTEM_REQUIRED = 0x00000001
 _STOP = 0.4  # seconds a child gets to end after terminate, then again after kill
 _THREAD_WAIT = 5.0  # seconds the Windows thread gets to answer (it answers at once)
 _JOIN = 0.8  # seconds release waits for the Windows thread
+_EARLY = 0.2  # seconds a new child gets to refuse before it counts as holding
+_EARLY_STEP = 0.01
 _WATCHER = "keep-awake-watch"
 
 
@@ -51,8 +53,8 @@ def keep_awake(
 ) -> tuple[Hold | None, str | None]:
     """Ask the system not to sleep when idle: `(hold, None)` or `(None, why not)`.
 
-    Never waits a fixed time: it returns as soon as the child is started (or the Windows
-    call has answered). `reason` is the sentence the system shows in its list of
+    Windows returns as soon as the thread answers; on Linux and macOS the call waits up to
+    0.2 s for a child that refuses at once, and tells that as the reason. `reason` is the sentence the system shows in its list of
     inhibitors. If the child ends before `release`, `on_lost(sentence)` is called once,
     from a watcher thread, with what the child wrote to stderr. `system` is "linux",
     "windows" or "macos" (default: this one); `spawn` starts the child (default
@@ -107,6 +109,7 @@ class _Release:
 
 
 def _windows(windll) -> tuple[Hold | None, str | None]:
+    """`SetThreadExecutionState` returns the previous state and 0 only when it fails."""
     if windll is None:
         windll = getattr(ctypes, "windll", None)
     if windll is None:
@@ -233,12 +236,11 @@ def _child(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
+    except FileNotFoundError:
+        return None, f"{name} not found on this PC"
     except Exception as error:
         return None, f"{name} could not be started: {error}"
-    try:
-        code = proc.poll()
-    except Exception:
-        code = None
+    code = _early_exit(proc)
     if code is not None:  # gone already: refused at once
         text = _stderr_text(proc)
         _close(proc.stdin)
@@ -252,6 +254,23 @@ def _child(
         return None, f"{name}: {error}"
     atexit.register(hold.release)  # the child never outlives us
     return hold, None
+
+
+def _early_exit(proc) -> int | None:
+    """The exit code if the child ends within `_EARLY` seconds of starting, else None.
+
+    A system that refuses (no login session) ends the child a few milliseconds after it
+    starts, which one `poll` right after `Popen` can miss.
+    """
+    deadline = time.monotonic() + _EARLY
+    while True:
+        try:
+            code = proc.poll()
+        except Exception:
+            return None
+        if code is not None or time.monotonic() >= deadline:
+            return code
+        time.sleep(_EARLY_STEP)
 
 
 def _stderr_text(proc) -> str:

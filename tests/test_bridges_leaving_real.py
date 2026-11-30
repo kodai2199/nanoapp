@@ -47,7 +47,7 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     assert ended == ["aborted"] and run.leaving == ""
     assert results[0]["state"] == "aborted" and results[0]["safe"] is True
     assert bench.notSafe == [] and not bench.stuck and left
-    record = json.loads((folder / "run.json").read_text())
+    record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     assert record["state"] == "aborted"
     assert record["safe"] is True and not record["not_safe"]
     assert gone(pids)

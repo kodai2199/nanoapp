@@ -42,9 +42,22 @@ def all_plugins():
 
 
 def processes_with(token):
-    """The pids whose environment holds `token`; None where /proc is not there."""
-    if not Path("/proc/self/environ").exists():
-        return None
+    """The pids of the processes this one started that still hold `token`; None if unknown.
+
+    Linux reads each `/proc/<pid>/environ`. macOS lists every process with its environment
+    (`ps -E`) and looks for the token. Windows shows no environment to a plain Python, so
+    it gives the live processes descended from this one (the token is inherited, so the
+    same set, and a process whose parent already ended is still counted by the parent id
+    Windows keeps for it).
+    """
+    if Path("/proc/self/environ").exists():
+        return _proc_with(token)
+    if sys.platform == "win32":
+        return _descendants()
+    return _ps_with(token)
+
+
+def _proc_with(token):
     needle = token.encode()
     found = []
     for entry in Path("/proc").iterdir():
@@ -56,6 +69,88 @@ def processes_with(token):
         except OSError:
             continue
     return found
+
+
+def _ps_with(token):
+    import subprocess
+
+    try:
+        ps = subprocess.Popen(
+            ["ps", "-axwwE", "-o", "pid=,command="],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+        )
+        out, _ = ps.communicate(timeout=30)
+    except OSError, subprocess.SubprocessError:
+        return None
+    if ps.returncode != 0:
+        return None
+    # `ps` itself holds the token in its environment, and so does this process
+    return ps_with(out, token, {os.getpid(), ps.pid})
+
+
+def ps_with(listing, token, skip=()):
+    """The pids in a `ps -o pid=,command=` listing whose line holds `token`, but not `skip`."""
+    found = []
+    for line in listing.splitlines():
+        fields = line.split(None, 1)
+        if len(fields) < 2 or not fields[0].isdigit():
+            continue
+        if token in fields[1] and int(fields[0]) not in skip:
+            found.append(int(fields[0]))
+    return found
+
+
+def _descendants():
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_wchar * 260),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    for name in ("Process32FirstW", "Process32NextW"):
+        function = getattr(kernel, name)
+        function.restype = wintypes.BOOL
+        function.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    snapshot = kernel.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot in (None, ctypes.c_void_p(-1).value):
+        return None
+    parents = {}
+    try:
+        entry = Entry()
+        entry.dwSize = ctypes.sizeof(Entry)
+        more = kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            parents[entry.th32ProcessID] = entry.th32ParentProcessID
+            more = kernel.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    mine, grew = {os.getpid()}, True
+    while grew:
+        grew = False
+        for pid, parent in parents.items():
+            if parent in mine and pid not in mine:
+                mine.add(pid)
+                grew = True
+    mine.discard(os.getpid())
+    return sorted(pid for pid in mine if alive(pid))
 
 
 def alive(pid):

@@ -44,21 +44,12 @@ def load(name, path):
 filemeter = load("filemeter_cli", HERE / "filemeter.py")
 
 
+support = load("live_support_cli", HERE / "live_support.py")
+
+
 def _processes_with(token):
-    """The pids whose environment holds ``token``; None where /proc is not there."""
-    if not Path("/proc/self/environ").exists():
-        return None
-    needle = token.encode()
-    found = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            if needle in (entry / "environ").read_bytes():
-                found.append(int(entry.name))
-        except OSError:
-            continue
-    return found
+    """The pids whose environment holds ``token`` (see ``live_support.processes_with``)."""
+    return support.processes_with(token)
 
 
 @pytest.fixture

@@ -116,9 +116,11 @@ def visible_strings() -> dict[str, set[str]]:
     for path in sorted(QML.rglob("*.qml")):
         if "Dev" in path.relative_to(QML).parts:
             continue
-        english |= set(re.findall(r'qsTr\("((?:[^"\\]|\\.)*)"', path.read_text()))
+        english |= set(
+            re.findall(r'qsTr\("((?:[^"\\]|\\.)*)"', path.read_text(encoding="utf-8"))
+        )
     italian = set()
-    ts = (I18N / "app_it.ts").read_text()
+    ts = (I18N / "app_it.ts").read_text(encoding="utf-8")
     for message in re.findall(r"<message.*?</message>", ts, re.S):
         source = re.search(r"<source>(.*?)</source>", message, re.S).group(1)
         if source in english:

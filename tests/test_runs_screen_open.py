@@ -375,7 +375,9 @@ def retype_notes(screen: RunsScreen, text: str) -> None:
 
 
 def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str:
-    return json.loads((screen.group / folder / "run.json").read_text())["notes"]
+    return json.loads((screen.group / folder / "run.json").read_text(encoding="utf-8"))[
+        "notes"
+    ]
 
 
 def test_notes_are_saved_when_the_field_loses_the_focus_and_saying_so_quietly(
@@ -444,7 +446,9 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    (screen.group / "r-done" / "run.json").write_text("{")  # the record is spoiled
+    (screen.group / "r-done" / "run.json").write_text(
+        "{", encoding="utf-8"
+    )  # the record is spoiled
     retype_notes(screen, "lost")
     screen.key(Qt.Key.Key_Tab)
     screen.wait(lambda: screen.items("runsMessage"), "the refusal")
@@ -737,13 +741,13 @@ def long_runs(group: Path) -> None:
             **fields,
         )
         path = group / folder / "run.json"
-        record = json.loads(path.read_text())
+        record = json.loads(path.read_text(encoding="utf-8"))
         record["roles"][0]["name"] = "G" * 60
         record["roles"][0]["channel"] = "C" * 60
         for role in record["roles"]:
             role["instrument"] = "M" * 60
         record["instruments"][0]["name"] = "M" * 60
-        path.write_text(json.dumps(record))
+        path.write_text(json.dumps(record), encoding="utf-8")
 
 
 def rect_of(item: Any) -> QRectF:

@@ -7,7 +7,6 @@ folder into a temporary folder, one that refuses. The real one is never called.
 
 from __future__ import annotations
 
-import os
 import shutil
 import sys
 import threading
@@ -371,21 +370,10 @@ def worker_token(monkeypatch: pytest.MonkeyPatch) -> str:
     value = f"NANOAPP_BRIDGE_TEST_{uuid.uuid4().hex}"
     monkeypatch.setenv(value, "1")
     yield value
-    proc = "/proc/self/environ"
-    if not os.path.exists(proc):
-        return
-    needle = value.encode()
+    support = core_support()
     deadline = time.monotonic() + 15
     while True:
-        left = []
-        for entry in os.listdir("/proc"):
-            if entry.isdigit() and int(entry) != os.getpid():
-                try:
-                    with open(f"/proc/{entry}/environ", "rb") as handle:
-                        if needle in handle.read():
-                            left.append(int(entry))
-                except OSError:
-                    continue
+        left = support.processes_with(value)
         if not left or time.monotonic() > deadline:
             break
         time.sleep(0.1)

@@ -200,6 +200,34 @@ def test_linux_refusal_at_once_gives_what_the_tool_said(monkeypatch) -> None:
     assert hold is None and "no bus" in why
 
 
+def test_a_child_that_dies_just_after_it_started_is_a_refusal_not_a_loss(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(awake.shutil, "which", lambda name: "/bin/x")
+    lost: list[str] = []
+
+    class Slow(FakeProc):
+        """Still running at the first looks, gone at the third (logind said no)."""
+
+        looks = 0
+
+        def poll(self):
+            self.looks += 1
+            if self.looks == 3:
+                self.die(1, b"Failed to inhibit: no session\n")
+            return super().poll()
+
+    def spawn(argv, **kw):
+        return Slow(argv, **kw)
+
+    for system in ("linux", "macos"):
+        hold, why = keep_awake("r", system=system, spawn=spawn, on_lost=lost.append)
+        assert hold is None
+        assert "refused" in why and "no session" in why
+    assert lost == []
+    assert watchers() == []
+
+
 def test_a_spawn_that_raises_is_a_reason(monkeypatch) -> None:
     monkeypatch.setattr(awake.shutil, "which", lambda name: "/bin/x")
 

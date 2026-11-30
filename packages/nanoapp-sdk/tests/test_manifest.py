@@ -560,7 +560,7 @@ def test_a_simulated_driver_is_written_and_read_back(tmp_path):
         module="meter",
     )
     assert manifest.sync(folder) is True
-    assert "simulated = true" in (folder / "pyproject.toml").read_text()
+    assert "simulated = true" in (folder / "pyproject.toml").read_text(encoding="utf-8")
     assert manifest.read(folder)["declared"][0]["simulated"] is True
     assert manifest.check(folder) == []
 
@@ -577,7 +577,7 @@ def test_check_compares_simulated_like_the_other_declared_fields(tmp_path):
         module="meter",
     )
     manifest.sync(folder)
-    (folder / "meter.py").write_text(DRIVER_CODE)
+    (folder / "meter.py").write_text(DRIVER_CODE, encoding="utf-8")
     sys.modules.pop("meter", None)
     problems = manifest.check(folder)
     assert any("simulated differs" in problem for problem in problems)

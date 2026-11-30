@@ -57,7 +57,7 @@ def make(root: Path, folder: str, blocks: list[dict], sync: bool = True) -> Path
     text += f"[tool.nanoapp]\nentries = [{entries}]\n"
     if sync:
         text += "\n" + manifest.render(blocks)
-    (path / "pyproject.toml").write_text(text)
+    (path / "pyproject.toml").write_text(text, encoding="utf-8")
     return path
 
 
@@ -303,7 +303,9 @@ def test_a_plugin_that_cannot_be_read_is_offered_with_its_problem(tmp_path) -> N
     make(tmp_path, "unsynced", [declare("m:x", "X", [])], sync=False)
     bad = tmp_path / "broken"
     bad.mkdir()
-    (bad / "pyproject.toml").write_text("[tool.nanoapp\nentries = nope\n")
+    (bad / "pyproject.toml").write_text(
+        "[tool.nanoapp\nentries = nope\n", encoding="utf-8"
+    )
     found = offers([tmp_path], None, prepared=lambda _: True)
     by_plugin = {o.plugin: o for o in found}
     assert set(by_plugin) == {"good", "unsynced", "broken"}

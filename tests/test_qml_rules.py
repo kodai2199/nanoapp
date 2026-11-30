@@ -442,7 +442,9 @@ def tree(tmp_path):
     """A QML folder (A.qml uses Open and Close) and complete translations with their .qm files."""
     qml = tmp_path / "qml"
     qml.mkdir()
-    (qml / "A.qml").write_text('Item { text: qsTr("Open"); title: qsTr("Close") }\n')
+    (qml / "A.qml").write_text(
+        'Item { text: qsTr("Open"); title: qsTr("Close") }\n', encoding="utf-8"
+    )
     i18n = tmp_path / "i18n"
     i18n.mkdir()
     write_ts(i18n / "app_en.ts", "en", message("Open") + message("Close"))
@@ -480,7 +482,7 @@ def test_complete_translations_have_no_problems(tree):
 
 def test_missing_string_in_one_file(tree):
     qml, i18n = tree
-    (qml / "B.qml").write_text('Item { text: qsTr("New") }\n')
+    (qml / "B.qml").write_text('Item { text: qsTr("New") }\n', encoding="utf-8")
     problems = rules.translation_problems(qml, i18n)
     assert any("app_en.ts" in p and "'New'" in p for p in problems)
     assert any("app_it.ts" in p and "'New'" in p for p in problems)
@@ -488,7 +490,7 @@ def test_missing_string_in_one_file(tree):
 
 def test_same_text_in_two_files_needs_both_contexts(tree):
     qml, i18n = tree
-    (qml / "B.qml").write_text('Item { text: qsTr("Close") }\n')
+    (qml / "B.qml").write_text('Item { text: qsTr("Close") }\n', encoding="utf-8")
     problems = rules.translation_problems(qml, i18n)
     assert len(problems) == 2
     assert all("'Close' of B" in p for p in problems)
@@ -506,8 +508,8 @@ def test_same_text_in_two_files_needs_both_contexts(tree):
 
 def test_message_left_in_a_context_that_no_longer_uses_it(tree):
     qml, i18n = tree
-    (qml / "A.qml").write_text('Item { text: qsTr("Open") }\n')
-    (qml / "B.qml").write_text('Item { text: qsTr("Close") }\n')
+    (qml / "A.qml").write_text('Item { text: qsTr("Open") }\n', encoding="utf-8")
+    (qml / "B.qml").write_text('Item { text: qsTr("Close") }\n', encoding="utf-8")
     problems = rules.translation_problems(qml, i18n)
     assert any("'Close' of A" in p and "no QML file uses" in p for p in problems)
     assert any("'Close' of B" in p and "lacks" in p for p in problems)
@@ -516,7 +518,8 @@ def test_message_left_in_a_context_that_no_longer_uses_it(tree):
 def test_qsTranslate_uses_its_own_context(tree):
     qml, i18n = tree
     (qml / "A.qml").write_text(
-        'Item { text: qsTr("Open"); title: qsTranslate("Shared", "Close") }\n'
+        'Item { text: qsTr("Open"); title: qsTranslate("Shared", "Close") }\n',
+        encoding="utf-8",
     )
     assert any("'Close'" in p for p in rules.translation_problems(qml, i18n))
     write_contexts(
@@ -605,7 +608,9 @@ PLURAL = "%n run(s)"
 def plural_tree(tmp_path):
     qml = tmp_path / "qml"
     qml.mkdir()
-    (qml / "A.qml").write_text(f'Item {{ text: qsTr("{PLURAL}", "", n) }}\n')
+    (qml / "A.qml").write_text(
+        f'Item {{ text: qsTr("{PLURAL}", "", n) }}\n', encoding="utf-8"
+    )
     i18n = tmp_path / "i18n"
     i18n.mkdir()
     for lang in ("en", "it"):
@@ -662,7 +667,7 @@ def test_italian_plural_needs_every_form(plural_tree):
 def test_nothing_to_translate_and_no_folder(tmp_path):
     qml = tmp_path / "qml"
     qml.mkdir()
-    (qml / "A.qml").write_text("Item { text: Theme.title }\n")
+    (qml / "A.qml").write_text("Item { text: Theme.title }\n", encoding="utf-8")
     assert rules.translation_problems(qml, tmp_path / "i18n") == []
     assert rules.translation_problems(tmp_path / "nowhere", tmp_path / "i18n") == []
 
@@ -670,7 +675,7 @@ def test_nothing_to_translate_and_no_folder(tmp_path):
 def test_texts_but_no_folder(tmp_path):
     qml = tmp_path / "qml"
     qml.mkdir()
-    (qml / "A.qml").write_text('Item { text: qsTr("Open") }\n')
+    (qml / "A.qml").write_text('Item { text: qsTr("Open") }\n', encoding="utf-8")
     assert rules.translation_problems(qml, tmp_path / "i18n")
 
 
@@ -707,7 +712,7 @@ def test_stale_qm_without_a_folder(tmp_path):
 
 
 def test_stale_qm_tool_missing(tmp_path, monkeypatch):
-    (tmp_path / "app_it.ts").write_text("<TS/>")
+    (tmp_path / "app_it.ts").write_text("<TS/>", encoding="utf-8")
     monkeypatch.setattr(rules.sys, "executable", str(tmp_path / "python"))
     monkeypatch.setattr(rules.shutil, "which", lambda name: None)
     with pytest.raises(rules.ToolMissing):

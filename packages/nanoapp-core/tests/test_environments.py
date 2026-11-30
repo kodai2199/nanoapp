@@ -36,9 +36,12 @@ def make_thing(root: Path, name: str, version: str) -> Path:
     (folder / "src" / name).mkdir(parents=True)
     (folder / "pyproject.toml").write_text(
         f'[project]\nname = "{name}"\nversion = "{version}"\n'
-        f'requires-python = ">=3.11"\ndependencies = []\n{BUILD_SYSTEM}'
+        f'requires-python = ">=3.11"\ndependencies = []\n{BUILD_SYSTEM}',
+        encoding="utf-8",
     )
-    (folder / "src" / name / "__init__.py").write_text(f'VERSION = "{version}"\n')
+    (folder / "src" / name / "__init__.py").write_text(
+        f'VERSION = "{version}"\n', encoding="utf-8"
+    )
     return folder
 
 
@@ -50,7 +53,8 @@ def make_plugin(root: Path, name: str, dep: Path, *, lock: bool = True) -> Path:
         f'[project]\nname = "{name}"\nversion = "0.1.0"\n'
         f'requires-python = ">=3.11"\ndependencies = ["{dep.name.split("-")[0]}"]\n\n'
         f"[tool.uv]\npackage = false\n\n"
-        f'[tool.uv.sources]\n{dep.name.split("-")[0]} = {{ path = "{dep.as_posix()}" }}\n'
+        f'[tool.uv.sources]\n{dep.name.split("-")[0]} = {{ path = "{dep.as_posix()}" }}\n',
+        encoding="utf-8",
     )
     if lock:
         subprocess.run(
@@ -102,7 +106,9 @@ def test_changing_a_file_makes_the_environment_stale(tmp_path):
     build("plug", folder)
     assert is_current(folder)
     pyproject = folder / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text() + "\n# touched\n")
+    pyproject.write_text(
+        pyproject.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8"
+    )
     assert not is_current(folder)
     with pytest.raises(EnvironmentProblem) as caught:
         ensure("plug", folder, uv="/nonexistent/uv")
@@ -114,21 +120,23 @@ def test_changing_the_lock_makes_the_environment_stale(tmp_path):
     folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
     build("plug", folder)
     lock = folder / "uv.lock"
-    lock.write_text(lock.read_text() + "\n# touched\n")
+    lock.write_text(
+        lock.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8"
+    )
     assert not is_current(folder)
 
 
 def test_is_current_is_false_without_an_environment(tmp_path):
-    (tmp_path / "pyproject.toml").write_text("[project]\n")
-    (tmp_path / "uv.lock").write_text("")
+    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
     assert not is_current(tmp_path)
 
 
 def test_uv_missing(tmp_path):
     folder = tmp_path / "plug"
     folder.mkdir()
-    (folder / "pyproject.toml").write_text("[project]\n")
-    (folder / "uv.lock").write_text("")
+    (folder / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (folder / "uv.lock").write_text("", encoding="utf-8")
     with pytest.raises(EnvironmentProblem) as caught:
         ensure("plug", folder, uv="/nonexistent/uv")
     assert caught.value.cause == "uv-missing"
@@ -143,7 +151,7 @@ def test_uv_missing(tmp_path):
 def test_lock_missing_is_checked_before_uv_starts(tmp_path):
     folder = tmp_path / "plug"
     folder.mkdir()
-    (folder / "pyproject.toml").write_text("[project]\n")
+    (folder / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
     with pytest.raises(EnvironmentProblem) as caught:
         ensure("plug", folder, uv="/nonexistent/uv")
     assert caught.value.cause == "lock-missing"
@@ -156,10 +164,10 @@ def test_lock_outdated(tmp_path):
     folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
     other = make_thing(tmp_path, "other", "1.0.0")
     pyproject = folder / "pyproject.toml"
-    text = pyproject.read_text()
+    text = pyproject.read_text(encoding="utf-8")
     text = text.replace('dependencies = ["thing"]', 'dependencies = ["thing", "other"]')
     text += f'other = {{ path = "{other.as_posix()}" }}\n'
-    pyproject.write_text(text)
+    pyproject.write_text(text, encoding="utf-8")
     with pytest.raises(EnvironmentProblem) as caught:
         build("plug", folder)
     assert caught.value.cause == "lock-outdated"
@@ -211,8 +219,8 @@ def test_python_path_is_absolute_for_a_relative_folder(tmp_path, monkeypatch):
 
 
 def test_is_ready_is_false_without_an_environment(tmp_path):
-    (tmp_path / "pyproject.toml").write_text("[project]\n")
-    (tmp_path / "uv.lock").write_text("")
+    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
     assert not is_ready("plug", tmp_path)
 
 
@@ -225,7 +233,9 @@ def test_is_ready_is_true_exactly_when_ensure_has_nothing_to_do(tmp_path):
     # With a ready environment ensure builds nothing, so a missing uv does not matter.
     assert ensure("plug", folder, uv="/nonexistent/uv") == python_path(folder)
     lock = folder / "uv.lock"
-    lock.write_text(lock.read_text() + "\n# touched\n")
+    lock.write_text(
+        lock.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8"
+    )
     assert not is_ready("plug", folder)
 
 
@@ -243,15 +253,15 @@ posix_only = pytest.mark.skipif(sys.platform == "win32", reason="needs a shell s
 def lone_plugin(tmp_path):
     folder = tmp_path / "plug"
     folder.mkdir()
-    (folder / "pyproject.toml").write_text("[project]\n")
-    (folder / "uv.lock").write_text("")
+    (folder / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (folder / "uv.lock").write_text("", encoding="utf-8")
     return folder
 
 
 @posix_only
 def test_stop_ends_a_running_uv_and_raises_cancelled(tmp_path):
     uv = tmp_path / "fake-uv"
-    uv.write_text(FAKE_UV)
+    uv.write_text(FAKE_UV, encoding="utf-8")
     uv.chmod(0o755)
     folder = lone_plugin(tmp_path)
     stop = threading.Event()
@@ -268,7 +278,7 @@ def test_stop_ends_a_running_uv_and_raises_cancelled(tmp_path):
         ensure("plug", folder, uv=str(uv), stop=stop)
     assert time.monotonic() - started < 5
     assert caught.value.cause == "cancelled" and "plug" in str(caught.value)
-    pid = int(pid_file.read_text())
+    pid = int(pid_file.read_text(encoding="utf-8"))
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)  # uv is gone, not left running
     assert not is_ready("plug", folder)

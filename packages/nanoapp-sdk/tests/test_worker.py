@@ -204,10 +204,10 @@ def load(path):
 
 @pytest.fixture
 def folder(tmp_path):
-    (tmp_path / "file_meter.py").write_text(DRIVER)
-    (tmp_path / "exps.py").write_text(EXPERIMENTS)
-    (tmp_path / "bad.py").write_text(BROKEN_IMPORT)
-    (tmp_path / "finder.py").write_text(FINDER)
+    (tmp_path / "file_meter.py").write_text(DRIVER, encoding="utf-8")
+    (tmp_path / "exps.py").write_text(EXPERIMENTS, encoding="utf-8")
+    (tmp_path / "bad.py").write_text(BROKEN_IMPORT, encoding="utf-8")
+    (tmp_path / "finder.py").write_text(FINDER, encoding="utf-8")
     return tmp_path
 
 
@@ -346,7 +346,7 @@ def start(folder):
 
 def volts(path, channel=None):
     """The voltages the fake driver was asked for, in order, optionally one channel."""
-    lines = path.read_text().splitlines() if path.exists() else []
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     found = [json.loads(line) for line in lines]
     return [
         line["v"] for line in found if "v" in line and channel in (None, line["ch"])
@@ -469,7 +469,9 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
 def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
-    (folder / "flags.json").write_text(json.dumps({"fail": {"connect:": "no cable"}}))
+    (folder / "flags.json").write_text(
+        json.dumps({"fail": {"connect:": "no cable"}}), encoding="utf-8"
+    )
     with pytest.raises(RemoteError) as caught:
         core.request("connect", address=str(folder / "v.jsonl"))
     assert caught.value.type == "RuntimeError" and caught.value.message == "no cable"
@@ -533,7 +535,8 @@ def test_a_raw_role_is_played_when_the_driver_has_the_methods(start, folder):
         "    def measure_voltage(self, channel): return 0.0\n"
         "    def measure_current(self, channel): return 0.0\n"
         "    def write(self, command): self.last = command\n"
-        "    def query(self, command): return command.upper()\n"
+        "    def query(self, command): return command.upper()\n",
+        encoding="utf-8",
     )
     core = start("raw_meter:RawMeter")
     core.hello()
@@ -607,14 +610,16 @@ def test_a_sign_of_life_in_a_long_ramp_but_none_from_a_hung_driver(meter, folder
     core.request("safe", run=1)
     core.request("run.end", run=1)
     # a driver method that never returns: the core hears nothing
-    (folder / "flags.json").write_text(json.dumps({"hang": "set_voltage:b"}))
+    (folder / "flags.json").write_text(
+        json.dumps({"hang": "set_voltage:b"}), encoding="utf-8"
+    )
     begin(core, binding("out", "b"), run=2)
     mark = core.mark()
     future = core.later("call", run=2, name="out", method="set_voltage", args=[1.0])
     time.sleep(0.5)
     assert core.count("run.alive", mark) == 0
     assert not future.done()
-    (folder / "flags.json").write_text("{}")
+    (folder / "flags.json").write_text("{}", encoding="utf-8")
     assert future.result(WAIT) == {"value": None}
 
 
@@ -625,7 +630,7 @@ def test_safe_reports_each_channel_on_its_own(meter, folder):
     for name in ("ga", "gb"):
         core.request("call", run=1, name=name, method="set_voltage", args=[0.5])
     (folder / "flags.json").write_text(
-        json.dumps({"fail": {"set_voltage:a": "channel a is stuck"}})
+        json.dumps({"fail": {"set_voltage:a": "channel a is stuck"}}), encoding="utf-8"
     )
     reply = core.request("safe", run=1)
     assert reply == {"results": {"ga": "channel a is stuck", "gb": None}}
@@ -644,7 +649,9 @@ def test_the_end_of_input_makes_the_instrument_safe(meter):
     for channel in "ab":
         assert volts(path, channel)[-1] == 0.0
         assert max(steps_of(volts(path, channel))) <= 0.25 + 1e-9
-    assert json.loads(path.read_text().splitlines()[-1]) == {"event": "disconnect"}
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1]) == {
+        "event": "disconnect"
+    }
 
 
 def test_the_end_of_input_in_a_ramp_stops_it_then_makes_safe(meter):
@@ -680,12 +687,16 @@ def test_shutdown_replies_disconnects_and_exits(meter):
     core, path = meter
     assert core.request("shutdown") == {}
     assert core.exit_code() == 0
-    assert json.loads(path.read_text().splitlines()[-1]) == {"event": "disconnect"}
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1]) == {
+        "event": "disconnect"
+    }
 
 
 def test_what_a_driver_prints_goes_to_stderr(meter, folder):
     core, path = meter
-    (folder / "flags.json").write_text(json.dumps({"print": "hello from the driver"}))
+    (folder / "flags.json").write_text(
+        json.dumps({"print": "hello from the driver"}), encoding="utf-8"
+    )
     begin(core, binding("out"))
     core.request("call", run=1, name="out", method="set_voltage", args=[0.5])
     core.request("shutdown")
@@ -872,7 +883,7 @@ def test_an_uncaught_limit_error_fails_the_run_at_the_authors_line(start, folder
     error = state["error"]
     assert error["type"] == "LimitError" and "beyond limit" in error["message"]
     assert error["file"].endswith("exps.py")
-    source = (folder / "exps.py").read_text().splitlines()
+    source = (folder / "exps.py").read_text(encoding="utf-8").splitlines()
     assert error["line"] == 1 + next(
         i for i, t in enumerate(source) if "MARK reckless" in t
     )
@@ -930,7 +941,7 @@ def test_a_division_by_zero_fails_at_the_authors_line(start, folder):
     error = state["error"]
     assert error["type"] == "ZeroDivisionError"
     assert error["file"].endswith("exps.py")
-    source = (folder / "exps.py").read_text().splitlines()
+    source = (folder / "exps.py").read_text(encoding="utf-8").splitlines()
     assert error["line"] == 1 + next(
         i for i, t in enumerate(source) if "MARK broken" in t
     )
@@ -982,7 +993,7 @@ def test_the_port_refuses_keywords_and_unknown_methods_as_in_one_process(start):
 
 
 def finds(folder, **flags):
-    (folder / "flags.json").write_text(json.dumps(flags))
+    (folder / "flags.json").write_text(json.dumps(flags), encoding="utf-8")
 
 
 def test_describe_reports_discover_and_simulated_as_the_manifest_does(start, folder):

@@ -17,6 +17,9 @@ RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"
 
+_REPLACE_TRIES = 6  # the first try and five more, 50 ms apart
+_REPLACE_PAUSE = 0.05
+
 _LEVELS = frozenset({"debug", "info", "warning", "error"})
 
 
@@ -49,7 +52,16 @@ def write_json(path: Path, data: Mapping) -> None:
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temp, path)
+        for attempt in range(_REPLACE_TRIES):
+            try:
+                os.replace(temp, path)
+                break
+            except (
+                PermissionError
+            ):  # Windows: another reader or a scanner holds the file for a moment
+                if attempt == _REPLACE_TRIES - 1:
+                    raise
+                time.sleep(_REPLACE_PAUSE)
     except BaseException:
         temp.unlink(missing_ok=True)
         raise

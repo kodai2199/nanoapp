@@ -182,9 +182,9 @@ def test_existing_file_is_never_overwritten(tmp_path: Path) -> None:
 
 def test_free_path(tmp_path: Path) -> None:
     assert free_path(tmp_path, "points.csv") == tmp_path / "points.csv"
-    (tmp_path / "Points.CSV").write_text("x")
+    (tmp_path / "Points.CSV").write_text("x", encoding="utf-8")
     assert free_path(tmp_path, "points.csv") == tmp_path / "points (2).csv"
-    (tmp_path / "points (2).csv").write_text("x")
+    (tmp_path / "points (2).csv").write_text("x", encoding="utf-8")
     assert free_path(tmp_path, "points.csv") == tmp_path / "points (3).csv"
     assert free_path(tmp_path / "missing", "a.png") == tmp_path / "missing" / "a.png"
 
@@ -235,10 +235,10 @@ def test_run_list_csv(tmp_path: Path) -> None:
 
 
 def test_run_list_feather_and_free_name(tmp_path: Path) -> None:
-    (tmp_path / "runs.feather").write_text("taken")
+    (tmp_path / "runs.feather").write_text("taken", encoding="utf-8")
     path = export_run_list(ROWS, tmp_path / "runs.feather", "feather")
     assert path == tmp_path / "runs (2).feather"
-    assert (tmp_path / "runs.feather").read_text() == "taken"
+    assert (tmp_path / "runs.feather").read_text(encoding="utf-8") == "taken"
     table = feather.read_table(path)
     assert table.schema.names == ["run", "ids", "ok", "sample", "n"]
     assert table.column("run").to_pylist() == ["a", "b", "c"]

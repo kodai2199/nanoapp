@@ -193,7 +193,7 @@ AppSidebar {
         objectName: "benchRow"
         visible: root.inGroup
         title: qsTr("Bench")
-        iconName: "monitor"
+        iconName: "cable"
         small: true
         keys: ["1"]
         selected: Shell.section === "bench"

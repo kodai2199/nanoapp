@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-30</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-30</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6 · Words, help and usability</h1>
   <p class="text-xl opacity-90 max-w-3xl">Giulio, after the M6 build: “groups” sounds like a group of users. Each name should say what the thing is to someone opening the app for the first time, without getting long, and the app should explain itself: a help button now, and a proper HTML guide for users and for plugin authors shipped with the app. Serves A1 (easy for authors) and the constitution’s rule that the app explains itself.</p>
 </header>
@@ -53,7 +53,7 @@
     <tr><th>A line of work</th><td>project (<code>project</code>, <code>last_project</code>, <code>--project</code>)</td><td>group, experiment group</td><td>On the plugin side “project” is never used for a plugin: a plugin lives in its <em>plugin folder</em>.</td></tr>
     <tr><th>The root of all data</th><td>data folder (<code>DataFolder</code>, <code>data_folder</code>)</td><td>workspace, data directory</td><td>A run’s own folder is its <em>run folder</em>; a project’s, its <em>project folder</em>.</td></tr>
     <tr><th>A user’s choices</th><td>settings (<code>settings.json</code> in the user’s folder)</td><td>profile, preferences</td><td>What the Settings sheet edits.</td></tr>
-    <tr><th>The project’s instruments and their use</th><td>bench</td><td>the single-file bench format</td><td><code>bench.example.toml</code> is in the old format, which the core refuses: it is rewritten.</td></tr>
+    <tr><th>The project’s instruments and their use</th><td>bench (Italian: banco di misura); its icon is a plug and cable</td><td>the single-file bench format</td><td><code>bench.example.toml</code> is in the old format, which the core refuses: it is rewritten.</td></tr>
     <tr><th>A physical output of an instrument</th><td>channel (smu1 · channel a)</td><td></td><td>As the instruments’ own manuals say.</td></tr>
     <tr><th>What a channel does in this project (gate, drain)</th><td>see Q6</td><td>“Channels · this group” on the bench</td><td>Today code says role and screens say channel: two names, and channel also means the output above.</td></tr>
     <tr><th>What an instrument must be able to do (source meter)</th><td>kind (<code>kinds.SourceMeter</code>, run record <code>roles[].kind</code>)</td><td>role (in <code>roles.SourceMeter</code>)</td><td>An SDK change for plugin authors; nothing is released.</td></tr>
@@ -217,6 +217,7 @@
     <tr><th>Words</th><td>U18</td><td>Runs list: the Parameters column summarises every value (Vds 0.1 V · Vg −20…20 V, step 0.5), not the first one only.</td></tr>
     <tr><th>Words</th><td>U19</td><td>Start screen: “Who is measuring?”; the steps tick when done and each is a button; the data folder’s path only in Settings. The status line says nothing about instruments before a project is open.</td></tr>
     <tr><th>Words</th><td>U20</td><td>Bench: “Outputs to zero” → “All outputs to 0 V”, saying why when it is off (“No instrument connected”); each channel’s readings labelled “set 0.000 V · measured 1.24 pA”. Settings: “Open” beside the data folder → “Show folder”.</td></tr>
+    <tr><th>Words</th><td>U22</td><td>The line “Plugins are looked for in &lt;folder&gt;” on Experiments: the folder is a link that shows it in the file manager (today a click does nothing), the same as U12’s Open folder.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -273,6 +274,7 @@
     <tr><th>Review, 30 Nov</th><td>Q8: one click opens a project or experiment card; rows (runs, users) select on one click and open on double click or Enter</td><td>Giulio, answer a</td></tr>
     <tr><th>Review, 30 Nov</th><td>Q9: a slim bar on every screen but the run’s own page shows a run going, with Show and Stop</td><td>Giulio, answer a</td></tr>
     <tr><th>Review, 30 Nov</th><td>Approved as version 1.0; build as in “How it gets built”</td><td>Giulio</td></tr>
+    <tr><th>Review, 30 Nov</th><td>Bench stays “Bench” in English; in Italian it is “Banco di misura” everywhere (not “Workbench”: longer, and in software a tool panel). Its icon changes from a computer monitor to Lucide’s “cable” (a plug and cable), same set and version as the other icons</td><td>Giulio</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -280,6 +282,7 @@
 </main>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-11-30T20:00:00Z", "summary": "First draft, for review" },
+ { "id": "r12", "label": "Version 1.1", "timestamp": "2026-12-01T00:20:00Z", "summary": "Banco di misura; the cable icon; U22 the plugin folder link" },
  { "id": "r11", "label": "Version 1.0", "timestamp": "2026-11-30T23:55:00Z", "summary": "Approved" },
  { "id": "r10", "label": "Version 0.10", "timestamp": "2026-11-30T23:40:00Z", "summary": "How it gets built: steps 0 to 6, for approval" },
  { "id": "r9", "label": "Version 0.9", "timestamp": "2026-11-30T23:30:00Z", "summary": "All questions answered (Q7 a, Q8 a, Q9 a); Q9 pictures larger; Q11 note answered in place" },

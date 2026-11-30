@@ -19,7 +19,7 @@ from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext, log
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
-from nanoapp.bridges.groups import Groups
+from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
@@ -62,7 +62,7 @@ class Bridges:
 
     shell: Shell
     users: Users
-    groups: Groups
+    projects: Projects
     settings: Settings
     language: Language
     finder: Finder
@@ -124,7 +124,7 @@ def _register_types() -> None:
 _NAMES = (
     "Shell",
     "Users",
-    "Groups",
+    "Projects",
     "Settings",
     "Language",
     "Finder",
@@ -151,20 +151,22 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         )
     shell = Shell(context)
     users = Users(context, shell)
-    groups = Groups(context, shell)
+    projects = Projects(context, shell)
     settings = Settings(context, shell, users)
     language = Language(context, shell, Path(i18n_dir))
-    finder = Finder(context, shell, users, groups)
+    finder = Finder(context, shell, users, projects)
     bench = Bench(context, shell, settings)
     runs = Runs(context, shell)
     experiments = Experiments(context, shell, bench)
     run = Run(context, shell, bench, experiments, runs)
     queue = Queue(context, shell, bench, experiments, run)
     language.engine = engine
+    for shown in (bench, runs, experiments, run, queue):  # the author texts they show
+        language.languageChanged.connect(shown.relabel)
     made = Bridges(
         shell,
         users,
-        groups,
+        projects,
         settings,
         language,
         finder,
@@ -182,7 +184,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                 (
                     shell,
                     users,
-                    groups,
+                    projects,
                     settings,
                     language,
                     finder,

@@ -2,7 +2,7 @@
 
 `make_record_run` writes a run the way the core does: its `RecordWriter` for `run.json`, the point journal and
 the log, then `table.seal` for the points table. `quick_run` writes only `run.json` (a thousand of them are fast).
-`rig` is a user with a group and a `Runs` bridge on them; the trash and the file manager are always replaced.
+`rig` is a user with a project and a `Runs` bridge on them; the trash and the file manager are always replaced.
 """
 
 from __future__ import annotations
@@ -19,9 +19,9 @@ from nanoapp_core.record import RecordWriter, write_json
 from nanoapp.bridges import runs as runs_module
 from nanoapp.bridges.runs import Runs
 
-from tests.bridges_support import Set, make_group, until
+from tests.bridges_support import Set, make_project, until
 
-GROUP = "g"
+PROJECT = "g"
 COLUMNS = [
     {"name": "vg", "unit": "V"},
     {"name": "i", "unit": "A"},
@@ -59,7 +59,7 @@ def record_of(
         "sample": sample,
         "notes": notes,
         "user": {"folder": "u", "name": "u"},
-        "project": GROUP,
+        "project": PROJECT,
         "experiment": {"plugin": "scenarios", "entry": entry, "name": experiment},
         "parameters": [{"name": n, "value": v, "unit": u} for n, v, u in parameters],
         "roles": [
@@ -133,7 +133,7 @@ def make_record_run(
 class Rig:
     bridges: Set
     runs: Runs
-    group: Path
+    project: Path
     active: set[Path] = field(default_factory=set)
 
     def settle(self) -> None:
@@ -144,10 +144,10 @@ class Rig:
         self.settle()
 
     def run(self, folder: str, /, **fields: Any) -> Path:
-        return quick_run(self.group / folder, **fields)
+        return quick_run(self.project / folder, **fields)
 
     def real(self, folder: str, /, **fields: Any) -> Path:
-        return make_record_run(self.group / folder, **fields)
+        return make_record_run(self.project / folder, **fields)
 
     def open(self, folder: Path) -> list[tuple[str, str, str]]:
         """Open the run; return the `refused` signals seen (empty on success)."""
@@ -171,7 +171,7 @@ def signals(runs: Runs) -> tuple[list[tuple], list[tuple]]:
 
 @pytest.fixture
 def rig(bridges: Set) -> Iterator[Callable[..., Rig]]:
-    """`rig()`: a user, the group `g` open, an empty list, a `Runs` bridge. `rig(enter=False)` stays out."""
+    """`rig()`: a user, the project `g` open, an empty list, a `Runs` bridge. `rig(enter=False)` stays out."""
     made: list[Runs] = []
 
     def build(enter: bool = True) -> Rig:
@@ -181,11 +181,11 @@ def rig(bridges: Set) -> Iterator[Callable[..., Rig]]:
         bridges.context.active_runs = lambda: set(active)
         if not bridges.shell.user:
             assert bridges.shell.chooseUser(bridges.users.create("u"))
-        path = make_group(bridges, GROUP)
+        path = make_project(bridges, PROJECT)
         if enter:
-            assert bridges.shell.chooseGroup(path)
-        group = bridges.shell.current_user().folder / GROUP
-        return Rig(bridges, runs, group, active)
+            assert bridges.shell.chooseProject(path)
+        project = bridges.shell.current_user().folder / PROJECT
+        return Rig(bridges, runs, project, active)
 
     yield build
     for runs in made:

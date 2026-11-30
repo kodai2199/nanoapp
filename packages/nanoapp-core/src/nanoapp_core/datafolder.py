@@ -154,7 +154,9 @@ class RunSummary:
     name: str
     sample: str
     notes: str
-    experiment: str
+    experiment: (
+        str | Mapping[str, str]
+    )  # the name as recorded: a text, or one per language
     parameters: tuple[tuple[str, object, str | None], ...]
     state: str
     started: str
@@ -181,7 +183,7 @@ class RunSummary:
             "started": self.started,
             "ended": self.ended,
             "state": self.state,
-            "experiment": self.experiment,
+            "experiment": plain_text(self.experiment),
             "name": self.name,
             "sample": self.sample,
             "points": self.points,
@@ -208,6 +210,14 @@ class RunStats:
     last_started: str | None
 
 
+def _recorded_name(experiment: object) -> str | Mapping[str, str]:
+    """The experiment's name as the record has it: a text, or one text per language ("" if none)."""
+    name = experiment.get("name") if isinstance(experiment, dict) else None
+    if isinstance(name, Mapping):
+        return {str(code): str(text) for code, text in name.items()}
+    return "" if name is None else str(name)
+
+
 def _summary(folder: Path, record: object) -> RunSummary:
     """Build a summary from a record; ValueError when it is not one."""
     if not isinstance(record, dict):
@@ -232,9 +242,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         name=str(record.get("name") or ""),
         sample=str(record.get("sample") or ""),
         notes=str(record.get("notes") or ""),
-        experiment=plain_text(experiment.get("name"))
-        if isinstance(experiment, dict)
-        else "",
+        experiment=_recorded_name(experiment),
         parameters=parameters,
         state=str(record.get("state") or ""),
         started=started,
@@ -299,8 +307,8 @@ def _subfolders(folder: Path) -> list[os.DirEntry]:
 class DataFolder:
     """The users, projects and runs under one data folder. Nothing is created unasked."""
 
-    def __init__(self, data_folder: Path) -> None:
-        self.data_folder = Path(data_folder)
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
 
     def _load(self, folder: Path) -> User:
         path = folder / SETTINGS
@@ -326,14 +334,14 @@ class DataFolder:
         """
         users = [
             self._load(Path(entry.path))
-            for entry in _subfolders(self.data_folder)
+            for entry in _subfolders(self.path)
             if not is_run(Path(entry.path))
         ]
         return sorted(users, key=lambda u: u.settings.name.casefold())
 
     def user(self, folder_name: str) -> User:
         """The user whose folder is ``folder_name``; LookupError when there is none."""
-        folder = self.data_folder / folder_name
+        folder = self.path / folder_name
         if (
             not folder_name
             or Path(folder_name).name != folder_name
@@ -341,7 +349,7 @@ class DataFolder:
             or not folder.is_dir()
             or is_run(folder)
         ):
-            raise LookupError(f"No user {folder_name!r} in {self.data_folder}")
+            raise LookupError(f"No user {folder_name!r} in {self.path}")
         return self._load(folder)
 
     def create_user(self, name: str) -> User:
@@ -349,8 +357,8 @@ class DataFolder:
 
         The data folder is made if needed. The settings keeps ``name`` as typed.
         """
-        self.data_folder.mkdir(parents=True, exist_ok=True)
-        folder = unique_folder(self.data_folder, folder_name(name))
+        self.path.mkdir(parents=True, exist_ok=True)
+        folder = unique_folder(self.path, folder_name(name))
         settings = Settings(name=name)
         write_json(folder / SETTINGS, settings.to_json())
         return User(folder, settings)

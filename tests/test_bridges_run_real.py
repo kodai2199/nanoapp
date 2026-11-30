@@ -6,7 +6,7 @@ from typing import Any
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import Settings
 
-from tests.bridges_support import core_support, enter_group, gone, real_factory, until
+from tests.bridges_support import core_support, enter_project, gone, real_factory, until
 from tests.run_support import RunSet, collect_pairs
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -27,12 +27,12 @@ def real_control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
 
 
 def rig(rs: RunSet, limits: bool = True) -> Any:
-    """Open a group on the simulated source meter with roles gate/drain bound (limits set)."""
+    """Open a project on the simulated source meter with roles gate/drain bound (limits set)."""
     context = rs.base.context
     context.settings.simulated = True
     context.live_factory = real_factory()
     context.control_factory = real_control
-    enter_group(rs.base)
+    enter_project(rs.base)
     bench = rs.base.bench
     until(
         lambda: bench.active and rs.base.bench.hub.control is not None, what="the bench"
@@ -131,7 +131,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     )
     until(lambda: run_set.experiments.lastUsed == REF, what="last used")
     assert bench.active
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     until(lambda: not bench.active, what="left")
     assert gone(pids)
 
@@ -175,6 +175,6 @@ def test_pause_resume_and_stop_on_a_long_run(
         and run_set.run.result["safe"] is True
     )
     assert not run_set.run.busy and run_set.base.context.active_runs() == []
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     until(lambda: not run_set.base.bench.active, what="left")
     assert gone(pids)

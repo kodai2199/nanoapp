@@ -24,7 +24,7 @@ from nanoapp_core.live import (
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
 
-from tests.bridges_support import FakeFactory, Set, blank_view, enter_group, until
+from tests.bridges_support import FakeFactory, Set, blank_view, enter_project, until
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -458,7 +458,7 @@ def shown_bench(bench_set: Set, fake_live: FakeFactory) -> Any:
         waiting=(),
     )
     fake_live.setup = lambda live: setattr(live, "current", view)
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.active and bench_set.bench.roles, what="the view")
     return fake_live.live
 

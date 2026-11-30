@@ -1,4 +1,4 @@
-"""The Experiments bridge: what the open group's bench can run, and what is in the way of each."""
+"""The Experiments bridge: what the open project's bench can run, and what is in the way of each."""
 
 from __future__ import annotations
 
@@ -12,10 +12,12 @@ from typing import Any
 
 from nanoapp_core import environments
 from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
@@ -46,19 +48,24 @@ def _blocker(blocker: Blocker) -> dict[str, Any]:
     return {"code": blocker.code, "detail": _plain(blocker.detail)}
 
 
-def _offer_map(offer: Offer, preparing: Mapping[str, float]) -> dict[str, Any]:
+def _offer_map(
+    offer: Offer, preparing: Mapping[str, float], language: str
+) -> dict[str, Any]:
     """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
     blockers = [_blocker(b) for b in offer.blockers]
     building = offer.plugin in preparing
     return {
         "ref": offer.ref,
-        "name": offer.name,
+        "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "version": offer.version,
         "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
         # the declared labels, for a run of this experiment opened in Runs
         "parameters": [
-            {"name": str(p["name"]), "label": str(p.get("label") or p["name"])}
+            {
+                "name": str(p["name"]),
+                "label": in_language(p.get("label"), language) or str(p["name"]),
+            }
             for p in offer.parameters
             if "name" in p
         ],
@@ -72,16 +79,18 @@ def _offer_map(offer: Offer, preparing: Mapping[str, float]) -> dict[str, Any]:
     }
 
 
-def _read(control: Any, group_folder: Path | None, workspace: Any) -> tuple[list, str]:
-    """The offers, and the experiment of the group's newest run, as a name ("" when none)."""
+def _read(
+    control: Any, project_folder: Path | None, data_folder: Any
+) -> tuple[list, str]:
+    """The offers, and the experiment of the project's newest run, as a name ("" when none)."""
     offers = list(control.offers())
     newest = ""
-    if group_folder is not None:
-        runs = workspace.runs(group_folder, below=False)
+    if project_folder is not None:
+        runs = data_folder.runs(project_folder, below=False)
         if runs:
-            newest = max(
-                runs, key=lambda run: (run.started, run.folder.name)
-            ).experiment
+            newest = plain_text(
+                max(runs, key=lambda run: (run.started, run.folder.name)).experiment
+            )
     return offers, newest
 
 
@@ -104,10 +113,10 @@ def _safely(action: str) -> Callable:
 
 
 class Experiments(Bridge):
-    """The experiments of the open group.
+    """The experiments of the open project.
 
     `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
-    preparing, since), `lastUsed` (the ref of the experiment of the group's newest run), `pluginFolders`
+    preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `pluginFolders`
     and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
     environment. `refused(action, code, detail)` says why a slot did nothing (`not-found`,
     `unreadable`, an environment's `uv-missing`, `lock-outdated`, `lock-missing`, `build-failed`,
@@ -155,7 +164,7 @@ class Experiments(Bridge):
         bench.zeroingChanged.connect(self.refresh)
         bench.notSafeChanged.connect(self.refresh)
         bench.readyChanged.connect(self.refresh)
-        shell.groupChanged.connect(self._control_moved)
+        shell.projectChanged.connect(self._control_moved)
 
     # Properties.
 
@@ -208,9 +217,9 @@ class Experiments(Bridge):
             self._again = True
             return
         user = self._shell.current_user()
-        group = self._shell.group
-        folder = user.folder / group if user is not None and group else None
-        workspace = self._context.workspace
+        project = self._shell.project
+        folder = user.folder / project if user is not None and project else None
+        data_folder = self._context.data_folder
         self._token += 1
         self._running = True
         self._set_loading(not self._offers)
@@ -219,8 +228,14 @@ class Experiments(Bridge):
                 self._feed,
                 "offers",
                 self._token,
-                lambda: _read(control, folder, workspace),
+                lambda: _read(control, folder, data_folder),
             )
+        )
+
+    def relabel(self) -> None:
+        """The app's language changed: the offers again, their texts in it."""
+        self._set_offers(
+            list(self._found.values()), self._preparing, self._last_used_name()
         )
 
     def _set_loading(self, loading: bool) -> None:
@@ -231,12 +246,14 @@ class Experiments(Bridge):
     def _set_offers(
         self, found: list[Offer], preparing: Mapping[str, float], newest: str
     ) -> None:
-        maps = [_offer_map(offer, preparing) for offer in found]
+        maps = [_offer_map(offer, preparing, self._context.language) for offer in found]
         self._found = {offer.ref: offer for offer in found}
         if maps != self._offers:
             self._offers = maps
             self.offersChanged.emit()
-        last = next((o.ref for o in found if o.name == newest and not o.problem), "")
+        last = next(
+            (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
+        )
         if last != self._last_used:
             self._last_used = last
             self.lastUsedChanged.emit()
@@ -310,7 +327,7 @@ class Experiments(Bridge):
 
     def _last_used_name(self) -> str:
         found = self._found.get(self._last_used)
-        return found.name if found is not None else ""
+        return plain_text(found.name) if found is not None else ""
 
     @Slot(str)
     @_safely("cancelPrepare")

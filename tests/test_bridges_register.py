@@ -16,7 +16,7 @@ SRC = Path(__file__).resolve().parent.parent / "src" / "nanoapp"
 NAMES = (
     "Shell",
     "Users",
-    "Groups",
+    "Projects",
     "Settings",
     "Language",
     "Finder",
@@ -36,7 +36,7 @@ def test_register_builds_and_wires_the_six(
     assert made.language.languages == [{"code": "en", "name": "English"}]
     made.users.create("a")
     assert made.shell.chooseUser("a")
-    assert made.groups.createIn("", "g") == "g"
+    assert made.projects.createIn("", "g") == "g"
     assert made.language.engine is None
 
 
@@ -61,7 +61,7 @@ def test_the_singletons_are_found_from_qml(
             property string scheme: Shell.scheme
             property int users: Users.users.length
             property string lang: Language.language
-            property int groups: Groups.groups.length
+            property int projects: Projects.projects.length
             property bool isDefault: Settings.isDefault
         }
         """
@@ -69,7 +69,7 @@ def test_the_singletons_are_found_from_qml(
     assert root.property("scheme") == "system"
     assert root.property("users") == 1
     assert root.property("lang") == "en"
-    assert root.property("groups") == 0
+    assert root.property("projects") == 0
     assert root.property("isDefault") is True
 
 

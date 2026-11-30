@@ -51,9 +51,9 @@ def test_the_side_bar_scrolls_to_the_focused_row_and_the_foot_stays(
     start_app: Start, tmp_path: Path
 ) -> None:
     Key, _ = keys()
-    workspace = DataFolder(tmp_path / "data")
+    data_folder = DataFolder(tmp_path / "data")
     for number in range(12):
-        workspace.create_user(f"User {number:02d}")
+        data_folder.create_user(f"User {number:02d}")
     app = start_app(context=context(tmp_path, tmp_path / "data", "User 00"))
     foot = box(app.find("settingsRow"))
     first = rows(app, "userRow")[0]
@@ -204,7 +204,7 @@ def test_an_unusable_folder_makes_settings_the_main_button_and_disables_the_make
     assert app.warnings == []
 
 
-def test_the_new_group_card_is_disabled_with_its_reason_when_the_folder_is_unusable(
+def test_the_new_project_card_is_disabled_with_its_reason_when_the_folder_is_unusable(
     start_app: Start, tmp_path: Path
 ) -> None:
     populate(tmp_path / "data")
@@ -246,11 +246,11 @@ def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
     assert detail.property("color") != sentence[0].property("color")
 
 
-# --- F7: a slash in a group name is refused, never renamed ----------------------------------------
+# --- F7: a slash in a project name is refused, never renamed ----------------------------------------
 
 
 @pytest.mark.parametrize("name", ["a/b", "a\\b"])
-def test_a_slash_in_the_new_group_dialog_is_refused_with_a_sentence(
+def test_a_slash_in_the_new_project_dialog_is_refused_with_a_sentence(
     start_app: Start, tmp_path: Path, name: str
 ) -> None:
     Key, _ = keys()
@@ -265,7 +265,7 @@ def test_a_slash_in_the_new_group_dialog_is_refused_with_a_sentence(
     text = field.property("errorText")
     assert "slash" in text and "Inside" in text
     assert open_state(app, "newGroupDialog")
-    assert sorted(g["path"] for g in app.bridges.groups.groups) == [
+    assert sorted(g["path"] for g in app.bridges.projects.projects) == [
         "Curves",
         "Device A",
         "Noise",
@@ -299,7 +299,7 @@ def test_the_content_is_centred_right_of_the_side_bar_on_a_wide_window(
 # --- the live step: the first start's current step is itself the action -----------------------------
 
 
-@pytest.mark.parametrize("state", ["welcome", "nogroups"])
+@pytest.mark.parametrize("state", ["welcome", "noprojects"])
 @pytest.mark.parametrize("how", ["enter", "click"])
 def test_the_current_step_does_what_the_main_button_does(
     start_app: Start, tmp_path: Path, state: str, how: str
@@ -342,7 +342,7 @@ def test_only_the_current_step_is_a_button(start_app: Start) -> None:
     assert len(buttons) == 1
 
 
-# --- the choices of a switch are radio buttons in a group -------------------------------------------
+# --- the choices of a switch are radio buttons in a project -------------------------------------------
 
 
 def test_a_segmented_switch_is_a_group_of_radio_buttons(

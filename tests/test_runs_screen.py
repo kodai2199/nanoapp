@@ -22,23 +22,23 @@ pytest_plugins = (
 )
 
 
-def mixed(group: Path) -> None:
+def mixed(project: Path) -> None:
     """Seven runs, the oldest `a-done`, the newest `g-nolimits` (so the list reads g .. a)."""
-    quick_run(group / "a-done", started=stamp(0), name="S1")
-    quick_run(group / "b-stopped", started=stamp(5), state="aborted", name="S2")
+    quick_run(project / "a-done", started=stamp(0), name="S1")
+    quick_run(project / "b-stopped", started=stamp(5), state="aborted", name="S2")
     quick_run(
-        group / "c-failed", started=stamp(10), state="failed", error="boom", name="S3"
+        project / "c-failed", started=stamp(10), state="failed", error="boom", name="S3"
     )
-    quick_run(group / "d-running", started=stamp(15), state="running", ended=None)
+    quick_run(project / "d-running", started=stamp(15), state="running", ended=None)
     quick_run(
-        group / "e-notsafe",
+        project / "e-notsafe",
         started=stamp(20),
         safe=False,
         not_safe=("gate",),
         name="S5",
     )
-    quick_run(group / "f-sim", started=stamp(25), simulated=True, name="S6")
-    quick_run(group / "g-nolimits", started=stamp(30), no_limits=("m",), name="S7")
+    quick_run(project / "f-sim", started=stamp(25), simulated=True, name="S6")
+    quick_run(project / "g-nolimits", started=stamp(30), no_limits=("m",), name="S7")
 
 
 def row_texts(screen: RunsScreen) -> list[dict]:
@@ -327,8 +327,8 @@ def test_the_menu_can_ask_for_the_trash_dialog(runs_screen: Make) -> None:
 def test_an_export_from_a_row_says_what_was_written_and_leaves_the_list_as_it_was(
     runs_screen: Make, shown_folders: list[Path]
 ) -> None:
-    def prepare(group: Path) -> None:
-        make_record_run(group / "r-real", started=stamp(0), name="S1")
+    def prepare(project: Path) -> None:
+        make_record_run(project / "r-real", started=stamp(0), name="S1")
 
     screen = runs_screen(prepare)
     open_row_menu(screen)
@@ -337,8 +337,8 @@ def test_an_export_from_a_row_says_what_was_written_and_leaves_the_list_as_it_wa
     assert screen.prop("runsMessage", "text").startswith("Exported: ")
     assert screen.prop("runsMessage", "tone") == "success"
     assert not screen.is_opened()
-    assert (screen.group / "r-real" / "exports").exists() or list(
-        screen.group.rglob("*.csv")
+    assert (screen.project / "r-real" / "exports").exists() or list(
+        screen.project.rglob("*.csv")
     )
     screen.shown.click(screen.one("messageShow"))
     screen.wait(lambda: shown_folders, "Show asked the file manager")
@@ -352,14 +352,14 @@ def test_the_list_is_exported_from_its_button(runs_screen: Make) -> None:
     choose(screen, "listExportMenu", "csv")
     screen.wait(lambda: screen.items("runsMessage"), "the export done")
     assert screen.prop("runsMessage", "text") == "Exported: runs.csv"
-    assert (screen.group / "runs.csv").exists()
+    assert (screen.project / "runs.csv").exists()
 
 
 # --- a thousand rows ---------------------------------------------------------------------------
 
 
 def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 1000))
+    screen = runs_screen(lambda project: write_runs(project, 1000))
     assert len(screen.rows()) == 1000
     assert len(screen.items("runRow")) < 60  # virtualised: only what is on screen
     typing = []
@@ -435,18 +435,18 @@ def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_langu
             ), (code, name)
 
 
-def tagged(group: Path) -> None:
+def tagged(project: Path) -> None:
     """The widest ending there is (done, simulated, no limits), a long experiment name beside it."""
     quick_run(
-        group / "a",
+        project / "a",
         started=stamp(0),
         simulated=True,
         no_limits=("m",),
         parameters=(("vds", 0.1, "V"), ("start", 0.0, "V"), ("stop", 2.0, "V")),
     )
-    quick_run(group / "b", started=stamp(5), state="failed", error="boom", name="S2")
+    quick_run(project / "b", started=stamp(5), state="failed", error="boom", name="S2")
     quick_run(
-        group / "c",
+        project / "c",
         started=stamp(10),
         experiment="A transfer curve measured with a very long name " * 2,
     )

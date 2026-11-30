@@ -19,6 +19,7 @@ from PySide6.QtCore import Qt
 
 from nanoapp.bridges import AppContext
 from nanoapp_core import environments
+from nanoapp_core.names import plain_text
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import Settings
 from tests.bridges_support import core_support, gone, until, worker_token  # noqa: F401
@@ -67,22 +68,19 @@ def edit(path: Path, old: str, new: str) -> None:
 def author_changes(copy: Path) -> None:
     """(a) a default, a maximum and a new parameter; (b) a second Plot. One file."""
     source = copy / "transfer_curve.py"
-    edit(source, "import Param, experiment", "import Param, Plot, experiment")
+    edit(source, "import Column, Param,", "import Column, Param, Plot,")
     edit(
         source,
         'plots=[("vg", "ids")]',
         'plots=[("vg", "ids"), Plot("vg", "ids", log_y=True)]',
     )
+    edit(source, "        0.1,\n", "        0.2,\n")
+    edit(source, "        max=1,\n", "        max=0.5,\n")
     edit(
         source,
-        'vds: float = Param(0.1, unit="V", min=-1, max=1),',
-        'vds: float = Param(0.2, unit="V", min=-1, max=0.5),',
-    )
-    edit(
-        source,
-        'settle: float = Param(0.02, unit="s", min=0),',
-        'settle: float = Param(0.02, unit="s", min=0),\n'
-        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset"),',
+        '        label={"en": "Settling time", "it": "Tempo di assestamento"},\n    ),\n',
+        '        label={"en": "Settling time", "it": "Tempo di assestamento"},\n    ),\n'
+        '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset"),\n',
     )
 
 
@@ -109,7 +107,11 @@ def sync_in_own_environment(copy: Path) -> None:
 
 def offer(shown: ShownApp, name: str = "Transfer curve") -> Any:
     """The core's offer the bridge holds (the list the screen reads has no parameters)."""
-    found = [o for o in shown.bridges.experiments._found.values() if o.name == name]
+    found = [
+        o
+        for o in shown.bridges.experiments._found.values()
+        if plain_text(o.name) == name
+    ]
     return found[0] if found else None
 
 
@@ -127,8 +129,8 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     seen: set[int] = set()
     shown = start_app(context=context)
     flow = Whole(shown, seen)
-    flow.new_user_and_group(keys=True)
-    flow.open_group(keys=True)
+    flow.new_user_and_project(keys=True)
+    flow.open_project(keys=True)
     flow.turn_on_simulated(keys=True)
     flow.add_instrument(keys=True)
     flow.bind("gate", keys=True)
@@ -170,7 +172,14 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         lambda: flow.text("stateTag") == "Ready to configure", "Ready to configure"
     )
     labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
-    assert labels == ["vds", "vg_start", "vg_stop", "step", "settle", "Gate offset"]
+    assert labels == [
+        "Drain voltage Vds",
+        "Gate from",
+        "Gate to",
+        "Gate step",
+        "Settling time",
+        "Gate offset",
+    ]
     fields = flow.named("parameterInput")
     # the unit is the text inside the box, to its right
     units = [

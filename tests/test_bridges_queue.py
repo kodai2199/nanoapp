@@ -31,7 +31,7 @@ def dones(queue: Any) -> list[tuple[str, object]]:
 # Properties.
 
 
-def test_nothing_shows_without_a_group(queue_set: QueueSet) -> None:
+def test_nothing_shows_without_a_project(queue_set: QueueSet) -> None:
     q = queue_set.queue
     assert (q.entries, q.waiting, q.on, q.position, q.total, q.held, q.holdAfter) == (
         [],
@@ -188,14 +188,14 @@ def test_a_view_that_changed_on_a_core_thread_reaches_the_window_thread(
     assert heard == [threading.get_ident()]
 
 
-def test_the_properties_empty_when_the_group_is_left(queue_set: QueueSet) -> None:
+def test_the_properties_empty_when_the_project_is_left(queue_set: QueueSet) -> None:
     ready(queue_set)
     queue_set.fake.show(entries=(make_entry(1),), on=True, position=1, total=1)
     until(lambda: queue_set.queue.on, what="the view")
-    queue_set.rs.base.shell.leaveGroup()
+    queue_set.rs.base.shell.leaveProject()
     assert queue_set.rs.run.leaving == "asking"  # entries wait: asked first
     queue_set.rs.run.leaveConfirm()
-    until(lambda: not queue_set.queue.on, what="the group left")
+    until(lambda: not queue_set.queue.on, what="the project left")
     assert (queue_set.queue.waiting, queue_set.queue.total) == (0, 0)
     assert queue_set.queue._hub.queue is None
 
@@ -252,7 +252,7 @@ def test_add_with_no_experiment_open_is_refused(queue_set: QueueSet) -> None:
     assert queue_set.fake.called("add") == []
 
 
-def test_add_with_no_group_is_refused(queue_set: QueueSet) -> None:
+def test_add_with_no_project_is_refused(queue_set: QueueSet) -> None:
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
     assert seen == [("add", "no-bench", "")]
@@ -311,15 +311,17 @@ def test_each_refusal_of_the_core_has_its_code_and_structured_detail(
     assert queue_set.queue.waiting == 0
 
 
-def test_a_job_that_ends_after_the_group_went_says_nothing(queue_set: QueueSet) -> None:
+def test_a_job_that_ends_after_the_project_went_says_nothing(
+    queue_set: QueueSet,
+) -> None:
     ready(queue_set)
     gate = threading.Event()
     queue_set.fake.gate = gate
     seen = dones(queue_set.queue)
     queue_set.queue.add()
     until(lambda: queue_set.fake.called("add"), what="the add")
-    queue_set.rs.base.shell.leaveGroup()
-    until(lambda: queue_set.queue._hub.queue is None, what="the group left")
+    queue_set.rs.base.shell.leaveProject()
+    until(lambda: queue_set.queue._hub.queue is None, what="the project left")
     gate.set()
     settle(8)
     assert seen == []
@@ -367,7 +369,7 @@ def test_a_slot_that_fails_unexpectedly_is_refused_internal(
     assert seen == [("remove", "internal", "boom")]
 
 
-def test_move_remove_clear_with_no_group_are_refused(queue_set: QueueSet) -> None:
+def test_move_remove_clear_with_no_project_are_refused(queue_set: QueueSet) -> None:
     seen = refusals(queue_set.queue)
     queue_set.queue.move(1, 1)
     queue_set.queue.remove(1)

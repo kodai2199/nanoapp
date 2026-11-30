@@ -1,4 +1,4 @@
-"""The runs bridge: the runs of the open group, one of them opened, and what can be done with them.
+"""The runs bridge: the runs of the open project, one of them opened, and what can be done with them.
 
 The list, an opened run and the exports are read and written off the window's thread, in jobs; what a
 job holds is plain data, never this bridge or any QObject (a PySide wrapper dropped on a thread would be
@@ -25,6 +25,7 @@ from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
+from nanoapp.bridges._text import column_label, in_language
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
@@ -175,7 +176,9 @@ def _local(stamp: str) -> str:
         return ""
 
 
-def _row(summary: RunSummary, active: Collection[Path]) -> dict[str, Any]:
+def _row(
+    summary: RunSummary, active: Collection[Path], language: str
+) -> dict[str, Any]:
     """The list row of one run."""
     state = summary.state
     if state == "running" and not _is_active(summary.folder, active):
@@ -188,7 +191,7 @@ def _row(summary: RunSummary, active: Collection[Path]) -> dict[str, Any]:
     return {
         "folder": str(summary.folder),
         "when": summary.started,
-        "experiment": summary.experiment,
+        "experiment": in_language(summary.experiment, language),
         "name": summary.name,
         "sample": summary.sample,
         "parameters": ", ".join(
@@ -204,13 +207,20 @@ def _row(summary: RunSummary, active: Collection[Path]) -> dict[str, Any]:
     }
 
 
+def _texts(value: object) -> list[str]:
+    """Every text of an author's text, in each language."""
+    return (
+        [str(t) for t in value.values()] if isinstance(value, Mapping) else [str(value)]
+    )
+
+
 def _haystack(summary: RunSummary) -> str:
     """What the filter looks in: name, sample, experiment, notes and the time, both as stored and local."""
     return "\n".join(
         (
             summary.name,
             summary.sample,
-            summary.experiment,
+            *_texts(summary.experiment),
             summary.notes,
             summary.started,
             _local(summary.started),
@@ -219,13 +229,13 @@ def _haystack(summary: RunSummary) -> str:
 
 
 def _read_list(
-    workspace: DataFolder, folder: Path, active: Collection[Path]
+    data_folder: DataFolder, folder: Path, active: Collection[Path], language: str
 ) -> tuple[list[RunSummary], list[dict[str, Any]], list[str]]:
     """The runs directly in `folder`, newest first: their summaries, rows and filter texts."""
-    summaries = workspace.runs(folder, below=False)
+    summaries = data_folder.runs(folder, below=False)
     return (
         summaries,
-        [_row(summary, active) for summary in summaries],
+        [_row(summary, active, language) for summary in summaries],
         [_haystack(summary) for summary in summaries],
     )
 
@@ -391,6 +401,11 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
         for column in record.get("columns") or ()
         if isinstance(column, Mapping)
     }
+    labels = {
+        str(column.get("name")): column["label"]
+        for column in record.get("columns") or ()
+        if isinstance(column, Mapping) and column.get("label")
+    }
     parameters = []
     for item in record.get("parameters") or ():
         if isinstance(item, Mapping) and "name" in item:
@@ -416,6 +431,7 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
                 "y": y,
                 "xUnit": units.get(x, ""),
                 "yUnit": units.get(y, ""),
+                "labels": labels,  # as recorded: a text or one per language
                 "logY": log_y,
                 "xs": _numbers(table, x),
                 "ys": _numbers(table, y),
@@ -436,7 +452,8 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
     opened = {
         "folder": str(folder),
         "folderName": folder.name,
-        "title": str(experiment.get("name") or ""),
+        "title": experiment.get("name")
+        or "",  # as written: `Runs` gives it in the app's language
         # what `Experiments.offers` calls the experiment, to look its declared labels up ("" when not recorded)
         "ref": f"{experiment['plugin']}:{experiment['entry']}"
         if experiment.get("plugin") and experiment.get("entry")
@@ -530,11 +547,11 @@ def _code_of(error: BaseException) -> str:
 
 
 class Runs(Bridge):
-    """The runs of the open group and the one opened.
+    """The runs of the open project and the one opened.
 
     ``rows`` (maps: folder, when, experiment, name, sample, parameters, points, duration, ending, tags,
     notes), ``filter``, ``total``, ``loading``, ``opened`` (a map, ``{}`` when none), ``plots``
-    (``{title, feed, logY}``) and ``log`` follow the group the Shell has open. A slot that does not do
+    (``{title, feed, logY}``) and ``log`` follow the project the Shell has open. A slot that does not do
     what it was asked says ``refused(action, code, detail)``; one that did says ``done(action, detail)``.
     Codes: ``not-found``, ``in-run``, ``unreadable``, ``newer-format``, ``not-writable``, ``os-error``,
     ``no-trash``, ``invalid``, ``internal``.
@@ -558,7 +575,7 @@ class Runs(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._group_folder: Path | None = None
+        self._project_folder: Path | None = None
         self._summaries: list[RunSummary] = []
         self._all: list[dict[str, Any]] = []
         self._haystacks: list[str] = []
@@ -567,6 +584,7 @@ class Runs(Bridge):
         self._filter = ""
         self._loading = False
         self._opened: dict[str, Any] = {}
+        self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_folder: Path | None = None
         self._plots: list[dict[str, Any]] = []
         self._log: list[dict[str, str]] = []
@@ -576,7 +594,7 @@ class Runs(Bridge):
         self._shut = False
         self._relay = _Relay(self._on_job, self)
         self._notifier = _Notifier(self._relay)
-        shell.groupChanged.connect(self._sync)
+        shell.projectChanged.connect(self._sync)
         shell.userChanged.connect(self._sync)
         shell.sectionChanged.connect(self._section_changed)
         self._sync()
@@ -624,14 +642,14 @@ class Runs(Bridge):
     # Following the shell.
 
     def _sync(self) -> None:
-        """The group the shell has open changed (or the user): forget the old one, read the new one."""
+        """The project the shell has open changed (or the user): forget the old one, read the new one."""
         user = self._shell.current_user()
-        group = self._shell.group
-        folder = user.folder / group if user is not None and group else None
-        if folder == self._group_folder:
+        project = self._shell.project
+        folder = user.folder / project if user is not None and project else None
+        if folder == self._project_folder:
             return
-        self._group_folder = folder
-        self._epoch += 1  # what jobs bring for the old group is dropped
+        self._project_folder = folder
+        self._epoch += 1  # what jobs bring for the old project is dropped
         self._clear_opened()
         if folder is None:
             self._set_list([], [], [])
@@ -660,18 +678,18 @@ class Runs(Bridge):
         job.thread.start()
 
     def _load(self) -> None:
-        folder = self._group_folder
+        folder = self._project_folder
         if folder is None or self._shut:
             return
-        workspace = self._context.workspace
-        active = self._active()
+        data_folder = self._context.data_folder
+        active, language = self._active(), self._context.language
         self._set_loading(True)
-        self._launch("list", lambda: _read_list(workspace, folder, active))
+        self._launch("list", lambda: _read_list(data_folder, folder, active, language))
 
     @Slot()
     def reload(self) -> None:
-        """Read the runs of the open group again, off the window's thread."""
-        if self._group_folder is None:
+        """Read the runs of the open project again, off the window's thread."""
+        if self._project_folder is None:
             return
         self._load()
 
@@ -735,12 +753,12 @@ class Runs(Bridge):
     # One run.
 
     def _run_folder(self, text: str) -> Path | None:
-        """The folder of a run directly in the open group named by `text`, or None."""
-        group = self._group_folder
-        if group is None or not text:
+        """The folder of a run directly in the open project named by `text`, or None."""
+        project = self._project_folder
+        if project is None or not text:
             return None
         folder = Path(text)
-        return folder if folder.parent == group and is_run(folder) else None
+        return folder if folder.parent == project and is_run(folder) else None
 
     @Slot(str)
     @_safely("open")
@@ -753,6 +771,25 @@ class Runs(Bridge):
         active = _is_active(path, self._active())
         self._launch("open", lambda: _read_opened(path, active))
 
+    def _shown_title(self) -> str:
+        return in_language(self._opened_title, self._context.language)
+
+    def relabel(self) -> None:
+        """The app's language changed: the list's and the open run's experiment names and the
+        plots' column names in it."""
+        for plot in self._plots:
+            x, y, labels = plot["columns"]
+            plot["feed"].xName = column_label(labels, x, self._context.language)
+            plot["feed"].yName = column_label(labels, y, self._context.language)
+        active, language = self._active(), self._context.language
+        rows = [_row(summary, active, language) for summary in self._summaries]
+        if rows != self._all:
+            self._all = rows
+            self._apply_filter(force=True)
+        if self._opened and self._opened.get("title") != self._shown_title():
+            self._opened = {**self._opened, "title": self._shown_title()}
+            self.openedChanged.emit()
+
     def _done_open(self, job: _Job) -> None:
         if not self._current(job):
             return
@@ -762,7 +799,8 @@ class Runs(Bridge):
         found = job.outcome
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
-        self._opened = found["opened"]
+        self._opened_title = found["opened"]["title"]
+        self._opened = {**found["opened"], "title": self._shown_title()}
         self._opened_folder = Path(found["opened"]["folder"])
         self._log = found["log"]
         self.openedChanged.emit()
@@ -775,11 +813,19 @@ class Runs(Bridge):
     def _feed(self, spec: dict[str, Any]) -> dict[str, Any]:
         feed = PlotFeed(self)
         feed.logY = spec["logY"]
-        feed.xName, feed.xUnit = spec["x"], spec["xUnit"]
-        feed.yName, feed.yUnit = spec["y"], spec["yUnit"]
+        language = self._context.language
+        feed.xName = column_label(spec["labels"], spec["x"], language)
+        feed.xUnit = spec["xUnit"]
+        feed.yName = column_label(spec["labels"], spec["y"], language)
+        feed.yUnit = spec["yUnit"]
         feed.append(spec["xs"], spec["ys"])
         feed.flush()
-        return {"title": spec["title"], "feed": feed, "logY": spec["logY"]}
+        return {
+            "title": spec["title"],
+            "feed": feed,
+            "logY": spec["logY"],
+            "columns": (spec["x"], spec["y"], spec["labels"]),
+        }
 
     def _drop_plots(self) -> None:
         for plot in self._plots:
@@ -836,7 +882,7 @@ class Runs(Bridge):
             if summary.folder == folder:
                 changed = replace(summary, notes=text)
                 self._summaries[index] = changed
-                self._all[index] = _row(changed, active)
+                self._all[index] = _row(changed, active, self._context.language)
                 self._haystacks[index] = _haystack(changed)
                 self._apply_filter(force=True)
                 break
@@ -878,16 +924,18 @@ class Runs(Bridge):
     @Slot(str)
     @_safely("exportList")
     def exportList(self, kind: str) -> None:
-        """Write the runs now listed (after the filter) as ``csv`` or ``feather`` into the group folder."""
-        group = self._group_folder
+        """Write the runs now listed (after the filter) as ``csv`` or ``feather`` into the project folder."""
+        project = self._project_folder
         if kind not in LIST_KINDS:
             self.refused.emit("exportList", "invalid", kind)
             return
-        if group is None:
+        if project is None:
             self.refused.emit("exportList", "not-found", "")
             return
-        rows = [self._summaries[index].row(relative_to=group) for index in self._shown]
-        path = group / f"runs.{kind}"
+        rows = [
+            self._summaries[index].row(relative_to=project) for index in self._shown
+        ]
+        path = project / f"runs.{kind}"
         self._launch("exportList", lambda: _write_list(rows, path, kind))
 
     def _done_exportList(self, job: _Job) -> None:
@@ -908,7 +956,7 @@ class Runs(Bridge):
         if path is None:
             self.refused.emit("show", "not-found", folder)
             return
-        shown = show_folder(path, self._context.data_folder)
+        shown = show_folder(path, self._context.data_folder.path)
         if shown is None:
             self.refused.emit("show", "not-found", folder)
         elif not shown:

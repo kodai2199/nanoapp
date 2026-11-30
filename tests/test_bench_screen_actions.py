@@ -78,12 +78,12 @@ def test_esc_in_a_field_with_unsaved_text_restores_it_and_a_second_esc_leaves(
     assert fields[0].property("text") == "99"
     screen.key(Qt.Key.Key_Escape)
     assert fields[0].property("text") == "25"
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     assert screen.live.called("set_limit") == []
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
-        what="Esc leaves the group",
+        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
+        what="Esc leaves the project",
     )
 
 
@@ -136,11 +136,11 @@ def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_
     assert gate_set.property("text") == "7"
     screen.key(Qt.Key.Key_Escape)
     assert gate_set.property("text") == ""
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     assert not [c for c in screen.live.calls if c[:3] == ("set", "gate", "7")]
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
+        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
         what="the second Esc",
     )
 
@@ -159,7 +159,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
     until(lambda: gate_set.property("errorText") == "", what="the refusal gone")
     assert gate_set.property("text") == ""
     assert len(screen.live.called("set")) == sets
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
 
 
 def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from nanoapp_core.record import read_json
 from tests.bridges_support import gone, until
-from tests.run_support import RunSet, collect_pairs, make_view, open_group
+from tests.run_support import RunSet, collect_pairs, make_view, open_project
 from tests.test_bridges_run_real import REF, fill, rig
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -25,7 +25,7 @@ def _going(control, **more) -> None:
 def test_active_runs_names_the_folder_while_the_run_goes_and_nothing_after(
     run_set: RunSet,
 ) -> None:
-    control = open_group(run_set)
+    control = open_project(run_set)
     hub = run_set.base.bench.hub
     assert hub.active_runs() == []
     _going(control)
@@ -37,7 +37,7 @@ def test_active_runs_names_the_folder_while_the_run_goes_and_nothing_after(
 def test_a_run_whose_folder_is_not_known_yet_makes_every_folder_active(
     run_set: RunSet,
 ) -> None:
-    control = open_group(run_set)
+    control = open_project(run_set)
     hub = run_set.base.bench.hub
     control.current = make_view(busy=True, state="starting", started=1.0)
     found = hub.active_runs()
@@ -47,7 +47,7 @@ def test_a_run_whose_folder_is_not_known_yet_makes_every_folder_active(
 def test_the_run_stays_active_while_the_closing_waits_for_its_ending(
     run_set: RunSet,
 ) -> None:
-    control = open_group(run_set)
+    control = open_project(run_set)
     hub = run_set.base.bench.hub
     _going(control)
     gate = threading.Event()
@@ -117,6 +117,6 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     assert ended == ["aborted"]
     assert read_json(folder / "run.json")["state"] == "aborted"
     assert run_set.base.context.active_runs() == []
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     until(lambda: not run_set.base.bench.active, what="left")
     assert gone(pids)

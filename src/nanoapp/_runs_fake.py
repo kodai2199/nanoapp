@@ -1,6 +1,6 @@
 """Private: runs for the Runs screen pictures (`shots.py`) and nothing else; the app never imports it.
 
-The `Runs` bridge reads a group's folder, so the fake is plain data on disk: run folders written
+The `Runs` bridge reads a project's folder, so the fake is plain data on disk: run folders written
 the way core writes them (`RecordWriter`, then `table.seal`), no change to the bridge. Two views
 need the bridge held or refused: `install` does that by replacing one function for the length of
 the picture and hands back the way to put it back. Nothing here opens an instrument or the real
@@ -43,7 +43,7 @@ def _stamp(day: int, minute: int, second: int = 0) -> str:
 
 
 def _record(
-    group: str,
+    project: str,
     *,
     started: str,
     ended: str | None,
@@ -65,7 +65,7 @@ def _record(
         "sample": sample,
         "notes": notes,
         "user": {"folder": "anna-rossi", "name": "Anna Rossi"},
-        "project": group,
+        "project": project,
         "experiment": {
             "plugin": "transfer-curve",
             "entry": "transfer_curve:transfer_curve:tagged",
@@ -139,13 +139,13 @@ def _write(folder: Path, points: int, log: tuple, **fields: Any) -> None:
     table.seal(folder, final)
 
 
-def write(group: Path, kind: str = "list") -> None:
-    """Write the runs of `kind` into a group folder that holds none yet: newest first, `empty` none.
+def write(project: Path, kind: str = "list") -> None:
+    """Write the runs of `kind` into a project folder that holds none yet: newest first, `empty` none.
 
-    Nothing is ever removed: a group that already has runs is refused."""
-    if any(group.glob("run-*")):
+    Nothing is ever removed: a project that already has runs is refused."""
+    if any(project.glob("run-*")):
         raise FileExistsError(
-            f"{group} already holds runs: give the fake a fresh group folder"
+            f"{project} already holds runs: give the fake a fresh project folder"
         )
     if kind == "empty":
         return
@@ -206,7 +206,7 @@ def write(group: Path, kind: str = "list") -> None:
         minute = 5 * number
         spec.setdefault("started", _stamp(21, minute))
         spec.setdefault("ended", _stamp(21, minute, 40))
-        _write(group / f"run-{number + 1}", points, log, **spec)
+        _write(project / f"run-{number + 1}", points, log, **spec)
 
 
 def install(kind: str) -> Callable[[], None]:

@@ -114,7 +114,7 @@ QtObject {
             return qsTr("The system reported a problem: %1. Nothing was changed. Try again, or check the folder.").arg(detail)
         case "damaged-settings":
             return qsTr("The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.").arg(detail)
-        case "damaged-profile":
+        case "damaged-user-settings":
             return qsTr("The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.").arg(detail)
         default:
             return detail !== ""

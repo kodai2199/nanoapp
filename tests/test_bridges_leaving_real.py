@@ -1,4 +1,4 @@
-"""Leaving a group during a real run, off-screen on the simulated source meter (M6 step 8b)."""
+"""Leaving a project during a real run, off-screen on the simulated source meter (M6 step 8b)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     ended: list[str] = []
     results: list[
         dict
-    ] = []  # the group's end clears the result: read it as the run ends
+    ] = []  # the project's end clears the result: read it as the run ends
     run.ended.connect(ended.append)
     run.ended.connect(lambda _state: results.append(dict(run.result)))
     refused = collect_pairs(run.refused, 3)
@@ -33,15 +33,15 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     run.start()
     until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")
     folder = Path(run.folder)
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     assert run.leaving == "asking" and run.leaveFacts["running"] is True
-    assert run.leaveFacts["waiting"] == 0 and run_set.base.shell.group != ""
+    assert run.leaveFacts["waiting"] == 0 and run_set.base.shell.project != ""
     run.leaveConfirm()
     until(lambda: ended, timeout=60, what="the run's end")
     until(
-        lambda: run_set.base.shell.group == "" and not bench.active,
+        lambda: run_set.base.shell.project == "" and not bench.active,
         timeout=60,
-        what="the group left",
+        what="the project left",
     )
     assert not refused and not bench_refused, (refused, bench_refused)
     assert ended == ["aborted"] and run.leaving == ""

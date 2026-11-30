@@ -1,4 +1,4 @@
-"""Leaving the group while a run's exports are still being written, on the real core and the
+"""Leaving the project while a run's exports are still being written, on the real core and the
 simulated source meter, off-screen (M6 step 10 Y2). The writer is slowed at the core's seam
 (`export.after_run`, as in core `test_runcontrol_review.py` section 4)."""
 
@@ -22,7 +22,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 GRACE = (
     0.4  # the core's wait for the exports once the loan is back, shortened for the test
 )
-WINDOW = 1.0  # what the window's own thread may spend in `leaveGroup`
+WINDOW = 1.0  # what the window's own thread may spend in `leaveProject`
 
 
 def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_none(
@@ -55,10 +55,10 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
     folder = Path(run.folder)
 
     began = time.monotonic()
-    shell.leaveGroup()
+    shell.leaveProject()
     assert time.monotonic() - began < WINDOW  # the window's thread did not wait
-    until(lambda: not bench.active, timeout=30, what="the group left")
-    assert time.monotonic() - began < 20 and shell.group == ""
+    until(lambda: not bench.active, timeout=30, what="the project left")
+    assert time.monotonic() - began < 20 and shell.project == ""
     assert (
         not gate.is_set()
     )  # it left with the writer still held: it did not wait for it

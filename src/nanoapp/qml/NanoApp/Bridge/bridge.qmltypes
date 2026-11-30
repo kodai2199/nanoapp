@@ -22,8 +22,8 @@ Module {
         exportMetaObjectRevisions: [256]
         Property { name: "user"; type: "QString"; notify: "userChanged"; index: 0; isReadonly: true }
         Property { name: "userName"; type: "QString"; notify: "userNameChanged"; index: 1; isReadonly: true }
-        Property { name: "group"; type: "QString"; notify: "groupChanged"; index: 2; isReadonly: true }
-        Property { name: "lastGroup"; type: "QString"; notify: "lastGroupChanged"; index: 3; isReadonly: true }
+        Property { name: "project"; type: "QString"; notify: "projectChanged"; index: 2; isReadonly: true }
+        Property { name: "lastProject"; type: "QString"; notify: "lastProjectChanged"; index: 3; isReadonly: true }
         Property { name: "section"; type: "QString"; notify: "sectionChanged"; index: 4; isReadonly: true }
         Property { name: "scheme"; type: "QString"; notify: "schemeChanged"; index: 5; isReadonly: true }
         Property { name: "font"; type: "QString"; notify: "fontChanged"; index: 6; isReadonly: true }
@@ -34,9 +34,9 @@ Module {
         Property { name: "settingsProblem"; type: "QString"; index: 11; isReadonly: true; isConstant: true }
         Signal { name: "userChanged" }
         Signal { name: "userNameChanged" }
-        Signal { name: "groupChanged" }
+        Signal { name: "projectChanged" }
         Signal { name: "sectionChanged" }
-        Signal { name: "lastGroupChanged" }
+        Signal { name: "lastProjectChanged" }
         Signal { name: "schemeChanged" }
         Signal { name: "windowSizeChanged" }
         Signal { name: "fontChanged" }
@@ -54,7 +54,7 @@ Module {
         }
         Method { name: "leaveUser" }
         Method {
-            name: "chooseGroup"
+            name: "chooseProject"
             type: "bool"
             Parameter { name: "path"; type: "QString" }
         }
@@ -63,7 +63,7 @@ Module {
             type: "bool"
             Parameter { name: "name"; type: "QString" }
         }
-        Method { name: "leaveGroup" }
+        Method { name: "leaveProject" }
         Method {
             name: "setScheme"
             type: "bool"
@@ -114,15 +114,15 @@ Module {
         }
     }
     Component {
-        name: "Groups"
+        name: "Projects"
         accessSemantics: "reference"
         prototype: "Bridge"
-        exports: ["NanoApp.Bridge/Groups 1.0"]
+        exports: ["NanoApp.Bridge/Projects 1.0"]
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "groups"; type: "QVariantList"; notify: "groupsChanged"; index: 0; isReadonly: true }
-        Signal { name: "groupsChanged" }
+        Property { name: "projects"; type: "QVariantList"; notify: "projectsChanged"; index: 0; isReadonly: true }
+        Signal { name: "projectsChanged" }
         Method { name: "refresh" }
         Method {
             name: "openFolder"

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.datafolder import SETTINGS
 
-from tests.bridges_support import Set, collect, make_group, make_run
+from tests.bridges_support import Set, collect, make_project, make_run
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -18,7 +18,7 @@ COMMANDS = [
     {"id": "theme-dark", "title": "Theme: dark"},
 ]
 
-# (user name, groups with the start time of the run each holds)
+# (user name, projects with the start time of the run each holds)
 DATA = {
     "Anna Rossi": {
         "Annealing": "2026-01-01T10:00:00+02:00",
@@ -37,13 +37,13 @@ DATA = {
 
 
 def fill(bridges: Set, data: dict) -> dict[str, str]:
-    """Make the users and groups of ``data`` on disk; returns the folder of each user's name."""
+    """Make the users and projects of ``data`` on disk; returns the folder of each user's name."""
     folders = {}
-    for name, groups in data.items():
+    for name, projects in data.items():
         folder = bridges.users.create(name)
         folders[name] = folder
-        for path, started in groups.items():
-            make_run(bridges.context.data_folder / folder / path / "r1", started)
+        for path, started in projects.items():
+            make_run(bridges.context.data_folder.path / folder / path / "r1", started)
     return folders
 
 
@@ -63,16 +63,16 @@ def titles(bridges: Set, text: str) -> list[str]:
     ("text", "expected"),
     [
         # exact, prefix, prefix of a word, substring; current user first, then recent;
-        # a command after the users and groups of its level
+        # a command after the users and projects of its level
         (
             "anna",
             [
-                "group:Anna",
+                "project:Anna",
                 "user:Anna Rossi",
-                "group:anna notes",
+                "project:anna notes",
                 "command:Anna help",
                 "user:Marco Annan",
-                "group:Banna",
+                "project:Banna",
                 "user:Hanna",
             ],
         ),
@@ -83,23 +83,23 @@ def titles(bridges: Set, text: str) -> list[str]:
             "ann",
             [
                 "user:Anna Rossi",
-                "group:anna notes",
-                "group:Annealing",
-                "group:annex",
-                "group:Anna",
+                "project:anna notes",
+                "project:Annealing",
+                "project:annex",
+                "project:Anna",
                 "command:Anna help",
                 "user:Marco Annan",
-                "group:Banna",
+                "project:Banna",
             ],
         ),
         ("elodie", ["user:Élodie"]),
         ("ÉLO", ["user:Élodie"]),
         ("élodie", ["user:Élodie"]),
-        ("theatre", ["group:Théâtre"]),
-        ("THÉÂTRE", ["group:Théâtre"]),
+        ("theatre", ["project:Théâtre"]),
+        ("THÉÂTRE", ["project:Théâtre"]),
         ("rossi", ["user:Anna Rossi"]),
         ("zoe", ["user:Zoe"]),
-        ("samples", ["group:Samples"]),
+        ("samples", ["project:Samples"]),
         ("samples/b", []),  # a project is one level: no path has a slash
         ("settings", ["command:Settings"]),
         ("new", ["command:New user"]),
@@ -126,16 +126,16 @@ def test_a_result_carries_what_go_needs(found: Set) -> None:
         "title": "Anna Rossi",
         "subtitle": "",
         "user": "Anna Rossi",
-        "group": "",
+        "project": "",
         "command": "",
     }
-    (banna,) = [r for r in found.finder.find("banna") if r["kind"] == "group"]
+    (banna,) = [r for r in found.finder.find("banna") if r["kind"] == "project"]
     assert banna["subtitle"] == "Anna Rossi"
-    assert banna["user"] == "Anna Rossi" and banna["group"] == "Banna"
+    assert banna["user"] == "Anna Rossi" and banna["project"] == "Banna"
     (top,) = [r for r in found.finder.find("annealing")]
     assert top["subtitle"] == "Anna Rossi"  # no parent: just the user
     assert by_kind["command"]["command"] == "help"
-    assert by_kind["command"]["user"] == by_kind["command"]["group"] == ""
+    assert by_kind["command"]["user"] == by_kind["command"]["project"] == ""
 
 
 def test_users_of_the_whole_folder_are_searched(found: Set) -> None:
@@ -144,23 +144,23 @@ def test_users_of_the_whole_folder_are_searched(found: Set) -> None:
     assert row["user"] == folder
 
 
-def test_a_group_of_another_user_ranks_after_the_current_users(found: Set) -> None:
-    # "ann": the current user's oldest group is before another user's newest
+def test_a_project_of_another_user_ranks_after_the_current_users(found: Set) -> None:
+    # "ann": the current user's oldest project is before another user's newest
     order = titles(found, "ann")
-    assert order.index("group:Annealing") < order.index("group:annex")
+    assert order.index("project:Annealing") < order.index("project:annex")
 
 
-def test_a_command_is_after_a_group_with_the_same_name(found: Set) -> None:
+def test_a_command_is_after_a_project_with_the_same_name(found: Set) -> None:
     found.finder.setCommands([{"id": "x", "title": "Anna"}])
-    assert titles(found, "anna")[:2] == ["group:Anna", "command:Anna"]
+    assert titles(found, "anna")[:2] == ["project:Anna", "command:Anna"]
 
 
 def test_the_empty_query(found: Set) -> None:
     assert titles(found, "") == [
-        "group:Samples",  # the most recent: a group counts the runs below it
-        "group:Banna",
-        "group:anna notes",
-        "group:Annealing",
+        "project:Samples",  # the most recent: a project counts the runs below it
+        "project:Banna",
+        "project:anna notes",
+        "project:Annealing",
         "user:Hanna",
         "user:Marco Annan",
         "user:Zoe",
@@ -206,17 +206,17 @@ def test_go_to_a_user(found: Set) -> None:
     assert found.shell.user == "Zoe"
 
 
-def test_go_to_a_group_of_another_user_chooses_the_user_first(found: Set) -> None:
+def test_go_to_a_project_of_another_user_chooses_the_user_first(found: Set) -> None:
     result = next(r for r in found.finder.find("annex"))
     assert found.finder.go(result)
-    assert found.shell.user == "Marco Annan" and found.shell.group == "annex"
-    assert found.shell.lastGroup == "annex"
+    assert found.shell.user == "Marco Annan" and found.shell.project == "annex"
+    assert found.shell.lastProject == "annex"
 
 
-def test_go_to_a_group_of_the_current_user(found: Set) -> None:
+def test_go_to_a_project_of_the_current_user(found: Set) -> None:
     result = next(r for r in found.finder.find("banna"))
     assert found.finder.go(result)
-    assert found.shell.user == "Anna Rossi" and found.shell.group == "Banna"
+    assert found.shell.user == "Anna Rossi" and found.shell.project == "Banna"
 
 
 def test_go_to_a_command_is_false_and_changes_nothing(found: Set) -> None:
@@ -229,34 +229,34 @@ def test_go_to_a_command_is_false_and_changes_nothing(found: Set) -> None:
 def test_go_to_a_stale_result_is_not_found(found: Set) -> None:
     import shutil
 
-    data = found.context.data_folder
+    data = found.context.data_folder.path
     user_row = next(r for r in found.finder.find("zoe"))
-    group_row = next(r for r in found.finder.find("annex"))
+    project_row = next(r for r in found.finder.find("annex"))
     own_row = next(r for r in found.finder.find("banna"))
     shutil.rmtree(data / "Zoe")
     shutil.rmtree(data / "Marco Annan" / "annex")
     shutil.rmtree(data / "Anna Rossi" / "Banna")
     failures = collect(found.finder)
-    for row in (user_row, group_row, own_row):
+    for row in (user_row, project_row, own_row):
         assert not found.finder.go(row)
     assert [code for code, _ in failures] == ["not-found"] * 3
-    assert found.shell.user == "Anna Rossi" and found.shell.group == ""
-    # a group of a user that is gone, and nonsense
-    assert not found.finder.go({"kind": "group", "user": "Zoe", "group": "x"})
+    assert found.shell.user == "Anna Rossi" and found.shell.project == ""
+    # a project of a user that is gone, and nonsense
+    assert not found.finder.go({"kind": "project", "user": "Zoe", "project": "x"})
     assert not found.finder.go({"kind": "other"})
     assert [code for code, _ in failures][3:] == ["not-found", "invalid"]
 
 
 def test_the_index_follows_the_bridges_and_refresh(found: Set) -> None:
-    assert titles(found, "newgroup") == []
-    make_group(found, "newgroup")
-    assert titles(found, "newgroup") == ["group:newgroup"]
+    assert titles(found, "newproject") == []
+    make_project(found, "newproject")
+    assert titles(found, "newproject") == ["project:newproject"]
     found.users.create("Newcomer")
     assert titles(found, "newcomer") == ["user:Newcomer"]
-    (found.context.data_folder / "Zoe" / "by hand").mkdir()
+    (found.context.data_folder.path / "Zoe" / "by hand").mkdir()
     assert titles(found, "by hand") == []  # outside the app: until refresh
     found.finder.refresh()
-    assert titles(found, "by hand") == ["group:by hand"]
+    assert titles(found, "by hand") == ["project:by hand"]
 
 
 def test_a_changed_data_folder_is_searched_instead(found: Set, tmp_path: Path) -> None:
@@ -268,17 +268,17 @@ def test_a_changed_data_folder_is_searched_instead(found: Set, tmp_path: Path) -
 
 
 def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
-    data = bridges.context.data_folder
+    data = bridges.context.data_folder.path
     for number in range(50):
         folder = data / f"user {number:02d}"
         folder.mkdir(parents=True)
         (folder / SETTINGS).write_text(
             f'{{"format": 1, "name": "User {number:02d}"}}', encoding="utf-8"
         )
-        for group in range(40):
-            path = folder / f"group {group % 8} sub {group}"
-            if group % 5 == 0:
-                make_run(path / "r1", f"2026-0{1 + group % 9}-01T10:00:00+02:00")
+        for project in range(40):
+            path = folder / f"project {project % 8} sub {project}"
+            if project % 5 == 0:
+                make_run(path / "r1", f"2026-0{1 + project % 9}-01T10:00:00+02:00")
             else:
                 path.mkdir(parents=True)
     bridges.users.refresh()
@@ -286,7 +286,7 @@ def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
     bridges.finder.setCommands(COMMANDS)
     assert len(bridges.finder.find("sub 3")) == 8  # builds the index
     spent = []
-    for text in ("sub", "user 4", "group 2", "", "s", "zzz", "sub 39"):
+    for text in ("sub", "user 4", "project 2", "", "s", "zzz", "sub 39"):
         start = time.perf_counter()
         bridges.finder.find(text)
         spent.append(time.perf_counter() - start)
@@ -324,13 +324,13 @@ def test_the_index_is_rebuilt_when_it_is_old(
     monkeypatch.setattr(finder_module.time, "monotonic", lambda: now[0])
     found.finder.refresh()
     assert titles(found, "by hand") == []
-    (found.context.data_folder / "Zoe" / "by hand").mkdir()
+    (found.context.data_folder.path / "Zoe" / "by hand").mkdir()
     now[0] += 1.9
     found.finder.find("")
     assert titles(found, "by hand") == []  # still young
     now[0] += 0.2
     found.finder.find("")  # the empty query, when opened, rebuilds an old index
-    assert titles(found, "by hand") == ["group:by hand"]
-    (found.context.data_folder / "Zoe" / "by hand 2").mkdir()
+    assert titles(found, "by hand") == ["project:by hand"]
+    (found.context.data_folder.path / "Zoe" / "by hand 2").mkdir()
     found.finder.refresh()
-    assert titles(found, "by hand 2") == ["group:by hand 2"]
+    assert titles(found, "by hand 2") == ["project:by hand 2"]

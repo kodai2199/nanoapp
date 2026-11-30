@@ -58,7 +58,9 @@ def test_a_preview_that_reads_nothing_says_why(queue_set: QueueSet) -> None:
     assert shown["problem"] == {"code": "internal", "detail": ["boom"]}
 
 
-def test_a_preview_with_no_experiment_or_no_group_says_so(queue_set: QueueSet) -> None:
+def test_a_preview_with_no_experiment_or_no_project_says_so(
+    queue_set: QueueSet,
+) -> None:
     assert (
         queue_set.queue.seriesPreview("vds", "1")["problem"]["code"] == "no-experiment"
     )
@@ -68,8 +70,8 @@ def test_a_preview_with_no_experiment_or_no_group_says_so(queue_set: QueueSet) -
     )
     queue_set.rs.experiments.open(REF)
     until(lambda: queue_set.rs.run.folderName, what="the form")
-    queue_set.rs.base.shell.leaveGroup()
-    until(lambda: queue_set.queue._hub.queue is None, what="the group left")
+    queue_set.rs.base.shell.leaveProject()
+    until(lambda: queue_set.queue._hub.queue is None, what="the project left")
     assert queue_set.queue.seriesPreview("vds", "1")["problem"]["code"] in (
         "no-experiment",
         "no-bench",
@@ -148,7 +150,7 @@ def test_run_and_proceed_refusals_are_internal(queue_set: QueueSet) -> None:
     assert seen == [("run", "internal", "boom"), ("proceed", "internal", "bang")]
 
 
-def test_run_with_no_group_is_refused(queue_set: QueueSet) -> None:
+def test_run_with_no_project_is_refused(queue_set: QueueSet) -> None:
     seen = refusals(queue_set.queue)
     queue_set.queue.run()
     queue_set.queue.proceed()

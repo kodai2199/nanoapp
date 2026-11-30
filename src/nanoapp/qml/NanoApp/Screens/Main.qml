@@ -12,7 +12,7 @@ import NanoApp.Bridge
 ApplicationWindow {
     id: win
 
-    readonly property bool inGroup: Shell.group !== ""
+    readonly property bool inGroup: Shell.project !== ""
     readonly property bool overlayOpen: newUser.opened || newGroup.opened || removeUser.opened
         || removeGroup.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
         || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
@@ -42,7 +42,7 @@ ApplicationWindow {
     function readAgain() {
         Settings.refreshProblem()
         Users.refresh()
-        Groups.refresh()
+        Projects.refresh()
         Finder.refresh()
     }
 
@@ -167,7 +167,7 @@ ApplicationWindow {
 
     function askRemoveGroup(row) {
         win.message = ""
-        const runs = Groups.runCount(row.path)
+        const runs = Projects.runCount(row.path)
         if (win.message !== "")
             return
         removeGroup.path = row.path
@@ -205,11 +205,11 @@ ApplicationWindow {
         if (!target)
             return
         if (id === "show")
-            target.kind === "user" ? Users.openFolder(target.row.folder) : Groups.openFolder(target.row.path)
+            target.kind === "user" ? Users.openFolder(target.row.folder) : Projects.openFolder(target.row.path)
         else if (id === "trash")
             target.kind === "user" ? win.askRemoveUser(target.row) : win.askRemoveGroup(target.row)
         else if (id === "open")
-            Shell.chooseGroup(target.row.path)
+            Shell.chooseProject(target.row.path)
         else if (id === "inside")
             win.askNewGroup(target.row.path)
     }
@@ -364,7 +364,7 @@ ApplicationWindow {
             return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "user")
             return ""
-        if (entry.kind === "group")
+        if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
         const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
@@ -395,7 +395,7 @@ ApplicationWindow {
     minimumHeight: Theme.windowMinHeight
     visible: true
     color: Theme.surfaceCanvas
-    title: win.inGroup ? qsTr("NanoApp - %1").arg(Shell.group) : qsTr("NanoApp")
+    title: win.inGroup ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")
 
     Component.onCompleted: {
         Shell.restore()
@@ -456,8 +456,8 @@ ApplicationWindow {
         function onFailed(code, detail) { win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
     }
     Connections {
-        target: Groups
-        function onGroupsChanged() { Qt.callLater(win.settle) }
+        target: Projects
+        function onProjectsChanged() { Qt.callLater(win.settle) }
         function onFailed(code, detail) { win.fail(code, detail, "groups") }  // lint-ok: a code or a format, not shown
     }
     Connections {
@@ -819,7 +819,7 @@ ApplicationWindow {
     NewGroupDialog {
         id: newGroup
         onSubmitted: (name, inside) => {
-            const path = Groups.createIn(inside, name)
+            const path = Projects.createIn(inside, name)
             if (path === "")
                 return
             close()
@@ -866,7 +866,7 @@ ApplicationWindow {
         cancelText: qsTr("Cancel")
         danger: true
         onConfirmed: {
-            Groups.remove(path, runs)
+            Projects.remove(path, runs)
             win.changed()
         }
     }
@@ -900,7 +900,7 @@ ApplicationWindow {
             subtitle: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)
                 ? nav.runsText(Users.users.find(user => user.folder === entry.user).runs, "") : "")
                 : entry.subtitle,
-            trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "group" ? qsTr("group")
+            trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("group")
                 : win.sectionKeys[entry.command] ?? qsTr("command"),
             iconName: win.finderIcon(entry),
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""

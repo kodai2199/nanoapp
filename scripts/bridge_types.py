@@ -114,7 +114,7 @@ def build() -> dict[str, str]:
         Bench,
         Experiments,
         Finder,
-        Groups,
+        Projects,
         Language,
         PlotFeed,
         Queue,
@@ -136,7 +136,7 @@ def build() -> dict[str, str]:
     for cls in (
         Shell,
         Users,
-        Groups,
+        Projects,
         Settings,
         Language,
         Finder,

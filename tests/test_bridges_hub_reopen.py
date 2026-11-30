@@ -1,13 +1,13 @@
 """The hub's edges: the run bridge after the control is gone, the closing step's references, and a
-group reopened while the old control is still closing (M6 step 8 fix X5)."""
+project reopened while the old control is still closing (M6 step 8 fix X5)."""
 
 from __future__ import annotations
 
 import gc
 import threading
 
-from tests.bridges_support import enter_group, make_group, settle, until
-from tests.run_support import RunSet, open_group
+from tests.bridges_support import enter_project, make_project, settle, until
+from tests.run_support import RunSet, open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -15,8 +15,8 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
     run_set: RunSet,
 ) -> None:
-    """Between `closing()` and the group's move the old run must not stay "running"."""
-    control = open_group(run_set)
+    """Between `closing()` and the project's move the old run must not stay "running"."""
+    control = open_project(run_set)
     control.show(busy=True, state="running", title="T", started=1.0, run="r1")
     until(lambda: run_set.run.busy, what="the run going")
     assert run_set.run.locked
@@ -26,7 +26,7 @@ def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
 
 
 def test_the_closing_step_holds_the_control_and_not_the_hub(run_set: RunSet) -> None:
-    open_group(run_set)
+    open_project(run_set)
     hub = run_set.base.bench.hub
     step = hub.closing()
     held = [cell.cell_contents for cell in (step.__closure__ or ())]
@@ -35,23 +35,23 @@ def test_the_closing_step_holds_the_control_and_not_the_hub(run_set: RunSet) -> 
     step()
 
 
-def test_a_group_reopened_while_the_old_control_closes_gets_a_new_one(
+def test_a_project_reopened_while_the_old_control_closes_gets_a_new_one(
     run_set: RunSet,
 ) -> None:
-    """The bench's close timed out while the old control was still closing: the next group's
+    """The bench's close timed out while the old control was still closing: the next project's
     control is another one, on another live bench, and the old control is not touched."""
-    old = open_group(run_set, "g")
-    make_group(run_set.base, "h")
+    old = open_project(run_set, "g")
+    make_project(run_set.base, "h")
     old_live = run_set.live.live
     gate = threading.Event()
     old.close_gate = gate
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     until(lambda: old.called("close"), what="the old control closing")
     run_set.base.bench._close_timed_out()  # declared closed, the job goes on
     until(lambda: not run_set.base.bench.closing, what="the bench closed")
     assert not old.closed_with[1:] and old.called("abandon") == []
     assert run_set.base.bench.hub.control is None
-    enter_group(run_set.base, "h")
+    enter_project(run_set.base, "h")
     until(lambda: len(run_set.controls.made) == 2, what="the new control")
     new = run_set.controls.control
     assert new is not old and new.live is not old_live
@@ -63,14 +63,14 @@ def test_a_group_reopened_while_the_old_control_closes_gets_a_new_one(
 
 
 def test_the_old_controls_late_callbacks_reach_nothing(run_set: RunSet) -> None:
-    """Its threads may still call back after the group moved: no line, no point, no change of
-    the old run reaches the new group's `Run` (the pipe is the hub's, the control's is not)."""
-    old = open_group(run_set, "g")
-    make_group(run_set.base, "h")
-    run_set.base.shell.leaveGroup()
+    """Its threads may still call back after the project moved: no line, no point, no change of
+    the old run reaches the new project's `Run` (the pipe is the hub's, the control's is not)."""
+    old = open_project(run_set, "g")
+    make_project(run_set.base, "h")
+    run_set.base.shell.leaveProject()
     until(lambda: old.called("close"), what="the old control closing")
     until(lambda: not run_set.base.bench.closing, what="the bench closed")
-    enter_group(run_set.base, "h")
+    enter_project(run_set.base, "h")
     until(lambda: len(run_set.controls.made) == 2, what="the new control")
     new = run_set.controls.control
     until(lambda: new.called("offers"), what="the offers")

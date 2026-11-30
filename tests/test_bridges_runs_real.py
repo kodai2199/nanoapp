@@ -9,7 +9,7 @@ from pathlib import Path
 from nanoapp_core.record import read_json
 
 from tests.bridges_support import until
-from tests.runs_support import GROUP, paths, signals
+from tests.runs_support import PROJECT, paths, signals
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -44,8 +44,8 @@ def write_bench(tmp_path: Path) -> Path:
 def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     rig, tmp_path: Path, worker_token: str
 ) -> None:
-    group = rig()
-    data = group.bridges.context.data_folder
+    project = rig()
+    data = project.bridges.context.data_folder.path
     done = subprocess.run(
         [
             sys.executable,
@@ -62,7 +62,7 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
             "--user",
             "u",
             "--project",
-            GROUP,
+            PROJECT,
             "--name",
             "S12",
             "--sample",
@@ -81,8 +81,8 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
         timeout=120,
     )
     assert done.returncode == 0, done.stderr
-    group.reload()
-    (row,) = group.runs.rows
+    project.reload()
+    (row,) = project.runs.rows
     assert (
         row["ending"] == "done" and row["points"] == 3 and row["experiment"] == "Tagged"
     )
@@ -94,15 +94,15 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
         and row["duration"]
         and row["parameters"].startswith("drain_v")
     )
-    assert group.runs.total == 1 and paths(group.runs.rows) == [
+    assert project.runs.total == 1 and paths(project.runs.rows) == [
         Path(row["folder"]).name
     ]
-    group.runs.filter = "chip first"
-    assert len(group.runs.rows) == 1
-    group.runs.filter = ""
+    project.runs.filter = "chip first"
+    assert len(project.runs.rows) == 1
+    project.runs.filter = ""
     folder = Path(row["folder"])
-    assert group.open(folder) == []
-    opened = group.runs.opened
+    assert project.open(folder) == []
+    opened = project.runs.opened
     assert (
         opened["ending"] == "done" and opened["points"] == 3 and opened["safe"] is True
     )
@@ -116,24 +116,24 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     assert [r["role"] for r in opened["roles"]] == ["gate", "drain"]
     assert opened["roles"][0]["limits"] and opened["roles"][0]["instrument"] == "m"
     assert opened["interrupted"] is False and opened["error"] == ""
-    (plot,) = group.runs.plots
+    (plot,) = project.runs.plots
     assert (
         plot["feed"].count == 3
         and plot["feed"].xName == "vg"
         and plot["feed"].yName == "i"
     )
-    assert group.runs.log and {"time", "level", "source", "text"} == set(
-        group.runs.log[0]
+    assert project.runs.log and {"time", "level", "source", "text"} == set(
+        project.runs.log[0]
     )
     # the notes written back are read by the core's own reader
-    _, notes_done = signals(group.runs)
-    group.runs.setNotes("changed")
+    _, notes_done = signals(project.runs)
+    project.runs.setNotes("changed")
     until(lambda: notes_done, what="the notes")
     assert read_json(folder / "run.json")["notes"] == "changed"
     # what the run exported by itself shows in "exports"; a new export joins it, never over it
     before = [item["name"] for item in opened["exports"]]
-    refused, finished = signals(group.runs)
-    group.runs.export("csv")
+    refused, finished = signals(project.runs)
+    project.runs.export("csv")
     until(lambda: refused or finished, what="the export")
     assert refused == []
-    assert len(group.runs.opened["exports"]) == len(before) + 1
+    assert len(project.runs.opened["exports"]) == len(before) + 1

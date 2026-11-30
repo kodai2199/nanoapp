@@ -161,7 +161,7 @@ def test_a_saved_language_that_has_no_file_any_more_starts_in_english(
     assert hello() == "Hello"
 
 
-def test_with_a_user_the_choice_is_saved_in_the_profile_and_restored(
+def test_with_a_user_the_choice_is_saved_in_the_settings_and_restored(
     make_set, tmp_path: Path
 ) -> None:
     compile_qm(tmp_path / "i18n", "it", "Ciao")
@@ -171,7 +171,7 @@ def test_with_a_user_the_choice_is_saved_in_the_profile_and_restored(
     one.shell.chooseUser("a")
     assert one.language.language == "en"
     assert one.language.setLanguage("it")
-    ws = DataFolder(one.context.data_folder)
+    ws = DataFolder(one.context.data_folder.path)
     assert ws.user("a").settings.language == "it"
     assert ws.user("b").settings.language == "en"
     one.shell.chooseUser("b")
@@ -181,7 +181,7 @@ def test_with_a_user_the_choice_is_saved_in_the_profile_and_restored(
     assert one.users.users[0]["language"] == "it"
 
 
-def test_a_profile_language_that_is_not_available_falls_back_to_english(
+def test_a_settings_language_that_is_not_available_falls_back_to_english(
     make_set, tmp_path: Path
 ) -> None:
     compile_qm(tmp_path / "i18n", "it", "Ciao")
@@ -190,7 +190,7 @@ def test_a_profile_language_that_is_not_available_falls_back_to_english(
     one.shell.chooseUser("a")
     one.language.setLanguage("it")
     one.users.create("b")
-    ws = DataFolder(one.context.data_folder)
+    ws = DataFolder(one.context.data_folder.path)
     ws.save_settings(
         ws.user("b"), ws.user("b").settings.__class__(name="b", language="de")
     )
@@ -198,14 +198,14 @@ def test_a_profile_language_that_is_not_available_falls_back_to_english(
     assert one.language.language == "en" and hello() == "Hello"
 
 
-def test_a_failed_profile_save_changes_nothing(make_set, tmp_path: Path) -> None:
+def test_a_failed_settings_save_changes_nothing(make_set, tmp_path: Path) -> None:
     import shutil
 
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
     folder = one.users.create("a")
     one.shell.chooseUser(folder)
-    shutil.rmtree(one.context.data_folder / folder)
+    shutil.rmtree(one.context.data_folder.path / folder)
     failures = collect(one.language)
     assert not one.language.setLanguage("it")
     assert len(failures) == 1 and failures[0][0] in ("os-error", "not-writable")
@@ -213,20 +213,20 @@ def test_a_failed_profile_save_changes_nothing(make_set, tmp_path: Path) -> None
     assert one.context.settings.language is None
 
 
-def test_a_damaged_profile_is_never_overwritten_by_the_language(
+def test_a_damaged_settings_is_never_overwritten_by_the_language(
     make_set, tmp_path: Path
 ) -> None:
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
     folder = one.users.create("Anna")
-    path = one.context.data_folder / folder / "settings.json"
+    path = one.context.data_folder.path / folder / "settings.json"
     path.write_bytes(b'{"name": "Anna Maria", BROKEN')
     one.shell.chooseUser(folder)
     failures = collect(one.language)
     assert one.language.setLanguage("it")  # for the session
     assert one.language.language == "it" and hello() == "Ciao"
     assert one.context.settings.language == "it"
-    assert failures == [("damaged-profile", str(path))]
+    assert failures == [("damaged-user-settings", str(path))]
     assert path.read_bytes() == b'{"name": "Anna Maria", BROKEN'
 
 

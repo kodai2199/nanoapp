@@ -90,7 +90,7 @@ def test_the_roles_are_grouped_by_kind_in_the_order_declared(
     ]
 
 
-def test_the_header_names_the_group_and_counts_what_it_found(
+def test_the_header_names_the_project_and_counts_what_it_found(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)

@@ -1,4 +1,4 @@
-"""The Experiments bridge: what the open group's bench can run (M6 step 8a)."""
+"""The Experiments bridge: what the open project's bench can run (M6 step 8a)."""
 
 import threading
 from pathlib import Path
@@ -11,9 +11,9 @@ from tests.bridges_support import until
 from tests.run_support import (
     RunSet,
     collect_pairs,
-    group_folder,
+    project_folder,
     make_offer,
-    open_group,
+    open_project,
     record_run,
 )
 
@@ -21,7 +21,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 
 def test_an_offer_is_a_map_the_screen_can_read(run_set: RunSet) -> None:
-    open_group(run_set)
+    open_project(run_set)
     (offer,) = run_set.experiments.offers
     assert offer == {
         "ref": "plug:mod:exp",
@@ -66,7 +66,7 @@ def test_blockers_are_codes_with_a_list_of_details_and_the_first_one_leads(
             make_offer(name="Broken", plugin="bad", problem="Cannot read it."),
         ],
     )
-    open_group(run_set)
+    open_project(run_set)
     ok, bad = run_set.experiments.offers
     assert not ok["canStart"]
     assert ok["blocker"] == {"code": "missing-role", "detail": ["gate", "SourceMeter"]}
@@ -75,31 +75,33 @@ def test_blockers_are_codes_with_a_list_of_details_and_the_first_one_leads(
     assert bad["file"].endswith("pyproject.toml") and "bad" in bad["file"]
 
 
-def test_the_list_is_read_off_the_window_thread_and_empties_with_the_group(
+def test_the_list_is_read_off_the_window_thread_and_empties_with_the_project(
     run_set: RunSet,
 ) -> None:
-    control = open_group(run_set)
+    control = open_project(run_set)
     assert control.threads["offers"] != threading.current_thread().name
     assert run_set.experiments.offers
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     until(lambda: not run_set.experiments.offers, what="the list emptied")
     assert run_set.experiments.lastUsed == ""
 
 
-def test_no_group_means_no_offers(run_set: RunSet) -> None:
+def test_no_project_means_no_offers(run_set: RunSet) -> None:
     assert run_set.experiments.offers == [] and run_set.experiments.lastUsed == ""
     assert not run_set.experiments.loading
 
 
-def test_last_used_is_the_experiment_of_the_groups_newest_run(run_set: RunSet) -> None:
+def test_last_used_is_the_experiment_of_the_projects_newest_run(
+    run_set: RunSet,
+) -> None:
     run_set.controls.setup = lambda control: setattr(
         control,
         "offer_list",
         [make_offer("Alpha", "p", "m:a"), make_offer("Beta", "p", "m:b")],
     )
-    open_group(run_set)
+    open_project(run_set)
     assert run_set.experiments.lastUsed == ""
-    folder = group_folder(run_set)
+    folder = project_folder(run_set)
     record_run(folder / "old", "Alpha", "2026-05-01T10:00:00+02:00")
     record_run(folder / "new", "Beta", "2026-05-02T10:00:00+02:00")
     run_set.experiments.reload()
@@ -109,7 +111,7 @@ def test_last_used_is_the_experiment_of_the_groups_newest_run(run_set: RunSet) -
 def test_the_list_is_read_again_when_the_bench_changes_and_after_reload(
     run_set: RunSet,
 ) -> None:
-    control = open_group(run_set)
+    control = open_project(run_set)
     before = len(control.called("offers"))
     run_set.base.bench.readyChanged.emit()
     until(lambda: len(control.called("offers")) > before, what="the bench change")
@@ -124,7 +126,7 @@ def test_the_list_is_read_again_when_the_bench_changes_and_after_reload(
 
 
 def test_bursts_of_changes_are_read_once_per_interval(run_set: RunSet) -> None:
-    control = open_group(run_set)
+    control = open_project(run_set)
     until(lambda: not run_set.experiments._running, what="the first read")
     before = len(control.called("offers"))
     for _ in range(50):
@@ -143,7 +145,7 @@ def test_bursts_of_changes_are_read_once_per_interval(run_set: RunSet) -> None:
 def test_open_makes_the_experiment_the_run_bridges_and_shows_its_page(
     run_set: RunSet,
 ) -> None:
-    open_group(run_set)
+    open_project(run_set)
     seen = collect_pairs(run_set.experiments.done)
     run_set.experiments.open("plug:mod:exp")
     assert run_set.base.shell.section == "experiments"
@@ -155,7 +157,7 @@ def test_open_refuses_an_unknown_and_an_unreadable_experiment(run_set: RunSet) -
     run_set.controls.setup = lambda control: setattr(
         control, "offer_list", [make_offer("Broken", "bad", "m:x", problem="no")]
     )
-    open_group(run_set)
+    open_project(run_set)
     seen = collect_pairs(run_set.experiments.refused, 3)
     run_set.experiments.open("nope")
     run_set.experiments.open("bad:m:x")
@@ -180,7 +182,7 @@ def test_prepare_builds_the_environment_in_a_job_and_the_offer_says_so(
 
     monkeypatch.setattr(environments, "ensure", ensure)
     run_set.experiments.clock = lambda: 1000.0
-    open_group(run_set)
+    open_project(run_set)
     seen = collect_pairs(run_set.experiments.done)
     run_set.experiments.prepare("plug:mod:exp")
     (offer,) = run_set.experiments.offers
@@ -202,7 +204,7 @@ def test_a_failed_build_is_a_refusal_with_the_cores_code_and_sentence(
         )
 
     monkeypatch.setattr(environments, "ensure", ensure)
-    open_group(run_set)
+    open_project(run_set)
     seen = collect_pairs(run_set.experiments.refused, 3)
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
@@ -223,7 +225,7 @@ def test_cancel_prepare_stops_the_build(
         raise environments.EnvironmentProblem(plugin, "cancelled", "Cancelled.")
 
     monkeypatch.setattr(environments, "ensure", ensure)
-    open_group(run_set)
+    open_project(run_set)
     done, refused = (
         collect_pairs(run_set.experiments.done),
         collect_pairs(run_set.experiments.refused, 3),
@@ -256,7 +258,7 @@ def test_shutdown_stops_a_build_and_leaves_no_thread(
         stop.wait(20)
 
     monkeypatch.setattr(environments, "ensure", ensure)
-    open_group(run_set)
+    open_project(run_set)
     run_set.experiments.prepare("plug:mod:exp")
     until(started.is_set, what="the build")
     run_set.experiments.shutdown()

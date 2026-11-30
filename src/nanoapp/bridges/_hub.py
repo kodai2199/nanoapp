@@ -1,9 +1,9 @@
-"""The run hub: the one run control of the open group, and what the bridges hop threads with.
+"""The run hub: the one run control of the open project, and what the bridges hop threads with.
 
 `RunHub` is plain Python. It owns the `RunControl` (and, for the queue, a `RunQueue`) of the open
-group: made right after the Bench bridge opened its live bench, closed BEFORE that bench is
+project: made right after the Bench bridge opened its live bench, closed BEFORE that bench is
 closed (the core demands that order). The Bench bridge tells it `opened(live)` and `closing()`;
-the bridges ask it for the present `control` (None when no group is open) and `subscribe` to hear
+the bridges ask it for the present `control` (None when no project is open) and `subscribe` to hear
 it come and go.
 
 `Feed` is the QObject a bridge keeps to hear what happens on other threads (the control's
@@ -49,7 +49,7 @@ def _sentence(error: BaseException) -> str:
 
 
 def _through(gate: threading.Event, call: Callable[..., None]) -> Callable[..., None]:
-    """`call`, while `gate` is open: a control's threads may call back long after the group
+    """`call`, while `gate` is open: a control's threads may call back long after the project
     moved on, and what they say must reach nothing then (the pipe is shared by the next one)."""
 
     def gated(*args: Any) -> None:
@@ -191,15 +191,15 @@ def release_feed(feed: Feed) -> None:
 
 
 class RunHub:
-    """The run control of the open group, and when it lives.
+    """The run control of the open project, and when it lives.
 
-    `control` is None when no group is open (or the bench is closing). `opened(live)` is called
+    `control` is None when no project is open (or the bench is closing). `opened(live)` is called
     by the Bench bridge on the GUI thread, right after the live bench opened; `closing()` right
     before it closes, and returns the step to run on the thread that closes the bench (it ends
     the going run first); `shutdown(timeout)` ends everything when the app quits and blocks the
     calling thread for about `timeout` seconds. `subscribe(listener)`: `listener(now, before)`
     is called on the GUI thread whenever the control appears or goes (`before` is the one that
-    went, so a bridge can read its last view). `queue` is the group's `RunQueue`: made right after the control, closed right before it.
+    went, so a bridge can read its last view). `queue` is the project's `RunQueue`: made right after the control, closed right before it.
     """
 
     def __init__(self, context: AppContext, shell: Any) -> None:
@@ -251,7 +251,7 @@ class RunHub:
                 self._announce(None, None)
 
     def opened(self, live: Any) -> None:
-        """The live bench just opened: make its control (none when no group or user is open)."""
+        """The live bench just opened: make its control (none when no project or user is open)."""
         self._live = live
         self._build(live)
 
@@ -283,17 +283,22 @@ class RunHub:
         if shell is None:
             return
         user = shell.current_user()
-        group = shell.group
-        if user is None or not group:
+        project = shell.project
+        if user is None or not project:
             return
         self.unavailable = ""
         folders = plugin_folders(self._context.folders.settings, self._context.app_root)
-        project_folder = user.folder / group
+        project_folder = user.folder / project
         who = {"folder": user.folder.name, "name": user.settings.name}
 
         def save(request: Any) -> SaveTo:
             return SaveTo(
-                project_folder, who, group, request.name, request.sample, request.notes
+                project_folder,
+                who,
+                project,
+                request.name,
+                request.sample,
+                request.notes,
             )
 
         weak = weakref.ref(shell)  # the control's threads must not own a QObject

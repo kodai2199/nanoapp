@@ -1,4 +1,4 @@
-"""The shell bridge: the chosen user and group, the colour scheme and the window size."""
+"""The shell bridge: the chosen user and project, the colour scheme and the window size."""
 
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ class Shell(Bridge):
 
     userChanged = Signal()
     userNameChanged = Signal()
-    groupChanged = Signal()
+    projectChanged = Signal()
     sectionChanged = Signal()
-    lastGroupChanged = Signal()
+    lastProjectChanged = Signal()
     schemeChanged = Signal()
     windowSizeChanged = Signal()
     fontChanged = Signal()
@@ -36,16 +36,16 @@ class Shell(Bridge):
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
         super().__init__(context, parent)
         self._user: User | None = None
-        self._group = ""
+        self._project = ""
         self._section = "bench"
-        # The user's last group as it was before the latest `chooseGroup` saved the new one: the
-        # bench of a group that is new starts from it.
-        self.previous_group = ""
+        # The user's last project as it was before the latest `chooseProject` saved the new one: the
+        # bench of a project that is new starts from it.
+        self.previous_project = ""
         self._scheme = "system"
         # The scheme chosen with no user: it is what shows whenever no user is chosen.
         self._session_scheme = "system"
         self._font_family = self._family_of(context.settings.font)
-        # The gate of the group (the Bench bridge sets it): every way out of an open group asks it.
+        # The gate of the project (the Bench bridge sets it): every way out of an open project asks it.
         self.gate: Callable[[Callable[[], None]], bool] | None = None
         self.fontFamilyChanged.connect(self.apply_font)
 
@@ -55,21 +55,21 @@ class Shell(Bridge):
         """The chosen user as last read, or None."""
         return self._user
 
-    def update_profile(self, **changes: object) -> None:
-        """Save the chosen user's profile with ``changes``.
+    def update_settings(self, **changes: object) -> None:
+        """Save the chosen user's settings with ``changes``.
 
         OSError when it cannot be written; SettingsDamaged, with the file untouched, when it
         exists but cannot be read. Does nothing when there is no user.
         """
         if self._user is None:
             return
-        profile = replace(self._user.settings, **changes)
-        before = self._get_last_group()
+        settings = replace(self._user.settings, **changes)
+        before = self._get_last_project()
         if "last_project" in changes:
-            self.previous_group = before
-        self._user = self._context.workspace.save_settings(self._user, profile)
-        if self._get_last_group() != before:
-            self.lastGroupChanged.emit()
+            self.previous_project = before
+        self._user = self._context.data_folder.save_settings(self._user, settings)
+        if self._get_last_project() != before:
+            self.lastProjectChanged.emit()
 
     def gated(self, change: Callable[[], None]) -> bool:
         """Ask the gate to make ``change`` once the open bench has closed safely.
@@ -107,11 +107,11 @@ class Shell(Bridge):
     def _get_user_name(self) -> str:
         return "" if self._user is None else self._user.settings.name
 
-    def _get_last_group(self) -> str:
+    def _get_last_project(self) -> str:
         return "" if self._user is None else self._user.settings.last_project or ""
 
-    def _get_group(self) -> str:
-        return self._group
+    def _get_project(self) -> str:
+        return self._project
 
     def _get_section(self) -> str:
         return self._section
@@ -134,39 +134,39 @@ class Shell(Bridge):
         return (window or DEFAULT_SIZE)[1]
 
     def _start(self) -> tuple[str, str]:
-        """The user and group to start in (folder, path), each ``""`` when there is none.
+        """The user and project to start in (folder, path), each ``""`` when there is none.
 
         The last user of the settings if still there, else the first user; and that user's last
-        group if still there. Nothing is written.
+        project if still there. Nothing is written.
         """
-        workspace = self._context.workspace
+        data_folder = self._context.data_folder
         try:
             user = None
             last = self._context.settings.last_user
             if last:
                 try:
-                    user = workspace.user(last)
+                    user = data_folder.user(last)
                 except LookupError:
                     pass
             if user is None:
-                found = workspace.users()
+                found = data_folder.users()
                 user = found[0] if found else None
             if user is None:
                 return "", ""
-            group = user.settings.last_project or ""
-            if group and group not in workspace.projects(user):
-                group = ""
-            return user.folder.name, group
+            project = user.settings.last_project or ""
+            if project and project not in data_folder.projects(user):
+                project = ""
+            return user.folder.name, project
         except OSError, ValueError:
             return "", ""
 
     def _get_data_folder(self) -> str:
-        return str(self._context.data_folder)
+        return str(self._context.data_folder.path)
 
     user = Property(str, _get_user, notify=userChanged)
     userName = Property(str, _get_user_name, notify=userNameChanged)
-    group = Property(str, _get_group, notify=groupChanged)
-    lastGroup = Property(str, _get_last_group, notify=lastGroupChanged)
+    project = Property(str, _get_project, notify=projectChanged)
+    lastProject = Property(str, _get_last_project, notify=lastProjectChanged)
     section = Property(str, _get_section, notify=sectionChanged)
     scheme = Property(str, _get_scheme, notify=schemeChanged)
     font = Property(str, _get_font, notify=fontChanged)
@@ -178,14 +178,14 @@ class Shell(Bridge):
         str, lambda self: self._context.settings_problem, constant=True
     )
 
-    def _set_group(self, group: str) -> None:
-        if group != self._group:
-            self._group = group
+    def _set_project(self, project: str) -> None:
+        if project != self._project:
+            self._project = project
             moved = self._section != "bench"
             self._section = (
-                "bench"  # a group is opened or left: its first section shows
+                "bench"  # a project is opened or left: its first section shows
             )
-            self.groupChanged.emit()
+            self.projectChanged.emit()
             if moved:
                 self.sectionChanged.emit()
 
@@ -199,26 +199,26 @@ class Shell(Bridge):
     @Slot(result=bool)
     @guarded(False)
     def restore(self) -> bool:
-        """Choose the user `_start` names (not its group); whether one was chosen."""
+        """Choose the user `_start` names (not its project); whether one was chosen."""
         user, _ = self._start()
         return bool(user) and self._choose(user, remember=False)
 
     @Slot(str, result=bool)
     @guarded(False)
     def chooseUser(self, folder: str) -> bool:
-        """Work as the user in ``folder``: first use writes the profile, the group is cleared.
+        """Work as the user in ``folder``: first use writes the settings, the project is cleared.
 
-        With a group open it waits for the bench to close (then ``True``; see `gated`).
+        With a project open it waits for the bench to close (then ``True``; see `gated`).
         """
-        if self._group and self.gated(lambda: self.chooseUser(folder)):
+        if self._project and self.gated(lambda: self.chooseUser(folder)):
             return True
         return self._choose(folder, remember=True)
 
     def _choose(self, folder: str, remember: bool) -> bool:
         """`chooseUser`; ``remember`` False (the start) leaves the settings file alone."""
-        workspace = self._context.workspace
+        data_folder = self._context.data_folder
         try:
-            user = workspace.use(workspace.user(folder))
+            user = data_folder.use(data_folder.user(folder))
         except LookupError:
             self._fail("not-found", folder)
             return False
@@ -229,10 +229,10 @@ class Shell(Bridge):
             self._context.settings.last_user = folder
             self._context.save()
         self._user = user
-        self._set_group("")
+        self._set_project("")
         self._set_scheme(user.settings.theme)
         self.userChanged.emit()
-        self.lastGroupChanged.emit()
+        self.lastProjectChanged.emit()
         self.userNameChanged.emit()
         self.userChosen.emit(folder)
         return True
@@ -240,42 +240,42 @@ class Shell(Bridge):
     @Slot()
     @guarded()
     def leaveUser(self) -> None:
-        """Work as nobody: no user, no group, the scheme chosen for the session."""
-        if self._group and self.gated(self.leaveUser):
+        """Work as nobody: no user, no project, the scheme chosen for the session."""
+        if self._project and self.gated(self.leaveUser):
             return
         if self._user is not None:
             self._user = None
             self.userChanged.emit()
-            self.lastGroupChanged.emit()
+            self.lastProjectChanged.emit()
             self.userNameChanged.emit()
-        self._set_group("")
+        self._set_project("")
         self._set_scheme(self._session_scheme)
 
     @Slot(str, result=bool)
     @guarded(False)
-    def chooseGroup(self, path: str) -> bool:
-        """Work in ``path``, one of the user's groups; remembered in the profile."""
+    def chooseProject(self, path: str) -> bool:
+        """Work in ``path``, one of the user's projects; remembered in the settings."""
         user = self._user
-        if user is None or path not in self._context.workspace.projects(user):
+        if user is None or path not in self._context.data_folder.projects(user):
             self._fail("not-found", path)
             return False
         if (
-            path != self._group
-            and self._group
-            and self.gated(lambda: self.chooseGroup(path))
+            path != self._project
+            and self._project
+            and self.gated(lambda: self.chooseProject(path))
         ):
             return True
         try:
-            self.update_profile(last_project=path)
-        except SettingsDamaged as error:  # the group still holds for the session
-            self._fail("damaged-profile", str(error.path))
-        self._set_group(path)
+            self.update_settings(last_project=path)
+        except SettingsDamaged as error:  # the project still holds for the session
+            self._fail("damaged-user-settings", str(error.path))
+        self._set_project(path)
         return True
 
     @Slot(str, result=bool)
     @guarded(False)
     def setSection(self, name: str) -> bool:
-        """Show ``"bench"``, ``"experiments"`` or ``"runs"`` of the open group; the live bench is untouched."""
+        """Show ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
             self._fail("invalid", name)
             return False
@@ -286,23 +286,23 @@ class Shell(Bridge):
 
     @Slot()
     @guarded()
-    def leaveGroup(self) -> None:
-        """Work in no group (an open bench closes first, see `gated`)."""
-        if self._group and self.gated(self.leaveGroup):
+    def leaveProject(self) -> None:
+        """Work in no project (an open bench closes first, see `gated`)."""
+        if self._project and self.gated(self.leaveProject):
             return
-        self._set_group("")
+        self._set_project("")
 
     @Slot(str, result=bool)
     @guarded(False)
     def setScheme(self, value: str) -> bool:
-        """Use ``"system"``, ``"light"`` or ``"dark"``; kept in the profile when there is a user."""
+        """Use ``"system"``, ``"light"`` or ``"dark"``; kept in the settings when there is a user."""
         if value not in THEMES:
             self._fail("invalid", value)
             return False
         try:
-            self.update_profile(theme=value)
+            self.update_settings(theme=value)
         except SettingsDamaged as error:  # the scheme still holds for the session
-            self._fail("damaged-profile", str(error.path))
+            self._fail("damaged-user-settings", str(error.path))
         if self._user is None:
             self._session_scheme = value
         self._set_scheme(value)

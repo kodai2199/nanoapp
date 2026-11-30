@@ -16,7 +16,7 @@ pytest_plugins = ("tests.bridges_support",)
 
 
 def data(bridges: Set) -> Path:
-    return bridges.context.data_folder
+    return bridges.context.data_folder.path
 
 
 def test_no_users_in_a_data_folder_that_does_not_exist(bridges: Set) -> None:
@@ -142,7 +142,7 @@ def test_runs_and_last_run_count_every_run_below_the_user(bridges: Set) -> None:
     assert bridges.users.runCount(folder) == 3
 
 
-def test_the_language_of_the_profile_is_listed(bridges: Set) -> None:
+def test_the_language_of_the_settings_is_listed(bridges: Set) -> None:
     folder = bridges.users.create("a")
     write_json(
         data(bridges) / folder / SETTINGS, {"format": 1, "name": "a", "language": "it"}

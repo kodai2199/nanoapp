@@ -7,7 +7,7 @@ from typing import Any
 
 from nanoapp_core.experiments import Blocker
 from nanoapp_core.runcontrol import RunRefused
-from tests.bridges_support import enter_group, until
+from tests.bridges_support import enter_project, until
 from tests.queue_support import QueueSet, ready
 from tests.run_support import RunSet, collect_pairs
 
@@ -27,7 +27,7 @@ def test_a_control_that_could_not_be_made_is_told_to_the_window(
     run = run_set.run
     assert run.unavailable == ""
     run_set.base.context.control_factory = _fail("no control")
-    enter_group(run_set.base, "g")
+    enter_project(run_set.base, "g")
     until(lambda: run_set.base.bench.active, what="the bench")
     until(lambda: run.unavailable, what="the sentence")
     assert run.unavailable == "no control"
@@ -36,15 +36,15 @@ def test_a_control_that_could_not_be_made_is_told_to_the_window(
     refused = collect_pairs(run.refused, 2)
     run.start()
     assert refused and refused[0][1] in ("unavailable", "no-experiment")
-    run_set.base.shell.leaveGroup()
-    until(lambda: run.unavailable == "", what="the sentence gone with the group")
+    run_set.base.shell.leaveProject()
+    until(lambda: run.unavailable == "", what="the sentence gone with the project")
     assert run.blocker == {}
 
 
-def test_the_reason_goes_with_it_when_the_control_goes_after_the_group(
+def test_the_reason_goes_with_it_when_the_control_goes_after_the_project(
     run_set: RunSet,
 ) -> None:
-    """The group's reset can come before the hub clears its reason: once the hub says there is
+    """The project's reset can come before the hub clears its reason: once the hub says there is
     nothing unavailable, the blocker that named it goes too (a full run caught it left behind)."""
     run = run_set.run
     hub = run._hub
@@ -62,7 +62,7 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
 ) -> None:
     rs = queue_set.rs
     rs.base.context.queue_factory = _fail("no queue")
-    enter_group(rs.base, "g")
+    enter_project(rs.base, "g")
     until(lambda: rs.controls.made and rs.base.bench.active, what="the control")
     until(lambda: rs.run.unavailable, what="the sentence")
     assert rs.run.unavailable == "no queue"
@@ -75,7 +75,7 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     assert refused[1][:2] == ("run", "unavailable")
 
 
-def test_a_group_with_both_made_is_available(queue_set: QueueSet) -> None:
+def test_a_project_with_both_made_is_available(queue_set: QueueSet) -> None:
     ready(queue_set)
     assert queue_set.rs.run.unavailable == ""
     assert queue_set.rs.run.blocker.get("code") != "unavailable"

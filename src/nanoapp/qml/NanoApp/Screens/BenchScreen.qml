@@ -432,7 +432,7 @@ FocusScope {
         AppContentHeader {
             objectName: "benchHeader"
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-            crumbs: [Shell.userName, Shell.group.split("/").join(" / ")]
+            crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
             title: qsTr("Bench")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5

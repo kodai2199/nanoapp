@@ -1,4 +1,4 @@
-"""Leaving a group, or closing the window, while a run goes or entries wait: the sheet the
+"""Leaving a project, or closing the window, while a run goes or entries wait: the sheet the
 window shows for each state of `Run.leaving` (M6 step 9, part E, pieces 1 to 3).
 
 The fake control (`nanoapp._run_fake`) has no leaving states: the bridges drive it. A run
@@ -29,7 +29,7 @@ TITLE = "Transfer curve"
 
 
 def going(make: Make, state: str) -> ExperimentsScreen:
-    """The Experiments section of group `g` with the fake's state `state` told to the bridges."""
+    """The Experiments section of project `g` with the fake's state `state` told to the bridges."""
     screen = make(state=state)
     screen.seams.replay()
     run = screen.shown.bridges.run
@@ -97,12 +97,12 @@ def run_of(screen: ExperimentsScreen) -> Any:
     return screen.shown.bridges.run
 
 
-def in_group(screen: ExperimentsScreen) -> bool:
-    return screen.shown.bridges.shell.group == "g"
+def in_project(screen: ExperimentsScreen) -> bool:
+    return screen.shown.bridges.shell.project == "g"
 
 
-def at_the_groups(screen: ExperimentsScreen) -> bool:
-    return screen.shown.bridges.shell.group == ""
+def at_the_projects(screen: ExperimentsScreen) -> bool:
+    return screen.shown.bridges.shell.project == ""
 
 
 # --- every way out --------------------------------------------------------------------------
@@ -112,15 +112,15 @@ def way_escape(screen: ExperimentsScreen) -> None:
     screen.key(Qt.Key.Key_Escape)
 
 
-def way_all_groups(screen: ExperimentsScreen) -> None:
+def way_all_projects(screen: ExperimentsScreen) -> None:
     screen.shown.click(screen.find("backRow"))
 
 
-def way_group(screen: ExperimentsScreen) -> None:
+def way_project(screen: ExperimentsScreen) -> None:
     bridges = screen.shown.bridges
-    workspace = screen.shown.context.workspace
-    workspace.project_folder(workspace.user(bridges.shell.user), "other")
-    bridges.groups.refresh()
+    data_folder = screen.shown.context.data_folder
+    data_folder.project_folder(data_folder.user(bridges.shell.user), "other")
+    bridges.projects.refresh()
     screen.ctrl(Qt.Key.Key_K)
     screen.open_sheet("finder")
     screen.shown.type("other")
@@ -129,7 +129,7 @@ def way_group(screen: ExperimentsScreen) -> None:
 
 def way_user(screen: ExperimentsScreen) -> None:
     bridges = screen.shown.bridges
-    screen.shown.context.workspace.create_user("Second Person")
+    screen.shown.context.data_folder.create_user("Second Person")
     bridges.users.refresh()
     screen.ctrl(Qt.Key.Key_K)
     screen.open_sheet("finder")
@@ -143,8 +143,8 @@ def way_window(screen: ExperimentsScreen) -> None:
 
 WAYS: dict[str, Callable[[ExperimentsScreen], None]] = {
     "esc": way_escape,
-    "all groups": way_all_groups,
-    "group": way_group,
+    "all projects": way_all_projects,
+    "project": way_project,
     "user": way_user,
     "window": way_window,
 }
@@ -152,7 +152,7 @@ SCENES = ("running", "queue-idle", "queue")
 
 
 @pytest.mark.parametrize("way", WAYS)
-def test_every_way_out_asks_and_stay_keeps_the_group(
+def test_every_way_out_asks_and_stay_keeps_the_project(
     experiments_screen: Make, way: str
 ) -> None:
     screen = going(experiments_screen, "queue")
@@ -160,11 +160,11 @@ def test_every_way_out_asks_and_stay_keeps_the_group(
     shown_sheet(screen)
     assert run_of(screen).leaving == "asking"
     assert screen.focus_name() == "leavingStay"
-    assert in_group(screen)
+    assert in_project(screen)
     screen.key(Qt.Key.Key_Return)  # Stay has the focus
     until(lambda: closed(screen), what="the sheet to close")
     assert run_of(screen).leaving == ""
-    assert in_group(screen)
+    assert in_project(screen)
     assert screen.shown.window.isVisible()
     assert screen.seams.controls[-1].calls.count(("stop",)) == 0
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
@@ -180,7 +180,7 @@ def test_every_way_out_with_nothing_going_goes_straight_on(
         until(lambda: not screen.shown.window.isVisible(), what="the window to close")
         return
     WAYS[way](screen)
-    until(lambda: not in_group(screen), what="the group to go")
+    until(lambda: not in_project(screen), what="the project to go")
     assert run_of(screen).leaving == ""
     assert closed(screen)
 
@@ -249,7 +249,7 @@ def test_when_the_run_ends_and_nothing_waits_the_way_out_goes_on(
     way_escape(screen)
     shown_sheet(screen)
     ends(screen)
-    until(lambda: at_the_groups(screen), what="the group to go")
+    until(lambda: at_the_projects(screen), what="the project to go")
     until(lambda: closed(screen), what="the sheet to close")
 
 
@@ -263,7 +263,7 @@ def test_esc_is_stay(experiments_screen: Make) -> None:
     screen.key(Qt.Key.Key_Escape)
     until(lambda: closed(screen), what="the sheet to close")
     assert run_of(screen).leaving == ""
-    assert in_group(screen)
+    assert in_project(screen)
 
 
 def test_a_click_outside_does_not_dismiss_the_sheet(experiments_screen: Make) -> None:
@@ -291,7 +291,7 @@ def test_keys_behind_the_sheet_do_nothing(experiments_screen: Make) -> None:
     screen.key(Qt.Key.Key_2)
     assert sheet(screen).property("opened") is True
     assert run_of(screen).leaving == "asking"
-    assert in_group(screen)
+    assert in_project(screen)
 
 
 def test_the_stay_button_by_mouse_and_tab_reaches_both_buttons(
@@ -316,7 +316,7 @@ def test_leave_with_only_entries_waiting_clears_them_and_goes(
     way_escape(screen)
     shown_sheet(screen)
     screen.shown.click(screen.one("leavingConfirm"))
-    until(lambda: at_the_groups(screen), what="the group to go")
+    until(lambda: at_the_projects(screen), what="the project to go")
     assert ("clear",) in screen.seams.queues[-1].calls
     until(lambda: closed(screen), what="the sheet to close")
 
@@ -431,7 +431,7 @@ def test_nothing_dismisses_the_stopping_sheet_and_nothing_acts_behind_it(
     screen.shown.settle()
     assert sheet(screen).property("opened") is True
     assert run_of(screen).leaving == "stopping"
-    assert in_group(screen)
+    assert in_project(screen)
     assert screen.shown.window.close() is False
     assert run_of(screen).leaving == "stopping"
 
@@ -455,32 +455,34 @@ def test_leave_anyway_abandons_the_run_and_the_way_out_goes_on(
     screen, clock = stopping(experiments_screen)
     late(screen, clock)
     screen.shown.click(screen.one("leavingForce"))
-    until(lambda: at_the_groups(screen), what="the group to go")
+    until(lambda: at_the_projects(screen), what="the project to go")
     assert [c[0] for c in screen.seams.controls[-1].calls].count("abandon") == 1
     until(lambda: closed(screen), what="the sheet to close")
 
 
-def test_when_the_run_ends_the_sheet_goes_and_the_group_follows(
+def test_when_the_run_ends_the_sheet_goes_and_the_project_follows(
     experiments_screen: Make,
 ) -> None:
     screen, _ = stopping(experiments_screen, "queue")
     ends(screen)
-    until(lambda: at_the_groups(screen), what="the group to go")
+    until(lambda: at_the_projects(screen), what="the project to go")
     until(lambda: closed(screen), what="the sheet to close")
     assert run_of(screen).leaving == ""
     assert ("clear",) in screen.seams.queues[-1].calls
 
 
-def test_the_group_change_follows_a_run_that_ends_for_a_finder_choice(
+def test_the_project_change_follows_a_run_that_ends_for_a_finder_choice(
     experiments_screen: Make,
 ) -> None:
     screen = going(experiments_screen, "running")
-    way_group(screen)
+    way_project(screen)
     shown_sheet(screen)
     screen.shown.click(screen.one("leavingConfirm"))
     until(lambda: run_of(screen).leaving == "stopping", what="stopping")
     ends(screen)
-    until(lambda: screen.shown.bridges.shell.group == "other", what="the other group")
+    until(
+        lambda: screen.shown.bridges.shell.project == "other", what="the other project"
+    )
 
 
 # --- stuck (piece 3) ------------------------------------------------------------------------
@@ -528,7 +530,7 @@ def test_a_run_that_would_not_end_says_why_and_offers_leave_anyway_again(
     assert not present(screen, "leavingState")
     assert len(asked) == 1 and asked[0][1] is False
     assert screen.focus_name() != "leavingForce"  # the person Tabs to the danger button
-    assert in_group(screen)
+    assert in_project(screen)
 
 
 def test_stuck_starts_the_focus_on_the_sheet_and_enter_there_does_nothing(
@@ -568,12 +570,12 @@ def test_nothing_dismisses_the_stuck_sheet(experiments_screen: Make) -> None:
     assert run_of(screen).leaving == "stuck"
 
 
-def test_the_second_leave_anyway_closes_the_group_and_says_what_was_left_behind(
+def test_the_second_leave_anyway_closes_the_project_and_says_what_was_left_behind(
     experiments_screen: Make,
 ) -> None:
     screen, asked = stuck(experiments_screen)
     screen.shown.click(screen.one("leavingForce"))
-    until(lambda: at_the_groups(screen), what="the group to go")
+    until(lambda: at_the_projects(screen), what="the project to go")
     screen.shown.wait_until(lambda: present(screen, "leftRun"), "what was left")
     shown_sheet(screen)
     assert sheet(screen).property("title") == "The group was closed"

@@ -1,6 +1,6 @@
-"""Leaving a group, or closing the app, during a run or with entries waiting (M6 step 8b, part 2).
+"""Leaving a project, or closing the app, during a run or with entries waiting (M6 step 8b, part 2).
 
-Every way out of a group (leave, another group, another user, the window's close event) goes
+Every way out of a project (leave, another project, another user, the window's close event) goes
 through `Run.gate` first: nothing going and nothing waiting goes straight to the bench; else
 `Run.leaving` asks (Stay / Leave), and "Leave" clears the queue, asks the run to end and hands the
 way out to the bench once nothing is busy. Fakes record the order of calls.
@@ -20,7 +20,7 @@ from PySide6.QtGui import QCloseEvent
 from nanoapp import app
 from nanoapp_core.live import NotSafe
 from nanoapp_core.runcontrol import LeftBehind
-from tests.bridges_support import make_group, settle, until
+from tests.bridges_support import make_project, settle, until
 from tests.queue_support import FakeQueue, QueueSet, make_entry, ready
 from tests.run_support import FakeControl, collect_pairs
 
@@ -47,7 +47,7 @@ class Leave:
     window: Window
     gate: Any
     other: str
-    live: Any  # the live bench of group g (a later group has another)
+    live: Any  # the live bench of project g (a later project has another)
 
     @property
     def fake(self) -> FakeQueue:
@@ -83,11 +83,11 @@ class Leave:
 
 @pytest.fixture
 def leave(queue_set: QueueSet) -> Any:
-    """A user in group `g` with a second user and group, the bench, control and queue open."""
+    """A user in project `g` with a second user and project, the bench, control and queue open."""
     control = ready(queue_set)
     base = queue_set.rs.base
     other = base.users.create("second")
-    make_group(base, "h")
+    make_project(base, "h")
     window = Window()
     gate = app._close_gate(window, queue_set.rs.run.gate)
     yield Leave(queue_set, control, window, gate, other, queue_set.rs.live.live)
@@ -117,12 +117,12 @@ WAYS = [
     Way(
         "leave",
         lambda lv: lv.qs.rs.base.bench.leave(),
-        lambda lv: _shell(lv).group == "",
+        lambda lv: _shell(lv).project == "",
     ),
     Way(
-        "group",
-        lambda lv: _shell(lv).chooseGroup("h"),
-        lambda lv: _shell(lv).group == "h",
+        "project",
+        lambda lv: _shell(lv).chooseProject("h"),
+        lambda lv: _shell(lv).project == "h",
     ),
     Way(
         "user",
@@ -260,7 +260,7 @@ def test_the_windows_thread_never_waits_for_the_control(leave: Leave) -> None:
     leave.control.close_gate = block
     leave.going()
     leave.waiting()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     leave.run.leaveConfirm()  # would hang if it waited on `close`
     assert leave.run.leaving == "stopping"
     assert leave.control.called("close") == []
@@ -270,23 +270,23 @@ def test_the_windows_thread_never_waits_for_the_control(leave: Leave) -> None:
     until(lambda: leave.control.called("close"), what="the close, on its own thread")
     assert leave.control.threads["close"] != main
     block.set()
-    until(lambda: _shell(leave).group == "", what="the group left")
+    until(lambda: _shell(leave).project == "", what="the project left")
 
 
 def test_a_second_way_out_replaces_the_first(leave: Leave) -> None:
     leave.going()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     assert leave.run.leaving == "asking"
-    _shell(leave).chooseGroup("h")
+    _shell(leave).chooseProject("h")
     assert leave.run.leaving == "asking"
     leave.run.leaveConfirm()
     leave.ends()
-    until(lambda: _shell(leave).group == "h", what="the second way out")
+    until(lambda: _shell(leave).project == "h", what="the second way out")
 
 
 def test_a_second_way_out_while_stopping_replaces_the_first(leave: Leave) -> None:
     leave.going()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     leave.run.leaveConfirm()
     _shell(leave).chooseUser(leave.other)
     assert leave.run.leaving == "stopping"
@@ -304,7 +304,7 @@ def test_nothing_starts_or_is_added_while_leaving(leave: Leave, stage: str) -> N
     leave.waiting()
     run_refused = collect_pairs(leave.run.refused, 2)
     queue_refused = collect_pairs(leave.qs.queue.refused, 2)
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     if stage == "stopping":
         leave.run.leaveConfirm()
     assert leave.run.leaving == stage
@@ -333,7 +333,7 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
         ("leaveAnyway", "not-leaving"),
     ]
     leave.going()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     leave.run.leaveAnyway()  # still asking: nothing to force yet
     assert refused[-1] == ("leaveAnyway", "not-leaving")
     leave.run.leaveConfirm()
@@ -343,12 +343,12 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
     assert leave.run.leaving == "stopping"
 
 
-def test_another_group_while_asking_drops_the_question(leave: Leave) -> None:
-    """The group moved by other means (the kept change is gone with it)."""
+def test_another_project_while_asking_drops_the_question(leave: Leave) -> None:
+    """The project moved by other means (the kept change is gone with it)."""
     leave.going()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     assert leave.run.leaving == "asking"
-    leave.run._group_moved()
+    leave.run._project_moved()
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
     leave.run.leaveConfirm()
     assert leave.control.called("begin_close") == []
@@ -367,7 +367,7 @@ def stopping(leave: Leave) -> list[float]:
     now = clocked(leave)
     leave.going()
     leave.waiting()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     leave.run.leaveConfirm()
     assert leave.run.leaving == "stopping" and not leave.run.leaveCanForce
     return now
@@ -395,7 +395,7 @@ def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -
     now[0] += 10
     leave.run._leave_tick()
     leave.run.leaveAnyway()
-    until(lambda: _shell(leave).group == "", what="the group left")
+    until(lambda: _shell(leave).project == "", what="the project left")
     assert leave.control.threads["abandon"] != threading.current_thread().name
     assert leave.control.called("abandon") == [(app_reason(),)]
     assert leave.run.leaving == "" and not leave.run.leaveCanForce
@@ -445,9 +445,9 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     until(lambda: leave.run.leaving == "stuck", what="stuck")
     assert leave.run.leaveReason == "abandon-failed"
     assert leave.run.leaveCanForce  # "Leave anyway" stays possible
-    assert _shell(leave).group == "g" and not leave.live.called("close")
+    assert _shell(leave).project == "g" and not leave.live.called("close")
     leave.run.leaveAnyway()  # the second time: through the bench's own "Leave anyway"
-    until(lambda: _shell(leave).group == "", what="the group left regardless")
+    until(lambda: _shell(leave).project == "", what="the project left regardless")
     assert refused == [("leaveAnyway", "abandoned", WHAT_WAS_LEFT)]
     assert leave.run.leaving == "" and leave.run.leaveReason == ""
     assert leave.live.closed.is_set()
@@ -458,19 +458,19 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     assert leave.control.called("begin_close") == [()]
 
 
-def test_the_group_going_away_ends_the_question_for_good(leave: Leave) -> None:
+def test_the_project_going_away_ends_the_question_for_good(leave: Leave) -> None:
     stuck_for_good(leave)
     now = stopping(leave)
     now[0] += 10
     leave.run._leave_tick()
     leave.run.leaveAnyway()
     until(lambda: leave.run.leaving == "stuck", what="stuck")
-    leave.run._group_moved()
+    leave.run._project_moved()
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
     assert leave.run.leaveReason == "" and not leave.run.leaveCanForce
 
 
-# The group may stay: a cancel at M5's zero sheet leaves the control working (M6 step 8 fix X1).
+# The project may stay: a cancel at M5's zero sheet leaves the control working (M6 step 8 fix X1).
 
 
 def stuck_zero(leave: Leave) -> None:
@@ -478,11 +478,11 @@ def stuck_zero(leave: Leave) -> None:
 
 
 def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:
-    """Leave the group (with a run going), confirm, the run ends, the zero sticks, cancel."""
+    """Leave the project (with a run going), confirm, the run ends, the zero sticks, cancel."""
     bench = leave.qs.rs.base.bench
     if run:
         leave.going()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     if run:
         assert leave.run.leaving == "asking"
         leave.run.leaveConfirm()
@@ -491,7 +491,7 @@ def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:
     until(lambda: bench.stuck, what="the zero stuck")
     bench.cancelLeave()
     until(lambda: not bench.stuck and not bench.closing, what="the sheet cancelled")
-    assert _shell(leave).group == "g" and bench.active
+    assert _shell(leave).project == "g" and bench.active
 
 
 def a_run_starts_and_ends(leave: Leave, name: str) -> None:
@@ -514,14 +514,14 @@ def test_stop_and_leave_asks_the_run_to_stop_and_does_not_close_the_control(
 ) -> None:
     leave.going()
     leave.waiting()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     leave.run.leaveConfirm()
     assert leave.control.called("stop") != []
     assert leave.control.called("begin_close") == [] and not leave.control.closed
     assert leave.fake.called("clear") == [()] and leave.fake.called("close") == []
 
 
-def test_cancel_at_the_zero_sheet_after_stop_and_leave_keeps_the_group_usable(
+def test_cancel_at_the_zero_sheet_after_stop_and_leave_keeps_the_project_usable(
     leave: Leave,
 ) -> None:
     stuck_zero(leave)
@@ -554,10 +554,10 @@ def test_cancelling_first_and_leaving_again_works_in_either_order(
 
 def test_only_the_benchs_own_close_closes_the_control(leave: Leave) -> None:
     leave.going()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     leave.run.leaveConfirm()
     leave.ends()
-    until(lambda: _shell(leave).group == "", what="the group left")
+    until(lambda: _shell(leave).project == "", what="the project left")
     assert leave.control.closed and leave.control.called("begin_close") == [()]
 
 
@@ -567,7 +567,7 @@ def test_only_the_benchs_own_close_closes_the_control(leave: Leave) -> None:
 def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
     leave.going()
     leave.waiting()
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     assert leave.run.leaving == "asking" and leave.run.leaveFacts == facts(BOTH)
     leave.ends()
     nothing_running = {"running": False, "title": "", "waiting": 3, "queueOn": True}
@@ -575,14 +575,14 @@ def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
     assert leave.run.leaving == "asking"
     leave.waiting(1)
     until(lambda: leave.run.leaveFacts["waiting"] == 1, what="the queue's change")
-    assert leave.run.leaving == "asking" and _shell(leave).group == "g"
+    assert leave.run.leaving == "asking" and _shell(leave).project == "g"
     leave.waiting(0)  # nothing is lost any more: the way out goes on by itself
-    until(lambda: _shell(leave).group == "", what="the way out")
+    until(lambda: _shell(leave).project == "", what="the way out")
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
 
 
 # After a first "Leave anyway" the control is closed for good: a cancel at the zero sheet keeps
-# the group, so the hub makes another control and queue on the same live bench (M6 step 8 fix X6).
+# the project, so the hub makes another control and queue on the same live bench (M6 step 8 fix X6).
 
 
 def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_queue(
@@ -610,8 +610,8 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     assert order.index("control abandoned") < second
     assert order.index("queue made", second) > second
     assert leave.run.unavailable == "" and unavailable == []
-    assert _shell(leave).group == "g" and bench.active and leave.run.leaving == ""
-    # Start and the queue work again, on the new ones, without leaving the group.
+    assert _shell(leave).project == "g" and bench.active and leave.run.leaving == ""
+    # Start and the queue work again, on the new ones, without leaving the project.
     until(lambda: new.called("offers"), what="the offers")
     until(lambda: leave.run.folderName, what="the form checked")
     refused = collect_pairs(leave.run.refused, 2)
@@ -655,10 +655,10 @@ def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
 
 def test_the_question_goes_on_by_itself_when_the_queue_goes_off(leave: Leave) -> None:
     leave.fake.show(entries=(), on=True, position=1, total=2)
-    _shell(leave).leaveGroup()
+    _shell(leave).leaveProject()
     assert leave.run.leaving == "asking"
     leave.fake.show(on=False, position=0, total=0)
-    until(lambda: _shell(leave).group == "", what="the way out")
+    until(lambda: _shell(leave).project == "", what="the way out")
 
 
 def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
@@ -666,7 +666,9 @@ def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
     leave.live.zero_gate = gate  # the zero waits: the bench is closing meanwhile
     run_refused = collect_pairs(leave.run.refused, 2)
     queue_refused = collect_pairs(leave.qs.queue.refused, 2)
-    _shell(leave).leaveGroup()  # nothing going, nothing waiting: straight to the bench
+    _shell(
+        leave
+    ).leaveProject()  # nothing going, nothing waiting: straight to the bench
     until(lambda: leave.qs.rs.base.bench.closing, what="the bench closing")
     assert leave.run.leaving == "" and not leave.run.canStart
     leave.run.start()
@@ -678,7 +680,7 @@ def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
     assert leave.control.called("start") == []
     assert leave.fake.called("add") == [] and leave.fake.called("run") == []
     gate.set()
-    until(lambda: _shell(leave).group == "", what="the way out")
+    until(lambda: _shell(leave).project == "", what="the way out")
 
 
 @pytest.fixture
@@ -721,13 +723,13 @@ def test_leaving_while_the_queue_checks_its_next_entry_starts_nothing(
     queue.run()
     assert checking.wait(30)  # popped, `start` not yet asked
     assert not real_leave.run.busy
-    _shell(real_leave).leaveGroup()
+    _shell(real_leave).leaveProject()
     assert real_leave.run.leaving == "asking"
     assert real_leave.run.leaveFacts["queueOn"] is True
     real_leave.run.leaveConfirm()
     assert live.called("zero") == []  # the start in hand has not returned
     release.set()
-    until(lambda: _shell(real_leave).group == "", what="the way out")
+    until(lambda: _shell(real_leave).project == "", what="the way out")
     assert control.called("start") == []
 
 

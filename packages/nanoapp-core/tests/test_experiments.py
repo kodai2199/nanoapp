@@ -296,6 +296,7 @@ def test_a_name_and_labels_in_several_languages_pass_through_an_offer(tmp_path) 
     assert offer.problem is None
     assert offer.name == name
     assert offer.parameters[0]["label"] == name
+    assert offer.column_labels == {"vg": name}  # a column without a label has none
 
 
 def test_the_ref_of_an_offer_is_what_start_resolves(tmp_path) -> None:

@@ -1,5 +1,5 @@
 """One real run, by keys, on the page of an experiment (M6 step 9, part C): the simulated source
-meter and the core's test plugin `scenarios`, off-screen, a real worker process each. The group is
+meter and the core's test plugin `scenarios`, off-screen, a real worker process each. The project is
 opened and the bench made ready through the bridges (the bench screen's flow has its own test);
 from the Experiments section on, only keys. Waits are on properties, never fixed sleeps."""
 
@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
-from tests.bridges_support import enter_group, gone, real_factory, until, worker_token  # noqa: F401
+from tests.bridges_support import enter_project, gone, real_factory, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.item_walk import items_named
 from tests.test_bridges_run_real import LIMITS, REF, real_control
@@ -97,9 +97,12 @@ class Keys:
 
 def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
     bridges = shown.bridges
-    enter_group(
+    enter_project(
         SimpleNamespace(
-            context=ctx, shell=bridges.shell, users=bridges.users, groups=bridges.groups
+            context=ctx,
+            shell=bridges.shell,
+            users=bridges.users,
+            projects=bridges.projects,
         )  # type: ignore[arg-type]
     )
     bench = bridges.bench
@@ -209,7 +212,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     assert keys.points() > 0
 
     pids |= set(bench._live.pids())
-    shown.bridges.shell.leaveGroup()
+    shown.bridges.shell.leaveProject()
     until(lambda: not bench.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
     assert shown.warnings == []

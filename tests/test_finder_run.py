@@ -152,11 +152,11 @@ def test_the_commands_follow_the_run_when_its_state_changes(
     )
 
 
-def test_a_group_not_open_has_none_of_them(experiments_screen: Make) -> None:
+def test_a_project_not_open_has_none_of_them(experiments_screen: Make) -> None:
     screen = experiments_screen(state="list")
     assert commands(screen)
     screen.shown.bridges.bench.leave()
-    until(lambda: screen.shown.bridges.shell.group == "", what="the groups")
+    until(lambda: screen.shown.bridges.shell.project == "", what="the projects")
     until(lambda: commands(screen) == [], what="no run commands")
 
 
@@ -251,8 +251,8 @@ def test_export_reaches_the_bridge(
 # a run opened in the Runs section -----------------------------------------------------
 
 
-def _one_run(group: Path) -> None:
-    make_record_run(group / "r-done", started=stamp(0), name="S12", points=5)
+def _one_run(project: Path) -> None:
+    make_record_run(project / "r-done", started=stamp(0), name="S12", points=5)
 
 
 def test_a_run_opened_in_runs_offers_its_exports_and_the_list_does_not(

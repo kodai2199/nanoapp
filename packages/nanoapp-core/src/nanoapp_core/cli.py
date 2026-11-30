@@ -692,7 +692,7 @@ def _runs(data, user, project, to, out) -> int:
         (
             _local(run.started),
             run.state,
-            run.experiment,
+            plain_text(run.experiment),
             run.name,
             str(run.points),
             run.folder.relative_to(data).as_posix(),

@@ -274,7 +274,7 @@ FocusScope {
             AppContentHeader {
                 objectName: "runsHeader"
                 initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-                crumbs: [Shell.userName, Shell.group.split("/").join(" / ")]
+                crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
                 title: qsTr("Runs")
                 subtitle: root.subtitle
                 Layout.fillWidth: true

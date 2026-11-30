@@ -185,7 +185,7 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
         lambda: len(screen.fake.made) == 2 and screen.bench.active, what="a new bench"
     )
     assert first.closed.is_set() and screen.live is not first
-    assert screen.shown.bridges.shell.group != ""  # the group was not left
+    assert screen.shown.bridges.shell.project != ""  # the project was not left
     assert screen.shown.warnings == []
 
 

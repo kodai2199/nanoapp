@@ -1,4 +1,4 @@
-"""The Runs bridge's jobs: a group left, the app closed, the notifier, the collector (M6 step 7a).
+"""The Runs bridge's jobs: a project left, the app closed, the notifier, the collector (M6 step 7a).
 
 Same rules as the Bench bridge's: a job holds plain data and a weak notifier, never the bridge or a
 QObject; the end of a job is delivered on the window's thread; nothing waits for a job but `shutdown()`.
@@ -39,104 +39,108 @@ def collector_as_found(qapp: object) -> Iterator[None]:
     assert app_module._gc_users == 0, "an app was left running"
 
 
-# a run being opened when the group changes
+# a run being opened when the project changes
 
 
-def test_a_run_being_opened_when_the_group_is_left_is_dropped(rig, held) -> None:
-    group = rig()
-    folder = group.real("r")
-    group.reload()
+def test_a_run_being_opened_when_the_project_is_left_is_dropped(rig, held) -> None:
+    project = rig()
+    folder = project.real("r")
+    project.reload()
     gate = held("_read_opened")
-    refused, done = signals(group.runs)
-    group.runs.open(str(folder))
+    refused, done = signals(project.runs)
+    project.runs.open(str(folder))
     until(gate.started.is_set, what="the slow job")
-    assert group.bridges.shell.chooseGroup(make_other(group))
+    assert project.bridges.shell.chooseProject(make_other(project))
     gate.let_go()
-    until(lambda: not group.runs._jobs, what="the job's end delivered")
-    assert group.runs.opened == {} and group.runs.plots == [] and group.runs.log == []
+    until(lambda: not project.runs._jobs, what="the job's end delivered")
+    assert (
+        project.runs.opened == {}
+        and project.runs.plots == []
+        and project.runs.log == []
+    )
     assert refused == [] and done == []
 
 
-def make_other(group) -> str:
-    from tests.bridges_support import make_group
+def make_other(project) -> str:
+    from tests.bridges_support import make_project
 
-    return make_group(group.bridges, "h")
+    return make_project(project.bridges, "h")
 
 
 def test_closing_the_run_while_it_is_being_read_drops_the_result(rig, held) -> None:
-    group = rig()
-    folder = group.real("r")
-    group.reload()
+    project = rig()
+    folder = project.real("r")
+    project.reload()
     gate = held("_read_opened")
-    group.runs.open(str(folder))
+    project.runs.open(str(folder))
     until(gate.started.is_set, what="the slow job")
-    group.runs.close()
+    project.runs.close()
     gate.let_go()
-    until(lambda: not group.runs._jobs, what="the job's end delivered")
-    assert group.runs.opened == {}
+    until(lambda: not project.runs._jobs, what="the job's end delivered")
+    assert project.runs.opened == {}
 
 
 def test_a_newer_open_wins_over_an_older_one(rig, held) -> None:
-    group = rig()
-    first, second = group.real("a", name="A"), group.real("b", name="B")
-    group.reload()
+    project = rig()
+    first, second = project.real("a", name="A"), project.real("b", name="B")
+    project.reload()
     gate = held("_read_opened")
-    group.runs.open(str(first))
+    project.runs.open(str(first))
     until(gate.started.is_set, what="the first job")
     gate.let_go()
-    until(lambda: not group.runs._jobs, what="the first")
-    group.runs.close()
-    group.runs.open(str(second))
-    until(lambda: group.runs.opened.get("name") == "B", what="the second")
+    until(lambda: not project.runs._jobs, what="the first")
+    project.runs.close()
+    project.runs.open(str(second))
+    until(lambda: project.runs.opened.get("name") == "B", what="the second")
 
 
 # closing the app while a job runs
 
 
 def test_shutdown_waits_for_a_job_and_never_delivers_its_result(rig, held) -> None:
-    group = rig()
-    group.run("a")
+    project = rig()
+    project.run("a")
     gate = held("_read_list")
-    group.runs.reload()
+    project.runs.reload()
     until(gate.started.is_set, what="the job")
     timer = threading.Timer(0.2, gate.let_go)
     timer.start()
     try:
-        group.runs.shutdown()  # waits until the timer lets the job go
+        project.runs.shutdown()  # waits until the timer lets the job go
     finally:
         timer.join()
-    assert not group.runs._jobs
-    assert group.runs.rows == []  # the result is left unread
-    group.runs.release()
+    assert not project.runs._jobs
+    assert project.runs.rows == []  # the result is left unread
+    project.runs.release()
 
 
 def test_shutdown_does_not_wait_for_ever_for_a_job_that_does_not_end(
     rig, held, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(runs_module, "JOIN_WAIT", 0.05)
-    group = rig()
-    group.run("a")
+    project = rig()
+    project.run("a")
     gate = held("_read_list")
-    group.runs.reload()
+    project.runs.reload()
     until(gate.started.is_set, what="the job")
-    group.runs.shutdown()
+    project.runs.shutdown()
     assert "did not end" in caplog.text
-    group.runs.release()
+    project.runs.release()
     gate.let_go()  # the stray job ends into a released bridge
     until(
         lambda: not any(t.name == "nanoapp-runs-list" for t in threading.enumerate()),
         what="the thread",
     )
-    assert group.runs.rows == []
+    assert project.runs.rows == []
 
 
 def test_a_bridge_shut_down_starts_no_more_jobs(rig) -> None:
-    group = rig()
-    group.settle()
-    group.runs.shutdown()
-    group.runs.reload()
-    assert not group.runs._jobs and not group.runs.loading
-    group.runs.release()
+    project = rig()
+    project.settle()
+    project.runs.shutdown()
+    project.runs.reload()
+    assert not project.runs._jobs and not project.runs.loading
+    project.runs.release()
 
 
 # the notifier
@@ -145,26 +149,26 @@ def test_a_bridge_shut_down_starts_no_more_jobs(rig) -> None:
 def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
     rig, held
 ) -> None:
-    group = rig()
-    group.run("a")
-    group.settle()
+    project = rig()
+    project.run("a")
+    project.settle()
     gate = held("_read_list")
     told: list[int] = []
-    real = group.runs._relay._on_job
+    real = project.runs._relay._on_job
 
     def on_job(job) -> None:
         told.append(threading.get_ident())
         real(job)
 
-    group.runs._relay._on_job = on_job
-    group.runs.reload()
+    project.runs._relay._on_job = on_job
+    project.runs.reload()
     until(gate.started.is_set, what="the job")
-    (job,) = group.runs._jobs
+    (job,) = project.runs._jobs
     assert not reaches_qobject(job.on_done) and not reaches_qobject(job.work)
     gate.let_go()
     until(lambda: told, what="the job's end")
     assert told == [threading.get_ident()]
-    assert paths(group.runs.rows) == ["a"]
+    assert paths(project.runs.rows) == ["a"]
 
 
 def test_the_last_reference_to_a_notifier_dropped_on_a_thread_destroys_no_qobject(
@@ -172,10 +176,10 @@ def test_the_last_reference_to_a_notifier_dropped_on_a_thread_destroys_no_qobjec
 ) -> None:
     import shiboken6
 
-    group = rig()
-    relay = weakref.ref(group.runs._relay)
-    holder = [group.runs._notifier]
-    group.runs._notifier = runs_module._Notifier(group.runs._relay)
+    project = rig()
+    relay = weakref.ref(project.runs._relay)
+    holder = [project.runs._notifier]
+    project.runs._notifier = runs_module._Notifier(project.runs._relay)
     dropped: list[int] = []
 
     def release() -> None:
@@ -189,7 +193,7 @@ def test_the_last_reference_to_a_notifier_dropped_on_a_thread_destroys_no_qobjec
     assert (
         relay() is not None
         and shiboken6.isValid(relay())
-        and shiboken6.isValid(group.runs)
+        and shiboken6.isValid(project.runs)
     )
 
 
@@ -250,11 +254,11 @@ def test_closing_with_a_list_being_read_frees_the_bridge_by_counting_on_the_gui_
 ) -> None:
     running, context = make(tmp_path)
     bridges = running.bridges
-    user = context.workspace.create_user("u")
-    quick_run(context.workspace.project_folder(user, "g") / "r")
+    user = context.data_folder.create_user("u")
+    quick_run(context.data_folder.project_folder(user, "g") / "r")
     bridges.users.refresh()
     assert bridges.shell.chooseUser("u")
-    assert bridges.shell.chooseGroup("g")
+    assert bridges.shell.chooseProject("g")
     assert bridges.runs.loading or bridges.runs.total in (0, 1)
     ref = weakref.ref(bridges.runs)
     died: list[int] = []
@@ -279,14 +283,14 @@ def test_the_timer_collecting_while_a_list_is_read_never_runs_off_the_gui_thread
     running, context = make(tmp_path)
     try:
         bridges = running.bridges
-        workspace = context.workspace
-        user = workspace.create_user("u")
+        data_folder = context.data_folder
+        user = data_folder.create_user("u")
         for index in range(30):
-            quick_run(workspace.project_folder(user, "g") / f"r{index}")
+            quick_run(data_folder.project_folder(user, "g") / f"r{index}")
         bridges.users.refresh()
         seen: list[int] = []
         gc.callbacks.append(lambda phase, info: seen.append(threading.get_ident()))
-        assert bridges.shell.chooseUser("u") and bridges.shell.chooseGroup("g")
+        assert bridges.shell.chooseUser("u") and bridges.shell.chooseProject("g")
         pump(lambda: not bridges.runs.loading and bridges.runs.total == 30, "the list")
         pump(lambda: len(seen) >= 3, "the timer collecting")
     finally:

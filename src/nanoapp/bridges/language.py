@@ -104,6 +104,7 @@ class Language(Bridge):
             self.engine.retranslate()
         if code != self._language:
             self._language = code
+            self._context.language = code
             self.languageChanged.emit()
 
     def close(self) -> None:
@@ -120,14 +121,14 @@ class Language(Bridge):
     @Slot(str, result=bool)
     @guarded(False)
     def setLanguage(self, code: str) -> bool:
-        """Use ``code``; kept in the settings and in the chosen user's profile."""
+        """Use ``code``; kept in the settings and in the chosen user's settings."""
         if not self._available(code):
             self._fail("invalid", code)
             return False
         try:
-            self._shell.update_profile(language=code)
+            self._shell.update_settings(language=code)
         except SettingsDamaged as error:  # the language still holds for the session
-            self._fail("damaged-profile", str(error.path))
+            self._fail("damaged-user-settings", str(error.path))
         self._apply(code)
         self._context.settings.language = code
         self._context.save()

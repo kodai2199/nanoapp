@@ -104,15 +104,15 @@ def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
 APP_VIEWS = (
     "start",
     "start-empty",
-    "start-nogroups",
+    "start-noprojects",
     "start-filter-none",
-    "group",
+    "project",
     "finder",
     "card-menu",
     "user-menu",
     "settings",
-    "new-group",
-    "remove-group",
+    "new-project",
+    "remove-project",
     "warning",
     "new-user",
     "remove-user",
@@ -158,18 +158,18 @@ def test_the_sample_folder_has_users_with_different_runs_and_projects(
     from nanoapp_core.datafolder import DataFolder
 
     _build_sample(tmp_path, "dark", "en")
-    workspace = DataFolder(tmp_path)
-    users = workspace.users()
+    data_folder = DataFolder(tmp_path)
+    users = data_folder.users()
     assert [u.settings.name for u in users] == [
         "Anna Rossi",
         "Bruno Verdi",
         "Chiara Neri",
     ]
     assert {u.settings.theme for u in users} == {"dark"}
-    counts = [workspace.stats(u.folder).count for u in users]
+    counts = [data_folder.stats(u.folder).count for u in users]
     assert len(set(counts)) == 3 and counts[2] == 0
-    groups = workspace.projects(users[0])
-    assert "Graphene FETs · transfer" in groups and "MoS₂ pilot" in groups
+    projects = data_folder.projects(users[0])
+    assert "Graphene FETs · transfer" in projects and "MoS₂ pilot" in projects
     assert counts[0] == 14
 
 
@@ -393,20 +393,20 @@ def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
     from nanoapp import _runs_fake
     from nanoapp.bridges import runs as runs_module, trash
 
-    group = tmp_path / "g"
-    group.mkdir()
-    _runs_fake.write(group, "list")
+    project = tmp_path / "g"
+    project.mkdir()
+    _runs_fake.write(project, "list")
     records = [
         json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        for folder in sorted(group.glob("run-*"))
+        for folder in sorted(project.glob("run-*"))
     ]
     assert len(records) == 8
     assert {r["state"] for r in records} == {"done", "aborted", "failed", "running"}
     assert any(r["safe"] is False for r in records)
     assert any(r["instruments"][0]["simulated"] for r in records)
     with pytest.raises(FileExistsError):  # nothing is removed to make room
-        _runs_fake.write(group, "list")
-    assert len(list(group.glob("run-*"))) == 8
+        _runs_fake.write(project, "list")
+    assert len(list(project.glob("run-*"))) == 8
     fresh = tmp_path / "fresh"
     fresh.mkdir()
     _runs_fake.write(fresh, "empty")

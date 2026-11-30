@@ -15,9 +15,9 @@ FocusScope {
     property bool settingsWarningClosed: false
     readonly property bool blocked: Settings.problem !== ""
     readonly property bool welcome: Users.users.length === 0 || Shell.user === ""
-    readonly property bool noGroups: !root.welcome && Groups.groups.length === 0
+    readonly property bool noGroups: !root.welcome && Projects.projects.length === 0
     readonly property string query: find.text.trim().toLowerCase()
-    readonly property var rows: Groups.groups.filter(
+    readonly property var rows: Projects.projects.filter(
         group => root.query === "" || group.name.toLowerCase().includes(root.query)
                  || group.path.toLowerCase().includes(root.query))
     readonly property bool nothingFound: !root.welcome && !root.noGroups && root.rows.length === 0
@@ -58,10 +58,10 @@ FocusScope {
     readonly property string subtitle: {
         if (root.welcome)
             return qsTr("Three steps to your first measurement.")
-        const count = Groups.groups.length
+        const count = Projects.projects.length
         if (count === 0)
             return qsTr("No groups yet")
-        const last = Groups.groups.find(group => group.path === Shell.lastGroup)
+        const last = Projects.projects.find(group => group.path === Shell.lastProject)
         if (!last)
             return qsTr("%n group(s)", "", count)
         return last.lastRun !== ""
@@ -101,7 +101,7 @@ FocusScope {
     function open(index) {
         const row = root.rows[index]
         if (row)
-            Shell.chooseGroup(row.path)
+            Shell.chooseProject(row.path)
     }
 
     function activate(index) {
@@ -147,7 +147,7 @@ FocusScope {
     Connections {
         target: Shell
         function onUserChanged() {
-            root.currentPath = Shell.lastGroup
+            root.currentPath = Shell.lastProject
             find.text = ""
             root.reselect()
         }

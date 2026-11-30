@@ -1,6 +1,6 @@
 """The Run bridge: the form of the experiment opened, and the run that goes (or went last).
 
-The form is kept per experiment while the group is open. The run comes from the control's
+The form is kept per experiment while the project is open. The run comes from the control's
 `RunView`, read on the window's thread whenever the control says it changed (through a feed:
 never touched from a core thread). Every refusal of the core is `refused(action, code, detail)`;
 a blocker's detail is JSON text (a list), a form field's is its name.
@@ -35,6 +35,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QGuiApplication
 
+from nanoapp.bridges._text import column_label, in_language
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.bench import Bench
@@ -59,7 +60,7 @@ LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
 FINAL = ("done", "aborted", "failed")
 OLDER_LINES = "Older lines are in the log file only."
 LEAVE_FORCE_AFTER = 10.0  # seconds in "stopping" before "Leave anyway" is offered
-ABANDON_REASON = "The group was left while the run was still going: it was abandoned."
+ABANDON_REASON = "The project was left while the run was still going: it was abandoned."
 
 
 def copy_text(text: str) -> None:
@@ -93,11 +94,11 @@ def _typed(spec: Mapping[str, Any], value: object) -> object:
     return value if isinstance(value, str) else _text(value)
 
 
-def _parameter(spec: Mapping[str, Any]) -> dict[str, Any]:
+def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
     return {
         "name": str(spec["name"]),
-        "label": str(spec.get("label") or spec["name"]),
-        "help": str(spec.get("help") or ""),
+        "label": in_language(spec.get("label"), language) or str(spec["name"]),
+        "help": in_language(spec.get("help"), language),
         "kind": _kind(spec),
         "unit": str(spec.get("unit") or ""),
         "min": spec.get("min"),
@@ -107,7 +108,7 @@ def _parameter(spec: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _experiment_map(offer: Offer) -> dict[str, Any]:
+def _experiment_map(offer: Offer, language: str) -> dict[str, Any]:
     plots = []
     for plot in offer.plots:
         found = _plot_spec(plot)
@@ -115,11 +116,16 @@ def _experiment_map(offer: Offer) -> dict[str, Any]:
             plots.append({"x": found[0], "y": found[1]})
     return {
         "ref": offer.ref,
-        "name": offer.name,
+        "name": in_language(offer.name, language),
         "plugin": offer.plugin,
-        "parameters": [_parameter(spec) for spec in offer.parameters],
+        "parameters": [_parameter(spec, language) for spec in offer.parameters],
         "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
         "plots": plots,
+        # the plots' columns by id, named in the language (the id when the plugin gives no label)
+        "columns": {
+            name: column_label(offer.column_labels, name, language)
+            for name in dict.fromkeys(c for p in plots for c in (p["x"], p["y"]))
+        },
     }
 
 
@@ -128,14 +134,14 @@ def _defaults(offer: Offer) -> dict[str, object]:
 
 
 def _read_start(
-    workspace: Any, folder: Path | None, name: str
+    data_folder: Any, folder: Path | None, name: str
 ) -> tuple[Mapping | None, str]:
-    """What a new form starts from: the last values of the experiment in the group, and the
-    sample of the group's newest run."""
+    """What a new form starts from: the last values of the experiment in the project, and the
+    sample of the project's newest run."""
     if folder is None:
         return None, ""
     values = last_values(folder, name)
-    runs = workspace.runs(folder, below=False)
+    runs = data_folder.runs(folder, below=False)
     sample = ""
     if runs:
         sample = max(runs, key=lambda run: (run.started, run.folder.name)).sample
@@ -445,6 +451,9 @@ class Run(Bridge):
         )
         self._plot_feeds: list[PlotFeed] = []
         self._plot_columns: list[tuple[str, str]] = []
+        self._plot_offer: Offer | None = (
+            None  # whose column labels name the plots' axes
+        )
         self._pending_lines: list[dict[str, str]] = []
         self._jobs: set[Job] = set()
         self._token = 0
@@ -477,7 +486,7 @@ class Run(Bridge):
         self._leave_timer.timeout.connect(self._leave_tick)
         shell.gate = (
             self.gate
-        )  # every way out of a group asks here first, then the bench
+        )  # every way out of a project asks here first, then the bench
         experiments.on_open = self._open
         experiments.offersChanged.connect(self._offers_changed)
         runs.valuesWanted.connect(self.useValues)
@@ -485,8 +494,8 @@ class Run(Bridge):
         closing = getattr(bench, "closingChanged", None)
         if closing is not None:  # the bench zeroing or closing: nothing may start
             closing.connect(self._sync_can_start)
-        shell.groupChanged.connect(self._group_moved)
-        shell.userChanged.connect(self._group_moved)
+        shell.projectChanged.connect(self._project_moved)
+        shell.userChanged.connect(self._project_moved)
         for signal in (
             bench.rolesChanged,
             bench.instrumentsChanged,
@@ -601,7 +610,7 @@ class Run(Bridge):
 
     def _open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
-        then the last values of the group, read in a job)."""
+        then the last values of the project, read in a job)."""
         self._offer = offer
         form = self._forms.get(offer.ref)
         if form is None:
@@ -612,9 +621,9 @@ class Run(Bridge):
 
     def _read_last(self, offer: Offer, form: _Form) -> None:
         user = self._shell.current_user()
-        group = self._shell.group
-        folder = user.folder / group if user is not None and group else None
-        workspace = self._context.workspace
+        project = self._shell.project
+        folder = user.folder / project if user is not None and project else None
+        data_folder = self._context.data_folder
         name = offer.name
         form.read = True
         self._jobs.add(
@@ -622,7 +631,7 @@ class Run(Bridge):
                 self._feed,
                 "last",
                 (offer.ref, self._token),
-                lambda: _read_start(workspace, folder, name),
+                lambda: _read_start(data_folder, folder, name),
             )
         )
 
@@ -632,7 +641,7 @@ class Run(Bridge):
             self._set(experiment={}, values={}, name="", sample="", notes="")
             return
         self._set(
-            experiment=_experiment_map(offer),
+            experiment=_experiment_map(offer, self._context.language),
             values=dict(form.values),
             name=form.name,
             sample=form.sample,
@@ -775,13 +784,23 @@ class Run(Bridge):
         self._show_form()
         self._shell.setSection("experiments")
 
+    def relabel(self) -> None:
+        """The app's language changed: the shown experiment again, its texts in it."""
+        offer, language = self._plot_offer, self._context.language
+        if offer is not None:
+            for feed, (x, y) in zip(self._plot_feeds, self._plot_columns):
+                feed.xName = column_label(offer.column_labels, x, language)
+                feed.yName = column_label(offer.column_labels, y, language)
+        if self._offer is not None:
+            self._set(experiment=_experiment_map(self._offer, self._context.language))
+
     def _offers_changed(self) -> None:
         offer = self._offer
         if offer is not None:
             fresh = self._experiments.offer(offer.ref)
             if fresh is not None and fresh is not offer:
                 self._offer = fresh
-                self._set(experiment=_experiment_map(fresh))
+                self._set(experiment=_experiment_map(fresh, self._context.language))
         wanted = self._wanted
         if wanted is not None and not self._experiments.loading:
             self._wanted = None
@@ -915,7 +934,9 @@ class Run(Bridge):
         """Give the form a request taken back from the queue and show its experiment.
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
         if self._d["locked"]:
-            return "locked"  # a run of this group goes: its form is not ours to change
+            return (
+                "locked"  # a run of this project goes: its form is not ours to change
+            )
         offer = self._experiments.offer(request.experiment)
         if offer is None:
             return "not-found"
@@ -1009,7 +1030,7 @@ class Run(Bridge):
             self.refused.emit("start", "internal", _one_line(error))
         self._schedule()
 
-    # Leaving the group (or the app) while a run goes or runs wait.
+    # Leaving the project (or the app) while a run goes or runs wait.
 
     def is_leaving(self) -> bool:
         """True while the way out is being asked or made, the bench's own included (it
@@ -1070,7 +1091,7 @@ class Run(Bridge):
 
     @Slot()
     def leaveStay(self) -> None:
-        """Drop the way out that was asked: the group stays as it is."""
+        """Drop the way out that was asked: the project stays as it is."""
         if self._d["leaving"] != "asking":
             self.refused.emit("leaveStay", "not-asking", "")
             return
@@ -1093,7 +1114,7 @@ class Run(Bridge):
                 log.exception("The queue was not cleared")
         control = self._hub.control
         if control is not None:
-            try:  # a stop, never `begin_close`: the group may stay (a cancel at the zero sheet)
+            try:  # a stop, never `begin_close`: the project may stay (a cancel at the zero sheet)
                 control.stop()
             except Exception:
                 log.exception("The run was not asked to end")
@@ -1157,7 +1178,7 @@ class Run(Bridge):
     @_safely("leaveAnyway")
     def leaveAnyway(self) -> None:
         """A run that will not end: stop waiting. First time the control `abandon`s it (off the
-        window's thread); if that cannot, `leaving` is "stuck" and a second time closes the group
+        window's thread); if that cannot, `leaving` is "stuck" and a second time closes the project
         regardless through the bench's own "Leave anyway", saying what was left behind."""
         state = self._d["leaving"]
         if state not in ("stopping", "stuck"):
@@ -1214,7 +1235,7 @@ class Run(Bridge):
         self._go_through(title, job.outcome[1])
 
     def _go_through(self, title: str, left: LeftBehind) -> None:
-        """Close the group through the bench regardless, and say what was left behind."""
+        """Close the project through the bench regardless, and say what was left behind."""
         kept = self._leave_ended()
         if kept is not None:
             change, hold = kept
@@ -1346,6 +1367,8 @@ class Run(Bridge):
         self._log.clear()
         offer = self._experiments.offer(view.experiment) if view.experiment else None
         feeds, columns, maps = [], [], []
+        language = self._context.language
+        self._plot_offer = offer
         if offer is not None:
             units = dict(offer.columns)
             for plot in offer.plots:
@@ -1355,8 +1378,10 @@ class Run(Bridge):
                 x, y, log_y = spec
                 feed = PlotFeed(self)
                 feed.logY = log_y
-                feed.xName, feed.xUnit = x, units.get(x, "")
-                feed.yName, feed.yUnit = y, units.get(y, "")
+                feed.xName = column_label(offer.column_labels, x, language)
+                feed.xUnit = units.get(x, "")
+                feed.yName = column_label(offer.column_labels, y, language)
+                feed.yUnit = units.get(y, "")
                 feeds.append(feed)
                 columns.append((x, y))
                 maps.append({"title": f"{y} / {x}", "feed": feed, "logY": log_y})
@@ -1493,7 +1518,7 @@ class Run(Bridge):
         folder = self._folder("showFolder")
         if folder is None:
             return
-        shown = show_folder(folder, self._context.data_folder)
+        shown = show_folder(folder, self._context.data_folder.path)
         if shown is None:
             self.refused.emit("showFolder", "not-found", str(folder))
         elif not shown:
@@ -1605,7 +1630,7 @@ class Run(Bridge):
 
     def _gone(self, before: Any = None) -> None:
         """The control went (the bench is closing): nothing here is going or can start, whatever
-        the last view said; the last result stays until the group moves."""
+        the last view said; the last result stays until the project moves."""
         self._last_view(before)
         self._tick_timer.stop()
         self._form_ok = False
@@ -1613,8 +1638,8 @@ class Run(Bridge):
         if self._d["state"] not in ("idle", "done", "aborted", "failed"):
             self._set(state="idle")
 
-    def _group_moved(self) -> None:
-        """Another group (or none), or another user: what was typed is dropped."""
+    def _project_moved(self) -> None:
+        """Another project (or none), or another user: what was typed is dropped."""
         self._token += 1
         self._kept = None
         self._abandoning = False

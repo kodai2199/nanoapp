@@ -1,4 +1,4 @@
-"""The Queue bridge: several runs in a row, fed by the core's `RunQueue` of the open group.
+"""The Queue bridge: several runs in a row, fed by the core's `RunQueue` of the open project.
 
 The view comes from the queue on core threads, through the hub's weak pipe, and is read on the
 window's thread. What reads plugin files (adding, starting the feed) runs in a job, one at a
@@ -17,6 +17,7 @@ from typing import Any
 from nanoapp_core.runcontrol import RunRefused
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
@@ -161,6 +162,10 @@ class Queue(Bridge):
         if "on" in changed:
             self._run.queue_moved()  # Start's `canStart` follows the queue
 
+    def relabel(self) -> None:
+        """The app's language changed: the entries again, their texts in it."""
+        self._on_changed()
+
     def _on_changed(self) -> None:
         if self._shut:
             return
@@ -199,9 +204,13 @@ class Queue(Bridge):
         )
 
     def _entry(self, entry: Any, first: bool) -> dict[str, Any]:
+        language = self._context.language
         offer = self._experiments.offer(entry.request.experiment)
         labels = (
-            {str(s["name"]): str(s.get("label") or s["name"]) for s in offer.parameters}
+            {
+                str(s["name"]): in_language(s.get("label"), language) or str(s["name"])
+                for s in offer.parameters
+            }
             if offer
             else {}
         )
@@ -217,14 +226,14 @@ class Queue(Bridge):
         ]
         return {
             "id": entry.id,
-            "title": entry.title,
+            "title": in_language(entry.title, language),
             "experiment": entry.request.experiment,
             "differs": differs,
             "next": first,
         }
 
     def _control_moved(self, now: Any, before: Any) -> None:
-        """A group opened or went: what jobs told of the other queue is dropped."""
+        """A project opened or went: what jobs told of the other queue is dropped."""
         self._token += 1
         self._later.clear()
         self._on_changed()
@@ -235,7 +244,7 @@ class Queue(Bridge):
         self.refused.emit(action, code, detail)
 
     def _ready(self, action: str) -> Any:
-        """The group's queue, or None after saying why not."""
+        """The project's queue, or None after saying why not."""
         if self.leaving():
             self._refuse(action, "leaving")
             return None
@@ -308,7 +317,7 @@ class Queue(Bridge):
     def edit(self, entry_id: int) -> None:
         """Take the entry out of the queue and give it to the form, opening its experiment.
 
-        Refused `locked`, before the entry is touched, while a run of the group goes (the form
+        Refused `locked`, before the entry is touched, while a run of the project goes (the form
         cannot change). If the form then cannot take the entry, it goes back (`_put_back`)."""
         queue = self._ready("edit")
         if queue is None:

@@ -14,10 +14,10 @@ from tests.run_support import (
     FakeControl,
     RunSet,
     collect_pairs,
-    group_folder,
+    project_folder,
     make_offer,
     make_view,
-    open_group,
+    open_project,
 )
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -27,7 +27,7 @@ REQUEST = Request(REF, {"vds": "0.1"}, "my run", "S", "")
 
 
 def ready(rs: RunSet) -> FakeControl:
-    control = open_group(rs)
+    control = open_project(rs)
     rs.experiments.open(REF)
     until(lambda: rs.run.folderName, what="the first check")
     return control
@@ -399,7 +399,7 @@ def test_show_folder_goes_through_the_file_manager_wrapper(
     done = collect_pairs(run_set.run.done)
     run_set.run.showFolder()
     assert seen == [("showFolder", "no-run", "")]
-    inside = group_folder(run_set) / "r1"
+    inside = project_folder(run_set) / "r1"
     inside.mkdir()
     going(control, run_set, folder=inside)
     run_set.run.showFolder()
@@ -490,12 +490,12 @@ def test_the_notifier_is_never_touched_from_a_core_thread(run_set: RunSet) -> No
     assert seen and set(seen) == {main}
 
 
-def test_a_group_change_clears_the_run(run_set: RunSet) -> None:
+def test_a_project_change_clears_the_run(run_set: RunSet) -> None:
     control = ready(run_set)
     going(control, run_set, points=3)
     control.kwargs["on_log"]("r1", {"text": "x"})
     until(lambda: run_set.run.log.rowCount() == 1, what="the line")
-    run_set.base.shell.leaveGroup()
+    run_set.base.shell.leaveProject()
     assert run_set.run.leaving == "asking"  # a run goes: asked first
     run_set.run.leaveConfirm()
     control.show(state="aborted", busy=False, started=100.0)  # the run ends

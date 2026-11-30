@@ -215,7 +215,7 @@ def test_close_frees_every_bridge_by_reference_counting_on_the_gui_thread(
 ) -> None:
     """No cyclic collection is needed to free the bridges: they are gone before the first one close() runs."""
     running = make(tmp_path)
-    names = ("shell", "users", "groups", "settings", "language", "finder", "bench")
+    names = ("shell", "users", "projects", "settings", "language", "finder", "bench")
     refs = {n: weakref.ref(getattr(running.bridges, n)) for n in names}
     died: dict[str, int] = {}
     for name in names:
@@ -300,7 +300,7 @@ def test_close_frees_the_runs_experiments_and_run_bridges_by_reference_counting(
     assert died == dict.fromkeys(names, threading.get_ident())
 
 
-def test_close_with_the_run_bridge_after_a_group_was_opened_leaves_no_thread(
+def test_close_with_the_run_bridge_after_a_project_was_opened_leaves_no_thread(
     tmp_path: Path,
 ) -> None:
     running = make(tmp_path)
@@ -338,7 +338,7 @@ def test_a_queue_job_in_a_closing_app_leaves_no_thread(tmp_path: Path) -> None:
     running = make(tmp_path)
     before = {t.name for t in threading.enumerate()}
     queue = running.bridges.queue
-    queue.add()  # no group: refused, no job
+    queue.add()  # no project: refused, no job
     queue.run()
     running.close()
     assert {

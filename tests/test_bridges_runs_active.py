@@ -40,40 +40,42 @@ def ending_run(folder: Path) -> Path:
 
 
 def test_a_run_that_is_ending_is_shown_without_being_sealed(rig) -> None:
-    group = rig()
-    folder = ending_run(group.group / "ending")
-    group.active.add(folder)
-    group.reload()
+    project = rig()
+    folder = ending_run(project.project / "ending")
+    project.active.add(folder)
+    project.reload()
     before = tree(folder)
-    assert group.open(folder) == []
-    assert group.runs.opened["points"] == 4 and group.runs.plots[0]["feed"].count == 4
+    assert project.open(folder) == []
+    assert (
+        project.runs.opened["points"] == 4 and project.runs.plots[0]["feed"].count == 4
+    )
     assert tree(folder) == before  # no points.parquet, no log line, no record rewritten
 
 
 def test_the_run_that_is_not_known_yet_by_folder_is_never_completed(rig) -> None:
-    group = rig()
-    folder = group.real("old", state="running", points=2, ended=None)
-    group.runs._context.active_runs = lambda: AnyFolder()
-    group.reload()
+    project = rig()
+    folder = project.real("old", state="running", points=2, ended=None)
+    project.runs._context.active_runs = lambda: AnyFolder()
+    project.reload()
     before = tree(folder)
-    assert group.open(folder) == []
-    assert group.runs.opened["interrupted"] is False
-    refused, done = signals(group.runs)
-    group.runs.setNotes("x")
-    group.runs.trash(str(folder))
+    assert project.open(folder) == []
+    assert project.runs.opened["interrupted"] is False
+    refused, done = signals(project.runs)
+    project.runs.setNotes("x")
+    project.runs.trash(str(folder))
     assert [r[:2] for r in refused] == [("setNotes", "in-run"), ("trash", "in-run")]
     assert tree(folder) == before
 
 
 def test_the_export_of_a_run_that_is_going_is_refused(rig) -> None:
-    group = rig()
-    folder = group.real("going", state="running", points=3, ended=None)
-    group.active.add(folder)
-    group.reload()
-    assert group.open(folder) == []
+    project = rig()
+    folder = project.real("going", state="running", points=3, ended=None)
+    project.active.add(folder)
+    project.reload()
+    assert project.open(folder) == []
     before = tree(folder)
-    refused, done = signals(group.runs)
-    group.runs.export("csv")
+    refused, done = signals(project.runs)
+    project.runs.export("csv")
     until(lambda: refused or done, what="the answer")
     assert refused == [("export", "in-run", str(folder))] and done == []
     assert tree(folder) == before

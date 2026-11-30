@@ -12,7 +12,7 @@ AppDialog {
     // The group the new one goes in, "" for the top level.
     property string inside
     readonly property var places: [{ value: "", text: qsTr("Top level") }].concat(
-        Groups.groups.map(group => ({ value: group.path, text: group.path.split("/").join(" / ") })))
+        Projects.projects.map(group => ({ value: group.path, text: group.path.split("/").join(" / ") })))
     readonly property alias nameField: nameField
     signal submitted(string name, string inside)
 

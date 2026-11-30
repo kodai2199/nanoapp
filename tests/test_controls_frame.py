@@ -30,7 +30,7 @@ Column {
     AppSelectCard { objectName: "card"; title: "Transfer"; width: 300
         property int clicks: 0; property int activations: 0
         onClicked: clicks++; onActivated: activations++ }
-    AppDashedCard { objectName: "dashed"; text: "New group"; width: 300
+    AppDashedCard { objectName: "dashed"; text: "New project"; width: 300
         property int clicks: 0; onClicked: clicks++ }
     AppSegmented { objectName: "seg"; label: "Language"; currentValue: "en"; width: 160
         model: [{ value: "en", text: "EN" }, { value: "it", text: "IT" }] }
@@ -150,7 +150,7 @@ def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
 
 GRID = """
 AppCardGrid {{
-    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Groups"
+    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Projects"
     model: [{{ n: "a" }}, {{ n: "b" }}, {{ n: "c" }}, {{ n: "d" }}, {{ n: "e" }}, {{ n: "f" }}, {{ n: "g" }}]
     delegate: AppSelectCard {{ required property var modelData; title: modelData.n }}
     trailing: AppDashedCard {{ objectName: "trailingCard"; text: "New" }}
@@ -304,7 +304,7 @@ Item {
     AppMenu {
         id: menu; objectName: "menu"
         items: [{ id: "open", text: "Open", iconName: "folder-open", keys: ["\\u21b5"] },
-                { id: "new", text: "New group inside", iconName: "folder-plus" },
+                { id: "new", text: "New project inside", iconName: "folder-plus" },
                 { separator: true },
                 { id: "trash", text: "Move to trash", iconName: "trash-2", danger: true, keys: ["Del"] },
                 { note: true, text: "Goes to the trash." }]
@@ -454,7 +454,7 @@ Item {
     AppFinder {
         id: finder; objectName: "finder"; placeholderText: "Find anything"
         results: [{ kind: "user", title: "Anna Rossi", initials: "AR", trailing: "user" },
-                  { kind: "group", title: "Transfer curves", subtitle: "Anna Rossi", iconName: "folder" },
+                  { kind: "project", title: "Transfer curves", subtitle: "Anna Rossi", iconName: "folder" },
                   { kind: "command", title: "Settings", iconName: "settings" }]
         hints: [{ keys: ["\\u2191", "\\u2193"], label: "choose" }, { keys: ["\\u21b5"], label: "go" }]
         onQueryChanged: text => stage.queries = stage.queries.concat([text])
@@ -782,7 +782,7 @@ Column {
     AppNavItem { objectName: "nav"; title: "Anna"; subtitle: "3 runs"; initials: "AR"; width: 232 }
     AppNavItem { objectName: "small"; title: "New user"; iconName: "plus"; small: true; width: 232 }
     AppSelectCard { objectName: "card"; title: "Transfer"; width: 300 }
-    AppLabel { objectName: "title"; text: "Groups"; role: "title" }
+    AppLabel { objectName: "title"; text: "Projects"; role: "title" }
     AppLabel { objectName: "cardTitle"; text: "Transfer"; role: "card" }
 }
 """
@@ -869,7 +869,7 @@ def test_the_find_field_has_the_reference_width_in_the_gallery(
 LETTERS = "abcdefghij"
 MUTABLE_GRID = """
 AppCardGrid {{
-    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Groups"; keyRole: "{key}"
+    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Projects"; keyRole: "{key}"
     model: "{letters}".split("").map(n => ({{ n: n, k: n }}))
     delegate: AppSelectCard {{ required property var modelData; title: modelData.n }}
     trailing: AppDashedCard {{ objectName: "trailingCard"; text: "New" }}
@@ -1129,11 +1129,11 @@ Column {
     AppNavItem { objectName: "navOff"; title: "Anna Rossi"; subtitle: "3 runs"; initials: "AR"; width: 232; enabled: false }
     AppSelectCard { objectName: "card"; title: "Transfer"; width: 300 }
     AppSelectCard { objectName: "cardOff"; title: "Transfer"; width: 300; enabled: false }
-    AppDashedCard { objectName: "dashed"; text: "New group"; width: 300 }
-    AppDashedCard { objectName: "dashedOff"; text: "New group"; width: 300; enabled: false }
+    AppDashedCard { objectName: "dashed"; text: "New project"; width: 300 }
+    AppDashedCard { objectName: "dashedOff"; text: "New project"; width: 300; enabled: false }
 }
 """
-TITLES = {"nav": "Anna Rossi", "card": "Transfer", "dashed": "New group"}
+TITLES = {"nav": "Anna Rossi", "card": "Transfer", "dashed": "New project"}
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -1212,8 +1212,8 @@ PAIRS = {
     ),
     "AppSelectCard": (
         300,
-        'title: "A long enough group name"; subtitle: "Top level, 2 groups inside"; tag: "Last used"; leftText: "12 runs"; rightText: "21 May 2026"',
-        ["A long enough group name", "Top level, 2 groups inside"],
+        'title: "A long enough project name"; subtitle: "Top level, 2 projects inside"; tag: "Last used"; leftText: "12 runs"; rightText: "21 May 2026"',
+        ["A long enough project name", "Top level, 2 projects inside"],
     ),
 }
 
@@ -1245,7 +1245,7 @@ def test_the_more_button_reserves_no_room_and_hides_the_trailing_text_while_show
     assert shown.warnings == []
 
 
-# The group name in the session card has 148 px beside the badge: the Italian "Curve di trasferimento" is
+# The project name in the session card has 148 px beside the badge: the Italian "Curve di trasferimento" is
 # about 160 px wide, and any realistic name can be longer, so it elides (its full text is the accessible name).
 MEANT_TO_ELIDE = ["Curve di trasferimento"]
 

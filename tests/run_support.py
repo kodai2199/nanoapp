@@ -231,7 +231,7 @@ class FakeControls:
 
 @dataclass
 class RunSet:
-    """The bridges of a group on a fake bench and a fake control."""
+    """The bridges of a project on a fake bench and a fake control."""
 
     base: Set
     controls: FakeControls
@@ -283,11 +283,11 @@ def run_set(bench_set: Set, fake_live: FakeFactory, controls: FakeControls) -> A
     runs.shutdown()
 
 
-def open_group(rs: RunSet, name: str = "g") -> FakeControl:
-    """Enter a group and wait for its bench and control; returns the control."""
-    from tests.bridges_support import enter_group, until
+def open_project(rs: RunSet, name: str = "g") -> FakeControl:
+    """Enter a project and wait for its bench and control; returns the control."""
+    from tests.bridges_support import enter_project, until
 
-    enter_group(rs.base, name)
+    enter_project(rs.base, name)
     until(
         lambda: rs.base.bench.active and rs.controls.made, what="the bench and control"
     )
@@ -298,9 +298,9 @@ def open_group(rs: RunSet, name: str = "g") -> FakeControl:
     return rs.controls.control
 
 
-def group_folder(rs: RunSet) -> Path:
+def project_folder(rs: RunSet) -> Path:
     user = rs.base.shell.current_user()
-    return user.folder / rs.base.shell.group
+    return user.folder / rs.base.shell.project
 
 
 def record_run(

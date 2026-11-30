@@ -46,12 +46,12 @@ def test_replacing_and_emptying_the_roles_with_limits_shown_raises_no_warning(
     assert screen.shown.warnings == []
 
 
-def test_leaving_the_group_with_cards_and_limits_shown_raises_no_warning(
+def test_leaving_the_project_with_cards_and_limits_shown_raises_no_warning(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
     assert cards(screen) == 2
     screen.key(Qt.Key.Key_Escape)
-    until(lambda: screen.shown.bridges.shell.group == "", what="the groups")
+    until(lambda: screen.shown.bridges.shell.project == "", what="the projects")
     screen.shown.settle()
     assert screen.shown.warnings == []

@@ -11,10 +11,10 @@ from tests.bridges_support import settle, until
 from tests.run_support import (
     RunSet,
     collect_pairs,
-    group_folder,
+    project_folder,
     make_offer,
     make_view,
-    open_group,
+    open_project,
     record_run,
 )
 
@@ -25,7 +25,7 @@ REF = "plug:mod:exp"
 
 def form(rs: RunSet, ref: str = REF) -> None:
     """Open the experiment's page and wait for its first check."""
-    open_group(rs)
+    open_project(rs)
     rs.experiments.open(ref)
     until(lambda: rs.run.folderName, what="the first check")
 
@@ -87,7 +87,7 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
 
 
 def test_no_experiment_means_an_empty_form(run_set: RunSet) -> None:
-    open_group(run_set)
+    open_project(run_set)
     assert (
         run_set.run.experiment == {}
         and run_set.run.values == {}
@@ -102,9 +102,9 @@ def test_no_experiment_means_an_empty_form(run_set: RunSet) -> None:
     ]
 
 
-def test_it_starts_from_the_groups_last_values_and_sample(run_set: RunSet) -> None:
-    open_group(run_set)
-    folder = group_folder(run_set)
+def test_it_starts_from_the_projects_last_values_and_sample(run_set: RunSet) -> None:
+    open_project(run_set)
+    folder = project_folder(run_set)
     record_run(
         folder / "a",
         "Transfer curve",
@@ -130,9 +130,9 @@ def test_it_starts_from_the_groups_last_values_and_sample(run_set: RunSet) -> No
 
 
 def test_the_last_values_never_replace_what_the_person_typed(run_set: RunSet) -> None:
-    open_group(run_set)
+    open_project(run_set)
     record_run(
-        group_folder(run_set) / "a",
+        project_folder(run_set) / "a",
         "Transfer curve",
         "2026-05-01T10:00:00+02:00",
         {"vds": 0.5},
@@ -220,7 +220,7 @@ def test_a_wrong_field_leads_the_blocker_before_a_bench_blocker(
     assert run_set.run.blocker == {} and run_set.run.problems == {}
 
 
-def test_each_experiment_keeps_its_form_while_the_group_is_open(
+def test_each_experiment_keeps_its_form_while_the_project_is_open(
     run_set: RunSet,
 ) -> None:
     run_set.controls.setup = lambda control: setattr(
@@ -228,7 +228,7 @@ def test_each_experiment_keeps_its_form_while_the_group_is_open(
         "offer_list",
         [make_offer("Alpha", "p", "m:a"), make_offer("Beta", "p", "m:b")],
     )
-    open_group(run_set)
+    open_project(run_set)
     run_set.experiments.open("p:m:a")
     run_set.run.setValue("vds", "0.4")
     run_set.run.setName("alpha run")
@@ -236,14 +236,14 @@ def test_each_experiment_keeps_its_form_while_the_group_is_open(
     assert run_set.run.values["vds"] == "0.1" and run_set.run.name == ""
     run_set.experiments.open("p:m:a")
     assert run_set.run.values["vds"] == "0.4" and run_set.run.name == "alpha run"
-    run_set.base.shell.leaveGroup()
-    until(lambda: not run_set.experiments.offers, what="the group left")
+    run_set.base.shell.leaveProject()
+    until(lambda: not run_set.experiments.offers, what="the project left")
     assert (
         run_set.run.experiment == {}
         and run_set.run.values == {}
         and run_set.run.name == ""
     )
-    open_group(run_set)
+    open_project(run_set)
     run_set.experiments.open("p:m:a")
     assert run_set.run.values["vds"] == "0.1"
 
@@ -299,9 +299,9 @@ def test_use_values_asked_before_the_offers_are_read_waits_for_them(
         control.offers = offers  # type: ignore[attr-defined]
 
     run_set.controls.setup = slow
-    from tests.bridges_support import enter_group
+    from tests.bridges_support import enter_project
 
-    enter_group(run_set.base)
+    enter_project(run_set.base)
     until(lambda: run_set.controls.made, what="the control")
     run_set.run.useValues(REF, {"vds": 0.6}, "late")
     assert run_set.run.experiment == {}
@@ -372,8 +372,8 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
 
 def test_start_without_a_bench_is_refused(run_set: RunSet) -> None:
     form(run_set)
-    run_set.base.shell.leaveGroup()
-    until(lambda: run_set.run.experiment == {}, what="the group left")
+    run_set.base.shell.leaveProject()
+    until(lambda: run_set.run.experiment == {}, what="the project left")
     seen = collect_pairs(run_set.run.refused, 3)
     run_set.run.start()
     assert seen == [("start", "no-experiment", "")]
@@ -513,8 +513,8 @@ def test_stop_reaches_the_control_and_says_when_there_was_nothing_to_stop(
     control.stop = lambda: False  # type: ignore[method-assign]
     run_set.run.stop()
     assert seen == [("stop", "no-run", "")]
-    run_set.base.shell.leaveGroup()
-    until(lambda: run_set.run.experiment == {}, what="the group left")
+    run_set.base.shell.leaveProject()
+    until(lambda: run_set.run.experiment == {}, what="the project left")
     run_set.run.stop()
     run_set.run.pause()
     assert seen[1:] == [("stop", "no-run", ""), ("pause", "no-run", "")]

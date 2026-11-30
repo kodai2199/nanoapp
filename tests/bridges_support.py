@@ -22,7 +22,7 @@ from nanoapp.bridges import trash
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import Finder
-from nanoapp.bridges.groups import Groups
+from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -42,7 +42,7 @@ class Set:
     context: AppContext
     shell: Shell
     users: Users
-    groups: Groups
+    projects: Projects
     settings: Settings
     language: Language
     finder: Finder
@@ -56,12 +56,12 @@ def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
     return folder
 
 
-def make_group(bridges: Set, path: str) -> str:
-    """Make a group (and those above it) for the chosen user through the core, as a fixture."""
-    workspace = bridges.context.workspace
-    user = workspace.user(bridges.shell.user)
-    made = workspace.project_folder(user, path)
-    bridges.groups.refresh()
+def make_project(bridges: Set, path: str) -> str:
+    """Make a project (and those above it) for the chosen user through the core, as a fixture."""
+    data_folder = bridges.context.data_folder
+    user = data_folder.user(bridges.shell.user)
+    made = data_folder.project_folder(user, path)
+    bridges.projects.refresh()
     return made.relative_to(user.folder).as_posix()
 
 
@@ -97,13 +97,13 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
         context = context or AppContext.load(folders)
         shell = Shell(context)
         users = Users(context, shell)
-        groups = Groups(context, shell)
+        projects = Projects(context, shell)
         settings = Settings(context, shell, users)
         language = Language(context, shell, i18n or tmp_path / "no-i18n")
-        finder = Finder(context, shell, users, groups)
+        finder = Finder(context, shell, users, projects)
         live = Bench(context, shell, settings) if bench else None
         made.append(
-            Set(context, shell, users, groups, settings, language, finder, live)
+            Set(context, shell, users, projects, settings, language, finder, live)
         )
         return made[-1]
 
@@ -353,14 +353,14 @@ def bench_set(
     return make_set(context, bench=True)
 
 
-def enter_group(bridges: Set, name: str = "g") -> str:
-    """Work as a (new) user in group `name`; the Bench bridge starts opening."""
+def enter_project(bridges: Set, name: str = "g") -> str:
+    """Work as a (new) user in project `name`; the Bench bridge starts opening."""
     if not bridges.shell.user:
-        known = bridges.context.workspace.users()
+        known = bridges.context.data_folder.users()
         folder = known[0].folder.name if known else bridges.users.create("u")
         assert bridges.shell.chooseUser(folder)
-    path = make_group(bridges, name)
-    assert bridges.shell.chooseGroup(path)
+    path = make_project(bridges, name)
+    assert bridges.shell.chooseProject(path)
     return path
 
 

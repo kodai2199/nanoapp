@@ -614,6 +614,9 @@ def test_a_refusal_of_the_core_is_shown_as_a_message(
     screen.shown.key(
         Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier
     )  # again: the message is replaced, not stacked
+    screen.shown.wait_until(  # the refusal comes back from a job: wait for its message
+        lambda: len(screen.items("experimentMessage")) >= 1, "the message again"
+    )
     screen.shown.settle()
     assert len(screen.items("experimentMessage")) == 1
     assert starts(page) == 0 and screen.section() == "experiments"

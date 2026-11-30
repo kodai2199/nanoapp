@@ -174,7 +174,7 @@ class Flow:
 
     # --- the steps, in both ways ----------------------------------------------------------
 
-    def new_user_and_group(self, keys: bool) -> None:
+    def new_user_and_project(self, keys: bool) -> None:
         shown = self.shown
         assert not self.bridges.shell.user
         if keys:
@@ -195,7 +195,7 @@ class Flow:
             self.ctrl(Qt.Key.Key_N)
         else:
             self.click("mainButton")
-        self.wait(lambda: self.opened("newGroupDialog"), "the new group dialog")
+        self.wait(lambda: self.opened("newGroupDialog"), "the new project dialog")
         shown.type("Curves")
         if keys:
             self.key(Qt.Key.Key_Return)
@@ -203,14 +203,14 @@ class Flow:
             self.click("newGroupCreate")
         self.wait(
             lambda: self.closed("newGroupDialog") and self.visible("groupCard"),
-            "the group",
+            "the project",
         )
 
-    def open_group(self, keys: bool) -> None:
+    def open_project(self, keys: bool) -> None:
         if keys:
             self.wait(
                 lambda: self.focus_in("groupGrid") or self.focus_in("mainButton"),
-                "the focus on the groups",
+                "the focus on the projects",
             )
             self.key(Qt.Key.Key_Return)
         else:
@@ -401,18 +401,20 @@ class Flow:
             self.key(Qt.Key.Key_Escape)
             # A field with unsaved text takes the first Esc; the gate's field holds saved text.
             if (
-                self.bridges.shell.group != ""
+                self.bridges.shell.project != ""
                 and not self.bench.closing
                 and not closing
             ):
                 self.key(Qt.Key.Key_Escape)
         else:
             self.click("backRow")
-        self.wait(lambda: self.bridges.shell.group == "", "back at the groups", SLOW)
+        self.wait(
+            lambda: self.bridges.shell.project == "", "back at the projects", SLOW
+        )
         self.wait(lambda: self.closed("zeroingSheet"), "the zeroing sheet gone")
         assert True in closing, "the bench never said it was closing"
         assert True in seen, "the zeroing sheet never opened"
-        self.wait(lambda: self.visible("groupGrid"), "the groups")
+        self.wait(lambda: self.visible("groupGrid"), "the projects")
         self.track()
 
 
@@ -420,8 +422,8 @@ def run_flow(start_app: Start, tmp_path: Path, keys: bool) -> set[int]:
     seen: set[int] = set()
     shown = start_app(context=fresh_context(tmp_path))
     flow = Flow(shown, seen)
-    flow.new_user_and_group(keys)
-    flow.open_group(keys)
+    flow.new_user_and_project(keys)
+    flow.open_project(keys)
     flow.turn_on_simulated(keys)
     flow.add_instrument(keys)
     flow.bind("gate", keys)
@@ -467,7 +469,8 @@ def test_a_new_start_on_the_same_folders_is_ready_after_one_enter(
     shown = start_app(context=context)
     flow = Flow(shown, set())
     flow.wait(
-        lambda: flow.focus_in("groupGrid") or flow.focus_in("mainButton"), "the groups"
+        lambda: flow.focus_in("groupGrid") or flow.focus_in("mainButton"),
+        "the projects",
     )
     flow.key(Qt.Key.Key_Return)
     flow.wait(lambda: flow.bench.active, "the bench opens", SLOW)

@@ -14,7 +14,7 @@ from tests.bridges_support import (
     FakeLive,
     Set,
     blank_view,
-    enter_group,
+    enter_project,
     until,
 )
 from tests.test_bridges_bench_view import instrument, role
@@ -72,7 +72,7 @@ def with_view(bench_set: Set, fake_live: FakeFactory, **changes: Any) -> FakeLiv
         **changes,
     )
     fake_live.setup = lambda live: setattr(live, "current", view)
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.roles, what="the view")
     return fake_live.live
 
@@ -211,7 +211,7 @@ def test_the_typed_text_goes_with_the_bench(
     live = with_view(bench_set, fake_live)
     live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     bench_set.bench.setValue("gate", "30")
-    bench_set.shell.leaveGroup()
+    bench_set.shell.leaveProject()
     until(lambda: not bench_set.bench.active)
     with_view(bench_set, fake_live)
     assert bench_set.bench.roles[0]["setText"] == ""
@@ -289,7 +289,7 @@ def test_the_countdown_follows_the_cores_clock_and_the_bridge_decides_nothing(
     monkeypatch.setattr(bench_module, "COUNTDOWN_MS", 5)
     clock, state = [100.0], {}
     fake_live.setup = lambda live: setattr(live, "dynamic", warned_view(state, clock))
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.roles, what="the view")
     bench = bench_set.bench
     live = fake_live.live
@@ -321,7 +321,7 @@ def test_the_countdown_runs_only_while_a_warning_is_open(
     clock, state = [0.0], {}
     reads: list[int] = []
     fake_live.setup = lambda live: setattr(live, "dynamic", warned_view(state, clock))
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.roles, what="the view")
     view = fake_live.live.dynamic
     fake_live.live.dynamic = lambda: (reads.append(1), view())[1]

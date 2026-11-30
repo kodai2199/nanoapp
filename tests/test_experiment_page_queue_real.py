@@ -1,7 +1,7 @@
 """One real queue flow, by keys, on an experiment's page (M6 step 9, part D): a series of three
 values from "Add a series…", run one after another from the queue on the simulated source
 meter and the core's test plugin `scenarios`, off-screen, a real worker process each. The
-group is opened and the bench made ready through the bridges; the rest is keys. Waits are on
+project is opened and the bench made ready through the bridges; the rest is keys. Waits are on
 properties, never fixed sleeps."""
 
 from __future__ import annotations
@@ -150,7 +150,7 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
     finally:
         # also when the body failed: no worker is left behind
         pids |= set(bench._live.pids())
-        shown.bridges.shell.leaveGroup()
+        shown.bridges.shell.leaveProject()
         until(lambda: not bench.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
     assert shown.warnings == []

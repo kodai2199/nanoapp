@@ -14,44 +14,48 @@ from tests.runs_support import paths, quick_run, stamp
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
 
-def test_a_group_with_no_run_lists_nothing(rig) -> None:
-    group = rig()
-    group.settle()
-    assert group.runs.rows == [] and group.runs.total == 0
-    assert group.runs.opened == {} and group.runs.plots == [] and group.runs.log == []
+def test_a_project_with_no_run_lists_nothing(rig) -> None:
+    project = rig()
+    project.settle()
+    assert project.runs.rows == [] and project.runs.total == 0
+    assert (
+        project.runs.opened == {}
+        and project.runs.plots == []
+        and project.runs.log == []
+    )
 
 
-def test_the_runs_of_the_open_group_come_newest_first(rig) -> None:
-    group = rig()
-    group.run("a", started=stamp(0))
-    group.run("b", started=stamp(5))
-    group.run("c", started=stamp(3))
-    group.reload()
-    assert paths(group.runs.rows) == ["b", "c", "a"]
-    assert group.runs.total == 3
+def test_the_runs_of_the_open_project_come_newest_first(rig) -> None:
+    project = rig()
+    project.run("a", started=stamp(0))
+    project.run("b", started=stamp(5))
+    project.run("c", started=stamp(3))
+    project.reload()
+    assert paths(project.runs.rows) == ["b", "c", "a"]
+    assert project.runs.total == 3
 
 
-def test_the_subgroups_are_not_listed_and_a_damaged_record_is_skipped(rig) -> None:
-    group = rig()
-    group.run("a")
-    quick_run(group.group / "sub" / "deep", started=stamp(9))
-    (group.group / "broken").mkdir()
-    (group.group / "broken" / "run.json").write_text("{ not json", encoding="utf-8")
-    group.reload()
-    assert paths(group.runs.rows) == ["a"]
-    assert group.runs.total == 1
+def test_the_subprojects_are_not_listed_and_a_damaged_record_is_skipped(rig) -> None:
+    project = rig()
+    project.run("a")
+    quick_run(project.project / "sub" / "deep", started=stamp(9))
+    (project.project / "broken").mkdir()
+    (project.project / "broken" / "run.json").write_text("{ not json", encoding="utf-8")
+    project.reload()
+    assert paths(project.runs.rows) == ["a"]
+    assert project.runs.total == 1
 
 
 def test_a_row_has_every_field(rig) -> None:
-    group = rig()
-    folder = group.run(
+    project = rig()
+    folder = project.run(
         "a",
         notes="first line\nsecond line",
         parameters=(("vds", 0.1, "V"), ("n", 3, None)),
         in_name=("vds", "n"),
     )
-    group.reload()
-    (row,) = group.runs.rows
+    project.reload()
+    (row,) = project.runs.rows
     assert row == {
         "folder": str(folder),
         "when": stamp(0),
@@ -68,29 +72,29 @@ def test_a_row_has_every_field(rig) -> None:
 
 
 def test_a_long_run_shows_hours_and_an_unknown_end_shows_nothing(rig) -> None:
-    group = rig()
-    group.run("long", started=stamp(0), ended="2026-05-01T12:03:09.000+00:00")
-    group.run("open", started=stamp(5), ended=None, state="running")
-    group.reload()
-    by = {Path(row["folder"]).name: row for row in group.runs.rows}
+    project = rig()
+    project.run("long", started=stamp(0), ended="2026-05-01T12:03:09.000+00:00")
+    project.run("open", started=stamp(5), ended=None, state="running")
+    project.reload()
+    by = {Path(row["folder"]).name: row for row in project.runs.rows}
     assert by["long"]["duration"] == "2:03:09"
     assert by["open"]["duration"] == ""
 
 
 def test_the_parameters_of_the_name_come_first_else_the_first_two(rig) -> None:
-    group = rig()
-    group.run("named", started=stamp(1), in_name=("stop",))
-    group.run("none", started=stamp(2), in_name=())
-    group.run("unlisted", started=stamp(3), in_name=("zzz",))
-    group.reload()
-    by = {Path(row["folder"]).name: row["parameters"] for row in group.runs.rows}
+    project = rig()
+    project.run("named", started=stamp(1), in_name=("stop",))
+    project.run("none", started=stamp(2), in_name=())
+    project.run("unlisted", started=stamp(3), in_name=("zzz",))
+    project.reload()
+    by = {Path(row["folder"]).name: row["parameters"] for row in project.runs.rows}
     assert by["named"] == "stop = 2 V"
     assert by["none"] == "vds = 0.1 V, start = 0 V"
     assert by["unlisted"] == "vds = 0.1 V, start = 0 V"
 
 
 def test_every_ending(rig) -> None:
-    group = rig()
+    project = rig()
     for index, (name, state) in enumerate(
         [
             ("done", "done"),
@@ -101,9 +105,9 @@ def test_every_ending(rig) -> None:
             ("odd", "something-else"),
         ]
     ):
-        group.run(name, started=stamp(index), state=state)
-    group.reload()
-    by = {Path(row["folder"]).name: row["ending"] for row in group.runs.rows}
+        project.run(name, started=stamp(index), state=state)
+    project.reload()
+    by = {Path(row["folder"]).name: row["ending"] for row in project.runs.rows}
     # a run left `running` by an app that ended is interrupted; only a run that is going is running
     assert by == {
         "done": "done",
@@ -113,21 +117,21 @@ def test_every_ending(rig) -> None:
         "left": "interrupted",
         "odd": "failed",
     }
-    group.active.add(group.group / "left")
-    group.reload()
-    by = {Path(row["folder"]).name: row["ending"] for row in group.runs.rows}
+    project.active.add(project.project / "left")
+    project.reload()
+    by = {Path(row["folder"]).name: row["ending"] for row in project.runs.rows}
     assert by["left"] == "running"
 
 
 def test_the_tags_in_their_order(rig) -> None:
-    group = rig()
-    group.run("none", started=stamp(0))
-    group.run("unsafe", started=stamp(1), safe=False, not_safe=("m: stuck",))
-    group.run("sim", started=stamp(2), simulated=True)
-    group.run("nolim", started=stamp(3), no_limits=("m",))
-    group.run("all", started=stamp(4), safe=False, simulated=True, no_limits=("m",))
-    group.reload()
-    by = {Path(row["folder"]).name: row["tags"] for row in group.runs.rows}
+    project = rig()
+    project.run("none", started=stamp(0))
+    project.run("unsafe", started=stamp(1), safe=False, not_safe=("m: stuck",))
+    project.run("sim", started=stamp(2), simulated=True)
+    project.run("nolim", started=stamp(3), no_limits=("m",))
+    project.run("all", started=stamp(4), safe=False, simulated=True, no_limits=("m",))
+    project.reload()
+    by = {Path(row["folder"]).name: row["tags"] for row in project.runs.rows}
     assert by == {
         "none": [],
         "unsafe": ["not-safe"],
@@ -138,14 +142,14 @@ def test_the_tags_in_their_order(rig) -> None:
 
 
 def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
-    group = rig()
-    (group.group / "old").mkdir()
+    project = rig()
+    (project.project / "old").mkdir()
     write_json(
-        group.group / "old" / "run.json",
+        project.project / "old" / "run.json",
         {"format": 1, "started": stamp(2), "state": "done"},
     )
-    group.reload()
-    (row,) = group.runs.rows
+    project.reload()
+    (row,) = project.runs.rows
     assert row["ending"] == "done" and row["tags"] == [] and row["parameters"] == ""
     assert row["duration"] == "" and row["points"] == 0
 
@@ -153,67 +157,69 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
 # the filter
 
 
-def filtered(group, text: str) -> list[str]:
-    group.runs.filter = text
-    return sorted(paths(group.runs.rows))
+def filtered(project, text: str) -> list[str]:
+    project.runs.filter = text
+    return sorted(paths(project.runs.rows))
 
 
 def test_the_filter_matches_each_word_in_any_text_ignoring_case(rig) -> None:
-    group = rig()
-    group.run(
+    project = rig()
+    project.run(
         "a", name="S12", sample="Graphene", experiment="Transfer curve", notes="warm"
     )
-    group.run(
+    project.run(
         "b",
         name="S13",
         sample="graphite",
         experiment="Output curve",
         notes="Cold start",
     )
-    group.run("c", name="S14", sample="Silicon", experiment="Transfer curve")
-    group.reload()
-    assert filtered(group, "") == ["a", "b", "c"]
-    assert filtered(group, "GRAPH") == ["a", "b"]
-    assert filtered(group, "graph transfer") == ["a"]  # every word, in any of the texts
-    assert filtered(group, "transfer graph") == ["a"]
-    assert filtered(group, "cold") == [
+    project.run("c", name="S14", sample="Silicon", experiment="Transfer curve")
+    project.reload()
+    assert filtered(project, "") == ["a", "b", "c"]
+    assert filtered(project, "GRAPH") == ["a", "b"]
+    assert filtered(project, "graph transfer") == [
+        "a"
+    ]  # every word, in any of the texts
+    assert filtered(project, "transfer graph") == ["a"]
+    assert filtered(project, "cold") == [
         "b"
     ]  # notes, all of them, not only the first line
-    assert filtered(group, "s14") == ["c"]
-    assert filtered(group, "  curve  ") == ["a", "b", "c"]
-    assert filtered(group, "nothing like it") == []
-    assert group.runs.total == 3  # the group still has three
-    assert filtered(group, "") == ["a", "b", "c"]
+    assert filtered(project, "s14") == ["c"]
+    assert filtered(project, "  curve  ") == ["a", "b", "c"]
+    assert filtered(project, "nothing like it") == []
+    assert project.runs.total == 3  # the project still has three
+    assert filtered(project, "") == ["a", "b", "c"]
 
 
 def test_the_filter_reads_the_time_and_tells_its_change(rig) -> None:
-    group = rig()
-    group.run("a", started=stamp(0, day=1))
-    group.run("b", started=stamp(0, day=2))
-    group.reload()
+    project = rig()
+    project.run("a", started=stamp(0, day=1))
+    project.run("b", started=stamp(0, day=2))
+    project.reload()
     changes = []
-    group.runs.filterChanged.connect(lambda: changes.append(group.runs.filter))
+    project.runs.filterChanged.connect(lambda: changes.append(project.runs.filter))
     rows = []
-    group.runs.rowsChanged.connect(lambda: rows.append(len(group.runs.rows)))
-    assert filtered(group, "2026-05-02") == ["b"]
+    project.runs.rowsChanged.connect(lambda: rows.append(len(project.runs.rows)))
+    assert filtered(project, "2026-05-02") == ["b"]
     assert changes == ["2026-05-02"] and rows == [1]
 
 
 def test_a_filter_stays_over_a_reload_and_a_new_run(rig) -> None:
-    group = rig()
-    group.run("a", name="keep")
-    group.reload()
-    group.runs.filter = "keep"
-    group.run("b", name="keep too", started=stamp(7))
-    group.run("c", name="other", started=stamp(8))
-    group.reload()
-    assert paths(group.runs.rows) == ["b", "a"] and group.runs.total == 3
+    project = rig()
+    project.run("a", name="keep")
+    project.reload()
+    project.runs.filter = "keep"
+    project.run("b", name="keep too", started=stamp(7))
+    project.run("c", name="other", started=stamp(8))
+    project.reload()
+    assert paths(project.runs.rows) == ["b", "a"] and project.runs.total == 3
 
 
 def test_a_thousand_runs_load_in_under_a_second_and_filter_in_under_50_ms(rig) -> None:
-    group = rig()
+    project = rig()
     for index in range(1000):
-        group.run(
+        project.run(
             f"r{index:04d}",
             started=stamp(index // 60 % 60, index % 60, day=1 + index // 3600),
             name=f"S{index}",
@@ -223,17 +229,17 @@ def test_a_thousand_runs_load_in_under_a_second_and_filter_in_under_50_ms(rig) -
     loads = []
     for _ in range(3):  # best of three, with room for a slow runner
         begun = time.perf_counter()
-        group.runs.reload()
-        until(lambda: not group.runs.loading, what="a thousand runs")
+        project.runs.reload()
+        until(lambda: not project.runs.loading, what="a thousand runs")
         loads.append(time.perf_counter() - begun)
     assert min(loads) < 3.0, loads
-    assert group.runs.total == 1000 and len(group.runs.rows) == 1000
+    assert project.runs.total == 1000 and len(project.runs.rows) == 1000
     for text in ("chip", "s99 wafer", "no such thing", ""):
         times = []
         for _ in range(3):
             begun = time.perf_counter()
-            group.runs.filter = text
-            shown = group.runs.rows
+            project.runs.filter = text
+            shown = project.runs.rows
             times.append(time.perf_counter() - begun)
         assert min(times) < 0.15, (text, times)
         assert (
@@ -245,28 +251,28 @@ def test_a_thousand_runs_load_in_under_a_second_and_filter_in_under_50_ms(rig) -
 # when and how it is read
 
 
-def test_the_list_is_read_when_a_group_is_opened_and_while_loading_says_so(
+def test_the_list_is_read_when_a_project_is_opened_and_while_loading_says_so(
     rig, held
 ) -> None:
-    group = rig(enter=False)
-    bridges = group.bridges
-    quick_run(group.group / "a")
+    project = rig(enter=False)
+    bridges = project.bridges
+    quick_run(project.project / "a")
     gate = held("_read_list")
     loading = []
-    group.runs.loadingChanged.connect(lambda: loading.append(group.runs.loading))
-    assert bridges.shell.chooseGroup("g")
-    assert group.runs.loading and group.runs.rows == []
+    project.runs.loadingChanged.connect(lambda: loading.append(project.runs.loading))
+    assert bridges.shell.chooseProject("g")
+    assert project.runs.loading and project.runs.rows == []
     until(gate.started.is_set, what="the job")
     gate.let_go()
-    group.settle()
+    project.settle()
     assert loading == [True, False]
-    assert paths(group.runs.rows) == ["a"]
+    assert paths(project.runs.rows) == ["a"]
 
 
 def test_the_list_is_read_off_the_window_thread(rig, monkeypatch) -> None:
     import threading
 
-    group = rig(enter=False)
+    project = rig(enter=False)
     seen = []
     real = runs_module._read_list
     monkeypatch.setattr(
@@ -274,64 +280,70 @@ def test_the_list_is_read_off_the_window_thread(rig, monkeypatch) -> None:
         "_read_list",
         lambda *a: (seen.append(threading.get_ident()), real(*a))[1],
     )
-    assert group.bridges.shell.chooseGroup("g")
-    group.settle()
+    assert project.bridges.shell.chooseProject("g")
+    project.settle()
     assert seen and seen[0] != threading.get_ident()
 
 
 def test_the_section_becoming_runs_reads_the_list_again(rig) -> None:
-    group = rig()
-    group.settle()
-    group.run("late")
-    assert group.runs.total == 0
-    assert group.bridges.shell.setSection("runs")
-    assert group.runs.loading
-    group.settle()
-    assert paths(group.runs.rows) == ["late"]
-    assert group.bridges.shell.setSection("bench") and not group.runs.loading
+    project = rig()
+    project.settle()
+    project.run("late")
+    assert project.runs.total == 0
+    assert project.bridges.shell.setSection("runs")
+    assert project.runs.loading
+    project.settle()
+    assert paths(project.runs.rows) == ["late"]
+    assert project.bridges.shell.setSection("bench") and not project.runs.loading
 
 
-def test_a_result_for_a_group_no_longer_open_is_dropped(rig, held) -> None:
-    group = rig()
-    bridges = group.bridges
-    group.settle()
-    other = bridges.context.workspace.project_folder(bridges.shell.current_user(), "h")
+def test_a_result_for_a_project_no_longer_open_is_dropped(rig, held) -> None:
+    project = rig()
+    bridges = project.bridges
+    project.settle()
+    other = bridges.context.data_folder.project_folder(
+        bridges.shell.current_user(), "h"
+    )
     quick_run(other / "x")
-    quick_run(group.group / "a")
+    quick_run(project.project / "a")
     gate = held("_read_list")
-    group.runs.reload()
+    project.runs.reload()
     until(gate.started.is_set, what="the slow job")
-    assert bridges.shell.chooseGroup("h")  # leaves g while its list is being read
+    assert bridges.shell.chooseProject("h")  # leaves g while its list is being read
     gate.let_go()
-    group.settle()
-    assert paths(group.runs.rows) == ["x"]  # h's, whenever g's job ended
-    assert not group.runs.loading
+    project.settle()
+    assert paths(project.runs.rows) == ["x"]  # h's, whenever g's job ended
+    assert not project.runs.loading
 
 
-def test_leaving_the_group_clears_the_list_and_drops_a_job_in_flight(rig, held) -> None:
-    group = rig()
-    group.run("a")
-    group.reload()
+def test_leaving_the_project_clears_the_list_and_drops_a_job_in_flight(
+    rig, held
+) -> None:
+    project = rig()
+    project.run("a")
+    project.reload()
     gate = held("_read_list")
-    group.runs.reload()
+    project.runs.reload()
     until(gate.started.is_set, what="the job")
-    group.bridges.shell.leaveGroup()
-    assert group.runs.rows == [] and group.runs.total == 0 and not group.runs.loading
+    project.bridges.shell.leaveProject()
+    assert (
+        project.runs.rows == [] and project.runs.total == 0 and not project.runs.loading
+    )
     gate.let_go()
-    until(lambda: not group.runs._jobs, what="the job's end to be delivered")
-    assert group.runs.rows == []
+    until(lambda: not project.runs._jobs, what="the job's end to be delivered")
+    assert project.runs.rows == []
 
 
 def test_a_slower_older_read_never_replaces_a_newer_one(rig, held) -> None:
-    group = rig()
-    group.settle()
-    group.run("a")
+    project = rig()
+    project.settle()
+    project.run("a")
     gate = held("_read_list")
-    group.runs.reload()  # held
+    project.runs.reload()  # held
     until(gate.started.is_set, what="the first job")
-    group.run("b", started=stamp(5))
+    project.run("b", started=stamp(5))
     gate.let_go()
-    group.runs.reload()
-    until(lambda: not group.runs._jobs, what="both jobs")
-    assert not group.runs.loading
-    assert paths(group.runs.rows) == ["b", "a"]
+    project.runs.reload()
+    until(lambda: not project.runs._jobs, what="both jobs")
+    assert not project.runs.loading
+    assert paths(project.runs.rows) == ["b", "a"]

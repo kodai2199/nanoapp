@@ -80,16 +80,16 @@ class Settings(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._users = users
-        self._problem = folder_problem(context.data_folder)
+        self._problem = folder_problem(context.data_folder.path)
         shell.userChanged.connect(self._exports_moved)
         # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
         self.report: Callable[[str, str, str], None] | None = None
 
     def _get_data_folder(self) -> str:
-        return str(self._context.data_folder)
+        return str(self._context.data_folder.path)
 
     def _get_is_default(self) -> bool:
-        return self._context.data_folder == self._context.folders.data
+        return self._context.data_folder.path == self._context.folders.data
 
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
     # Whether the data folder can be used, said without making it: a failure code or "".
@@ -114,14 +114,14 @@ class Settings(Bridge):
 
     @guarded()
     def _set_export(self, kind: str, value: bool) -> None:
-        """Write (or stop writing) `kind` after a run; saved in the user's profile, which is where
+        """Write (or stop writing) `kind` after a run; saved in the user's settings, which is where
         `RunControl`'s `exports` read it from. Nothing happens without a user."""
         if self._shell.current_user() is None or value == self._get_export(kind):
             return
         kinds = [k for k in self._exports() if k != kind]
         if value:
             kinds.append(kind)
-        self._shell.update_profile(export_after_run=tuple(kinds))
+        self._shell.update_settings(export_after_run=tuple(kinds))
         getattr(self, f"export{kind.capitalize()}Changed").emit()
 
     def _exports_moved(self) -> None:
@@ -173,14 +173,14 @@ class Settings(Bridge):
     @guarded()
     def refreshProblem(self) -> None:
         """Look at the data folder again (the Users screen calls it when it refreshes)."""
-        problem = folder_problem(self._context.data_folder)
+        problem = folder_problem(self._context.data_folder.path)
         if problem != self._problem:
             self._problem = problem
             self.problemChanged.emit()
 
     def _switch(self, folder: Path, chosen: Path | None) -> bool:
         """Use ``folder`` as the data folder (``chosen`` is what the settings keep)."""
-        same = folder == self._context.data_folder
+        same = folder == self._context.data_folder.path
         try:
             _prove_writable(folder)
         except OSError as error:
@@ -236,7 +236,7 @@ class Settings(Bridge):
     @guarded()
     def openDataFolder(self) -> None:
         """Open the data folder in the system's file manager."""
-        folder = self._context.data_folder
+        folder = self._context.data_folder.path
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as error:

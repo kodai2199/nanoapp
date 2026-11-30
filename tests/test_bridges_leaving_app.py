@@ -21,7 +21,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_sup
 
 
 def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
-    """The app on fakes, a group open with a run going and two entries waiting."""
+    """The app on fakes, a project open with a run going and two entries waiting."""
     fake, controls = FakeFactory(), FakeControls()
 
     def mark(live: Any) -> None:
@@ -50,12 +50,13 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
     bridges = shown.running.bridges
     folder = bridges.users.create("u")
     assert bridges.shell.chooseUser(folder)
-    user = context.workspace.user(folder)
-    made = context.workspace.project_folder(user, "g")
-    bridges.groups.refresh()
-    assert bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
+    user = context.data_folder.user(folder)
+    made = context.data_folder.project_folder(user, "g")
+    bridges.projects.refresh()
+    assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(
-        lambda: bridges.bench.active and controls.made and queues.made, what="the group"
+        lambda: bridges.bench.active and controls.made and queues.made,
+        what="the project",
     )
     controls.control.show(
         busy=True, state="running", title="Transfer curve", started=1.0, run="r1"

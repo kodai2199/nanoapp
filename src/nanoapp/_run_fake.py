@@ -6,7 +6,7 @@ data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the 
 (`tests/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
 (`control_factory`, `queue_factory`) and names the `_bench_fake` state that goes with it.
 
-The `leaving-*` states (a run or entries waiting while the group is left) are states of the `Run`
+The `leaving-*` states (a run or entries waiting while the project is left) are states of the `Run`
 bridge, not of a control: the scene says what the sheet should be (`leaving`), and `Seams.drive(run)`
 asks the question the way a way out does, once the run and the queue were read.
 """
@@ -430,7 +430,7 @@ STATES: dict[str, Callable[[], Scene]] = {
 
 
 def _stopping() -> Scene:
-    """A run asked to stop that has not ended (the way out of a group stops it)."""
+    """A run asked to stop that has not ended (the way out of a project stops it)."""
     return _going("stopping", log=log_of(47, line(38.5, "State: stopping")))
 
 
@@ -456,7 +456,7 @@ def _problem(spec: Mapping[str, Any], value: object) -> tuple[str, tuple] | None
 class StillControl:
     """A `RunControl` that shows one scene and does nothing when asked (its calls are recorded).
 
-    Until `replay()` the control shows no run (idle): the bridges read the offers when a group opens
+    Until `replay()` the control shows no run (idle): the bridges read the offers when a project opens
     and a run is drawn from them. `replay()` then tells the window what the scene holds, as the
     core's threads would: a change, the points in batches, then the log lines; call it once the
     offers are read.
@@ -651,7 +651,7 @@ class Seams:
     """What a state gives the context: `control_factory` and `queue_factory` (set them on the
     `AppContext`), the `_bench_fake` state to show beside them (`bench`), the experiment to
     open (`opened`) and `replay()`, which tells the bridges the points, log and queue once the
-    group is open and the offers read. `controls` and `queues` are what the factories made."""
+    project is open and the offers read. `controls` and `queues` are what the factories made."""
 
     name: str
     scene: Scene

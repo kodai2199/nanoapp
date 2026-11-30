@@ -49,8 +49,8 @@ def _dots(handle: Any) -> list[str]:
     ]
 
 
-def at_the_groups(screen: Screen) -> bool:
-    return screen.shown.bridges.shell.group == ""
+def at_the_projects(screen: Screen) -> bool:
+    return screen.shown.bridges.shell.project == ""
 
 
 def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_it(
@@ -65,10 +65,10 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     for key in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Space, Qt.Key.Key_Tab):
         screen.key(key)
     assert sheet(screen).property("opened") is True
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     assert screen.prop("statusLine", "hints").toVariant() == []
     gate.set()
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
     assert screen.live.closed.is_set()
     assert screen.live.calls.index(("zero",)) < screen.live.calls.index(("close",))
@@ -81,38 +81,38 @@ def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
     screen.key(Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
     screen.open_sheet("zeroingSheet")
     gate.set()
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
 
 
-def test_the_all_groups_row_leaves_the_same_way(bench_screen: Make) -> None:
+def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
     screen.shown.click(screen.find("backRow"))
     screen.open_sheet("zeroingSheet")
-    assert at_the_groups(screen) is False
+    assert at_the_projects(screen) is False
     gate.set()
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
 
 
-def test_the_finder_choosing_another_group_goes_through_the_same_path(
+def test_the_finder_choosing_another_project_goes_through_the_same_path(
     bench_screen: Make,
 ) -> None:
     screen, gate = gated(bench_screen)
     bridges = screen.shown.bridges
-    workspace = screen.shown.context.workspace
-    user = workspace.user(bridges.shell.user)
-    made = workspace.project_folder(user, "other")
-    bridges.groups.refresh()
+    data_folder = screen.shown.context.data_folder
+    user = data_folder.user(bridges.shell.user)
+    made = data_folder.project_folder(user, "other")
+    bridges.projects.refresh()
     screen.ctrl(Qt.Key.Key_K)
     screen.open_sheet("finder")
     screen.shown.type("other")
     screen.key(Qt.Key.Key_Return)
     screen.open_sheet("zeroingSheet")
-    assert bridges.shell.group != made.relative_to(user.folder).as_posix()  # not yet
+    assert bridges.shell.project != made.relative_to(user.folder).as_posix()  # not yet
     assert bridges.bench.closing
     gate.set()
     until(
-        lambda: bridges.shell.group == made.relative_to(user.folder).as_posix(),
-        what="the group",
+        lambda: bridges.shell.project == made.relative_to(user.folder).as_posix(),
+        what="the project",
     )
     until(
         lambda: screen.live is not None and bridges.bench.active, what="the new bench"
@@ -160,7 +160,7 @@ def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_wa
     assert sheet(screen).property("opened") is True
     assert sheet(screen).property("stuck") is True
     assert sheet(screen).property("title") == "Some outputs are not at zero"
-    assert screen.shown.bridges.shell.group != ""  # nothing changed
+    assert screen.shown.bridges.shell.project != ""  # nothing changed
     shown = rows(screen)
     assert shown == [
         "smu1 was lost with gate at 2.000 V: check the instrument",
@@ -185,7 +185,7 @@ def test_try_again_zeroes_again_and_leaves_when_the_outputs_are_safe(
     assert count(screen, "zero") == 1
     screen.live.zero_not_safe = ()
     screen.key(Qt.Key.Key_Return)  # Try again has the focus
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
     assert count(screen, "zero") == 2 and count(screen, "close") == 1
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
 
@@ -198,7 +198,7 @@ def test_try_again_that_fails_again_stays_stuck_and_the_bench_open(
     screen.key(Qt.Key.Key_Return)
     until(lambda: count(screen, "zero") == 2, what="a second zero")
     until(lambda: screen.bench.stuck and not screen.bench.closing, what="stuck again")
-    assert sheet(screen).property("stuck") is True and not at_the_groups(screen)
+    assert sheet(screen).property("stuck") is True and not at_the_projects(screen)
     assert count(screen, "close") == 0 and screen.bench.active
     until(
         lambda: screen.shown.focus_item() == screen.one("tryAgainButton"), what="focus"
@@ -209,7 +209,7 @@ def test_leave_anyway_closes_the_bench_and_leaves(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
     screen.shown.click(screen.one("leaveAnywayButton"))
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
     assert count(screen, "close") == 1 and screen.live.closed.is_set()
     assert screen.shown.warnings == []
@@ -222,7 +222,7 @@ def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
     stuck(screen, gate)
     screen.shown.click(screen.one("stayButton"))
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-    assert not at_the_groups(screen) and screen.bench.active
+    assert not at_the_projects(screen) and screen.bench.active
     assert not screen.bench.stuck and not screen.bench.opening
     assert len(screen.fake.made) == 1 and count(screen, "close") == 0
     assert [r["name"] for r in screen.bench.roles] == ["gate", "drain"]
@@ -232,7 +232,7 @@ def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
     # The user can leave again later, and it tries the zero again.
     screen.live.zero_not_safe = ()
     screen.key(Qt.Key.Key_Escape)
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
     assert count(screen, "zero") == 2 and count(screen, "close") == 1
 
 
@@ -243,7 +243,7 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     screen.live.not_safe = bench_fake.stuck_notes()
     gate.set()
     screen.key(Qt.Key.Key_Escape)
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: screen.items("startMessage") != [], what="the message")
     text = screen.prop("startMessage", "text")
     assert "Check the instruments" in text and "gate smu1:a" in text

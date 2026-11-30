@@ -1,4 +1,4 @@
-"""The groups bridge: the groups of the chosen user, creating them and moving them to the trash."""
+"""The projects bridge: the projects of the chosen user, creating them and moving them to the trash."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from nanoapp.bridges.users import show_folder
 
 
 def _match(parent: Path, part: str) -> str | None:
-    """The name of the group in ``parent`` that ``part`` would become, ignoring case; or None."""
+    """The name of the project in ``parent`` that ``part`` would become, ignoring case; or None."""
     wanted = folder_name(part).casefold()
     try:
         entries = list(parent.iterdir())
@@ -29,30 +29,30 @@ def _match(parent: Path, part: str) -> str | None:
     return None
 
 
-class Groups(Bridge):
-    """One dict per group: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``, ``last``,
+class Projects(Bridge):
+    """One dict per project: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``, ``last``,
     ``children``.
 
-    ``last`` is for drawing a tag on the user's last group, not for selecting it: the window
-    selects with `Shell.lastGroup` and `Shell.startState`.
+    ``last`` is for drawing a tag on the user's last project, not for selecting it: the window
+    selects with `Shell.lastProject` and `Shell.startState`.
     """
 
-    groupsChanged = Signal()
+    projectsChanged = Signal()
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._groups: list[dict] = []
+        self._projects: list[dict] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
-        shell.lastGroupChanged.connect(self._mark_last)
+        shell.lastProjectChanged.connect(self._mark_last)
 
-    def _get_groups(self) -> list:
-        return self._groups
+    def _get_projects(self) -> list:
+        return self._projects
 
-    groups = Property("QVariantList", _get_groups, notify=groupsChanged)
+    projects = Property("QVariantList", _get_projects, notify=projectsChanged)
 
     @Slot()
     @guarded()
@@ -60,11 +60,11 @@ class Groups(Bridge):
         """Read the chosen user's folder again."""
         user = self._shell.current_user()
         rows: list[dict] = []
-        last = self._shell.lastGroup
+        last = self._shell.lastProject
         if user is not None:
-            workspace = self._context.workspace
-            stats = workspace.project_stats(user)
-            for path in workspace.projects(user):
+            data_folder = self._context.data_folder
+            stats = data_folder.project_stats(user)
+            for path in data_folder.projects(user):
                 found = stats.get(path, RunStats(0, None))
                 head, _, name = path.rpartition("/")
                 rows.append(
@@ -86,35 +86,35 @@ class Groups(Bridge):
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
         rows.sort(key=lambda row: not row["last"])
-        self._groups = rows
-        self.groupsChanged.emit()
+        self._projects = rows
+        self.projectsChanged.emit()
 
     def _folder(self, path: str) -> Path | None:
-        """The folder of an existing group of the chosen user, else None."""
+        """The folder of an existing project of the chosen user, else None."""
         user = self._shell.current_user()
-        if user is None or path not in self._context.workspace.projects(user):
+        if user is None or path not in self._context.data_folder.projects(user):
             return None
         return user.folder / path
 
     def _mark_last(self) -> None:
-        """The user's last group changed: move the ``last`` flag, without reading the folder.
+        """The user's last project changed: move the ``last`` flag, without reading the folder.
 
-        No ``groupsChanged``: the groups screen rebuilds its model on it and loses the selection,
-        and this fires on every choice of a group. The flag is live in `groups` all the same.
+        No ``projectsChanged``: the projects screen rebuilds its model on it and loses the selection,
+        and this fires on every choice of a project. The flag is live in `projects` all the same.
         """
-        last = self._shell.lastGroup
-        for row in self._groups:
+        last = self._shell.lastProject
+        for row in self._projects:
             row["last"] = row["path"] == last
 
     @Slot(str, result=bool)
     @guarded(False)
     def openFolder(self, path: str) -> bool:
-        """Show the folder of group ``path`` of the user in the file manager."""
+        """Show the folder of project ``path`` of the user in the file manager."""
         folder = self._folder(path)
         if folder is None:
             self._fail("not-found", path)
             return False
-        shown = show_folder(folder, self._context.data_folder)
+        shown = show_folder(folder, self._context.data_folder.path)
         if shown is None:
             self._fail("not-found", path)
             return False
@@ -126,10 +126,10 @@ class Groups(Bridge):
     @Slot(str, str, result=str)
     @guarded("")
     def createIn(self, parent: str, name: str) -> str:
-        """Make the group ``name`` inside ``parent`` (``""``: top level); returns its path.
+        """Make the project ``name`` inside ``parent`` (``""``: top level); returns its path.
 
         ``name`` is one folder name: a ``/`` or a backslash in it is refused (``separator``). ``""`` and
-        ``not-found`` when ``parent`` is not one of the user's groups.
+        ``not-found`` when ``parent`` is not one of the user's projects.
         """
         user = self._shell.current_user()
         if user is None or not user.folder.is_dir():
@@ -147,7 +147,7 @@ class Groups(Bridge):
         if not any(char.isalnum() for char in name):
             self._fail("invalid", name)
             return ""
-        if parent and parent not in self._context.workspace.projects(user):
+        if parent and parent not in self._context.data_folder.projects(user):
             self._fail("not-found", parent)
             return ""
         part = folder_name(name)
@@ -155,8 +155,8 @@ class Groups(Bridge):
         return self._make(user, name, path.split("/"))
 
     def _make(self, user: User, shown: str, parts: list[str]) -> str:
-        """Make the group of ``parts`` and the groups above it; ``shown`` names it in a failure."""
-        # A part that matches a group already there, ignoring case, uses its spelling.
+        """Make the project of ``parts`` and the projects above it; ``shown`` names it in a failure."""
+        # A part that matches a project already there, ignoring case, uses its spelling.
         resolved: list[str] = []
         folder: Path | None = user.folder
         for part in parts:
@@ -167,7 +167,7 @@ class Groups(Bridge):
             self._fail("exists", shown)
             return ""
         try:
-            made = self._context.workspace.project_folder(user, "/".join(resolved))
+            made = self._context.data_folder.project_folder(user, "/".join(resolved))
         except ValueError:
             self._fail("invalid", shown)
             return ""
@@ -180,26 +180,26 @@ class Groups(Bridge):
     @Slot(str, result=int)
     @guarded(0)
     def runCount(self, path: str) -> int:
-        """The runs in a group and below it; 0 and ``not-found`` when there is no such group."""
+        """The runs in a project and below it; 0 and ``not-found`` when there is no such project."""
         folder = self._folder(path)
         if folder is None:
             self._fail("not-found", path)
             return 0
-        return self._context.workspace.stats(folder).count
+        return self._context.data_folder.stats(folder).count
 
     @Slot(str, int, result=bool)
     @guarded(False)
     def remove(self, path: str, expectedRuns: int) -> bool:
-        """Move a group and the groups below it to the trash, if it holds ``expectedRuns`` runs."""
+        """Move a project and the projects below it to the trash, if it holds ``expectedRuns`` runs."""
         folder = self._folder(path)
         if folder is None:
             self._fail("not-found", path)
             return False
-        present = self._context.workspace.stats(folder).count
+        present = self._context.data_folder.stats(folder).count
         if present != expectedRuns:
             self._fail("count-changed", str(present))
             return False
-        chosen = self._shell.group
+        chosen = self._shell.project
         if (chosen == path or chosen.startswith(f"{path}/")) and self._shell.gated(
             lambda: self.remove(path, expectedRuns)
         ):
@@ -213,6 +213,6 @@ class Groups(Bridge):
             self._fail("no-trash", why)
             return False
         if chosen == path or chosen.startswith(f"{path}/"):
-            self._shell.leaveGroup()
+            self._shell.leaveProject()
         self.refresh()
         return True

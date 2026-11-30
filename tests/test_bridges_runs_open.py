@@ -17,25 +17,25 @@ pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
 
 def opened_rig(rig, name: str = "r", **fields):
-    """A group with one real run listed and opened."""
-    group = rig()
-    folder = group.real(name, **fields)
-    group.reload()
-    assert group.open(folder) == []
-    return group, folder
+    """A project with one real run listed and opened."""
+    project = rig()
+    folder = project.real(name, **fields)
+    project.reload()
+    assert project.open(folder) == []
+    return project, folder
 
 
 # opening
 
 
 def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
-    group, folder = opened_rig(
+    project, folder = opened_rig(
         rig,
         notes="warm sample",
         points=5,
         log=(("info", "core", "started"), ("warning", "core", "slow")),
     )
-    opened = group.runs.opened
+    opened = project.runs.opened
     assert opened == {
         "folder": str(folder),
         "folderName": "r",
@@ -90,33 +90,33 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         "exports": [],
         "interrupted": False,
     }
-    assert [line["text"] for line in group.runs.log] == ["started", "slow"]
+    assert [line["text"] for line in project.runs.log] == ["started", "slow"]
     assert (
-        group.runs.log[1]["level"] == "warning"
-        and group.runs.log[1]["source"] == "core"
+        project.runs.log[1]["level"] == "warning"
+        and project.runs.log[1]["source"] == "core"
     )
-    assert group.runs.log[0]["time"]
+    assert project.runs.log[0]["time"]
 
 
 def test_open_says_done_and_changes_the_three_properties(rig) -> None:
-    group = rig()
-    folder = group.real("r")
-    group.reload()
+    project = rig()
+    folder = project.real("r")
+    project.reload()
     seen = []
     for name in ("openedChanged", "plotsChanged", "logChanged"):
-        getattr(group.runs, name).connect(lambda name=name: seen.append(name))
-    refused, done = signals(group.runs)
-    group.runs.open(str(folder))
+        getattr(project.runs, name).connect(lambda name=name: seen.append(name))
+    refused, done = signals(project.runs)
+    project.runs.open(str(folder))
     until(lambda: done, what="the run to open")
     assert done == [("open", str(folder))] and refused == []
     assert seen == ["openedChanged", "plotsChanged", "logChanged"]
 
 
 def test_the_plots_are_filled_with_the_saved_points(rig) -> None:
-    group, _ = opened_rig(
+    project, _ = opened_rig(
         rig, points=7, plots=(("vg", "i"), {"x": "vg", "y": "i", "log_y": True})
     )
-    first, second = group.runs.plots
+    first, second = project.runs.plots
     assert first["title"] == "i / vg" and first["logY"] is False
     assert second["logY"] is True
     assert first["feed"].count == 7 and second["feed"].count == 7
@@ -127,30 +127,30 @@ def test_the_plots_are_filled_with_the_saved_points(rig) -> None:
 def test_a_run_with_no_plot_has_none_and_a_plot_of_a_missing_column_is_empty(
     rig,
 ) -> None:
-    group, _ = opened_rig(rig, plots=())
-    assert group.runs.plots == []
-    group.runs.close()
-    folder = group.real("two", plots=(("vg", "nothing"), "junk"))
-    group.reload()
-    assert group.open(folder) == []
-    (only,) = group.runs.plots
+    project, _ = opened_rig(rig, plots=())
+    assert project.runs.plots == []
+    project.runs.close()
+    folder = project.real("two", plots=(("vg", "nothing"), "junk"))
+    project.reload()
+    assert project.open(folder) == []
+    (only,) = project.runs.plots
     assert only["feed"].count == 0
 
 
 def test_the_log_of_ten_thousand_lines_comes_in_one_piece(rig) -> None:
-    group = rig()
-    folder = group.real(
+    project = rig()
+    folder = project.real(
         "long", log=tuple(("info", "experiment", f"line {n}") for n in range(10_000))
     )
-    group.reload()
+    project.reload()
     changes = []
-    group.runs.logChanged.connect(lambda: changes.append(len(group.runs.log)))
-    assert group.open(folder) == []
+    project.runs.logChanged.connect(lambda: changes.append(len(project.runs.log)))
+    assert project.open(folder) == []
     assert changes == [10_000]
 
 
 def test_an_error_has_a_sentence_and_details_with_the_last_log_lines(rig) -> None:
-    group, _ = opened_rig(
+    project, _ = opened_rig(
         rig,
         state="failed",
         safe=False,
@@ -160,7 +160,7 @@ def test_an_error_has_a_sentence_and_details_with_the_last_log_lines(rig) -> Non
             ("error" if n == 7 else "info", "experiment", f"step {n}") for n in range(8)
         ),
     )
-    opened = group.runs.opened
+    opened = project.runs.opened
     assert opened["ending"] == "failed" and opened["safe"] is False
     assert opened["error"] == "The experiment raised ZeroDivisionError"
     assert opened["notSafe"] == ["m: could not be made safe"] and opened["tags"] == [
@@ -171,8 +171,8 @@ def test_an_error_has_a_sentence_and_details_with_the_last_log_lines(rig) -> Non
 
 
 def test_simulated_and_no_limits_show_in_the_tags_and_the_roles(rig) -> None:
-    group, _ = opened_rig(rig, simulated=True, no_limits=("m:a",))
-    opened = group.runs.opened
+    project, _ = opened_rig(rig, simulated=True, no_limits=("m:a",))
+    opened = project.runs.opened
     assert opened["tags"] == ["simulated", "no-limits"]
     gate, drain = opened["roles"]
     assert gate["simulated"] is True and gate["noLimits"] is True
@@ -180,31 +180,35 @@ def test_simulated_and_no_limits_show_in_the_tags_and_the_roles(rig) -> None:
 
 
 def test_close_leaves_the_run(rig) -> None:
-    group, _ = opened_rig(rig)
-    feed = group.runs.plots[0]["feed"]
-    group.runs.close()
-    assert group.runs.opened == {} and group.runs.plots == [] and group.runs.log == []
+    project, _ = opened_rig(rig)
+    feed = project.runs.plots[0]["feed"]
+    project.runs.close()
+    assert (
+        project.runs.opened == {}
+        and project.runs.plots == []
+        and project.runs.log == []
+    )
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     import shiboken6
 
     assert not shiboken6.isValid(feed)
 
 
-def test_leaving_the_group_closes_the_opened_run(rig) -> None:
-    group, _ = opened_rig(rig)
-    group.bridges.shell.leaveGroup()
-    assert group.runs.opened == {} and group.runs.plots == []
+def test_leaving_the_project_closes_the_opened_run(rig) -> None:
+    project, _ = opened_rig(rig)
+    project.bridges.shell.leaveProject()
+    assert project.runs.opened == {} and project.runs.plots == []
 
 
-def test_a_run_outside_the_open_group_is_refused(rig, tmp_path: Path) -> None:
-    group = rig()
-    below = quick_run(group.group / "sub" / "deep")
+def test_a_run_outside_the_open_project_is_refused(rig, tmp_path: Path) -> None:
+    project = rig()
+    below = quick_run(project.project / "sub" / "deep")
     elsewhere = quick_run(tmp_path / "elsewhere")
-    refused, _ = signals(group.runs)
-    for text in (str(below), str(elsewhere), "", str(group.group / "none"), "a\0b"):
-        group.runs.open(text)
+    refused, _ = signals(project.runs)
+    for text in (str(below), str(elsewhere), "", str(project.project / "none"), "a\0b"):
+        project.runs.open(text)
     assert [item[:2] for item in refused] == [("open", "not-found")] * 5
-    assert group.runs.opened == {}
+    assert project.runs.opened == {}
 
 
 # a record or a table that cannot be read
@@ -213,30 +217,30 @@ def test_a_run_outside_the_open_group_is_refused(rig, tmp_path: Path) -> None:
 def test_a_damaged_table_is_refused_with_a_sentence_and_the_run_stays_listed(
     rig,
 ) -> None:
-    group = rig()
-    folder = group.real("bad")
+    project = rig()
+    folder = project.real("bad")
     (folder / "points.parquet").write_bytes(b"this is not parquet")
-    group.reload()
-    refused, done = signals(group.runs)
-    group.runs.open(str(folder))
+    project.reload()
+    refused, done = signals(project.runs)
+    project.runs.open(str(folder))
     until(lambda: refused, what="the refusal")
     action, code, sentence = refused[0]
     assert (
         (action, code) == ("open", "unreadable") and sentence and "\n" not in sentence
     )
-    assert done == [] and group.runs.opened == {}
-    assert paths(group.runs.rows) == ["bad"]
+    assert done == [] and project.runs.opened == {}
+    assert paths(project.runs.rows) == ["bad"]
 
 
 def test_a_record_of_a_newer_format_is_refused_as_such(rig) -> None:
-    group = rig()
-    folder = quick_run(group.group / "new")
+    project = rig()
+    folder = quick_run(project.project / "new")
     data = read_json(folder / "run.json")
     data["format"] = 99
     (folder / "run.json").write_text(json.dumps(data), encoding="utf-8")
-    group.reload()
-    refused, _ = signals(group.runs)
-    group.runs.open(str(folder))
+    project.reload()
+    refused, _ = signals(project.runs)
+    project.runs.open(str(folder))
     until(lambda: refused, what="the refusal")
     assert refused[0][:2] == ("open", "newer-format") and "newer" in refused[0][2]
 
@@ -244,51 +248,51 @@ def test_a_record_of_a_newer_format_is_refused_as_such(rig) -> None:
 def test_a_damaged_log_line_in_the_middle_is_refused_and_a_torn_last_one_is_not(
     rig,
 ) -> None:
-    group = rig()
-    folder = group.real("log", log=(("info", "core", "a"), ("info", "core", "b")))
+    project = rig()
+    folder = project.real("log", log=(("info", "core", "a"), ("info", "core", "b")))
     with (folder / "log.jsonl").open("a", encoding="utf-8") as out:
         out.write('{"time": "x", "level": "info", "sour')  # torn: the app died writing
-    group.reload()
-    assert group.open(folder) == []
-    assert [line["text"] for line in group.runs.log] == ["a", "b"]
+    project.reload()
+    assert project.open(folder) == []
+    assert [line["text"] for line in project.runs.log] == ["a", "b"]
     lines = (folder / "log.jsonl").read_text(encoding="utf-8").splitlines()
     (folder / "log.jsonl").write_text(
         "\n".join([lines[0], "garbage", lines[1]]) + "\n", encoding="utf-8"
     )
-    assert [item[:2] for item in group.open(folder)] == [("open", "unreadable")]
+    assert [item[:2] for item in project.open(folder)] == [("open", "unreadable")]
 
 
 # an interrupted run
 
 
 def test_an_interrupted_run_is_completed_when_opened_and_says_so(rig) -> None:
-    group = rig()
-    folder = group.real("cut", state="running", points=3, ended=None)
-    group.reload()
-    assert group.runs.rows[0]["ending"] == "interrupted"
+    project = rig()
+    folder = project.real("cut", state="running", points=3, ended=None)
+    project.reload()
+    assert project.runs.rows[0]["ending"] == "interrupted"
     assert read_json(folder / "run.json")["state"] == "running"
-    assert group.open(folder) == []
-    opened = group.runs.opened
+    assert project.open(folder) == []
+    opened = project.runs.opened
     assert opened["interrupted"] is True and opened["ending"] == "interrupted"
-    assert opened["points"] == 3 and group.runs.plots[0]["feed"].count == 3
+    assert opened["points"] == 3 and project.runs.plots[0]["feed"].count == 3
     assert read_json(folder / "run.json")["state"] == "interrupted"
     until(
-        lambda: not group.runs.loading and group.runs.rows[0]["points"] == 3,
+        lambda: not project.runs.loading and project.runs.rows[0]["points"] == 3,
         what="its row",
     )
-    assert group.runs.rows[0]["ending"] == "interrupted"
+    assert project.runs.rows[0]["ending"] == "interrupted"
 
 
 def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
-    group = rig()
-    folder = group.real("going", state="running", points=2, ended=None)
-    group.active.add(folder)
-    group.reload()
-    assert group.runs.rows[0]["ending"] == "running"
-    assert group.open(folder) == []
+    project = rig()
+    folder = project.real("going", state="running", points=2, ended=None)
+    project.active.add(folder)
+    project.reload()
+    assert project.runs.rows[0]["ending"] == "running"
+    assert project.open(folder) == []
     assert (
-        group.runs.opened["ending"] == "running"
-        and group.runs.opened["interrupted"] is False
+        project.runs.opened["ending"] == "running"
+        and project.runs.opened["interrupted"] is False
     )
     assert read_json(folder / "run.json")["state"] == "running"  # nothing was completed
 
@@ -297,46 +301,46 @@ def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
 
 
 def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
-    group, folder = opened_rig(rig, notes="first")
-    refused, done = signals(group.runs)
-    group.runs.setNotes("second line\nsmudge")
+    project, folder = opened_rig(rig, notes="first")
+    refused, done = signals(project.runs)
+    project.runs.setNotes("second line\nsmudge")
     until(lambda: refused or done, what="the notes")  # a job: the answer comes later
     assert refused == [] and done == [("setNotes", str(folder))]
-    assert group.runs.opened["notes"] == "second line\nsmudge"
+    assert project.runs.opened["notes"] == "second line\nsmudge"
     assert read_json(folder / "run.json")["notes"] == "second line\nsmudge"
-    assert group.runs.rows[0]["notes"] == "second line"
-    group.runs.filter = "smudge"  # the filter reads the new notes
-    assert paths(group.runs.rows) == ["r"]
-    group.runs.close()
-    assert group.open(folder) == []
-    assert group.runs.opened["notes"] == "second line\nsmudge"
+    assert project.runs.rows[0]["notes"] == "second line"
+    project.runs.filter = "smudge"  # the filter reads the new notes
+    assert paths(project.runs.rows) == ["r"]
+    project.runs.close()
+    assert project.open(folder) == []
+    assert project.runs.opened["notes"] == "second line\nsmudge"
 
 
 def test_notes_of_the_run_that_is_going_are_refused(rig) -> None:
-    group = rig()
-    folder = group.real("going", state="running", ended=None, notes="mine")
-    group.active.add(folder)
-    group.reload()
-    assert group.open(folder) == []
-    refused, done = signals(group.runs)
-    group.runs.setNotes("changed")
+    project = rig()
+    folder = project.real("going", state="running", ended=None, notes="mine")
+    project.active.add(folder)
+    project.reload()
+    assert project.open(folder) == []
+    refused, done = signals(project.runs)
+    project.runs.setNotes("changed")
     assert refused == [("setNotes", "in-run", str(folder))] and done == []
     assert read_json(folder / "run.json")["notes"] == "mine"
 
 
 def test_notes_with_no_opened_run_are_refused(rig) -> None:
-    group = rig()
-    refused, _ = signals(group.runs)
-    group.runs.setNotes("x")
+    project = rig()
+    refused, _ = signals(project.runs)
+    project.runs.setNotes("x")
     assert refused == [("setNotes", "not-found", "")]
 
 
 # exports
 
 
-def exported(group, kind: str) -> list[str]:
-    refused, done = signals(group.runs)
-    group.runs.export(kind)
+def exported(project, kind: str) -> list[str]:
+    refused, done = signals(project.runs)
+    project.runs.export(kind)
     until(lambda: refused or done, what=f"the {kind} export")
     assert refused == [], refused
     return [item[1] for item in done]
@@ -346,42 +350,42 @@ def exported(group, kind: str) -> list[str]:
 def test_each_export_lands_in_the_runs_exports_folder_and_never_over_a_file(
     rig, kind: str
 ) -> None:
-    group, folder = opened_rig(rig)
-    (first,) = exported(group, kind)
+    project, folder = opened_rig(rig)
+    (first,) = exported(project, kind)
     assert Path(first).parent == folder / "exports" and Path(first).is_file()
     assert Path(first).suffix == f".{kind}"
-    assert group.runs.opened["exports"] == [
+    assert project.runs.opened["exports"] == [
         {"kind": kind, "path": first, "name": Path(first).name}
     ]
     before = Path(first).read_bytes()
-    (second,) = exported(group, kind)
+    (second,) = exported(project, kind)
     assert second != first and Path(second).is_file()
     assert Path(first).read_bytes() == before  # the first was left alone
-    assert [item["path"] for item in group.runs.opened["exports"]] == sorted(
+    assert [item["path"] for item in project.runs.opened["exports"]] == sorted(
         [first, second]
     )
 
 
 def test_an_export_of_a_csv_holds_the_points(rig) -> None:
-    group, _ = opened_rig(rig, points=4)
-    (path,) = exported(group, "csv")
+    project, _ = opened_rig(rig, points=4)
+    (path,) = exported(project, "csv")
     with open(path, encoding="utf-8-sig", newline="") as source:
         rows = list(csv.reader(source))
     assert rows[0][:2] == ["vg [V]", "i [A]"] and len(rows) == 5
 
 
 def test_a_png_export_of_two_plots_says_the_folder(rig) -> None:
-    group, folder = opened_rig(rig, plots=(("vg", "i"), ("elapsed", "i")))
-    (shown,) = exported(group, "png")
+    project, folder = opened_rig(rig, plots=(("vg", "i"), ("elapsed", "i")))
+    (shown,) = exported(project, "png")
     assert Path(shown) == folder / "exports"
     assert len(list((folder / "exports").glob("*.png"))) == 2
 
 
 def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
-    group = rig()
-    refused, done = signals(group.runs)
-    group.runs.export("csv")  # nothing opened
-    group.runs.export("pdf")
+    project = rig()
+    refused, done = signals(project.runs)
+    project.runs.export("csv")  # nothing opened
+    project.runs.export("pdf")
     assert [item[:2] for item in refused] == [
         ("export", "not-found"),
         ("export", "invalid"),
@@ -389,17 +393,19 @@ def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
     assert done == []
 
 
-def test_the_run_list_is_exported_into_the_group_with_a_free_name(rig) -> None:
-    group = rig()
+def test_the_run_list_is_exported_into_the_project_with_a_free_name(rig) -> None:
+    project = rig()
     for index in range(3):
-        group.run(f"r{index}", started=stamp(index), name=f"S{index}")
-    group.reload()
-    refused, done = signals(group.runs)
-    group.runs.exportList("csv")
+        project.run(f"r{index}", started=stamp(index), name=f"S{index}")
+    project.reload()
+    refused, done = signals(project.runs)
+    project.runs.exportList("csv")
     until(lambda: done, what="the list")
     first = Path(done[0][1])
     assert (
-        done[0][0] == "exportList" and first.parent == group.group and first.is_file()
+        done[0][0] == "exportList"
+        and first.parent == project.project
+        and first.is_file()
     )
     with open(first, encoding="utf-8-sig", newline="") as source:
         rows = list(csv.DictReader(source))
@@ -409,26 +415,26 @@ def test_the_run_list_is_exported_into_the_group_with_a_free_name(rig) -> None:
         "S0",
     ]  # newest first, as listed
     assert rows[0]["folder"] == "r2"
-    group.runs.filter = "S1"
-    group.runs.exportList("csv")
+    project.runs.filter = "S1"
+    project.runs.exportList("csv")
     until(lambda: len(done) == 2, what="the second list")
     second = Path(done[1][1])
-    assert second != first and second.parent == group.group
+    assert second != first and second.parent == project.project
     with open(second, encoding="utf-8-sig", newline="") as source:
         assert [row["name"] for row in csv.DictReader(source)] == [
             "S1"
         ]  # what is shown
-    group.runs.exportList("feather")
+    project.runs.exportList("feather")
     until(lambda: len(done) == 3, what="the feather list")
     assert Path(done[2][1]).suffix == ".feather" and Path(done[2][1]).is_file()
     assert refused == []
-    assert group.runs.total == 3  # the exported files are not runs
+    assert project.runs.total == 3  # the exported files are not runs
 
 
 def test_a_list_export_with_a_wrong_kind_is_refused(rig) -> None:
-    group = rig()
-    refused, _ = signals(group.runs)
-    group.runs.exportList("png")
+    project = rig()
+    refused, _ = signals(project.runs)
+    project.runs.exportList("png")
     assert refused == [("exportList", "invalid", "png")]
 
 
@@ -438,77 +444,77 @@ def test_a_list_export_with_a_wrong_kind_is_refused(rig) -> None:
 def test_show_opens_the_run_folder_and_an_empty_text_means_the_opened_run(
     rig, shown_folders
 ) -> None:
-    group, folder = opened_rig(rig)
-    refused, done = signals(group.runs)
-    group.runs.show(str(folder))
-    group.runs.show("")
+    project, folder = opened_rig(rig)
+    refused, done = signals(project.runs)
+    project.runs.show(str(folder))
+    project.runs.show("")
     assert shown_folders == [folder, folder]
     assert done == [("show", str(folder))] * 2 and refused == []
 
 
-def test_show_refuses_what_is_not_a_run_of_the_group(
+def test_show_refuses_what_is_not_a_run_of_the_project(
     rig, shown_folders, tmp_path: Path
 ) -> None:
-    group = rig()
-    refused, done = signals(group.runs)
-    group.runs.show("")  # nothing opened
-    group.runs.show(str(tmp_path))
+    project = rig()
+    refused, done = signals(project.runs)
+    project.runs.show("")  # nothing opened
+    project.runs.show(str(tmp_path))
     assert [item[:2] for item in refused] == [("show", "not-found")] * 2
     assert shown_folders == [] and done == []
 
 
 def test_trash_moves_the_folder_reloads_and_closes_it_if_opened(rig, trashed) -> None:
-    group, folder = opened_rig(rig)
-    other = group.run("other", started=stamp(5))
-    group.reload()
-    refused, done = signals(group.runs)
-    group.runs.trash(str(folder))
+    project, folder = opened_rig(rig)
+    other = project.run("other", started=stamp(5))
+    project.reload()
+    refused, done = signals(project.runs)
+    project.runs.trash(str(folder))
     until(lambda: refused or done, what="the trash")  # a job: the answer comes later
     assert [path.name for path in trashed] == ["0-r"] and not folder.exists()
-    assert group.runs.opened == {} and group.runs.plots == []
-    until(lambda: not group.runs.loading and group.runs.total == 1, what="the list")
-    assert paths(group.runs.rows) == ["other"] and other.exists()
+    assert project.runs.opened == {} and project.runs.plots == []
+    until(lambda: not project.runs.loading and project.runs.total == 1, what="the list")
+    assert paths(project.runs.rows) == ["other"] and other.exists()
     assert done == [("trash", str(folder))] and refused == []
 
 
 def test_trash_of_another_run_keeps_the_opened_one(rig, trashed) -> None:
-    group, folder = opened_rig(rig)
-    other = group.run("other", started=stamp(5))
-    group.reload()
-    group.runs.trash(str(other))
-    until(lambda: not group.runs.loading and group.runs.total == 1, what="the list")
-    assert group.runs.opened["folder"] == str(folder)
+    project, folder = opened_rig(rig)
+    other = project.run("other", started=stamp(5))
+    project.reload()
+    project.runs.trash(str(other))
+    until(lambda: not project.runs.loading and project.runs.total == 1, what="the list")
+    assert project.runs.opened["folder"] == str(folder)
 
 
 def test_trash_of_the_run_that_is_going_is_refused(rig, trashed) -> None:
-    group = rig()
-    folder = group.real("going", state="running", ended=None)
-    group.active.add(folder)
-    group.reload()
-    refused, done = signals(group.runs)
-    group.runs.trash(str(folder))
+    project = rig()
+    folder = project.real("going", state="running", ended=None)
+    project.active.add(folder)
+    project.reload()
+    refused, done = signals(project.runs)
+    project.runs.trash(str(folder))
     assert refused == [("trash", "in-run", str(folder))] and done == []
     assert trashed == [] and folder.exists()
 
 
 def test_a_refusing_trash_says_why_and_changes_nothing(rig, refusing_trash) -> None:
-    group, folder = opened_rig(rig)
-    refused, done = signals(group.runs)
-    group.runs.trash(str(folder))
+    project, folder = opened_rig(rig)
+    refused, done = signals(project.runs)
+    project.runs.trash(str(folder))
     until(lambda: refused or done, what="the trash")
     assert refused == [("trash", "no-trash", "no trash here")] and done == []
-    assert folder.exists() and group.runs.opened["folder"] == str(folder)
-    group.runs.trash("")
+    assert folder.exists() and project.runs.opened["folder"] == str(folder)
+    project.runs.trash("")
     assert refused[-1][:2] == ("trash", "not-found")
 
 
 def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> None:
-    group = rig()
-    folder = group.real("r", sample="chip 9")
-    group.reload()
+    project = rig()
+    folder = project.real("r", sample="chip 9")
+    project.reload()
     wanted = []
-    group.runs.valuesWanted.connect(lambda *a: wanted.append(a))
-    group.runs.useValues(str(folder))
+    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    project.runs.useValues(str(folder))
     assert wanted == [
         (
             "scenarios:scenarios:tagged",
@@ -518,18 +524,20 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     ]
 
 
-def test_use_values_of_a_run_outside_the_group_is_refused(rig, tmp_path: Path) -> None:
-    group = rig()
-    refused, _ = signals(group.runs)
+def test_use_values_of_a_run_outside_the_project_is_refused(
+    rig, tmp_path: Path
+) -> None:
+    project = rig()
+    refused, _ = signals(project.runs)
     wanted = []
-    group.runs.valuesWanted.connect(lambda *a: wanted.append(a))
-    group.runs.useValues(str(quick_run(tmp_path / "x")))
+    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    project.runs.useValues(str(quick_run(tmp_path / "x")))
     assert refused[0][:2] == ("useValues", "not-found") and wanted == []
 
 
 def test_the_helpers_make_runs_with_the_cores_own_writer(rig) -> None:
-    group = rig()
-    folder = make_record_run(group.group / "w")
+    project = rig()
+    folder = make_record_run(project.project / "w")
     assert sorted(entry.name for entry in folder.iterdir()) == [
         "log.jsonl",
         "points.parquet",

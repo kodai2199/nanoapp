@@ -9,7 +9,7 @@ from collections.abc import Callable
 from PySide6.QtCore import QObject
 
 from nanoapp.bridges import bench as bench_module
-from tests.bridges_support import FakeFactory, Set, enter_group, until
+from tests.bridges_support import FakeFactory, Set, enter_project, until
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -40,7 +40,7 @@ def reaches_qobject(callback: object) -> bool:
 def test_the_core_callback_holds_no_qobject(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
-    enter_group(bench_set, "g")
+    enter_project(bench_set, "g")
     until(lambda: bench_set.bench.active, what="the bench")
     callback = fake_live.live.kwargs["on_change"]
     assert not reaches_qobject(callback)
@@ -50,7 +50,7 @@ def test_the_core_callback_holds_no_qobject(
 def test_the_last_reference_to_the_callback_dropped_on_a_thread_destroys_no_qobject(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
-    enter_group(bench_set, "g")
+    enter_project(bench_set, "g")
     until(lambda: bench_set.bench.active, what="the bench")
     relay = weakref.ref(bench_set.bench._relay)
     holder = [fake_live.live.kwargs["on_change"]]

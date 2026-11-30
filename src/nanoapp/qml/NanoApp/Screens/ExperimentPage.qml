@@ -75,7 +75,7 @@ FocusScope {
     readonly property Item backButton: header.linkItem
     readonly property Item firstItem: backButton
     readonly property Item lastItem: plotCard.plotItem
-    readonly property string groupName: Shell.group.split("/").join(" / ")
+    readonly property string groupName: Shell.project.split("/").join(" / ")
     readonly property bool queueHeld: Queue.held.code !== undefined
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
@@ -654,7 +654,7 @@ FocusScope {
                         onNoteActivated: Run.showFolder()
                         onCopyDetails: Run.copyDetails()
                         plots: Run.plots.length > 0 ? Run.plots
-                            : (root.experiment.plots ?? []).map(item => ({ title: RunWords.plotTitle(item.y, item.x), feed: null, logY: false }))
+                            : (root.experiment.plots ?? []).map(item => ({ title: RunWords.plotTitle(root.experiment.columns?.[item.y] ?? item.y, root.experiment.columns?.[item.x] ?? item.x), feed: null, logY: false }))
                         AppButton {
                             id: exportButton
                             objectName: "exportButton"

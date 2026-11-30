@@ -1,8 +1,8 @@
 """Helpers for the tests of the Experiments section (M6 step 9, part A): the app's window, off-screen, on
 a fake control that offers the experiments a test chooses (`nanoapp._run_fake`), and a bench that is ready.
 
-`experiments_screen(offers, last=...)` makes the user and the group, writes one run of the experiment
-named `last` (the list's "last used"), starts the app, opens the group and shows the section. What the
+`experiments_screen(offers, last=...)` makes the user and the project, writes one run of the experiment
+named `last` (the list's "last used"), starts the app, opens the project and shows the section. What the
 bridges were asked is read from Python-side seams, never by patching a slot: `opened` (the
 `Experiments.on_open` hook), `builds` (the plugins whose environment was asked for; a build waits on
 `release` or on being cancelled) and the control's recorded calls. Items are found by `Screen`
@@ -37,7 +37,7 @@ pytest_plugins = ("tests.bridges_support",)
 __all__ = ["ExperimentsScreen", "blocked", "experiments_screen", "offer"]
 
 PERSON = "Anna Rossi"
-GROUP = "g"
+PROJECT = "g"
 
 
 def offer(
@@ -76,7 +76,7 @@ def blocked(code: str, *detail: Any, name: str | None = None) -> Offer:
 
 
 class ExperimentsScreen(Screen):
-    """The app in a group, on the Experiments section."""
+    """The app in a project, on the Experiments section."""
 
     def __init__(
         self,
@@ -198,11 +198,11 @@ def experiments_screen(
                 bench=bench,
             )
         seams = run_fake.Seams(state or "list", scene)
-        workspace = DataFolder(tmp_path / "data")
-        user = workspace.create_user(PERSON)
-        group = workspace.project_folder(user, GROUP)
+        data_folder = DataFolder(tmp_path / "data")
+        user = data_folder.create_user(PERSON)
+        project = data_folder.project_folder(user, PROJECT)
         if last:
-            quick_run(group / "run000", experiment=last)
+            quick_run(project / "run000", experiment=last)
 
         builds: list[str] = []
         release = threading.Event()
@@ -247,7 +247,7 @@ def experiments_screen(
         screen = ExperimentsScreen(
             shown, fake, seams, tuple(scene.offers), opened, builds, release
         )
-        enter(shown, GROUP, PERSON)
+        enter(shown, PROJECT, PERSON)
         shown.wait_until(
             lambda: shown.find("benchScreen").property("visible"), "the bench screen"
         )

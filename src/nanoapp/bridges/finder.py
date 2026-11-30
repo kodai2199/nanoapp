@@ -1,4 +1,4 @@
-"""The finder bridge: search users, groups and commands by name, and go to a result."""
+"""The finder bridge: search users, projects and commands by name, and go to a result."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, Slot
 
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.groups import Groups
+from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
 
@@ -53,7 +53,7 @@ class Entry:
     title: str
     subtitle: str
     user: str
-    group: str
+    project: str
     command: str
     name: str
     words: tuple[str, ...]
@@ -67,7 +67,7 @@ class Entry:
             "title": self.title,
             "subtitle": self.subtitle,
             "user": self.user,
-            "group": self.group,
+            "project": self.project,
             "command": self.command,
         }
 
@@ -77,7 +77,7 @@ def _entry(kind: str, title: str, **fields: Any) -> Entry:
     words = tuple(word for word in _WORDS.split(name) if word)
     fields.setdefault("subtitle", "")
     fields.setdefault("user", "")
-    fields.setdefault("group", "")
+    fields.setdefault("project", "")
     fields.setdefault("command", "")
     fields.setdefault("path", "")
     fields.setdefault("last_run", "")
@@ -87,11 +87,11 @@ def _entry(kind: str, title: str, **fields: Any) -> Entry:
 def level(query: str, entry: Entry) -> int | None:
     """How well ``query`` (folded) matches: 0 exact, 1 prefix, 2 prefix of a word, 3 substring.
 
-    A query with a ``/`` is matched against a group's whole path instead of its name; a group
+    A query with a ``/`` is matched against a project's whole path instead of its name; a project
     also matches, as a substring only, when the query is part of its path.
     """
     name = entry.name
-    if "/" in query and entry.kind == "group":
+    if "/" in query and entry.kind == "project":
         name = entry.path
     if name == query:
         return 0
@@ -101,20 +101,20 @@ def level(query: str, entry: Entry) -> int | None:
         return 2
     if query in name:
         return 3
-    if entry.kind == "group" and query in entry.path:
+    if entry.kind == "project" and query in entry.path:
         return 3
     return None
 
 
 class Finder(Bridge):
-    """Search for the user, group or command to go to; the QML runs the commands."""
+    """Search for the user, project or command to go to; the QML runs the commands."""
 
     def __init__(
         self,
         context: AppContext,
         shell: Shell,
         users: Users,
-        groups: Groups,
+        projects: Projects,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
@@ -123,18 +123,18 @@ class Finder(Bridge):
         self._built = 0.0
         self._commands: list[Entry] = []
         users.usersChanged.connect(self._drop)
-        groups.groupsChanged.connect(self._drop)
+        projects.projectsChanged.connect(self._drop)
         shell.dataFolderChanged.connect(self._drop)
 
     def _drop(self) -> None:
         self._index = None
 
     def _build(self) -> list[Entry]:
-        """Every user and group of the data folder, read once until something refreshes."""
-        workspace = self._context.workspace
-        stats = workspace.user_stats()
+        """Every user and project of the data folder, read once until something refreshes."""
+        data_folder = self._context.data_folder
+        stats = data_folder.user_stats()
         entries: list[Entry] = []
-        for user in workspace.users():
+        for user in data_folder.users():
             folder = user.folder.name
             name = user.settings.name
             found = stats.get(folder)
@@ -146,15 +146,15 @@ class Finder(Bridge):
                     last_run=(found.last_started if found else None) or "",
                 )
             )
-            for path, run in workspace.project_stats(user).items():
+            for path, run in data_folder.project_stats(user).items():
                 head, _, leaf = path.rpartition("/")
                 entries.append(
                     _entry(
-                        "group",
+                        "project",
                         leaf,
                         subtitle=f"{name}{SEPARATOR}{head}" if head else name,
                         user=folder,
-                        group=path,
+                        project=path,
                         path=fold(path),
                         last_run=run.last_started or "",
                     )
@@ -196,7 +196,7 @@ class Finder(Bridge):
     @Slot(str, result="QVariantList")
     @guarded([])
     def find(self, text: str) -> list:
-        """At most 8 results: ``{kind, title, subtitle, user, group, command}``, best first."""
+        """At most 8 results: ``{kind, title, subtitle, user, project, command}``, best first."""
         query = fold(text).strip()
         if not query and time.monotonic() - self._built > MAX_AGE:
             self._index = None  # opened again: what changed outside the app shows
@@ -210,7 +210,7 @@ class Finder(Bridge):
                 matched.append((entry, found))
         current = self._shell.user
         # Stable sorts, least important key first: the order inside a level is kept as built.
-        matched.sort(key=lambda pair: pair[0].kind == "group")
+        matched.sort(key=lambda pair: pair[0].kind == "project")
         matched.sort(key=lambda pair: pair[0].last_run, reverse=True)
         matched.sort(
             key=lambda pair: not (pair[0].of_user and pair[0].of_user == current)
@@ -220,9 +220,9 @@ class Finder(Bridge):
         return [entry.result() for entry, _ in matched[:LIMIT]]
 
     def _suggestions(self, entries: list[Entry]) -> list:
-        """With nothing typed: the user's most recent groups, then the other users."""
+        """With nothing typed: the user's most recent projects, then the other users."""
         current = self._shell.user
-        mine = [e for e in entries if e.kind == "group" and e.of_user == current]
+        mine = [e for e in entries if e.kind == "project" and e.of_user == current]
         mine.sort(key=lambda e: e.last_run, reverse=True)
         others = [e for e in entries if e.kind == "user" and e.of_user != current]
         return [e.result() for e in (*mine, *others)[:LIMIT]]
@@ -230,32 +230,32 @@ class Finder(Bridge):
     @Slot("QVariantMap", result=bool)
     @guarded(False)
     def go(self, result: dict) -> bool:
-        """Go to a user or group result; ``False`` for a command (the QML runs it)."""
+        """Go to a user or project result; ``False`` for a command (the QML runs it)."""
         kind = result.get("kind")
-        folder, path = result.get("user", ""), result.get("group", "")
+        folder, path = result.get("user", ""), result.get("project", "")
         if kind == "command":
             return False
-        if kind not in ("user", "group") or not isinstance(folder, str):
+        if kind not in ("user", "project") or not isinstance(folder, str):
             self._fail("invalid", str(kind))
             return False
-        if kind == "group" and not isinstance(path, str):
+        if kind == "project" and not isinstance(path, str):
             self._fail("invalid", str(path))
             return False
-        workspace = self._context.workspace
+        data_folder = self._context.data_folder
         try:
-            user = workspace.user(folder)
+            user = data_folder.user(folder)
         except LookupError:
             self._fail("not-found", folder)
             return False
         if kind == "user":
             return self._shell.chooseUser(folder)
-        if path not in workspace.projects(user):
+        if path not in data_folder.projects(user):
             self._fail("not-found", path)
             return False
-        if (self._shell.user != folder or self._shell.group != path) and (
-            self._shell.group and self._shell.gated(lambda: self.go(result))
+        if (self._shell.user != folder or self._shell.project != path) and (
+            self._shell.project and self._shell.gated(lambda: self.go(result))
         ):
             return True  # the open bench closes first, then both steps below follow
         if self._shell.user != folder and not self._shell.chooseUser(folder):
             return False
-        return self._shell.chooseGroup(path)
+        return self._shell.chooseProject(path)

@@ -14,8 +14,8 @@ from tests.run_support import (
     FakeControl,
     RunSet,
     collect_pairs,
-    group_folder,
-    open_group,
+    project_folder,
+    open_project,
 )
 from tests.runs_support import make_record_run
 
@@ -26,11 +26,11 @@ REQUEST = Request(REF, {"vds": "0.1"}, "my run", "S", "")
 
 
 def finished(rs: RunSet, **changes: object) -> tuple[FakeControl, Path]:
-    """A group whose page shows a run that ended on disk, written by the core's writer."""
-    control = open_group(rs)
+    """A project whose page shows a run that ended on disk, written by the core's writer."""
+    control = open_project(rs)
     rs.experiments.open(REF)
     until(lambda: rs.run.folderName, what="the first check")
-    folder = make_record_run(group_folder(rs) / "r1")
+    folder = make_record_run(project_folder(rs) / "r1")
     base: dict[str, object] = {
         "state": "done",
         "busy": False,

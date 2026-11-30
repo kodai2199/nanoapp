@@ -10,7 +10,7 @@ from nanoapp_core.runstate import RunState
 
 from tests.bridges_support import until
 from tests.queue_support import REF, QueueSet, ready
-from tests.run_support import open_group
+from tests.run_support import open_project
 from tests.test_bridges_bench_notifier import reaches_qobject
 from tests.test_bridges_queue import dones, refusals
 
@@ -35,7 +35,7 @@ def test_the_queue_is_made_after_the_control_and_closed_before_it(
     assert queue_set.rs.controls.order == ["live opened", "control made", "queue made"]
     assert queue_set.queue._hub.queue is queue_set.fake
     assert queue_set.fake.control is queue_set.rs.controls.control
-    queue_set.rs.base.shell.leaveGroup()
+    queue_set.rs.base.shell.leaveProject()
     until(lambda: queue_set.rs.live.live.closed.is_set(), what="the close")
     assert queue_set.rs.controls.order == [
         "live opened",
@@ -62,7 +62,7 @@ def test_a_queue_that_will_not_close_does_not_keep_the_control_open(
 ) -> None:
     queue_set.queues.setup = lambda q: q.refuse.update(close=RuntimeError("stuck"))
     ready(queue_set)
-    queue_set.rs.base.shell.leaveGroup()
+    queue_set.rs.base.shell.leaveProject()
     until(lambda: queue_set.rs.live.live.closed.is_set(), what="the close")
     assert "control closed" in queue_set.rs.controls.order
 
@@ -74,7 +74,7 @@ def test_a_queue_that_cannot_be_made_is_told_to_the_window(
         raise RuntimeError("no queue")
 
     queue_set.rs.base.context.queue_factory = refuse
-    open_group(queue_set.rs)
+    open_project(queue_set.rs)
     assert queue_set.queue._hub.queue is None
     queue_set.rs.experiments.open(REF)
     run = queue_set.rs.run

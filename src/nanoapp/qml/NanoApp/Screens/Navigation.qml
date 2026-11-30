@@ -179,7 +179,7 @@ AppSidebar {
         caption: qsTr("Session")
         initials: root.chosen?.initials ?? ""
         userName: Shell.userName
-        groupName: Shell.group.split("/").pop()
+        groupName: Shell.project.split("/").pop()
         Layout.fillWidth: true
     }
     AppNavLabel {

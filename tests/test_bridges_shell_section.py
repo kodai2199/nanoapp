@@ -1,17 +1,17 @@
-"""`Shell.section`: Bench, Experiments or Runs of the open group (M6 step 7a)."""
+"""`Shell.section`: Bench, Experiments or Runs of the open project (M6 step 7a)."""
 
 import pytest
 
-from tests.bridges_support import Set, collect, make_group
+from tests.bridges_support import Set, collect, make_project
 
 pytest_plugins = ("tests.bridges_support",)
 
 
 @pytest.fixture
 def inside(bridges: Set) -> Set:
-    """A user and a group chosen."""
+    """A user and a project chosen."""
     assert bridges.shell.chooseUser(bridges.users.create("u"))
-    assert bridges.shell.chooseGroup(make_group(bridges, "g"))
+    assert bridges.shell.chooseProject(make_project(bridges, "g"))
     return bridges
 
 
@@ -43,36 +43,36 @@ def test_another_name_is_refused_and_changes_nothing(inside: Set) -> None:
     assert [code for code, _ in failures] == ["invalid"] * 4
 
 
-def test_opening_or_leaving_a_group_goes_back_to_the_bench(inside: Set) -> None:
+def test_opening_or_leaving_a_project_goes_back_to_the_bench(inside: Set) -> None:
     shell = inside.shell
     assert shell.setSection("runs")
-    shell.leaveGroup()
+    shell.leaveProject()
     assert shell.section == "bench"
-    assert shell.setSection("experiments")  # no group: still a name of a section
-    assert shell.chooseGroup(make_group(inside, "h"))
+    assert shell.setSection("experiments")  # no project: still a name of a section
+    assert shell.chooseProject(make_project(inside, "h"))
     assert shell.section == "bench"
     assert shell.setSection("runs")
-    assert shell.chooseGroup(make_group(inside, "i"))  # from one group to another
+    assert shell.chooseProject(make_project(inside, "i"))  # from one project to another
     assert shell.section == "bench"
 
 
-def test_a_change_of_group_tells_the_section_changed_only_when_it_was_not_the_bench(
+def test_a_change_of_project_tells_the_section_changed_only_when_it_was_not_the_bench(
     inside: Set,
 ) -> None:
     shell = inside.shell
     seen: list[str] = []
     shell.sectionChanged.connect(lambda: seen.append(shell.section))
-    shell.leaveGroup()
+    shell.leaveProject()
     assert seen == []
-    assert shell.chooseGroup(make_group(inside, "h"))
+    assert shell.chooseProject(make_project(inside, "h"))
     assert shell.setSection("runs")
-    shell.leaveGroup()
+    shell.leaveProject()
     assert seen == ["runs", "bench"]
 
 
 def test_changing_section_leaves_the_live_bench_alone(inside: Set) -> None:
-    shell, group = inside.shell, inside.shell.group
+    shell, project = inside.shell, inside.shell.project
     changes: list[str] = []
-    shell.groupChanged.connect(lambda: changes.append("group"))
+    shell.projectChanged.connect(lambda: changes.append("project"))
     assert shell.setSection("runs") and shell.setSection("bench")
-    assert changes == [] and shell.group == group
+    assert changes == [] and shell.project == project

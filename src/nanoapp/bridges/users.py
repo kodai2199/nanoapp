@@ -80,11 +80,11 @@ class Users(Bridge):
     @guarded()
     def refresh(self) -> None:
         """Read the data folder again."""
-        workspace = self._context.workspace
-        stats = workspace.user_stats()
+        data_folder = self._context.data_folder
+        stats = data_folder.user_stats()
         last = self._context.settings.last_user
         rows = []
-        for user in workspace.users():
+        for user in data_folder.users():
             found = stats.get(user.folder.name, RunStats(0, None))
             rows.append(
                 {
@@ -112,20 +112,22 @@ class Users(Bridge):
         if not any(char.isalnum() for char in name):
             self._fail("invalid", name)
             return ""
-        workspace = self._context.workspace
-        there = workspace.users()
+        data_folder = self._context.data_folder
+        there = data_folder.users()
         taken = {user.folder.name.casefold() for user in there}
         taken |= {user.settings.name.casefold() for user in there}
         if name.casefold() in taken:
             self._fail("exists", name)
             return ""
-        # A folder made and left without a profile if the write fails is a valid user (M3):
-        # a folder without a profile is one with the folder's name, and it can be trashed.
+        # A folder made and left without a settings if the write fails is a valid user (M3):
+        # a folder without a settings is one with the folder's name, and it can be trashed.
         language = self._context.settings.language or "en"
         try:
-            user = workspace.create_user(name)
+            user = data_folder.create_user(name)
             if language != "en":
-                workspace.save_settings(user, replace(user.settings, language=language))
+                data_folder.save_settings(
+                    user, replace(user.settings, language=language)
+                )
         except OSError as error:
             self._os_failed(error)
             self.refresh()
@@ -138,11 +140,11 @@ class Users(Bridge):
     def openFolder(self, folder: str) -> bool:
         """Show the folder of user ``folder`` in the file manager; ``not-found`` when absent."""
         try:
-            user = self._context.workspace.user(folder)
+            user = self._context.data_folder.user(folder)
         except LookupError:
             self._fail("not-found", folder)
             return False
-        shown = show_folder(user.folder, self._context.data_folder)
+        shown = show_folder(user.folder, self._context.data_folder.path)
         if shown is None:
             self._fail("not-found", folder)
             return False
@@ -155,25 +157,25 @@ class Users(Bridge):
     @guarded(0)
     def runCount(self, folder: str) -> int:
         """The runs a user holds; 0 and ``not-found`` when there is no such user."""
-        workspace = self._context.workspace
+        data_folder = self._context.data_folder
         try:
-            user = workspace.user(folder)
+            user = data_folder.user(folder)
         except LookupError:
             self._fail("not-found", folder)
             return 0
-        return workspace.stats(user.folder).count
+        return data_folder.stats(user.folder).count
 
     @Slot(str, int, result=bool)
     @guarded(False)
     def remove(self, folder: str, expectedRuns: int) -> bool:
         """Move a user's folder to the trash, if it still holds ``expectedRuns`` runs."""
-        workspace = self._context.workspace
+        data_folder = self._context.data_folder
         try:
-            user = workspace.user(folder)
+            user = data_folder.user(folder)
         except LookupError:
             self._fail("not-found", folder)
             return False
-        present = workspace.stats(user.folder).count
+        present = data_folder.stats(user.folder).count
         if present != expectedRuns:
             self._fail("count-changed", str(present))
             return False

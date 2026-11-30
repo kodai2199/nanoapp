@@ -285,15 +285,15 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
             what=f"stop from {kind}",
         )
         assert screen.live.called("stop")[-1] == ("gate",)
-        assert screen.shown.bridges.shell.group != ""
-    # a card that is not walking: Esc does not stop anything, it leaves the group as usual
+        assert screen.shown.bridges.shell.project != ""
+    # a card that is not walking: Esc does not stop anything, it leaves the project as usual
     drain = screen.card("drain")
     field = drain.named_below("limitField")
     screen.focus_on(screen.field(field))
     stops = len(screen.live.called("stop"))
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
+        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
         what="Esc leaves",
     )
     assert len(screen.live.called("stop")) == stops

@@ -1,7 +1,7 @@
 """F24, the milestone's acceptance test: the whole example flow by keys only, on the real
 simulated source meter and the first-party `plugins/transfer-curve` (M6 step 10, part A).
 
-Start screen, user, group, bench ready, section Experiments, open Transfer curve, type its
+Start screen, user, project, bench ready, section Experiments, open Transfer curve, type its
 values, Ctrl+Enter, Done, the run's folder, section Runs, leave. No bridge slot is called by
 the test and no mouse is used. Workers are real processes: waits are on properties."""
 
@@ -87,13 +87,13 @@ def check_csv(path: Path) -> None:
 
 def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
     """The flow to a finished run and its exports; then, with `again`, Ctrl+E for a second CSV
-    (and nothing more), else section Runs. Always leaves the group by keys."""
+    (and nothing more), else section Runs. Always leaves the project by keys."""
     seen: set[int] = set()
     shown: ShownApp = start_app(context=fresh_context(tmp_path))
     flow = Whole(shown, seen)
     try:
-        flow.new_user_and_group(keys=True)
-        flow.open_group(keys=True)
+        flow.new_user_and_project(keys=True)
+        flow.open_project(keys=True)
         flow.turn_on_simulated(keys=True)
         flow.add_instrument(keys=True)
         flow.bind("gate", keys=True)
@@ -108,8 +108,16 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
             lambda: flow.text("stateTag") == "Ready to configure",
             "Ready to configure",
         )
+        # the plot is named from the plugin's column labels, in the app's language
+        titles = [str(i.property("text")) for i in flow.named("idleTitle")]
+        assert titles == ["Ids against Vg"]
         labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
-        assert labels[:4] == ["vds", "vg_start", "vg_stop", "step"]
+        assert labels[:4] == [  # the plugin's labels, in English
+            "Drain voltage Vds",
+            "Gate from",
+            "Gate to",
+            "Gate step",
+        ]
         flow.tab_name("parameterInput")  # the first field: VDS
         for text in ("0.2", "0", "2", "0.5"):
             flow.type_over(text)
@@ -159,7 +167,7 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
             flow.wait(lambda: len(flow.named("runRow")) == 1, "the run in Runs")
             assert "Transfer curve" in flow.text("experiment")
     finally:
-        if shown.bridges.shell.group:
+        if shown.bridges.shell.project:
             flow.leave(keys=True)
         flow.track()
     assert seen, "the bench reported no worker"

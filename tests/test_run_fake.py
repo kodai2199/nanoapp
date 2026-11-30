@@ -9,7 +9,7 @@ from nanoapp_core.runcontrol import Request
 
 from nanoapp import _bench_fake as bench_fake
 from nanoapp import _run_fake as run_fake
-from tests.bridges_support import enter_group, until
+from tests.bridges_support import enter_project, until
 from tests.queue_support import QueueSet
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -135,10 +135,10 @@ def test_the_still_queue_gives_back_the_entry_it_is_asked_for() -> None:
 # The bridges on each state.
 
 
-def open_group(qs: QueueSet, seams: run_fake.Seams) -> None:
-    """Enter a group on the fake bench, wait for the fake control, the offers and the queue, and open
+def open_project(qs: QueueSet, seams: run_fake.Seams) -> None:
+    """Enter a project on the fake bench, wait for the fake control, the offers and the queue, and open
     the state's experiment (what `tests.queue_support.ready` does for the test fakes)."""
-    enter_group(qs.rs.base, "g")
+    enter_project(qs.rs.base, "g")
     experiments = qs.rs.experiments
     until(
         lambda: qs.rs.base.bench.active and seams.controls, what="the bench and control"
@@ -172,7 +172,7 @@ def test_the_bridges_say_what_the_state_promises(
     refusals: list[tuple[Any, ...]] = []
     for bridge in (qs.rs.experiments, qs.rs.run, qs.queue):
         collect(bridge.refused, refusals)
-    open_group(qs, seams)
+    open_project(qs, seams)
     seams.replay()
     run, queue, experiments = qs.rs.run, qs.queue, qs.rs.experiments
     state, drawn = RUNS[name]
@@ -215,7 +215,7 @@ def start(name: str, qs: QueueSet) -> run_fake.Seams:
     seams = run_fake.seams(name)
     qs.rs.base.context.control_factory = seams.control_factory
     qs.rs.base.context.queue_factory = seams.queue_factory
-    open_group(qs, seams)
+    open_project(qs, seams)
     seams.replay()
     until(lambda: qs.rs.run.state == RUNS[name][0], what="the run's state")
     until(lambda: qs.rs.run.points == seams.scene.view.points, what="the points")
@@ -441,7 +441,7 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
     if LEAVING[name] == "asking":
         assert not run.leaveCanForce
         assert facts["waiting"] == (3 if name == "leaving-queue" else 0)
-    assert real_queue_set.rs.base.shell.group == "g"  # nothing left yet
+    assert real_queue_set.rs.base.shell.project == "g"  # nothing left yet
 
 
 def test_a_state_that_asks_nothing_is_not_driven(real_queue_set: QueueSet) -> None:

@@ -1,6 +1,6 @@
 """The bench bridge, the last round: what a driver needs, since when a state holds, zero and away from
 zero decided in Python, the simulated tag on choices, looking at the plugin folders again, the first
-bench of a new group and readings that stop with the group."""
+bench of a new project and readings that stop with the project."""
 
 import threading
 import time
@@ -27,7 +27,7 @@ from tests.bridges_support import (
     Set,
     blank_view,
     core_support,
-    enter_group,
+    enter_project,
     real_factory,
     settle,
     until,
@@ -84,7 +84,7 @@ def shown(bench_set: Set, fake_live: FakeFactory, **view: Any) -> Any:
     """The bench open on a fake live showing `view`; the live bench."""
     first = blank_view(ready=True, next="", waiting=(), **view)
     fake_live.setup = lambda live: setattr(live, "current", first)
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.active, what="the bench")
     return fake_live.live
 
@@ -271,7 +271,7 @@ def test_reload_opens_the_bench_again_through_the_gate(
     until(lambda: len(fake_live.made) == 2 and bench.active, what="a second bench")
     assert first.closed.is_set() and first.called("zero")  # zeroed, then closed
     assert fake_live.made[1].called("open") == [()]
-    assert bench_set.shell.group != ""  # the group was not left
+    assert bench_set.shell.project != ""  # the project was not left
 
 
 def test_reload_does_not_replace_a_way_out_that_waits(
@@ -285,7 +285,7 @@ def test_reload_does_not_replace_a_way_out_that_waits(
     until(lambda: bench.closing, what="closing")
     bench.reload()
     live.zero_gate.set()
-    until(lambda: bench_set.shell.group == "" and not bench.active, what="left")
+    until(lambda: bench_set.shell.project == "" and not bench.active, what="left")
     assert len(fake_live.made) == 1
 
 
@@ -315,7 +315,7 @@ def test_reload_tries_again_after_a_failed_open(
             live.open_error = RuntimeError("no plugins")
 
     fake_live.setup = setup
-    enter_group(bench_set)
+    enter_project(bench_set)
     bench = bench_set.bench
     until(
         lambda: any(p["code"] == "open-failed" for p in bench.problems),
@@ -326,7 +326,7 @@ def test_reload_tries_again_after_a_failed_open(
     assert bench.problems == [] and len(fake_live.made) == 2
 
 
-def test_reload_without_a_group_does_nothing(
+def test_reload_without_a_project_does_nothing(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     bench_set.bench.reload()
@@ -334,7 +334,7 @@ def test_reload_without_a_group_does_nothing(
     assert fake_live.made == [] and not bench_set.bench.active
 
 
-# The first bench of a new group.
+# The first bench of a new project.
 
 
 def seeds(fake_live: FakeFactory) -> list[Path]:
@@ -343,7 +343,7 @@ def seeds(fake_live: FakeFactory) -> list[Path]:
 
 def enter_and_leave(bench_set: Set, name: str) -> None:
     bridge = bench_set.bench
-    enter_group(bench_set, name)
+    enter_project(bench_set, name)
     until(lambda: bridge.active, what=f"{name} open")
     left: list[int] = []
     bridge.left.connect(lambda: left.append(1))
@@ -352,22 +352,22 @@ def enter_and_leave(bench_set: Set, name: str) -> None:
     bridge.left.disconnect()
 
 
-def test_the_first_group_has_nothing_to_seed_from(
+def test_the_first_project_has_nothing_to_seed_from(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
-    enter_group(bench_set, "first")
+    enter_project(bench_set, "first")
     until(lambda: bench_set.bench.active, what="open")
     assert seeds(fake_live) == []
 
 
-def test_a_new_group_is_seeded_from_the_users_last_group(
+def test_a_new_project_is_seeded_from_the_users_last_project(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     enter_and_leave(bench_set, "a")
-    enter_group(bench_set, "b")  # not below "a": only the user's last group is left
+    enter_project(bench_set, "b")  # not below "a": only the user's last project is left
     until(lambda: bench_set.bench.active, what="b open")
-    user = bench_set.context.workspace.user(bench_set.shell.user)
-    path = bench_set.context.workspace.bench_path
+    user = bench_set.context.data_folder.user(bench_set.shell.user)
+    path = bench_set.context.data_folder.bench_path
     assert seeds(fake_live) == [path(user, "a")]
 
 
@@ -375,14 +375,14 @@ def test_a_project_inside_a_project_is_refused(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     enter_and_leave(bench_set, "a")
-    assert not bench_set.shell.chooseGroup("a/c")
+    assert not bench_set.shell.chooseProject("a/c")
     assert seeds(fake_live) == []
 
 
-def test_a_seeded_group_takes_the_limits_of_the_bench_it_came_from(
+def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
-    """On the real bench (not the fake): the parent's bench file is what the new group starts with."""
+    """On the real bench (not the fake): the parent's bench file is what the new project starts with."""
     from nanoapp_core import bench as bench_module
     from nanoapp_core.settings import instruments_path
 
@@ -393,18 +393,18 @@ def test_a_seeded_group_takes_the_limits_of_the_bench_it_came_from(
     )
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
-    workspace = bench_set.context.workspace
+    data_folder = bench_set.context.data_folder
     assert bench_set.shell.chooseUser(bench_set.users.create("u"))
-    user = workspace.user(bench_set.shell.user)
+    user = data_folder.user(bench_set.shell.user)
     limits = {"max_voltage": 7.0, "max_step": 0.25, "step_delay": 0.02}
     bench_module.save_project(
-        workspace.bench_path(user, "a"),
+        data_folder.bench_path(user, "a"),
         bench_module.ProjectBench({"gate": bench_module.ProjectRole("m1:a", limits)}),
     )
     enter_and_leave(bench_set, "a")
-    enter_group(bench_set, "b")
+    enter_project(bench_set, "b")
     until(lambda: bridge.active, what="b open")
-    child = workspace.bench_path(user, "b")
+    child = data_folder.bench_path(user, "b")
     until(child.exists, what="the seeded bench file")
     assert bench_module.load_project(child).roles["gate"].limits == limits
     gate = next(r for r in bridge.roles if r["name"] == "gate")
@@ -416,10 +416,10 @@ def test_a_seeded_group_takes_the_limits_of_the_bench_it_came_from(
     until(lambda: left, what="left")
 
 
-# Readings stop once the group is left (the real bench).
+# Readings stop once the project is left (the real bench).
 
 
-def test_no_reading_arrives_once_the_group_is_left(
+def test_no_reading_arrives_once_the_project_is_left(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
     from nanoapp_core import bench as bench_module
@@ -450,7 +450,7 @@ def test_no_reading_arrives_once_the_group_is_left(
     factory = real_factory()
     factory.make = make
     bench_set.context.live_factory = factory
-    enter_group(bench_set)
+    enter_project(bench_set)
     bridge = bench_set.bench
     until(lambda: bridge.active, what="the bench")
     bridge.bind("gate", "m1:a")
@@ -467,7 +467,7 @@ def test_no_reading_arrives_once_the_group_is_left(
     until(lambda: left, what="left")
     bridge.rolesChanged.connect(lambda: changed.append(1))
     seen = len(calls)
-    # A reading that was already on its way when the group was left: the core's callback, called
+    # A reading that was already on its way when the project was left: the core's callback, called
     # from another thread now. The bridge must drop it; a marker posted after it tells us the
     # event loop has delivered whatever the call queued, with no waiting on the clock.
     late_call = threading.Thread(target=late[0], args=(frozenset({"roles"}),))

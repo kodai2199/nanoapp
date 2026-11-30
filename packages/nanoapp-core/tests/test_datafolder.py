@@ -498,6 +498,23 @@ def test_runs_reads_a_real_record(datafolder: DataFolder) -> None:
     assert summary.ended is not None
 
 
+def test_a_summary_keeps_the_experiments_name_as_recorded(
+    datafolder: DataFolder,
+) -> None:
+    user = datafolder.create_user("Giulio")
+    names = {"en": "Transfer curve", "it": "Curva di trasferimento"}
+    for folder, name in (("one", "Plain"), ("two", names)):
+        _make_run(user.folder / folder, experiment={"plugin": "p", "name": name})
+    found = {s.folder.name: s for s in datafolder.runs(user.folder)}
+    assert found["one"].experiment == "Plain"
+    assert found["two"].experiment == names
+    assert found["two"].row()["experiment"] == "Transfer curve"  # a table has one text
+
+
+def test_the_data_folder_knows_its_path(tmp_path: Path) -> None:
+    assert DataFolder(tmp_path / "data").path == tmp_path / "data"
+
+
 def test_run_summary_row(tmp_path: Path) -> None:
     summary = RunSummary(
         folder=tmp_path / "g" / "r",
@@ -631,7 +648,7 @@ def test_user_stats_by_folder_name(datafolder: DataFolder) -> None:
     anna = datafolder.create_user("Anna Maria")
     _make_run(anna.folder / "a", started="2026-02-02T10:00:00.000+00:00")
     datafolder.create_user("Nobody")
-    (datafolder.data_folder / ".hidden").mkdir()
+    (datafolder.path / ".hidden").mkdir()
     stats = datafolder.user_stats()
     assert list(stats) == [u.folder.name for u in datafolder.users()]
     assert stats == {

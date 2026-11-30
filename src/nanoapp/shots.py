@@ -38,7 +38,7 @@ class View:
 class AppView:
     """The whole app on a sample data folder, driven by `steps` (see `_step`) like a person.
 
-    `sample` is "full" (three users, nested groups, records) or "empty". `dialog` names the
+    `sample` is "full" (three users, nested projects, records) or "empty". `dialog` names the
     dialog that must be open before the picture is taken.
     """
 
@@ -47,8 +47,8 @@ class AppView:
     dialog: str = ""
     width: int = 1120
     height: int = 720
-    bench: str = ""  # a fake live bench (`bench_fake`) the group opens with
-    runs: str = ""  # fake runs (`_runs_fake`) written in the group the person opens
+    bench: str = ""  # a fake live bench (`bench_fake`) the project opens with
+    runs: str = ""  # fake runs (`_runs_fake`) written in the project the person opens
     run: str = (
         ""  # a state of `_run_fake` (its bench goes with it unless `bench` is given)
     )
@@ -68,17 +68,17 @@ VIEWS: dict[str, View | AppView] = {
     "parts-run": View("NanoApp.Dev", "Gallery", 1120, 1100, 'showPart: "run"'),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
-    "start-nogroups": AppView("nogroups"),
+    "start-noprojects": AppView("noprojects"),
     "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
-    "group": AppView("full", ("enter",)),
+    "project": AppView("full", ("enter",)),
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
-    "new-group": AppView(
+    "new-project": AppView(
         "full", ("ctrl+n", "set:newGroupNameInput=Hall bars"), "newGroupDialog"
     ),
-    "remove-group": AppView("full", ("delete",), "removeGroupDialog"),
+    "remove-project": AppView("full", ("delete",), "removeGroupDialog"),
     "new-user": AppView(
         "full", ("ctrl+u", "set:newUserNameInput=Dana Moretti"), "newUserDialog"
     ),
@@ -246,7 +246,7 @@ def _languages(i18n_dir: Path) -> list[str]:
     return ["en", *codes]
 
 
-# People, their groups and what each group holds: (runs, month, day of the last run).
+# People, their projects and what each project holds: (runs, month, day of the last run).
 _SAMPLE = {
     "Anna Rossi": {
         "Graphene FETs · transfer": (9, 5, 21),
@@ -256,8 +256,8 @@ _SAMPLE = {
     "Bruno Verdi": {"Hall bars": (3, 5, 17)},
     "Chiara Neri": {},
 }
-# The group each person used last.
-_LAST_GROUP = {
+# The project each person used last.
+_LAST_PROJECT = {
     "Anna Rossi": "Graphene FETs · transfer",
     "Bruno Verdi": "Hall bars",
 }
@@ -266,28 +266,28 @@ _LAST_GROUP = {
 def _build_sample(
     data: Path, scheme: str, language: str, fake_runs: bool = False
 ) -> None:
-    """Make the sample folder: users with profiles, groups and runs (records `run.json`).
+    """Make the sample folder: users with settings, projects and runs (records `run.json`).
 
-    `fake_runs`: the last group of each person gets no runs here (`_runs_fake` writes its own)."""
+    `fake_runs`: the last project of each person gets no runs here (`_runs_fake` writes its own)."""
     from dataclasses import replace
 
     from nanoapp_core.record import write_json
     from nanoapp_core.datafolder import DataFolder
 
-    workspace = DataFolder(data)
-    for name, groups in _SAMPLE.items():
-        user = workspace.create_user(name)
-        profile = replace(
+    data_folder = DataFolder(data)
+    for name, projects in _SAMPLE.items():
+        user = data_folder.create_user(name)
+        settings = replace(
             user.settings,
             theme=scheme,
             language=language,
-            last_project=_LAST_GROUP.get(name),
+            last_project=_LAST_PROJECT.get(name),
         )
-        workspace.save_settings(user, profile)
-        for group, (runs, month, day) in groups.items():
-            if fake_runs and group == _LAST_GROUP.get(name):
+        data_folder.save_settings(user, settings)
+        for project, (runs, month, day) in projects.items():
+            if fake_runs and project == _LAST_PROJECT.get(name):
                 runs = 0
-            folder = workspace.project_folder(user, group)
+            folder = data_folder.project_folder(user, project)
             for number in range(runs):
                 started = f"2026-{month:02d}-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
                 run = folder / f"run-{number + 1}"
@@ -553,10 +553,10 @@ def _draw_steps(
     elif view.sample != "empty":
         _build_sample(data, scheme, language, fake_runs=bool(view.runs))
     if view.runs:
-        _runs_fake.write(_runs_group(data), view.runs)
+        _runs_fake.write(_runs_project(data), view.runs)
     settings = AppSettings(
         data_folder=data,
-        last_user={"full": "Anna Rossi", "nogroups": "Chiara Neri"}.get(view.sample),
+        last_user={"full": "Anna Rossi", "noprojects": "Chiara Neri"}.get(view.sample),
         window=(view.width, view.height),
         language=language,
     )
@@ -601,7 +601,7 @@ def _draw_steps(
                 _after_runs_step(window, running, view, step)
             if seams is not None:
                 _after_run_step(window, running, view, seams, step)
-            if bench_name and step == "enter" and not entered:  # the group opens
+            if bench_name and step == "enter" and not entered:  # the project opens
                 entered = True
                 if bench_name == "opening":
                     _wait(lambda: bench.opening, "the bench did not start opening")
@@ -707,22 +707,22 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         _wait(lambda: add.property("enabled"), "the series was not good")
 
 
-def _runs_group(data: Path) -> Path:
-    """The folder of the group the first person opens (their last one)."""
+def _runs_project(data: Path) -> Path:
+    """The folder of the project the first person opens (their last one)."""
     from nanoapp_core.datafolder import DataFolder
 
-    workspace = DataFolder(data)
-    user = workspace.users()[0]
-    return workspace.project_folder(user, _LAST_GROUP[user.settings.name])
+    data_folder = DataFolder(data)
+    user = data_folder.users()[0]
+    return data_folder.project_folder(user, _LAST_PROJECT[user.settings.name])
 
 
 def _after_runs_step(window, running, view: AppView, step: str) -> None:  # noqa: ANN001
-    """Wait for what a step of a Runs picture starts: the group, the list, a run, its details."""
+    """Wait for what a step of a Runs picture starts: the project, the list, a run, its details."""
     from PySide6.QtCore import QObject
 
     bridges = running.bridges
     if step == "enter":
-        _wait(lambda: bridges.shell.group != "", "the group did not open")
+        _wait(lambda: bridges.shell.project != "", "the project did not open")
     elif step == "3":
         _wait(lambda: bridges.shell.section == "runs", "the Runs section did not open")
         if view.runs == "loading":

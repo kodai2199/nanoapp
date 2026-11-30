@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -75,6 +75,9 @@ class Offer:
     in_name: tuple[str, ...]
     blockers: tuple[Blocker, ...]
     problem: str | None = None
+    # column name -> the label people read, as written (a text or one per language); only those
+    # that have one
+    column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
 
 
 def offers(
@@ -132,6 +135,11 @@ def offers(
                     plots=tuple(declared.get("plots", ())),
                     in_name=tuple(declared.get("in_name", ())),
                     blockers=blockers(entry, view, running=running, prepared=check),
+                    column_labels={
+                        str(c["name"]): c["label"]
+                        for c in declared.get("columns", ())
+                        if c.get("label")
+                    },
                 )
             )
     return found

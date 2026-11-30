@@ -34,15 +34,15 @@ def test_a_window_close_waits_for_the_bench(
     gate = threading.Event()
     fake.setup = lambda live: setattr(live, "close_gate", gate)
     context = context_for(tmp_path, fake)
-    workspace = context.workspace
+    data_folder = context.data_folder
     shown = start_app(context=context)
     bridges = shown.running.bridges
     folder = bridges.users.create("u")
     assert bridges.shell.chooseUser(folder)
-    user = workspace.user(folder)
-    made = workspace.project_folder(user, "g")
-    bridges.groups.refresh()
-    assert bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
+    user = data_folder.user(folder)
+    made = data_folder.project_folder(user, "g")
+    bridges.projects.refresh()
+    assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(lambda: bridges.bench.active, what="the bench")
     window = shown.running.window
     assert window.close() is False  # the request is held
@@ -139,15 +139,15 @@ def test_the_bench_is_described_in_the_generated_types() -> None:
         assert member in text
 
 
-def in_group(shown: Any, context: AppContext) -> Any:
-    """The shown app with a user working in group `g`, the bench open (a fake)."""
+def in_project(shown: Any, context: AppContext) -> Any:
+    """The shown app with a user working in project `g`, the bench open (a fake)."""
     bridges = shown.running.bridges
     folder = bridges.users.create("u")
     assert bridges.shell.chooseUser(folder)
-    user = context.workspace.user(folder)
-    made = context.workspace.project_folder(user, "g")
-    bridges.groups.refresh()
-    assert bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
+    user = context.data_folder.user(folder)
+    made = context.data_folder.project_folder(user, "g")
+    bridges.projects.refresh()
+    assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(lambda: bridges.bench.active, what="the bench")
     return bridges
 
@@ -160,7 +160,7 @@ def test_two_window_close_requests_are_one(
     fake.setup = lambda live: setattr(live, "close_gate", gate)
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
-    bridges = in_group(shown, context)
+    bridges = in_project(shown, context)
     window = shown.running.window
     window.close()
     window.close()
@@ -170,7 +170,7 @@ def test_two_window_close_requests_are_one(
     until(lambda: not window.isVisible(), what="the window to close")
     settle()
     assert fake.live.called("close") == [()] and len(fake.made) == 1
-    assert bridges.shell.group == "g"
+    assert bridges.shell.project == "g"
 
 
 def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
@@ -181,7 +181,7 @@ def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
     fake = FakeFactory()
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
-    bridges = in_group(shown, context)
+    bridges = in_project(shown, context)
     fake.live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
     stuck: list[tuple] = []
     bridges.bench.leaveStuck.connect(lambda: stuck.append(()))
@@ -207,7 +207,7 @@ def test_a_window_close_zeroes_then_closes_and_shows_a_failed_close_nowhere(
     fake = FakeFactory()
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
-    bridges = in_group(shown, context)
+    bridges = in_project(shown, context)
     fake.live.not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
     told: list[tuple] = []
     bridges.bench.refused.connect(lambda *args: told.append(args))
@@ -234,10 +234,10 @@ def test_a_window_close_during_the_open_does_not_wait_for_it(
     bridges = shown.running.bridges
     folder = bridges.users.create("u")
     bridges.shell.chooseUser(folder)
-    user = context.workspace.user(folder)
-    made = context.workspace.project_folder(user, "g")
-    bridges.groups.refresh()
-    bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
+    user = context.data_folder.user(folder)
+    made = context.data_folder.project_folder(user, "g")
+    bridges.projects.refresh()
+    bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(lambda: fake.made and fake.live.opened.is_set())
     window = shown.running.window
     window.close()

@@ -1,6 +1,6 @@
 """The Runs screen with one run opened (M6 step 7b): the cards, the result line, the actions, the focus, the geometry.
 
-Everything on a real workspace: the runs are written the way the core writes them, opened by keyboard, read back from
+Everything on a real data folder: the runs are written the way the core writes them, opened by keyboard, read back from
 the screen. Trash, file manager and clipboard are never the user's.
 """
 
@@ -35,10 +35,10 @@ LOG = (
 )
 
 
-def written(group: Path) -> None:
+def written(project: Path) -> None:
     """One run of each ending, `r-done` the full one: oldest is `r-done`, newest `r-cut`."""
     make_record_run(
-        group / "r-done",
+        project / "r-done",
         started=stamp(0),
         name="S12",
         sample="chip 4",
@@ -49,9 +49,11 @@ def written(group: Path) -> None:
         points=5,
         log=LOG,
     )
-    make_record_run(group / "r-stopped", started=stamp(10), state="aborted", name="St")
     make_record_run(
-        group / "r-failed",
+        project / "r-stopped", started=stamp(10), state="aborted", name="St"
+    )
+    make_record_run(
+        project / "r-failed",
         started=stamp(20),
         state="failed",
         error="it broke",
@@ -59,14 +61,14 @@ def written(group: Path) -> None:
         log=LOG,
     )
     make_record_run(
-        group / "r-unsafe",
+        project / "r-unsafe",
         started=stamp(30),
         safe=False,
         not_safe=("gate", "drain"),
         name="Un",
     )
     make_record_run(
-        group / "r-cut", started=stamp(40), state="running", ended=None, name="In"
+        project / "r-cut", started=stamp(40), state="running", ended=None, name="In"
     )
 
 
@@ -278,8 +280,8 @@ def test_the_plot_chooser_names_are_not_elided_at_the_minimum_size(
 
 
 def test_one_plot_has_no_chooser(runs_screen: Make) -> None:
-    def prepare(group: Path) -> None:
-        make_record_run(group / "solo", started=stamp(0), name="One")
+    def prepare(project: Path) -> None:
+        make_record_run(project / "solo", started=stamp(0), name="One")
 
     screen = runs_screen(prepare)
     screen.open_run("solo")
@@ -289,8 +291,8 @@ def test_one_plot_has_no_chooser(runs_screen: Make) -> None:
 
 
 def test_a_run_without_points_says_so_instead_of_drawing(runs_screen: Make) -> None:
-    def prepare(group: Path) -> None:
-        make_record_run(group / "none", started=stamp(0), name="Empty", points=0)
+    def prepare(project: Path) -> None:
+        make_record_run(project / "none", started=stamp(0), name="Empty", points=0)
 
     screen = runs_screen(prepare)
     screen.open_run("none")
@@ -320,8 +322,8 @@ def test_the_log_shows_a_clock_time_not_the_whole_stamp(runs_screen: Make) -> No
 
 
 def test_a_run_with_no_log_says_the_log_is_empty(runs_screen: Make) -> None:
-    def prepare(group: Path) -> None:
-        make_record_run(group / "mute", started=stamp(0), name="Mute", log=())
+    def prepare(project: Path) -> None:
+        make_record_run(project / "mute", started=stamp(0), name="Mute", log=())
 
     screen = runs_screen(prepare)
     screen.open_run("mute")
@@ -427,9 +429,9 @@ def retype_notes(screen: RunsScreen, text: str) -> None:
 
 
 def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str:
-    return json.loads((screen.group / folder / "run.json").read_text(encoding="utf-8"))[
-        "notes"
-    ]
+    return json.loads(
+        (screen.project / folder / "run.json").read_text(encoding="utf-8")
+    )["notes"]
 
 
 def test_notes_are_saved_when_the_field_loses_the_focus_and_saying_so_quietly(
@@ -498,7 +500,7 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    (screen.group / "r-done" / "run.json").write_text(
+    (screen.project / "r-done" / "run.json").write_text(
         "{", encoding="utf-8"
     )  # the record is spoiled
     retype_notes(screen, "lost")
@@ -549,7 +551,7 @@ def test_export_writes_the_chosen_format_and_says_so(runs_screen: Make) -> None:
     screen.wait(lambda: screen.items("runsMessage"), "the export done")
     assert screen.prop("runsMessage", "text").startswith("Exported: ")
     assert screen.prop("runsMessage", "tone") == "success"
-    assert list((screen.group / "r-done").rglob("*.csv"))
+    assert list((screen.project / "r-done").rglob("*.csv"))
     screen.wait(lambda: screen.focus_name() == "exportButton", "the focus is back")
     assert screen.is_opened()
 
@@ -574,7 +576,7 @@ def test_show_in_the_file_manager_names_the_folder_of_the_run(
     screen = opened(runs_screen)
     screen.shown.click(screen.one("showButton"))
     screen.wait(lambda: shown_folders, "the file manager asked")
-    assert shown_folders == [screen.group / "r-done"]
+    assert shown_folders == [screen.project / "r-done"]
     assert screen.focus_name() == "showButton"
     assert screen.items("runsMessage") == []
 
@@ -747,7 +749,7 @@ PARTS = (
 SLACK = 1
 
 
-def long_runs(group: Path) -> None:
+def long_runs(project: Path) -> None:
     """Runs with 60-character names, long parameter labels, a long error and a long instrument."""
     plain = ("vds", 0.1, "V")
     parameters = (
@@ -780,7 +782,7 @@ def long_runs(group: Path) -> None:
         ),
     ):
         make_record_run(
-            group / folder,
+            project / folder,
             name=LONG,
             sample="S" * 60,
             experiment="X" * 60,
@@ -792,7 +794,7 @@ def long_runs(group: Path) -> None:
             log=(("info", "core", "long " * 40),) + LOG,
             **fields,
         )
-        path = group / folder / "run.json"
+        path = project / folder / "run.json"
         record = json.loads(path.read_text(encoding="utf-8"))
         record["roles"][0]["name"] = "G" * 60
         record["roles"][0]["channel"] = "C" * 60

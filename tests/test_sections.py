@@ -1,4 +1,4 @@
-"""The sections of a group (M6 step 7b): the side bar, keys 1/2/3, the finder, Esc, the banner on every section."""
+"""The sections of a project (M6 step 7b): the side bar, keys 1/2/3, the finder, Esc, the banner on every section."""
 
 from __future__ import annotations
 
@@ -34,10 +34,10 @@ def selected_rows(screen: RunsScreen) -> list[str]:
     return [name for name, row in ROWS.items() if screen.one(row).property("selected")]
 
 
-def test_the_side_bar_of_a_group_lists_the_three_sections(
+def test_the_side_bar_of_a_project_lists_the_three_sections(
     runs_screen: Make,
 ) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     assert [screen.one(row).property("title") for row in ROWS.values()] == [
         "Bench",
         "Experiments",
@@ -58,7 +58,7 @@ def test_the_side_bar_of_a_group_lists_the_three_sections(
 
 
 def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     for key, name in (
         (Qt.Key.Key_2, "experiments"),
         (Qt.Key.Key_3, "runs"),
@@ -71,7 +71,7 @@ def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
 
 
 def test_a_section_key_typed_into_a_field_is_text(runs_screen: Make) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 3))
+    screen = runs_screen(lambda project: write_runs(project, 3))
     screen.key(Qt.Key.Key_Slash)
     assert screen.focus_name() == "findInput"
     screen.shown.type("2")
@@ -85,7 +85,7 @@ def test_a_section_key_typed_into_a_field_is_text(runs_screen: Make) -> None:
 def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
     runs_screen: Make, key: Qt.Key, name: str
 ) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 3))
+    screen = runs_screen(lambda project: write_runs(project, 3))
     screen.key(Qt.Key.Key_Slash)
     assert screen.focus_name() == "findInput"
     screen.ctrl(key)
@@ -96,7 +96,7 @@ def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
 def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
     runs_screen: Make,
 ) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     screen.ctrl(Qt.Key.Key_K)
     screen.open_sheet("finder")
     screen.shown.type("go to")
@@ -113,8 +113,8 @@ def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
     assert shown["Go to runs"] == "Ctrl 3"
 
 
-def test_the_finder_goes_to_a_section_of_the_group(runs_screen: Make) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:
+    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     for query, name in (
         ("go to runs", "runs"),
         ("go to experiments", "experiments"),
@@ -149,16 +149,16 @@ def test_the_experiments_section_shows_the_list_of_experiments(
 
 
 @pytest.mark.parametrize("section", ["runs", "experiments"])
-def test_esc_on_the_first_screen_of_a_section_leaves_the_group(
+def test_esc_on_the_first_screen_of_a_section_leaves_the_project(
     runs_screen: Make, section: str
 ) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 2), section=section)
+    screen = runs_screen(lambda project: write_runs(project, 2), section=section)
     screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: screen.shown.bridges.shell.group == "", "left the group")
+    screen.wait(lambda: screen.shown.bridges.shell.project == "", "left the project")
 
 
 def test_the_status_line_hints_follow_the_section(runs_screen: Make) -> None:
-    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     bench = [
         h["label"] for h in screen.find("statusLine").property("hints").toVariant()
     ]

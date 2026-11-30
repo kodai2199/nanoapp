@@ -68,7 +68,7 @@ COMPONENTS: dict[str, str] = {
         " width: 232 }"
     ),
     "AppContentHeader": (
-        'AppContentHeader { initials: "AR"; crumbs: ["Anna"]; title: "Groups"; subtitle: "4 groups";'
+        'AppContentHeader { initials: "AR"; crumbs: ["Anna"]; title: "Projects"; subtitle: "4 projects";'
         ' width: 600; AppButton { text: "Open"; variant: "accent"; keys: ["\u21b5"] } }'
     ),
     "AppStatusLine": (
@@ -78,7 +78,7 @@ COMPONENTS: dict[str, str] = {
         'AppSelectCard { title: "Transfer"; subtitle: "in Graphene"; iconName: "folder"; tag: "Last used";'
         ' leftText: "9 runs"; rightText: "21 May"; hasMenu: true; width: 300 }'
     ),
-    "AppDashedCard": 'AppDashedCard { text: "New group"; keys: ["N"]; width: 300 }',
+    "AppDashedCard": 'AppDashedCard { text: "New project"; keys: ["N"]; width: 300 }',
     "AppCardGrid": (
         'AppCardGrid { width: 600; height: 300; model: [{ n: "a" }, { n: "b" }]\n'
         "  delegate: AppSelectCard { required property var modelData; title: modelData.n }\n"
@@ -489,7 +489,7 @@ CONFIRM = """
     AppConfirmDialog {
         id: confirm
         objectName: "confirm"
-        title: "Remove this group?"
+        title: "Remove this project?"
         message: "It holds 12 runs."
         confirmText: "Remove"
         cancelText: "Keep"

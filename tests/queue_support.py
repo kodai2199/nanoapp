@@ -22,7 +22,7 @@ from nanoapp_core.runqueue import Entry, QueueView
 
 from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
-from tests.run_support import FakeControl, RunSet, open_group
+from tests.run_support import FakeControl, RunSet, open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -221,7 +221,7 @@ class FakeQueues:
 
 @dataclass
 class QueueSet:
-    """The run bridges and the Queue bridge of a group on a fake bench and control."""
+    """The run bridges and the Queue bridge of a project on a fake bench and control."""
 
     rs: RunSet
     queues: FakeQueues
@@ -270,8 +270,8 @@ def real_queue_set(run_set: RunSet) -> Any:
 
 
 def ready(qs: QueueSet, experiment: str | None = REF) -> FakeControl:
-    """Enter a group, wait for the bench, control and queue, open `experiment` in the form."""
-    control = open_group(qs.rs)
+    """Enter a project, wait for the bench, control and queue, open `experiment` in the form."""
+    control = open_project(qs.rs)
     until(lambda: qs.queue._hub.queue is not None, what="the queue")
     if experiment is not None:
         qs.rs.experiments.open(experiment)

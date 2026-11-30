@@ -13,7 +13,7 @@ from typing import Any
 
 from tests.bridges_support import (
     core_support,
-    enter_group,
+    enter_project,
     gone,
     real_factory,
     until,
@@ -63,13 +63,13 @@ def at_zero(bench: Any) -> None:
 
 
 def finish(qs: QueueSet, pids: list[int]) -> None:
-    """Leave the group (a waiting entry is asked about first) and check no worker is left."""
+    """Leave the project (a waiting entry is asked about first) and check no worker is left."""
     rs = qs.rs
     bench = rs.base.bench
-    rs.base.shell.leaveGroup()
+    rs.base.shell.leaveProject()
     if rs.run.leaving == "asking":
         rs.run.leaveConfirm()
-    until(lambda: not bench.active, timeout=60, what="the group left")
+    until(lambda: not bench.active, timeout=60, what="the project left")
     assert gone(pids), f"workers left: {pids}"
     assert rs.base.context.active_runs() == []
 
@@ -207,7 +207,7 @@ def rig_file_meter(qs: QueueSet, directory: Path) -> Any:
     context.live_factory = real_factory()
     context.control_factory = real_control
     directory.mkdir()
-    enter_group(rs.base)
+    enter_project(rs.base)
     bench = rs.base.bench
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     until(lambda: rs.experiments.offers, what="the offers")

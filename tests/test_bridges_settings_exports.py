@@ -22,13 +22,13 @@ def test_a_switch_is_saved_in_the_users_profile_and_tells_it(bridges: Set) -> No
     bridges.settings.exportCsv = False
     assert not bridges.settings.exportCsv and bridges.settings.exportPng
     assert csv_told == [1] and png_told == []
-    saved = bridges.context.workspace.user(bridges.shell.user).profile
+    saved = bridges.context.workspace.user(bridges.shell.user).settings
     assert saved.export_after_run == ("png",)
     bridges.settings.exportPng = False
     bridges.settings.exportCsv = True
     assert bridges.context.workspace.user(
         bridges.shell.user
-    ).profile.export_after_run == ("csv",)
+    ).settings.export_after_run == ("csv",)
     bridges.settings.exportCsv = True  # no change: nothing told
     assert csv_told == [1, 1]
 

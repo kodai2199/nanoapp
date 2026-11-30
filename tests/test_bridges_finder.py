@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core.workspace import PROFILE
+from nanoapp_core.datafolder import SETTINGS
 
 from tests.bridges_support import Set, collect, make_group, make_run
 
@@ -22,8 +22,9 @@ COMMANDS = [
 DATA = {
     "Anna Rossi": {
         "Annealing": "2026-01-01T10:00:00+02:00",
-        "Samples/Banna": "2026-03-01T10:00:00+02:00",
-        "Samples/anna notes": "2026-02-01T10:00:00+02:00",
+        "Samples": "2026-03-02T10:00:00+02:00",
+        "Banna": "2026-03-01T10:00:00+02:00",
+        "anna notes": "2026-02-01T10:00:00+02:00",
     },
     "Marco Annan": {
         "Anna": "2026-04-01T10:00:00+02:00",
@@ -98,8 +99,8 @@ def titles(bridges: Set, text: str) -> list[str]:
         ("THÉÂTRE", ["group:Théâtre"]),
         ("rossi", ["user:Anna Rossi"]),
         ("zoe", ["user:Zoe"]),
-        ("samples", ["group:Samples", "group:Banna", "group:anna notes"]),
-        ("samples/b", ["group:Banna"]),
+        ("samples", ["group:Samples"]),
+        ("samples/b", []),  # a project is one level: no path has a slash
         ("settings", ["command:Settings"]),
         ("new", ["command:New user"]),
         ("dark", ["command:Theme: dark"]),
@@ -129,8 +130,8 @@ def test_a_result_carries_what_go_needs(found: Set) -> None:
         "command": "",
     }
     (banna,) = [r for r in found.finder.find("banna") if r["kind"] == "group"]
-    assert banna["subtitle"] == "Anna Rossi › Samples"
-    assert banna["user"] == "Anna Rossi" and banna["group"] == "Samples/Banna"
+    assert banna["subtitle"] == "Anna Rossi"
+    assert banna["user"] == "Anna Rossi" and banna["group"] == "Banna"
     (top,) = [r for r in found.finder.find("annealing")]
     assert top["subtitle"] == "Anna Rossi"  # no parent: just the user
     assert by_kind["command"]["command"] == "help"
@@ -215,7 +216,7 @@ def test_go_to_a_group_of_another_user_chooses_the_user_first(found: Set) -> Non
 def test_go_to_a_group_of_the_current_user(found: Set) -> None:
     result = next(r for r in found.finder.find("banna"))
     assert found.finder.go(result)
-    assert found.shell.user == "Anna Rossi" and found.shell.group == "Samples/Banna"
+    assert found.shell.user == "Anna Rossi" and found.shell.group == "Banna"
 
 
 def test_go_to_a_command_is_false_and_changes_nothing(found: Set) -> None:
@@ -234,7 +235,7 @@ def test_go_to_a_stale_result_is_not_found(found: Set) -> None:
     own_row = next(r for r in found.finder.find("banna"))
     shutil.rmtree(data / "Zoe")
     shutil.rmtree(data / "Marco Annan" / "annex")
-    shutil.rmtree(data / "Anna Rossi" / "Samples")
+    shutil.rmtree(data / "Anna Rossi" / "Banna")
     failures = collect(found.finder)
     for row in (user_row, group_row, own_row):
         assert not found.finder.go(row)
@@ -271,11 +272,11 @@ def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
     for number in range(50):
         folder = data / f"user {number:02d}"
         folder.mkdir(parents=True)
-        (folder / PROFILE).write_text(
+        (folder / SETTINGS).write_text(
             f'{{"format": 1, "name": "User {number:02d}"}}', encoding="utf-8"
         )
         for group in range(40):
-            path = folder / f"group {group % 8}" / f"sub {group}"
+            path = folder / f"group {group % 8} sub {group}"
             if group % 5 == 0:
                 make_run(path / "r1", f"2026-0{1 + group % 9}-01T10:00:00+02:00")
             else:

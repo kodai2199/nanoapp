@@ -104,7 +104,9 @@ class Settings(Bridge):
     def _exports(self) -> tuple[str, ...]:
         user = self._shell.current_user()
         return (
-            tuple(user.profile.export_after_run) if user is not None else ("csv", "png")
+            tuple(user.settings.export_after_run)
+            if user is not None
+            else ("csv", "png")
         )
 
     def _get_export(self, kind: str) -> bool:

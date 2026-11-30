@@ -1,6 +1,6 @@
-"""One run of an experiment through real worker processes: the session.
+"""One run of an experiment through real worker processes: the runner.
 
-The session is the single object a command line (or a window) talks to. It checks a
+The runner is the single object a command line (or a window) talks to. It checks a
 request against the manifests and the bench, connects the instruments the run uses, starts
 a new experiment worker for the run, carries the experiment's calls to the drivers, turns
 what the workers tell into events, and always makes the instruments safe at the end.
@@ -47,7 +47,7 @@ __all__ = [
     "Refused",
     "RunResult",
     "SaveTo",
-    "Session",
+    "Runner",
     "Settings",
     "StoppedBeforeStart",
 ]
@@ -61,7 +61,7 @@ _SETTLE_TRIES = 50  # most times a Ctrl+C may bring `start` back into its safe p
 
 
 class Refused(Exception):
-    """A request the session did not carry out; the message is one plain sentence.
+    """A request the runner did not carry out; the message is one plain sentence.
 
     A start that failed after an instrument's run began carries how that run ended:
     `run_result` is its result (`safe`, `not_safe`), or None when the run was still being
@@ -106,13 +106,13 @@ class RunResult:
 
 @dataclass(frozen=True)
 class SaveTo:
-    """Where and as whom a run is saved: its folder is made inside `group`."""
+    """Where and as whom a run is saved: its folder is made inside `project`."""
 
-    group: Path  # the experiment-group folder; made (with parents) if missing
+    project: Path  # the project folder; made (with parents) if missing
     user: Mapping[str, str] = field(
         default_factory=dict
     )  # {"folder": ..., "name": ...}
-    group_name: str = ""  # the group as shown, e.g. "Graphene FETs/2026"
+    project_name: str = ""  # the project as shown, e.g. "Graphene FETs/2026"
     name: str = ""
     sample: str = ""
     notes: str = ""
@@ -122,7 +122,7 @@ _CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
 
 
 class _Run:
-    """Everything the session knows about one run."""
+    """Everything the runner knows about one run."""
 
     def __init__(
         self,
@@ -137,7 +137,7 @@ class _Run:
         self.worker: WorkerProcess | None = None
         self.live = False  # the experiment accepted its start
         self.started = threading.Event()  # ... and the machine knows it
-        self.ending = False  # the end of the body was claimed (guarded by session lock)
+        self.ending = False  # the end of the body was claimed (guarded by runner lock)
         self.lost: str | None = None  # an instrument was lost during the run
         self.lost_names: dict[str, str] = {}  # instrument -> why it stopped answering
         self.bindings: dict[
@@ -154,7 +154,7 @@ class _Run:
         self.writer: RecordWriter | None = None
         self.instrument_rows: list[dict] = []  # the record's `instruments`
         self.save_error: str | None = None  # the data could not be written
-        self.record_lock = threading.Lock()  # never held with the session lock
+        self.record_lock = threading.Lock()  # never held with the runner lock
         self.record_closed = False
         self.begun: list[str] = []  # instruments whose run.begin was answered, in order
         self.beginning: str | None = (
@@ -178,10 +178,10 @@ class _Run:
         return bool(self.begun) or self.beginning is not None or self.worker is not None
 
 
-class Session:
+class Runner:
     """Runs one experiment at a time on the bench. Methods may be called from any thread.
 
-    Events reach `on_event` one at a time, in order, on one thread of the session; an
+    Events reach `on_event` one at a time, in order, on one thread of the runner; an
     exception in `on_event` is swallowed.
     """
 
@@ -210,13 +210,13 @@ class Session:
         self._recording: _Run | None = None  # the run whose events are written
         self._folder: Path | None = None  # folder of the current or last run
         self._dispatcher = threading.Thread(
-            target=self._dispatch, name="session-events", daemon=True
+            target=self._dispatch, name="runner-events", daemon=True
         )
         self._dispatcher.start()
         self._borrowed = instruments is not None
         self._unlisten: Callable[[], None] | None = None
         if instruments is not None:
-            # Someone else owns the connections: this session only listens to them and
+            # Someone else owns the connections: this runner only listens to them and
             # never connects, disconnects or closes one.
             self._instruments = instruments
             self._unlisten = instruments.listen(
@@ -348,7 +348,7 @@ class Session:
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
         with self._lock:
             if self._closed:
-                raise Refused("The session is closed.")
+                raise Refused("The runner is closed.")
             run = self._run
             if run is not None and not run.finished.is_set():
                 if run.ending:
@@ -471,7 +471,7 @@ class Session:
         )
         if missing:
             raise Refused(
-                f"No limits are set for {', '.join(missing)}; the operator must "
+                f"No limits are set for {', '.join(missing)}; the user must "
                 f"accept a run without limits, or the bench must set them."
             )
         used = [
@@ -486,7 +486,7 @@ class Session:
     ) -> list[str]:
         """The `instrument:channel` texts the record names as accepted without limits:
         those with none at all, and any role named in `accept_no_limits` (a loan
-        applies the part of its limits the person did set, the role is still named)."""
+        applies the part of its limits the user did set, the role is still named)."""
         channeled = {name: target for name, target in roles.items() if target[1]}
         found = set(self._bench.without_limits(channeled))
         if not isinstance(accept_no_limits, bool):
@@ -766,7 +766,7 @@ class Session:
             "sample": save.sample,
             "notes": save.notes,
             "user": dict(save.user),
-            "group": save.group_name,
+            "project": save.project_name,
             "experiment": {
                 "plugin": entry.plugin,
                 "version": plugin.version,
@@ -807,12 +807,12 @@ class Session:
                 "text": _NO_LIMITS,
             }
         try:
-            save.group.mkdir(parents=True, exist_ok=True)
-            folder = names.unique_folder(save.group, folder_name)
+            save.project.mkdir(parents=True, exist_ok=True)
+            folder = names.unique_folder(save.project, folder_name)
         except OSError as exc:
             raise Refused(
                 f"The run cannot be saved: could not make a folder in "
-                f"{save.group}: {exc.strerror or exc}."
+                f"{save.project}: {exc.strerror or exc}."
             ) from None
         run.folder = folder
         try:
@@ -877,7 +877,7 @@ class Session:
             text = run.save_error
         self._emit("log", run.id, source="core", text=text, level="error")
         threading.Thread(
-            target=self._stop_unsaved, args=(run,), name="session-unsaved", daemon=True
+            target=self._stop_unsaved, args=(run,), name="runner-unsaved", daemon=True
         ).start()
 
     def _stop_unsaved(self, run: _Run) -> None:
@@ -1078,7 +1078,7 @@ class Session:
         checking or connecting, remembered: that start then ends with `StoppedBeforeStart`).
 
         Call it from any thread; do not call it from inside a signal handler, which may have
-        interrupted code holding a lock of the session: let the handler set a flag and have
+        interrupted code holding a lock of the runner: let the handler set a flag and have
         another thread call `stop()`.
         """
         with self._lock:
@@ -1170,7 +1170,7 @@ class Session:
         *,
         abandon: bool = False,
     ) -> None:
-        """Claim the end of the run's body (once) and finish it on a session thread.
+        """Claim the end of the run's body (once) and finish it on a runner thread.
 
         `abandon`: the experiment is not asked, it is killed before the instruments are made
         safe, and nothing waits for it to have started. Safe to call again, and again after
@@ -1181,7 +1181,7 @@ class Session:
         thread = threading.Thread(
             target=self._finish,
             args=(run, outcome, text, detail),
-            name="session-finish",
+            name="runner-finish",
             daemon=True,
         )
         with self._lock:
@@ -1514,7 +1514,7 @@ class Session:
         if threading.current_thread() is not self._dispatcher:
             self._dispatcher.join(5.0)
 
-    def __enter__(self) -> "Session":
+    def __enter__(self) -> "Runner":
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -1524,8 +1524,7 @@ class Session:
 _BORROWED = "The instruments are on loan from the bench: connect them there."
 
 _NO_LIMITS = (
-    "The operator accepted a run without limits and takes responsibility "
-    "for any damage."
+    "The user accepted a run without limits and takes responsibility for any damage."
 )
 
 
@@ -1572,7 +1571,7 @@ def _refusal(exc: BaseException) -> str | None:
 
 
 def _describe(error: Mapping) -> str:
-    """One line for an error the experiment (or the session) reported as data."""
+    """One line for an error the experiment (or the runner) reported as data."""
     kind, message = error.get("type"), error.get("message")
     text = f"{kind}: {message}" if kind else str(message or "")
     if error.get("file"):

@@ -45,7 +45,7 @@ def enter(shown: ShownApp, name: str = "g", person: str = "Anna Rossi") -> None:
         folder = known[0].folder.name if known else bridges.users.create(person)
         assert bridges.shell.chooseUser(folder)
     user = workspace.user(bridges.shell.user)
-    made = workspace.group_folder(user, name)
+    made = workspace.project_folder(user, name)
     bridges.groups.refresh()
     assert bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
     until(lambda: bridges.bench.active or bridges.bench.opening, what="the bench")

@@ -1,6 +1,6 @@
-"""The live bench: what a window shows and does while a group is open.
+"""The live bench: what a window shows and does while a project is open.
 
-`LiveBench` owns the instruments of this PC and the channels and limits of the group,
+`LiveBench` owns the instruments of this PC and the channels and limits of the project,
 and everything live: connecting, readings, voltage set by hand, outputs to zero. Every
 public method is thread-safe and answers at once: slow work (connecting, a call to an
 instrument, a walk) happens on the bench's own threads, one per instrument. The owner
@@ -40,12 +40,12 @@ from nanoapp_core import bench as bench_module
 from nanoapp_core import numtext
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core import search as search_module
-from nanoapp_core.bench import BenchError, GroupRole, Instrument
+from nanoapp_core.bench import BenchError, ProjectRole, Instrument
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Entry, Plugin, PluginNotFound
 
 if TYPE_CHECKING:
-    from nanoapp_core.session import RunResult
+    from nanoapp_core.runner import RunResult
 
 __all__ = [
     "BenchRefused",
@@ -98,7 +98,7 @@ class Reason:
 
 @dataclass(frozen=True)
 class Problem:
-    """Something the person should know: a damaged file, two kinds for one role, ..."""
+    """Something the user should know: a damaged file, two kinds for one role, ..."""
 
     code: str
     detail: tuple[str, ...] = ()
@@ -251,7 +251,7 @@ class Loan:
     `bench` is composed for the roles lent (their instruments and channels; the limits as
     the bench would send them, none for a role whose limits are invalid or incomplete);
     `instruments` is the bench's own object, its workers already connected; `accepted`
-    names the lent roles the person accepted without limits (the 10-second warning);
+    names the lent roles the user accepted without limits (the 10-second warning);
     `simulated` the lent instruments whose driver is a simulated one.
     `give_back(result=None, *, not_safe_unknown=())` ends the loan, at most once and never
     raising, and always: the bench reads again whatever else fails. A `result` that says
@@ -260,7 +260,7 @@ class Loan:
     asked `safe`, else zero). `not_safe_unknown` names the instruments a refused start
     could not tell were made safe (`Refused.not_safe_unknown`): their lent roles go into
     the not-safe list. `give_back(None)` with nothing named means nothing began.
-    `expect(run_id)` names the borrower's run as soon as the session has given it its id:
+    `expect(run_id)` names the borrower's run as soon as the runner has given it its id:
     until then, and for any other run id, the run's readings are ignored. The first name
     stays; `give_back` and `reclaim` forget it.
     """
@@ -281,7 +281,7 @@ class _Invalid(ValueError):
 
 
 def _typed(text: object) -> float:
-    """A number as a person types it (the rule is `numtext.parse_number`'s); `_Invalid`
+    """A number as a user types it (the rule is `numtext.parse_number`'s); `_Invalid`
     says why not: "not-finite" for "inf", "nan" and "1e999", else "not-a-number"."""
     value = numtext.parse_number(text)
     if value is not None:
@@ -454,7 +454,7 @@ class _Lent:
 
 
 class LiveBench:
-    """The bench of one open group: this PC's instruments, the group's roles, and everything live.
+    """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
     docstring. An action is refused with `BenchRefused` or returns without waiting for the
@@ -505,7 +505,7 @@ class LiveBench:
         self._result: tuple[NotSafe, ...] | None = None
         self._close_error: BaseException | None = None
         self._file: dict[str, Instrument] = {}
-        self._group: dict[str, GroupRole] = {}
+        self._project: dict[str, ProjectRole] = {}
         self._problems: list[Problem] = []
         self._roles: list[_RoleInfo] = []
         self._kinds: dict[str, _Kind] = {}
@@ -550,8 +550,8 @@ class LiveBench:
     # opening
 
     def open(self) -> None:
-        """Load the two files (a damaged one is kept as `.damaged`), seed the group's,
-        and connect what the group uses. Returns at once; connecting goes on behind."""
+        """Load the two files (a damaged one is kept as `.damaged`), seed the project's,
+        and connect what the project uses. Returns at once; connecting goes on behind."""
         with self._lock:
             if self._opened or self._closing:
                 raise RuntimeError("the bench is open or closed already")
@@ -568,14 +568,14 @@ class LiveBench:
             self._file = {}
             self._set_aside("damaged-instruments", self._instruments_path)
         try:
-            bench_module.seed_group(self._bench_path, self._seed)
+            bench_module.seed_project(self._bench_path, self._seed)
         except OSError:
             pass
         try:
-            group = bench_module.load_group(self._bench_path)
-            self._group = dict(group.roles)
+            project = bench_module.load_project(self._bench_path)
+            self._project = dict(project.roles)
         except BenchError:
-            self._group = {}
+            self._project = {}
             self._set_aside("damaged-bench", self._bench_path)
         self._read_roles()
         self._drivers = tuple(
@@ -680,7 +680,7 @@ class LiveBench:
         return names
 
     def _target(self, role: str) -> _Target | None:
-        entry = self._group.get(role)
+        entry = self._project.get(role)
         if entry is None or entry.channel is None:
             return None
         written, colon, channel = entry.channel.partition(":")
@@ -728,7 +728,7 @@ class LiveBench:
                 kind = self._kinds[self._role_info(role).kind]
                 limits = {}
                 if target.channel is not None:
-                    limits = dict(self._group[role].limits)
+                    limits = dict(self._project[role].limits)
                 if any(_limit_error(key, value) for key, value in limits.items()):
                     continue  # a limit the bench refuses: never sent to a driver
                 found[role] = {
@@ -996,7 +996,7 @@ class LiveBench:
 
     def _limits_state(self, info: _RoleInfo) -> tuple[tuple[LimitView, ...], str]:
         kind = self._kinds[info.kind]
-        saved = self._group.get(info.name)
+        saved = self._project.get(info.name)
         values = saved.limits if saved is not None else {}
         limits = tuple(
             LimitView(
@@ -1751,7 +1751,7 @@ class LiveBench:
         run's readings (`run.readings` notices of runs that are not the bench's own)
         fill the same `RoleView` fields.
 
-        `Session._recover` reconnecting a lost borrowed instrument to bring it safe stays
+        `Runner._recover` reconnecting a lost borrowed instrument to bring it safe stays
         as it is: it is the safe path, the one place a run connects, and the bench's
         agents stay paused while it does.
         """
@@ -1838,16 +1838,16 @@ class LiveBench:
     def _loan_bench(self, loan: _Lent) -> bench_module.Bench:
         """The bench for the lent roles: limits as `_bindings` would send them, except
         that a role whose limits are invalid or incomplete and was not accepted has none
-        (the session then refuses it), and an accepted one keeps the valid limits the
-        person did set. Caller holds the lock."""
+        (the runner then refuses it), and an accepted one keeps the valid limits the
+        user did set. Caller holds the lock."""
         instruments = {
             name: dataclasses.replace(item, limits={}, channel_limits={})
             for name, item in self._file.items()
             if name in loan.instruments
         }
-        group: dict[str, GroupRole] = {}
+        project: dict[str, ProjectRole] = {}
         for role in loan.roles:
-            saved = self._group.get(role, GroupRole())
+            saved = self._project.get(role, ProjectRole())
             state = self._limits_state(self._role_info(role))[1]
             limits = dict(saved.limits)
             if state == "incomplete":
@@ -1859,8 +1859,10 @@ class LiveBench:
                     }
                 else:
                     limits = {}
-            group[role] = GroupRole(saved.channel, limits)
-        return bench_module.compose(instruments, bench_module.GroupBench(group)).bench
+            project[role] = ProjectRole(saved.channel, limits)
+        return bench_module.compose(
+            instruments, bench_module.ProjectBench(project)
+        ).bench
 
     def reclaim(self, reason: str = "") -> bool:
         """Take the loan back without its borrower; False when nothing is lent or the loan
@@ -2141,13 +2143,13 @@ class LiveBench:
             self._file = before
             raise BenchRefused("not-saved", str(error)) from None
 
-    def _save_group(self, before: dict[str, GroupRole]) -> None:
+    def _save_project(self, before: dict[str, ProjectRole]) -> None:
         try:
-            bench_module.save_group(
-                self._bench_path, bench_module.GroupBench(self._group)
+            bench_module.save_project(
+                self._bench_path, bench_module.ProjectBench(self._project)
             )
         except (BenchError, OSError) as error:
-            self._group = before
+            self._project = before
             raise BenchRefused("not-saved", str(error)) from None
 
     def _instrument(self, name: str) -> Instrument:
@@ -2284,7 +2286,7 @@ class LiveBench:
             if not same:
                 aliases += (name,)
             item = dataclasses.replace(old, name=text, aliases=aliases)
-            before_file, before_group = dict(self._file), dict(self._group)
+            before_file, before_project = dict(self._file), dict(self._project)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
             self._file = {
                 (text if key == name else key): (item if key == name else value)
@@ -2292,14 +2294,14 @@ class LiveBench:
             }
             self._save_instruments(before_file)
             moved = {}
-            for role, entry in self._group.items():
+            for role, entry in self._project.items():
                 written, colon, channel = (entry.channel or "").partition(":")
                 if entry.channel is not None and written.casefold() in known:
-                    entry = GroupRole(text + colon + channel, entry.limits)
+                    entry = ProjectRole(text + colon + channel, entry.limits)
                 moved[role] = entry
-            self._group = moved
+            self._project = moved
             try:
-                self._save_group(before_group)
+                self._save_project(before_project)
             except BenchRefused:
                 self._file = before_file
                 raise
@@ -2554,16 +2556,16 @@ class LiveBench:
                     ):
                         raise BenchRefused("taken", other)
                 text = name if rest is None else f"{name}:{rest}"
-            current = self._group.get(role, GroupRole())
+            current = self._project.get(role, ProjectRole())
             if current.channel == text:
                 return
             self._check_still(role)
             if self._away(role):
                 raise BenchRefused("output-not-zero", (role, self._away_value(role)))
             previous = self._target(role)
-            before = dict(self._group)
-            self._group[role] = GroupRole(text, dict(current.limits))
-            self._save_group(before)
+            before = dict(self._project)
+            self._project[role] = ProjectRole(text, dict(current.limits))
+            self._save_project(before)
             self._forget([role])
             touched = {previous.instrument} if previous is not None else set()
             touched.add(name)
@@ -2578,7 +2580,7 @@ class LiveBench:
     # limits and the 10-second rule
 
     def set_limit(self, role: str, limit: str, text: str | None) -> None:
-        """Set one limit of a role from what a person typed; None or "" clears it.
+        """Set one limit of a role from what a user typed; None or "" clears it.
 
         Refused "busy" while the role walks or a zero goes on; "output-not-zero" to
         clear a limit while the channel is away from zero; "below-output" for a
@@ -2613,15 +2615,15 @@ class LiveBench:
                 and abs(out) > value
             ):
                 raise BenchRefused("below-output", out)
-            current = self._group.get(role, GroupRole())
+            current = self._project.get(role, ProjectRole())
             limits = dict(current.limits)
             if value is None:
                 limits.pop(limit, None)
             else:
                 limits[limit] = value
-            before = dict(self._group)
-            self._group[role] = GroupRole(current.channel, limits)
-            self._save_group(before)
+            before = dict(self._project)
+            self._project[role] = ProjectRole(current.channel, limits)
+            self._save_project(before)
             if self._limits_state(info)[1] == "set":
                 self._accepted.discard(role)
                 self._warned.pop(role, None)
@@ -2692,7 +2694,7 @@ class LiveBench:
                 value = _typed(text)
             except _Invalid as error:
                 raise BenchRefused("invalid", error.args[0]) from None
-            limits = self._group.get(role, GroupRole()).limits
+            limits = self._project.get(role, ProjectRole()).limits
             largest = limits.get("max_voltage")
             if largest is not None and abs(value) > largest:
                 raise BenchRefused("beyond-limit", largest)
@@ -2732,7 +2734,7 @@ class LiveBench:
                     return
                 if self._state_of(target.instrument) is not State.CONNECTED:
                     raise BenchRefused("not-connected", target.instrument)
-                limits = self._group.get(role, GroupRole()).limits
+                limits = self._project.get(role, ProjectRole()).limits
                 with agent.plock:
                     agent.walks[role] = _Walk(0.0, "stopping", limits)
         agent.wake.set()

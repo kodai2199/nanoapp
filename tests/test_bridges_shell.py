@@ -6,7 +6,7 @@ import pytest
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.record import write_json
 from nanoapp_core.settings import AppSettings
-from nanoapp_core.workspace import PROFILE, Workspace
+from nanoapp_core.datafolder import SETTINGS, DataFolder
 
 from tests.bridges_support import Set, collect, make_group
 
@@ -14,7 +14,7 @@ pytest_plugins = ("tests.bridges_support",)
 
 
 def profile_of(bridges: Set, folder: str):
-    return Workspace(bridges.context.data_folder).user(folder).profile
+    return DataFolder(bridges.context.data_folder).user(folder).settings
 
 
 def test_the_start_state(bridges: Set) -> None:
@@ -44,9 +44,9 @@ def test_the_first_use_writes_the_profile_of_a_hand_made_folder(
 ) -> None:
     (bridges.context.data_folder / "by hand").mkdir(parents=True)
     bridges.users.refresh()
-    assert not (bridges.context.data_folder / "by hand" / PROFILE).exists()
+    assert not (bridges.context.data_folder / "by hand" / SETTINGS).exists()
     assert bridges.shell.chooseUser("by hand")
-    assert (bridges.context.data_folder / "by hand" / PROFILE).is_file()
+    assert (bridges.context.data_folder / "by hand" / SETTINGS).is_file()
     assert bridges.shell.userName == "by hand"
 
 
@@ -92,14 +92,14 @@ def test_choosing_a_user_clears_the_group(bridges: Set) -> None:
 def test_choosing_a_group(bridges: Set) -> None:
     folder = bridges.users.create("a")
     bridges.shell.chooseUser(folder)
-    make_group(bridges, "x/y")
+    make_group(bridges, "xy")
     failures = collect(bridges.shell)
-    assert bridges.shell.chooseGroup("x/y")
-    assert bridges.shell.group == "x/y" and not failures
-    assert profile_of(bridges, folder).last_group == "x/y"
+    assert bridges.shell.chooseGroup("xy")
+    assert bridges.shell.group == "xy" and not failures
+    assert profile_of(bridges, folder).last_project == "xy"
     bridges.shell.leaveGroup()
     assert bridges.shell.group == ""
-    assert profile_of(bridges, folder).last_group == "x/y"
+    assert profile_of(bridges, folder).last_project == "xy"
 
 
 @pytest.mark.parametrize("path", ["nope", "", "../a", "x/nope", "x/../x"])
@@ -112,7 +112,7 @@ def test_choosing_an_unknown_group_changes_nothing(bridges: Set, path: str) -> N
     assert not bridges.shell.chooseGroup(path)
     assert [code for code, _ in failures] == ["not-found"]
     assert bridges.shell.group == "x"
-    assert profile_of(bridges, folder).last_group == "x"
+    assert profile_of(bridges, folder).last_project == "x"
 
 
 def test_choosing_a_group_with_no_user(bridges: Set) -> None:
@@ -125,8 +125,8 @@ def test_the_scheme_is_the_profiles_and_falls_back_to_system(bridges: Set) -> No
     for name in ("dark one", "plain", "odd"):
         bridges.users.create(name)
     root = bridges.context.data_folder
-    write_json(root / "dark one" / PROFILE, {"format": 1, "theme": "dark"})
-    write_json(root / "odd" / PROFILE, {"format": 1, "theme": "purple"})
+    write_json(root / "dark one" / SETTINGS, {"format": 1, "theme": "dark"})
+    write_json(root / "odd" / SETTINGS, {"format": 1, "theme": "purple"})
     bridges.shell.chooseUser("dark one")
     assert bridges.shell.scheme == "dark"
     bridges.shell.chooseUser("plain")
@@ -223,7 +223,7 @@ DAMAGED = b'{"name": "Anna Maria", "theme": "dark", BROKEN'
 
 def damaged_user(bridges: Set) -> tuple[str, Path]:
     folder = bridges.users.create("Anna")
-    path = bridges.context.data_folder / folder / PROFILE
+    path = bridges.context.data_folder / folder / SETTINGS
     path.write_bytes(DAMAGED)
     return folder, path
 
@@ -289,17 +289,17 @@ def test_the_session_scheme_survives_a_data_folder_change(
 def test_the_last_group_follows_the_chosen_user(bridges: Set) -> None:
     folder = bridges.users.create("Anna")
     bridges.shell.chooseUser(folder)
-    make_group(bridges, "x/y")
+    make_group(bridges, "xy")
     seen: list[str] = []
     bridges.shell.lastGroupChanged.connect(lambda: seen.append(bridges.shell.lastGroup))
     assert bridges.shell.lastGroup == ""
-    assert bridges.shell.chooseGroup("x/y")
-    assert bridges.shell.lastGroup == "x/y"
-    assert seen == ["x/y"]
+    assert bridges.shell.chooseGroup("xy")
+    assert bridges.shell.lastGroup == "xy"
+    assert seen == ["xy"]
     bridges.shell.leaveGroup()
-    assert bridges.shell.lastGroup == "x/y"  # remembered in the profile
+    assert bridges.shell.lastGroup == "xy"  # remembered in the profile
     bridges.shell.chooseUser(folder)
-    assert bridges.shell.lastGroup == "x/y"
+    assert bridges.shell.lastGroup == "xy"
     bridges.shell.leaveUser()
     assert bridges.shell.lastGroup == ""
 
@@ -389,14 +389,14 @@ def test_where_to_start_is_the_last_user_and_its_last_group(
     bridges.users.create("anna")
     zoe = bridges.users.create("Zoe")
     bridges.shell.chooseUser(zoe)
-    make_group(bridges, "a/b")
-    bridges.shell.chooseGroup("a/b")
+    make_group(bridges, "ab")
+    bridges.shell.chooseGroup("ab")
     again = make_set(AppContext.load(bridges.context.folders))
-    assert start_of(again) == {"user": zoe, "group": "a/b"}
+    assert start_of(again) == {"user": zoe, "group": "ab"}
     assert again.shell.restore()
     # The group is selected by the window, not opened here.
     assert again.shell.user == zoe and again.shell.group == ""
-    assert again.shell.lastGroup == "a/b"
+    assert again.shell.lastGroup == "ab"
 
 
 def test_where_to_start_when_the_last_user_was_removed(

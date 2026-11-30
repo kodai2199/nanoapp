@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.export import export_run_list
 from nanoapp_core.record import LOG, RUN_FILE, read_json, write_json
-from nanoapp_core.workspace import Workspace, last_values, set_notes
+from nanoapp_core.datafolder import DataFolder, last_values, set_notes
 
 
 def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve", **kw):
@@ -19,7 +19,7 @@ def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve",
         "sample": "chip 4",
         "notes": "first",
         "user": {"name": "Giulio"},
-        "group": "g",
+        "project": "g",
         "experiment": {"name": experiment},
         "parameters": [{"name": "vds", "value": 0.1, "unit": "V"}],
         "state": "done",
@@ -38,7 +38,7 @@ def put(folder: Path, data: dict) -> Path:
 
 
 def only(folder: Path):
-    (summary,) = Workspace(folder.parent).runs(folder)
+    (summary,) = DataFolder(folder.parent).runs(folder)
     return summary
 
 
@@ -97,7 +97,7 @@ def test_safe_true_is_kept(tmp_path) -> None:
 def test_the_exported_list_has_a_simulated_column(tmp_path) -> None:
     put(tmp_path / "g" / "a", record(instruments=[{"simulated": True}]))
     put(tmp_path / "g" / "b", record(started="2026-11-28T14:00:00.000+00:00"))
-    rows = [r.row(tmp_path) for r in Workspace(tmp_path).runs(tmp_path / "g")]
+    rows = [r.row(tmp_path) for r in DataFolder(tmp_path).runs(tmp_path / "g")]
     path = export_run_list(rows, tmp_path / "out" / "runs.csv", "csv")
     with open(path, encoding="utf-8-sig", newline="") as f:
         table = list(csv.DictReader(f))
@@ -110,43 +110,47 @@ def test_the_exported_list_has_a_simulated_column(tmp_path) -> None:
 
 
 def test_last_values_is_the_newest_run_of_that_experiment(tmp_path) -> None:
-    group = tmp_path / "g"
+    project = tmp_path / "g"
     params = lambda v: [{"name": "vds", "value": v, "unit": "V"}]  # noqa: E731
-    put(group / "old", record("2026-01-01T00:00:00.000+00:00", parameters=params(0.1)))
     put(
-        group / "new",
+        project / "old", record("2026-01-01T00:00:00.000+00:00", parameters=params(0.1))
+    )
+    put(
+        project / "new",
         record("2026-03-01T00:00:00.000+00:00", parameters=params(0.5), sample="S9"),
     )
     put(
-        group / "other",
+        project / "other",
         record("2026-05-01T00:00:00.000+00:00", experiment="Output curve"),
     )
-    assert last_values(group, "Transfer curve") == {
+    assert last_values(project, "Transfer curve") == {
         "parameters": {"vds": 0.5},
         "sample": "S9",
     }
-    assert last_values(group, "Output curve")["parameters"] == {"vds": 0.1}
+    assert last_values(project, "Output curve")["parameters"] == {"vds": 0.1}
 
 
 def test_last_values_is_none_without_a_run(tmp_path) -> None:
-    group = tmp_path / "g"
-    assert last_values(group, "Transfer curve") is None  # no folder at all
-    group.mkdir()
-    assert last_values(group, "Transfer curve") is None
-    put(group / "r", record(experiment="Other"))
-    assert last_values(group, "Transfer curve") is None
+    project = tmp_path / "g"
+    assert last_values(project, "Transfer curve") is None  # no folder at all
+    project.mkdir()
+    assert last_values(project, "Transfer curve") is None
+    put(project / "r", record(experiment="Other"))
+    assert last_values(project, "Transfer curve") is None
 
 
-def test_last_values_does_not_look_in_subgroups_or_at_broken_records(tmp_path) -> None:
-    group = tmp_path / "g"
-    put(group / "sub" / "deeper" / "r", record("2027-01-01T00:00:00.000+00:00"))
-    (group / "bad").mkdir(parents=True)
-    (group / "bad" / RUN_FILE).write_text("{", encoding="utf-8")
-    put(group / "nostart", {"format": 1, "experiment": {"name": "Transfer curve"}})
-    put(group / "noexp", {"format": 1, "started": "2027-01-01T00:00:00.000+00:00"})
-    assert last_values(group, "Transfer curve") is None
-    put(group / "good", record("2026-01-01T00:00:00.000+00:00", sample=None))
-    assert last_values(group, "Transfer curve") == {
+def test_last_values_does_not_look_in_subprojects_or_at_broken_records(
+    tmp_path,
+) -> None:
+    project = tmp_path / "g"
+    put(project / "sub" / "deeper" / "r", record("2027-01-01T00:00:00.000+00:00"))
+    (project / "bad").mkdir(parents=True)
+    (project / "bad" / RUN_FILE).write_text("{", encoding="utf-8")
+    put(project / "nostart", {"format": 1, "experiment": {"name": "Transfer curve"}})
+    put(project / "noexp", {"format": 1, "started": "2027-01-01T00:00:00.000+00:00"})
+    assert last_values(project, "Transfer curve") is None
+    put(project / "good", record("2026-01-01T00:00:00.000+00:00", sample=None))
+    assert last_values(project, "Transfer curve") == {
         "parameters": {"vds": 0.1},
         "sample": "",
     }
@@ -173,10 +177,10 @@ def test_set_notes_rewrites_the_record_whole(tmp_path) -> None:
 def test_set_notes_refuses_what_is_not_a_run(tmp_path) -> None:
     with pytest.raises(ValueError):
         set_notes(tmp_path / "nothing", "x")
-    (tmp_path / "group").mkdir()
+    (tmp_path / "project").mkdir()
     with pytest.raises(ValueError):
-        set_notes(tmp_path / "group", "x")
-    assert list((tmp_path / "group").iterdir()) == []  # nothing was made
+        set_notes(tmp_path / "project", "x")
+    assert list((tmp_path / "project").iterdir()) == []  # nothing was made
     broken = tmp_path / "broken"
     broken.mkdir()
     (broken / RUN_FILE).write_text("[1]", encoding="utf-8")

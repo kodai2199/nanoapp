@@ -136,7 +136,7 @@ class Finder(Bridge):
         entries: list[Entry] = []
         for user in workspace.users():
             folder = user.folder.name
-            name = user.profile.name
+            name = user.settings.name
             found = stats.get(folder)
             entries.append(
                 _entry(
@@ -146,7 +146,7 @@ class Finder(Bridge):
                     last_run=(found.last_started if found else None) or "",
                 )
             )
-            for path, run in workspace.group_stats(user).items():
+            for path, run in workspace.project_stats(user).items():
                 head, _, leaf = path.rpartition("/")
                 entries.append(
                     _entry(
@@ -249,7 +249,7 @@ class Finder(Bridge):
             return False
         if kind == "user":
             return self._shell.chooseUser(folder)
-        if path not in workspace.groups(user):
+        if path not in workspace.projects(user):
             self._fail("not-found", path)
             return False
         if (self._shell.user != folder or self._shell.group != path) and (

@@ -2,7 +2,7 @@
 
 A loan ends the bench's own runs and stops its readings, keeps every worker connected,
 refuses what touches the lent instruments with `in-run`, shows the run's readings and
-gives everything back. The session's side is in `test_lend_run.py`.
+gives everything back. The runner's side is in `test_lend_run.py`.
 """
 
 import importlib.util
@@ -34,7 +34,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 WAIT = support.WAIT
 BOTH = ["gate", "drain"]
@@ -72,7 +72,7 @@ def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwar
     """A live bench on file meters, connected, its readings really ticking."""
     kwargs.setdefault("waits", support.Waits("real"))
     if roles is None:
-        roles = group(gate=("m:a", FULL), drain=("m:b", FULL))
+        roles = project(gate=("m:a", FULL), drain=("m:b", FULL))
     rig = make_rig(
         instruments=[instrument(tmp_path, name) for name in names],
         roles=roles,
@@ -240,7 +240,7 @@ def test_a_loan_stops_the_bench_and_a_give_back_starts_it_again(
 
 
 def test_a_loan_is_composed_for_the_roles_asked(make_rig, tmp_path, lend):
-    roles = group(gate=("m:a", FULL), drain=("n:b", dict(FULL, max_voltage=5.0)))
+    roles = project(gate=("m:a", FULL), drain=("n:b", dict(FULL, max_voltage=5.0)))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("n")
     loan = lend(rig, ["drain"])
@@ -257,7 +257,7 @@ def test_a_loan_is_composed_for_the_roles_asked(make_rig, tmp_path, lend):
 def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_named(
     make_rig, tmp_path, lend
 ):
-    roles = group(
+    roles = project(
         gate=("m:a", {"max_voltage": 10.0}),  # incomplete
         drain="m:b",  # none, to be accepted
     )
@@ -277,7 +277,7 @@ def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend)
     sim = support.bench.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
-    roles = group(gate=("sim:a", FULL), drain=("m:b", FULL))
+    roles = project(gate=("sim:a", FULL), drain=("m:b", FULL))
     rig = make_rig(
         instruments=[sim, instrument(tmp_path, "m")],
         roles=roles,
@@ -293,7 +293,7 @@ def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend)
 
 
 def test_lend_is_refused_closed_and_not_bound(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path, roles=group(gate=("m:a", FULL)))
+    rig = bench_rig(make_rig, tmp_path, roles=project(gate=("m:a", FULL)))
     assert refusal(rig.live.lend, ["drain"]) == "not-bound"  # known, not bound
     assert refusal(rig.live.lend, ["nobody"]) == "not-bound"
     assert refusal(rig.live.lend, ["gate", "drain"]) == "not-bound"
@@ -359,7 +359,7 @@ def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, re
 
     rig = make_rig(
         instruments=[instrument(tmp_path, "m")],
-        roles=group(gate=("m:a", FULL), drain=("m:b", FULL)),
+        roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
     rig.live._seam = seam
@@ -399,7 +399,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
 
     rig = make_rig(
         instruments=[instrument(tmp_path, "m")],
-        roles=group(gate=("m:a", FULL), drain=("m:b", FULL)),
+        roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
     rig.live._seam = seam
@@ -437,7 +437,7 @@ def test_a_run_being_begun_when_the_loan_is_declared_is_ended_before_it_is_grant
 
     rig = make_rig(
         instruments=[instrument(tmp_path, "m")],
-        roles=group(gate=("m:a", FULL), drain=("m:b", FULL)),
+        roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
     rig.live._seam = seam

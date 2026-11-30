@@ -7,7 +7,7 @@ import unicodedata
 from dataclasses import replace
 from pathlib import Path
 
-from nanoapp_core.workspace import RunStats
+from nanoapp_core.datafolder import RunStats
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges import trash
@@ -89,11 +89,11 @@ class Users(Bridge):
             rows.append(
                 {
                     "folder": user.folder.name,
-                    "name": user.profile.name,
-                    "initials": initials(user.profile.name),
+                    "name": user.settings.name,
+                    "initials": initials(user.settings.name),
                     "runs": found.count,
                     "lastRun": found.last_started or "",
-                    "language": user.profile.language,
+                    "language": user.settings.language,
                     "last": user.folder.name == last,
                 }
             )
@@ -115,7 +115,7 @@ class Users(Bridge):
         workspace = self._context.workspace
         there = workspace.users()
         taken = {user.folder.name.casefold() for user in there}
-        taken |= {user.profile.name.casefold() for user in there}
+        taken |= {user.settings.name.casefold() for user in there}
         if name.casefold() in taken:
             self._fail("exists", name)
             return ""
@@ -125,7 +125,7 @@ class Users(Bridge):
         try:
             user = workspace.create_user(name)
             if language != "en":
-                workspace.save_profile(user, replace(user.profile, language=language))
+                workspace.save_settings(user, replace(user.settings, language=language))
         except OSError as error:
             self._os_failed(error)
             self.refresh()

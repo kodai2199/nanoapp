@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 from tests.conftest import ShownApp
 from tests.item_walk import checked, walk
 from tests.test_screens import (
@@ -51,7 +51,7 @@ def test_the_side_bar_scrolls_to_the_focused_row_and_the_foot_stays(
     start_app: Start, tmp_path: Path
 ) -> None:
     Key, _ = keys()
-    workspace = Workspace(tmp_path / "data")
+    workspace = DataFolder(tmp_path / "data")
     for number in range(12):
         workspace.create_user(f"User {number:02d}")
     app = start_app(context=context(tmp_path, tmp_path / "data", "User 00"))
@@ -267,7 +267,7 @@ def test_a_slash_in_the_new_group_dialog_is_refused_with_a_sentence(
     assert open_state(app, "newGroupDialog")
     assert sorted(g["path"] for g in app.bridges.groups.groups) == [
         "Curves",
-        "Curves/Device A",
+        "Device A",
         "Noise",
     ]
     assert app.warnings == []

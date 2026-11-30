@@ -1,8 +1,10 @@
-"""The data folder as people see it: users with their profiles, groups of runs at any depth,
-and the list of runs read from their records. Standard library, ``names`` and ``record`` only.
+"""The data folder as people see it: users and their settings, their projects, the runs in
+them, and the list of runs read from the records. Standard library, ``names`` and ``record``
+only.
 
-A user is a folder of the data folder; a group is any other folder inside a user; a run is a
-folder holding a ``run.json`` and is never a user, a group, nor searched for more runs.
+The user folder is a direct folder of the data folder; a project is a direct folder of a user
+folder that is not a run (one level: a project never holds another project); a run is a folder
+holding ``run.json``, and is never a user, a project, nor searched for more runs.
 """
 
 from __future__ import annotations
@@ -18,28 +20,28 @@ from nanoapp_core.names import folder_name, unique_folder
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json
 
 __all__ = [
-    "PROFILE",
-    "Profile",
-    "ProfileDamaged",
+    "SETTINGS",
+    "Settings",
+    "SettingsDamaged",
     "THEMES",
     "RunStats",
     "RunSummary",
     "User",
-    "Workspace",
+    "DataFolder",
     "is_run",
     "last_values",
     "set_notes",
 ]
 
-PROFILE = "profile.json"
+SETTINGS = "settings.json"
 _BENCH_FILE = "bench.toml"
 THEMES = ("system", "light", "dark")
-log = logging.getLogger("nanoapp.core.workspace")
+log = logging.getLogger("nanoapp.core.datafolder")
 
 
 @dataclass(frozen=True)
-class Profile:
-    """A user's name as typed and preferences: language, theme, last group, exports after a run.
+class Settings:
+    """A user's settings: the name as typed, language, theme, last project, exports after a run.
 
     ``theme`` is one of ``THEMES``; anything else in a file falls back to ``"system"``.
     """
@@ -47,26 +49,26 @@ class Profile:
     name: str
     language: str = "en"
     theme: str = "system"
-    last_group: str | None = None
+    last_project: str | None = None
     export_after_run: tuple[str, ...] = ("csv", "png")
 
     def to_json(self) -> dict:
-        """The ``profile.json`` content, ``export_after_run`` as a list."""
+        """The ``settings.json`` content, ``export_after_run`` as a list."""
         return {
             "format": RECORD_FORMAT,
             "name": self.name,
             "language": self.language,
             "theme": self.theme,
-            "last_group": self.last_group,
+            "last_project": self.last_project,
             "export_after_run": list(self.export_after_run),
         }
 
     @classmethod
-    def from_json(cls, data: Mapping, *, name: str) -> Profile:
+    def from_json(cls, data: Mapping, *, name: str) -> Settings:
         """Read ``data``; a bad or missing field falls back alone to its default.
 
         ``name`` is the default for the name (the folder's). A missing field is silent,
-        since an older profile may lack newer fields; one warning lists the invalid ones.
+        since an older settings may lack newer fields; one warning lists the invalid ones.
         """
         default = cls(name=name)
         bad: list[str] = []
@@ -79,21 +81,21 @@ class Profile:
                 bad.append(key)
             return fallback
 
-        profile_name = text("name", default.name)
+        settings_name = text("name", default.name)
         language = text("language", default.language)
         theme = text("theme", default.theme)
         if theme not in THEMES:
             if "theme" not in bad:
                 bad.append("theme")
             theme = default.theme
-        last_group = data.get("last_group", ...)
+        last_project = data.get("last_project", ...)
         if (
-            last_group is not ...
-            and last_group is not None
-            and not isinstance(last_group, str)
+            last_project is not ...
+            and last_project is not None
+            and not isinstance(last_project, str)
         ):
-            bad.append("last_group")
-            last_group = default.last_group
+            bad.append("last_project")
+            last_project = default.last_project
         exports = data.get("export_after_run")
         if isinstance(exports, list) and all(isinstance(e, str) for e in exports):
             export_after_run = tuple(exports)
@@ -103,36 +105,36 @@ class Profile:
             export_after_run = default.export_after_run
         if bad:
             log.warning(
-                "Profile of %r: invalid %s, defaults used",
+                "Settings of %r: invalid %s, defaults used",
                 name,
                 ", ".join(bad),
             )
         return cls(
-            profile_name,
+            settings_name,
             language,
             theme,
-            default.last_group if last_group is ... else last_group,
+            default.last_project if last_project is ... else last_project,
             export_after_run,
         )
 
 
-class ProfileDamaged(Exception):
-    """A ``profile.json`` exists but cannot be read or is not an object; ``path`` is the file.
+class SettingsDamaged(Exception):
+    """A ``settings.json`` exists but cannot be read or is not an object; ``path`` is the file.
 
     Raised instead of overwriting it: what is in it may be worth more than the defaults.
     """
 
     def __init__(self, path: Path, reason: object) -> None:
-        super().__init__(f"Profile {path} is unusable: {reason}")
+        super().__init__(f"Settings {path} is unusable: {reason}")
         self.path = path
 
 
 @dataclass(frozen=True)
 class User:
-    """A user: the folder in the data folder and the profile read from it."""
+    """A user: the folder in the data folder and the settings read from it."""
 
     folder: Path
-    profile: Profile
+    settings: Settings
 
 
 def is_run(folder: Path) -> bool:
@@ -159,7 +161,7 @@ class RunSummary:
     ended: str | None
     points: int
     user: str
-    group: str
+    project: str
     simulated: bool = False
     no_limits: tuple[str, ...] = ()
     safe: bool | None = None
@@ -239,7 +241,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         ended=ended if isinstance(ended, str) else None,
         points=points,
         user=str(user.get("name") or "") if isinstance(user, dict) else "",
-        group=str(record.get("group") or ""),
+        project=str(record.get("project") or ""),
         simulated=_simulated(record),
         no_limits=_names(record.get("no_limits"), "instruments"),
         safe=record["safe"] if isinstance(record.get("safe"), bool) else None,
@@ -294,32 +296,32 @@ def _subfolders(folder: Path) -> list[os.DirEntry]:
         return []
 
 
-class Workspace:
-    """The users, groups and runs under one data folder. Nothing is created unasked."""
+class DataFolder:
+    """The users, projects and runs under one data folder. Nothing is created unasked."""
 
     def __init__(self, data_folder: Path) -> None:
         self.data_folder = Path(data_folder)
 
     def _load(self, folder: Path) -> User:
-        path = folder / PROFILE
-        fallback = Profile(name=folder.name)
+        path = folder / SETTINGS
+        fallback = Settings(name=folder.name)
         try:
             data = read_json(path)
         except FileNotFoundError:
             return User(folder, fallback)
         except (OSError, ValueError) as error:  # includes JSONDecodeError
-            log.warning("Profile %s unusable, defaults: %s", path, error)
+            log.warning("Settings %s unusable, defaults: %s", path, error)
             return User(folder, fallback)
         if not isinstance(data, dict):
-            log.warning("Profile %s unusable, defaults: not a JSON object", path)
+            log.warning("Settings %s unusable, defaults: not a JSON object", path)
             return User(folder, fallback)
-        return User(folder, Profile.from_json(data, name=folder.name))
+        return User(folder, Settings.from_json(data, name=folder.name))
 
     def users(self) -> list[User]:
         """Every folder of the data folder that is not hidden and not a run, by name.
 
-        A folder without ``profile.json`` is a user with the folder's name, and nothing is
-        written. A damaged profile falls back to defaults with a warning. A missing data
+        A folder without ``settings.json`` is a user with the folder's name, and nothing is
+        written. A damaged settings falls back to defaults with a warning. A missing data
         folder gives an empty list and is not created.
         """
         users = [
@@ -327,7 +329,7 @@ class Workspace:
             for entry in _subfolders(self.data_folder)
             if not is_run(Path(entry.path))
         ]
-        return sorted(users, key=lambda u: u.profile.name.casefold())
+        return sorted(users, key=lambda u: u.settings.name.casefold())
 
     def user(self, folder_name: str) -> User:
         """The user whose folder is ``folder_name``; LookupError when there is none."""
@@ -343,114 +345,108 @@ class Workspace:
         return self._load(folder)
 
     def create_user(self, name: str) -> User:
-        """Make a user: a folder named from ``name`` (never one that exists) and its profile.
+        """Make a user: a folder named from ``name`` (never one that exists) and its settings.
 
-        The data folder is made if needed. The profile keeps ``name`` as typed.
+        The data folder is made if needed. The settings keeps ``name`` as typed.
         """
         self.data_folder.mkdir(parents=True, exist_ok=True)
         folder = unique_folder(self.data_folder, folder_name(name))
-        profile = Profile(name=name)
-        write_json(folder / PROFILE, profile.to_json())
-        return User(folder, profile)
+        settings = Settings(name=name)
+        write_json(folder / SETTINGS, settings.to_json())
+        return User(folder, settings)
 
     def use(self, user: User) -> User:
-        """Mark a first use: write the profile if the folder has none. Returns the user as stored."""
-        if not (user.folder / PROFILE).exists():
-            write_json(user.folder / PROFILE, user.profile.to_json())
+        """Mark a first use: write the settings if the folder has none. Returns the user as stored."""
+        if not (user.folder / SETTINGS).exists():
+            write_json(user.folder / SETTINGS, user.settings.to_json())
         return self._load(user.folder)
 
-    def save_profile(self, user: User, profile: Profile) -> User:
-        """Write ``profile`` into the user's folder and return the user with it.
+    def save_settings(self, user: User, settings: Settings) -> User:
+        """Write ``settings`` into the user's folder and return the user with it.
 
-        ProfileDamaged, with nothing written, when the folder already holds a ``profile.json``
+        SettingsDamaged, with nothing written, when the folder already holds a ``settings.json``
         that cannot be read or is not an object. A missing one is written.
         """
-        path = user.folder / PROFILE
+        path = user.folder / SETTINGS
         try:
             current = read_json(path)
         except FileNotFoundError:
             pass
         except (OSError, ValueError) as error:  # includes JSONDecodeError
-            raise ProfileDamaged(path, error) from error
+            raise SettingsDamaged(path, error) from error
         else:
             if not isinstance(current, dict):
-                raise ProfileDamaged(path, "not a JSON object")
-        write_json(user.folder / PROFILE, profile.to_json())
-        return User(user.folder, profile)
+                raise SettingsDamaged(path, "not a JSON object")
+        write_json(user.folder / SETTINGS, settings.to_json())
+        return User(user.folder, settings)
 
-    def groups(self, user: User) -> list[str]:
-        """The groups of ``user`` as relative posix paths, at any depth, sorted.
+    def projects(self, user: User) -> list[str]:
+        """The projects of ``user``: its direct folders that are not runs, sorted.
 
-        Runs are not groups and are not entered, so their ``exports`` folders never appear.
+        A project is one level: a folder deeper inside a project that is not a run is not a
+        project and is not listed. Runs are never projects, and hidden folders are skipped.
         """
-        found: list[str] = []
-
-        def walk(folder: Path, prefix: str) -> None:
-            for entry in _subfolders(folder):
-                path = Path(entry.path)
-                if is_run(path):
-                    continue
-                relative = f"{prefix}{entry.name}"
-                found.append(relative)
-                walk(path, f"{relative}/")
-
-        walk(user.folder, "")
+        found = [
+            entry.name
+            for entry in _subfolders(user.folder)
+            if not is_run(Path(entry.path))
+        ]
         return sorted(found, key=str.casefold)
 
-    def group_folder(self, user: User, group: str) -> Path:
-        """The folder ``group`` (``a/b``) in ``user``, made with its parents.
+    def project_folder(self, user: User, project: str) -> Path:
+        """The folder of ``project`` in ``user``, made if missing.
 
-        Each part becomes a valid folder name. ValueError names a group that is empty, ``.``,
-        ``..``, absolute, or with a part that is a run.
+        The name becomes a valid folder name. ValueError with a sentence when ``project`` is empty,
+        ``.``, ``..``, absolute, a run, or has a slash: a project cannot hold another project.
         """
-        folder = self._group_path(user, group)
+        folder = self._project_path(user, project)
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
-    def bench_path(self, user: User, group: str) -> Path:
-        """The group's ``bench.toml``; nothing is made. ValueError as for ``group_folder``."""
-        return self._group_path(user, group) / _BENCH_FILE
+    def bench_path(self, user: User, project: str) -> Path:
+        """The project's ``bench.toml``; nothing is made. ValueError as for ``project_folder``."""
+        return self._project_path(user, project) / _BENCH_FILE
 
-    def bench_candidates(self, user: User, group: str) -> list[Path]:
-        """The benches a new group may start from: its parent group's (for ``a/b/c``, that of
-        ``a/b``), then the one of the user's last group when that is another group.
+    def bench_candidates(self, user: User, project: str) -> list[Path]:
+        """The benches a new project can start from: the user's last project's, when it is
+        another project than ``project``.
 
         Paths only: they may not exist.
         """
         found: list[Path] = []
-        target = self.bench_path(user, group)
-        parts = group.replace("\\", "/").split("/")
-        if len(parts) > 1:
-            found.append(self.bench_path(user, "/".join(parts[:-1])))
-        last = user.profile.last_group
+        target = self.bench_path(user, project)
+        last = user.settings.last_project
         if last:
             try:
                 path = self.bench_path(user, last)
             except ValueError:
                 return found
-            if path != target and path not in found:
+            if path != target:
                 found.append(path)
         return found
 
-    def _group_path(self, user: User, group: str) -> Path:
-        """The folder of ``group`` (``a/b``) in ``user``; nothing is made.
+    def _project_path(self, user: User, project: str) -> Path:
+        """The folder of ``project`` in ``user``; nothing made.
 
-        Each part becomes a valid folder name. ValueError names the group when it is empty,
-        ``.``, ``..``, absolute, or a part of it is a run.
+        The name becomes a valid folder name. ValueError with a sentence when ``project`` is
+        empty, ``.``, ``..``, absolute, has a slash (a project cannot hold another project), or
+        names a run.
         """
-        parts = group.replace("\\", "/").split("/")
         if (
-            PurePosixPath(group).is_absolute()
-            or PureWindowsPath(group).is_absolute()
-            or PureWindowsPath(group).drive
-            or any(part in ("", ".", "..") for part in parts)
+            PurePosixPath(project).is_absolute()
+            or PureWindowsPath(project).is_absolute()
+            or PureWindowsPath(project).drive
+            or project in ("", ".", "..")
         ):
-            raise ValueError(f"{group!r} is not a valid group path")
-        folder = user.folder
-        for part in parts:
-            folder = folder / folder_name(part)
-            if is_run(folder):
-                raise ValueError(f"{part!r} in group {group!r} is a run, not a group")
+            raise ValueError(f"{project!r} is not a valid project name.")
+        if "/" in project or "\\" in project:
+            raise ValueError(
+                f"{project!r} is not a valid project name: a project cannot hold another "
+                "project, so its name has no slash."
+            )
+        folder = user.folder / folder_name(project)
+        if is_run(folder):
+            raise ValueError(f"{project!r} is a run, not a project.")
         return folder
 
     def runs(self, folder: Path, *, below: bool = True) -> list[RunSummary]:
@@ -459,7 +455,7 @@ class Workspace:
         A run folder is not searched further. A record that cannot be read is skipped
         with one warning naming it; this never raises.
 
-        ``below=False`` lists only the runs directly in ``folder``, none of its subgroups.
+        ``below=False`` lists only the runs directly in ``folder``, none of those in folders below it.
         """
         found: list[RunSummary] = []
 
@@ -484,15 +480,10 @@ class Workspace:
         found.sort(key=lambda r: (r.started, r.folder.as_posix()), reverse=True)
         return found
 
-    def _scan(
-        self, parent: Path, prefix: str, groups: dict[str, RunStats] | None
-    ) -> tuple[int, str | None]:
-        """Count the runs under ``parent`` with the rules of ``runs``, reading each record once.
+    def _scan(self, parent: Path) -> tuple[int, str | None]:
+        """Count runs under ``parent`` by the rules of ``runs``, reading each record once.
 
         A run folder whose record cannot be read still counts (with no start time).
-
-        When ``groups`` is given, each group below ``parent`` is added to it by relative path,
-        counting the runs in it and in the groups below it.
         """
         total: tuple[int, str | None] = (0, None)
         for entry in _subfolders(parent):
@@ -500,15 +491,11 @@ class Workspace:
             try:
                 record = read_json(path / RUN_FILE)
             except FileNotFoundError, NotADirectoryError, IsADirectoryError:
-                relative = f"{prefix}{entry.name}"
-                below = self._scan(path, f"{relative}/", groups)
-                if groups is not None:
-                    groups[relative] = RunStats(*below)
-                total = _merge(total, below)
+                total = _merge(total, self._scan(path))
                 continue
             except (OSError, ValueError) as error:
                 log.warning("Run %s skipped, record unreadable: %s", path, error)
-                total = _merge(total, (1, None))  # still a run folder: it counts
+                total = _merge(total, (1, None))  # still a folder: counts
                 continue
             try:
                 started = _summary(path, record).started
@@ -525,32 +512,29 @@ class Workspace:
         Same rules as ``runs``: a run folder is not searched further, hidden folders are
         skipped, a record that cannot be read is skipped with one warning; never raises.
         """
-        return RunStats(*self._scan(Path(folder), "", None))
+        return RunStats(*self._scan(Path(folder)))
 
-    def group_stats(self, user: User) -> dict[str, RunStats]:
-        """``stats`` of each group of ``user``, keyed and ordered as ``groups`` returns them.
+    def project_stats(self, user: User) -> dict[str, RunStats]:
+        """``stats`` of each project of ``user``, keyed and ordered as ``projects`` returns them.
 
-        A group counts the runs in it and in the groups below it. The user's folder is
-        walked once and each record read once.
+        A project counts the runs in it, at any depth. Each record is read once.
         """
-        found: dict[str, RunStats] = {}
-        self._scan(user.folder, "", found)
-        return {key: found[key] for key in sorted(found, key=str.casefold)}
+        return {name: self.stats(user.folder / name) for name in self.projects(user)}
 
     def user_stats(self) -> dict[str, RunStats]:
         """``stats`` of each user's folder, keyed by the folder's name, for every user."""
         return {user.folder.name: self.stats(user.folder) for user in self.users()}
 
 
-def last_values(group_folder: Path, experiment: str) -> Mapping | None:
-    """What a form starts from: the newest run of `experiment` directly in this group.
+def last_values(project_folder: Path, experiment: str) -> Mapping | None:
+    """What a form starts from: the newest run of `experiment` directly in this project.
 
-    `experiment` is the name the experiment declares. Subgroups are not looked at, nor are
+    `experiment` is the name the experiment declares. Folders below it are not looked at, nor are
     runs whose record cannot be read. Returns `{"parameters": {name: value}, "sample": text}`,
-    or None when the group has no such run.
+    or None when the project has no such run.
     """
     best: tuple[str, str, dict] | None = None
-    for entry in _subfolders(Path(group_folder)):
+    for entry in _subfolders(Path(project_folder)):
         try:
             record = read_json(Path(entry.path) / RUN_FILE)
             started = record["started"]

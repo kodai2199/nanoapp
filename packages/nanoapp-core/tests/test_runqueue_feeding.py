@@ -12,12 +12,12 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core import session as session_module
+from nanoapp_core import runner as runner_module
 from nanoapp_core.experiments import Blocker
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Session
+from nanoapp_core.runner import Runner
 
 HERE = Path(__file__).resolve().parent
 
@@ -45,8 +45,8 @@ QUICK = {"stop": 1.0, "step": 0.5}
 
 @pytest.fixture(autouse=True)
 def short_waits(monkeypatch):
-    monkeypatch.setattr(session_module, "_CLOSE_WAIT", 3.0)
-    monkeypatch.setattr(session_module, "_SETTLE_WAIT", 3.0, raising=False)
+    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 3.0)
+    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 3.0, raising=False)
     monkeypatch.setattr(runcontrol, "_SLEEP_CHECK", 0.02)
 
 
@@ -90,8 +90,8 @@ class Rig:
         """The queue is off and `runs` runs have ended, every ending whole."""
         self.wait(lambda v: not v.on, "the queue to switch off")
         until(lambda: len(self.b.spy.given) == runs, f"{runs} runs given back")
-        until(lambda: self.b.order[-1:] == ["session closed"], "the last ending")
-        assert self.b.order == ["loan back", "released", "session closed"] * runs
+        until(lambda: self.b.order[-1:] == ["runner closed"], "the last ending")
+        assert self.b.order == ["loan back", "released", "runner closed"] * runs
         until(lambda: not self.b.rig.view().lent, "the bench not to be lent")
 
     def held(self, reason):
@@ -268,14 +268,14 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
 ):
     bench = two_rig(make_rig, tmp_path)
     r = rig(bench)
-    real = Session._ask_safe
+    real = Runner._ask_safe
 
     def ask_safe(self, run, name):
         if name == "n":
-            raise session_module.RemoteError("Broken", "the output cannot be zeroed")
+            raise runner_module.RemoteError("Broken", "the output cannot be zeroed")
         return real(self, run, name)
 
-    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
     r.q.add(tagged(drain_v="0,1"))
     second = r.q.add(tagged(drain_v="0,2"))
     r.q.run()
@@ -284,7 +284,7 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     view = r.held("not-safe")
     assert view.held == ("not-safe", tuple(result.not_safe))
     assert [e.id for e in view.entries] == [second.id]
-    monkeypatch.setattr(Session, "_ask_safe", real)
+    monkeypatch.setattr(Runner, "_ask_safe", real)
     until(lambda: bool(bench.view().zero.not_safe), "the bench to know it")
     # the bench still lists the output: Continue tests it and holds again, starting nothing
     r.q.proceed()
@@ -379,7 +379,7 @@ def test_a_run_started_directly_while_the_queue_is_off_does_not_switch_it_on(rig
     r.q.add(tagged())
     r.b.rc.start(tagged(drain_v="0,3"))
     r.b.rc.wait(WAIT)
-    until(lambda: r.b.order[-1:] == ["session closed"], "the ending")
+    until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
     view = r.q.view()
     assert not view.on and len(view.entries) == 1 and len(r.b.spy.loans) == 1
     assert r.awake.calls == []
@@ -421,7 +421,7 @@ def test_close_during_a_run_drops_the_queue_and_leaves_the_run_to_the_control(ri
     assert r.b.rc.view().state in ("running", "starting")  # not stopped by the queue
     assert r.b.rc.stop()
     result = r.b.rc.wait(WAIT)
-    until(lambda: r.b.order[-1:] == ["session closed"], "the ending")
+    until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
     assert result.state is RunState.ABORTED and len(r.b.spy.loans) == 1
     assert r.q.view().held is None and not r.q.view().on
 
@@ -444,5 +444,5 @@ def test_the_control_tells_each_ending_once_when_everything_is_back(rig):
     r.b.rc.start(tagged())
     r.b.rc.wait(WAIT)
     until(lambda: len(r.b.spy.given) == 2, "the second loan back")
-    until(lambda: r.b.order[-1:] == ["session closed"], "the second ending")
+    until(lambda: r.b.order[-1:] == ["runner closed"], "the second ending")
     assert len(seen) == 1

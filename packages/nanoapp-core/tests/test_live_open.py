@@ -28,7 +28,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
@@ -95,7 +95,7 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
 def test_instruments_in_use_connect_by_themselves_and_others_do_not(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate="m1:a"),
+        roles=project(gate="m1:a"),
     ).open()
     assert rig.instrument_view("m1").in_use and not rig.instrument_view("m2").in_use
     view = rig.connected("m1")
@@ -108,15 +108,15 @@ def test_instruments_in_use_connect_by_themselves_and_others_do_not(make_rig, tm
     assert not view.instruments[0].simulated and view.instruments[0].problem is None
 
 
-def test_a_group_bound_to_nothing_connects_nothing(make_rig, tmp_path):
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group()).open()
+def test_a_project_bound_to_nothing_connects_nothing(make_rig, tmp_path):
+    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project()).open()
     assert rig.view().next == "choose-channels"
     assert rig.live.pids() == []
 
 
-def test_a_new_group_is_seeded_from_the_first_good_candidate(make_rig, tmp_path):
+def test_a_new_project_is_seeded_from_the_first_good_candidate(make_rig, tmp_path):
     seeds = tmp_path / "seeds"
-    bench.save_group(seeds / "parent.toml", group(gate="m1:a"))
+    bench.save_project(seeds / "parent.toml", project(gate="m1:a"))
     (seeds / "broken.toml").write_text("not [toml", encoding="utf-8")
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
@@ -124,15 +124,15 @@ def test_a_new_group_is_seeded_from_the_first_good_candidate(make_rig, tmp_path)
         seed=[seeds / "none.toml", seeds / "broken.toml", seeds / "parent.toml"],
     ).open()
     assert rig.role("gate").channel == "m1:a"
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "m1:a"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
 
 
 def test_an_existing_bench_is_never_seeded_over(make_rig, tmp_path):
     seeds = tmp_path / "seeds"
-    bench.save_group(seeds / "parent.toml", group(gate="m1:a"))
+    bench.save_project(seeds / "parent.toml", project(gate="m1:a"))
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(drain="m1:b"),
+        roles=project(drain="m1:b"),
         seed=[seeds / "parent.toml"],
     ).open()
     assert rig.role("gate").channel is None and rig.role("drain").channel == "m1:b"
@@ -168,22 +168,22 @@ def test_an_instruments_file_the_bench_refuses_is_kept_too(make_rig, tmp_path):
     assert kept.read_text(encoding="utf-8") == text
 
 
-def test_a_damaged_bench_file_is_kept_and_the_group_starts_empty(make_rig, tmp_path):
-    path = tmp_path / "group" / "bench.toml"
+def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp_path):
+    path = tmp_path / "project" / "bench.toml"
     path.parent.mkdir()
     path.write_bytes(b"\xff\xfe not text")
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")], write=True, roles=None
     ).open()
     view = rig.view()
-    kept = tmp_path / "group" / "bench.toml.damaged"
+    kept = tmp_path / "project" / "bench.toml.damaged"
     assert [(p.code, p.detail) for p in view.problems] == [
         ("damaged-bench", (str(kept),))
     ]
     assert kept.read_bytes() == b"\xff\xfe not text"
     assert all(r.channel is None for r in view.roles)
     rig.live.bind("gate", "m1:a")
-    assert bench.load_group(path).roles["gate"].channel == "m1:a"
+    assert bench.load_project(path).roles["gate"].channel == "m1:a"
 
 
 def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
@@ -199,7 +199,7 @@ def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
 def test_simulated_instruments_are_hidden_while_the_setting_is_off(make_rig, tmp_path):
     sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig_files = [instrument(tmp_path, "m1"), sim]
-    rig = make_rig(instruments=rig_files, roles=group(gate="sim1:a", drain="m1:b"))
+    rig = make_rig(instruments=rig_files, roles=project(gate="sim1:a", drain="m1:b"))
     before = (
         rig.instruments_path.read_bytes(),
         rig.bench_path.read_bytes(),
@@ -223,27 +223,29 @@ def test_simulated_instruments_show_with_a_tag_while_the_setting_is_on(
     make_rig, tmp_path
 ):
     sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
-    rig = make_rig(instruments=[sim], roles=group(gate="sim1:a"), simulated=True).open()
+    rig = make_rig(
+        instruments=[sim], roles=project(gate="sim1:a"), simulated=True
+    ).open()
     (shown,) = rig.view().instruments
     assert shown.simulated and shown.name == "sim1"
     assert rig.role("gate").channel == "sim1:a" and rig.role("gate").missing is None
     assert any(d.driver == "sim-source-meter" for d in rig.view().drivers)
 
 
-def test_a_group_naming_an_instrument_this_pc_lacks_says_so_and_loses_nothing(
+def test_a_project_naming_an_instrument_this_pc_lacks_says_so_and_loses_nothing(
     make_rig, tmp_path
 ):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate="smu9:a", drain="m1:a"),
+        roles=project(gate="smu9:a", drain="m1:a"),
     ).open()
     gate = rig.role("gate")
     assert gate.channel is None and gate.missing == ("not-on-this-pc", "smu9")
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "smu9:a"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu9:a"
     rig.live.set_limit("drain", "max_voltage", "5")  # saving other things keeps it
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "smu9:a"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu9:a"
     rig.live.bind("gate", "m1:b")  # only choosing again replaces it
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "m1:b"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:b"
     assert rig.role("gate").missing is None
 
 
@@ -252,11 +254,11 @@ def test_a_role_in_the_file_no_experiment_asks_for_is_kept_and_not_shown(
 ):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate="m1:a", extra=("m1:b", {"max_voltage": 3.0})),
+        roles=project(gate="m1:a", extra=("m1:b", {"max_voltage": 3.0})),
     ).open()
     assert "extra" not in [r.name for r in rig.view().roles]
     rig.live.set_limit("gate", "max_voltage", "4")
-    saved = bench.load_group(rig.bench_path).roles
+    saved = bench.load_project(rig.bench_path).roles
     assert saved["extra"].channel == "m1:b" and saved["extra"].limits == {
         "max_voltage": 3.0
     }
@@ -264,7 +266,7 @@ def test_a_role_in_the_file_no_experiment_asks_for_is_kept_and_not_shown(
 
 def test_a_driver_not_installed_is_a_problem_on_its_instrument(make_rig, tmp_path):
     ghost = bench.Instrument("old", "vendor-driver", "GPIB0::1", {}, {})
-    rig = make_rig(instruments=[ghost], roles=group(gate="old:a")).open()
+    rig = make_rig(instruments=[ghost], roles=project(gate="old:a")).open()
     shown = rig.instrument_view("old")
     assert shown.problem and "vendor-driver" in shown.problem
     assert shown.driver_name == "vendor-driver" and shown.channels == ()
@@ -336,7 +338,7 @@ def _hidden_bench(tmp_path):
             instrument(tmp_path, "m3"),
             sim,
         ],
-        roles=group(
+        roles=project(
             gate=("sim1:a", {"max_voltage": 3.0}),
             drain=("m1:a", {"max_voltage": 5.0}),
             extra=("m2:a", {"max_voltage": 4.0}),
@@ -374,7 +376,7 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
     rig = make_rig(**_hidden_bench(tmp_path))
     entry = _entry(rig.instruments_path, "sim1")
     assert entry.startswith("[instruments.sim1]") and "SIM::1" in entry
-    roles_before = bench.load_group(rig.bench_path).roles
+    roles_before = bench.load_project(rig.bench_path).roles
     rig.open()
     # the precondition: the simulated instrument really is hidden in the view
     assert "sim1" not in [i.name for i in rig.view().instruments]
@@ -386,7 +388,7 @@ def test_a_write_while_simulated_ones_are_hidden_keeps_their_entries_and_binding
         bench.load_instruments(rig.instruments_path)["sim1"].driver
         == "sim-source-meter"
     )
-    roles_after = bench.load_group(rig.bench_path).roles
+    roles_after = bench.load_project(rig.bench_path).roles
     assert set(roles_after) == set(roles_before)
     for name, role in roles_before.items():
         if name not in touched:
@@ -405,6 +407,6 @@ def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
     entry = _entry(rig.instruments_path, "sim1")
     rig.live.bind("gate", "m1:b")
     rig.live.bind("gate", None)
-    assert bench.load_group(rig.bench_path).roles["gate"].channel is None
+    assert bench.load_project(rig.bench_path).roles["gate"].channel is None
     assert _entry(rig.instruments_path, "sim1") == entry
-    assert bench.load_group(rig.bench_path).roles["extra"].channel == "m2:a"
+    assert bench.load_project(rig.bench_path).roles["extra"].channel == "m2:a"

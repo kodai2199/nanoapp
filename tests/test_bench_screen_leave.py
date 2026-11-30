@@ -100,7 +100,7 @@ def test_the_finder_choosing_another_group_goes_through_the_same_path(
     bridges = screen.shown.bridges
     workspace = screen.shown.context.workspace
     user = workspace.user(bridges.shell.user)
-    made = workspace.group_folder(user, "other")
+    made = workspace.project_folder(user, "other")
     bridges.groups.refresh()
     screen.ctrl(Qt.Key.Key_K)
     screen.open_sheet("finder")

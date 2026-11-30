@@ -24,7 +24,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 
 
@@ -51,7 +51,7 @@ def read(rig, role, **expect):
 def test_values_and_times_arrive_without_a_tick_at_first(make_rig, tmp_path):
     put_voltage(tmp_path / "m1", "a", 1.5)
     rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=group(gate=("m1:a", FULL))
+        instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
     )
     assert values(rig.open().view(), "gate") == {
         "voltage": (None, None),
@@ -66,7 +66,7 @@ def test_values_and_times_arrive_without_a_tick_at_first(make_rig, tmp_path):
 def test_a_tick_reads_again_and_the_time_moves(make_rig, tmp_path):
     put_voltage(tmp_path / "m1", "a", 1.0)
     rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=group(gate=("m1:a", FULL))
+        instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
     ).open()
     first = values(read(rig, "gate", voltage=1.0, current=1e-6), "gate")
     put_voltage(tmp_path / "m1", "a", 2.0)
@@ -80,7 +80,7 @@ def test_a_tick_reads_again_and_the_time_moves(make_rig, tmp_path):
 def test_reading_never_sets_anything(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", FULL), drain=("m1:b", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m1:b", FULL)),
     ).open()
     read(rig, "gate", voltage=0.0, current=0.0)
     for _ in range(5):
@@ -92,7 +92,7 @@ def test_reading_never_sets_anything(make_rig, tmp_path):
 def test_readings_go_blank_when_the_instrument_is_disconnected(make_rig, tmp_path):
     put_voltage(tmp_path / "m1", "a", 1.0)
     rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=group(gate=("m1:a", FULL))
+        instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
     ).open()
     read(rig, "gate", voltage=1.0, current=1e-6)
     rig.live.disconnect("m1")
@@ -104,7 +104,7 @@ def test_readings_go_blank_when_the_instrument_is_disconnected(make_rig, tmp_pat
 
 def test_a_role_with_no_channel_has_no_readings(make_rig, tmp_path):
     rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=group(gate=("m1:a", FULL))
+        instruments=[instrument(tmp_path, "m1")], roles=project(gate=("m1:a", FULL))
     ).open()
     read(rig, "gate", voltage=0.0, current=0.0)
     assert values(rig.view(), "drain") == {
@@ -122,7 +122,7 @@ def test_a_driver_that_stops_answering_is_not_responding_and_others_keep_reading
             instrument(tmp_path, "m1", call_timeout=2.0),
             instrument(tmp_path, "m2"),
         ],
-        roles=group(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
     ).open()
     rig.connected("m1", "m2")
     read(rig, "gate", voltage=0.0, current=0.0)

@@ -1,4 +1,4 @@
-"""The command line keeps its own session but shares the guard with the run control."""
+"""The command line keeps its own runner but shares the guard with the run control."""
 
 import importlib.util
 from pathlib import Path
@@ -53,20 +53,20 @@ def test_a_run_from_the_command_line_holds_and_releases_the_pc_once(
     assert Hold.released == 1 and "warning:" not in seen.err
 
 
-def test_the_pc_is_released_even_when_closing_the_session_raises(
+def test_the_pc_is_released_even_when_closing_the_runner_raises(
     tmp_path, monkeypatch, token, capsys
 ):
-    from nanoapp_core.session import Session
+    from nanoapp_core.runner import Runner
 
     Hold.released = 0
     monkeypatch.setattr(awake, "keep_awake", lambda reason, **kw: (Hold(), None))
-    real = Session.close
+    real = Runner.close
 
-    def close(session):
-        real(session)  # really closed: no worker is left
+    def close(runner):
+        real(runner)  # really closed: no worker is left
         raise RuntimeError("close broke")
 
-    monkeypatch.setattr(Session, "close", close)
+    monkeypatch.setattr(Runner, "close", close)
     try:
         run_cli(tmp_path, monkeypatch, token, capsys)
     except RuntimeError:

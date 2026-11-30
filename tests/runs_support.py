@@ -52,14 +52,14 @@ def record_of(
     plots: tuple = (("vg", "i"),),
     entry: str = "scenarios:scenarios:tagged",
 ) -> dict[str, Any]:
-    """A record with the fields the session writes (what the core's tests and its writer know)."""
+    """A record with the fields the runner writes (what the core's tests and its writer know)."""
     return {
         "run": f"id-{started}",
         "name": name,
         "sample": sample,
         "notes": notes,
         "user": {"folder": "u", "name": "u"},
-        "group": GROUP,
+        "project": GROUP,
         "experiment": {"plugin": "scenarios", "entry": entry, "name": experiment},
         "parameters": [{"name": n, "value": v, "unit": u} for n, v, u in parameters],
         "roles": [

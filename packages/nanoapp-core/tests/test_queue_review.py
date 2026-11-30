@@ -23,7 +23,7 @@ from nanoapp_core.live import BenchRefused
 from nanoapp_core.runcontrol import Request, RunRefused
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import RunResult, Session, Settings, StoppedBeforeStart
+from nanoapp_core.runner import RunResult, Runner, Settings, StoppedBeforeStart
 
 HERE = Path(__file__).resolve().parent
 
@@ -334,7 +334,7 @@ def test_a_run_with_no_result_ends_failed_and_not_safe_and_names_every_instrumen
     control, monkeypatch, how
 ):
     b = control()
-    real = Session.wait
+    real = Runner.wait
 
     def wait(self, timeout=None):
         if timeout is None:
@@ -343,7 +343,7 @@ def test_a_run_with_no_result_ends_failed_and_not_safe_and_names_every_instrumen
             return None
         return real(self, timeout)
 
-    monkeypatch.setattr(Session, "wait", wait)
+    monkeypatch.setattr(Runner, "wait", wait)
     told = []
     b.rc.on_ended(told.append)
     b.rc.start(tagged())
@@ -369,23 +369,23 @@ class Hang:
 
 def hang_start(monkeypatch, where, hang):
     if where == "init":
-        real = Session.__init__
+        real = Runner.__init__
 
         def init(self, *args, **kwargs):
             hang.inside.set()
             assert hang.release.wait(WAIT)
             real(self, *args, **kwargs)
 
-        monkeypatch.setattr(Session, "__init__", init)
+        monkeypatch.setattr(Runner, "__init__", init)
     else:
-        real = Session._connect_used
+        real = Runner._connect_used
 
         def connect(self, used):
             hang.inside.set()
             assert hang.release.wait(WAIT)
             return real(self, used)
 
-        monkeypatch.setattr(Session, "_connect_used", connect)
+        monkeypatch.setattr(Runner, "_connect_used", connect)
 
 
 def start_in_thread(b, request, out):
@@ -421,7 +421,7 @@ def test_abandon_during_the_start_stops_it_before_anything_begins(
     if where == "init":
         until(lambda: b.rc._go.stop_asked, "the Stop to be asked")
     else:
-        until(lambda: b.rc._go.session._stop_early, "the session to remember the Stop")
+        until(lambda: b.rc._go.runner._stop_early, "the runner to remember the Stop")
     hang.release.set()
     thread.join(WAIT)
     abandoner.join(WAIT)
@@ -469,13 +469,13 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
     queue.add(Request(ref("ignores_stop"), {}))
     queue.add(Request(ref("ignores_stop"), {}))
     b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
-    release, real = threading.Event(), Session._ask_safe
+    release, real = threading.Event(), Runner._ask_safe
 
     def ask_safe(self, run, name):
         assert release.wait(WAIT)
         return real(self, run, name)
 
-    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
     queue.run()
     b.wait_view(lambda v: v.points >= 1, "the first point")
     assert b.rc.abandon("The run would not end.") is True
@@ -495,16 +495,16 @@ def test_abandon_marks_not_safe_only_when_the_reclaim_took_the_loan(
 ):
     b = control()
     monkeypatch.setattr(runcontrol, "_ABANDON_WAIT", 0.3)
-    stuck, real = threading.Event(), Session.close
+    stuck, real = threading.Event(), Runner.close
 
-    def close(session):
+    def close(runner):
         assert stuck.wait(WAIT)
-        real(session)
+        real(runner)
 
-    monkeypatch.setattr(Session, "close", close)
+    monkeypatch.setattr(Runner, "close", close)
     b.rc.start(tagged())
     until(lambda: b.spy.given, "the loan to be given back")
-    assert b.rc.view().busy  # the loan is back, the session is not closed yet
+    assert b.rc.view().busy  # the loan is back, the runner is not closed yet
     assert b.rc.abandon("late") is True
     view = b.rc.view()
     assert view.state == "done" and view.safe is True  # the run's own result stands
@@ -584,7 +584,7 @@ def test_two_quick_notes_after_a_run_end_with_the_newer_text_on_disk(
     b.rc.start(tagged())
     b.settled()
     entered, gate, writes = threading.Event(), threading.Event(), []
-    real = runcontrol.workspace.set_notes
+    real = runcontrol.datafolder.set_notes
 
     def set_notes(folder, notes):
         if notes == "one":
@@ -593,7 +593,7 @@ def test_two_quick_notes_after_a_run_end_with_the_newer_text_on_disk(
         real(folder, notes)
         writes.append(notes)
 
-    monkeypatch.setattr(runcontrol.workspace, "set_notes", set_notes)
+    monkeypatch.setattr(runcontrol.datafolder, "set_notes", set_notes)
     b.rc.set_notes("one")
     assert entered.wait(WAIT)
     b.rc.set_notes("two")

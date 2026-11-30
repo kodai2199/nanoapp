@@ -12,7 +12,7 @@ from nanoapp_core.experiments import Blocker, Offer, check_parameters
 from nanoapp_core.runcontrol import Request, RunRefused
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import RunResult
+from nanoapp_core.runner import RunResult
 
 SWEEP = "p:sweep"
 OTHER = "p:other"

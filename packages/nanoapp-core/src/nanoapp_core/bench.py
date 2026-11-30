@@ -17,18 +17,18 @@ __all__ = [
     "Bench",
     "BenchError",
     "Composed",
-    "GroupBench",
-    "GroupRole",
+    "ProjectBench",
+    "ProjectRole",
     "Instrument",
     "compose",
     "keep_damaged",
     "load",
-    "load_group",
+    "load_project",
     "load_instruments",
     "parse",
-    "save_group",
+    "save_project",
     "save_instruments",
-    "seed_group",
+    "seed_project",
 ]
 
 _TOP_KEYS = ("instruments", "roles")
@@ -238,7 +238,7 @@ def _only(table: Mapping, allowed: tuple[str, ...], where: str, source: str) -> 
             )
 
 
-# The two files of the app: the instruments of this PC and the channels and limits of a group.
+# The two files of the app: the instruments of this PC and the channels and limits of a project.
 
 FORMAT = 1
 DAMAGED_SUFFIX = ".damaged"
@@ -253,7 +253,7 @@ _FILE_INSTRUMENT_KEYS = (
     "connect_timeout",
     "aliases",
 )
-_GROUP_KEYS = ("format", "roles")
+_PROJECT_KEYS = ("format", "roles")
 _ROLE_KEYS = ("channel", "limits")
 _TIME_DEFAULTS = (
     ("check_every", 5.0),
@@ -263,8 +263,8 @@ _TIME_DEFAULTS = (
 
 
 @dataclass(frozen=True)
-class GroupRole:
-    """What a group's ``bench.toml`` says of one role.
+class ProjectRole:
+    """What a project's ``bench.toml`` says of one role.
 
     ``channel`` is ``"instrument:channel"``, ``"instrument"`` for a whole-instrument role, or
     None when none is chosen. ``limits`` stay with the role when its channel changes.
@@ -275,10 +275,10 @@ class GroupRole:
 
 
 @dataclass(frozen=True)
-class GroupBench:
-    """The content of a group's ``bench.toml``: its roles, in file order."""
+class ProjectBench:
+    """The content of a project's ``bench.toml``: its roles, in file order."""
 
-    roles: Mapping[str, GroupRole] = field(default_factory=dict)
+    roles: Mapping[str, ProjectRole] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -310,16 +310,16 @@ def load_instruments(path: Path) -> dict[str, Instrument]:
     return _instruments_from(data, str(path))
 
 
-def load_group(path: Path) -> GroupBench:
-    """Read a group's ``bench.toml``; empty when the file does not exist. Raise ``BenchError``."""
+def load_project(path: Path) -> ProjectBench:
+    """Read a project's ``bench.toml``; empty when the file does not exist. Raise ``BenchError``."""
     path = Path(path)
     try:
         data = _read_toml(path)
     except BenchError:
         if path.exists():
             raise
-        return GroupBench({})
-    return _group_from(data, str(path))
+        return ProjectBench({})
+    return _project_from(data, str(path))
 
 
 def _format(data: Mapping, source: str) -> None:
@@ -372,11 +372,11 @@ def _instruments_from(data: Mapping, source: str) -> dict[str, Instrument]:
     return found
 
 
-def _group_from(data: Mapping, source: str) -> GroupBench:
-    _only(data, _GROUP_KEYS, "the file", source)
+def _project_from(data: Mapping, source: str) -> ProjectBench:
+    _only(data, _PROJECT_KEYS, "the file", source)
     _format(data, source)
     raw_all = _table(data.get("roles", {}), "roles", source)
-    roles: dict[str, GroupRole] = {}
+    roles: dict[str, ProjectRole] = {}
     for role, raw in raw_all.items():
         where = f"roles.{role}"
         if not str(role).strip():
@@ -391,8 +391,8 @@ def _group_from(data: Mapping, source: str) -> GroupBench:
             str(key): _limit(str(key), value, f"{where}.limits", source)
             for key, value in raw_limits.items()
         }
-        roles[str(role)] = GroupRole(channel, limits)
-    return GroupBench(roles)
+        roles[str(role)] = ProjectRole(channel, limits)
+    return ProjectBench(roles)
 
 
 def _channel(value: object, where: str, source: str) -> str:
@@ -413,8 +413,8 @@ def _channel(value: object, where: str, source: str) -> str:
 # composing
 
 
-def compose(instruments: Mapping[str, Instrument], group: GroupBench) -> Composed:
-    """Join the instruments of this PC and a group's roles into the bench to run on.
+def compose(instruments: Mapping[str, Instrument], project: ProjectBench) -> Composed:
+    """Join the instruments of this PC and a project's roles into the bench to run on.
 
     A role's limits become those of the channel it is bound to (of the whole instrument for a
     whole-instrument role). A channel names its instrument by current name or by alias. A role
@@ -434,7 +434,7 @@ def compose(instruments: Mapping[str, Instrument], group: GroupBench) -> Compose
         name: {key: dict(value) for key, value in item.channel_limits.items()}
         for name, item in instruments.items()
     }
-    for role, entry in group.roles.items():
+    for role, entry in project.roles.items():
         if entry.channel is None:
             continue
         written, colon, channel = entry.channel.partition(":")
@@ -469,8 +469,8 @@ def compose(instruments: Mapping[str, Instrument], group: GroupBench) -> Compose
     return Composed(bench, missing, renamed)
 
 
-def seed_group(target: Path, candidates: Sequence[Path]) -> Path | None:
-    """Give a new group the bench of the first of ``candidates`` that exists and loads.
+def seed_project(target: Path, candidates: Sequence[Path]) -> Path | None:
+    """Give a new project the bench of the first of ``candidates`` that exists and loads.
 
     Does nothing when ``target`` exists. Returns the candidate used, or None (nothing written).
     """
@@ -482,11 +482,11 @@ def seed_group(target: Path, candidates: Sequence[Path]) -> Path | None:
         if not candidate.is_file():
             continue
         try:
-            group = load_group(candidate)
+            project = load_project(candidate)
         except BenchError:
             continue
         # exclusive: a bench.toml that appears meanwhile wins and stays as it is
-        if _write_text(target, _group_text(target, group), exclusive=True):
+        if _write_text(target, _project_text(target, project), exclusive=True):
             return candidate
         return None
     return None
@@ -506,7 +506,7 @@ def save_instruments(path: Path, instruments: Mapping[str, Instrument]) -> None:
             )
         if item.limits or item.channel_limits:
             raise BenchError(
-                f"{path}: instruments.{name}.limits: limits belong to a group's bench"
+                f"{path}: instruments.{name}.limits: limits belong to a project's bench"
             )
         where = f"instruments.{ascii(name)[1:-1]}"
         lines = [
@@ -530,15 +530,15 @@ def save_instruments(path: Path, instruments: Mapping[str, Instrument]) -> None:
     _write_text(path, text)
 
 
-def save_group(path: Path, group: GroupBench) -> None:
-    """Write a group's ``bench.toml`` whole or not at all; the folder is made if missing."""
+def save_project(path: Path, project: ProjectBench) -> None:
+    """Write a project's ``bench.toml`` whole or not at all; the folder is made if missing."""
     path = Path(path)
-    _write_text(path, _group_text(path, group))
+    _write_text(path, _project_text(path, project))
 
 
-def _group_text(path: Path, group: GroupBench) -> str:
+def _project_text(path: Path, project: ProjectBench) -> str:
     blocks = ["format = 1\n"]
-    for role, entry in group.roles.items():
+    for role, entry in project.roles.items():
         where = f"roles.{ascii(role)[1:-1]}"
         lines = [f"[roles.{_key(_utf8(role, path, where))}]"]
         if entry.channel is not None:
@@ -552,7 +552,7 @@ def _group_text(path: Path, group: GroupBench) -> str:
                 lines.append(f"{_key(key)} = {_number_text(value)}")
             blocks.append("\n".join(lines) + "\n")
     text = "\n".join(blocks)
-    _group_from(tomllib.loads(text), str(path))  # what is written must load
+    _project_from(tomllib.loads(text), str(path))  # what is written must load
     return text
 
 

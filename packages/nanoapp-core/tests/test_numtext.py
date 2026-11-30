@@ -1,4 +1,4 @@
-"""One rule for the numbers a person types, pinned: the live bench and the experiments use it."""
+"""One rule for the numbers a user types, pinned: the live bench and the experiments use it."""
 
 from __future__ import annotations
 

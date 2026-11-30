@@ -25,7 +25,7 @@ from nanoapp import _run_fake as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Blocker, Offer
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 from tests.bench_screen_support import Screen, enter, make_context
 from tests.bridges_support import FakeFactory, FakeLive, until
 from tests.conftest import ShownApp
@@ -198,9 +198,9 @@ def experiments_screen(
                 bench=bench,
             )
         seams = run_fake.Seams(state or "list", scene)
-        workspace = Workspace(tmp_path / "data")
+        workspace = DataFolder(tmp_path / "data")
         user = workspace.create_user(PERSON)
-        group = workspace.group_folder(user, GROUP)
+        group = workspace.project_folder(user, GROUP)
         if last:
             quick_run(group / "run000", experiment=last)
 

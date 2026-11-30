@@ -320,13 +320,13 @@ def instrument(tmp_path, name, **keys):
     )
 
 
-def group(**roles):
-    """A GroupBench from `role="inst:channel"` or `role=(channel, {limits})`."""
+def project(**roles):
+    """A ProjectBench from `role="inst:channel"` or `role=(channel, {limits})`."""
     built = {}
     for role, value in roles.items():
         channel, limits = value if isinstance(value, tuple) else (value, {})
-        built[role] = bench.GroupRole(channel, dict(limits))
-    return bench.GroupBench(built)
+        built[role] = bench.ProjectRole(channel, dict(limits))
+    return bench.ProjectBench(built)
 
 
 FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
@@ -350,7 +350,7 @@ class Rig:
     ):
         self.tmp_path = tmp_path
         self.instruments_path = tmp_path / "settings" / "instruments.toml"
-        self.bench_path = tmp_path / "group" / "bench.toml"
+        self.bench_path = tmp_path / "project" / "bench.toml"
         self.now = 0.0
         self.clock_lock = threading.Lock()
         self.waits = waits or Waits()
@@ -361,7 +361,7 @@ class Rig:
                 self.instruments_path, {i.name: i for i in instruments}
             )
         if write and roles is not None:
-            bench.save_group(self.bench_path, roles)
+            bench.save_project(self.bench_path, roles)
         options = {
             "instruments_path": self.instruments_path,
             "bench_path": self.bench_path,

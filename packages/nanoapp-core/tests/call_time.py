@@ -17,7 +17,7 @@ from pathlib import Path
 
 from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Session
+from nanoapp_core.runner import Runner
 
 REPO = Path(__file__).resolve().parents[3]
 PLUGINS = [REPO / "plugins", Path(__file__).resolve().parent / "plugins"]
@@ -38,7 +38,7 @@ BENCH = {
 
 def main() -> int:
     points = []
-    session = Session(
+    runner = Runner(
         PLUGINS,
         bench.parse(BENCH),
         on_event=lambda event: (
@@ -46,14 +46,14 @@ def main() -> int:
         ),
     )
     try:
-        session.connect("smu")  # the instrument's worker is not part of the time
+        runner.connect("smu")  # the instrument's worker is not part of the time
         params = {"start": 0.0, "stop": (POINTS - 1) * STEP, "step": STEP}
         started = time.perf_counter()
-        session.start("scenarios:scenarios:sweep", params)
-        result = session.wait(300)
+        runner.start("scenarios:scenarios:sweep", params)
+        result = runner.wait(300)
         seconds = time.perf_counter() - started
     finally:
-        session.close()  # also delivers the events still queued
+        runner.close()  # also delivers the events still queued
     if result is None or result.state is not RunState.DONE:
         reason = "no end in time" if result is None else result.error or result.state
         print(f"the run did not end done: {reason}", file=sys.stderr)

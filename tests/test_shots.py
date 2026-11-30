@@ -151,25 +151,25 @@ def test_every_app_view_is_drawn_in_light_and_dark(
         assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
 
 
-def test_the_sample_folder_has_users_with_different_runs_and_nested_groups(
+def test_the_sample_folder_has_users_with_different_runs_and_projects(
     qapp: object, tmp_path: Path
 ) -> None:
     from nanoapp.shots import _build_sample
-    from nanoapp_core.workspace import Workspace
+    from nanoapp_core.datafolder import DataFolder
 
     _build_sample(tmp_path, "dark", "en")
-    workspace = Workspace(tmp_path)
+    workspace = DataFolder(tmp_path)
     users = workspace.users()
-    assert [u.profile.name for u in users] == [
+    assert [u.settings.name for u in users] == [
         "Anna Rossi",
         "Bruno Verdi",
         "Chiara Neri",
     ]
-    assert {u.profile.theme for u in users} == {"dark"}
+    assert {u.settings.theme for u in users} == {"dark"}
     counts = [workspace.stats(u.folder).count for u in users]
     assert len(set(counts)) == 3 and counts[2] == 0
-    groups = workspace.groups(users[0])
-    assert "Graphene FETs/Transfer curves" in groups and "MoS₂ pilot" in groups
+    groups = workspace.projects(users[0])
+    assert "Graphene FETs · transfer" in groups and "MoS₂ pilot" in groups
     assert counts[0] == 14
 
 

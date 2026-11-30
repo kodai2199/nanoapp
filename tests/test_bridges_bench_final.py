@@ -371,15 +371,12 @@ def test_a_new_group_is_seeded_from_the_users_last_group(
     assert seeds(fake_live) == [path(user, "a")]
 
 
-def test_a_new_group_is_seeded_from_its_parent_first(
+def test_a_project_inside_a_project_is_refused(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     enter_and_leave(bench_set, "a")
-    enter_group(bench_set, "b/c")
-    until(lambda: bench_set.bench.active, what="b/c open")
-    user = bench_set.context.workspace.user(bench_set.shell.user)
-    path = bench_set.context.workspace.bench_path
-    assert seeds(fake_live) == [path(user, "b"), path(user, "a")]
+    assert not bench_set.shell.chooseGroup("a/c")
+    assert seeds(fake_live) == []
 
 
 def test_a_seeded_group_takes_the_limits_of_the_bench_it_came_from(
@@ -400,15 +397,16 @@ def test_a_seeded_group_takes_the_limits_of_the_bench_it_came_from(
     assert bench_set.shell.chooseUser(bench_set.users.create("u"))
     user = workspace.user(bench_set.shell.user)
     limits = {"max_voltage": 7.0, "max_step": 0.25, "step_delay": 0.02}
-    bench_module.save_group(
+    bench_module.save_project(
         workspace.bench_path(user, "a"),
-        bench_module.GroupBench({"gate": bench_module.GroupRole("m1:a", limits)}),
+        bench_module.ProjectBench({"gate": bench_module.ProjectRole("m1:a", limits)}),
     )
-    enter_group(bench_set, "a/b")
-    until(lambda: bridge.active, what="a/b open")
-    child = workspace.bench_path(user, "a/b")
+    enter_and_leave(bench_set, "a")
+    enter_group(bench_set, "b")
+    until(lambda: bridge.active, what="b open")
+    child = workspace.bench_path(user, "b")
     until(child.exists, what="the seeded bench file")
-    assert bench_module.load_group(child).roles["gate"].limits == limits
+    assert bench_module.load_project(child).roles["gate"].limits == limits
     gate = next(r for r in bridge.roles if r["name"] == "gate")
     assert gate["channel"] == "m1:a"
     assert gate["limitsState"] == "set"

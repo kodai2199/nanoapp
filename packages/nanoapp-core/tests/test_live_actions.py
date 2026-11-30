@@ -29,7 +29,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 
 
@@ -50,7 +50,7 @@ def files(rig):
 def two_meters(make_rig, tmp_path, **kwargs):
     return make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=kwargs.pop("roles", group()),
+        roles=kwargs.pop("roles", project()),
         **kwargs,
     ).open()
 
@@ -114,10 +114,10 @@ def test_a_name_that_is_another_instruments_alias_is_taken(make_rig, tmp_path):
     )
 
 
-def test_rename_keeps_the_connection_writes_an_alias_and_the_group_follows(
+def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
     make_rig, tmp_path
 ):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a", drain="m2:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a", drain="m2:a"))
     rig.connected("m1", "m2")
     pids = sorted(rig.live.pids())
     other_before = rig.instrument_view("m2")
@@ -128,7 +128,7 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_group_follows(
     assert sorted(rig.live.pids()) == pids  # nothing was started again
     assert rig.role("gate").channel == "smu1:a"
     assert bench.load_instruments(rig.instruments_path)["smu1"].aliases == ("m1",)
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "smu1:a"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "smu1:a"
     assert rig.instrument_view("m2") == other_before
     rig.live.bind("drain", "m1:b")  # the old name still reaches it, as an alias
     assert rig.role("drain").channel == "smu1:b"
@@ -154,7 +154,7 @@ def test_rename_refuses_and_saves_nothing(make_rig, tmp_path, name, new, code):
 
 
 def test_set_address_reconnects_at_the_new_address(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.connected("m1")
     (old,) = rig.live.pids()
     other = tmp_path / "elsewhere"
@@ -183,7 +183,7 @@ def test_set_address_refuses(make_rig, tmp_path):
 def test_remove_instrument_ends_its_worker_and_leaves_the_other_alone(
     make_rig, tmp_path
 ):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a", drain="m2:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a", drain="m2:a"))
     rig.connected("m1", "m2")
     before = set(rig.live.pids())
     assert len(before) == 2
@@ -198,12 +198,12 @@ def test_remove_instrument_ends_its_worker_and_leaves_the_other_alone(
     assert rig.instrument_view("m2").state == "connected"
     assert list(bench.load_instruments(rig.instruments_path)) == ["m2"]
     assert rig.role("gate").missing == ("not-on-this-pc", "m1")  # the file keeps it
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "m1:a"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
     assert refused(rig.live.remove_instrument, "m1")[0] == "not-found"
 
 
 def test_connect_and_disconnect_one_instrument_or_all(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.connected("m1")
     rig.live.connect("m2")
     rig.connected("m1", "m2")
@@ -229,7 +229,7 @@ def test_an_instrument_that_cannot_be_reached_says_why_and_can_be_tried_again(
 ):
     (tmp_path / "m1").mkdir()
     support.filemeter.set_flags(tmp_path / "m1", fail_connect_from=1)
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     view = rig.wait_until(lambda v: v.instruments[0].state == "not reachable")
     assert "told to fail" in view.instruments[0].reason
     assert rig.instrument_view("m2").state == "not connected"
@@ -262,7 +262,7 @@ def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.bind("gate", "m1:a")
     assert rig.role("gate").channel == "m1:a"
-    assert bench.load_group(rig.bench_path).roles["gate"].channel == "m1:a"
+    assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
     rig.connected("m1")  # binding connected it
     assert rig.instrument_view("m2").state == "not connected"
     before = files(rig)
@@ -276,7 +276,7 @@ def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
 
 
 def test_choices_say_who_has_a_channel(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     mine = {c.value: c.taken_by for c in rig.role("gate").choices}
     theirs = {c.value: c.taken_by for c in rig.role("drain").choices}
     assert mine["m1:a"] is None and theirs["m1:a"] == "gate"
@@ -291,14 +291,14 @@ def test_a_whole_instrument_role_binds_the_instrument(make_rig, tmp_path):
 
 
 def test_unbinding_keeps_the_limits(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate=("m1:a", FULL)))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
     rig.live.bind("gate", None)
     assert rig.role("gate").channel is None
     assert rig.role("gate").limits_state == "set"
-    saved = bench.load_group(rig.bench_path).roles["gate"]
+    saved = bench.load_project(rig.bench_path).roles["gate"]
     assert saved.channel is None and saved.limits["max_voltage"] == 10.0
     rig.live.bind("gate", "m1:b")
-    assert bench.load_group(rig.bench_path).roles["gate"].limits["max_step"] == 0.5
+    assert bench.load_project(rig.bench_path).roles["gate"].limits["max_step"] == 0.5
 
 
 # limits
@@ -320,12 +320,10 @@ def test_unbinding_keeps_the_limits(make_rig, tmp_path):
         ("1E2", 100.0),
     ],
 )
-def test_a_limit_is_accepted_however_a_person_spells_it(
-    make_rig, tmp_path, text, value
-):
+def test_a_limit_is_accepted_however_a_user_spells_it(make_rig, tmp_path, text, value):
     rig = two_meters(make_rig, tmp_path)
     rig.live.set_limit("gate", "max_voltage", text)
-    saved = bench.load_group(rig.bench_path).roles["gate"].limits["max_voltage"]
+    saved = bench.load_project(rig.bench_path).roles["gate"].limits["max_voltage"]
     assert saved == value
     shown = {limit.name: limit.value for limit in rig.role("gate").limits}
     assert shown["max_voltage"] == value
@@ -353,7 +351,7 @@ def test_a_bad_limit_is_refused_with_its_reason_and_nothing_is_saved(
     make_rig, tmp_path, limit, text, reason
 ):
     rig = two_meters(
-        make_rig, tmp_path, roles=group(gate=("m1:a", {"max_voltage": 3.0}))
+        make_rig, tmp_path, roles=project(gate=("m1:a", {"max_voltage": 3.0}))
     )
     before = files(rig)
     assert refused(rig.live.set_limit, "gate", limit, text) == ("invalid", reason)
@@ -364,7 +362,7 @@ def test_a_zero_delay_and_a_zero_maximum_are_allowed(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.set_limit("gate", "step_delay", "0")
     rig.live.set_limit("gate", "max_voltage", "0")
-    assert bench.load_group(rig.bench_path).roles["gate"].limits == {
+    assert bench.load_project(rig.bench_path).roles["gate"].limits == {
         "step_delay": 0.0,
         "max_voltage": 0.0,
     }
@@ -392,17 +390,17 @@ def test_limits_state_goes_none_incomplete_set_and_clearing_goes_back(
     rig.live.set_limit("gate", "max_voltage", "")
     rig.live.set_limit("gate", "step_delay", "   ")
     assert rig.role("gate").limits_state == "none"
-    assert bench.load_group(rig.bench_path).roles["gate"].limits == {}
+    assert bench.load_project(rig.bench_path).roles["gate"].limits == {}
     assert rig.role("inst").limits_state == "not-needed"
 
 
 def test_limits_are_saved_exactly_as_the_next_run_receives_them(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.live.set_limit("gate", "max_voltage", "10")
     rig.live.set_limit("gate", "max_step", "0,5")
     rig.live.set_limit("gate", "step_delay", "0")
-    group_file = bench.load_group(rig.bench_path)
-    composed = bench.compose(bench.load_instruments(rig.instruments_path), group_file)
+    project_file = bench.load_project(rig.bench_path)
+    composed = bench.compose(bench.load_instruments(rig.instruments_path), project_file)
     assert composed.bench.instruments["m1"].limits_for("a") == {
         "max_voltage": 10.0,
         "max_step": 0.5,
@@ -417,13 +415,13 @@ def test_the_command_line_run_on_the_saved_bench_is_refused_beyond_the_limit(
     cfg = tmp_path / "cfg"
     rig = make_rig(
         instruments=[instrument(tmp_path, "m")],
-        roles=group(gate="m:a", drain="m:b"),
+        roles=project(gate="m:a", drain="m:b"),
         instruments_path=cfg / "instruments.toml",
         bench_path=data / "bench.toml",
         write=False,
     )
     bench.save_instruments(cfg / "instruments.toml", {"m": instrument(tmp_path, "m")})
-    bench.save_group(data / "bench.toml", group(gate="m:a", drain="m:b"))
+    bench.save_project(data / "bench.toml", project(gate="m:a", drain="m:b"))
     rig.open()
     for role in ("gate", "drain"):
         rig.live.set_limit(role, "max_voltage", "10")
@@ -446,7 +444,7 @@ def test_the_command_line_run_on_the_saved_bench_is_refused_beyond_the_limit(
                 str(tmp_path / "data"),
                 "--user",
                 "Giulio",
-                "--group",
+                "--project",
                 "FETs",
                 "--plugins",
                 str(support.PLUGINS),

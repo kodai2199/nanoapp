@@ -60,7 +60,7 @@ def make_group(bridges: Set, path: str) -> str:
     """Make a group (and those above it) for the chosen user through the core, as a fixture."""
     workspace = bridges.context.workspace
     user = workspace.user(bridges.shell.user)
-    made = workspace.group_folder(user, path)
+    made = workspace.project_folder(user, path)
     bridges.groups.refresh()
     return made.relative_to(user.folder).as_posix()
 

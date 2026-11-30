@@ -15,7 +15,7 @@ import pytest
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, Request, RunControl, RunRefused
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Refused, Session, StoppedBeforeStart
+from nanoapp_core.runner import Refused, Runner, StoppedBeforeStart
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location(
@@ -45,7 +45,7 @@ def endless():
 
 
 @pytest.mark.parametrize(
-    "where", ["loan", "session", "guard", "save", "before-start", "after-start"]
+    "where", ["loan", "runner", "guard", "save", "before-start", "after-start"]
 )
 def test_a_stop_is_never_lost(control, monkeypatch, where):
     holder = {}
@@ -66,14 +66,14 @@ def test_a_stop_is_never_lost(control, monkeypatch, where):
             return loan
 
         b.spy.lend = lend
-    if where == "session":
-        real_init = Session.__init__
+    if where == "runner":
+        real_init = Runner.__init__
 
         def init(self, *args, **kwargs):
             real_init(self, *args, **kwargs)
             assert b.rc.stop()
 
-        monkeypatch.setattr(Session, "__init__", init)
+        monkeypatch.setattr(Runner, "__init__", init)
     if where == "guard":
         real_open = Guard.open
 
@@ -83,17 +83,17 @@ def test_a_stop_is_never_lost(control, monkeypatch, where):
 
         monkeypatch.setattr(Guard, "open", open_)
     if where in ("before-start", "after-start"):
-        real_start = Session.start
+        real_start = Runner.start
 
         def start(self, *args, **kwargs):
             if where == "before-start":
-                assert b.rc.stop()  # the session's own start forgets it
+                assert b.rc.stop()  # the runner's own start forgets it
             run = real_start(self, *args, **kwargs)
             if where == "after-start":
                 assert b.rc.stop()
             return run
 
-        monkeypatch.setattr(Session, "start", start)
+        monkeypatch.setattr(Runner, "start", start)
     if where in ("before-start", "after-start"):
         b.rc.start(endless())
         result = b.rc.wait(WAIT)
@@ -150,13 +150,13 @@ def test_a_step_that_raises_never_skips_a_later_one(control, monkeypatch):
         return dataclasses.replace(loan, give_back=give_back)
 
     b.spy.lend = lend
-    real_close = Session.close
+    real_close = Runner.close
 
-    def close(session):
-        real_close(session)
+    def close(runner):
+        real_close(runner)
         raise RuntimeError("close broke")
 
-    monkeypatch.setattr(Session, "close", close)
+    monkeypatch.setattr(Runner, "close", close)
 
     def boom(folder, kinds):
         raise RuntimeError("exports broke")
@@ -189,10 +189,10 @@ def test_callbacks_that_raise_are_logged_once_and_change_nothing(control, caplog
         assert sum(label in text for text in texts) == 1, (label, texts)
 
 
-# 3. once the run exists, only the session ends it
+# 3. once the run exists, only the runner ends it
 
 
-def test_an_exception_after_session_start_stops_the_run_and_the_session_ends_it(
+def test_an_exception_after_runner_start_stops_the_run_and_the_runner_ends_it(
     control, monkeypatch
 ):
     b = control()
@@ -234,23 +234,23 @@ def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
 # 4. busy
 
 
-def test_busy_lasts_until_the_loan_is_back_the_pc_released_and_the_session_closed(
+def test_busy_lasts_until_the_loan_is_back_the_pc_released_and_the_runner_closed(
     control, monkeypatch
 ):
     b = control()
     assert b.rc.view().busy is False
     stuck = threading.Event()
-    real = Session.close
+    real = Runner.close
 
-    def close(session):
+    def close(runner):
         assert stuck.wait(WAIT)
-        real(session)
+        real(runner)
 
-    monkeypatch.setattr(Session, "close", close)
+    monkeypatch.setattr(Runner, "close", close)
     b.rc.start(tagged())
     assert b.rc.view().busy
     view = b.wait_view(lambda v: v.state == "done", "done")
-    assert view.busy  # done, and the session is not closed yet
+    assert view.busy  # done, and the runner is not closed yet
     with pytest.raises(RunRefused) as caught:
         b.rc.start(tagged())
     assert [x.code for x in caught.value.blockers] == ["run-active"]
@@ -271,20 +271,20 @@ def test_begin_close_returns_at_once_and_close_waits_only_as_long_as_it_is_told(
 ):
     b = control()
     stuck = threading.Event()
-    real = Session.close
+    real = Runner.close
 
-    def close(session):
+    def close(runner):
         assert stuck.wait(WAIT)
-        real(session)
+        real(runner)
 
-    monkeypatch.setattr(Session, "close", close)
+    monkeypatch.setattr(Runner, "close", close)
     b.rc.start(endless())
     b.voltage()
     caller = threading.Thread(target=b.rc.begin_close)
     caller.start()
     caller.join(WAIT)
     assert not caller.is_alive()
-    assert b.rc.close(0.2) is False  # the session cannot close: not over
+    assert b.rc.close(0.2) is False  # the runner cannot close: not over
     assert b.rc.view().busy and b.spy.reclaims == []  # close never reclaims
     with pytest.raises(RunRefused):
         b.rc.start(tagged())
@@ -359,7 +359,7 @@ def test_notes_after_a_run_do_not_wait_and_a_failure_is_a_warning(control, monke
         assert gate.wait(WAIT)
         raise OSError("the disk is full")
 
-    monkeypatch.setattr(runcontrol.workspace, "set_notes", slow)
+    monkeypatch.setattr(runcontrol.datafolder, "set_notes", slow)
     b.rc.set_notes("late")  # returns although the writer is blocked
     assert b.rc.view().request.notes == "late"
     gate.set()
@@ -370,14 +370,14 @@ def test_notes_after_a_run_do_not_wait_and_a_failure_is_a_warning(control, monke
     assert calls == ["late"]
 
 
-def test_the_sessions_notes_are_refused_when_the_record_cannot_take_them(control):
+def test_the_runners_notes_are_refused_when_the_record_cannot_take_them(control):
     b = control()
     b.rc.start(endless())
     b.voltage()
-    session = b.rc._go.session
-    session._run.writer.close(state="aborted")  # the record closes behind its back
+    runner = b.rc._go.runner
+    runner._run.writer.close(state="aborted")  # the record closes behind its back
     with pytest.raises(Refused):
-        session.set_notes("would be lost")
+        runner.set_notes("would be lost")
     assert b.rc.stop()
     b.rc.wait(WAIT)
     b.settled()
@@ -440,7 +440,7 @@ def test_the_view_says_the_exports_are_being_written(control, monkeypatch):
     b.settled()
 
 
-def test_a_run_whose_preferences_ask_for_no_export_is_never_exporting(
+def test_a_run_whose_settings_ask_for_no_export_is_never_exporting(
     control, monkeypatch
 ):
     b = control()
@@ -482,11 +482,11 @@ def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_lo
     assert begun.wait(WAIT)
     go = b.rc._go
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.runcontrol"):
-        # the ending (loan back, session closed) is done: close answers within the grace
+        # the ending (loan back, runner closed) is done: close answers within the grace
         assert b.rc.close(WAIT) is True
     assert b.rc.view().exporting and b.rc.view().state == "done"
     assert any("still being written" in r.getMessage() for r in caplog.records)
-    assert not any(support.alive(p) for p in b.rc._experiment_pids(go, go.session))
+    assert not any(support.alive(p) for p in b.rc._experiment_pids(go, go.runner))
     gate.set()  # the writer goes on by itself: finished, never dropped
     assert b.rc.wait(WAIT) is not None
     view = b.rc.view()

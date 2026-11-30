@@ -325,7 +325,7 @@ def test_leaving_during_the_open_leaves_no_worker(
 def test_entering_a_group_writes_only_the_seeded_bench(
     bench_set: Set, tmp_path: Path
 ) -> None:
-    """With nothing to seed from nothing is written; with a parent's bench, a copy of it."""
+    """With nothing to seed from nothing is written; with the bench of the user's last project, a copy of it."""
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
     user = bench_set.context.workspace.user(
@@ -340,17 +340,17 @@ def test_entering_a_group_writes_only_the_seeded_bench(
     settle()
     fresh = {p for p in tmp_path.rglob("*") if p.is_file()} - before
     names = {p.name for p in fresh if not p.name.endswith(".log")}
-    assert names <= {"profile.json", "settings.json"}, (
-        names
-    )  # the user's, not the bench's
+    assert names <= {"settings.json"}, names  # the user's, not the bench's
     assert bench_set.context.workspace.bench_path(user, "a").exists() is False
-    parent = bench_set.context.workspace.bench_path(user, "a")
-    bench.save_group(parent, bench.GroupBench({"gate": bench.GroupRole("m1:a", {})}))
-    enter_group(bench_set, "a/b")
+    last = bench_set.context.workspace.bench_path(user, "a")
+    bench.save_project(
+        last, bench.ProjectBench({"gate": bench.ProjectRole("m1:a", {})})
+    )
+    enter_group(bench_set, "b")
     until(lambda: bridge.opening is False and bridge.active, what="open again")
-    child = bench_set.context.workspace.bench_path(user, "a/b")
+    child = bench_set.context.workspace.bench_path(user, "b")
     until(lambda: child.exists(), what="the seeded bench")
-    assert bench.load_group(child).roles["gate"].channel == "m1:a"
+    assert bench.load_project(child).roles["gate"].channel == "m1:a"
 
 
 def test_the_cli_still_sees_what_the_bridge_saved(
@@ -358,7 +358,7 @@ def test_the_cli_still_sees_what_the_bridge_saved(
 ) -> None:
     bridge, _ = file_bench(bench_set, tmp_path)
     user = bench_set.context.workspace.user(bench_set.shell.user)
-    saved = bench.load_group(bench_set.context.workspace.bench_path(user, "g"))
+    saved = bench.load_project(bench_set.context.workspace.bench_path(user, "g"))
     assert saved.roles["gate"].limits == {
         "max_voltage": 10.0,
         "max_step": 0.5,

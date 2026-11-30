@@ -21,7 +21,7 @@ from typing import Any
 from nanoapp_core import export as core_export
 from nanoapp_core.record import RUN_FILE, read_json
 from nanoapp_core.table import RecordFormatError, StoredRun, open_run
-from nanoapp_core.workspace import RunSummary, Workspace, is_run, set_notes
+from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
@@ -219,7 +219,7 @@ def _haystack(summary: RunSummary) -> str:
 
 
 def _read_list(
-    workspace: Workspace, folder: Path, active: Collection[Path]
+    workspace: DataFolder, folder: Path, active: Collection[Path]
 ) -> tuple[list[RunSummary], list[dict[str, Any]], list[str]]:
     """The runs directly in `folder`, newest first: their summaries, rows and filter texts."""
     summaries = workspace.runs(folder, below=False)

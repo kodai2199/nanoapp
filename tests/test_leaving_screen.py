@@ -119,7 +119,7 @@ def way_all_groups(screen: ExperimentsScreen) -> None:
 def way_group(screen: ExperimentsScreen) -> None:
     bridges = screen.shown.bridges
     workspace = screen.shown.context.workspace
-    workspace.group_folder(workspace.user(bridges.shell.user), "other")
+    workspace.project_folder(workspace.user(bridges.shell.user), "other")
     bridges.groups.refresh()
     screen.ctrl(Qt.Key.Key_K)
     screen.open_sheet("finder")

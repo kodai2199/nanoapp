@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from nanoapp_core.names import folder_name
-from nanoapp_core.workspace import RunStats, User, is_run
+from nanoapp_core.datafolder import RunStats, User, is_run
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges import trash
@@ -63,8 +63,8 @@ class Groups(Bridge):
         last = self._shell.lastGroup
         if user is not None:
             workspace = self._context.workspace
-            stats = workspace.group_stats(user)
-            for path in workspace.groups(user):
+            stats = workspace.project_stats(user)
+            for path in workspace.projects(user):
                 found = stats.get(path, RunStats(0, None))
                 head, _, name = path.rpartition("/")
                 rows.append(
@@ -92,7 +92,7 @@ class Groups(Bridge):
     def _folder(self, path: str) -> Path | None:
         """The folder of an existing group of the chosen user, else None."""
         user = self._shell.current_user()
-        if user is None or path not in self._context.workspace.groups(user):
+        if user is None or path not in self._context.workspace.projects(user):
             return None
         return user.folder / path
 
@@ -147,7 +147,7 @@ class Groups(Bridge):
         if not any(char.isalnum() for char in name):
             self._fail("invalid", name)
             return ""
-        if parent and parent not in self._context.workspace.groups(user):
+        if parent and parent not in self._context.workspace.projects(user):
             self._fail("not-found", parent)
             return ""
         part = folder_name(name)
@@ -167,7 +167,7 @@ class Groups(Bridge):
             self._fail("exists", shown)
             return ""
         try:
-            made = self._context.workspace.group_folder(user, "/".join(resolved))
+            made = self._context.workspace.project_folder(user, "/".join(resolved))
         except ValueError:
             self._fail("invalid", shown)
             return ""

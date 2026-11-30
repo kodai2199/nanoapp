@@ -214,7 +214,7 @@ def test_a_child_that_dies_just_after_it_started_is_a_refusal_not_a_loss(
         def poll(self):
             self.looks += 1
             if self.looks == 3:
-                self.die(1, b"Failed to inhibit: no session\n")
+                self.die(1, b"Failed to inhibit: no runner\n")
             return super().poll()
 
     def spawn(argv, **kw):
@@ -223,7 +223,7 @@ def test_a_child_that_dies_just_after_it_started_is_a_refusal_not_a_loss(
     for system in ("linux", "macos"):
         hold, why = keep_awake("r", system=system, spawn=spawn, on_lost=lost.append)
         assert hold is None
-        assert "refused" in why and "no session" in why
+        assert "refused" in why and "no runner" in why
     assert lost == []
     assert watchers() == []
 

@@ -295,7 +295,7 @@ def test_a_result_for_a_group_no_longer_open_is_dropped(rig, held) -> None:
     group = rig()
     bridges = group.bridges
     group.settle()
-    other = bridges.context.workspace.group_folder(bridges.shell.current_user(), "h")
+    other = bridges.context.workspace.project_folder(bridges.shell.current_user(), "h")
     quick_run(other / "x")
     quick_run(group.group / "a")
     gate = held("_read_list")

@@ -1,4 +1,4 @@
-"""One run of an experiment through real worker processes: the session."""
+"""One run of an experiment through real worker processes: the runner."""
 
 import importlib.util
 import json
@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench, instruments, session as session_module
+from nanoapp_core import bench, instruments, runner as runner_module
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Event, Refused, Session, Settings
+from nanoapp_core.runner import Event, Refused, Runner, Settings
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk import testing
 
@@ -81,14 +81,14 @@ def bench_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
 
 
 class Rig:
-    """A session over file meters, recording every event."""
+    """A runner over file meters, recording every event."""
 
     def __init__(self, data, pids, folders=(PLUGINS,), hook=None, **settings):
         self.events = []
         self._hook = hook
         self.pids = pids
         self._cond = threading.Condition()
-        self.session = Session(
+        self.runner = Runner(
             list(folders),
             bench.parse(data),
             on_event=self._on_event,
@@ -142,7 +142,7 @@ class Rig:
         return len(self.points())
 
     def wait_final(self, run=None, timeout=WAIT):
-        """Wait until the listener has been given the run's final state: the session
+        """Wait until the listener has been given the run's final state: the runner
         delivers events on its own thread, so a run can be over (`wait()` returns, a
         failed `start()` raises) before the last event has reached `events`."""
 
@@ -159,14 +159,14 @@ class Rig:
     def finish(self, timeout=20.0, final_event=True):
         """The run's result, once its final event has been delivered too (not for a run
         whose state machine was broken on purpose: it says no final state)."""
-        result = self.session.wait(timeout)
+        result = self.runner.wait(timeout)
         assert result is not None, "the run did not end"
         if final_event:
             self.wait_final(result.run)  # in order: all earlier events are in too
         return result
 
     def run(self, experiment, params=None, **kwargs):
-        self.session.start(experiment, params, **kwargs)
+        self.runner.start(experiment, params, **kwargs)
         return self.finish()
 
     def experiment_pids(self):
@@ -193,7 +193,7 @@ def make(tmp_path, monkeypatch):
                 if self.pid is not None:
                     pids.append((self.name, self.pid))
 
-    monkeypatch.setattr(session_module, "WorkerProcess", Recorded)
+    monkeypatch.setattr(runner_module, "WorkerProcess", Recorded)
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(data=None, **kwargs):
@@ -203,7 +203,7 @@ def make(tmp_path, monkeypatch):
 
     yield build
     for rig in rigs:
-        rig.session.close()
+        rig.runner.close()
     deadline = time.monotonic() + WAIT
     for _, pid in pids:
         while alive(pid):
@@ -317,29 +317,29 @@ def slow_rig(make, tmp_path):
 
 def test_stop_during_a_slow_run(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    rig.session.start(exp("sweep"), {"stop": 20, "step": 1})
+    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     rig.wait_for(lambda events: rig.count_points() >= 1)
-    assert rig.session.stop() is True
+    assert rig.runner.stop() is True
     result = rig.finish()
     directory = tmp_path / "m"
     assert result.state is RunState.ABORTED and result.safe
     assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
     assert 1 <= len(rig.points()) < 21
-    assert rig.session.stop() is False  # nothing is running now
+    assert rig.runner.stop() is False  # nothing is running now
 
 
 def test_stop_with_no_run_returns_false(make):
     rig = make()
-    assert rig.session.stop() is False
-    assert rig.session.wait(0.1) is None
+    assert rig.runner.stop() is False
+    assert rig.runner.wait(0.1) is None
 
 
 def test_a_run_that_swallows_errors_still_stops(make, tmp_path):
     rig = make()
-    rig.session.start(exp("swallows"))
+    rig.runner.start(exp("swallows"))
     rig.wait_event("points")
-    assert rig.session.stop() is True
+    assert rig.runner.stop() is True
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
@@ -352,9 +352,9 @@ PAUSE_PARAMS = {"stop": 6, "step": 1}
 
 def test_pause_holds_the_instruments_and_resume_goes_on(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    run = rig.session.start(exp("sweep"), PAUSE_PARAMS)
+    run = rig.runner.start(exp("sweep"), PAUSE_PARAMS)
     rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.session.pause()
+    rig.runner.pause()
     rig.wait_event("run", state="paused")
     held = rig.wait_event("held", held=True)
     assert held.run == run
@@ -362,7 +362,7 @@ def test_pause_holds_the_instruments_and_resume_goes_on(make, tmp_path):
     written = len(filemeter.voltages(directory))
     time.sleep(0.3)  # nothing may happen
     assert len(filemeter.voltages(directory)) == written
-    rig.session.resume()
+    rig.runner.resume()
     rig.wait_event("run", state="running", timeout=WAIT)
     result = rig.finish()
     assert result.state is RunState.DONE and result.safe
@@ -379,11 +379,11 @@ def test_pause_holds_the_instruments_and_resume_goes_on(make, tmp_path):
 
 def test_stop_while_paused(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    rig.session.start(exp("sweep"), PAUSE_PARAMS)
+    rig.runner.start(exp("sweep"), PAUSE_PARAMS)
     rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.session.pause()
+    rig.runner.pause()
     rig.wait_event("held", held=True)
-    assert rig.session.stop() is True
+    assert rig.runner.stop() is True
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
@@ -392,19 +392,19 @@ def test_stop_while_paused(make, tmp_path):
 def test_pause_and_resume_when_not_running_are_refused(make):
     rig = make()
     with pytest.raises(Refused, match="no run"):
-        rig.session.pause()
+        rig.runner.pause()
     with pytest.raises(Refused, match="no run"):
-        rig.session.resume()
+        rig.runner.resume()
 
 
 def test_pause_twice_is_refused(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    rig.session.start(exp("sweep"), PAUSE_PARAMS)
+    rig.runner.start(exp("sweep"), PAUSE_PARAMS)
     rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.session.pause()
+    rig.runner.pause()
     with pytest.raises(Refused, match="paused"):
-        rig.session.pause()
-    rig.session.stop()
+        rig.runner.pause()
+    rig.runner.stop()
     rig.finish()
 
 
@@ -413,10 +413,10 @@ def test_pause_twice_is_refused(make, tmp_path):
 
 def test_an_experiment_that_ignores_stop_is_killed(make, tmp_path):
     rig = make(stop_grace=0.5)
-    rig.session.start(exp("ignores_stop"))
+    rig.runner.start(exp("ignores_stop"))
     rig.wait_event("points")
     started = time.monotonic()
-    assert rig.session.stop() is True
+    assert rig.runner.stop() is True
     result = rig.finish(WAIT)
     assert time.monotonic() - started < 8
     assert result.state is RunState.ABORTED and result.safe
@@ -434,7 +434,7 @@ def test_an_experiment_that_ignores_stop_is_killed(make, tmp_path):
 @pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 def test_a_killed_experiment_fails_the_run_and_the_next_one_works(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    rig.session.start(exp("sweep"), {"stop": 20, "step": 1})
+    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     rig.wait_for(lambda events: rig.count_points() >= 1)
     (pid,) = rig.experiment_pids()
     os.kill(pid, signal.SIGKILL)
@@ -452,9 +452,9 @@ def test_a_killed_experiment_fails_the_run_and_the_next_one_works(make, tmp_path
 
 def test_a_second_start_is_refused_and_the_first_run_goes_on(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    first = rig.session.start(exp("sweep"), {"stop": 2, "step": 1})
+    first = rig.runner.start(exp("sweep"), {"stop": 2, "step": 1})
     with pytest.raises(Refused, match="already active"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     result = rig.finish()
     assert result.run == first and result.state is RunState.DONE
     assert len(rig.points()) == 3
@@ -481,40 +481,40 @@ def test_each_run_obeys_its_own_limits(make, tmp_path):
 
 
 def nothing_left(rig):
-    assert rig.session.wait(0.1) is None
-    assert rig.session.stop() is False
+    assert rig.runner.wait(0.1) is None
+    assert rig.runner.stop() is False
     assert rig.experiment_pids() == []
 
 
 def test_an_unknown_experiment_is_refused(make):
     rig = make()
     with pytest.raises(Refused, match="no-such-plugin"):
-        rig.session.start("no-such-plugin")
+        rig.runner.start("no-such-plugin")
     with pytest.raises(Refused, match="nope"):
-        rig.session.start("scenarios:scenarios:nope")
+        rig.runner.start("scenarios:scenarios:nope")
     nothing_left(rig)
 
 
 def test_a_parameter_out_of_bounds_is_refused(make):
     rig = make()
     with pytest.raises(Refused, match="drain_v"):
-        rig.session.start(exp("sweep"), {"drain_v": 5})
+        rig.runner.start(exp("sweep"), {"drain_v": 5})
     with pytest.raises(Refused, match="bogus"):
-        rig.session.start(exp("sweep"), {"bogus": 1})
+        rig.runner.start(exp("sweep"), {"bogus": 1})
     nothing_left(rig)
 
 
 def test_a_role_not_in_the_bench_is_refused(make, tmp_path):
     rig = make(bench_data(tmp_path, roles={"gate": "m:a"}))
     with pytest.raises(Refused, match="drain"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     nothing_left(rig)
 
 
 def test_a_channel_the_driver_does_not_have_is_refused(make, tmp_path):
     rig = make(bench_data(tmp_path, roles={"gate": "m:z", "drain": "m:b"}))
     with pytest.raises(Refused, match="gate.*'z'.*a, b"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     nothing_left(rig)
 
 
@@ -523,14 +523,14 @@ def test_an_instrument_whose_driver_is_missing_is_refused(make, tmp_path):
     data["instruments"]["m"]["driver"] = "no-such-driver"
     rig = make(data)
     with pytest.raises(Refused, match="no-such-driver"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     nothing_left(rig)
 
 
-def test_no_limits_needs_the_operator_to_accept(make, tmp_path):
+def test_no_limits_needs_the_user_to_accept(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={}))
     with pytest.raises(Refused, match="m:a.*m:b.*accept"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     nothing_left(rig)
     result = rig.run(exp("sweep"), accept_no_limits=True)
     assert result.state is RunState.DONE
@@ -547,14 +547,14 @@ def test_an_unreachable_instrument_is_refused(make, tmp_path):
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", hang=["connect"])
     with pytest.raises(Refused, match=r"Instrument m.*no answer"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     nothing_left(rig)
 
 
 def test_a_limit_the_driver_refuses_ends_the_start_cleanly(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
     with pytest.raises(Refused, match="bogus"):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     nothing_left(rig)
     rig.wait_for(lambda events: rig.states()[-1:] == ["failed"])
     assert rig.states() == ["starting", "making safe", "failed"]
@@ -581,14 +581,14 @@ def test_an_unused_instrument_is_never_tried(make, tmp_path):
     assert result.state is RunState.DONE
     assert [name for name, _ in rig.pids if name == "off"] == []
     assert not any(e.data["name"] == "off" for e in rig.of_kind("instrument"))
-    assert rig.session.instruments()["off"].state.value == "not connected"
+    assert rig.runner.instruments()["off"].state.value == "not connected"
     assert filemeter.connects(off) == 0
 
 
 def test_the_instruments_stay_connected_after_a_run(make):
     rig = make()
     rig.run(exp("sweep"))
-    assert rig.session.instruments()["m"].state.value == "connected"
+    assert rig.runner.instruments()["m"].state.value == "connected"
 
 
 # J. What the experiment and the instruments say
@@ -613,7 +613,7 @@ def test_a_raw_command_is_a_log_event(make):
 
 def test_the_events_of_a_plain_run(make):
     rig = make()
-    run = rig.session.start(exp("sweep"))
+    run = rig.runner.start(exp("sweep"))
     result = rig.finish()
     rig.wait_for(lambda events: rig.states()[-1:] == ["done"])
     assert rig.states() == ["starting", "running", "making safe", "done"]
@@ -631,9 +631,9 @@ def test_the_events_of_a_plain_run(make):
 
 def test_a_notice_of_another_run_makes_no_event(make):
     rig = make()
-    run = rig.session.start(exp("ignores_stop"))
+    run = rig.runner.start(exp("ignores_stop"))
     rig.wait_event("points")
-    notice = rig.session._notice
+    notice = rig.runner._notice
     notice(None, "run.log", {"run": "other", "text": "foreign"})
     notice("m", "run.log", {"run": "other", "text": "foreign"})
     notice(None, "run.points", {"run": "other", "points": [{"vg": 9.0}]})
@@ -642,7 +642,7 @@ def test_a_notice_of_another_run_makes_no_event(make):
     rig.wait_for(lambda events: "mine" in rig.logs("experiment"))
     assert "foreign" not in rig.logs()
     assert rig.points() == [{"vg": 0.0}]
-    assert rig.session.stop() is True
+    assert rig.runner.stop() is True
     assert rig.finish().state is RunState.ABORTED
 
 
@@ -650,7 +650,7 @@ def test_callbacks_that_raise_change_nothing(make, tmp_path):
     def boom(event):
         raise RuntimeError("callback failed")
 
-    quiet = Session(
+    quiet = Runner(
         [PLUGINS],
         bench.parse(bench_data(tmp_path)),
         on_event=boom,
@@ -668,25 +668,25 @@ def test_stop_may_be_called_from_an_event(make, tmp_path):
 
     def stop_on_first_point(event):
         if event.kind == "points":
-            holder[0].session.stop()
+            holder[0].runner.stop()
 
     rig = make(bench_data(tmp_path, limits=SLOW), hook=stop_on_first_point)
     holder.append(rig)
-    rig.session.start(exp("sweep"), {"stop": 20, "step": 1})
+    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
 
 
 def test_close_ends_an_active_run_safely_and_twice_is_fine(make, tmp_path):
     rig = slow_rig(make, tmp_path)
-    rig.session.start(exp("sweep"), {"stop": 20, "step": 1})
+    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.session.close()
-    rig.session.close()
+    rig.runner.close()
+    rig.runner.close()
     assert rig.states()[-1] == "aborted"
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
     with pytest.raises(Refused):
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
@@ -694,7 +694,7 @@ def test_a_lost_instrument_fails_the_run(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", fail_connect_from=2)  # it cannot come back
-    rig.session.start(exp("sweep"), {"stop": 20, "step": 1})
+    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     rig.wait_for(lambda events: rig.count_points() >= 1)
     (pid,) = [pid for name, pid in rig.pids if name == "m"]
     os.kill(pid, signal.SIGKILL)
@@ -711,16 +711,16 @@ LOOK = """
 import json, sys
 from pathlib import Path
 from nanoapp_core import bench
-from nanoapp_core.session import Session, Settings
+from nanoapp_core.runner import Runner, Settings
 
 data = json.loads(sys.argv[1])
 folders = [Path(p) for p in json.loads(sys.argv[2])]
-session = Session(folders, bench.parse(data), settings=Settings(env={"offline": True, "python": sys.executable}))
+runner = Runner(folders, bench.parse(data), settings=Settings(env={"offline": True, "python": sys.executable}))
 try:
-    session.start("scenarios:scenarios:sweep")
-    result = session.wait(30)
+    runner.start("scenarios:scenarios:sweep")
+    result = runner.wait(30)
 finally:
-    session.close()
+    runner.close()
 names = ["scenarios", "file_source_meter", "transfer_curve", "sim_source_meter"]
 print(json.dumps({
     "state": result.state.value,

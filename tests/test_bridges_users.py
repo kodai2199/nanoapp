@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp_core.record import RecordWriter, write_json
-from nanoapp_core.workspace import PROFILE, Workspace
+from nanoapp_core.datafolder import SETTINGS, DataFolder
 
 from tests.bridges_support import Set, collect, make_run
 
@@ -28,8 +28,8 @@ def test_a_created_user_is_found_by_the_core(bridges: Set) -> None:
     failures = collect(bridges.users)
     folder = bridges.users.create("Élodie")
     assert folder and not failures
-    user = Workspace(data(bridges)).user(folder)
-    assert user.profile.name == "Élodie"
+    user = DataFolder(data(bridges)).user(folder)
+    assert user.settings.name == "Élodie"
     assert [u["folder"] for u in bridges.users.users] == [folder]
     row = bridges.users.users[0]
     assert (row["name"], row["runs"], row["lastRun"], row["language"]) == (
@@ -42,14 +42,14 @@ def test_a_created_user_is_found_by_the_core(bridges: Set) -> None:
 
 def test_the_name_is_trimmed_and_kept_as_typed(bridges: Set) -> None:
     folder = bridges.users.create("  Zoe Q  ")
-    assert Workspace(data(bridges)).user(folder).profile.name == "Zoe Q"
+    assert DataFolder(data(bridges)).user(folder).settings.name == "Zoe Q"
 
 
 def test_a_user_made_by_hand_or_by_the_core_appears_after_refresh(
     bridges: Set,
 ) -> None:
     (data(bridges) / "by hand").mkdir(parents=True)
-    Workspace(data(bridges)).create_user("By Core")
+    DataFolder(data(bridges)).create_user("By Core")
     assert bridges.users.users == []
     bridges.users.refresh()
     assert [u["name"] for u in bridges.users.users] == ["By Core", "by hand"]
@@ -63,7 +63,7 @@ def test_awkward_names_become_valid_folders(bridges: Set, name: str) -> None:
     assert (data(bridges) / folder).is_dir()
     assert Path(folder).name == folder
     assert not folder.endswith((".", " "))
-    assert Workspace(data(bridges)).user(folder).profile.name == name.strip()
+    assert DataFolder(data(bridges)).user(folder).settings.name == name.strip()
 
 
 @pytest.mark.parametrize("name", ["", "   ", "\t\n"])
@@ -145,7 +145,7 @@ def test_runs_and_last_run_count_every_run_below_the_user(bridges: Set) -> None:
 def test_the_language_of_the_profile_is_listed(bridges: Set) -> None:
     folder = bridges.users.create("a")
     write_json(
-        data(bridges) / folder / PROFILE, {"format": 1, "name": "a", "language": "it"}
+        data(bridges) / folder / SETTINGS, {"format": 1, "name": "a", "language": "it"}
     )
     bridges.users.refresh()
     assert bridges.users.users[0]["language"] == "it"
@@ -213,7 +213,7 @@ def test_a_refusing_trash_leaves_everything_in_place(
     assert not bridges.users.remove(folder, 0)
     assert failures == [("no-trash", "no trash here")]
     assert refusing_trash == [data(bridges) / folder]
-    assert (data(bridges) / folder / PROFILE).is_file()
+    assert (data(bridges) / folder / SETTINGS).is_file()
     assert bridges.shell.user == folder
     assert bridges.context.settings.last_user == folder
     assert not left
@@ -266,10 +266,10 @@ def test_a_read_only_data_folder_is_not_writable(bridges: Set) -> None:
 
 def test_a_user_made_in_the_window_has_the_current_language(bridges: Set) -> None:
     first = bridges.users.create("a")
-    assert Workspace(data(bridges)).user(first).profile.language == "en"
+    assert DataFolder(data(bridges)).user(first).settings.language == "en"
     bridges.context.settings.language = "it"
     second = bridges.users.create("b")
-    assert Workspace(data(bridges)).user(second).profile.language == "it"
+    assert DataFolder(data(bridges)).user(second).settings.language == "it"
     assert {u["folder"]: u["language"] for u in bridges.users.users} == {
         first: "en",
         second: "it",

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from nanoapp.bridges._hub import ABANDON_REASON
-from nanoapp_core.session import SaveTo
+from nanoapp_core.runner import SaveTo
 
 from tests.bridges_support import enter_group, settle, until
 from tests.run_support import FakeControls, RunSet, make_view
@@ -61,7 +61,7 @@ def test_the_going_runs_folder_is_what_active_runs_answers(
 
 
 def test_save_and_exports_come_from_the_shell(run_set: RunSet) -> None:
-    open_group(run_set, "a/b")
+    open_group(run_set, "ab")
     kwargs = run_set.controls.control.kwargs
     request = type("R", (), {"name": "n", "sample": "s", "notes": "t"})()
 
@@ -69,8 +69,8 @@ def test_save_and_exports_come_from_the_shell(run_set: RunSet) -> None:
 
     user = run_set.base.shell.current_user()
     assert isinstance(saved, SaveTo)
-    assert saved.group == user.folder / "a/b" and saved.group_name == "a/b"
-    assert saved.user == {"folder": user.folder.name, "name": user.profile.name}
+    assert saved.project == user.folder / "ab" and saved.project_name == "ab"
+    assert saved.user == {"folder": user.folder.name, "name": user.settings.name}
     assert (saved.name, saved.sample, saved.notes) == ("n", "s", "t")
     assert tuple(kwargs["exports"]()) == ("csv", "png")
 

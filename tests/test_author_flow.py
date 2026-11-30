@@ -20,7 +20,7 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import AppContext
 from nanoapp_core import environments
 from nanoapp_core.runcontrol import RunControl
-from nanoapp_core.session import Settings
+from nanoapp_core.runner import Settings
 from tests.bridges_support import core_support, gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.test_bench_screen_flow import SLOW, Start, fresh_context

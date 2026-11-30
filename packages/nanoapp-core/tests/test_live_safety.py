@@ -29,7 +29,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 QUICK = 2.0  # a stall is 30 s: a bound far above the normal few ms, far below it
 
@@ -63,8 +63,8 @@ def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
 ):
     cfg, data = tmp_path / "cfg", tmp_path / "data"
     bench.save_instruments(cfg / "instruments.toml", {"m1": instrument(tmp_path, "m1")})
-    bench.save_group(
-        data / "bench.toml", group(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    bench.save_project(
+        data / "bench.toml", project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     owner = subprocess.Popen(
         [
@@ -107,7 +107,7 @@ def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
 def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", FULL), drain=("m1:b", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m1:b", FULL)),
     ).open()
     rig.connected("m1")
     rig.wait_until(lambda v: rig.role("gate").readings[0].value is not None)
@@ -142,7 +142,7 @@ def test_a_pause_is_refused_while_a_walk_or_a_zero_goes_on_or_a_channel_is_off_z
 ):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", FULL)),
+        roles=project(gate=("m1:a", FULL)),
     ).open()
     rig.connected("m1")
     rig.wait_until(lambda v: rig.role("gate").readings[0].value is not None)
@@ -166,7 +166,7 @@ def test_a_pause_is_refused_while_a_walk_or_a_zero_goes_on_or_a_channel_is_off_z
 
 
 def test_pause_with_nothing_connected_is_done_at_once(make_rig, tmp_path):
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group()).open()
+    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project()).open()
     assert rig.live.pause_live().wait(support.WAIT)
     rig.live.resume_live()
     assert not rig.view().paused
@@ -228,7 +228,7 @@ def test_nothing_blocks_while_a_driver_never_answers_its_connect(make_rig, tmp_p
             instrument(tmp_path, "m1", connect_timeout=30.0),
             instrument(tmp_path, "m2"),
         ],
-        roles=group(gate="m1:a", drain=("m2:a", FULL)),
+        roles=project(gate="m1:a", drain=("m2:a", FULL)),
     )
     start = time.monotonic()
     rig.open()
@@ -270,7 +270,7 @@ def test_nothing_blocks_while_another_instruments_environment_builds(
     sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig = make_rig(
         instruments=[sim, instrument(tmp_path, "m2")],
-        roles=group(gate="sim1:a", drain=("m2:a", FULL)),
+        roles=project(gate="sim1:a", drain=("m2:a", FULL)),
         simulated=True,
     ).open()
     rig.wait_until(lambda v: rig.instrument_view("sim1").state == "preparing")
@@ -285,7 +285,7 @@ def test_nothing_blocks_while_another_instruments_environment_builds(
 def test_nothing_blocks_during_a_long_walk_and_a_stop_ends_it(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate=("m1:a", {**FULL, "max_step": 0.01}), drain=("m2:a", FULL)),
+        roles=project(gate=("m1:a", {**FULL, "max_step": 0.01}), drain=("m2:a", FULL)),
     ).open()
     rig.connected("m1", "m2")
     rig.waits.hold(5)
@@ -302,7 +302,7 @@ def test_after_close_no_thread_and_no_worker_of_the_bench_is_left(make_rig, tmp_
     before = bench_threads()
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
     )
     rig.open()
     rig.connected("m1", "m2")
@@ -331,7 +331,7 @@ def test_closing_in_the_middle_of_a_search_leaves_no_search_behind(make_rig, tmp
 def test_on_change_is_never_called_after_close_returns(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", FULL)),
+        roles=project(gate=("m1:a", FULL)),
         waits=support.Waits(ticks="none"),
     ).open()
     rig.connected("m1")
@@ -346,7 +346,7 @@ def test_on_change_is_never_called_after_close_returns(make_rig, tmp_path):
 def test_a_flood_of_readings_is_at_most_about_twenty_calls_a_second(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
         waits=support.Waits(ticks="none"),
     ).open()
     rig.connected("m1", "m2")

@@ -1,4 +1,4 @@
-"""A run saved by the session: record, table and log, however the run ends (M3 step 9)."""
+"""A run saved by the runner: record, table and log, however the run ends (M3 step 9)."""
 
 import importlib.util
 import os
@@ -13,7 +13,7 @@ import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RecordError, RecordWriter
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Refused, SaveTo
+from nanoapp_core.runner import Refused, SaveTo
 
 HERE = Path(__file__).resolve().parent
 
@@ -25,7 +25,7 @@ def load(name, path):
     return module
 
 
-helpers = load("test_session_helpers_saving", HERE / "test_session.py")
+helpers = load("test_runner_helpers_saving", HERE / "test_runner.py")
 crashes = load("test_crashes_helpers_saving", HERE / "test_crashes.py")
 filemeter = helpers.filemeter
 exp = helpers.exp
@@ -45,7 +45,7 @@ def target(tmp_path, **fields):
     return SaveTo(
         tmp_path / "data" / "Graphene FETs",
         user=USER,
-        group_name="Graphene FETs",
+        project_name="Graphene FETs",
         **fields,
     )
 
@@ -70,7 +70,7 @@ def emitted(rig):
 
 
 def saved(rig, result):
-    assert result.folder is not None and rig.session.run_folder() == result.folder
+    assert result.folder is not None and rig.runner.run_folder() == result.folder
     stored = table.open_run(result.folder)
     assert not stored.interrupted_now
     assert not (result.folder / "points.jsonl").exists()  # sealed
@@ -79,7 +79,7 @@ def saved(rig, result):
 
 
 def start_slow(rig, **kwargs):
-    run = rig.session.start(exp("sweep"), LONG, **kwargs)
+    run = rig.runner.start(exp("sweep"), LONG, **kwargs)
     rig.wait_for(lambda events: rig.count_points() >= 1)
     return run
 
@@ -96,7 +96,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
 
     run = saved(rig, result)
     folder, record = result.folder, run.record
-    assert folder.parent == save.group and folder.parent.is_dir()
+    assert folder.parent == save.project and folder.parent.is_dir()
     assert folder.name.startswith(datetime.now().strftime("%Y-%m-%d_"))
     assert folder.name.endswith("_tagged_S12_drain_v=0.25V")
 
@@ -108,7 +108,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
         "chip 4",
         "first try",
     )
-    assert record["user"] == USER and record["group"] == "Graphene FETs"
+    assert record["user"] == USER and record["project"] == "Graphene FETs"
     experiment = record["experiment"]
     assert (experiment["plugin"], experiment["entry"]) == (
         "scenarios",
@@ -155,9 +155,9 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     assert "State: starting" in messages and "State: done" in messages
     assert all(line["source"] == "core" for line in run.log())
 
-    # a second run in the same group gets a folder of its own
+    # a second run in the same project gets a folder of its own
     again = rig.run(exp("tagged"), params, save=save)
-    assert again.folder != folder and again.folder.parent == save.group
+    assert again.folder != folder and again.folder.parent == save.project
 
 
 # B. every other ending
@@ -166,7 +166,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
 def test_a_stopped_run_is_saved_as_aborted(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     start_slow(rig, save=target(tmp_path))
-    assert rig.session.stop() is True
+    assert rig.runner.stop() is True
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     run = saved(rig, result)
@@ -221,7 +221,7 @@ def test_a_killed_experiment_is_saved_as_a_crash(make, tmp_path):
 def test_a_driver_killed_mid_run_is_saved_with_its_recovery(make, tmp_path):
     rig = make(crashes.bench(tmp_path))
     start_slow(rig, save=target(tmp_path))
-    (pid,) = set(rig.session.worker_pids()) - set(rig.experiment_pids())
+    (pid,) = set(rig.runner.worker_pids()) - set(rig.experiment_pids())
     os.kill(pid, signal.SIGKILL)
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe
@@ -269,11 +269,11 @@ def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
 def test_a_paused_and_resumed_run_is_one_table(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     params = {"stop": 6, "step": 1}
-    rig.session.start(exp("sweep"), params, save=target(tmp_path))
+    rig.runner.start(exp("sweep"), params, save=target(tmp_path))
     rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.session.pause()
+    rig.runner.pause()
     rig.wait_event("run", state="paused")
-    rig.session.resume()
+    rig.runner.resume()
     rig.wait_event("run", state="running", timeout=WAIT)
     result = rig.finish()
     assert result.state is RunState.DONE
@@ -317,9 +317,9 @@ def test_a_start_that_fails_after_the_folder_is_made_leaves_a_failed_record(
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", hang=["connect"])
     with pytest.raises(Refused, match=r"Instrument m.*no answer"):
-        rig.session.start(exp("sweep"), save=target(tmp_path))
-    folder = rig.session.run_folder()
-    assert folder is not None and rig.session.worker_pids() == []
+        rig.runner.start(exp("sweep"), save=target(tmp_path))
+    folder = rig.runner.run_folder()
+    assert folder is not None and rig.runner.worker_pids() == []
     run = table.open_run(folder)
     assert not run.interrupted_now
     assert run.record["state"] == "failed" and "no answer" in run.record["error"]
@@ -331,8 +331,8 @@ def test_a_start_that_fails_after_the_folder_is_made_leaves_a_failed_record(
 def test_a_limit_the_driver_refuses_leaves_a_failed_record(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
     with pytest.raises(Refused, match="bogus"):
-        rig.session.start(exp("sweep"), save=target(tmp_path))
-    run = table.open_run(rig.session.run_folder())
+        rig.runner.start(exp("sweep"), save=target(tmp_path))
+    run = table.open_run(rig.runner.run_folder())
     assert run.record["state"] == "failed" and "bogus" in run.record["error"]
     assert run.record["safe"] is True
     assert lines(run, level="error") == [run.record["error"]]
@@ -343,33 +343,33 @@ def test_a_limit_the_driver_refuses_leaves_a_failed_record(make, tmp_path):
 @pytest.mark.skipif(
     sys.platform != "win32" and os.geteuid() == 0, reason="root ignores file modes"
 )
-def test_a_read_only_group_refuses_the_run_before_any_voltage(make, tmp_path):
+def test_a_read_only_project_refuses_the_run_before_any_voltage(make, tmp_path):
     rig = make()
     save = target(tmp_path)
-    save.group.mkdir(parents=True)
-    save.group.chmod(0o500)
+    save.project.mkdir(parents=True)
+    save.project.chmod(0o500)
     try:
         with pytest.raises(Refused, match=r"cannot be saved.*Graphene FETs"):
-            rig.session.start(exp("sweep"), save=save)
+            rig.runner.start(exp("sweep"), save=save)
     finally:
-        save.group.chmod(0o700)
+        save.project.chmod(0o700)
     assert filemeter.voltages(tmp_path / "m") == []
-    assert rig.session.worker_pids() == [] and rig.experiment_pids() == []
-    assert rig.session.run_folder() is None and not list(save.group.iterdir())
-    assert rig.session.wait(0.1) is None and rig.of_kind("run") == []
+    assert rig.runner.worker_pids() == [] and rig.experiment_pids() == []
+    assert rig.runner.run_folder() is None and not list(save.project.iterdir())
+    assert rig.runner.wait(0.1) is None and rig.of_kind("run") == []
 
 
-def test_a_group_that_is_a_file_refuses_the_run_before_any_voltage(make, tmp_path):
+def test_a_project_that_is_a_file_refuses_the_run_before_any_voltage(make, tmp_path):
     rig = make()
     save = target(tmp_path)
-    save.group.parent.mkdir(parents=True)
-    save.group.write_text("not a folder", encoding="utf-8")
+    save.project.parent.mkdir(parents=True)
+    save.project.write_text("not a folder", encoding="utf-8")
     with pytest.raises(Refused, match=r"cannot be saved.*Graphene FETs"):
-        rig.session.start(exp("sweep"), save=save)
+        rig.runner.start(exp("sweep"), save=save)
     assert filemeter.voltages(tmp_path / "m") == []
-    assert rig.session.worker_pids() == [] and rig.experiment_pids() == []
-    assert rig.session.run_folder() is None and rig.of_kind("run") == []
-    # the session is still usable
+    assert rig.runner.worker_pids() == [] and rig.experiment_pids() == []
+    assert rig.runner.run_folder() is None and rig.of_kind("run") == []
+    # the runner is still usable
     assert rig.run(exp("sweep"), {"stop": 1}).state is RunState.DONE
 
 
@@ -387,7 +387,7 @@ def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):
 
     monkeypatch.setattr(RecordWriter, "points", failing)
     rig = slow_rig(make, tmp_path)
-    rig.session.start(exp("sweep"), LONG, save=target(tmp_path))
+    rig.runner.start(exp("sweep"), LONG, save=target(tmp_path))
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe and result.not_safe == ()
     assert result.error.startswith("The data could not be saved: Could not write ")
@@ -414,7 +414,7 @@ def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):
 def test_a_run_folder_removed_mid_run_stops_the_run_safely(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     start_slow(rig, save=target(tmp_path))
-    folder = rig.session.run_folder()
+    folder = rig.runner.run_folder()
     shutil.rmtree(folder)
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe
@@ -430,12 +430,12 @@ def test_a_run_folder_removed_mid_run_stops_the_run_safely(make, tmp_path):
 # D. no saving asked
 
 
-def test_a_session_without_save_writes_nothing(make, tmp_path):
+def test_a_runner_without_save_writes_nothing(make, tmp_path):
     data = tmp_path / "data"
     data.mkdir()
     rig = make()
     result = rig.run(exp("sweep"))
     assert result.state is RunState.DONE and result.folder is None
-    assert rig.session.run_folder() is None
+    assert rig.runner.run_folder() is None
     assert list(data.iterdir()) == []
     assert not any(e.data.get("level") for e in rig.of_kind("log"))

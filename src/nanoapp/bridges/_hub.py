@@ -22,7 +22,7 @@ from typing import Any
 
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.session import SaveTo
+from nanoapp_core.runner import SaveTo
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
@@ -288,12 +288,12 @@ class RunHub:
             return
         self.unavailable = ""
         folders = plugin_folders(self._context.folders.settings, self._context.app_root)
-        group_folder = user.folder / group
-        who = {"folder": user.folder.name, "name": user.profile.name}
+        project_folder = user.folder / group
+        who = {"folder": user.folder.name, "name": user.settings.name}
 
         def save(request: Any) -> SaveTo:
             return SaveTo(
-                group_folder, who, group, request.name, request.sample, request.notes
+                project_folder, who, group, request.name, request.sample, request.notes
             )
 
         weak = weakref.ref(shell)  # the control's threads must not own a QObject
@@ -302,7 +302,7 @@ class RunHub:
             owner = weak()
             current = owner.current_user() if owner is not None else None
             return (
-                tuple(current.profile.export_after_run) if current else ("csv", "png")
+                tuple(current.settings.export_after_run) if current else ("csv", "png")
             )
 
         factory = self._context.control_factory or RunControl

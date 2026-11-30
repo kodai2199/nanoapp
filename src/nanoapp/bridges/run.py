@@ -20,8 +20,8 @@ from typing import Any
 
 from nanoapp_core.experiments import Offer
 from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused
-from nanoapp_core.session import Refused
-from nanoapp_core.workspace import last_values
+from nanoapp_core.runner import Refused
+from nanoapp_core.datafolder import last_values
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,
@@ -327,7 +327,7 @@ class Run(Bridge):
     `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
     `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`.
     `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
-    `no-run`, `not-saved`, `invalid`, `refused` (the session's), a blocker's code (detail: JSON list)
+    `no-run`, `not-saved`, `invalid`, `refused` (the runner's), a blocker's code (detail: JSON list)
     and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
     """
 

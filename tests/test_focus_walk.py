@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 from tests.conftest import ShownApp
 from tests.item_walk import within
 from tests.test_screens import (
@@ -304,7 +304,7 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     app.wait_until(lambda: shell.user != "", "a user again")
     check(app, "the data folder back")
     assert app.focus_name() == "groupGrid"
-    assert Workspace(data).users()
+    assert DataFolder(data).users()
 
 
 def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_first(

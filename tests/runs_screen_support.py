@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 
 from tests.bench_screen_support import Screen
 from tests.bridges_support import until
@@ -102,9 +102,9 @@ def runs_screen(
         wait_rows: bool = True,
     ) -> RunsScreen:
         data = tmp_path / "data"
-        workspace = Workspace(data)
+        workspace = DataFolder(data)
         user = workspace.create_user(PERSON)
-        group = workspace.group_folder(user, GROUP)
+        group = workspace.project_folder(user, GROUP)
         if prepare is not None:
             prepare(group)
         shown = start_app(data=data)

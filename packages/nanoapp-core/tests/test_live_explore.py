@@ -27,7 +27,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 READ = support.READ
 
 
@@ -51,7 +51,7 @@ def slow(delay=4.0):
 def bench_on_m1(make_rig, tmp_path, delay=4.0, **kwargs):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", slow(delay)), drain=("m1:b", slow(delay))),
+        roles=project(gate=("m1:a", slow(delay)), drain=("m1:b", slow(delay))),
         **kwargs,
     ).open()
     rig.connected("m1")
@@ -70,7 +70,7 @@ def move_clock(rig, seconds):
 def test_a_delay_up_to_the_bound_is_accepted(make_rig, tmp_path, text):
     rig = bench_on_m1(make_rig, tmp_path)
     rig.live.set_limit("gate", "step_delay", text)
-    saved = bench.load_group(rig.bench_path).roles["gate"].limits["step_delay"]
+    saved = bench.load_project(rig.bench_path).roles["gate"].limits["step_delay"]
     assert saved == float(text.replace(",", "."))
 
 
@@ -89,15 +89,15 @@ def test_no_other_limit_has_an_upper_bound(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
     rig.live.set_limit("gate", "max_voltage", "5000")
     rig.live.set_limit("gate", "max_step", "5000")
-    limits = bench.load_group(rig.bench_path).roles["gate"].limits
+    limits = bench.load_project(rig.bench_path).roles["gate"].limits
     assert limits["max_voltage"] == 5000.0 and limits["max_step"] == 5000.0
 
 
 def too_slow(tmp_path, make_rig, **kwargs):
-    """A group file that already holds a step delay of 100 s on `gate`."""
+    """A project file that already holds a step delay of 100 s on `gate`."""
     return make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", slow(100.0)), drain=("m1:b", slow(1.0))),
+        roles=project(gate=("m1:a", slow(100.0)), drain=("m1:b", slow(1.0))),
         **kwargs,
     )
 
@@ -164,7 +164,7 @@ def test_correcting_the_delay_frees_the_role(make_rig, tmp_path):
 def test_another_limit_can_be_edited_while_the_delay_is_too_large(make_rig, tmp_path):
     rig = too_slow(tmp_path, make_rig).open()
     rig.live.set_limit("gate", "max_voltage", "4")
-    saved = bench.load_group(rig.bench_path).roles["gate"].limits
+    saved = bench.load_project(rig.bench_path).roles["gate"].limits
     assert saved["max_voltage"] == 4.0 and saved["step_delay"] == 100.0
     assert rig.role("gate").limits_state == "incomplete"
 
@@ -244,7 +244,7 @@ def test_a_zero_over_several_channels_says_the_longest(make_rig, tmp_path):
 def two_meters(make_rig, tmp_path):
     return make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(),
+        roles=project(),
     ).open()
 
 
@@ -280,7 +280,7 @@ def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path)
     sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), sim],
-        roles=group(),
+        roles=project(),
         simulated=False,
     ).open()
     assert [i.name for i in rig.view().instruments] == ["m1"]

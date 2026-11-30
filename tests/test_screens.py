@@ -16,7 +16,7 @@ import pytest
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import make_run
 from tests.conftest import ShownApp
 from tests.item_walk import walk
@@ -32,15 +32,18 @@ def keys():
     return Qt.Key, Qt.KeyboardModifier
 
 
-def populate(data: Path, last_group: str | None = None) -> None:
-    """Alice (2 runs, three groups), Bob (none) and Carla (1 run)."""
-    workspace = Workspace(data)
+def populate(data: Path, last_project: str | None = None) -> None:
+    """Alice (2 runs, three projects), Bob (none) and Carla (1 run)."""
+    workspace = DataFolder(data)
     for name in ("Alice", "Bob", "Carla"):
         user = workspace.create_user(name)
-        if name == "Alice" and last_group:
-            workspace.save_profile(user, replace(user.profile, last_group=last_group))
+        if name == "Alice" and last_project:
+            workspace.save_settings(
+                user, replace(user.settings, last_project=last_project)
+            )
     make_run(data / "Alice" / "Curves" / "r1", "2026-05-01T10:00:00+02:00")
-    make_run(data / "Alice" / "Curves" / "Device A" / "r2", "2026-06-02T10:00:00+02:00")
+    make_run(data / "Alice" / "Curves" / "r2", "2026-06-02T10:00:00+02:00")
+    (data / "Alice" / "Device A").mkdir()
     (data / "Alice" / "Noise").mkdir()
     make_run(data / "Carla" / "Sweep" / "r1", "2026-04-01T10:00:00+02:00")
 
@@ -119,7 +122,7 @@ def test_a_fresh_start_chooses_the_first_user_selects_a_card_and_opens_nothing(
 def test_the_last_user_and_group_come_back_and_one_enter_opens_the_bench(
     start_app: Start, tmp_path: Path
 ) -> None:
-    populate(tmp_path / "data", last_group="Noise")
+    populate(tmp_path / "data", last_project="Noise")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     assert app.bridges.shell.user == "Alice" and selected(app) == "Noise"
     app.key(keys()[0].Key_Return)
@@ -132,7 +135,7 @@ def test_the_last_user_and_group_come_back_and_one_enter_opens_the_bench(
 def test_a_removed_last_group_leaves_the_first_card_selected(
     start_app: Start, tmp_path: Path
 ) -> None:
-    populate(tmp_path / "data", last_group="Gone")
+    populate(tmp_path / "data", last_project="Gone")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     assert app.find("groupGrid").property("currentIndex") == 0
     assert app.focus_name() == "groupGrid"
@@ -631,9 +634,9 @@ def test_the_example_flow_by_keyboard_alone(start_app: Start, tmp_path: Path) ->
     wait_group(app, "Bench A")
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.group == "", "out of the group")
-    workspace = Workspace(data)
+    workspace = DataFolder(data)
     user = workspace.users()[0]
-    assert "Bench A" in workspace.groups(user)
+    assert "Bench A" in workspace.projects(user)
 
 
 def test_the_example_flow_by_mouse_alone(start_app: Start, tmp_path: Path) -> None:
@@ -740,7 +743,7 @@ def test_the_settings_sheet_has_the_two_export_switches(
     app.key(Key.Key_Space)
     app.wait_until(lambda: app.bridges.settings.exportPng, "PNG on")
     assert csv.property("checked") is False and png.property("checked") is True
-    saved = ctx.workspace.user("Alice").profile.export_after_run
+    saved = ctx.workspace.user("Alice").settings.export_after_run
     assert tuple(saved) == ("png",)
     app.bridges.settings.exportCsv = True  # the bridge moves, the switch follows
     app.wait_until(lambda: csv.property("checked") is True, "the switch follows")

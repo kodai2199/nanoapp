@@ -10,11 +10,11 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import session as session_module
+from nanoapp_core import runner as runner_module
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live import BenchRefused, LiveBench
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Refused
+from nanoapp_core.runner import Refused
 
 HERE = Path(__file__).resolve().parent
 
@@ -43,10 +43,8 @@ until = lending.until
 BOTH = lending.BOTH
 WAIT = lending.WAIT
 
-OK = session_module.RunResult("r", RunState.DONE, None, None, True, ())
-NOT_SAFE = session_module.RunResult(
-    "r", RunState.FAILED, "x", None, False, ("m: boom",)
-)
+OK = runner_module.RunResult("r", RunState.DONE, None, None, True, ())
+NOT_SAFE = runner_module.RunResult("r", RunState.FAILED, "x", None, False, ("m: boom",))
 
 
 class Boom(BaseException):
@@ -283,7 +281,7 @@ def test_a_lend_that_times_out_releases_its_holds(
 
     rig = make_rig(
         instruments=[support.instrument(tmp_path, "m")],
-        roles=support.group(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
+        roles=support.project(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
         waits=support.Waits("real"),
     )
     rig.live._seam = seam
@@ -339,7 +337,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
 
     rig = make_rig(
         instruments=[support.instrument(tmp_path, "m")],
-        roles=support.group(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
+        roles=support.project(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
         waits=support.Waits("real"),
     )
     rig.live._seam = seam
@@ -619,26 +617,24 @@ def test_the_bench_holds_the_lent_instruments_from_the_declare_to_the_end(
     assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
 
 
-def test_the_holds_overlap_with_the_sessions_own(
-    make_rig, tmp_path, borrow, loan_holds
-):
+def test_the_holds_overlap_with_the_runners_own(make_rig, tmp_path, borrow, loan_holds):
     rig = two_rig(make_rig, tmp_path)
     ins = rig.live.instruments
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     with ins._lock:
         assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
-    session.start(running.exp("sweep"), {"stop": 1.0, "step": 0.5})
-    result = session.wait(WAIT)
+    runner.start(running.exp("sweep"), {"stop": 1.0, "step": 0.5})
+    result = runner.wait(WAIT)
     assert result.state == RunState.DONE
-    session.close()
-    with ins._lock:  # the session's holds are gone, the bench's remain
+    runner.close()
+    with ins._lock:  # the runner's holds are gone, the bench's remain
         assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
     loan.give_back(result)
     until(lambda: not rig.view().lent, "the loan to end")
     assert loan_holds[-1] == ("release", ["m", "n"])
 
 
-# 8. search, and the session's safe path
+# 8. search, and the runner's safe path
 
 
 def test_search_is_refused_while_lent_and_cancel_is_not(make_rig, tmp_path, lend):
@@ -652,11 +648,11 @@ def test_search_is_refused_while_lent_and_cancel_is_not(make_rig, tmp_path, lend
 
 
 @running.linux_only
-def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_session_alone(
+def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_runner_alone(
     make_rig, tmp_path, borrow, monkeypatch
 ):
     rig = two_rig(make_rig, tmp_path)
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     reconnected = []
     real = Instruments.reconnect
 
@@ -665,13 +661,13 @@ def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_session_alone(
         return real(self, name)
 
     monkeypatch.setattr(Instruments, "reconnect", reconnect)
-    result = running.end_driver_killed(rig, tmp_path, session, None)
+    result = running.end_driver_killed(rig, tmp_path, runner, None)
     monkeypatch.undo()
     assert result.state == RunState.FAILED and result.safe
     assert reconnected and all(item == ("m", True, False) for item in reconnected)
     # the loan is still out: the bench's agents did not take the instrument back
     assert rig.view().lent
-    running.back_to_normal(rig, loan, session, result, same_pids=None)
+    running.back_to_normal(rig, loan, runner, result, same_pids=None)
 
 
 # 9. a run's acceptance is per role, by the roles' names
@@ -684,22 +680,22 @@ def test_acceptance_names_roles_not_channels_and_a_string_is_not_a_collection(
         make_rig,
         tmp_path,
         names=("m", "n"),
-        roles=support.group(gate="m:a", drain=("n:a", running.SLOW)),
+        roles=support.project(gate="m:a", drain=("n:a", running.SLOW)),
     )
     rig.connected("m", "n")
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     for accepted in (["m:a"], ["m"], "gate", "m:a"):
         with pytest.raises(Refused, match="m:a"):
-            session.start(
+            runner.start(
                 running.exp("sweep"),
                 {"stop": 1.0, "step": 0.5},
                 accept_no_limits=accepted,
             )
     assert support.filemeter.voltages(tmp_path / "m") == []
-    session.close()
+    runner.close()
     assert (
         len(rig.live.instruments._listeners) == 1
-    )  # the loan's own; the session's is gone
+    )  # the loan's own; the runner's is gone
     loan.give_back(None)
     assert rig.live.instruments._listeners == []
 

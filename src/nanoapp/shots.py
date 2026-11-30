@@ -249,8 +249,8 @@ def _languages(i18n_dir: Path) -> list[str]:
 # People, their groups and what each group holds: (runs, month, day of the last run).
 _SAMPLE = {
     "Anna Rossi": {
-        "Graphene FETs/Transfer curves": (9, 5, 21),
-        "Graphene FETs/Output curves": (3, 5, 17),
+        "Graphene FETs · transfer": (9, 5, 21),
+        "Graphene FETs · output": (3, 5, 17),
         "MoS₂ pilot": (2, 4, 3),
     },
     "Bruno Verdi": {"Hall bars": (3, 5, 17)},
@@ -258,7 +258,7 @@ _SAMPLE = {
 }
 # The group each person used last.
 _LAST_GROUP = {
-    "Anna Rossi": "Graphene FETs/Transfer curves",
+    "Anna Rossi": "Graphene FETs · transfer",
     "Bruno Verdi": "Hall bars",
 }
 
@@ -272,22 +272,22 @@ def _build_sample(
     from dataclasses import replace
 
     from nanoapp_core.record import write_json
-    from nanoapp_core.workspace import Workspace
+    from nanoapp_core.datafolder import DataFolder
 
-    workspace = Workspace(data)
+    workspace = DataFolder(data)
     for name, groups in _SAMPLE.items():
         user = workspace.create_user(name)
         profile = replace(
-            user.profile,
+            user.settings,
             theme=scheme,
             language=language,
-            last_group=_LAST_GROUP.get(name),
+            last_project=_LAST_GROUP.get(name),
         )
-        workspace.save_profile(user, profile)
+        workspace.save_settings(user, profile)
         for group, (runs, month, day) in groups.items():
             if fake_runs and group == _LAST_GROUP.get(name):
                 runs = 0
-            folder = workspace.group_folder(user, group)
+            folder = workspace.project_folder(user, group)
             for number in range(runs):
                 started = f"2026-{month:02d}-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
                 run = folder / f"run-{number + 1}"
@@ -709,11 +709,11 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
 
 def _runs_group(data: Path) -> Path:
     """The folder of the group the first person opens (their last one)."""
-    from nanoapp_core.workspace import Workspace
+    from nanoapp_core.datafolder import DataFolder
 
-    workspace = Workspace(data)
+    workspace = DataFolder(data)
     user = workspace.users()[0]
-    return workspace.group_folder(user, _LAST_GROUP[user.profile.name])
+    return workspace.project_folder(user, _LAST_GROUP[user.settings.name])
 
 
 def _after_runs_step(window, running, view: AppView, step: str) -> None:  # noqa: ANN001

@@ -500,7 +500,7 @@ def test_callbacks_that_raise_do_not_stop_the_search(run):
         found.cancel()
 
 
-# the drivers a person can choose
+# the drivers a user can choose
 
 
 def test_drivers_lists_every_choice_by_name_with_its_flags():

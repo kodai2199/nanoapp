@@ -24,7 +24,7 @@ from nanoapp_core.experiments import Blocker
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.runcontrol import Request, RunControl, RunRefused
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import StoppedBeforeStart
+from nanoapp_core.runner import StoppedBeforeStart
 
 __all__ = ["Entry", "QueueView", "RunQueue"]
 

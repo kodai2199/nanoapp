@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.runcontrol import RunControl
-from nanoapp_core.session import Settings
+from nanoapp_core.runner import Settings
 
 from tests.bridges_support import core_support, enter_group, gone, real_factory, until
 from tests.run_support import RunSet, collect_pairs

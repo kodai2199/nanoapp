@@ -842,8 +842,8 @@ class Bench(Bridge):
             bench_path = workspace.bench_path(user, key[1])
             earlier = replace(
                 user,
-                profile=replace(
-                    user.profile, last_group=self._shell.previous_group or None
+                settings=replace(
+                    user.settings, last_project=self._shell.previous_group or None
                 ),
             )
             seed = workspace.bench_candidates(earlier, key[1])

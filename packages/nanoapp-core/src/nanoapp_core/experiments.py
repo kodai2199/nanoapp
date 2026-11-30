@@ -57,7 +57,7 @@ class Blocker:
 class Offer:
     """One experiment a plugin offers, or a plugin that cannot be read (`problem`).
 
-    `ref` is what `Session.start` takes for it. With a `problem`, everything but the
+    `ref` is what `Runner.start` takes for it. With a `problem`, everything but the
     plugin's name, version and folder is empty. `blockers` empty: it can start.
     """
 
@@ -217,7 +217,7 @@ def check_parameters(
 ) -> tuple[dict[str, object], dict[str, tuple]]:
     """Convert and check what a form holds: `(converted, problems)`.
 
-    `converted` has every parameter without a problem, as `Session.start` must be given
+    `converted` has every parameter without a problem, as `Runner.start` must be given
     it (float for a float, int for an int, bool, str; a parameter left out is its declared
     default). `problems` is `name -> (code, detail)`, `{}` when all is good: `empty`,
     `not-a-number` (text that is no number, or a number that is not finite),

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from nanoapp_core.settings import FONTS
-from nanoapp_core.workspace import THEMES, ProfileDamaged, User
+from nanoapp_core.datafolder import THEMES, SettingsDamaged, User
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp import fonts
@@ -58,16 +58,16 @@ class Shell(Bridge):
     def update_profile(self, **changes: object) -> None:
         """Save the chosen user's profile with ``changes``.
 
-        OSError when it cannot be written; ProfileDamaged, with the file untouched, when it
+        OSError when it cannot be written; SettingsDamaged, with the file untouched, when it
         exists but cannot be read. Does nothing when there is no user.
         """
         if self._user is None:
             return
-        profile = replace(self._user.profile, **changes)
+        profile = replace(self._user.settings, **changes)
         before = self._get_last_group()
-        if "last_group" in changes:
+        if "last_project" in changes:
             self.previous_group = before
-        self._user = self._context.workspace.save_profile(self._user, profile)
+        self._user = self._context.workspace.save_settings(self._user, profile)
         if self._get_last_group() != before:
             self.lastGroupChanged.emit()
 
@@ -105,10 +105,10 @@ class Shell(Bridge):
         return "" if self._user is None else self._user.folder.name
 
     def _get_user_name(self) -> str:
-        return "" if self._user is None else self._user.profile.name
+        return "" if self._user is None else self._user.settings.name
 
     def _get_last_group(self) -> str:
-        return "" if self._user is None else self._user.profile.last_group or ""
+        return "" if self._user is None else self._user.settings.last_project or ""
 
     def _get_group(self) -> str:
         return self._group
@@ -153,8 +153,8 @@ class Shell(Bridge):
                 user = found[0] if found else None
             if user is None:
                 return "", ""
-            group = user.profile.last_group or ""
-            if group and group not in workspace.groups(user):
+            group = user.settings.last_project or ""
+            if group and group not in workspace.projects(user):
                 group = ""
             return user.folder.name, group
         except OSError, ValueError:
@@ -230,7 +230,7 @@ class Shell(Bridge):
             self._context.save()
         self._user = user
         self._set_group("")
-        self._set_scheme(user.profile.theme)
+        self._set_scheme(user.settings.theme)
         self.userChanged.emit()
         self.lastGroupChanged.emit()
         self.userNameChanged.emit()
@@ -256,7 +256,7 @@ class Shell(Bridge):
     def chooseGroup(self, path: str) -> bool:
         """Work in ``path``, one of the user's groups; remembered in the profile."""
         user = self._user
-        if user is None or path not in self._context.workspace.groups(user):
+        if user is None or path not in self._context.workspace.projects(user):
             self._fail("not-found", path)
             return False
         if (
@@ -266,8 +266,8 @@ class Shell(Bridge):
         ):
             return True
         try:
-            self.update_profile(last_group=path)
-        except ProfileDamaged as error:  # the group still holds for the session
+            self.update_profile(last_project=path)
+        except SettingsDamaged as error:  # the group still holds for the session
             self._fail("damaged-profile", str(error.path))
         self._set_group(path)
         return True
@@ -301,7 +301,7 @@ class Shell(Bridge):
             return False
         try:
             self.update_profile(theme=value)
-        except ProfileDamaged as error:  # the scheme still holds for the session
+        except SettingsDamaged as error:  # the scheme still holds for the session
             self._fail("damaged-profile", str(error.path))
         if self._user is None:
             self._session_scheme = value

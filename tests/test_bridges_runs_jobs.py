@@ -251,7 +251,7 @@ def test_closing_with_a_list_being_read_frees_the_bridge_by_counting_on_the_gui_
     running, context = make(tmp_path)
     bridges = running.bridges
     user = context.workspace.create_user("u")
-    quick_run(context.workspace.group_folder(user, "g") / "r")
+    quick_run(context.workspace.project_folder(user, "g") / "r")
     bridges.users.refresh()
     assert bridges.shell.chooseUser("u")
     assert bridges.shell.chooseGroup("g")
@@ -282,7 +282,7 @@ def test_the_timer_collecting_while_a_list_is_read_never_runs_off_the_gui_thread
         workspace = context.workspace
         user = workspace.create_user("u")
         for index in range(30):
-            quick_run(workspace.group_folder(user, "g") / f"r{index}")
+            quick_run(workspace.project_folder(user, "g") / f"r{index}")
         bridges.users.refresh()
         seen: list[int] = []
         gc.callbacks.append(lambda phase, info: seen.append(threading.get_ident()))

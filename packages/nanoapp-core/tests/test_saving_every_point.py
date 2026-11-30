@@ -1,7 +1,7 @@
 """Every point of a long run reaches the saved table, in order (M6 step 10 Y3, F11).
 
-A real session saving a real run (the test experiment `ignores_stop` emits one point and then
-waits); 100,000 more points then arrive through the session's own point path, in batches as
+A real runner saving a real run (the test experiment `ignores_stop` emits one point and then
+waits); 100,000 more points then arrive through the runner's own point path, in batches as
 the worker sends them. The run is stopped, its folder sealed and read back."""
 
 import importlib.util
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from nanoapp_core import table
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import SaveTo
+from nanoapp_core.runner import SaveTo
 
 HERE = Path(__file__).resolve().parent
 
@@ -22,7 +22,7 @@ def load(name, path):
     return module
 
 
-helpers = load("test_session_helpers_every_point", HERE / "test_session.py")
+helpers = load("test_runner_helpers_every_point", HERE / "test_runner.py")
 crashes = load("test_crashes_helpers_every_point", HERE / "test_crashes.py")
 exp = helpers.exp
 make = helpers.make  # the fixture: a Rig over real workers
@@ -36,18 +36,18 @@ def test_every_point_of_a_long_run_reaches_the_saved_table_in_order(make, tmp_pa
     save = SaveTo(
         tmp_path / "data" / "Graphene FETs",
         user={"folder": "Giulio", "name": "Giulio"},
-        group_name="Graphene FETs",
+        project_name="Graphene FETs",
     )
-    run = rig.session.start(exp("ignores_stop"), save=save)
+    run = rig.runner.start(exp("ignores_stop"), save=save)
     rig.wait_for(lambda events: rig.count_points() >= 1)  # the experiment's own point
     began = time.monotonic()
     for first in range(1, POINTS + 1, BATCH):
         batch = [
             {"vg": float(i), "elapsed": i * 1e-3} for i in range(first, first + BATCH)
         ]
-        rig.session._emit("points", run, points=batch)
+        rig.runner._emit("points", run, points=batch)
     assert time.monotonic() - began < 60
-    rig.session.stop()
+    rig.runner.stop()
     result = rig.finish(60.0)
     assert result.state is RunState.ABORTED and result.safe
     stored = table.open_run(result.folder)

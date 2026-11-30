@@ -1,4 +1,4 @@
-"""Numbers as a person types them, one rule for the whole core. Standard library only.
+"""Numbers as a user types them, one rule for the whole core. Standard library only.
 
 The one rule, the live bench's and the experiments': an optional sign, ASCII digits with
 at most one decimal separator ("." or ","; the comma is never a thousands separator, so

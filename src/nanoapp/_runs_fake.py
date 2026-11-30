@@ -65,7 +65,7 @@ def _record(
         "sample": sample,
         "notes": notes,
         "user": {"folder": "anna-rossi", "name": "Anna Rossi"},
-        "group": group,
+        "project": group,
         "experiment": {
             "plugin": "transfer-curve",
             "entry": "transfer_curve:transfer_curve:tagged",

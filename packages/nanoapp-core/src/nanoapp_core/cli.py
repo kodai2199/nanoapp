@@ -22,16 +22,16 @@ from nanoapp_core.plugins import PluginNotFound
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runstate import RunState
 from nanoapp_core.settings import instruments_path
-from nanoapp_core.session import (
+from nanoapp_core.runner import (
     Event,
     Refused,
     RunResult,
     SaveTo,
-    Session,
+    Runner,
     StoppedBeforeStart,
 )
 from nanoapp_core.table import RecordFormatError, StoredRun, open_run
-from nanoapp_core.workspace import User, Workspace
+from nanoapp_core.datafolder import User, DataFolder
 
 
 class _Usage(_CliError):
@@ -50,17 +50,17 @@ def main(argv=None) -> int:
 
     ``plugins``                 list the plugins found
     ``bench BENCH.toml``        connect every instrument of the bench, show, disconnect
-    ``bench --data DIR --user NAME --group GROUP [--settings DIR]``
+    ``bench --data DIR --user NAME --project PROJECT [--settings DIR]``
                                 the same on the bench of this PC's instruments (in the
-                                settings folder) and the group's channels and limits
+                                settings folder) and the project's channels and limits
     ``run EXPERIMENT --bench BENCH.toml [--set NAME=VALUE ...] [--accept-no-limits]``
                                 run an experiment; Ctrl+C is Stop
-    ``run EXPERIMENT --data DIR --user NAME --group GROUP [--settings DIR] [--set ...]``
+    ``run EXPERIMENT --data DIR --user NAME --project PROJECT [--settings DIR] [--set ...]``
                                 run on the composed bench, saved in the data folder, then
                                 exported (``--name T``, ``--sample T`` and ``--notes T`` go
                                 in the record); without ``--bench`` the bench is this PC's
-                                ``instruments.toml`` and the group's ``bench.toml``
-    ``runs --data DIR [--user NAME] [--group GROUP] [--to csv|feather --out FILE]``
+                                ``instruments.toml`` and the project's ``bench.toml``
+    ``runs --data DIR [--user NAME] [--project PROJECT] [--to csv|feather --out FILE]``
                                 list the runs, newest first
     ``show RUN_FOLDER``         the record, the first points and the end of the log
     ``export RUN_FOLDER --to KIND [--to KIND ...] [--out DIR]``
@@ -70,7 +70,7 @@ def main(argv=None) -> int:
     ``BENCH.toml`` are one file with everything in it. ``--settings`` defaults to the
     system's settings folder for NanoApp. A command
     that cannot do its job prints one plain message to the error stream, with no
-    traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--group``).
+    traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--project``).
     """
     parser = _parser()
     try:
@@ -79,7 +79,7 @@ def main(argv=None) -> int:
             parser.print_help()
             return 1
         if args.command == "runs":
-            return _runs(args.data, args.user, args.group, args.to, args.out)
+            return _runs(args.data, args.user, args.project, args.to, args.out)
         if args.command == "show":
             return _show(args.run_folder)
         if args.command == "export":
@@ -89,7 +89,7 @@ def main(argv=None) -> int:
             return _plugins(folders)
         if args.command == "bench":
             return _bench_command(
-                folders, args.bench, args.data, args.user, args.group, args.settings
+                folders, args.bench, args.data, args.user, args.project, args.settings
             )
         return _run(
             folders,
@@ -99,7 +99,7 @@ def main(argv=None) -> int:
             args.accept_no_limits,
             data=args.data,
             user=args.user,
-            group=args.group,
+            project=args.project,
             settings=args.settings,
             name=args.name,
             sample=args.sample,
@@ -134,13 +134,13 @@ def _parser() -> _Parser:
         "bench",
         nargs="?",
         metavar="BENCH.toml",
-        help="the bench file (or give --data, --user and --group)",
+        help="the bench file (or give --data, --user and --project)",
     )
     bench.add_argument(
-        "--data", metavar="DIR", help="the data folder: use a group's bench"
+        "--data", metavar="DIR", help="the data folder: use a project's bench"
     )
     bench.add_argument("--user", help="with --data: the user")
-    bench.add_argument("--group", help='with --data: the experiment group, e.g. "FETs"')
+    bench.add_argument("--project", help='with --data: the project, e.g. "FETs"')
     bench.add_argument(
         "--settings",
         metavar="DIR",
@@ -156,7 +156,7 @@ def _parser() -> _Parser:
         "--bench",
         metavar="BENCH.toml",
         help="one bench file; without it, --data uses this PC's instruments.toml and the "
-        "group's bench.toml",
+        "project's bench.toml",
     )
     run.add_argument(
         "--set",
@@ -181,7 +181,7 @@ def _parser() -> _Parser:
         "(default: the system's)",
     )
     run.add_argument("--user", help="with --data: the user (made if missing)")
-    run.add_argument("--group", help='with --data: the experiment group, e.g. "FETs"')
+    run.add_argument("--project", help='with --data: the project, e.g. "FETs"')
     run.add_argument("--name", default="", help="with --data: the run's name")
     run.add_argument("--sample", default="", help="with --data: the sample")
     run.add_argument("--notes", default="", help="with --data: notes")
@@ -190,7 +190,7 @@ def _parser() -> _Parser:
     )
     runs.add_argument("--data", required=True, metavar="DIR", help="the data folder")
     runs.add_argument("--user", help="only this user's runs")
-    runs.add_argument("--group", help="only this experiment group's runs")
+    runs.add_argument("--project", help="only this project's runs")
     runs.add_argument(
         "--to", choices=("csv", "feather"), help="write the list to a file"
     )
@@ -268,36 +268,36 @@ def _load_bench(path) -> Bench:
     return bench_module.load(Path(path))
 
 
-def _compose(workspace, found, group, settings) -> bench_module.Composed:
-    """The bench of this PC's instruments and the channels and limits of ``group``.
+def _compose(datafolder, found, project, settings) -> bench_module.Composed:
+    """The bench of this PC's instruments and the channels and limits of ``project``.
 
-    ``found`` is the user, None when there is none yet (then the group has no bench).
+    ``found`` is the user, None when there is none yet (then the project has no bench).
     """
     folder = Path(settings) if settings else system_folders().settings
     instruments = bench_module.load_instruments(instruments_path(folder))
-    bench_group = bench_module.GroupBench({})
+    bench_project = bench_module.ProjectBench({})
     if found is not None:
         try:
-            path = workspace.bench_path(found, group)
+            path = datafolder.bench_path(found, project)
         except ValueError as error:
             raise _CliError(str(error)) from None
-        bench_group = bench_module.load_group(path)
-    return bench_module.compose(instruments, bench_group)
+        bench_project = bench_module.load_project(path)
+    return bench_module.compose(instruments, bench_project)
 
 
-def _bench_command(folders, path, data, user, group, settings) -> int:
+def _bench_command(folders, path, data, user, project, settings) -> int:
     if path is not None:
         return _bench(folders, _load_bench(path), path)
     if data is None:
-        raise _CliError("give BENCH.toml, or --data with --user and --group")
-    if not user or not group:
-        raise _Usage("--data needs --user and --group, say which")
-    workspace = Workspace(Path(data))
+        raise _CliError("give BENCH.toml, or --data with --user and --project")
+    if not user or not project:
+        raise _Usage("--data needs --user and --project, say which")
+    datafolder = DataFolder(Path(data))
     try:
-        found = workspace.user(user)
+        found = datafolder.user(user)
     except LookupError:
         found = None
-    composed = _compose(workspace, found, group, settings)
+    composed = _compose(datafolder, found, project, settings)
     for role, instrument in composed.missing.items():
         print(
             f"warning: {role} is bound to {instrument}, which this PC does not have",
@@ -311,10 +311,10 @@ def _bench(folders, bench, label) -> int:
         print(f"no instruments in {label}")
         return 0
     names = list(bench.instruments)
-    session = Session(folders, bench, on_event=None)
+    runner = Runner(folders, bench, on_event=None)
     try:
         with ThreadPoolExecutor(max_workers=len(names)) as pool:
-            statuses = list(pool.map(session.connect, names))
+            statuses = list(pool.map(runner.connect, names))
             rows = []
             for name, status in zip(names, statuses):
                 instrument = bench.instruments[name]
@@ -337,9 +337,9 @@ def _bench(folders, bench, label) -> int:
                 print("  ".join([*cells, row[4]]).rstrip(), flush=True)
             for name, status in zip(names, statuses):
                 if status.state is State.CONNECTED:
-                    pool.submit(session.disconnect, name)
+                    pool.submit(runner.disconnect, name)
     finally:
-        session.close()
+        runner.close()
     connected = all(status.state is State.CONNECTED for status in statuses)
     return 0 if connected else 1
 
@@ -399,29 +399,29 @@ def _run(
     *,
     data=None,
     user=None,
-    group=None,
+    project=None,
     settings=None,
     name="",
     sample="",
     notes="",
 ) -> int:
-    workspace = None
+    datafolder = None
     found = None
     if data is not None:
-        if not user or not group:
-            raise _Usage("--data needs --user and --group, to say whose run it is")
-        workspace = Workspace(Path(data))
+        if not user or not project:
+            raise _Usage("--data needs --user and --project, to say whose run it is")
+        datafolder = DataFolder(Path(data))
         try:
-            found = workspace.user(user)
+            found = datafolder.user(user)
         except LookupError:
             pass
     composed = None
     if bench_path is not None:
         bench = _load_bench(bench_path)
-    elif workspace is None:
+    elif datafolder is None:
         raise _CliError("--bench required unless --data given")
     else:
-        composed = _compose(workspace, found, group, settings)
+        composed = _compose(datafolder, found, project, settings)
         bench = composed.bench
     try:
         entry = plugins_module.resolve(
@@ -441,32 +441,32 @@ def _run(
         SimpleNamespace(parameters=entry.declared["parameters"]), assignments
     )
     save = None
-    if workspace is not None:
+    if datafolder is not None:
         if found is None:
-            found = workspace.create_user(user)
-        found = workspace.use(found)
+            found = datafolder.create_user(user)
+        found = datafolder.use(found)
         try:
-            folder = workspace.group_folder(found, group)
+            folder = datafolder.project_folder(found, project)
         except ValueError as error:
             raise _CliError(str(error)) from None
         save = SaveTo(
             folder,
-            {"folder": found.folder.name, "name": found.profile.name},
-            group,
+            {"folder": found.folder.name, "name": found.settings.name},
+            project,
             name,
             sample,
             notes,
         )
     printer = _Printer(entry.declared["columns"])
-    session = Session(folders, bench, on_event=printer.event)
+    runner = Runner(folders, bench, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False
     try:
         guard.open()
-        with _CtrlC(session) as ctrl_c:
+        with _CtrlC(runner) as ctrl_c:
             try:
                 try:
-                    session.start(
+                    runner.start(
                         experiment, params, accept_no_limits=accept_no_limits, save=save
                     )
                 except Refused as error:
@@ -480,7 +480,7 @@ def _run(
                         flush=True,
                     )
                     return _EXIT_ABORTED
-                result = _wait(session)
+                result = _wait(runner)
             except KeyboardInterrupt:  # the third Ctrl+C: the user gave up waiting
                 gave_up = True
                 print(
@@ -490,7 +490,7 @@ def _run(
                     flush=True,
                 )
                 return _EXIT_ABORTED
-        session.close()  # also delivers the events still queued, rows included
+        runner.close()  # also delivers the events still queued, rows included
         printer.show_header()
         code = _report(result, printer.rows)
         if result.folder is not None:
@@ -499,7 +499,7 @@ def _run(
     finally:
         try:
             if not gave_up:
-                session.close()
+                runner.close()
         finally:  # the PC is released on every path, a failing close included
             guard.close()
 
@@ -508,8 +508,8 @@ class _CtrlC:
     """Ctrl+C during a run is Stop, by a handler and not by an exception.
 
     The handler only counts the presses (no lock, no I/O: it may have interrupted any code
-    of the session); a watcher thread does the rest. The first press asks the session to
-    stop (until the session takes it: it may not have started yet) and says so; the second
+    of the runner); a watcher thread does the rest. The first press asks the runner to
+    stop (until the runner takes it: it may not have started yet) and says so; the second
     says the instruments are still being brought to their safe state; the third gives up:
     the default handler is back and KeyboardInterrupt is raised in the main thread, which
     leaves the run to the drivers (they make their channels safe when their input closes).
@@ -519,8 +519,8 @@ class _CtrlC:
 
     _POLL = 0.05
 
-    def __init__(self, session: Session) -> None:
-        self._session = session
+    def __init__(self, runner: Runner) -> None:
+        self._runner = runner
         self._presses: list[int] = []
         self._done = threading.Event()
         self._old = None
@@ -576,10 +576,10 @@ class _CtrlC:
                     )
             if asking:
                 try:
-                    taken = self._session.stop()
+                    taken = self._runner.stop()
                 except Exception:
                     taken = False
-                if taken or self._session.wait(0) is not None:
+                if taken or self._runner.wait(0) is not None:
                     asking = False
 
 
@@ -608,22 +608,22 @@ def _warn(text: str) -> None:
 
 
 def _after_save(folder: Path, user: User) -> None:
-    """Export what the user's profile asks for, then say where everything is.
+    """Export what the user's settings asks for, then say where everything is.
 
     An export that fails is printed and logged; it never changes the exit code.
     """
     print(f"run folder: {folder}", flush=True)
-    written, problems = export_module.after_run(folder, user.profile.export_after_run)
+    written, problems = export_module.after_run(folder, user.settings.export_after_run)
     for path in written:
         print(f"exported: {path}", flush=True)
     for text in problems:
         print(f"warning: {text}", file=sys.stderr, flush=True)
 
 
-def _wait(session: Session) -> RunResult:
+def _wait(runner: Runner) -> RunResult:
     """Wait for the end of the run. Ctrl+C reaches it through `_CtrlC`, not here."""
     while True:
-        result = session.wait(0.1)
+        result = runner.wait(0.1)
         if result is not None:
             return result
 
@@ -664,23 +664,26 @@ def _local(stamp, seconds=False) -> str:
     return moment.strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
 
 
-def _runs(data, user, group, to, out) -> int:
+def _runs(data, user, project, to, out) -> int:
     if to is not None and not out:
         raise _CliError("--to needs --out, the file to write")
     data = Path(data)
-    workspace = Workspace(data)
+    datafolder = DataFolder(data)
     bases = [data]
     if user is not None:
         try:
-            bases = [workspace.user(user).folder]
+            bases = [datafolder.user(user).folder]
         except LookupError as error:
             raise _CliError(str(error)) from None
-    if group is not None:
+    if project is not None:
         if user is None:
-            bases = [u.folder for u in workspace.users()]
-        parts = group.replace("\\", "/").split("/")
-        bases = [base.joinpath(*map(folder_name, parts)) for base in bases]
-    found = [run for base in bases for run in workspace.runs(base)]
+            bases = [u.folder for u in datafolder.users()]
+        if "/" in project or "\\" in project:
+            raise _CliError(
+                f"{project!r} is not a project name: a project cannot hold another project."
+            )
+        bases = [base / folder_name(project) for base in bases]
+    found = [run for base in bases for run in datafolder.runs(base)]
     found.sort(key=lambda r: (r.started, r.folder.as_posix()), reverse=True)
     if not found:
         print("No runs.")
@@ -730,7 +733,7 @@ def _show(folder) -> int:
         f"({experiment.get('plugin')} {experiment.get('version')})",
     )
     line("user", user.get("name") or "")
-    line("group", record.get("group") or "")
+    line("project", record.get("project") or "")
     for label in ("name", "sample", "notes"):
         if record.get(label):
             line(label, _one_line(record[label]))

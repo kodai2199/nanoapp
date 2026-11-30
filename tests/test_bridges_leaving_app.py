@@ -51,7 +51,7 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
     folder = bridges.users.create("u")
     assert bridges.shell.chooseUser(folder)
     user = context.workspace.user(folder)
-    made = context.workspace.group_folder(user, "g")
+    made = context.workspace.project_folder(user, "g")
     bridges.groups.refresh()
     assert bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
     until(

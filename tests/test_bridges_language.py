@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges.context import AppContext
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 from PySide6.QtCore import QCoreApplication
 
 from tests.bridges_support import collect
@@ -171,9 +171,9 @@ def test_with_a_user_the_choice_is_saved_in_the_profile_and_restored(
     one.shell.chooseUser("a")
     assert one.language.language == "en"
     assert one.language.setLanguage("it")
-    ws = Workspace(one.context.data_folder)
-    assert ws.user("a").profile.language == "it"
-    assert ws.user("b").profile.language == "en"
+    ws = DataFolder(one.context.data_folder)
+    assert ws.user("a").settings.language == "it"
+    assert ws.user("b").settings.language == "en"
     one.shell.chooseUser("b")
     assert one.language.language == "en" and hello() == "Hello"
     one.shell.chooseUser("a")
@@ -190,9 +190,9 @@ def test_a_profile_language_that_is_not_available_falls_back_to_english(
     one.shell.chooseUser("a")
     one.language.setLanguage("it")
     one.users.create("b")
-    ws = Workspace(one.context.data_folder)
-    ws.save_profile(
-        ws.user("b"), ws.user("b").profile.__class__(name="b", language="de")
+    ws = DataFolder(one.context.data_folder)
+    ws.save_settings(
+        ws.user("b"), ws.user("b").settings.__class__(name="b", language="de")
     )
     one.shell.chooseUser("b")
     assert one.language.language == "en" and hello() == "Hello"
@@ -219,7 +219,7 @@ def test_a_damaged_profile_is_never_overwritten_by_the_language(
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
     folder = one.users.create("Anna")
-    path = one.context.data_folder / folder / "profile.json"
+    path = one.context.data_folder / folder / "settings.json"
     path.write_bytes(b'{"name": "Anna Maria", BROKEN')
     one.shell.chooseUser(folder)
     failures = collect(one.language)

@@ -1,6 +1,6 @@
-"""Lending the bench's instruments to a run: the session's side.
+"""Lending the bench's instruments to a run: the runner's side.
 
-A session built on a loan's instruments borrows them: it never connects, disconnects or
+A runner built on a loan's instruments borrows them: it never connects, disconnects or
 closes one, every way a run can end leaves them connected, and `give_back(result)` brings
 the bench back (with what the run could not make safe). Each loan is made from a live bench
 over file meters, and the run is a real experiment in a real worker.
@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench, session as session_module
+from nanoapp_core import bench, runner as runner_module
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Refused, SaveTo, Session, Settings
+from nanoapp_core.runner import Refused, SaveTo, Runner, Settings
 from nanoapp_sdk._protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
@@ -39,7 +39,7 @@ requests = lending.requests
 bench_traffic = lending.bench_traffic
 bench_rig = lending.bench_rig
 until = lending.until
-group = lending.group
+project = lending.project
 instrument = lending.instrument
 FULL = lending.FULL
 BOTH = lending.BOTH
@@ -56,8 +56,8 @@ linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 @pytest.fixture(autouse=True)
 def short_waits(monkeypatch):
     """A broken ending must fail a test in seconds, not hold it for a minute."""
-    monkeypatch.setattr(session_module, "_CLOSE_WAIT", 3.0)
-    monkeypatch.setattr(session_module, "_SETTLE_WAIT", 3.0, raising=False)
+    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 3.0)
+    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 3.0, raising=False)
 
 
 def exp(name):
@@ -65,12 +65,14 @@ def exp(name):
 
 
 def save_to(tmp_path, name="e"):
-    return SaveTo(tmp_path / "data" / "Group", user=USER, group_name="Group", name=name)
+    return SaveTo(
+        tmp_path / "data" / "Project", user=USER, project_name="Project", name=name
+    )
 
 
 def two_rig(make_rig, tmp_path, limits=SLOW, **kwargs):
     """gate on meter m, drain on meter n: both connected, the bench reading."""
-    roles = group(gate=("m:a", limits), drain=("n:a", limits))
+    roles = project(gate=("m:a", limits), drain=("n:a", limits))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles, **kwargs)
     rig.connected("m", "n")
     rig.wait_until(
@@ -82,25 +84,25 @@ def two_rig(make_rig, tmp_path, limits=SLOW, **kwargs):
 
 @pytest.fixture
 def borrow(make_rig, lend):
-    """`borrow(rig, roles)` lends and builds a session on the loan; sessions are closed
+    """`borrow(rig, roles)` lends and builds a runner on the loan; runners are closed
     (the instruments stay) and every loan given back before the rigs close."""
-    sessions = []
+    runners = []
 
     def take(rig, roles=BOTH, **settings):
         loan = lend(rig, roles, expect=None)
-        session = Session(
+        runner = Runner(
             [support.REPO / "plugins", support.PLUGINS],
             loan.bench,
             on_event=lambda event: event.run and loan.expect(event.run),
             instruments=loan.instruments,
             settings=Settings(env=support.ENV, **settings),
         )
-        sessions.append(session)
-        return loan, session
+        runners.append(runner)
+        return loan, runner
 
     yield take
-    for session in sessions:
-        session.close()
+    for runner in runners:
+        runner.close()
 
 
 def wait_for_voltage(tmp_path, name="m"):
@@ -111,10 +113,10 @@ def wait_for_voltage(tmp_path, name="m"):
 
 
 def back_to_normal(
-    rig, loan, session, result, *, same_pids, calls_=None, names=("m", "n")
+    rig, loan, runner, result, *, same_pids, calls_=None, names=("m", "n")
 ):
     """What every ending owes the bench: the instruments connected, the bench reading."""
-    session.close()  # a borrowed session leaves them open
+    runner.close()  # a borrowed runner leaves them open
     for name in names:
         until(
             lambda: rig.instrument_view(name).state == "connected", f"{name} connected"
@@ -142,11 +144,11 @@ def test_a_run_through_a_loan_connects_nothing_and_the_bench_reads_after(
     until(lambda: len(bench_traffic) >= 4, "the bench's reads")
     pids = rig.live.pids()
     calls.clear()
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     at_lend = list(bench_traffic)
     first = len(requests)
-    session.start(exp("sweep"), {"stop": 1.0, "step": 0.5}, save=save_to(tmp_path))
-    result = session.wait(WAIT)
+    runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5}, save=save_to(tmp_path))
+    result = runner.wait(WAIT)
     assert result.state is RunState.DONE and result.safe and not result.not_safe
     assert bench_traffic == at_lend  # the bench sent nothing from lend to the end
     assert rig.live.pids() == pids and calls == []
@@ -157,7 +159,7 @@ def test_a_run_through_a_loan_connects_nothing_and_the_bench_reads_after(
         "run.end",
     ]  # one run on the driver: the run's, not the bench's
     assert filemeter.last(tmp_path / "m") == ZERO
-    back_to_normal(rig, loan, session, result, same_pids=pids, calls_=calls)
+    back_to_normal(rig, loan, runner, result, same_pids=pids, calls_=calls)
     until(lambda: len(bench_traffic) > len(at_lend), "the bench to read again")
     assert not rig.view().problems
 
@@ -165,8 +167,8 @@ def test_a_run_through_a_loan_connects_nothing_and_the_bench_reads_after(
 @linux_only
 def test_the_readings_of_a_real_run_reach_the_view(make_rig, tmp_path, borrow):
     rig = two_rig(make_rig, tmp_path)
-    loan, session = borrow(rig)
-    session.start(exp("sweep"), LONG)
+    loan, runner = borrow(rig)
+    runner.start(exp("sweep"), LONG)
     rig.wait_until(
         lambda v: (
             (rig.role("gate").output or 0.0) > 0.0 and rig.role("drain").output == 0.1
@@ -181,58 +183,58 @@ def test_the_readings_of_a_real_run_reach_the_view(make_rig, tmp_path, borrow):
         what="the run's readings in the view",
     )
     assert rig.view().lent
-    assert session.stop()
-    result = session.wait(WAIT)
+    assert runner.stop()
+    result = runner.wait(WAIT)
     assert result.state is RunState.ABORTED and result.safe
     rig.wait_until(  # the last notice, after safe: everything at zero
         lambda v: rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0,
         what="the outputs back at zero in the view",
     )
-    back_to_normal(rig, loan, session, result, same_pids=None)
+    back_to_normal(rig, loan, runner, result, same_pids=None)
 
 
 # 2. every ending leaves the instruments connected
 
 
-def end_done(rig, tmp_path, session, token_):
-    session.start(exp("sweep"), {"stop": 1.0, "step": 0.5})
-    return session.wait(WAIT)
+def end_done(rig, tmp_path, runner, token_):
+    runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5})
+    return runner.wait(WAIT)
 
 
-def end_stop(rig, tmp_path, session, token_):
-    session.start(exp("sweep"), LONG)
+def end_stop(rig, tmp_path, runner, token_):
+    runner.start(exp("sweep"), LONG)
     wait_for_voltage(tmp_path)
-    assert session.stop()
-    return session.wait(WAIT)
+    assert runner.stop()
+    return runner.wait(WAIT)
 
 
-def end_error(rig, tmp_path, session, token_):
-    session.start(exp("divides"))
-    return session.wait(WAIT)
+def end_error(rig, tmp_path, runner, token_):
+    runner.start(exp("divides"))
+    return runner.wait(WAIT)
 
 
-def end_close(rig, tmp_path, session, token_):
-    session.start(exp("sweep"), LONG)
+def end_close(rig, tmp_path, runner, token_):
+    runner.start(exp("sweep"), LONG)
     wait_for_voltage(tmp_path)
-    session.close()
-    return session.wait(WAIT)
+    runner.close()
+    return runner.wait(WAIT)
 
 
-def end_experiment_killed(rig, tmp_path, session, token_):
-    session.start(exp("sweep"), LONG)
+def end_experiment_killed(rig, tmp_path, runner, token_):
+    runner.start(exp("sweep"), LONG)
     wait_for_voltage(tmp_path)
     drivers = rig.live.pids()
     found = support.processes_with(token_) or []
     for pid in [p for p in found if p not in drivers and p != os.getpid()]:
         support.kill(pid)
-    return session.wait(WAIT)
+    return runner.wait(WAIT)
 
 
-def end_driver_killed(rig, tmp_path, session, token_):
-    session.start(exp("sweep"), LONG)
+def end_driver_killed(rig, tmp_path, runner, token_):
+    runner.start(exp("sweep"), LONG)
     wait_for_voltage(tmp_path)
     support.kill(rig.live.pids()[0])
-    return session.wait(WAIT)
+    return runner.wait(WAIT)
 
 
 @pytest.mark.parametrize(
@@ -253,15 +255,15 @@ def test_every_ending_of_a_borrowed_run_leaves_the_instruments_connected(
     rig = two_rig(make_rig, tmp_path)
     pids = rig.live.pids()
     calls.clear()
-    loan, session = borrow(rig)
-    result = ending(rig, tmp_path, session, token)
+    loan, runner = borrow(rig)
+    result = ending(rig, tmp_path, runner, token)
     assert result is not None and result.state is state
     assert result.safe and not result.not_safe
     killed = ending is end_driver_killed
     back_to_normal(
         rig,
         loan,
-        session,
+        runner,
         result,
         same_pids=None if killed else pids,
         calls_=None if killed else calls,
@@ -276,20 +278,20 @@ def test_a_stop_during_the_start_of_a_borrowed_run_leaves_the_instruments_alone(
     rig = two_rig(make_rig, tmp_path)
     pids = rig.live.pids()
     calls.clear()
-    loan, session = borrow(rig)
-    real = Session._connect_used
+    loan, runner = borrow(rig)
+    real = Runner._connect_used
 
     def connect_used(self, used):
         assert self.stop()  # remembered: the start ends with StoppedBeforeStart
         return real(self, used)
 
-    monkeypatch.setattr(Session, "_connect_used", connect_used)
-    with pytest.raises(session_module.StoppedBeforeStart) as caught:
-        session.start(exp("sweep"))
+    monkeypatch.setattr(Runner, "_connect_used", connect_used)
+    with pytest.raises(runner_module.StoppedBeforeStart) as caught:
+        runner.start(exp("sweep"))
     monkeypatch.undo()
     result = getattr(caught.value, "run_result", None)
     assert filemeter.voltages(tmp_path / "m") == []
-    back_to_normal(rig, loan, session, result, same_pids=pids, calls_=calls)
+    back_to_normal(rig, loan, runner, result, same_pids=pids, calls_=calls)
 
 
 # 3. not safe
@@ -299,21 +301,21 @@ def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
     make_rig, tmp_path, borrow, monkeypatch
 ):
     rig = two_rig(make_rig, tmp_path)
-    loan, session = borrow(rig)
-    real = Session._ask_safe
+    loan, runner = borrow(rig)
+    real = Runner._ask_safe
 
     def ask_safe(self, run, name):
         if name == "n":
             raise RemoteError("Broken", "the output cannot be set to zero")
         return real(self, run, name)
 
-    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
-    session.start(exp("sweep"), LONG)
+    monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
+    runner.start(exp("sweep"), LONG)
     rig.wait_until(  # the last values the run told: what the bench will show
         lambda v: rig.role("drain").output == 0.1, what="drain at 0.1 in the view"
     )
-    assert session.stop()
-    result = session.wait(WAIT)
+    assert runner.stop()
+    result = runner.wait(WAIT)
     monkeypatch.undo()
     assert result.safe is False and result.not_safe
     assert any("n" in text for text in result.not_safe)
@@ -342,7 +344,7 @@ def test_a_result_that_is_safe_or_missing_changes_nothing_in_the_bench(
     loan.give_back(None)  # the run never began
     assert rig.view().zero.not_safe == ()
     loan = lend(rig, BOTH)
-    ok = session_module.RunResult("r", RunState.DONE, None, None, True, ())
+    ok = runner_module.RunResult("r", RunState.DONE, None, None, True, ())
     loan.give_back(ok)
     assert rig.view().zero.not_safe == () and not rig.view().lent
 
@@ -353,54 +355,54 @@ def test_a_result_that_is_safe_or_missing_changes_nothing_in_the_bench(
 def test_a_role_accepted_without_limits_runs_and_is_recorded_and_another_is_refused(
     make_rig, tmp_path, borrow
 ):
-    roles = group(gate="m:a", drain=("n:a", SLOW))
+    roles = project(gate="m:a", drain=("n:a", SLOW))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("m", "n")
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     assert loan.accepted == frozenset()
     params = {"stop": 1.0, "step": 0.5}
     # nobody accepted it: refused, naming the channel; nor does accepting another help
     for accepted in (False, [], ["drain"]):
         with pytest.raises(Refused, match="m:a"):
-            session.start(exp("sweep"), params, accept_no_limits=accepted)
+            runner.start(exp("sweep"), params, accept_no_limits=accepted)
     assert filemeter.voltages(tmp_path / "m") == []
-    session.start(
+    runner.start(
         exp("sweep"), params, accept_no_limits=["gate"], save=save_to(tmp_path, "one")
     )
-    result = session.wait(WAIT)
+    result = runner.wait(WAIT)
     assert result.state is RunState.DONE and result.safe
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
     assert record["no_limits"]["instruments"] == ["m:a"]  # drain had limits
-    session.start(exp("sweep"), params, accept_no_limits=True)
-    assert session.wait(WAIT).state is RunState.DONE
-    back_to_normal(rig, loan, session, result, same_pids=None)
+    runner.start(exp("sweep"), params, accept_no_limits=True)
+    assert runner.wait(WAIT).state is RunState.DONE
+    back_to_normal(rig, loan, runner, result, same_pids=None)
 
 
 def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
     make_rig, tmp_path, borrow
 ):
-    roles = group(gate=("m:a", {"max_voltage": 1.0}), drain=("n:a", SLOW))
+    roles = project(gate=("m:a", {"max_voltage": 1.0}), drain=("n:a", SLOW))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("m", "n")
     rig.live.warn("gate")
     rig.now += 11.0
     rig.wait_until(lambda v: rig.role("gate").warning_remaining == 0.0)
     rig.live.accept("gate")
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     assert loan.accepted == frozenset({"gate"})
     assert loan.bench.instruments["m"].limits_for("a") == {"max_voltage": 1.0}
-    session.start(
+    runner.start(
         exp("sweep"),
         {"stop": 2.0, "step": 0.5},
         accept_no_limits=loan.accepted,
         save=save_to(tmp_path, "partial"),
     )
-    result = session.wait(WAIT)
+    result = runner.wait(WAIT)
     # what the bench's own run does with a 2 V ask under a 1 V cap: nothing above 1 V
     assert all(abs(volts) <= 1.0 for _, volts in filemeter.voltages(tmp_path / "m"))
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
     assert record["no_limits"]["instruments"] == ["m:a"]  # still named as without
-    back_to_normal(rig, loan, session, result, same_pids=None)
+    back_to_normal(rig, loan, runner, result, same_pids=None)
 
 
 def test_the_run_record_says_which_instruments_are_simulated(
@@ -411,28 +413,28 @@ def test_the_run_record_says_which_instruments_are_simulated(
     )
     rig = make_rig(
         instruments=[sim, instrument(tmp_path, "m")],
-        roles=group(gate=("sim:a", FULL), drain=("m:b", FULL)),
+        roles=project(gate=("sim:a", FULL), drain=("m:b", FULL)),
         simulated=True,
         waits=support.Waits("real"),
     ).open()
     rig.connected("sim", "m")
-    loan, session = borrow(rig)
+    loan, runner = borrow(rig)
     assert loan.simulated == frozenset({"sim"})
-    session.start(
+    runner.start(
         exp("sweep"), {"stop": 1.0, "step": 0.5}, save=save_to(tmp_path, "simulated")
     )
-    result = session.wait(WAIT)
+    result = runner.wait(WAIT)
     assert result.state is RunState.DONE
     record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
     rows = {row["name"]: row for row in record["instruments"]}
     assert rows["sim"]["simulated"] is True and rows["m"]["simulated"] is False
-    back_to_normal(rig, loan, session, result, same_pids=None, names=("sim", "m"))
+    back_to_normal(rig, loan, runner, result, same_pids=None, names=("sim", "m"))
 
 
-# 5. a borrowing session
+# 5. a borrowing runner
 
 
-def test_a_borrowing_session_never_connects_and_names_an_instrument_not_connected(
+def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected(
     make_rig, tmp_path, calls
 ):
     rig = bench_rig(make_rig, tmp_path)
@@ -449,7 +451,7 @@ def test_a_borrowing_session_never_connects_and_names_an_instrument_not_connecte
         },
         "roles": {"gate": "m:a", "drain": "m:b", "inst": "m"},
     }
-    session = Session(
+    runner = Runner(
         [support.REPO / "plugins", support.PLUGINS],
         bench.parse(data),
         instruments=rig.live.instruments,
@@ -457,32 +459,32 @@ def test_a_borrowing_session_never_connects_and_names_an_instrument_not_connecte
     )
     try:
         with pytest.raises(Refused, match="m"):
-            session.start(exp("sweep"))
+            runner.start(exp("sweep"))
         with pytest.raises(Refused):
-            session.connect("m")
+            runner.connect("m")
         with pytest.raises(Refused):
-            session.disconnect("m")
+            runner.disconnect("m")
         assert calls == []
         assert rig.instrument_view("m").state != "connected"
     finally:
-        session.close()
+        runner.close()
     assert calls == []  # closing it closed nothing of the bench's
     assert rig.live.instruments.status("m").name == "m"
 
 
-def test_a_session_without_instruments_still_records_simulated(tmp_path, token):
-    session_tests = load("test_session_for_lend", HERE / "test_session.py")
-    session = Session(
+def test_a_runner_without_instruments_still_records_simulated(tmp_path, token):
+    runner_tests = load("test_runner_for_lend", HERE / "test_runner.py")
+    runner = Runner(
         [support.PLUGINS],
-        bench.parse(session_tests.bench_data(tmp_path)),
+        bench.parse(runner_tests.bench_data(tmp_path)),
         settings=Settings(env=support.ENV),
     )
     try:
-        session.start(
+        runner.start(
             exp("sweep"), {"stop": 1.0, "step": 0.5}, save=save_to(tmp_path, "plain")
         )
-        result = session.wait(WAIT)
+        result = runner.wait(WAIT)
         record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
         assert [row["simulated"] for row in record["instruments"]] == [False]
     finally:
-        session.close()
+        runner.close()

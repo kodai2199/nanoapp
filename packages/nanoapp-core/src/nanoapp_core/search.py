@@ -1,6 +1,6 @@
 """Ask every installed driver which instruments it can find.
 
-`drivers` lists what a person can choose in "By address"; `Search` runs one short-lived
+`drivers` lists what a user can choose in "By address"; `Search` runs one short-lived
 worker per driver, all at once, so a slow, hanging or crashing driver never delays or
 loses what another found.
 """
@@ -58,7 +58,7 @@ class Searched:
 
 @dataclass(frozen=True)
 class DriverInfo:
-    """A driver a person can choose for an instrument, or a plugin that has none to offer.
+    """A driver a user can choose for an instrument, or a plugin that has none to offer.
 
     `problem` is a plain sentence when it cannot be used (the plugin has a problem, or is
     not for this system); `needs` lists what the plugin says must be installed.
@@ -124,7 +124,7 @@ def _entries(
 
 
 def drivers(plugins: Sequence[Plugin], *, simulated: bool) -> list[DriverInfo]:
-    """Every driver a person can choose, by driver name; simulated ones only if `simulated`."""
+    """Every driver a user can choose, by driver name; simulated ones only if `simulated`."""
     system = current_system()
     infos = []
     for plugin, entry in _entries(plugins, simulated):

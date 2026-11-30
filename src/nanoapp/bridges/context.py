@@ -17,7 +17,7 @@ from nanoapp_core.settings import (
     load_settings,
     save_settings,
 )
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 
 log = logging.getLogger("nanoapp.app")
 
@@ -71,7 +71,7 @@ class AppContext:
     # The folders of the runs going now (the Bench bridge puts the run hub's here unless a test did);
     # a run that is going is not trashed and keeps its notes in its writer.
     active_runs: Callable[[], Collection[Path]] = _no_runs
-    _workspace: Workspace | None = field(default=None, init=False, repr=False)
+    _workspace: DataFolder | None = field(default=None, init=False, repr=False)
 
     @classmethod
     def load(cls, folders: SystemFolders | None = None) -> AppContext:
@@ -98,10 +98,10 @@ class AppContext:
         return self.settings.data_folder or self.folders.data
 
     @property
-    def workspace(self) -> Workspace:
+    def workspace(self) -> DataFolder:
         """The workspace of the current data folder; a new one after the folder changes."""
         if self._workspace is None or self._workspace.data_folder != self.data_folder:
-            self._workspace = Workspace(self.data_folder)
+            self._workspace = DataFolder(self.data_folder)
         return self._workspace
 
     def save(self) -> None:

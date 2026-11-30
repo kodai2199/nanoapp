@@ -139,7 +139,7 @@ def test_sdk_may_not_import_the_core() -> None:
     [
         ("import json\nfrom nanoapp import app\nfrom . import theme", []),
         ("from PySide6.QtGui import QGuiApplication\nimport PySide6", []),
-        ("from nanoapp_core import workspace\nimport nanoapp_core.settings", []),
+        ("from nanoapp_core import datafolder\nimport nanoapp_core.settings", []),
         ("from nanoapp_sdk import roles", ["nanoapp_sdk"]),
         ("def late():\n    import transfer_curve\n", ["transfer_curve"]),
         ("from numpy import array", ["numpy"]),

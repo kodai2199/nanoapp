@@ -5,7 +5,7 @@ import threading
 import pytest
 from nanoapp_core.experiments import Blocker
 from nanoapp_core.runcontrol import Request, RunRefused
-from nanoapp_core.session import Refused
+from nanoapp_core.runner import Refused
 
 from tests.bridges_support import settle, until
 from tests.run_support import (

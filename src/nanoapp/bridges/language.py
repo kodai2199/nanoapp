@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.workspace import ProfileDamaged
+from nanoapp_core.datafolder import SettingsDamaged
 from PySide6.QtCore import (
     Property,
     QCoreApplication,
@@ -115,7 +115,7 @@ class Language(Bridge):
 
     def _on_user_chosen(self, _folder: str) -> None:
         user = self._shell.current_user()
-        self._apply(user.profile.language if user is not None else "en")
+        self._apply(user.settings.language if user is not None else "en")
 
     @Slot(str, result=bool)
     @guarded(False)
@@ -126,7 +126,7 @@ class Language(Bridge):
             return False
         try:
             self._shell.update_profile(language=code)
-        except ProfileDamaged as error:  # the language still holds for the session
+        except SettingsDamaged as error:  # the language still holds for the session
             self._fail("damaged-profile", str(error.path))
         self._apply(code)
         self._context.settings.language = code

@@ -1,7 +1,7 @@
 """One run, controlled: `RunControl` on a live bench over file meters, with real workers.
 
 Every ending owes the same: the loan back exactly once with the run's result, the PC
-released exactly once, the session closed (in that order), the bench reading again, and a
+released exactly once, the runner closed (in that order), the bench reading again, and a
 view that tells the truth. The keep-awake and the sleep watch are fakes; the clock is a
 variable the tests move.
 """
@@ -17,11 +17,11 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import record, runcontrol
-from nanoapp_core import session as session_module
+from nanoapp_core import runner as runner_module
 from nanoapp_core.live import BenchRefused
 from nanoapp_core.runcontrol import Request, RunControl, RunRefused
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Refused, SaveTo, Session, Settings, StoppedBeforeStart
+from nanoapp_core.runner import Refused, SaveTo, Runner, Settings, StoppedBeforeStart
 
 HERE = Path(__file__).resolve().parent
 
@@ -38,7 +38,7 @@ support = lending.support
 make_rig = lending.make_rig
 token = lending.token
 until = lending.until
-group = lending.group
+project = lending.project
 bench_rig = lending.bench_rig
 WAIT = lending.WAIT
 filemeter = support.filemeter
@@ -54,8 +54,8 @@ linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 @pytest.fixture(autouse=True)
 def short_waits(monkeypatch):
     """A broken ending must fail a test in seconds, not hold it for a minute."""
-    monkeypatch.setattr(session_module, "_CLOSE_WAIT", 3.0)
-    monkeypatch.setattr(session_module, "_SETTLE_WAIT", 3.0, raising=False)
+    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 3.0)
+    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 3.0, raising=False)
     monkeypatch.setattr(runcontrol, "_SLEEP_CHECK", 0.02)
 
 
@@ -64,7 +64,7 @@ def ref(name):
 
 
 def two_rig(make_rig, tmp_path, limits=SLOW, **kwargs):
-    roles = group(gate=("m:a", limits), drain=("n:a", limits))
+    roles = project(gate=("m:a", limits), drain=("n:a", limits))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles, **kwargs)
     rig.connected("m", "n")
     rig.wait_until(
@@ -160,15 +160,15 @@ class Bundle:
         self.spy = Spy(rig.live, self.order)
         self.awake = FakeAwake(self.order, why)
         self.closed = []
-        real = Session.close
+        real = Runner.close
         order, closed = self.order, self.closed
 
-        def close(session):
-            closed.append(session)
-            real(session)
-            order.append("session closed")
+        def close(runner):
+            closed.append(runner)
+            real(runner)
+            order.append("runner closed")
 
-        monkeypatch.setattr(Session, "close", close)
+        monkeypatch.setattr(Runner, "close", close)
         self.rc = RunControl(
             self.spy,
             FOLDERS,
@@ -185,9 +185,9 @@ class Bundle:
 
     def save(self, request):
         return SaveTo(
-            self.tmp_path / "data" / "Group",
+            self.tmp_path / "data" / "Project",
             user=USER,
-            group_name="Group",
+            project_name="Project",
             name=request.name,
             sample=request.sample,
             notes=request.notes,
@@ -235,8 +235,8 @@ class Bundle:
     def settled(self, *, held=True):
         """What every ending owes: once each, in order, and the bench reading again."""
         self.rc.wait(WAIT)
-        until(lambda: self.order[-1:] == ["session closed"], "the ending")
-        expected = ["loan back"] + (["released"] if held else []) + ["session closed"]
+        until(lambda: self.order[-1:] == ["runner closed"], "the ending")
+        expected = ["loan back"] + (["released"] if held else []) + ["runner closed"]
         assert self.order == expected
         assert len(self.spy.loans) == len(self.spy.given) == 1
         assert len(self.closed) == 1
@@ -295,7 +295,7 @@ def test_a_run_from_start_to_the_loan_back(control):
     assert view.started is not None and view.no_limits == () and view.awake is None
     # the folder is the one the name promised (the clock may have moved on a second)
     assert view.folder == result.folder
-    assert view.folder.parent == b.tmp_path / "data" / "Group"
+    assert view.folder.parent == b.tmp_path / "data" / "Project"
     assert view.folder.name[18:] == before[18:] and "drain_v=0.25V" in before
     assert [p["vg"] for p in b.points] == [0.0, 0.5, 1.0]
     states = b.states()
@@ -460,13 +460,13 @@ def test_a_stop_during_the_start_leaves_nothing_began_and_the_loan_back(
     control, monkeypatch
 ):
     b = control()
-    real = Session._connect_used
+    real = Runner._connect_used
 
     def connect_used(self, used):
-        assert b.rc.stop()  # remembered by the session
+        assert b.rc.stop()  # remembered by the runner
         return real(self, used)
 
-    monkeypatch.setattr(Session, "_connect_used", connect_used)
+    monkeypatch.setattr(Runner, "_connect_used", connect_used)
     with pytest.raises(StoppedBeforeStart):
         b.rc.start(long_run())
     monkeypatch.undo()
@@ -478,16 +478,16 @@ def test_a_stop_during_the_start_leaves_nothing_began_and_the_loan_back(
     assert b.rc.wait(0) is None
 
 
-def test_a_stop_before_the_session_exists_is_honoured(control, monkeypatch):
+def test_a_stop_before_the_runner_exists_is_honoured(control, monkeypatch):
     b = control()
-    real = Session.__init__
+    real = Runner.__init__
 
     def init(self, *args, **kwargs):
-        # the stop arrives while `start` has lent and not yet made its session
+        # the stop arrives while `start` has lent and not yet made its runner
         assert b.rc.stop()
         real(self, *args, **kwargs)
 
-    monkeypatch.setattr(Session, "__init__", init)
+    monkeypatch.setattr(Runner, "__init__", init)
     with pytest.raises(StoppedBeforeStart):
         b.rc.start(long_run())
     monkeypatch.undo()
@@ -497,10 +497,10 @@ def test_a_stop_before_the_session_exists_is_honoured(control, monkeypatch):
 
 def test_an_exception_inside_save_ends_the_start_the_same_way(control):
     def save(request):
-        raise RuntimeError("the group folder cannot be made")
+        raise RuntimeError("the project folder cannot be made")
 
     b = control(save=save)
-    with pytest.raises(RuntimeError, match="group folder"):
+    with pytest.raises(RuntimeError, match="project folder"):
         b.rc.start(tagged())
     b.settled()
     assert b.spy.given == [None]
@@ -508,15 +508,13 @@ def test_an_exception_inside_save_ends_the_start_the_same_way(control):
     assert filemeter.voltages(b.tmp_path / "m") == []
 
 
-def test_a_refusal_of_the_session_is_raised_and_the_loan_goes_back(
-    control, monkeypatch
-):
+def test_a_refusal_of_the_runner_is_raised_and_the_loan_goes_back(control, monkeypatch):
     b = control()
 
     def start(self, *args, **kwargs):
         raise Refused("Instrument m refused the run: busy.")
 
-    monkeypatch.setattr(Session, "start", start)
+    monkeypatch.setattr(Runner, "start", start)
     with pytest.raises(Refused, match="refused the run"):
         b.rc.start(tagged())
     monkeypatch.undo()
@@ -532,7 +530,7 @@ def test_instruments_that_may_not_be_safe_are_told_to_the_loan(control, monkeypa
         error.not_safe_unknown = True
         raise error
 
-    monkeypatch.setattr(Session, "start", start)
+    monkeypatch.setattr(Runner, "start", start)
     with pytest.raises(Refused):
         b.rc.start(tagged())
     monkeypatch.undo()
@@ -563,21 +561,21 @@ def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_bench(
     control, monkeypatch
 ):
     b = control()
-    real = Session._ask_safe
+    real = Runner._ask_safe
 
     def ask_safe(self, run, name):
         if name == "n":
-            raise session_module.RemoteError("Broken", "the output cannot be zeroed")
+            raise runner_module.RemoteError("Broken", "the output cannot be zeroed")
         return real(self, run, name)
 
-    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
     b.rc.start(long_run())
     b.rig.wait_until(lambda v: b.rig.role("drain").output == 0.1, what="drain up")
     assert b.rc.stop()
     result = b.rc.wait(WAIT)
     monkeypatch.undo()
     assert result.safe is False and result.not_safe
-    until(lambda: b.order[-1:] == ["session closed"], "the ending")
+    until(lambda: b.order[-1:] == ["runner closed"], "the ending")
     view = b.rc.view()
     assert view.safe is False and view.not_safe == result.not_safe
     assert b.spy.given == [result]
@@ -733,7 +731,7 @@ def test_a_missing_role_refuses_the_start(make_rig, tmp_path, control):
         make_rig,
         tmp_path,
         names=("m",),
-        roles=group(gate=("m:a", SLOW)),
+        roles=project(gate=("m:a", SLOW)),
     )
     refused_codes(control(rig), tagged(), "missing-role")
 
@@ -741,7 +739,7 @@ def test_a_missing_role_refuses_the_start(make_rig, tmp_path, control):
 def test_an_instrument_that_is_not_connected_refuses_the_start(
     make_rig, tmp_path, control
 ):
-    roles = group(gate=("m:a", SLOW), drain=("n:a", SLOW))
+    roles = project(gate=("m:a", SLOW), drain=("n:a", SLOW))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.live.disconnect("n")
     rig.wait_until(lambda v: rig.instrument_view("n").state != "connected")
@@ -751,7 +749,7 @@ def test_an_instrument_that_is_not_connected_refuses_the_start(
 def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
     make_rig, tmp_path, control
 ):
-    roles = group(gate=("m:a", SLOW), drain="m:b")
+    roles = project(gate=("m:a", SLOW), drain="m:b")
     rig = bench_rig(make_rig, tmp_path, names=("m",), roles=roles)
     b = control(rig)
     refused_codes(b, tagged(), "no-limits", "limits-incomplete")
@@ -807,7 +805,7 @@ def test_close_during_a_run_ends_it_safely_and_is_idempotent(control):
     assert len(b.spy.loans) == 1
 
 
-def test_abandon_kills_the_experiment_then_reclaims_while_the_session_hangs(
+def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
     control, token, monkeypatch
 ):
     """The loan is truly out while the run hangs (the experiment ignores Stop and the
@@ -815,18 +813,18 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_session_hangs(
     process first and only then reclaims."""
     b = control()
     b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
-    hang, real_safe = threading.Event(), Session._ask_safe
+    hang, real_safe = threading.Event(), Runner._ask_safe
 
     def ask_safe(self, run, name):
         assert hang.wait(WAIT)  # the ending cannot get the loan back by itself
         return real_safe(self, run, name)
 
-    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
     b.rc.start(Request(ref("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
-    session = b.rc._go.session
+    runner = b.rc._go.runner
     drivers = b.rig.live.pids()
-    experiment = [p for p in session.worker_pids() if p not in drivers]
+    experiment = [p for p in runner.worker_pids() if p not in drivers]
     assert len(experiment) == 1 and support.alive(experiment[0])
     alive_at_reclaim = []
     real = b.spy.reclaim
@@ -850,7 +848,7 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_session_hangs(
     assert b.rc.close(WAIT) is True  # nothing left to wait for
     until(lambda: not support.alive(experiment[0]), "the experiment to be gone")
     assert drivers == b.rig.live.pids()  # the bench's drivers were not touched
-    hang.set()  # the session's own ending goes on, and finds nothing left to do
+    hang.set()  # the runner's own ending goes on, and finds nothing left to do
 
 
 def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):
@@ -858,11 +856,11 @@ def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypa
     b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
     b.rc.start(Request(ref("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
-    real = Session.kill_experiment
-    monkeypatch.setattr(Session, "kill_experiment", lambda self: False)
+    real = Runner.kill_experiment
+    monkeypatch.setattr(Runner, "kill_experiment", lambda self: False)
     assert b.rc.abandon("no") is False
     assert b.spy.reclaims == [] and b.rig.view().lent and b.rc.view().busy
-    monkeypatch.setattr(Session, "kill_experiment", real)
+    monkeypatch.setattr(Runner, "kill_experiment", real)
     assert b.rc.abandon("now") is True and not b.rig.view().lent
 
 
@@ -870,13 +868,13 @@ def _hanging_run(control, monkeypatch):
     """A run whose experiment ignores Stop and whose ending cannot get the loan back."""
     b = control()
     b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
-    hang, real_safe = threading.Event(), Session._ask_safe
+    hang, real_safe = threading.Event(), Runner._ask_safe
 
     def ask_safe(self, run, name):
         assert hang.wait(WAIT)
         return real_safe(self, run, name)
 
-    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
     b.rc.start(Request(ref("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
     return b, hang
@@ -888,12 +886,12 @@ def test_a_forced_abandon_reclaims_even_when_the_kill_cannot_be_confirmed(
     b, hang = _hanging_run(control, monkeypatch)
     told = []
     b.rc.on_ended(told.append)
-    session = b.rc._go.session
+    runner = b.rc._go.runner
     drivers = b.rig.live.pids()
-    (experiment,) = [p for p in session.worker_pids() if p not in drivers]
+    (experiment,) = [p for p in runner.worker_pids() if p not in drivers]
     assert b.rc.left_behind().workers == ()  # nothing yet
-    real = Session.kill_experiment
-    monkeypatch.setattr(Session, "kill_experiment", lambda self: False)
+    real = Runner.kill_experiment
+    monkeypatch.setattr(Runner, "kill_experiment", lambda self: False)
     assert b.rc.abandon("no") is False  # the plain one waits for the confirmation
     assert b.spy.reclaims == [] and b.rc.view().busy
     assert b.rc.abandon("The user left anyway.", force=True) is True
@@ -906,10 +904,8 @@ def test_a_forced_abandon_reclaims_even_when_the_kill_cannot_be_confirmed(
     assert left.workers == (experiment,) and left.instruments
     assert all(isinstance(name, str) for name in left.instruments)
     assert left.not_safe == tuple(view.not_safe)
-    monkeypatch.setattr(Session, "kill_experiment", real)
-    assert real(
-        b.rc._go.session
-    )  # the worker the abandon left alive: the bench's close
+    monkeypatch.setattr(Runner, "kill_experiment", real)
+    assert real(b.rc._go.runner)  # the worker the abandon left alive: the bench's close
     hang.set()
     b.rc.close(WAIT)
     assert len(told) == 1
@@ -919,8 +915,8 @@ def test_a_forced_abandon_does_not_wait_for_a_kill_that_never_returns(
     control, monkeypatch
 ):
     b, hang = _hanging_run(control, monkeypatch)
-    stuck, real = threading.Event(), Session.kill_experiment
-    monkeypatch.setattr(Session, "kill_experiment", lambda self: stuck.wait(WAIT))
+    stuck, real = threading.Event(), Runner.kill_experiment
+    monkeypatch.setattr(Runner, "kill_experiment", lambda self: stuck.wait(WAIT))
     monkeypatch.setattr(runcontrol, "_FORCE_WAIT", 0.3)
     started = time.monotonic()
     assert b.rc.abandon("left", force=True) is True
@@ -928,7 +924,7 @@ def test_a_forced_abandon_does_not_wait_for_a_kill_that_never_returns(
     assert b.spy.reclaims == ["left"] and not b.rig.view().lent
     assert b.rc.view().state == "failed" and b.rc.view().safe is False
     stuck.set()
-    assert real(b.rc._go.session)
+    assert real(b.rc._go.runner)
     hang.set()
     b.rc.close(WAIT)
 
@@ -943,16 +939,16 @@ def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
     assert b.spy.loans == []
 
 
-# 8. the session's two additions, with no run going
+# 8. the runner's two additions, with no run going
 
 
-def test_a_session_without_a_run_refuses_notes_and_log_lines_and_a_bad_level():
+def test_a_runner_without_a_run_refuses_notes_and_log_lines_and_a_bad_level():
     from nanoapp_core.bench import Bench
 
-    with Session(FOLDERS, Bench({}, {}), settings=Settings(env=support.ENV)) as session:
+    with Runner(FOLDERS, Bench({}, {}), settings=Settings(env=support.ENV)) as runner:
         with pytest.raises(Refused):
-            session.set_notes("nothing going")
+            runner.set_notes("nothing going")
         with pytest.raises(Refused):
-            session.log("nothing going")
+            runner.log("nothing going")
         with pytest.raises(ValueError):
-            session.log("bad", level="loud")
+            runner.log("bad", level="loud")

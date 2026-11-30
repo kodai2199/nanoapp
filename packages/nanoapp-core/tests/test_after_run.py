@@ -1,4 +1,4 @@
-"""After a run: the exports the profile asks for, and what the PNG draws."""
+"""After a run: the exports the settings asks for, and what the PNG draws."""
 
 from __future__ import annotations
 
@@ -173,7 +173,7 @@ def test_the_cli_says_the_folder_then_the_files_then_the_warnings_in_order(
         ]
 
     monkeypatch.setattr(cli.export_module, "after_run", fake_after_run)
-    user = SimpleNamespace(profile=SimpleNamespace(export_after_run=("csv", "png")))
+    user = SimpleNamespace(settings=SimpleNamespace(export_after_run=("csv", "png")))
     cli._after_save(tmp_path, user)
     out, err = capsys.readouterr()
     assert seen == [(tmp_path, ("csv", "png"))]

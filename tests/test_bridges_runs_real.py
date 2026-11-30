@@ -61,7 +61,7 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
             str(data),
             "--user",
             "u",
-            "--group",
+            "--project",
             GROUP,
             "--name",
             "S12",

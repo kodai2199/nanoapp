@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import session as session_module, table
+from nanoapp_core import runner as runner_module, table
 from nanoapp_core.instruments import InstrumentLost
 from nanoapp_core.runstate import RunMachine, RunState
-from nanoapp_core.session import Refused, SaveTo
+from nanoapp_core.runner import Refused, SaveTo
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk._protocol import RemoteError
 
@@ -33,7 +33,7 @@ def load(name, path):
     return module
 
 
-early = load("test_session_early_stop_for_ending", HERE / "test_session_early_stop.py")
+early = load("test_runner_early_stop_for_ending", HERE / "test_runner_early_stop.py")
 helpers = early.helpers
 filemeter = helpers.filemeter
 exp = helpers.exp
@@ -56,12 +56,14 @@ linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 @pytest.fixture(autouse=True)
 def short_waits(monkeypatch):
     """A broken ending must fail a test in seconds, not hold it for a minute."""
-    monkeypatch.setattr(session_module, "_CLOSE_WAIT", 3.0)
-    monkeypatch.setattr(session_module, "_SETTLE_WAIT", 3.0, raising=False)
+    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 3.0)
+    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 3.0, raising=False)
 
 
 def save_to(tmp_path, name="e"):
-    return SaveTo(tmp_path / "data" / "Group", user=USER, group_name="Group", name=name)
+    return SaveTo(
+        tmp_path / "data" / "Project", user=USER, project_name="Project", name=name
+    )
 
 
 def set_on_main(monkeypatch, attr):
@@ -82,7 +84,7 @@ def set_on_main(monkeypatch, attr):
             raise KeyboardInterrupt
         self.__dict__[slot] = value
 
-    monkeypatch.setattr(session_module._Run, attr, property(get, put), raising=False)
+    monkeypatch.setattr(runner_module._Run, attr, property(get, put), raising=False)
 
 
 # 1. the claim is one step
@@ -93,9 +95,9 @@ def test_a_ctrl_c_inside_the_claim_cannot_leave_a_run_without_a_finisher(
     make, tmp_path, monkeypatch, attr
 ):
     rig = make(bench_data(tmp_path, limits=SLOW))
-    session = rig.session
+    runner = rig.runner
     directory = tmp_path / "m"
-    calls = watch(session)
+    calls = watch(runner)
 
     def started(machine):  # the first Ctrl+C: the experiment is running
         wait_for_voltage(directory)
@@ -103,7 +105,7 @@ def test_a_ctrl_c_inside_the_claim_cannot_leave_a_run_without_a_finisher(
 
     monkeypatch.setattr(RunMachine, "started", started)
     set_on_main(monkeypatch, attr)  # the second lands inside the claim
-    session.start(exp("sweep"), LONG, save=save_to(tmp_path))
+    runner.start(exp("sweep"), LONG, save=save_to(tmp_path))
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe and not result.not_safe
     assert filemeter.last(directory) == ZERO
@@ -121,40 +123,40 @@ def a_start_that_fails_after_begin(monkeypatch, message="no answer to start"):
     def request(self, method, /, **params):
         if method == "start":
             real(self, method, **params)  # the experiment did start ...
-            raise session_module.WorkerTimeout(message)  # ... and we never heard
+            raise runner_module.WorkerTimeout(message)  # ... and we never heard
         return real(self, method, **params)
 
     monkeypatch.setattr(WorkerProcess, "request", request)
 
 
 def test_a_run_stays_current_until_its_finisher_has_ended(make, tmp_path, monkeypatch):
-    monkeypatch.setattr(session_module, "_SETTLE_WAIT", 0.3, raising=False)
-    monkeypatch.setattr(session_module, "_CLOSE_WAIT", 0.3)
+    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 0.3, raising=False)
+    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 0.3)
     rig = make(bench_data(tmp_path, limits=SLOW))
-    session = rig.session
+    runner = rig.runner
     inside, release = threading.Event(), threading.Event()
-    real = session_module.Session._ask_safe
+    real = runner_module.Runner._ask_safe
 
     def slow(self, run, name):
         inside.set()
         assert release.wait(WAIT)  # the driver keeps the finisher in `safe`
         return real(self, run, name)
 
-    monkeypatch.setattr(session_module.Session, "_ask_safe", slow)
+    monkeypatch.setattr(runner_module.Runner, "_ask_safe", slow)
     a_start_that_fails_after_begin(monkeypatch)
     try:
         with pytest.raises(Refused) as caught:
-            session.start(exp("sweep"), LONG)
+            runner.start(exp("sweep"), LONG)
         assert inside.is_set()
         assert caught.value.not_safe_unknown and caught.value.run_result is None
         assert "NOT be safe" in str(caught.value)
-        assert session._run is not None and not session._run.finished.is_set()
+        assert runner._run is not None and not runner._run.finished.is_set()
         with pytest.raises(Refused, match="still being brought to its safe state"):
-            session.start(exp("sweep"))
-        assert session.wait(0.05) is None
+            runner.start(exp("sweep"))
+        assert runner.wait(0.05) is None
     finally:
         release.set()
-    assert session._run.finished.wait(WAIT)
+    assert runner._run.finished.wait(WAIT)
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # and then a start works
 
@@ -172,10 +174,10 @@ def test_a_start_that_fails_after_begin_carries_how_the_instruments_ended(
         def refuse(self, run, name):
             raise RemoteError("Broken", "the output cannot be set to zero")
 
-        monkeypatch.setattr(session_module.Session, "_ask_safe", refuse)
+        monkeypatch.setattr(runner_module.Runner, "_ask_safe", refuse)
     a_start_that_fails_after_begin(monkeypatch)
     with pytest.raises(Refused, match="no answer to start") as caught:
-        rig.session.start(exp("sweep"), LONG)
+        rig.runner.start(exp("sweep"), LONG)
     result = caught.value.run_result
     assert result is not None and not caught.value.not_safe_unknown
     assert result.state is RunState.FAILED
@@ -206,13 +208,13 @@ def raises_once_off_main(monkeypatch, cls, name, error=RuntimeError("injected"))
 
 
 STEPS = {
-    "save_problem": (session_module.Session, "_save_problem", RunState.DONE),
+    "save_problem": (runner_module.Runner, "_save_problem", RunState.DONE),
     "body_ended": (RunMachine, "body_ended", RunState.FAILED),
     "made_safe": (RunMachine, "made_safe", RunState.FAILED),
-    "release": (session_module.Session, "_release", RunState.DONE),
-    "close_record": (session_module.Session, "_close_record", RunState.DONE),
+    "release": (runner_module.Runner, "_release", RunState.DONE),
+    "close_record": (runner_module.Runner, "_close_record", RunState.DONE),
     "worker_stop": (WorkerProcess, "stop", RunState.DONE),
-    "cancel_timer": (session_module.threading.Timer, "cancel", RunState.DONE),
+    "cancel_timer": (runner_module.threading.Timer, "cancel", RunState.DONE),
 }
 
 
@@ -222,11 +224,11 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
 ):
     cls, name, state = STEPS[step]
     rig = make(bench_data(tmp_path, limits=SLOW))
-    calls = watch(rig.session)
+    calls = watch(rig.runner)
     if step == "cancel_timer":  # a run that was stopped has a timer to cancel
         monkeypatch.setattr(RunMachine, "started", early_stop_on_started(rig))
     fired = raises_once_off_main(monkeypatch, cls, name)
-    rig.session.start(exp("sweep"), {"stop": 1, "step": 0.5}, save=save_to(tmp_path))
+    rig.runner.start(exp("sweep"), {"stop": 1, "step": 0.5}, save=save_to(tmp_path))
     # a state machine broken on purpose says no final state: do not wait for it
     result = rig.finish(final_event=step not in ("body_ended", "made_safe"))
     # the ending reached its last step: `finished` was set
@@ -237,8 +239,8 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
     assert "injected" in (result.error or "") or step in ("made_safe", "close_record")
     assert filemeter.last(tmp_path / "m") == ZERO
     early.assert_no_experiment(rig)
-    assert rig.session._instruments.status("m").state.value == "connected"
-    rig.session.close()
+    assert rig.runner._instruments.status("m").state.value == "connected"
+    rig.runner.close()
 
 
 def early_stop_on_started(rig):
@@ -246,7 +248,7 @@ def early_stop_on_started(rig):
 
     def started(machine):
         real(machine)
-        threading.Thread(target=rig.session.stop).start()
+        threading.Thread(target=rig.runner.stop).start()
 
     return started
 
@@ -255,8 +257,8 @@ def test_one_instrument_that_cannot_be_asked_does_not_keep_the_others_from_safe(
     make, tmp_path, monkeypatch
 ):
     rig = two(make, tmp_path)
-    calls = watch(rig.session)
-    real = session_module.Session._ask_safe
+    calls = watch(rig.runner)
+    real = runner_module.Runner._ask_safe
 
     def ask(self, run, name):
         if name == "m":
@@ -266,8 +268,8 @@ def test_one_instrument_that_cannot_be_asked_does_not_keep_the_others_from_safe(
     def broken_note(self, run, name, exc):
         raise RuntimeError("the note broke")
 
-    monkeypatch.setattr(session_module.Session, "_ask_safe", ask)
-    monkeypatch.setattr(session_module.Session, "_note_lost", broken_note)
+    monkeypatch.setattr(runner_module.Runner, "_ask_safe", ask)
+    monkeypatch.setattr(runner_module.Runner, "_note_lost", broken_note)
     result = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
     assert ("n", "safe") in calls and ("n", "run.end") in calls
     assert result.state is RunState.FAILED and result.safe is False
@@ -282,24 +284,22 @@ def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
     make, tmp_path, monkeypatch
 ):
     rig = make(bench_data(tmp_path, limits=SLOW), stop_grace=0.3)
-    session = rig.session
-    real_ensure = session_module.environments.ensure
+    runner = rig.runner
+    real_ensure = runner_module.environments.ensure
 
     def ensure(name, *args, **kwargs):
-        run = session._run
+        run = runner._run
         if run is not None and run.bindings:
-            assert session.stop()  # the run exists, the experiment does not
+            assert runner.stop()  # the run exists, the experiment does not
             deadline = time.monotonic() + 1.0  # longer than the grace
             threading.Event().wait(1.0)
             assert time.monotonic() >= deadline - 0.05
         return real_ensure(name, *args, **kwargs)
 
-    monkeypatch.setattr(session_module.environments, "ensure", ensure)
+    monkeypatch.setattr(runner_module.environments, "ensure", ensure)
     # the experiment never hears the Stop: only the grace timer can end it
-    monkeypatch.setattr(
-        session_module.Session, "_signal", lambda self, run, method: None
-    )
-    session.start(exp("ignores_stop"))
+    monkeypatch.setattr(runner_module.Runner, "_signal", lambda self, run, method: None)
+    runner.start(exp("ignores_stop"))
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     assert "did not stop within" in (result.error or "")
@@ -310,19 +310,19 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
     make, tmp_path, monkeypatch
 ):
     rig = make(bench_data(tmp_path, limits=SLOW), stop_grace=0.2)
-    session = rig.session
-    real_ensure = session_module.environments.ensure
+    runner = rig.runner
+    real_ensure = runner_module.environments.ensure
 
     def ensure(name, *args, **kwargs):
-        run = session._run
+        run = runner._run
         if run is not None and run.bindings:
-            assert session.stop()
+            assert runner.stop()
             threading.Event().wait(0.5)  # longer than the grace, no experiment yet
             assert not run.overdue  # nothing was ignored: there was nobody to ignore it
         return real_ensure(name, *args, **kwargs)
 
-    monkeypatch.setattr(session_module.environments, "ensure", ensure)
-    session.start(exp("sweep"), LONG)
+    monkeypatch.setattr(runner_module.environments, "ensure", ensure)
+    runner.start(exp("sweep"), LONG)
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     assert "did not stop within" not in (result.error or "")
@@ -336,33 +336,33 @@ def test_close_during_a_start_ends_it_before_anything_begins(
     make, tmp_path, monkeypatch, phase
 ):
     rig = make(bench_data(tmp_path, limits=SLOW))
-    session = rig.session
-    calls = watch(session)
+    runner = rig.runner
+    calls = watch(runner)
     inside, release = threading.Event(), threading.Event()
     name = "_connect_used" if phase == "connect" else "_record_instruments"
-    real = getattr(session_module.Session, name)
+    real = getattr(runner_module.Runner, name)
 
     def slow(self, *args):
         inside.set()
         assert release.wait(WAIT)
         return real(self, *args)
 
-    monkeypatch.setattr(session_module.Session, name, slow)
-    closer = threading.Thread(target=session.close)
+    monkeypatch.setattr(runner_module.Runner, name, slow)
+    closer = threading.Thread(target=runner.close)
 
     def close_when_inside():
         assert inside.wait(WAIT)
         closer.start()
         deadline = time.monotonic() + WAIT
-        while not session._stop_early:  # `close` has said it
+        while not runner._stop_early:  # `close` has said it
             assert time.monotonic() < deadline
             time.sleep(0.005)
         release.set()
 
     helper = threading.Thread(target=close_when_inside)
     helper.start()
-    with pytest.raises(session_module.StoppedBeforeStart):
-        session.start(exp("sweep"), save=save_to(tmp_path))
+    with pytest.raises(runner_module.StoppedBeforeStart):
+        runner.start(exp("sweep"), save=save_to(tmp_path))
     helper.join(WAIT)
     closer.join(WAIT)
     assert not closer.is_alive()
@@ -375,8 +375,8 @@ def test_close_during_a_start_ends_it_before_anything_begins(
 
 def two_long(make, tmp_path):
     rig = two(make, tmp_path)
-    calls = watch(rig.session)
-    rig.session.start(exp("sweep"), LONG)
+    calls = watch(rig.runner)
+    rig.runner.start(exp("sweep"), LONG)
     rig.wait_for(lambda events: rig.count_points() >= 1)
     return rig, calls
 
@@ -393,8 +393,8 @@ ENDS = [
 
 def test_close_during_a_run_ends_two_instruments_safe_exactly_once(make, tmp_path):
     rig, calls = two_long(make, tmp_path)
-    rig.session.close()
-    result = rig.session.wait(0.1)
+    rig.runner.close()
+    result = rig.runner.wait(0.1)
     assert result.state is RunState.ABORTED and result.safe
     assert calls == ENDS
     assert filemeter.last(tmp_path / "m") == ZERO
@@ -408,7 +408,7 @@ def test_two_stops_from_two_threads_stop_once(make, tmp_path):
 
     def stop():
         barrier.wait(WAIT)
-        answers.append(rig.session.stop())
+        answers.append(rig.runner.stop())
 
     threads = [threading.Thread(target=stop) for _ in range(2)]
     for thread in threads:
@@ -423,7 +423,7 @@ def test_two_stops_from_two_threads_stop_once(make, tmp_path):
 
 def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
     rig = make(bench_data(tmp_path, limits=SLOW))
-    calls = watch(rig.session)
+    calls = watch(rig.runner)
     done = threading.Event()
 
     def spam():
@@ -431,14 +431,12 @@ def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
             "run", state="running"
         )  # a Stop before that ends the start itself
         while not done.is_set():
-            rig.session.stop()
+            rig.runner.stop()
 
     thread = threading.Thread(target=spam)
     thread.start()
     try:
-        rig.session.start(
-            exp("sweep"), {"stop": 2, "step": 0.5}, save=save_to(tmp_path)
-        )
+        rig.runner.start(exp("sweep"), {"stop": 2, "step": 0.5}, save=save_to(tmp_path))
         result = rig.finish()
     finally:
         done.set()
@@ -466,12 +464,12 @@ def test_a_driver_that_dies_around_its_begin_is_made_safe_all_the_same(
             time.sleep(0.2)  # the driver is gone when the next request goes out
 
     calls = watch(
-        rig.session,
+        rig.runner,
         before=kill_n if when == "before" else None,
         after=kill_n if when == "after" else None,
     )
     try:
-        rig.session.start(exp("sweep"), LONG)
+        rig.runner.start(exp("sweep"), LONG)
         result = rig.finish()
     except Refused as error:
         result = error.run_result
@@ -490,14 +488,12 @@ def test_a_start_interrupted_again_and_again_says_its_state_is_unknown(
     def settle(self, *args):
         raise KeyboardInterrupt  # every try is interrupted
 
-    monkeypatch.setattr(session_module.Session, "_settle", settle)
-    monkeypatch.setattr(session_module, "_SETTLE_TRIES", 3)
-    monkeypatch.setattr(
-        session_module.Session, "_connect_used", lambda self, used: 1 / 0
-    )
+    monkeypatch.setattr(runner_module.Runner, "_settle", settle)
+    monkeypatch.setattr(runner_module, "_SETTLE_TRIES", 3)
+    monkeypatch.setattr(runner_module.Runner, "_connect_used", lambda self, used: 1 / 0)
     with pytest.raises(Refused, match="may NOT be at their safe state") as caught:
-        rig.session.start(exp("sweep"))
+        rig.runner.start(exp("sweep"))
     assert caught.value.not_safe_unknown
     monkeypatch.undo()
-    session_module.Session._start_over(rig.session, None, None, False, {})
+    runner_module.Runner._start_over(rig.runner, None, None, False, {})
     assert rig.run(exp("sweep")).state is RunState.DONE

@@ -535,20 +535,21 @@ class Run(Bridge):
         return self._d["plots"]
 
     def _set(self, **changes: Any) -> None:
-        """Change what differs and tell it (a name's `<name>Changed`; the progress ones share one)."""
-        told = set()
+        """Change what differs, then tell it (a name's `<name>Changed`; progress ones
+        share one): every value is in place before the first signal, so a slot
+        reading several properties never sees a half-changed view."""
+        told: dict[str, None] = {}
         for key, value in changes.items():
             if self._d[key] == value and type(self._d[key]) is type(value):
                 continue
             self._d[key] = value
-            signal = (
+            told[
                 "progressChanged"
                 if key in ("doneCount", "total", "progress")
                 else f"{key}Changed"
-            )
-            if signal not in told:
-                told.add(signal)
-                getattr(self, signal).emit()
+            ] = None
+        for signal in told:
+            getattr(self, signal).emit()
         if "canStart" not in changes:
             self._sync_can_start()
 

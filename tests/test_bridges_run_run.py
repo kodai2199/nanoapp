@@ -101,6 +101,22 @@ def test_every_property_follows_the_view(run_set: RunSet) -> None:
     assert run.progress == -1.0 and run.remaining == -1.0 and run.doneCount == 0
 
 
+def test_a_shared_notify_signal_is_told_once_every_value_of_its_group_is_set(
+    run_set: RunSet,
+) -> None:
+    control = ready(run_set)
+    run = run_set.run
+    triples: list[tuple[int, int, float]] = []
+    states: list[tuple[str, bool, bool]] = []
+    run.progressChanged.connect(
+        lambda: triples.append((run.doneCount, run.total, run.progress))
+    )
+    run.stateChanged.connect(lambda: states.append((run.state, run.busy, run.locked)))
+    going(control, run_set, done=40, total=100)
+    assert triples and set(triples) == {(40, 100, 0.4)}
+    assert states and set(states) == {("running", True, True)}
+
+
 def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:

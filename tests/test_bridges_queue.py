@@ -101,6 +101,21 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
     )
 
 
+def test_every_signal_is_told_once_every_property_is_set(queue_set: QueueSet) -> None:
+    ready(queue_set)
+    q = queue_set.queue
+    seen: list[tuple[int, int, bool, int, int]] = []
+    for signal in (q.entriesChanged, q.waitingChanged, q.positionChanged):
+        signal.connect(
+            lambda: seen.append((len(q.entries), q.waiting, q.on, q.position, q.total))
+        )
+    queue_set.fake.show(
+        entries=(make_entry(4, 0.1), make_entry(5, 0.25)), on=True, position=2, total=5
+    )
+    until(lambda: q.waiting == 2, what="the view")
+    assert seen and set(seen) == {(2, 2, True, 2, 5)}
+
+
 def test_a_whole_value_reads_without_a_point_and_the_label_falls_back_to_the_name(
     queue_set: QueueSet,
 ) -> None:

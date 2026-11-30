@@ -148,13 +148,18 @@ class Queue(Bridge):
     # The view.
 
     def _set(self, **changes: Any) -> None:
+        """Change what differs, then tell it: every value is in place before the
+        first signal, so a slot reading several properties never sees a half view."""
+        changed = []
         for key, value in changes.items():
             if self._d[key] == value and type(self._d[key]) is type(value):
                 continue
             self._d[key] = value
+            changed.append(key)
+        for key in changed:
             getattr(self, f"{key}Changed").emit()
-            if key == "on":
-                self._run.queue_moved()  # Start's `canStart` follows the queue
+        if "on" in changed:
+            self._run.queue_moved()  # Start's `canStart` follows the queue
 
     def _on_changed(self) -> None:
         if self._shut:

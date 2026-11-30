@@ -573,6 +573,8 @@ def _draw_steps(
         language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
+    if view.run:  # the experiments are looked for in a folder that exists, as in use
+        (work / "cfg" / "plugins").mkdir(parents=True, exist_ok=True)
     context = AppContext(folders, settings, app_root=None)
     seams = _run_fake.seams(view.run) if view.run else None
     if seams is not None:  # the control and the queue show the state; so does the bench

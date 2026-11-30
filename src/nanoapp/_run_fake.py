@@ -46,25 +46,26 @@ UNSAVED = "The data could not be saved: no space left on the disk. The points up
 
 
 def parameters(vds: float = 0.1) -> tuple[dict[str, Any], ...]:
-    """The transfer curve's parameters, in the order of the mockups (`vds` default as asked)."""
+    """The transfer curve's parameters, as `plugins/transfer-curve/transfer_curve.py` declares them
+    (`vds` default as asked)."""
     return (
-        {"name": "vds", "label": "Vds", "type": "float", "unit": "V",
-         "default": vds, "min": -1.0, "max": 1.0},
-        {"name": "settle", "label": "Settle", "type": "float", "unit": "s",
-         "default": 0.02, "min": 0.0},
-        {"name": "vg_start", "label": "Vg from", "type": "float", "unit": "V",
-         "default": -20.0},
-        {"name": "vg_stop", "label": "Vg to", "type": "float", "unit": "V",
-         "default": 20.0},
-        {"name": "step", "label": "Step", "type": "float", "unit": "V",
-         "default": 0.5, "min": 0.001},
+        {"name": "vds", "label": {"en": "Drain voltage Vds", "it": "Tensione di drain Vds"},
+         "type": "float", "unit": "V", "default": vds, "min": -1.0, "max": 1.0},
+        {"name": "vg_start", "label": {"en": "Gate from", "it": "Gate da"},
+         "type": "float", "unit": "V", "default": -20.0},
+        {"name": "vg_stop", "label": {"en": "Gate to", "it": "Gate a"},
+         "type": "float", "unit": "V", "default": 20.0},
+        {"name": "step", "label": {"en": "Gate step", "it": "Passo del gate"},
+         "type": "float", "unit": "V", "default": 0.5, "min": 0.001},
+        {"name": "settle", "label": {"en": "Settling time", "it": "Tempo di assestamento"},
+         "type": "float", "unit": "s", "default": 0.02, "min": 0.0},
     )  # fmt: skip
 
 
 def transfer_offer(blockers: tuple[Blocker, ...] = (), vds: float = 0.1) -> Offer:
     return Offer(
         ref=REF,
-        name="Transfer curve",
+        name={"en": "Transfer curve", "it": "Curva di trasferimento"},
         plugin="transfer-curve",
         version="0.3.1",
         folder=Path("/plugins/transfer-curve"),
@@ -74,6 +75,9 @@ def transfer_offer(blockers: tuple[Blocker, ...] = (), vds: float = 0.1) -> Offe
         plots=(("vg", "ids"), ("vg", "ig")),
         in_name=("vds",),
         blockers=blockers,
+        column_labels={
+            name: {"en": name.capitalize(), "it": name.capitalize()} for name in COLUMNS
+        },
     )
 
 
@@ -506,7 +510,7 @@ class StillControl:
         units = {str(s["name"]): s.get("unit", "") for s in found.parameters}
         return names.run_folder_name(
             datetime(2026, 5, 21, 14, 2, 13),
-            found.name,
+            names.plain_text(found.name),
             request.name,
             [(n, request.values.get(n), units.get(n, "")) for n in found.in_name],
         )
@@ -599,7 +603,11 @@ class StillQueue:
         offer = next(
             (o for o in self.scene.offers if o.ref == ref and o.problem is None), None
         )
-        return None if offer is None else (offer.name, offer.parameters, offer.in_name)
+        return (
+            None
+            if offer is None
+            else (names.plain_text(offer.name), offer.parameters, offer.in_name)
+        )
 
     def add_series(self, request: Request, parameter: str, text: str) -> tuple:
         self.calls.append(("add_series", request, parameter, text))

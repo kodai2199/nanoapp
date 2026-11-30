@@ -588,3 +588,11 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
                         where,
                         label.property("text"),
                     )
+
+
+def test_the_status_line_hint_for_trash_is_the_name_of_the_action(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(mixed)
+    hints = screen.one("statusLine").property("hints").toVariant()
+    assert [h["label"] for h in hints if h["keys"] == ["Del"]] == ["move to trash"]

@@ -683,3 +683,17 @@ def test_the_empty_state_opens_the_plugin_folder_by_mouse_and_by_keys(
     assert screen.shown.focus_names()[0] == "emptyOpenFolder"
     screen.press(Qt.Key.Key_Return)
     assert shown == [first, first]
+
+
+def test_the_empty_state_says_plainly_when_no_folder_is_known(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp.bridges.experiments import Experiments
+
+    monkeypatch.setattr(Experiments, "_plugin_places", lambda self: [])
+    screen = experiments_screen(())
+    assert screen.one("experimentsEmpty").property("text") == (
+        "Experiments come in plugins, and no plugins folder exists yet."
+    )
+    assert screen.items("emptyOpenFolder") == []  # nothing to open
+    assert screen.one("emptyLookAgain").property("visible")

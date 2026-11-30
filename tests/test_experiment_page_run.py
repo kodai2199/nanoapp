@@ -351,10 +351,10 @@ def test_the_plot_card_is_live_with_the_points_the_run_has(
     assert screen.items("idleText") == [] and screen.items("idleTitle") == []
     assert [p["feed"].count for p in page.run.plots] == [47, 47]
     assert plot_count(page) == 47
-    assert screen.one("runPlot").property("accessibleTitle") == "ids against vg"
+    assert screen.one("runPlot").property("accessibleTitle") == "Ids against Vg"
     chooser = screen.one("plotChooser")
     entries = chooser.property("model").toVariant()
-    assert [e["text"] for e in entries] == ["ids against vg", "ig against vg"]
+    assert [e["text"] for e in entries] == ["Ids against Vg", "Ig against Vg"]
     assert [e["keys"] for e in entries] == [
         ["Alt 1"],
         ["Alt 2"],
@@ -384,7 +384,7 @@ def test_alt_digits_choose_the_plot_and_the_bridge_follows(
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 1, what="the second plot")
     screen.shown.settle()
-    assert screen.one("runPlot").property("accessibleTitle") == "ig against vg"
+    assert screen.one("runPlot").property("accessibleTitle") == "Ig against Vg"
     assert plot_count(page) == 47
     assert screen.one("plotChooser").property("currentValue") == 1
     screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
@@ -531,8 +531,8 @@ def test_the_instruments_card_shows_the_roles_the_run_uses_and_what_they_read(
     assert screen.texts("roleName") == ["gate", "drain"]
     assert screen.texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
     assert screen.texts("roleReadings") == [
-        "voltage 0.000 V · current 1.24 pA",
-        "voltage 0.100 V · current 48.3 nA",
+        "set 0.000 V · measured 1.24 pA",
+        "set 0.100 V · measured 48.3 nA",
     ]
 
 
@@ -559,7 +559,7 @@ def test_the_readings_follow_the_bench_while_the_run_goes(
     screen = page.screen
     screen.show(
         gate_at(2.5),
-        lambda: screen.texts("roleReadings")[0] == "voltage 2.500 V · current 1.00 nA",
+        lambda: screen.texts("roleReadings")[0] == "set 2.500 V · measured 1.00 nA",
     )
     assert screen.texts("roleName") == ["gate", "drain"]
 

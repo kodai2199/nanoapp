@@ -55,6 +55,12 @@ QtObject {
         return set ? qsTr("set") : qsTr("measured")
     }
 
+    // A role's readings on one line: "set 0.000 V · measured 1.24 pA" (the same words as the bench's cards).
+    function readingsLine(readings) {
+        return readings.map((item, index) => qsTr("%1 %2").arg(readingLabel(item, index))
+                            .arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ")
+    }
+
     // Why "All outputs to 0 V" is off.
     function zeroReason(inRun) {
         return inRun ? qsTr("In a run") : qsTr("No instrument connected")

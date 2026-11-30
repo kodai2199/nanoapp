@@ -798,10 +798,6 @@
         <translation>nessun canale scelto</translation>
     </message>
     <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
-    </message>
-    <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
     </message>
@@ -989,6 +985,10 @@
     <message>
         <source>%1 and %2</source>
         <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins, and no plugins folder exists yet.</source>
+        <translation>Gli esperimenti arrivano con i plugin, e non esiste ancora una cartella dei plugin.</translation>
     </message>
     <message>
         <source>No plugins folder exists yet</source>
@@ -1281,10 +1281,6 @@
     <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
-    </message>
-    <message>
-        <source>Experiments come in plugins.</source>
-        <translation>Gli esperimenti arrivano con i plugin.</translation>
     </message>
     <message>
         <source>Experiments come in plugins: put them in %1.</source>
@@ -3713,8 +3709,8 @@
         <translation>filtra</translation>
     </message>
     <message>
-        <source>trash</source>
-        <translation>cestino</translation>
+        <source>move to trash</source>
+        <translation>sposta nel cestino</translation>
     </message>
     <message>
         <source>Reading the runs…</source>

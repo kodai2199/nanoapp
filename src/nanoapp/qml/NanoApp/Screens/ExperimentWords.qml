@@ -56,10 +56,10 @@ QtObject {
         return qsTr("%1 and %2").arg(list.slice(0, -1).join(", ")).arg(list[list.length - 1])
     }
 
-    // The empty state's second line: where experiments are put (no folder exists yet: just that they come in plugins).
+    // The empty state's second line: where experiments are put (no folder exists yet: said plainly).
     function emptyText(list) {
         if (list.length === 0)
-            return qsTr("Experiments come in plugins.")
+            return qsTr("Experiments come in plugins, and no plugins folder exists yet.")
         return qsTr("Experiments come in plugins: put them in %1.").arg(folders(list))
     }
 

@@ -798,10 +798,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
     </message>
@@ -988,6 +984,10 @@
     </message>
     <message>
         <source>%1 and %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins, and no plugins folder exists yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1280,10 +1280,6 @@
     </message>
     <message>
         <source>%1 (%2)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Experiments come in plugins.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3713,7 +3709,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>trash</source>
+        <source>move to trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

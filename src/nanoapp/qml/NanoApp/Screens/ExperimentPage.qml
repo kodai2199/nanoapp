@@ -259,7 +259,7 @@ FocusScope {
         return { role: name, instrument: choice ? choice.instrument : entry.channel.split(":")[0],
             channel: choice ? choice.channel : "", limits: limits, simulated: choice ? choice.simulated : false,
             noLimits: entry.accepted, problem: "",
-            readings: entry.readings.map(item => qsTr("%1 %2").arg(item.name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ") }
+            readings: BenchWords.readingsLine(entry.readings) }
     }
 
     // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.

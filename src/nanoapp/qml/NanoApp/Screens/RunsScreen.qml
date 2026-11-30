@@ -63,7 +63,7 @@ FocusScope {
         if (root.showList)
             return [{ keys: [KeyLabels.enter], label: qsTr("open") },
                     { keys: [KeyLabels.slash], label: qsTr("filter") },
-                    { keys: [KeyLabels.del], label: qsTr("trash") },
+                    { keys: [KeyLabels.del], label: qsTr("move to trash") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         return [{ keys: [KeyLabels.slash], label: qsTr("filter") },
                 { keys: ["1", "2", "3"], label: qsTr("sections") }]

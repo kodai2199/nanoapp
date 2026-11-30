@@ -251,9 +251,9 @@ def test_form_can_start_and_the_others_say_why_not(real_queue_set: QueueSet) -> 
     run = real_queue_set.rs.run
     assert (run.canStart, run.blocker, run.problems) == (True, {}, {})
     assert [p["label"] for p in run.experiment["parameters"]][:3] == [
-        "Vds",
-        "Settle",
-        "Vg from",
+        "Drain voltage Vds",
+        "Gate from",
+        "Gate to",
     ]
     assert run.values["vds"] == "0.1" and run.folderName
 
@@ -484,3 +484,12 @@ def test_the_still_queue_reads_a_series_from_its_text_like_the_core() -> None:
         ("unknown-experiment", ("no:such:thing",)),
     )
     assert [c[0] for c in queue.calls] == ["series_values"] * 10
+
+
+def test_the_fake_transfer_curve_carries_the_real_plugins_labels() -> None:
+    offer = run_fake.transfer_offer()
+    labels = {p["name"]: p["label"] for p in offer.parameters}
+    assert labels["vg_start"] == {"en": "Gate from", "it": "Gate da"}
+    assert labels["settle"]["it"] == "Tempo di assestamento"
+    assert offer.name["it"] == "Curva di trasferimento"
+    assert offer.column_labels["ids"] == {"en": "Ids", "it": "Ids"}

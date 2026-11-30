@@ -355,8 +355,8 @@ def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_ta
         "Maximum voltage 1 V · Largest jump 0.1 V · Wait between steps 0.01 s"
     ]
     assert screen.texts("roleReadings") == [
-        "voltage 0.000 V · current 1.24 pA",
-        "voltage 0.100 V · current 48.3 nA",
+        "set 0.000 V · measured 1.24 pA",
+        "set 0.100 V · measured 48.3 nA",
     ]
     assert screen.texts("roleSimulated") == []  # the corner says it once
     assert screen.texts("instrumentsSimulated") == ["Simulated"]
@@ -376,7 +376,7 @@ def test_the_readings_follow_the_bench_without_rebuilding_the_card(
         bench_fake.STATES["accepted"](),
         lambda: screen.texts("roleNoLimits") == ["No limits, accepted"],
     )
-    assert screen.texts("roleReadings")[0] == "voltage 0.000 V · current 1.24 pA"
+    assert screen.texts("roleReadings")[0] == "set 0.000 V · measured 1.24 pA"
 
 
 def test_a_role_with_nothing_behind_it_says_so_and_leads_to_the_bench(

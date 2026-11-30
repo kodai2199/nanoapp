@@ -140,8 +140,10 @@ def open_run(make: Make, state: str, **more: Any) -> PageScreen:
 def go(found: PageScreen, state: str) -> None:
     """The run changes to the fake's state `state` as the core would tell it (same run, same points)."""
     control = found.screen.seams.controls[-1]
-    view = run_fake.STATES[state]().view
-    control.scene = replace(control.scene, view=view)
+    scene = run_fake.STATES[state]()
+    view = scene.view
+    # the core's check says what the end of a run lets through (no more run-active)
+    control.scene = replace(control.scene, view=view, offers=scene.offers)
     control.on_change()
     until(lambda: found.run.state == view.state, what=f"the run to say {view.state}")
     found.screen.shown.settle()

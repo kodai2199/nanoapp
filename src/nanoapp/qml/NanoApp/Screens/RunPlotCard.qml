@@ -23,6 +23,9 @@ Rectangle {
     property bool idle: false
     property string idleText
     property bool detailsOpen: false
+    // A quiet line under the result (what an export wrote), with one action next to it.
+    property string noteText
+    property string noteAction
     // A run that goes: the progress (`progressLeft`, `progressMiddle`, `progressRight`, `progressValue`, -1 for
     // no bar) takes the result line's place above the plot.
     property bool going: false
@@ -35,6 +38,7 @@ Rectangle {
     readonly property alias plotItem: plot
     readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
     signal copyDetails
+    signal noteActivated
 
     // widest plot title, as the chooser draws it
     property real titleWidth: 0
@@ -180,6 +184,31 @@ Rectangle {
                 text: qsTr("Copy details")
                 small: true
                 onClicked: root.copyDetails()
+            }
+        }
+        RowLayout {
+            visible: root.noteText !== "" && !root.idle && !root.going
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.space3
+            Layout.rightMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
+
+            AppLabel {
+                objectName: "exportNote"
+                text: root.noteText
+                role: "detail"
+                color: Theme.textSecondary
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppButton {
+                objectName: "exportNoteShow"
+                text: root.noteAction
+                variant: "quiet"
+                small: true
+                onClicked: root.noteActivated()
             }
         }
         Rectangle {

@@ -40,6 +40,8 @@ QtObject {
             return detail === "zeroing" ? qsTr("Outputs are going to zero. Try again in a moment.")
                 : detail === "paused" ? qsTr("The bench is paused for a run.")
                 : qsTr("Wait for the channel to arrive.")
+        case "in-run":
+            return detail !== "" ? qsTr("A run is using %1: wait for it to end.").arg(detail) : qsTr("A run goes: wait for it to end.")
         case "address-in-use":
             return qsTr("%1 is already at this address.").arg(detail)
         case "close-failed":

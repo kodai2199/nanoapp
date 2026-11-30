@@ -209,6 +209,7 @@ AppSidebar {
         small: true
         keys: ["2"]
         selected: Shell.section === "experiments"
+        running: Run.busy
         onClicked: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
     }

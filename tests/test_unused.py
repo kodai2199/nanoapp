@@ -64,9 +64,8 @@ for _member in (
     )
 
 for _member in (
-    "unavailable runTitle runName result awakeProblem noLimits simulated leaving leaveFacts "
-    "leaveCanForce leaveReason ended runAgain leaveStay leaveConfirm leaveAnyway showFolder "
-    "copyDetails useValues export"
+    "unavailable runTitle runName noLimits simulated leaving leaveFacts "
+    "leaveCanForce leaveReason ended leaveStay leaveConfirm leaveAnyway useValues"
 ).split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"

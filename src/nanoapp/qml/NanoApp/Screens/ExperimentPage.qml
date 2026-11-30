@@ -20,6 +20,29 @@ FocusScope {
     readonly property var parameters: root.experiment.parameters ?? []
     readonly property var blocker: Run.blocker
     readonly property bool going: Run.busy
+    // A run has ended (`Run.result` is {} until then) and nothing goes now: the result line, its actions.
+    readonly property bool ended: Run.result.state !== undefined
+    readonly property bool afterRun: root.ended && !root.going
+    readonly property string outcome: root.ended ? RunWords.outcome(Run.result.state) : ""
+    readonly property bool failed: root.outcome === "failed"
+    readonly property bool notSafe: root.ended && (Run.result.safe === false || (Run.result.notSafe ?? []).length > 0)
+    readonly property string resultText: root.failed ? qsTr("Failed: %1").arg(Run.result.error ?? "") : RunWords.ending(root.outcome)
+    // points, time (a finished run only), safe or not, then what was exported (or why not)
+    readonly property string resultDetail: {
+        const result = Run.result
+        if (result.state === undefined)
+            return ""
+        const parts = [RunWords.pointsText(result.points ?? 0)]
+        if (root.outcome === "done")
+            parts.push(RunWords.duration(result.duration ?? 0))
+        parts.push(RunWords.safeText(result.safe ?? null))
+        const kinds = RunWords.exportedKinds(result.exported ?? [])
+        if (kinds !== "")
+            parts.push(qsTr("Exported: %1").arg(kinds))
+        for (const problem of result.exportProblems ?? [])
+            parts.push(problem)
+        return parts.join(" · ")
+    }
     // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
     readonly property bool canPause: Run.state === "running" || Run.state === "paused"
     readonly property bool blocked: root.blocker.code !== undefined
@@ -35,11 +58,15 @@ FocusScope {
     // did not change never rebuilds the card, so a focused "Go to the bench" stays).
     property var roleRows: []
     property string message
+    // What the last export wrote, said quietly under the result line until a run begins.
+    property string exportNote
+    // Focus sat on Pause or Stop when it last moved: when the run ends they go and Run again takes it.
+    property bool goingHadFocus: false
     property Item prevItem
     property Item nextItem
     readonly property Item firstItem: backButton
     readonly property Item lastItem: plotCard.plotItem
-    readonly property bool overlayOpen: false
+    readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
     readonly property alias fields: fieldsCard
     readonly property alias plotCard: plotCard
@@ -88,6 +115,45 @@ FocusScope {
             Run.resume()
         else if (root.canPause)
             Run.pause()
+    }
+
+    // the buttons of a run are gone: focus they had goes to Run again, unless it sits elsewhere now.
+    function refocusRunAgain() {
+        if (!root.goingHadFocus || root.going)
+            return
+        if (root.focused && root.focused.visible) {
+            root.goingHadFocus = false
+        } else if (runAgainButton.visible && runAgainButton.enabled) {
+            runAgainButton.forceActiveFocus(Qt.TabFocusReason)
+            root.goingHadFocus = false
+        }
+    }
+
+    // Start or Run again was pressed and went with the run, or the focus sat in the form that is locked now:
+    // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
+    // button a run always has.
+    function keepFocusInRun() {
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(paramsCard, root.focused)))))
+            stopButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // this run's page in Runs: the record is read there
+    function openInRuns() {
+        Runs.open(Run.folder)
+        root.goTo("runs") // lint-ok: code, not shown
+    }
+
+    function runAgain() {
+        root.message = ""
+        fieldsCard.commit()
+        if (!root.going)
+            Run.runAgain()
+    }
+
+    function copyText(text) {
+        clipboard.text = text
+        clipboard.selectAll()
+        clipboard.copy()
     }
 
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
@@ -153,7 +219,18 @@ FocusScope {
             body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
     }
 
-    onFocusedChanged: root.reveal(root.focused)
+    onFocusedChanged: {
+        root.reveal(root.focused)
+        if (root.focused)
+            root.goingHadFocus = root.holds(goingRow, root.focused)
+    }
+    onGoingChanged: {
+        if (root.going) {
+            root.exportNote = ""
+            Qt.callLater(root.keepFocusInRun)
+        } else
+            Qt.callLater(root.refocusRunAgain)
+    }
     onVisibleChanged: if (visible) root.message = ""
     Component.onCompleted: root.syncRoles()
 
@@ -173,6 +250,10 @@ FocusScope {
             root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        function onDone(action, detail) {
+            if (action === "export")
+                root.exportNote = RunWords.done(action, detail)
+        }
         function onPlotChanged() { plotCard.choose(Run.plot) }
     }
     Connections {
@@ -189,6 +270,9 @@ FocusScope {
     Keys.onPressed: event => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
             root.start()
+            event.accepted = true
+        } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier) && root.afterRun) {
+            exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
             event.accepted = true
         } else if (event.key === Qt.Key_Period && (event.modifiers & Qt.ControlModifier) && root.going) {
             Run.stop()
@@ -230,8 +314,8 @@ FocusScope {
 
                 AppTag {
                     objectName: "stateTag"
-                    text: root.going ? RunWords.going(Run.state) : qsTr("Ready to configure")
-                    tone: root.going ? RunWords.goingTone(Run.state) : "accent"
+                    text: root.going ? RunWords.going(Run.state) : root.ended ? RunWords.ending(root.outcome) : qsTr("Ready to configure")
+                    tone: root.going ? RunWords.goingTone(Run.state) : root.ended ? (root.notSafe ? "danger" : RunWords.endingTone(root.outcome)) : "accent"
                 }
             }
 
@@ -257,7 +341,7 @@ FocusScope {
                     AppButton {
                         id: startButton
                         objectName: "startButton"
-                        visible: !root.going
+                        visible: !root.going && !root.afterRun
                         text: qsTr("Start")
                         variant: "accent"
                         large: true
@@ -266,8 +350,22 @@ FocusScope {
                         Layout.alignment: Qt.AlignRight
                         onClicked: root.start()
                     }
+                    AppButton {
+                        id: runAgainButton
+                        objectName: "runAgainButton"
+                        visible: root.afterRun
+                        text: qsTr("Run again")
+                        variant: "accent"
+                        large: true
+                        enabled: Run.canStart
+                        keys: [KeyLabels.enter]
+                        Layout.alignment: Qt.AlignRight
+                        onEnabledChanged: if (enabled) Qt.callLater(root.refocusRunAgain)
+                        onClicked: root.runAgain()
+                    }
                     RowLayout {
                         spacing: Theme.space2
+                        id: goingRow
                         visible: root.going
                         Layout.alignment: Qt.AlignRight
                         Layout.minimumWidth: implicitWidth // the two buttons stay whole
@@ -340,6 +438,17 @@ FocusScope {
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space3
         }
+        AppLabel {
+            objectName: "awakeLine"
+            visible: Run.awakeProblem !== ""
+            text: Run.awakeProblem
+            role: "detail"
+            color: Theme.textSecondary
+            wrap: true
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.bottomMargin: Theme.space3
+        }
         AppScroller {
             id: body
             objectName: "experimentBody"
@@ -400,16 +509,47 @@ FocusScope {
                     RunPlotCard {
                         id: plotCard
                         onCurrentPlotChanged: if (Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
-                        idle: Run.plots.length === 0
+                        idle: Run.plots.length === 0 && !root.ended
                         going: root.going
                         progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
                         progressMiddle: qsTr("%1 elapsed").arg(RunWords.duration(Run.elapsed))
                         progressRight: Run.progress >= 0 && Run.remaining >= 0 ? qsTr("about %1 left").arg(RunWords.duration(Run.remaining)) : ""
                         progressValue: Run.progress
                         idleText: qsTr("Not started")
-                        emptyText: qsTr("The plot appears when the run starts")
+                        emptyText: root.ended ? qsTr("No points saved") : qsTr("The plot appears when the run starts")
+                        resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.outcome) // lint-ok: code, not shown
+                        resultText: root.resultText
+                        resultDetail: root.resultDetail
+                        details: root.failed ? (Run.result.errorDetail ?? "") : ""
+                        noteText: root.exportNote
+                        noteAction: qsTr("Show")
+                        onNoteActivated: Run.showFolder()
+                        onCopyDetails: Run.copyDetails()
                         plots: Run.plots.length > 0 ? Run.plots
                             : (root.experiment.plots ?? []).map(item => ({ title: qsTr("%1 against %2").arg(item.y).arg(item.x), feed: null, logY: false }))
+                        AppButton {
+                            id: exportButton
+                            objectName: "exportButton"
+                            text: qsTr("Export…")
+                            iconName: "external-link"
+                            small: true
+                            keys: [KeyLabels.ctrlE]
+                            onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
+                        }
+                        AppButton {
+                            objectName: "showButton"
+                            text: qsTr("Show in the file manager")
+                            iconName: "folder"
+                            small: true
+                            onClicked: Run.showFolder()
+                        }
+                        AppButton {
+                            objectName: "openInRunsButton"
+                            text: qsTr("Open in Runs")
+                            iconName: "list"
+                            small: true
+                            onClicked: root.openInRuns()
+                        }
                     }
                     RunLogCard {
                         id: logCard
@@ -426,5 +566,21 @@ FocusScope {
                 }
             }
         }
+    }
+
+    TextEdit {
+        id: clipboard
+        visible: false
+        font.family: Theme.fontFamily
+    }
+    AppMenu {
+        id: exportMenu
+        objectName: "pageExportMenu"
+        items: [
+            { id: "csv", text: qsTr("Export as CSV"), iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
+            { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
+            { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" }  // lint-ok: the id png of a menu entry, not shown
+        ]
+        onTriggered: itemId => Run.export(itemId)
     }
 }

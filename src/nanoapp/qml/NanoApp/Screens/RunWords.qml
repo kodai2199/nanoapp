@@ -40,6 +40,35 @@ QtObject {
         }
     }
 
+    // The ending a run's last `state` says (the core's "aborted" is "stopped"): what `ending` takes.
+    function outcome(state) {
+        return state === "done" ? "done" : state === "aborted" ? "stopped" : state === "failed" ? "failed" : ""  // lint-ok: codes, not shown
+    }
+
+    // What the status line says of a run that goes, on every section ("" when nothing goes).
+    function statusText(state, elapsed) {
+        switch (state) {
+        case "starting":
+            return qsTr("Starting…")
+        case "running":
+            return qsTr("Running %1").arg(duration(elapsed))
+        case "paused":
+            return qsTr("Paused")
+        case "stopping":
+            return qsTr("Stopping…")
+        case "making safe":
+            return going(state)
+        default:
+            return ""
+        }
+    }
+
+    // "CSV, PNG": the formats a run was exported as (`exported`: {kind, name, path} each).
+    function exportedKinds(exported) {
+        const word = kind => kind === "csv" ? "CSV" : kind === "png" ? "PNG" : kind === "feather" ? "Feather" : kind  // lint-ok: file kinds
+        return exported.map(item => word(item.kind)).filter((kind, index, all) => all.indexOf(kind) === index).join(", ")
+    }
+
     // A held run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
     function pausedText(rows) {
         return qsTr("Paused · %1").arg(rows.map(row => qsTr("%1 at %2 %3").arg(row.role).arg(row.value).arg(row.unit)).join(", "))
@@ -126,6 +155,12 @@ QtObject {
             return qsTr("move the run to the trash")
         case "useValues":
             return qsTr("use the values of the run")
+        case "showFolder":
+            return qsTr("show it in the file manager")
+        case "copyDetails":
+            return qsTr("copy the details")
+        case "runAgain":
+            return qsTr("run it again")
         default:
             return qsTr("do that")
         }
@@ -141,6 +176,8 @@ QtObject {
             return qsTr("it was written by a newer NanoApp")
         case "in-run":
             return qsTr("it is still being measured")
+        case "no-run":
+            return qsTr("there is no run to do it for")
         case "no-trash":
             return detail !== "" ? qsTr("this computer has no trash (%1)").arg(detail) : qsTr("this computer has no trash")
         case "not-writable":

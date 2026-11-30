@@ -678,6 +678,29 @@ ApplicationWindow {
                     }
                 }
             }
+
+            // What a run says on every section: its state and, while it goes, how long (it is the Experiments page's too).
+            AppLabel {
+                objectName: "statusRun"
+                visible: win.inGroup && text !== ""
+                text: Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
+                role: "detail"
+                color: Run.state === "running" || Run.state === "starting" ? Theme.textSecondary : Theme.warning
+                elide: Text.ElideRight
+                Layout.alignment: Qt.AlignVCenter
+                Layout.maximumWidth: statusLine.width * 0.3
+            }
+            // The PC may sleep during the run: said quietly here and on the page.
+            AppLabel {
+                objectName: "statusAwake"
+                visible: win.inGroup && Run.awakeProblem !== ""
+                text: Run.awakeProblem
+                role: "detail"
+                color: Theme.warning
+                elide: Text.ElideRight
+                Layout.alignment: Qt.AlignVCenter
+                Layout.maximumWidth: statusLine.width * 0.3
+            }
         }
         }
     }

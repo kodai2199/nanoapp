@@ -181,6 +181,9 @@ QtObject {
             case "paused":
                 parts.push(qsTr("paused for a run"))
                 break
+            case "in-run":
+                parts.push(qsTr("a run goes"))
+                break
             default:
                 parts.push(reason.code)
             }

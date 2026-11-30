@@ -242,6 +242,8 @@ QtObject {
                 return qsTr("Could not start: %1").arg(startLine({ code: code, detail: list }, parameters))
             }
         }
+        if (["export", "showFolder", "copyDetails", "runAgain"].includes(action) && code !== "locked")  // lint-ok: actions, not shown
+            return RunWords.refusal(action, code, Array.isArray(detail) ? detail.join(" ") : String(detail ?? ""))
         if (code === "locked")
             return qsTr("The form cannot be changed while a run goes")
         return qsTr("Something went wrong inside NanoApp")

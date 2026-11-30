@@ -213,7 +213,7 @@ def test_start_is_refused_queue_on_while_the_queue_is_on(queue_set: QueueSet) ->
     run.runAgain()
     assert [r[:2] for r in seen][:1] == [("start", "queue-on")]
     assert control.called("start") == []
-    assert run.canStart  # its meaning is the form's, not the queue's
+    assert not run.canStart  # step 8 fix Y3: not while the queue is on
     queue_set.fake.show(entries=(), on=False, position=None, total=None)
     until(lambda: not queue_set.queue.on, what="the queue off")
     run.start()

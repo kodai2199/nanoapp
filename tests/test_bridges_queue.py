@@ -411,18 +411,3 @@ def test_edit_of_an_experiment_that_is_gone_keeps_the_entry(
     assert seen == [("edit", "unknown-experiment", ["plug:mod:gone"])]
     assert queue_set.fake.called("take") == []
     assert queue_set.queue.waiting == 1
-
-
-def test_edit_while_a_run_goes_still_gives_the_form_the_entry(
-    queue_set: QueueSet,
-) -> None:
-    control = ready(queue_set)
-    control.show(state="running", busy=True, run="r1", started=1.0, experiment=REF)
-    until(lambda: queue_set.rs.run.locked, what="the run")
-    request = Request(REF, {"vds": "0.7"}, "later", "", "")
-    queue_set.fake.show(entries=(make_entry(1, request=request),))
-    until(lambda: queue_set.queue.waiting == 1, what="the view")
-    seen = refusals(queue_set.queue)
-    queue_set.queue.edit(1)
-    assert seen == []
-    assert queue_set.rs.run.name == "later"

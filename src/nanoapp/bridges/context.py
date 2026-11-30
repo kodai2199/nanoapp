@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,20 @@ def checkout_root() -> Path | None:
     if (root / "plugins").is_dir() and (root / "src" / "nanoapp").is_dir():
         return root
     return None
+
+
+class AnyFolder:
+    """What `active_runs()` answers while a run goes whose folder is not known yet: every
+    folder is the run's (nothing may complete, seal or rewrite one). Truthy, holds all."""
+
+    def __contains__(self, item: object) -> bool:
+        return True
+
+    def __iter__(self) -> Iterator[Path]:
+        return iter(())
+
+    def __len__(self) -> int:
+        return 1
 
 
 def _no_runs() -> Collection[Path]:

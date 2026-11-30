@@ -126,7 +126,9 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
         group.runs.log[0]
     )
     # the notes written back are read by the core's own reader
+    _, notes_done = signals(group.runs)
     group.runs.setNotes("changed")
+    until(lambda: notes_done, what="the notes")
     assert read_json(folder / "run.json")["notes"] == "changed"
     # what the run exported by itself shows in "exports"; a new export joins it, never over it
     before = [item["name"] for item in opened["exports"]]

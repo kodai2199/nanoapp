@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import threading
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,7 @@ from nanoapp_core.session import SaveTo
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
-from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.run")
 
@@ -210,6 +210,7 @@ class RunHub:
         self._control: Any = None
         self.unavailable = ""  # why there is no control or queue, when the core said
         self._abandoned: Any = None
+        self._ending: list[Any] = []  # let go of, but maybe still ending a run
         self._live: Any = None
         self._gate = (
             threading.Event()
@@ -265,6 +266,7 @@ class RunHub:
         self._close_queue()
         self._gate.clear()
         self._control = None
+        self._ending.append(before)
         try:
             before.begin_close()
         except Exception:
@@ -362,6 +364,7 @@ class RunHub:
         self.unavailable = ""
         self._close_queue()
         self._gate.clear()
+        self._ending.append(control)  # its run is active until it ended
         self._set(None)
         control.begin_close()
         gone = control is self._abandoned
@@ -398,16 +401,28 @@ class RunHub:
             return True
         self._close_queue()
         self._gate.clear()
+        self._ending.append(control)
         self._set(None)
         return self._end(control, timeout, control is self._abandoned)
 
-    def active_runs(self) -> list[Path]:
-        """The folder of the run that is going (until its loan is back and it is closed)."""
-        control = self._control
-        if control is None:
-            return []
-        try:
-            view = control.view()
-        except Exception:
-            return []
-        return [Path(view.folder)] if view.busy and view.folder is not None else []
+    def active_runs(self) -> Collection[Path]:
+        """The folders of the runs that are going or ending: from the moment the folder exists
+        until the control's `busy` is false, the control's closing included (it is let go of
+        then, but its run still writes). A run whose folder is not known yet makes every folder
+        active (`AnyFolder`): nothing may complete or rewrite one meanwhile."""
+        folders: list[Path] = []
+        for control in [self._control, *self._ending]:
+            if control is None:
+                continue
+            try:
+                view = control.view()
+            except Exception:
+                continue
+            if not view.busy:
+                if control is not self._control:
+                    self._ending.remove(control)
+                continue
+            if view.folder is None:
+                return AnyFolder()
+            folders.append(Path(view.folder))
+        return folders

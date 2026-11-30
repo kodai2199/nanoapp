@@ -294,6 +294,7 @@ def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     group, folder = opened_rig(rig, notes="first")
     refused, done = signals(group.runs)
     group.runs.setNotes("second line\nsmudge")
+    until(lambda: refused or done, what="the notes")  # a job: the answer comes later
     assert refused == [] and done == [("setNotes", str(folder))]
     assert group.runs.opened["notes"] == "second line\nsmudge"
     assert read_json(folder / "run.json")["notes"] == "second line\nsmudge"
@@ -456,6 +457,7 @@ def test_trash_moves_the_folder_reloads_and_closes_it_if_opened(rig, trashed) ->
     group.reload()
     refused, done = signals(group.runs)
     group.runs.trash(str(folder))
+    until(lambda: refused or done, what="the trash")  # a job: the answer comes later
     assert [path.name for path in trashed] == ["0-r"] and not folder.exists()
     assert group.runs.opened == {} and group.runs.plots == []
     until(lambda: not group.runs.loading and group.runs.total == 1, what="the list")
@@ -487,6 +489,7 @@ def test_a_refusing_trash_says_why_and_changes_nothing(rig, refusing_trash) -> N
     group, folder = opened_rig(rig)
     refused, done = signals(group.runs)
     group.runs.trash(str(folder))
+    until(lambda: refused or done, what="the trash")
     assert refused == [("trash", "no-trash", "no trash here")] and done == []
     assert folder.exists() and group.runs.opened["folder"] == str(folder)
     group.runs.trash("")

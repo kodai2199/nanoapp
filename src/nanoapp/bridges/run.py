@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 import logging
 import math
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -159,6 +160,28 @@ class _Form:
         False  # a person changed something: the last values no longer replace it
     )
     read: bool = False  # the last values were asked for
+
+
+class _Ends:
+    """What a control's ending listener hands over: the (run id, state) of each run that ended.
+    Plain data behind a lock; the listener runs on a core thread, the window takes it later."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._items: list[tuple[str, str]] = []
+
+    def add(self, result: Any) -> None:
+        run = getattr(result, "run", "")
+        if not run:  # nothing began (a result with no run id cannot be told apart)
+            return
+        state = getattr(result.state, "value", result.state)
+        with self._lock:
+            self._items.append((str(run), str(state)))
+
+    def take(self) -> list[tuple[str, str]]:
+        with self._lock:
+            items, self._items = self._items, []
+        return items
 
 
 @dataclass
@@ -386,10 +409,16 @@ class Run(Bridge):
             "leaveCanForce": False,
             "leaveReason": "",
         }
+        self._form_ok = (
+            False  # the form's last check said yes (`canStart` adds the rest)
+        )
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
         self._leave_since = 0.0
         self._abandoning = False
         self._shown = _Shown()
+        self._told: set[str] = set()  # runs whose ending `ended` said
+        self._ends = _Ends()
+        self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._checking = False  # a check job is out
         self._check_again = False  # the form changed while it was
@@ -520,6 +549,26 @@ class Run(Bridge):
             if signal not in told:
                 told.add(signal)
                 getattr(self, signal).emit()
+        if "canStart" not in changes:
+            self._sync_can_start()
+
+    def _sync_can_start(self) -> None:
+        """`canStart` from what the window sees: the form's check says yes, and nothing goes
+        (`busy`, `locked`, a start under way), the queue is off, no way out is under way and the
+        control is there. Computed from the views, so a start the queue made clears it too."""
+        d = self._d
+        can = (
+            self._form_ok
+            and not (d["busy"] or d["locked"] or self._starting)
+            and not (d["leaving"] or d["unavailable"])
+            and not self.queue_on()
+        )
+        self._set(canStart=can)
+
+    def queue_moved(self) -> None:
+        """The queue bridge says it went on or off: `canStart` follows."""
+        if not self._shut:
+            self._sync_can_start()
 
     # The form.
 
@@ -743,10 +792,12 @@ class Run(Bridge):
         request = self._request()
         control = self._hub.control
         if self._d["unavailable"]:
-            self._set(problems={}, blocker=self._unavailable_blocker(), canStart=False)
+            self._form_ok = False
+            self._set(problems={}, blocker=self._unavailable_blocker())
             return
         if request is None or control is None:
-            self._set(problems={}, blocker={}, canStart=False, folderName="")
+            self._form_ok = False
+            self._set(problems={}, blocker={}, folderName="")
             return
         if self._checking:
             self._check_again = True
@@ -779,10 +830,10 @@ class Run(Bridge):
     def _show_check(self, job: Job) -> None:
         if job.error is not None:
             log.error("The form was not checked: %s", job.error)
+            self._form_ok = False
             self._set(
                 problems={},
                 blocker={"code": "internal", "detail": [_one_line(job.error)]},
-                canStart=False,
             )
             return
         if self._d["unavailable"]:
@@ -802,12 +853,8 @@ class Run(Bridge):
             blocker = {"code": blockers[0].code, "detail": _plain(blockers[0].detail)}
         else:
             blocker = {}
-        self._set(
-            problems=mine,
-            blocker=blocker,
-            canStart=not blocker and not self._starting,
-            folderName=folder_name,
-        )
+        self._form_ok = not blocker
+        self._set(problems=mine, blocker=blocker, folderName=folder_name)
 
     # Starting.
 
@@ -844,7 +891,9 @@ class Run(Bridge):
 
     def fill_form(self, request: Request) -> str:
         """Give the form a request taken back from the queue and show its experiment.
-        Answers "" when done, else the code that refused (`not-found`)."""
+        Answers "" when done, else the code that refused (`locked`, `not-found`)."""
+        if self._d["locked"]:
+            return "locked"  # a run of this group goes: its form is not ours to change
         offer = self._experiments.offer(request.experiment)
         if offer is None:
             return "not-found"
@@ -862,7 +911,7 @@ class Run(Bridge):
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
         self._since_run = True
-        self._set(busy=True, locked=True, canStart=False)
+        self._set(busy=True, locked=True)
         self._jobs.add(
             launch(self._feed, "start", None, lambda: control.start(request))
         )
@@ -933,6 +982,7 @@ class Run(Bridge):
 
     def _start_ended(self, job: Job) -> None:
         self._starting = False
+        self._sync_can_start()
         error = job.error
         self._on_changed()  # the view is what says busy
         if error is None:
@@ -1174,6 +1224,7 @@ class Run(Bridge):
             log.exception("The run view was not read")
             return
         self._apply(view)
+        self._tell_ends()
         self._leave_check()
         self._leave_refresh()
 
@@ -1239,7 +1290,10 @@ class Run(Bridge):
                 self._since_run = True
                 self._runs.reload()
                 self._schedule()
-                self.ended.emit(view.state)
+                key = shown.run or str(shown.started)
+                if key not in self._told:
+                    self._told.add(key)
+                    self.ended.emit(view.state)
 
     def _new_run(self, view: Any) -> None:
         """A run began: what the last one left is cleared (plots, log, result)."""
@@ -1438,10 +1492,38 @@ class Run(Bridge):
 
     # Following the hub and the shell.
 
+    def _listen(self, now: Any) -> None:
+        """Hear the endings of the control's runs (from the core), not only the view's: a queue
+        chain starts the next run before the window read the ending of the one before."""
+        if self._unlisten is not None:
+            self._unlisten()
+            self._unlisten = None
+        self._ends = ends = _Ends()
+        if now is None:
+            return
+        changed = self._hub.pipe.changed
+
+        def heard(result: Any) -> None:  # a core thread: plain data and the pipe only
+            ends.add(result)
+            changed()
+
+        try:
+            self._unlisten = now.on_ended(heard)
+        except Exception:
+            log.exception("The run control's endings were not listened to")
+
+    def _tell_ends(self) -> None:
+        for run, state in self._ends.take():
+            if run not in self._told:
+                self._told.add(run)
+                self.ended.emit(state)
+
     def _control_moved(self, now: Any, before: Any) -> None:
+        self._listen(now)
         self._set(unavailable=self._hub.unavailable)
         if self._d["unavailable"]:
-            self._set(problems={}, blocker=self._unavailable_blocker(), canStart=False)
+            self._form_ok = False
+            self._set(problems={}, blocker=self._unavailable_blocker())
             if now is None:
                 self._gone()
             else:
@@ -1457,7 +1539,8 @@ class Run(Bridge):
         """The control went (the bench is closing): nothing here is going or can start, whatever
         the last view said; the last result stays until the group moves."""
         self._tick_timer.stop()
-        self._set(busy=False, locked=False, canStart=False)
+        self._form_ok = False
+        self._set(busy=False, locked=False)
         if self._d["state"] not in ("idle", "done", "aborted", "failed"):
             self._set(state="idle")
 
@@ -1472,6 +1555,7 @@ class Run(Bridge):
         self._offer = None
         self._wanted = None
         self._shown = _Shown()
+        self._told.clear()
         self._starting = False
         self._check_again = False
         self._since_run = False
@@ -1480,11 +1564,11 @@ class Run(Bridge):
         self._clear_plots()
         self._tick_timer.stop()
         self._show_form()
+        self._form_ok = False
         self._set(
             problems={},
             blocker={},
             unavailable="",
-            canStart=False,
             folderName="",
             locked=False,
             state="idle",

@@ -76,6 +76,9 @@ def _checked(code: str, detail: tuple) -> dict[str, Any]:
     return {"notSafe": [str(name) for name in detail]} if code == "not-safe" else {}
 
 
+_FEEDING = ("add", "addSeries", "run", "proceed")  # the jobs a leaving refuses
+
+
 class Queue(Bridge):
     """Several runs in a row. Properties: `entries` (`{id, title, experiment, differs: [{name,
     label, value, unit, text}], next}`), `waiting`, `on`, `position`, `total` (0 when off),
@@ -150,6 +153,8 @@ class Queue(Bridge):
                 continue
             self._d[key] = value
             getattr(self, f"{key}Changed").emit()
+            if key == "on":
+                self._run.queue_moved()  # Start's `canStart` follows the queue
 
     def _on_changed(self) -> None:
         if self._shut:
@@ -296,11 +301,18 @@ class Queue(Bridge):
 
     @Slot(int)
     def edit(self, entry_id: int) -> None:
-        """Take the entry out of the queue and give it to the form, opening its experiment."""
+        """Take the entry out of the queue and give it to the form, opening its experiment.
+
+        Refused `locked`, before the entry is touched, while a run of the group goes (the form
+        cannot change). If the form then cannot take the entry, it goes back (`_put_back`)."""
         queue = self._ready("edit")
         if queue is None:
             return
-        entry = next((e for e in queue.view().entries if e.id == entry_id), None)
+        if self._run.locked:
+            self._refuse("edit", "locked")
+            return
+        entries = list(queue.view().entries)
+        entry = next((e for e in entries if e.id == entry_id), None)
         if entry is None:
             self._refuse("edit", "not-found", entry_id)
             return
@@ -313,8 +325,34 @@ class Queue(Bridge):
         except KeyError:
             self._refuse("edit", "not-found", entry_id)
             return
-        self._run.fill_form(request)
+        place = next(i for i, e in enumerate(entries) if e.id == entry_id)
+        try:
+            code = self._run.fill_form(request)
+        except Exception as error:
+            log.exception("Queue.edit could not fill the form")
+            code, detail = "internal", _one_line(error)
+        else:
+            detail = [ref]
+        if code:
+            self._put_back(queue, request, place, entry_id)
+            self._refuse("edit", code, detail)
+            return
         self.done.emit("edit", ref)
+
+    def _put_back(self, queue: Any, request: Any, place: int, entry_id: int) -> None:
+        """An entry `edit` took but the form would not hold goes back, in a job (the core
+        checks the request again). The core has no insert: the entry is added at the end and
+        moved to its old place (the core clamps if the queue shrank meanwhile); if it cannot be
+        added the window is told `entry-lost`."""
+
+        def work() -> Any:
+            entry = queue.add(request)
+            by = place - (len(queue.view().entries) - 1)
+            if by:
+                queue.move(entry.id, by)
+            return entry
+
+        self._submit("putBack", entry_id, work)
 
     @Slot()
     def clear(self) -> None:
@@ -373,6 +411,13 @@ class Queue(Bridge):
         self._launch(kind, key, work)
 
     def _launch(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
+        """Start the job now. One that feeds the core is checked again here: a leaving may have
+        begun while it waited its turn (a `putBack` goes on: it restores what `edit` took)."""
+        while kind in _FEEDING and self.leaving():
+            self._refuse(kind, "leaving")
+            if not self._later:
+                return
+            kind, key, work = self._later.popleft()
         job = launch(self._feed, kind, (self._token, key), work)
         self._out = job
         self._jobs.add(job)
@@ -390,6 +435,12 @@ class Queue(Bridge):
 
     def _ended(self, job: Job) -> None:
         action, error = job.kind, job.error
+        if action == "putBack":  # `edit` already told the refusal
+            if error is not None:
+                log.error("A taken entry was not put back: %s", error, exc_info=error)
+                self._refuse("edit", "entry-lost", job.key[1])
+            self._on_changed()
+            return
         if error is None:
             outcome = job.outcome
             if action == "add":

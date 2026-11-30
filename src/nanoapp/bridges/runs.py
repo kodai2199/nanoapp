@@ -20,13 +20,13 @@ from typing import Any
 
 from nanoapp_core import export as core_export
 from nanoapp_core.record import RUN_FILE, read_json
-from nanoapp_core.table import RecordFormatError, open_run
+from nanoapp_core.table import RecordFormatError, StoredRun, open_run
 from nanoapp_core.workspace import RunSummary, Workspace, is_run, set_notes
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
 from nanoapp.bridges.base import Bridge, reason
-from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.plot import PlotFeed
@@ -53,13 +53,6 @@ def _nothing(*args: Any) -> None:
 
 def _one_line(text: object) -> str:
     return " ".join(str(text).split())
-
-
-class _Always:
-    """A container that holds everything: `open_run`'s `active` for the run that is going."""
-
-    def __contains__(self, item: object) -> bool:
-        return True
 
 
 class _Job:
@@ -338,8 +331,13 @@ def _error_details(error: str, lines: list[dict]) -> str:
 
 
 def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
-    """Open the run (the core completes an interrupted one) and read its table and log."""
-    stored = open_run(folder, active=_Always() if active else ())
+    """Open the run (the core completes an interrupted one) and read its table and log. A run
+    that is going or ending (`active`) is only read: its record, journal and log as they are
+    on disk, nothing completed, sealed or rewritten."""
+    if active:
+        stored = StoredRun(folder, read_json(folder / RUN_FILE), False)
+    else:
+        stored = open_run(folder)
     record = stored.record
     table = stored.table()
     lines = stored.log()
@@ -447,10 +445,21 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
     }
 
 
-def _write_export(folder: Path, kind: str, active: bool) -> list[str]:
+def _write_export(folder: Path, kind: str) -> list[str]:
     """Export the run into its `exports/` folder; the files written."""
-    stored = open_run(folder, active=_Always() if active else ())
+    stored = open_run(folder)
     return [str(path) for path in core_export.export(stored, [kind])]
+
+
+def _write_notes(folder: Path, text: str, active: Collection[Path]) -> tuple[Path, str]:
+    """Write the notes into the run's record (the core's `set_notes`): the folder and the text."""
+    set_notes(folder, text, active=active)
+    return folder, text
+
+
+def _move_to_trash(folder: Path) -> tuple[bool, str]:
+    """Move the run's folder to the system's trash: `(moved, why not)`."""
+    return system_trash.move_to_trash(folder)
 
 
 def _write_list(rows: list[dict[str, Any]], path: Path, kind: str) -> str:
@@ -613,8 +622,11 @@ class Runs(Bridge):
 
     # The list.
 
-    def _active(self) -> set[Path]:
-        return {_resolved(Path(one)) for one in self._context.active_runs()}
+    def _active(self) -> Collection[Path]:
+        found = self._context.active_runs()
+        if isinstance(found, AnyFolder):
+            return found
+        return {_resolved(Path(one)) for one in found}
 
     def _launch(self, kind: str, work: Callable[[], Any]) -> None:
         if kind in self._tokens:
@@ -763,7 +775,8 @@ class Runs(Bridge):
     @Slot(str)
     @_safely("setNotes")
     def setNotes(self, text: str) -> None:
-        """Write the notes of the opened run; the run that is going keeps its own."""
+        """Write the notes of the opened run, in a job (`done`/`refused` later); the run that is
+        going keeps its own (`in-run`)."""
         folder = self._opened_folder
         if folder is None:
             self.refused.emit("setNotes", "not-found", "")
@@ -772,13 +785,24 @@ class Runs(Bridge):
         if _is_active(folder, active):
             self.refused.emit("setNotes", "in-run", str(folder))
             return
-        try:
-            set_notes(folder, text, active=active)
-        except ValueError as error:
-            self.refused.emit("setNotes", "unreadable", _one_line(error))
+        self._launch("setNotes", lambda: _write_notes(folder, text, active))
+
+    def _done_setNotes(self, job: _Job) -> None:
+        if job.epoch != self._epoch:
             return
-        self._opened = {**self._opened, "notes": text}
-        self.openedChanged.emit()
+        if job.error is not None:
+            code = (
+                "unreadable"
+                if type(job.error) is ValueError
+                else _write_code(job.error)
+            )
+            self.refused.emit("setNotes", code, _one_line(job.error))
+            return
+        folder, text = job.outcome
+        if self._opened_folder == folder:
+            self._opened = {**self._opened, "notes": text}
+            self.openedChanged.emit()
+        active = self._active()
         for index, summary in enumerate(self._summaries):
             if summary.folder == folder:
                 changed = replace(summary, notes=text)
@@ -802,8 +826,10 @@ class Runs(Bridge):
         if folder is None:
             self.refused.emit("export", "not-found", "")
             return
-        active = _is_active(folder, self._active())
-        self._launch("export", lambda: _write_export(folder, kind, active))
+        if _is_active(folder, self._active()):
+            self.refused.emit("export", "in-run", str(folder))
+            return
+        self._launch("export", lambda: _write_export(folder, kind))
 
     def _done_export(self, job: _Job) -> None:
         if job.error is not None:
@@ -864,7 +890,8 @@ class Runs(Bridge):
     @Slot(str)
     @_safely("trash")
     def trash(self, folder: str) -> None:
-        """Move a run's folder to the system's trash; not the run that is going."""
+        """Move a run's folder to the system's trash, in a job (`done`/`refused` later); not the
+        run that is going (`in-run`)."""
         path = self._run_folder(folder)
         if path is None:
             self.refused.emit("trash", "not-found", folder)
@@ -872,7 +899,15 @@ class Runs(Bridge):
         if _is_active(path, self._active()):
             self.refused.emit("trash", "in-run", folder)
             return
-        moved, why = system_trash.move_to_trash(path)
+        self._launch("trash", lambda: (path, folder, *_move_to_trash(path)))
+
+    def _done_trash(self, job: _Job) -> None:
+        if job.epoch != self._epoch:
+            return
+        if job.error is not None:
+            self.refused.emit("trash", _write_code(job.error), _one_line(job.error))
+            return
+        path, folder, moved, why = job.outcome
         if not moved:
             self.refused.emit("trash", "no-trash", why)
             return

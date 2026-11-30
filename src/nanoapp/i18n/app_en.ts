@@ -738,6 +738,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Exporting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Ready to configure</source>
         <translation type="unfinished"></translation>
     </message>
@@ -935,7 +939,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is %2 V: bring outputs to zero first</source>
+        <source>%1 is at %2 V: bring outputs to zero first</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3252,6 +3256,10 @@
     </message>
     <message>
         <source>Stopping…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bringing instruments safe…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

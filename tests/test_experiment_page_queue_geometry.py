@@ -13,6 +13,7 @@ from PySide6.QtCore import QRectF
 from tests.experiment_page_support import PageScreen, form_offer, open_page, open_run
 from tests.experiments_screen_support import Make
 from tests.test_experiment_page import OTHER, inside_window
+from tests.test_experiment_page_layout import LANGUAGES, speak
 from tests.test_experiment_page_queue import (
     draw,
     open_series,
@@ -44,12 +45,14 @@ def inside(rects: dict[str, QRectF], whole: QRectF) -> None:
         assert whole.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, whole)
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("state", ["queue", "queue-held-refused"])
 @pytest.mark.parametrize("size", SIZES)
 def test_the_queue_states_overlap_and_clip_nothing(
-    experiments_screen: Make, state: str, size: tuple[int, int]
+    experiments_screen: Make, state: str, size: tuple[int, int], language: str
 ) -> None:
     page = open_run(experiments_screen, state, size=size)
+    speak(page, language)
     draw(page)
     screen = page.screen
     inside_window(screen)
@@ -110,11 +113,13 @@ def scene_rect(page: PageScreen, name: str) -> QRectF:
     return QRectF(item.mapRectToScene(QRectF(0, 0, item.width(), item.height())))
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("size", SIZES)
 def test_the_series_dialog_fits_the_window_with_a_long_problem_said(
-    experiments_screen: Make, size: tuple[int, int]
+    experiments_screen: Make, size: tuple[int, int], language: str
 ) -> None:
     page = open_run(experiments_screen, "form", size=size)
+    speak(page, language)
     series_says(
         page, ((), ("not-a-choice", (3.0, tuple(float(n) for n in range(20)), "")))
     )

@@ -474,7 +474,7 @@ BLOCKERS = [
     (
         "output-not-zero",
         ("gate", 2.0),
-        "gate is 2.000 V: bring outputs to zero first",
+        "gate is at 2.000 V: bring outputs to zero first",
         "Outputs to zero",
     ),
     ("bench-busy", (), "The bench is busy", "Go to the bench"),

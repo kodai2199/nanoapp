@@ -137,13 +137,13 @@ AppDialog {
             Layout.bottomMargin: Theme.space3
             AppSwitch {
                 objectName: "settingsExportCsv"
-                label: qsTr("CSV")  // lint-ok: a file format, not translated
+                label: qsTr("CSV")
                 checked: Settings.exportCsv
                 onToggled: Settings.exportCsv = checked
             }
             AppSwitch {
                 objectName: "settingsExportPng"
-                label: qsTr("PNG")  // lint-ok: a file format, not translated
+                label: qsTr("PNG")
                 checked: Settings.exportPng
                 onToggled: Settings.exportPng = checked
             }

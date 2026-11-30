@@ -20,7 +20,13 @@ pytest_plugins = (
 )
 
 SECTIONS = ["experiments", "bench", "runs"]
-STATUS = {"running": "Running 00:38", "paused": "Paused", "stopping": "Stopping…"}
+STATUS = {
+    "starting": "Starting…",
+    "running": "Running 00:38",
+    "paused": "Paused",
+    "stopping": "Stopping…",
+    "making-safe": "Bringing instruments safe…",
+}
 
 
 def status(screen) -> str:
@@ -114,3 +120,15 @@ def test_the_bench_names_a_run_that_goes_in_its_words(experiments_screen: Make) 
     text = str(screen.one("benchMessage").property("text"))
     assert text == "A run is using gate: wait for it to end."
     assert "in-run" not in text
+
+
+def test_the_bench_words_a_reload_refused_in_run_like_its_other_refusals(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    screen = page.screen
+    to(screen, "bench")
+    screen.shown.bridges.bench.refused.emit("reload", "in-run", "")
+    until(lambda: screen.items("benchMessage") != [], what="the refusal")
+    text = str(screen.one("benchMessage").property("text"))
+    assert text == "A run goes: wait for it to end."

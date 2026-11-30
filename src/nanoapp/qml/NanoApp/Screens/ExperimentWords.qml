@@ -84,7 +84,7 @@ QtObject {
         case "no-limits":
             return qsTr("%1 has no limits").arg(detail[0])
         case "output-not-zero":
-            return qsTr("%1 is %2 V: bring outputs to zero first").arg(detail[0]).arg(Number(detail[1]).toFixed(3))
+            return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Number(detail[1]).toFixed(3))
         case "bench-busy":
             return qsTr("The bench is busy")
         case "unknown-experiment":

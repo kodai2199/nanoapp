@@ -57,7 +57,7 @@ QtObject {
         case "stopping":
             return qsTr("Stopping…")
         case "making safe":
-            return going(state)
+            return qsTr("Bringing instruments safe…")
         default:
             return ""
         }

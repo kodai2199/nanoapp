@@ -304,6 +304,37 @@ def test_arrow_keys_show_the_reading_of_a_point_and_move_it(
     assert shown.warnings == []
 
 
+def test_the_pointer_over_the_plot_shows_the_reading_of_the_nearest_point(
+    show_window: Any, qapp: Any
+) -> None:
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtTest import QTest
+
+    shown, feed = shown_plot(show_window)
+    plot = shown.find("plot")
+    pad = child_named(plot, "plotPad")
+    label = child_named(plot, "readingLabel")
+    assert not label.isVisible()
+
+    def move_to(fraction: float) -> None:
+        at = pad.mapToScene(QPointF(pad.width() * fraction, pad.height() / 2))
+        QTest.mouseMove(shown.window, QPoint(0, 0))
+        QTest.mouseMove(shown.window, at.toPoint())
+        shown.settle()
+
+    move_to(0.5)
+    shown.wait_until(label.isVisible, "the reading under the pointer")
+    assert child_named(plot, "readingX").property("text") == "Vg 0.000 V"
+    assert child_named(plot, "readingY").property("text").startswith("Ids 41")
+    assert child_named(plot, "readingMark").isVisible()
+    move_to(0.75)
+    assert child_named(plot, "readingX").property("text") == "Vg 10.000 V"
+    assert child_named(plot, "readingY").property("text").startswith("Ids 61")
+    QTest.mouseMove(shown.window, QPoint(20, 250))  # off the plot: nothing shown
+    shown.wait_until(lambda: not label.isVisible(), "the reading going away")
+    assert shown.warnings == []
+
+
 def test_l_toggles_the_log_axis_while_the_plot_has_focus(
     show_window: Any, qapp: Any
 ) -> None:

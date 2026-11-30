@@ -722,7 +722,7 @@ def test_add_to_queue_still_works_while_the_queue_is_running(
         ("queue-held-failed", "Failed: The experiment stopped: division by zero"),
         (
             "queue-held-refused",
-            "Cannot start: gate is 2.000 V: bring outputs to zero first",
+            "Cannot start: gate is at 2.000 V: bring outputs to zero first",
         ),
         ("queue-held-asked", "Held after this run, as you asked"),
     ],
@@ -856,7 +856,7 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
             "proceed",
             "output-not-zero",
             ["gate", "2.0"],
-            "Could not continue: gate is 2.000 V: bring outputs to zero first",
+            "Could not continue: gate is at 2.000 V: bring outputs to zero first",
         ),
         ("run", "leaving", "", "The group is being left: the queue cannot change"),
         ("proceed", "internal", "boom", "Something went wrong inside NanoApp"),

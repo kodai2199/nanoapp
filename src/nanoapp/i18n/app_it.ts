@@ -738,6 +738,10 @@
         <translation>%1 · %2</translation>
     </message>
     <message>
+        <source>Exporting…</source>
+        <translation>Esportazione…</translation>
+    </message>
+    <message>
         <source>Ready to configure</source>
         <translation>Pronto da configurare</translation>
     </message>
@@ -935,7 +939,7 @@
         <translation>%1 non ha limiti</translation>
     </message>
     <message>
-        <source>%1 is %2 V: bring outputs to zero first</source>
+        <source>%1 is at %2 V: bring outputs to zero first</source>
         <translation>%1 è a %2 V: porta prima le uscite a zero</translation>
     </message>
     <message>
@@ -3253,6 +3257,10 @@
     <message>
         <source>Stopping…</source>
         <translation>Arresto…</translation>
+    </message>
+    <message>
+        <source>Bringing instruments safe…</source>
+        <translation>Messa in sicurezza degli strumenti…</translation>
     </message>
     <message>
         <source>Paused · %1</source>

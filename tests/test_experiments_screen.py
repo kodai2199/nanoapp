@@ -348,7 +348,7 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
         (
             "output-not-zero",
             ("gate", 2.0),
-            "gate is 2.000 V: bring outputs to zero first",
+            "gate is at 2.000 V: bring outputs to zero first",
         ),
         ("bench-busy", (), "The bench is busy"),
         ("not-safe", ("gate", "smu1:a"), "NOT safe: gate may still be live"),

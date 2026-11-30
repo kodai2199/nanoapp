@@ -6,6 +6,7 @@ and, for the other sections, `running paused stopping`. Italian is not asserted 
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -173,6 +174,29 @@ def test_the_export_problems_are_told_instead_of_the_files(
     page.screen.shown.settle()
     assert "Could not write the PNG: no space left" in detail(page)
     assert "Exported" not in detail(page)
+
+
+def test_the_result_line_says_exporting_until_the_files_are_written(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "done")
+    control = page.screen.seams.controls[-1]
+    done = control.scene.view
+
+    def show(**changes: Any) -> None:
+        control.scene = replace(control.scene, view=replace(done, **changes))
+        control.on_change()
+
+    show(exporting=True, exported=())
+    until(lambda: page.run.result["exporting"] is True, what="the exports going")
+    page.screen.shown.settle()
+    assert detail(page).endswith("Exporting…")
+    assert "Exported" not in detail(page)
+    show(exporting=False)
+    until(lambda: page.run.result["exporting"] is False, what="the exports done")
+    page.screen.shown.settle()
+    assert detail(page).endswith("Exported: CSV, PNG")
+    assert "Exporting" not in detail(page)
 
 
 def test_the_state_tag_is_back_to_ready_words_after_a_new_run_begins(

@@ -142,6 +142,19 @@ def test_the_checklist_lists_three_steps_and_goes_when_all_are_done(
     assert not screen.find("benchChecklist").property("visible")
 
 
+def test_the_checklist_is_not_shown_on_an_empty_bench_where_the_steps_say_it(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen, bench_fake.empty_view())
+    assert not screen.find("benchChecklist").property("visible")
+    assert screen.find("benchSteps").property("visible")
+    screen.show(
+        no_limits_view(), lambda: screen.find("benchChecklist").property("visible")
+    )
+    assert screen.find("benchChecklist").property("visible")
+    assert not screen.find("benchSteps").property("visible")
+
+
 CHECKS = ["checkInstruments", "checkRoles", "checkLimits"]
 
 

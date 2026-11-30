@@ -519,7 +519,8 @@ FocusScope {
         RowLayout {
             id: checklist
             objectName: "benchChecklist"
-            visible: Bench.steps.some(item => !item.done)
+            // On an empty bench the numbered first-use steps below say the same three steps.
+            visible: Bench.instruments.length > 0 && Bench.steps.some(item => !item.done)
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space3

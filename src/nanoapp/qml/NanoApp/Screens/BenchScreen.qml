@@ -18,6 +18,10 @@ FocusScope {
     readonly property alias body: body
     readonly property bool overlayOpen: addSheet.opened || dialogs.opened || warning.opened || zeroing.opened
     readonly property bool leaving: zeroing.opened
+    // A run has the instruments (the core's `lent`): what it would refuse "in-run" is shown disabled, in one place.
+    readonly property bool inRun: Bench.lent
+    // The last control of the cards that had the focus: when a run disables it the focus goes to the main item.
+    property Item heldFocus
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // Where the focus is: "overlay", "grid", "card" or "other"; the status line follows it.
     readonly property string section: overlayOpen ? "overlay"  // lint-ok: a code or a format, not shown
@@ -204,7 +208,7 @@ FocusScope {
     }
 
     function openAdd() {
-        if (Bench.active && !root.overlayOpen)
+        if (Bench.active && !root.overlayOpen && !root.inRun)
             addSheet.open()
     }
 
@@ -258,6 +262,8 @@ FocusScope {
 
     function activate(index) {
         const item = Bench.instruments[index]
+        if (root.inRun)
+            return
         if (!item)
             root.openAdd()
         else if (item.status === "ok")
@@ -306,7 +312,22 @@ FocusScope {
             body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
     }
 
+    onInRunChanged: Qt.callLater(root.settleLock)
+
+    function settleLock() {
+        const held = root.heldFocus
+        // A control that disables gives the focus up to the item around the cards (or to none).
+        if (root.inRun && held && !root.usable(held) && (!root.focused || root.holds(root.focused, cards))) {
+            root.heldFocus = null
+            root.focusMain()
+        }
+    }
+
     onFocusedChanged: {
+        if (root.holds(cards, root.focused))
+            root.heldFocus = root.focused
+        else if (root.focused && !root.holds(root.focused, cards))
+            root.heldFocus = null
         root.lastItem = root.findLast()
         root.reveal(root.focused)
     }
@@ -450,7 +471,7 @@ FocusScope {
                 text: Bench.zeroing && Bench.zeroRemaining > 0
                     ? qsTr("Outputs to zero · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("Outputs to zero")
                 large: true
-                enabled: Bench.canZero && !Bench.zeroing
+                enabled: Bench.canZero && !Bench.zeroing && !root.inRun
                 busy: Bench.zeroing
                 KeyNavigation.backtab: root.prevItem
                 onClicked: Bench.zero()
@@ -583,8 +604,13 @@ FocusScope {
                     Layout.bottomMargin: -margin
                     KeyNavigation.tab: null
                     onActivated: index => root.activate(index)
-                    onRemoveRequested: index => dialogs.askRemove(Bench.instruments[index])
+                    onRemoveRequested: index => {
+                        if (!root.inRun)
+                            dialogs.askRemove(Bench.instruments[index])
+                    }
                     onMenuRequested: (index, where) => {
+                        if (root.inRun)
+                            return
                         grid.currentIndex = index
                         grid.forceActiveFocus(Qt.MouseFocusReason)
                         dialogs.openMenu(Bench.instruments[index], grid.cardAt(index), where)
@@ -607,7 +633,8 @@ FocusScope {
                             ? BenchWords.needsText(modelData.needs) : ""
                         channels: modelData.state === "connected" ? modelData.channels.map(item => item.split(":").pop()) : []
                         actionText: modelData.state === "not reachable" || modelData.state === "not responding" ? qsTr("Try again") : ""
-                        hasMenu: true
+                        hasMenu: !root.inRun
+                        enabled: !root.inRun
                         menuLabel: qsTr("Instrument menu")
                         onActionClicked: Bench.connectInstrument(modelData.name)
                     }
@@ -615,6 +642,7 @@ FocusScope {
                         objectName: "addInstrumentCard"
                         text: qsTr("Add instrument")
                         keys: [KeyLabels.ctrlI]
+                        enabled: !root.inRun
                         implicitHeight: Theme.instrumentCardHeight
                         onClicked: root.openAdd()
                     }
@@ -645,6 +673,7 @@ FocusScope {
                             required property var model
 
                             entry: model.entry
+                            locked: root.inRun
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.alignment: Qt.AlignTop

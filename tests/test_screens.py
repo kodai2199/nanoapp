@@ -720,6 +720,32 @@ def test_settings_apply_once_and_survive_a_new_start(
     )
 
 
+def test_the_settings_sheet_has_the_two_export_switches(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    ctx = context(tmp_path, tmp_path / "data", "Alice")
+    app = start_app(context=ctx)
+    app.bridges.settings.exportPng = False  # stored before the sheet opens
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    csv, png = app.find("settingsExportCsv"), app.find("settingsExportPng")
+    assert csv.property("checked") is True and png.property("checked") is False
+    assert csv.property("label") != "" and png.property("label") != ""
+    csv.forceActiveFocus()
+    app.key(Key.Key_Space)  # a key reaches the bridge
+    app.wait_until(lambda: not app.bridges.settings.exportCsv, "CSV off")
+    png.forceActiveFocus()
+    app.key(Key.Key_Space)
+    app.wait_until(lambda: app.bridges.settings.exportPng, "PNG on")
+    assert csv.property("checked") is False and png.property("checked") is True
+    saved = ctx.workspace.user("Alice").profile.export_after_run
+    assert tuple(saved) == ("png",)
+    app.bridges.settings.exportCsv = True  # the bridge moves, the switch follows
+    app.wait_until(lambda: csv.property("checked") is True, "the switch follows")
+
+
 def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
     start_app: Start, tmp_path: Path
 ) -> None:

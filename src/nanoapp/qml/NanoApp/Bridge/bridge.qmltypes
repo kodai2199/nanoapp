@@ -252,9 +252,10 @@ Module {
         Property { name: "drivers"; type: "QVariantList"; notify: "driversChanged"; index: 14; isReadonly: true }
         Property { name: "zeroing"; type: "bool"; notify: "zeroingChanged"; index: 15; isReadonly: true }
         Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 16; isReadonly: true }
-        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 17; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 18; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 19; isReadonly: true; isConstant: true }
+        Property { name: "lent"; type: "bool"; notify: "lentChanged"; index: 17; isReadonly: true }
+        Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 18; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 19; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 20; isReadonly: true; isConstant: true }
         Signal { name: "activeChanged" }
         Signal { name: "openingChanged" }
         Signal { name: "closingChanged" }
@@ -272,6 +273,7 @@ Module {
         Signal { name: "zeroingChanged" }
         Signal { name: "notSafeChanged" }
         Signal { name: "canZeroChanged" }
+        Signal { name: "lentChanged" }
         Signal { name: "zeroRemainingChanged" }
         Signal {
             name: "done"

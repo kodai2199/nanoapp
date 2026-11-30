@@ -173,6 +173,7 @@ def _empty() -> dict[str, Any]:
         "zeroRemaining": -1,
         "notSafe": [],
         "canZero": False,
+        "lent": False,
     }
 
 
@@ -331,6 +332,7 @@ def convert(
         "zeroRemaining": _seconds_left(view.zero.remaining_seconds),
         "notSafe": _not_safe(view.zero.not_safe, view),
         "canZero": _can_zero(view),
+        "lent": view.lent,
     }
 
 
@@ -616,6 +618,7 @@ class Bench(Bridge):
     zeroingChanged = Signal()
     notSafeChanged = Signal()
     canZeroChanged = Signal()
+    lentChanged = Signal()
     zeroRemainingChanged = Signal()
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
     done = Signal(str)
@@ -733,6 +736,9 @@ class Bench(Bridge):
     )
     zeroing = Property(bool, lambda self: self._data["zeroing"], notify=zeroingChanged)
     canZero = Property(bool, lambda self: self._data["canZero"], notify=canZeroChanged)
+    # The instruments are on loan to a run (the core view's `lent`): the screen shows what the
+    # core would refuse "in-run" as disabled.
+    lent = Property(bool, lambda self: self._data["lent"], notify=lentChanged)
     # About how many seconds the zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = Property(
         int, lambda self: self._data["zeroRemaining"], notify=zeroRemainingChanged

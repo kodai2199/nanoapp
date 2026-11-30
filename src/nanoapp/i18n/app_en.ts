@@ -111,6 +111,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>In a run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Channel of %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3681,6 +3685,18 @@
     </message>
     <message>
         <source>On</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>After each run also write</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

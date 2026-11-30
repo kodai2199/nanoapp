@@ -482,3 +482,19 @@ def test_no_reading_arrives_once_the_group_is_left(
     settle()
     assert changed == [] and bridge.roles == []
     assert len(calls) == seen  # and the core itself called no more
+
+
+def test_lent_mirrors_the_core_view_and_says_when_it_changes(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    assert convert(blank_view(), {}, {})["lent"] is False
+    assert convert(blank_view(lent=True), {}, {})["lent"] is True
+    live = shown(bench_set, fake_live, instruments=(instrument(),), roles=(role(),))
+    bench = bench_set.bench
+    assert bench.lent is False
+    told: list[int] = []
+    bench.lentChanged.connect(lambda: told.append(1))
+    show(live, lent=True)
+    assert told and bench.lent is True
+    show(live, lent=False)
+    assert bench.lent is False and len(told) == 2

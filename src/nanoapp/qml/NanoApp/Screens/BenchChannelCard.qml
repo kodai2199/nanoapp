@@ -13,6 +13,9 @@ AppChannelCard {
     objectName: "channelCard"
 
     required property var entry
+    // A run has the instruments: what the core would refuse "in-run" waits for its end. The
+    // readings stay live.
+    property bool locked: false
     // The choices of the box, rebuilt only when they differ so a refresh never closes an open list.
     property var choices: []
     readonly property alias choice: choice
@@ -89,6 +92,14 @@ AppChannelCard {
     tagTone: BenchWords.limitsTone(entry)
 
     AppLabel {
+        objectName: "inRunLine"
+        visible: root.locked
+        text: qsTr("In a run")
+        role: "detail"
+        color: Theme.textMuted
+        Layout.fillWidth: true
+    }
+    AppLabel {
         objectName: "missingLine"
         visible: root.entry.missingCode !== ""
         text: BenchWords.missingText(root.entry)
@@ -104,6 +115,7 @@ AppChannelCard {
         label: ""
         model: root.choices
         currentValue: root.entry.channel
+        enabled: !root.locked
         arrowsOpen: true
         Accessible.name: qsTr("Channel of %1").arg(root.entry.name)
         // A step with the arrow keys onto a channel another role holds goes on to the next free one.
@@ -136,6 +148,7 @@ AppChannelCard {
                 readonly property var shown: root ? root.limitAt(index) : BenchWords.blankLimit
                 readonly property var owner: root ? root.entry : null
                 objectName: "limitField"
+                enabled: !root.locked
                 // A third each, whatever the label; a label that does not fit elides.
                 Layout.preferredWidth: 1
                 Layout.minimumWidth: 0
@@ -155,6 +168,7 @@ AppChannelCard {
     AppButton {
         id: warnButton
         objectName: "warnButton"
+        enabled: !root.locked
         visible: root.entry.missingCode === "" && !root.entry.accepted
             && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete")
         text: qsTr("Work without limits…")
@@ -202,6 +216,7 @@ AppChannelCard {
 
                     AppReading {
                         id: reading
+                        objectName: "reading"
                         required property int index
                         readonly property var shown: reading.index < root.entry.readings.length ? root.entry.readings[reading.index] : undefined
                         value: reading.shown ? reading.shown.value : "–"
@@ -238,7 +253,7 @@ AppChannelCard {
                 placeholderText: qsTr("Set to")
                 unit: root.entry.output.unit
                 errorText: BenchWords.fieldError(root.entry.setError, root.entry.setError !== "" ? Bench.errorDetail(root.entry.name, "") : "")
-                enabled: root.entry.canSet
+                enabled: root.entry.canSet && !root.locked
                 // The text when the edit started (focus came, or the last value went through): Esc brings it back.
                 property string before: ""
                 property string saved: root.entry.setText
@@ -268,7 +283,7 @@ AppChannelCard {
                 objectName: "setButton"
                 text: root.entry.walking ? qsTr("Stop") : qsTr("Set")
                 small: true
-                enabled: root.entry.walking || root.entry.canSet
+                enabled: (root.entry.walking || root.entry.canSet) && !root.locked
                 Layout.fillWidth: false
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: Theme.space1 / 2

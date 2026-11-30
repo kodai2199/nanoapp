@@ -48,11 +48,6 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
-for _member in ("exportCsv", "exportPng"):
-    MEMBERS[f"Settings.{_member}"] = (
-        "the settings screen reads the export switches (M6 step 9)"
-    )
-
 for _member in ("unavailable runTitle noLimits simulated ended useValues").split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"

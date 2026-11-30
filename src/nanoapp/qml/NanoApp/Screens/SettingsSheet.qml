@@ -5,7 +5,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// Language, appearance, font and the data folder, on a sheet over the frame. A choice applies at once.
+// Language, appearance, font, the exports and the data folder, on a sheet over the frame. A choice applies at once.
 AppDialog {
     id: root
     objectName: "settingsSheet"
@@ -123,6 +123,29 @@ AppDialog {
                         { value: "on", text: qsTr("On") }]  // lint-ok: on is a code or a format, not shown
                 implicitWidth: Theme.settingChoiceWidth
                 onActivated: value => Settings.setShowSimulated(value === "on")
+            }
+        }
+        Rectangle {
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.borderWidth
+        }
+        AppSettingRow {
+            title: qsTr("After each run also write")
+            note: qsTr("Kept for each user.")
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
+            AppSwitch {
+                objectName: "settingsExportCsv"
+                label: qsTr("CSV")  // lint-ok: a file format, not translated
+                checked: Settings.exportCsv
+                onToggled: Settings.exportCsv = checked
+            }
+            AppSwitch {
+                objectName: "settingsExportPng"
+                label: qsTr("PNG")  // lint-ok: a file format, not translated
+                checked: Settings.exportPng
+                onToggled: Settings.exportPng = checked
             }
         }
         Rectangle {

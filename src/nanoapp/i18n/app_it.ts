@@ -111,6 +111,10 @@
         <translation>Nessuno</translation>
     </message>
     <message>
+        <source>In a run</source>
+        <translation>In una misura</translation>
+    </message>
+    <message>
         <source>Channel of %1</source>
         <translation>Canale di %1</translation>
     </message>
@@ -3682,6 +3686,18 @@
     <message>
         <source>On</source>
         <translation>Attivo</translation>
+    </message>
+    <message>
+        <source>After each run also write</source>
+        <translation>Dopo ogni misura scrivi anche</translation>
+    </message>
+    <message>
+        <source>CSV</source>
+        <translation>CSV</translation>
+    </message>
+    <message>
+        <source>PNG</source>
+        <translation>PNG</translation>
     </message>
     <message>
         <source>Data folder</source>

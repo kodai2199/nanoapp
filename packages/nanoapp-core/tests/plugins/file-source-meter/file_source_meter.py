@@ -14,13 +14,13 @@ import os
 import time
 from pathlib import Path
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 CHANNELS = ("a", "b")
 
 
 @driver(name="File source meter", channels=CHANNELS)
-class FileSourceMeter(roles.SourceMeter):
+class FileSourceMeter(kinds.SourceMeter):
     def __init__(self):
         self._dir = None
         self._connection = 0  # which connection to the folder this is

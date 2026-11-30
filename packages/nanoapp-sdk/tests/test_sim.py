@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanoapp_sdk import Param, ParameterError, experiment, roles, testing
+from nanoapp_sdk import Param, ParameterError, experiment, kinds, testing
 
 
 @experiment(
@@ -12,8 +12,8 @@ from nanoapp_sdk import Param, ParameterError, experiment, roles, testing
 )
 def transfer_curve(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     vds: float = Param(0.1, unit="V", min=-1, max=1),
     vg_start: float = Param(-20, unit="V"),
     vg_stop: float = Param(20, unit="V"),
@@ -99,7 +99,7 @@ def test_the_history_shows_that_nothing_jumped():
 def test_it_is_a_driver_that_also_answers_raw_commands():
     spec = testing.SimSourceMeter.__nanoapp__
     assert spec.channels == ("a", "b")
-    assert spec.roles == (roles.SourceMeter, roles.Raw)
+    assert spec.kinds == (kinds.SourceMeter, kinds.Raw)
     smu = testing.SimSourceMeter()
     assert smu.query("*IDN?").startswith("NanoApp,SimSourceMeter")
     with pytest.raises(ValueError, match="FOO"):
@@ -109,12 +109,12 @@ def test_it_is_a_driver_that_also_answers_raw_commands():
 
 
 @experiment(name="Ask", columns={"idn": "", "i": "A"})
-def ask(run, inst: roles.Raw, out: roles.SourceMeter):
+def ask(run, inst: kinds.Raw, out: kinds.SourceMeter):
     out.set_voltage(1.0)
     run.emit(idn=inst.query("*IDN?"), i=out.measure_current())
 
 
-def test_roles_left_out_are_bound_to_one_simulated_source_meter():
+def test_kinds_left_out_are_bound_to_one_simulated_source_meter():
     result = testing.run(ask)
     assert result.state == "done"
     assert result.points[0]["idn"].startswith("NanoApp,SimSourceMeter")
@@ -133,14 +133,14 @@ def test_a_role_given_and_a_role_left_out_can_be_mixed():
 def test_what_the_simulator_cannot_stand_in_for_is_refused_by_name():
     @experiment(name="Three", columns={"i": "A"})
     def three(
-        run, gate: roles.SourceMeter, drain: roles.SourceMeter, bulk: roles.SourceMeter
+        run, gate: kinds.SourceMeter, drain: kinds.SourceMeter, bulk: kinds.SourceMeter
     ):
         pass
 
     with pytest.raises(ParameterError, match="bulk"):
         testing.run(three)
 
-    class Thermometer(roles.Role):
+    class Thermometer(kinds.Kind):
         methods = ("read_temperature",)
 
     @experiment(name="Cold", columns={"t": "K"})

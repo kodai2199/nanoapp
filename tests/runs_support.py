@@ -74,7 +74,7 @@ def record_of(
         "instruments": [
             {
                 "name": "m",
-                "driver": "file-source-meter",
+                "plugin": "file-source-meter",
                 "simulated": simulated,
                 "limits": {"gate": {"max_voltage": 10, "max_step": 0.5}, "drain": {}},
             }

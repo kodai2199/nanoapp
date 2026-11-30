@@ -428,7 +428,7 @@ class Runner:
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
         for item in entry.declared["roles"]:
-            name, kind = item["name"], item["role"]
+            name, kind = item["name"], item["kind"]
             if name not in bench.roles:
                 have = ", ".join(bench.roles) or "none"
                 raise Refused(
@@ -445,7 +445,7 @@ class Runner:
                 ) from None
             self._warn(driver_entry.plugin, warned)
             block = driver_entry.declared
-            offered = list(block.get("roles", ()))
+            offered = list(block.get("kinds", ()))
             if kind not in offered:
                 raise Refused(
                     f"The role '{name}' needs a {kind}, but instrument {instrument} "
@@ -531,7 +531,7 @@ class Runner:
             if self._stop_early:  # a Stop came in while the checks and connects ran
                 raise StoppedBeforeStart("Stopped before the run started.")
             self._run = run
-        kinds = {item["name"]: item["role"] for item in entry.declared["roles"]}
+        kinds = {item["name"]: item["kind"] for item in entry.declared["roles"]}
         run.held = True
         try:
             self._instruments.hold(used)
@@ -543,7 +543,7 @@ class Runner:
                 {
                     "name": argument,
                     "channel": channel,
-                    "role": kinds[argument],
+                    "kind": kinds[argument],
                     # a whole-instrument role has no limits of its own to give
                     "limits": (
                         self._bench.instruments[name].limits_for(channel)
@@ -734,12 +734,12 @@ class Runner:
         in_name = list(declared.get("in_name", ()))
         folder_name = names.run_folder_name(
             datetime.now(),
-            str(declared.get("name") or entry.ref),
+            names.plain_text(declared.get("name")) or entry.ref,
             save.name,
             [(n, listed[n]["value"], listed[n]["unit"]) for n in in_name],
         )
         plugin = self._plugin(entry.plugin)
-        kinds = {item["name"]: item["role"] for item in declared["roles"]}
+        kinds = {item["name"]: item["kind"] for item in declared["roles"]}
         for name in run.used:
             instrument = self._bench.instruments[name]
             driver = plugins.resolve(self.plugins, instrument.driver, "driver")
@@ -751,7 +751,7 @@ class Runner:
             run.instrument_rows.append(
                 {
                     "name": name,
-                    "driver": driver.plugin,
+                    "plugin": driver.plugin,
                     "version": self._plugin(driver.plugin).version,
                     "sdk": None,
                     "address": instrument.address,
@@ -778,7 +778,7 @@ class Runner:
             "roles": [
                 {
                     "name": argument,
-                    "role": kinds[argument],
+                    "kind": kinds[argument],
                     "instrument": owner,
                     "channel": channel,
                 }
@@ -972,8 +972,8 @@ class Runner:
     # during the run
 
     def _serve(self, run: _Run, method: str, params: dict) -> object:
-        """A request of the experiment worker: `role.call`, passed to the instrument."""
-        if method != "role.call":
+        """A request of the experiment worker: `kind.call`, passed to the instrument."""
+        if method != "kind.call":
             raise LookupError(f"no method {method!r}")
         if params.get("run") != run.id:
             raise RemoteError("StaleRun", f"run {params.get('run')!r} is not active")

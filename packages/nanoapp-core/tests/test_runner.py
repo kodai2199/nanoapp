@@ -67,7 +67,7 @@ def alive(pid):
 
 def bench_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
     meter = {
-        "driver": "file-source-meter",
+        "plugin": "file-source-meter",
         "address": str(tmp_path / "m"),
         "connect_timeout": 5,
         "check_every": 0,
@@ -293,7 +293,7 @@ def test_the_transfer_curve_gives_the_points_of_the_in_process_run(make, tmp_pat
     data = {
         "instruments": {
             "sim": {
-                "driver": "sim-source-meter",
+                "plugin": "sim-source-meter",
                 "address": "SIM::1",
                 "limits": limits,
                 "check_every": 0,
@@ -520,7 +520,7 @@ def test_a_channel_the_driver_does_not_have_is_refused(make, tmp_path):
 
 def test_an_instrument_whose_driver_is_missing_is_refused(make, tmp_path):
     data = bench_data(tmp_path)
-    data["instruments"]["m"]["driver"] = "no-such-driver"
+    data["instruments"]["m"]["plugin"] = "no-such-driver"
     rig = make(data)
     with pytest.raises(Refused, match="no-such-driver"):
         rig.runner.start(exp("sweep"))
@@ -570,7 +570,7 @@ def test_an_unused_instrument_is_never_tried(make, tmp_path):
     filemeter.set_flags(off, hang=["connect"])
     extra = {
         "off": {
-            "driver": "file-source-meter",
+            "plugin": "file-source-meter",
             "address": str(off),
             "connect_timeout": 0.3,
             "check_every": 0,

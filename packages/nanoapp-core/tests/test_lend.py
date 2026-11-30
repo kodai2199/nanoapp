@@ -545,7 +545,7 @@ def test_an_instrument_lost_during_a_loan_is_still_reported(make_rig, tmp_path, 
 
 
 def notice(cls, channel, **fields):
-    return {"run": "r1", "readings": [{"role": cls, "channel": channel, **fields}]}
+    return {"run": "r1", "readings": [{"kind": cls, "channel": channel, **fields}]}
 
 
 def test_the_readings_of_a_run_reach_the_view_and_a_bad_notice_is_ignored(
@@ -583,7 +583,7 @@ def test_the_readings_of_a_run_reach_the_view_and_a_bad_notice_is_ignored(
         "readings",
         {},
         {"readings": "x"},
-        {"readings": [1, "x", None, [], {"role": 5}, {"role": "gate"}]},
+        {"readings": [1, "x", None, [], {"kind": 5}, {"kind": "gate"}]},
         notice(
             "SourceMeter", "zzz", read={"voltage": 9.0}, set={"voltage": 9.0}
         ),  # channel

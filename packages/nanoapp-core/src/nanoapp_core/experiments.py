@@ -62,7 +62,9 @@ class Offer:
     """
 
     ref: str
-    name: str
+    name: (
+        str | Mapping[str, str]
+    )  # as the author wrote it: a text, or one text per language
     plugin: str
     version: str
     folder: Path
@@ -140,7 +142,7 @@ def _is_ready(plugin: plugins.Plugin) -> Callable[[str], bool]:
 
 
 def _roles(entry: Entry) -> tuple[tuple[str, str], ...]:
-    return tuple((str(r["name"]), str(r["role"])) for r in entry.declared["roles"])
+    return tuple((str(r["name"]), str(r["kind"])) for r in entry.declared["roles"])
 
 
 def blockers(

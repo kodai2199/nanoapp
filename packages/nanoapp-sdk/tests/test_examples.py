@@ -11,7 +11,7 @@ PUBLIC_MODULES = [
     "nanoapp_sdk",
     "nanoapp_sdk.manifest",
     "nanoapp_sdk.params",
-    "nanoapp_sdk.roles",
+    "nanoapp_sdk.kinds",
     "nanoapp_sdk.testing",
 ]
 CONSTANTS = {"BEGIN", "END"}

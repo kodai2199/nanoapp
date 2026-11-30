@@ -27,7 +27,7 @@ STEP = 0.01
 BENCH = {
     "instruments": {
         "smu": {
-            "driver": "sim-source-meter",
+            "plugin": "sim-source-meter",
             "address": "SIM::1",
             "limits": {"max_voltage": 30, "max_step": 30, "step_delay": 0},
         }

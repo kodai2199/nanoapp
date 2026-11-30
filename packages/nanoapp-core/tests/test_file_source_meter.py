@@ -3,7 +3,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_sdk import Param, experiment, roles, testing
+from nanoapp_sdk import Param, experiment, kinds, testing
 
 HERE = Path(__file__).resolve().parent
 
@@ -24,8 +24,8 @@ FileSourceMeter = load(
 @experiment(name="Sweep", columns={"vg": "V"})
 def sweep(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     stop: float = Param(3.0, unit="V"),
 ):
     drain.set_voltage(0.5)
@@ -43,7 +43,7 @@ def connected(directory):
 def test_the_driver_is_valid():
     spec = FileSourceMeter.__nanoapp__
     assert spec.channels == ("a", "b")
-    assert roles.SourceMeter in spec.roles
+    assert kinds.SourceMeter in spec.kinds
 
 
 def test_voltages_are_recorded_in_order(tmp_path):

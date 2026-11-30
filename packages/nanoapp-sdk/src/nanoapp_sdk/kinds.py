@@ -1,4 +1,4 @@
-"""Roles: what an instrument can do, whatever its model."""
+"""Kinds: what an instrument can do, whatever its model."""
 
 from __future__ import annotations
 
@@ -6,16 +6,16 @@ import math
 
 from .errors import LimitError
 
-__all__ = ["Raw", "Role", "SourceMeter", "by_name"]
+__all__ = ["Kind", "Raw", "SourceMeter", "by_name"]
 
 
-class Role:
-    """The base of every role. A new role is a class on ``Role``.
+class Kind:
+    """The base of every kind. A new kind is a class on ``Kind``.
 
     ``methods``
         The calls an experiment may make, by name. Positional arguments only.
     ``limits``
-        The names of the safety limits this role understands.
+        The names of the safety limits this kind understands.
     ``limit_units``
         One unit (text) for each name in ``limits``, so that a window can draw a form.
     ``readings``
@@ -27,7 +27,7 @@ class Role:
         channel as their first argument. True: the experiment gets the whole
         instrument and the driver's methods take no channel.
     ``by_methods``
-        False: a driver plays this role by building on its class. True: any driver
+        False: a driver plays this kind by building on its class. True: any driver
         that has the methods can be bound to it.
 
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
@@ -35,15 +35,15 @@ class Role:
     ``link.send(method, *args)``  one call of the driver's own method
     ``link.limits``               the limits of this run, as a dict; a missing key is no limit
     ``link.name``                 the experiment's argument name, for messages
-    ``link.state``                a dict the role may use; empty at the start of each run
+    ``link.state``                a dict the kind may use; empty at the start of each run
     ``link.sleep(seconds)``       a wait between two instructions
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log
 
     Example:
 
-        >>> from nanoapp_sdk import driver, experiment, roles, testing
-        >>> class Thermometer(roles.Role):
+        >>> from nanoapp_sdk import driver, experiment, kinds, testing
+        >>> class Thermometer(kinds.Kind):
         ...     methods = ("read_temperature",)
         >>> @driver(name="Toy thermometer", channels=("stage",))
         ... class Toy(Thermometer):
@@ -77,7 +77,7 @@ class Role:
         return None
 
 
-class SourceMeter(Role):
+class SourceMeter(Kind):
     """One channel that sets a voltage and reads voltage and current.
 
     The experiment calls ``set_voltage(volts)``, ``measure_voltage()`` and
@@ -94,9 +94,9 @@ class SourceMeter(Role):
 
     Example:
 
-        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> from nanoapp_sdk import experiment, kinds, testing
         >>> @experiment(name="Up", columns={"v": "V"})
-        ... def up(run, out: roles.SourceMeter):
+        ... def up(run, out: kinds.SourceMeter):
         ...     out.set_voltage(2.0)
         >>> meter = testing.SimSourceMeter(noise=0)
         >>> result = testing.run(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0})
@@ -164,7 +164,7 @@ class SourceMeter(Role):
             link.state["voltage"] = value
 
 
-class Raw(Role):
+class Raw(Kind):
     """A whole instrument spoken to in its own command language.
 
     The experiment calls ``write(command)`` and ``query(command)``. Any driver that has
@@ -174,9 +174,9 @@ class Raw(Role):
 
     Example:
 
-        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> from nanoapp_sdk import experiment, kinds, testing
         >>> @experiment(name="Who", columns={"idn": ""})
-        ... def who(run, inst: roles.Raw):
+        ... def who(run, inst: kinds.Raw):
         ...     run.emit(idn=inst.query("*IDN?"))
         >>> result = testing.run(who)
         >>> result.points[0]["idn"].split(",")[:2]
@@ -195,29 +195,29 @@ class Raw(Role):
         return link.send(method, *args)
 
 
-def by_name(name: str) -> type[Role]:
-    """The role class called ``name``: ``Role`` itself is not one.
+def by_name(name: str) -> type[Kind]:
+    """The kind class called ``name``: ``Kind`` itself is not one.
 
-    Raises ``LookupError``, listing the known names, when no role has that name.
+    Raises ``LookupError``, listing the known names, when no kind has that name.
 
     Example:
 
-        >>> from nanoapp_sdk import roles
-        >>> roles.by_name("SourceMeter") is roles.SourceMeter
+        >>> from nanoapp_sdk import kinds
+        >>> kinds.by_name("SourceMeter") is kinds.SourceMeter
         True
         >>> try:
-        ...     roles.by_name("Thermostat")
+        ...     kinds.by_name("Thermostat")
         ... except LookupError as error:
         ...     print("known:", "Raw" in str(error))
         known: True
     """
-    found, todo = {}, [Role]
+    found, todo = {}, [Kind]
     while todo:
         for sub in todo.pop(0).__subclasses__():
             found.setdefault(sub.__name__, sub)
             todo.append(sub)
     if name not in found:
         raise LookupError(
-            f"no role named {name!r}; the roles are: {', '.join(sorted(found))}"
+            f"no kind named {name!r}; the kinds are: {', '.join(sorted(found))}"
         )
     return found[name]

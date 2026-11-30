@@ -41,7 +41,7 @@ def declare(ref: str, name: str, roles, parameters=()) -> dict:
         "entry": ref,
         "kind": "experiment",
         "name": name,
-        "roles": [{"name": n, "role": k} for n, k in roles],
+        "roles": [{"name": n, "kind": k} for n, k in roles],
         "columns": [{"name": "vg", "unit": "V"}, {"name": "ids", "unit": "A"}],
         "plots": [["vg", "ids"]],
         "in_name": [],
@@ -285,6 +285,19 @@ def test_offers_list_every_experiment_with_what_the_manifest_says(tmp_path) -> N
     assert [b.detail[0] for b in two.blockers] == ["a", "b"]
 
 
+def test_a_name_and_labels_in_several_languages_pass_through_an_offer(tmp_path) -> None:
+    name = {"en": "One", "it": "Uno"}
+    block = declare("m:one", name, [("gate", "SourceMeter")])
+    parameters = [{"name": "vds", "type": "float", "default": 0.1, "label": name}]
+    block["parameters"] = parameters
+    block["columns"] = [{"name": "vg", "unit": "V", "label": name}]
+    make(tmp_path, "langs", [block])
+    (offer,) = offers([tmp_path], view(), prepared=lambda _: True)
+    assert offer.problem is None
+    assert offer.name == name
+    assert offer.parameters[0]["label"] == name
+
+
 def test_the_ref_of_an_offer_is_what_start_resolves(tmp_path) -> None:
     make(
         tmp_path,
@@ -325,7 +338,7 @@ def test_a_plugin_without_a_built_environment_is_preparing(tmp_path) -> None:
 
 
 def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
-    block = {"entry": "m:d", "kind": "driver", "name": "D", "roles": [], "channels": []}
+    block = {"entry": "m:d", "kind": "driver", "name": "D", "kinds": [], "channels": []}
     make(tmp_path, "drv", [block])
     assert offers([tmp_path], None, prepared=lambda _: True) == []
 

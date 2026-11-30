@@ -111,7 +111,7 @@ def test_project_round_trip_byte_identical(tmp_path, project):
 def test_the_documented_shape_of_both_files(tmp_path):
     save_instruments(tmp_path / "i.toml", {"smu1": meter()})
     assert text(tmp_path / "i.toml") == (
-        'format = 1\n\n[instruments.smu1]\ndriver = "sim-source-meter"\naddress = "SIM::1"\n'
+        'format = 1\n\n[instruments.smu1]\nplugin = "sim-source-meter"\naddress = "SIM::1"\n'
     )
     save_project(
         tmp_path / "b.toml",
@@ -154,7 +154,7 @@ def refused(tmp_path, loader, body, *words):
         assert word in message, message
 
 
-INSTRUMENT = 'format = 1\n[instruments.smu1]\ndriver = "d"\naddress = "a"\n'
+INSTRUMENT = 'format = 1\n[instruments.smu1]\nplugin = "d"\naddress = "a"\n'
 
 
 @pytest.mark.parametrize(
@@ -170,24 +170,24 @@ INSTRUMENT = 'format = 1\n[instruments.smu1]\ndriver = "d"\naddress = "a"\n'
         ("", ("format",)),
         ("instruments = {}\n", ("format",)),
         (
-            'format = 1\n[instruments."bad name"]\ndriver = "d"\naddress = "a"\n',
+            'format = 1\n[instruments."bad name"]\nplugin = "d"\naddress = "a"\n',
             ("bad name",),
         ),
-        ('format = 1\n[instruments."é"]\ndriver = "d"\naddress = "a"\n', ("é",)),
+        ('format = 1\n[instruments."é"]\nplugin = "d"\naddress = "a"\n', ("é",)),
         (
-            f'format = 1\n[instruments.{"x" * 41}]\ndriver = "d"\naddress = "a"\n',
+            f'format = 1\n[instruments.{"x" * 41}]\nplugin = "d"\naddress = "a"\n',
             ("x" * 41,),
         ),
         (
-            'format = 1\n[instruments.""]\ndriver = "d"\naddress = "a"\n',
+            'format = 1\n[instruments.""]\nplugin = "d"\naddress = "a"\n',
             ("instruments",),
         ),
         (
-            INSTRUMENT + '[instruments.SMU1]\ndriver = "d"\naddress = "a"\n',
+            INSTRUMENT + '[instruments.SMU1]\nplugin = "d"\naddress = "a"\n',
             ("SMU1", "instruments.smu1"),
         ),
         (
-            'format = 1\n[instruments.smu1]\ndriver = "d"\n',
+            'format = 1\n[instruments.smu1]\nplugin = "d"\n',
             ("instruments.smu1.address",),
         ),
         (INSTRUMENT + "check_every = -1\n", ("instruments.smu1.check_every",)),
@@ -199,7 +199,7 @@ INSTRUMENT = 'format = 1\n[instruments.smu1]\ndriver = "d"\naddress = "a"\n'
         (INSTRUMENT + 'aliases = ["Old", "old"]\n', ("old", "aliases[1]")),
         (
             INSTRUMENT
-            + '[instruments.b]\ndriver = "d"\naddress = "a"\naliases = ["SMU1"]\n',
+            + '[instruments.b]\nplugin = "d"\naddress = "a"\naliases = ["SMU1"]\n',
             ("SMU1", "instruments.b.aliases[0]"),
         ),
         ("format = 1\n[", ("TOML",)),
@@ -565,7 +565,7 @@ def test_text_that_cannot_be_utf8_is_refused_naming_file_and_key_and_writes_noth
         (save_project, ProjectBench({"gate": role("smu1:a", **{bad: 1.0})}), "limits"),
         (save_instruments, {bad: meter(bad)}, "instruments.x"),
         (save_instruments, {"a": meter("a", address=bad)}, "instruments.a.address"),
-        (save_instruments, {"a": meter("a", driver=bad)}, "instruments.a.driver"),
+        (save_instruments, {"a": meter("a", driver=bad)}, "instruments.a.plugin"),
         (
             save_instruments,
             {"a": meter("a", aliases=(bad,))},
@@ -624,7 +624,7 @@ def test_hostile_text_round_trips_in_instrument_values_and_aliases(tmp_path, tex
 
 def test_empty_text_is_allowed_where_a_value_may_be_empty(tmp_path):
     path = tmp_path / "instruments.toml"
-    with pytest.raises(BenchError, match="driver"):
+    with pytest.raises(BenchError, match="plugin"):
         save_instruments(path, {"a": meter("a", driver="")})
     assert not path.exists()
 

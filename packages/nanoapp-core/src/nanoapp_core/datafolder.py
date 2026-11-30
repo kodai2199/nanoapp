@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from nanoapp_core.names import folder_name, unique_folder
+from nanoapp_core.names import folder_name, plain_text, unique_folder
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json
 
 __all__ = [
@@ -232,7 +232,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         name=str(record.get("name") or ""),
         sample=str(record.get("sample") or ""),
         notes=str(record.get("notes") or ""),
-        experiment=str(experiment.get("name") or "")
+        experiment=plain_text(experiment.get("name"))
         if isinstance(experiment, dict)
         else "",
         parameters=parameters,
@@ -539,7 +539,9 @@ def last_values(project_folder: Path, experiment: str) -> Mapping | None:
             record = read_json(Path(entry.path) / RUN_FILE)
             started = record["started"]
             declared = record["experiment"]
-            if not isinstance(started, str) or declared["name"] != experiment:
+            if not isinstance(started, str) or plain_text(
+                declared["name"]
+            ) != plain_text(experiment):
                 continue
         except OSError, ValueError, KeyError, TypeError:
             continue

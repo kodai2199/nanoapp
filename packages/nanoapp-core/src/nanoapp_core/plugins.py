@@ -32,7 +32,7 @@ class Entry:
     plugin: str
     ref: str
     kind: str
-    name: str
+    name: str | Mapping[str, str]  # as written: a text, or one text per language
     declared: Mapping[str, object]
 
     @property
@@ -183,7 +183,7 @@ def _read(folder: Path, system: str) -> Plugin:
                 + _SYNC.format(folder=folder)
             )
         kind, title = block.get("kind"), block.get("name")
-        if kind not in _KINDS or not isinstance(title, str):
+        if kind not in _KINDS or not isinstance(title, (str, dict)):
             return unusable(
                 f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged. "
                 + _SYNC.format(folder=folder)

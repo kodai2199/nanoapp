@@ -67,7 +67,7 @@ def bench(tmp_path, roles=None, second=False, **instrument):
     extra = {}
     if second:
         extra["n"] = {
-            "driver": "file-source-meter",
+            "plugin": "file-source-meter",
             "address": str(tmp_path / "n"),
             "connect_timeout": 5,
             "check_every": 0,

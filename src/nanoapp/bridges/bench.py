@@ -1375,7 +1375,7 @@ class Bench(Bridge):
         source = False
         if view is not None:
             source = any(
-                d.driver == driver and "SourceMeter" in d.roles for d in view.drivers
+                d.driver == driver and "SourceMeter" in d.kinds for d in view.drivers
             )
         stem = "smu" if source else "instrument"
         number = 1

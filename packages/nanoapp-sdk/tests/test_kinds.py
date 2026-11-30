@@ -1,4 +1,4 @@
-"""F6 to F10: roles, limits around the driver's code, and the safe state after every ending."""
+"""F6 to F10: kinds, limits around the driver's code, and the safe state after every ending."""
 
 import pytest
 
@@ -8,7 +8,7 @@ from nanoapp_sdk import (
     ParameterError,
     driver,
     experiment,
-    roles,
+    kinds,
     testing,
 )
 from nanoapp_sdk._control import Control
@@ -16,7 +16,7 @@ from nanoapp_sdk._engine import bind
 
 
 @driver(name="Recorder", channels=("a", "b"))
-class Recorder(roles.SourceMeter):
+class Recorder(kinds.SourceMeter):
     """Remembers every voltage it is sent. It has no limit code at all."""
 
     def __init__(self, start=None):
@@ -46,7 +46,7 @@ def steps(start, values):
 
 @experiment(name="Go", columns={"v": "V"})
 def go(
-    run, out: roles.SourceMeter, target: float = Param(20.0), back: bool = Param(False)
+    run, out: kinds.SourceMeter, target: float = Param(20.0), back: bool = Param(False)
 ):
     out.set_voltage(target)
     if back:
@@ -110,7 +110,7 @@ def test_beyond_max_voltage_is_a_limit_error_and_nothing_is_sent(target):
     assert result.state == "failed"
     assert result.error.type == "LimitError"
     assert "out" in result.error.message and "20" in result.error.message
-    assert result.error.file.endswith("test_roles.py")
+    assert result.error.file.endswith("test_kinds.py")
     assert all(abs(volts) <= 20.0 for volts in meter.sent_to("a"))
     assert target not in meter.sent_to("a")
 
@@ -119,7 +119,7 @@ def test_exactly_the_limit_is_allowed_and_an_author_may_catch_a_limit_error():
     assert run_go(Recorder(), limits={"max_voltage": 20.0}).state == "done"
 
     @experiment(name="Careful", columns={"v": "V"})
-    def careful(run, out: roles.SourceMeter):
+    def careful(run, out: kinds.SourceMeter):
         for volts in (1.0, 99.0, 2.0):
             try:
                 out.set_voltage(volts)
@@ -163,8 +163,8 @@ def test_limits_are_given_with_each_run():
 @experiment(name="Pair", columns={"i": "A"})
 def pair(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     vg: float = Param(8.0),
     fail: bool = Param(False),
 ):
@@ -236,7 +236,7 @@ def test_every_ending_leaves_every_channel_at_zero(kwargs, state):
 
 def test_an_instrument_that_was_only_read_is_made_safe_too():
     @experiment(name="Look", columns={"v": "V"})
-    def look(run, out: roles.SourceMeter):
+    def look(run, out: kinds.SourceMeter):
         run.emit(v=out.measure_voltage())
 
     meter = Recorder(start={"a": 4.0})
@@ -268,7 +268,7 @@ def test_one_instrument_failing_to_get_safe_does_not_stop_the_others():
 
 def test_voltage_changes_alone_are_not_data():
     @experiment(name="Ramp only", columns={"v": "V"})
-    def ramp_only(run, out: roles.SourceMeter):
+    def ramp_only(run, out: kinds.SourceMeter):
         out.set_voltage(10.0)
         out.set_voltage(-10.0)
 
@@ -286,7 +286,7 @@ def test_voltage_changes_alone_are_not_data():
 
 def test_a_second_driver_runs_the_same_experiment_unchanged():
     @driver(name="Other", channels=("1", "2"))
-    class Other(roles.SourceMeter):
+    class Other(kinds.SourceMeter):
         def __init__(self):
             self.level = {}
 
@@ -348,8 +348,8 @@ def test_wrong_bindings_are_refused_by_name(bindings, word):
         bind(pair.__nanoapp__, bindings, None)
 
 
-def test_a_driver_that_does_not_play_the_role_is_refused():
-    class Thermometer(roles.Role):
+def test_a_driver_that_does_not_play_the_kind_is_refused():
+    class Thermometer(kinds.Kind):
         methods = ("read_temperature",)
 
     @experiment(name="Warm", columns={"t": "K"})
@@ -362,7 +362,7 @@ def test_a_driver_that_does_not_play_the_role_is_refused():
 
 def test_an_unknown_method_or_a_keyword_argument_fails_the_run_with_a_clear_message():
     @experiment(name="Old habit", columns={"v": "V"})
-    def old_habit(run, out: roles.SourceMeter):
+    def old_habit(run, out: kinds.SourceMeter):
         out.ramp_to(5.0)
 
     result = testing.run(old_habit, roles={"out": (Recorder(), "a")})
@@ -370,7 +370,7 @@ def test_an_unknown_method_or_a_keyword_argument_fails_the_run_with_a_clear_mess
     assert "ramp_to" in result.error.message and "set_voltage" in result.error.message
 
     @experiment(name="Keyword", columns={"v": "V"})
-    def keyword(run, out: roles.SourceMeter):
+    def keyword(run, out: kinds.SourceMeter):
         out.set_voltage(volts=5.0)
 
     result = testing.run(keyword, roles={"out": (Recorder(), "a")})
@@ -379,7 +379,7 @@ def test_an_unknown_method_or_a_keyword_argument_fails_the_run_with_a_clear_mess
 
 def test_a_voltage_that_is_not_a_number_fails_the_run_and_sends_nothing():
     @experiment(name="Text", columns={"v": "V"})
-    def text(run, out: roles.SourceMeter):
+    def text(run, out: kinds.SourceMeter):
         out.set_voltage("5")
 
     meter = Recorder()
@@ -405,7 +405,7 @@ class Talker(Recorder):
 
 
 @experiment(name="Ask", columns={"idn": ""})
-def ask(run, inst: roles.Raw):
+def ask(run, inst: kinds.Raw):
     run.emit(idn=inst.query("*IDN?"))
     inst.write("OUTP ON")
 
@@ -427,7 +427,7 @@ def test_raw_needs_a_driver_with_write_and_query():
 
 def test_raw_and_a_source_meter_role_can_share_one_instrument():
     @experiment(name="Both", columns={"idn": ""})
-    def both(run, inst: roles.Raw, out: roles.SourceMeter):
+    def both(run, inst: kinds.Raw, out: kinds.SourceMeter):
         out.set_voltage(1.0)
         run.emit(idn=inst.query("*IDN?"))
 
@@ -437,10 +437,10 @@ def test_raw_and_a_source_meter_role_can_share_one_instrument():
     assert talker.sent == [("b", 1.0), ("b", 0.0)]
 
 
-# --- a role written outside the SDK, with public names only (F10) ----------------------
+# --- a kind written outside the SDK, with public names only (F10) ----------------------
 
 
-class Heater(roles.Role):
+class Heater(kinds.Kind):
     """A stage heater: the experiment sets a temperature and reads it back."""
 
     methods = ("set_temperature", "read_temperature")
@@ -506,60 +506,60 @@ def test_a_new_role_gets_ports_limits_and_a_safe_state():
         testing.run(warm_up, roles={"stage": FakeStage()}, limits={"max_step": 1.0})
 
 
-def sdk_roles():
-    return [getattr(roles, name) for name in roles.__all__ if name != "by_name"]
+def sdk_kinds():
+    return [getattr(kinds, name) for name in kinds.__all__ if name != "by_name"]
 
 
-@pytest.mark.parametrize("role", sdk_roles(), ids=lambda role: role.__name__)
+@pytest.mark.parametrize("kind", sdk_kinds(), ids=lambda kind: kind.__name__)
 def test_a_role_gives_one_unit_to_each_limit_and_readings_and_setting_are_methods(
-    role,
+    kind,
 ):
-    assert set(role.limit_units) == set(role.limits)
-    assert all(isinstance(unit, str) for unit in role.limit_units.values())
-    for name, unit, method in role.readings:
+    assert set(kind.limit_units) == set(kind.limits)
+    assert all(isinstance(unit, str) for unit in kind.limit_units.values())
+    for name, unit, method in kind.readings:
         assert name and isinstance(unit, str)
-        assert method in role.methods
-    if role.setting is not None:
-        name, unit, method = role.setting
+        assert method in kind.methods
+    if kind.setting is not None:
+        name, unit, method = kind.setting
         assert name and isinstance(unit, str)
-        assert method in role.methods
+        assert method in kind.methods
 
 
 def test_a_role_says_nothing_about_itself_until_it_is_told_to():
-    class Bare(roles.Role):
+    class Bare(kinds.Kind):
         methods = ("poke",)
 
     assert (Bare.limit_units, Bare.readings, Bare.setting) == ({}, (), None)
 
 
 def test_the_source_meter_describes_its_form_and_its_panel():
-    assert roles.SourceMeter.limit_units == {
+    assert kinds.SourceMeter.limit_units == {
         "max_voltage": "V",
         "max_step": "V",
         "step_delay": "s",
     }
-    assert roles.SourceMeter.readings == (
+    assert kinds.SourceMeter.readings == (
         ("voltage", "V", "measure_voltage"),
         ("current", "A", "measure_current"),
     )
-    assert roles.SourceMeter.setting == ("voltage", "V", "set_voltage")
+    assert kinds.SourceMeter.setting == ("voltage", "V", "set_voltage")
 
 
 def test_raw_has_no_limits_no_readings_and_nothing_to_set():
-    assert (roles.Raw.limits, roles.Raw.limit_units) == ((), {})
-    assert (roles.Raw.readings, roles.Raw.setting) == ((), None)
+    assert (kinds.Raw.limits, kinds.Raw.limit_units) == ((), {})
+    assert (kinds.Raw.readings, kinds.Raw.setting) == ((), None)
 
 
 def test_by_name_finds_a_role_and_lists_the_known_names_when_it_cannot():
-    assert roles.by_name("SourceMeter") is roles.SourceMeter
-    assert roles.by_name("Raw") is roles.Raw
+    assert kinds.by_name("SourceMeter") is kinds.SourceMeter
+    assert kinds.by_name("Raw") is kinds.Raw
 
-    class Spectrometer(roles.Role):
+    class Spectrometer(kinds.Kind):
         methods = ("scan",)
 
-    assert roles.by_name("Spectrometer") is Spectrometer
+    assert kinds.by_name("Spectrometer") is Spectrometer
     with pytest.raises(LookupError) as caught:
-        roles.by_name("Frobnicator")
+        kinds.by_name("Frobnicator")
     message = str(caught.value)
     assert "Frobnicator" in message
     assert "SourceMeter" in message and "Raw" in message
@@ -579,7 +579,7 @@ class Stubborn(Recorder):
 
 
 @experiment(name="Up twice", columns={"v": "V"})
-def up_twice(run, out: roles.SourceMeter):
+def up_twice(run, out: kinds.SourceMeter):
     out.set_voltage(1.0)
     out.set_voltage(2.0)
     run.emit(v=2.0)

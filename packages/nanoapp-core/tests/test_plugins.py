@@ -15,7 +15,7 @@ def block(ref: str, kind: str = "experiment", name: str = "Demo") -> dict:
             "entry": ref,
             "kind": kind,
             "name": name,
-            "roles": [{"name": "gate", "role": "SourceMeter"}],
+            "roles": [{"name": "gate", "kind": "SourceMeter"}],
             "columns": [{"name": "x", "unit": "V"}],
             "plots": [],
             "parameters": [],
@@ -310,7 +310,7 @@ def test_real_repository_lists_transfer_curve() -> None:
     (entry,) = plugin.entries
     assert entry.kind == "experiment"
     assert entry.ref == "transfer_curve:transfer_curve"
-    assert entry.name == "Transfer curve"
+    assert entry.name == {"en": "Transfer curve", "it": "Curva di trasferimento"}
     assert resolve(list(found.values()), "transfer-curve", "experiment") is entry
 
 

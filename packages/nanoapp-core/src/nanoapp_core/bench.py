@@ -33,7 +33,7 @@ __all__ = [
 
 _TOP_KEYS = ("instruments", "roles")
 _INSTRUMENT_KEYS = (
-    "driver",
+    "plugin",
     "address",
     "check_every",
     "call_timeout",
@@ -138,7 +138,7 @@ def _instrument(name: str, raw: object, source: str) -> Instrument:
     raw = _table(raw, where, source)
     _only(raw, _INSTRUMENT_KEYS, where, source)
     texts = {}
-    for key in ("driver", "address"):
+    for key in ("plugin", "address"):
         value = raw.get(key)
         if not isinstance(value, str) or not value.strip():
             raise BenchError(f"{source}: {where}.{key} must be non-empty text")
@@ -160,7 +160,7 @@ def _instrument(name: str, raw: object, source: str) -> Instrument:
         times[key] = value
     limits, channel_limits = _limits(raw.get("limits", {}), f"{where}.limits", source)
     return Instrument(
-        name, texts["driver"], texts["address"], limits, channel_limits, **times
+        name, texts["plugin"], texts["address"], limits, channel_limits, **times
     )
 
 
@@ -246,7 +246,7 @@ _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 _INSTRUMENTS_KEYS = ("format", "instruments")
 _FILE_INSTRUMENT_KEYS = (
-    "driver",
+    "plugin",
     "address",
     "check_every",
     "call_timeout",
@@ -511,7 +511,7 @@ def save_instruments(path: Path, instruments: Mapping[str, Instrument]) -> None:
         where = f"instruments.{ascii(name)[1:-1]}"
         lines = [
             f"[instruments.{_key(_utf8(name, path, where))}]",
-            f"driver = {_string(_utf8(item.driver, path, where + '.driver'))}",
+            f"plugin = {_string(_utf8(item.driver, path, where + '.plugin'))}",
             f"address = {_string(_utf8(item.address, path, where + '.address'))}",
         ]
         for key, default in _TIME_DEFAULTS:

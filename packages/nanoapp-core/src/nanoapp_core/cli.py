@@ -15,7 +15,7 @@ from nanoapp_sdk.cli import _cell, _CliError, _MIN_WIDTH, _one_line, _Parser, _p
 from nanoapp_core import bench as bench_module
 from nanoapp_core import export as export_module
 from nanoapp_core import plugins as plugins_module
-from nanoapp_core.names import folder_name, system_folders
+from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.bench import Bench, BenchError
 from nanoapp_core.instruments import State
 from nanoapp_core.plugins import PluginNotFound
@@ -247,7 +247,7 @@ def _plugins(folders) -> int:
 def _entry_lines(plugin) -> list[str]:
     """``kind: title  (what to give run)`` for each entry of the plugin."""
     kinds = [entry.kind for entry in plugin.entries]
-    titles = [f"{entry.kind}: {entry.name}" for entry in plugin.entries]
+    titles = [f"{entry.kind}: {plain_text(entry.name)}" for entry in plugin.entries]
     width = max(map(len, titles), default=0)
     lines = []
     for entry, title in zip(plugin.entries, titles):
@@ -746,12 +746,12 @@ def _show(folder) -> int:
         where = item["instrument"] + (
             f":{item['channel']}" if item.get("channel") else ""
         )
-        out.append(f"  {item['name']} ({item['role']}): {where}")
+        out.append(f"  {item['name']} ({item['kind']}): {where}")
     line("instruments", "")
     for item in record.get("instruments") or ():
         identity = item.get("identity") or "identity not read"
         out.append(
-            f"  {item['name']}: {item['driver']} {item.get('version') or ''}, "
+            f"  {item['name']}: {item['plugin']} {item.get('version') or ''}, "
             f"{item.get('address')}, {_one_line(identity)}".replace(" ,", ",")
         )
     line("started", _local(record.get("started"), seconds=True))

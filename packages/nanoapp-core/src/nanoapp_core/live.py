@@ -34,12 +34,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nanoapp_sdk import roles as sdk_roles
+from nanoapp_sdk import kinds as sdk_kinds
 
 from nanoapp_core import bench as bench_module
 from nanoapp_core import numtext
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core import search as search_module
+from nanoapp_core.names import plain_text
 from nanoapp_core.bench import BenchError, ProjectRole, Instrument
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Entry, Plugin, PluginNotFound
@@ -329,7 +330,7 @@ def _off_zero(value: float | None) -> bool:
 
 @dataclass(frozen=True)
 class _Kind:
-    """What the SDK knows about a role class."""
+    """What the SDK knows about a kind."""
 
     name: str
     limits: tuple[tuple[str, str], ...]  # (name, unit) in the class's order
@@ -340,7 +341,7 @@ class _Kind:
 
 def _kind(name: str) -> _Kind:
     try:
-        cls = sdk_roles.by_name(name)
+        cls = sdk_kinds.by_name(name)
     except LookupError:
         return _Kind(name, (), (), None, False)
     units = cls.limit_units
@@ -626,7 +627,7 @@ class LiveBench:
                 if entry.kind != "experiment":
                     continue
                 for item in entry.declared.get("roles", ()):
-                    name, kind = str(item["name"]), str(item["role"])
+                    name, kind = str(item["name"]), str(item["kind"])
                     if name not in found:
                         found[name] = kind
                     elif found[name] != kind:
@@ -634,8 +635,8 @@ class LiveBench:
                         if kind not in conflicts[name]:
                             conflicts[name].append(kind)
                     users = needed.setdefault(name, [])
-                    if entry.name not in users:
-                        users.append(entry.name)
+                    if plain_text(entry.name) not in users:
+                        users.append(plain_text(entry.name))
         self._roles = [
             _RoleInfo(name, kind, tuple(needed[name])) for name, kind in found.items()
         ]
@@ -734,7 +735,7 @@ class LiveBench:
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
-                    "role": kind.name,
+                    "kind": kind.name,
                     "limits": limits,
                 }
             return found
@@ -745,7 +746,7 @@ class LiveBench:
             (
                 role,
                 item["channel"],
-                item["role"],
+                item["kind"],
                 tuple(sorted(item["limits"].items())),
             )
             for role, item in sorted(bindings.items())
@@ -820,7 +821,7 @@ class LiveBench:
             with a.plock:
                 walks = dict(a.walks)
             for role, binding in list(a.bindings.items()):
-                if self._kinds[binding["role"]].setting is None:
+                if self._kinds[binding["kind"]].setting is None:
                     continue
                 walk = walks.get(role) or _Walk(
                     0.0, "stopping", binding["limits"], True
@@ -976,7 +977,7 @@ class LiveBench:
         found = []
         for item in shown:
             entry, _, _ = self._lookup(item.driver)
-            if entry is None or info.kind not in entry.declared.get("roles", ()):
+            if entry is None or info.kind not in entry.declared.get("kinds", ()):
                 continue
             channels = (
                 [None] if kind.whole else list(entry.declared.get("channels", ()))
@@ -1399,7 +1400,7 @@ class LiveBench:
 
     def _read_role(self, a: _Agent, role: str) -> None:
         binding = a.bindings[role]
-        kind = self._kinds[binding["role"]]
+        kind = self._kinds[binding["kind"]]
         values: dict[str, tuple[float | None, float]] = {}
         for name, _, method in kind.readings:
             try:
@@ -1483,7 +1484,7 @@ class LiveBench:
         binding = a.bindings.get(role)
         if binding is None:
             return False
-        kind = self._kinds[binding["role"]]
+        kind = self._kinds[binding["kind"]]
         try:
             return self._step(a, role, walk, kind)
         except Exception as error:
@@ -1565,7 +1566,7 @@ class LiveBench:
         a.zero_failed = {}
         with a.plock:
             for role, binding in a.bindings.items():
-                if self._kinds[binding["role"]].setting is not None:
+                if self._kinds[binding["kind"]].setting is not None:
                     a.walks[role] = _Walk(0.0, "stopping", binding["limits"], True)
             empty = not a.walks
         if empty:
@@ -1590,7 +1591,7 @@ class LiveBench:
                     if message:
                         failed.setdefault(role, str(message))
                     elif role not in failed and binding is not None:
-                        if self._kinds[binding["role"]].setting is not None:
+                        if self._kinds[binding["kind"]].setting is not None:
                             a.last_set[role] = 0.0
                             self._set_out(role, 0.0)
                         a.due[role] = self._clock() + float(
@@ -2061,11 +2062,11 @@ class LiveBench:
     def _take_reading(self, loan: _Lent, name: str, item: object) -> bool:
         """One binding's entry of a `run.readings` notice; True if it changed the view.
 
-        The entry names the role's class and the channel, not the binding: it goes to
+        The entry names the kind and the channel, not the binding: it goes to
         every lent role of `name` that is of that class on that channel."""
         if not isinstance(item, dict):
             return False
-        cls, channel = item.get("role"), item.get("channel")
+        cls, channel = item.get("kind"), item.get("channel")
         if not isinstance(cls, str):
             return False
         changed = False
@@ -2545,7 +2546,7 @@ class LiveBench:
                     rest = None
                 elif not colon or rest not in entry.declared.get("channels", ()):
                     raise BenchRefused("unknown-channel", channel)
-                if info.kind not in entry.declared.get("roles", ()):
+                if info.kind not in entry.declared.get("kinds", ()):
                     raise BenchRefused("wrong-kind", name)
                 self._check_lent(name)
                 for other, target in self._bound().items():

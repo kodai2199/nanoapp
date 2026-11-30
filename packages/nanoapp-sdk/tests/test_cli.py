@@ -52,11 +52,11 @@ def wait(run):
 """
 
 DRIVER_CODE = """\
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 
 @driver(name="My source meter", channels=("1", "2"))
-class MySourceMeter(roles.SourceMeter):
+class MySourceMeter(kinds.SourceMeter):
     def connect(self, address): pass
     def set_voltage(self, channel, volts): pass
     def measure_voltage(self, channel): return 0.0
@@ -66,7 +66,7 @@ class MySourceMeter(roles.SourceMeter):
 """
 
 TRANSFER_CODE = """\
-from nanoapp_sdk import Param, experiment, roles
+from nanoapp_sdk import Param, experiment, kinds
 
 
 @experiment(
@@ -76,8 +76,8 @@ from nanoapp_sdk import Param, experiment, roles
 )
 def transfer_curve(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     vds: float = Param(0.1, unit="V", min=-1, max=1),
     vg_start: float = Param(-20, unit="V"),
     vg_stop: float = Param(20, unit="V"),
@@ -272,10 +272,10 @@ def test_run_reports_the_authors_file_and_line_of_a_failure(tmp_path, capsys):
 
 def test_run_refuses_a_third_source_meter_in_one_line(tmp_path, capsys):
     code = (
-        "from nanoapp_sdk import experiment, roles\n"
+        "from nanoapp_sdk import experiment, kinds\n"
         "@experiment(name='X', columns={'a': ''})\n"
-        "def x(run, one: roles.SourceMeter, two: roles.SourceMeter,"
-        " three: roles.SourceMeter):\n    pass\n"
+        "def x(run, one: kinds.SourceMeter, two: kinds.SourceMeter,"
+        " three: kinds.SourceMeter):\n    pass\n"
     )
     folder = plugin(tmp_path, entries=("plugin:x",), code=code)
     assert main(["run"], folder=folder) == 1

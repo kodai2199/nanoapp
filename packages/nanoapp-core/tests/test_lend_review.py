@@ -79,7 +79,7 @@ def tell(rig, params, method="run.readings", name="m"):
 def notice(run="r1", channel="a", **fields):
     return {
         "run": run,
-        "readings": [{"role": "SourceMeter", "channel": channel, **fields}],
+        "readings": [{"kind": "SourceMeter", "channel": channel, **fields}],
     }
 
 

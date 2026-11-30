@@ -1,7 +1,7 @@
 """The simulated source meter as a driver plugin: a seeded, two-channel fake.
 
 This example leans on the SDK's ready-made simulator, ``testing.SimSourceMeter``, which
-supplies every role method; it only adds an address, ``discover`` and a seed. A real
+supplies every kind method; it only adds an address, ``discover`` and a seed. A real
 driver does not inherit a simulator: it owns its link and its state itself, opening the
 link in ``connect`` and answering ``identify`` from the instrument. For a complete
 example of that, see ``help(nanoapp_sdk.driver)``.
@@ -12,7 +12,11 @@ from nanoapp_sdk import driver, testing
 _ANSWERING = {f"SIM::{n}" for n in range(1, 5)}
 
 
-@driver(name="Simulated source meter", channels=("a", "b"), simulated=True)
+@driver(
+    name={"en": "Simulated source meter", "it": "Source meter simulato"},
+    channels=("a", "b"),
+    simulated=True,
+)
 class SimSourceMeter(testing.SimSourceMeter):
     """The SDK's simulated source meter, seeded by its address ``SIM::<n>``.
 

@@ -94,7 +94,7 @@ def _record(
         "instruments": [
             {
                 "name": "keithley",
-                "driver": "sim-source-meter" if simulated else "keithley-2636",
+                "plugin": "sim-source-meter" if simulated else "keithley-2636",
                 "simulated": simulated,
                 "limits": {"gate": {"max_voltage": 10, "max_step": 0.5}, "drain": {}},
             }

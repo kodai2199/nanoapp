@@ -2,11 +2,11 @@
 
 import pytest
 
-from nanoapp_sdk import DeclarationError, driver, roles
+from nanoapp_sdk import DeclarationError, driver, kinds
 from nanoapp_sdk.driver import DriverSpec
 
 
-class Meter(roles.SourceMeter):
+class Meter(kinds.SourceMeter):
     def __init__(self, serial="none"):
         self.serial = serial
 
@@ -30,7 +30,7 @@ def test_the_class_is_returned_unchanged_and_carries_its_declaration():
     spec = Meter.__nanoapp__
     assert isinstance(spec, DriverSpec)
     assert (spec.kind, spec.name, spec.cls) == ("driver", "My source meter", Meter)
-    assert spec.roles == (roles.SourceMeter,)
+    assert spec.kinds == (kinds.SourceMeter,)
     assert spec.channels == ("1", "2")
 
 
@@ -43,16 +43,16 @@ def test_a_driver_with_write_and_query_also_plays_raw():
         def query(self, command):
             return ""
 
-    assert Talkative.__nanoapp__.roles == (roles.SourceMeter, roles.Raw)
+    assert Talkative.__nanoapp__.kinds == (kinds.SourceMeter, kinds.Raw)
     assert Talkative.__nanoapp__.channels == ("1",)
 
 
-def test_a_driver_may_be_raw_only_or_play_a_role_from_outside_the_sdk():
-    class Thermometer(roles.Role):
+def test_a_driver_may_be_raw_only_or_play_a_kind_from_outside_the_sdk():
+    class Thermometer(kinds.Kind):
         methods = ("read_temperature",)
 
     @driver(name="Box", channels=("1",))
-    class Box(roles.Raw):
+    class Box(kinds.Raw):
         def connect(self, address):
             pass
 
@@ -70,8 +70,8 @@ def test_a_driver_may_be_raw_only_or_play_a_role_from_outside_the_sdk():
         def read_temperature(self, channel):
             return 4.2
 
-    assert Box.__nanoapp__.roles == (roles.Raw,)
-    assert Probe.__nanoapp__.roles == (Thermometer,)
+    assert Box.__nanoapp__.kinds == (kinds.Raw,)
+    assert Probe.__nanoapp__.kinds == (Thermometer,)
 
 
 def refused(cls, **kwargs):
@@ -82,17 +82,17 @@ def refused(cls, **kwargs):
 
 
 def test_the_message_starts_with_the_file_and_line_of_the_class():
-    class NoRole:
+    class NoKind:
         def connect(self, address):
             pass
 
-    message = refused(NoRole)
+    message = refused(NoKind)
     assert message.startswith("test_driver.py:")
-    assert "roles." in message
+    assert "kinds." in message
 
 
 def test_a_missing_method_is_named():
-    class Incomplete(roles.SourceMeter):
+    class Incomplete(kinds.SourceMeter):
         def connect(self, address):
             pass
 
@@ -106,7 +106,7 @@ def test_a_missing_method_is_named():
 
 
 def test_connect_is_required():
-    class NoConnect(roles.Raw):
+    class NoConnect(kinds.Raw):
         def write(self, command):
             pass
 

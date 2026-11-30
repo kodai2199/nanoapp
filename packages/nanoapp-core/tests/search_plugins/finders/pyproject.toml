@@ -29,7 +29,7 @@ entries = [
 entry = "finders:Pair"
 kind = "driver"
 name = "Pair finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 discover = true
 
@@ -37,7 +37,7 @@ discover = true
 entry = "finders:Bare"
 kind = "driver"
 name = "Bare finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 discover = true
 
@@ -45,7 +45,7 @@ discover = true
 entry = "finders:Empty"
 kind = "driver"
 name = "Empty finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 discover = true
 
@@ -53,7 +53,7 @@ discover = true
 entry = "finders:Sleeper"
 kind = "driver"
 name = "Sleeping finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 discover = true
 
@@ -61,7 +61,7 @@ discover = true
 entry = "finders:Raiser"
 kind = "driver"
 name = "Raising finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 discover = true
 
@@ -69,7 +69,7 @@ discover = true
 entry = "finders:Crasher"
 kind = "driver"
 name = "Crashing finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 discover = true
 
@@ -77,14 +77,14 @@ discover = true
 entry = "finders:Plain"
 kind = "driver"
 name = "Plain driver"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 
 [[tool.nanoapp.declared]]
 entry = "finders:Pretend"
 kind = "driver"
 name = "Pretend finder"
-roles = ["SourceMeter"]
+kinds = ["SourceMeter"]
 channels = ["a"]
 simulated = true
 discover = true

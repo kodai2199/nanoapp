@@ -13,7 +13,7 @@ from typing import Protocol
 import pyarrow as pa
 import pyarrow.feather as feather
 
-from nanoapp_core.names import folder_name
+from nanoapp_core.names import folder_name, plain_text
 from nanoapp_core.table import StoredRun, append_log, open_run
 
 log = logging.getLogger("nanoapp.core.export")
@@ -140,7 +140,7 @@ def _for_log(
 def _title(record: Mapping) -> str:
     experiment = record.get("experiment")
     if isinstance(experiment, Mapping):
-        experiment = experiment.get("name")
+        experiment = plain_text(experiment.get("name"))
     started = record.get("started")
     date = ""
     if isinstance(started, str):

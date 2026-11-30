@@ -122,7 +122,7 @@ def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_pa
     assert refused(rig.live.set, "gate", "1") == ("busy", "gate")
     assert refused(rig.live.zero)[0] == "busy"
     # a run of someone else may begin now: the instrument has no run of ours
-    run = [{"name": "gate", "channel": "a", "role": "SourceMeter", "limits": FULL}]
+    run = [{"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": FULL}]
     instruments = rig.live.instruments
     instruments.request("m1", "run.begin", run="theirs", bindings=run)
     instruments.request("m1", "run.end", run="theirs")

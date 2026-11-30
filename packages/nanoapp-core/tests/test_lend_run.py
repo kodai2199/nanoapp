@@ -444,7 +444,7 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
     data = {
         "instruments": {
             "m": {
-                "driver": "file-source-meter",
+                "plugin": "file-source-meter",
                 "address": str(tmp_path / "m"),
                 "limits": SLOW,
             }

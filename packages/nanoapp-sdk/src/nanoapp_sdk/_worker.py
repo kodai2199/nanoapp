@@ -26,7 +26,7 @@ import time
 import traceback
 import types
 
-from nanoapp_sdk import __version__, roles
+from nanoapp_sdk import __version__, kinds
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import (
     _SDK_FOLDER,
@@ -39,6 +39,7 @@ from nanoapp_sdk._engine import (
     bind,
     play,
 )
+from nanoapp_sdk._text import plain
 from nanoapp_sdk._protocol import (
     PROTOCOL,
     Channel,
@@ -415,7 +416,7 @@ class _Readings:
     so a reader that is slow holds up no other ``note``. ``_outbox`` keeps the notices in
     the order they were made, and one sender at a time (``_send_lock``) writes them.
 
-    Notice: ``run.readings`` ``{"run", "readings": [{"role", "channel", "set", "read",
+    Notice: ``run.readings`` ``{"run", "readings": [{"kind", "channel", "set", "read",
     "age"}]}``; ``set`` is ``{quantity: value}`` (or ``{}``), ``read`` the same for what
     was read, ``age`` the seconds since the binding was last set or read.
     """
@@ -458,7 +459,7 @@ class _Readings:
                 entry = self._state.setdefault(
                     binding.argument,
                     {
-                        "role": binding.role.__name__,
+                        "kind": binding.kind.__name__,
                         "channel": binding.channel,
                         "set": {},
                         "read": {},
@@ -520,7 +521,7 @@ class _Readings:
         """Make the notice of what waits and put it in the outbox (``_lock`` is held)."""
         readings = [
             {
-                "role": entry["role"],
+                "kind": entry["kind"],
                 "channel": entry["channel"],
                 "set": dict(entry["set"]),
                 "read": dict(entry["read"]),
@@ -573,11 +574,11 @@ class _NotingLink(Link):
 
     def send(self, method, *args):
         value = super().send(method, *args)
-        role = self._binding.role
-        setting = role.setting
+        kind = self._binding.kind
+        setting = kind.setting
         if setting and method == setting[2] and args:
             self._readings.note(self._binding, setting[0], "set", args[0])
-        for quantity, _unit, reader in role.readings:
+        for quantity, _unit, reader in kind.readings:
             if method == reader:
                 self._readings.note(self._binding, quantity, "read", value)
         return value
@@ -591,7 +592,7 @@ class _DriverRun:
         self.readings = readings
         self.control = control
         self.watcher = watcher
-        self.links: dict = {}  # name -> (role class, Link)
+        self.links: dict = {}  # name -> (kind class, Link)
 
 
 class _DriverWorker(_Worker):
@@ -659,7 +660,7 @@ class _DriverWorker(_Worker):
             if self._active is not None:
                 raise Busy(f"run {self._active.id!r} has not ended; search after it")
             if not self._has("discover"):
-                name = type(self._driver).__nanoapp__.name
+                name = plain(type(self._driver).__nanoapp__.name)
                 raise NotSupported(
                     f"driver '{name}' cannot search; add the instrument by its address"
                 )
@@ -694,41 +695,41 @@ class _DriverWorker(_Worker):
         if not isinstance(given, list):
             raise ParameterError("'bindings' must be a list")
         info = type(self._driver).__nanoapp__
-        played = list(info.roles)
-        if roles.Raw not in played and _plays(self._driver, roles.Raw):
-            played.append(roles.Raw)
+        played = list(info.kinds)
+        if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
+            played.append(kinds.Raw)
         pairs, chosen, limits = [], {}, {}
         for item in given:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 raise ParameterError(
-                    'each binding must be {"name", "channel", "role", "limits"}'
+                    'each binding must be {"name", "channel", "kind", "limits"}'
                 )
             name = item["name"]
             if name in chosen:
                 raise ParameterError(f"'{name}' is bound twice")
-            role = self._role(name, item.get("role"), info, played)
+            kind = self._kind(name, item.get("kind"), info, played)
             own = item.get("limits") or {}
             if not isinstance(own, dict):
                 raise ParameterError(f"'{name}': limits must be an object")
-            pairs.append((name, role))
+            pairs.append((name, kind))
             chosen[name] = (self._driver, item.get("channel"))
             limits[name] = own
         shim = types.SimpleNamespace(roles=pairs)
         return bind(shim, chosen, limits)
 
     @staticmethod
-    def _role(name, role_name, info, played):
-        for role in played:
-            if role.__name__ == role_name:
-                return role
-        plays = ", ".join(role.__name__ for role in played)
-        if role_name in _role_names():
+    def _kind(name, kind_name, info, played):
+        for kind in played:
+            if kind.__name__ == kind_name:
+                return kind
+        plays = ", ".join(kind.__name__ for kind in played)
+        if kind_name in _kind_names():
             raise ParameterError(
-                f"'{name}': driver '{info.name}' does not play {role_name}; "
+                f"'{name}': driver '{plain(info.name)}' does not play {kind_name}; "
                 f"it plays: {plays}"
             )
         raise ParameterError(
-            f"'{name}': no role named {role_name!r}; driver '{info.name}' plays: {plays}"
+            f"'{name}': no kind named {kind_name!r}; driver '{plain(info.name)}' plays: {plays}"
         )
 
     def _begin(self, params):
@@ -751,7 +752,7 @@ class _DriverWorker(_Worker):
             beat = _Beat(control, alive)
             for binding in bindings:
                 active.links[binding.argument] = (
-                    binding.role,
+                    binding.kind,
                     _NotingLink(binding, beat, sink, readings),
                 )
             watcher.start()
@@ -778,17 +779,17 @@ class _DriverWorker(_Worker):
                     f"run {active.id!r} has no instrument '{name}'; "
                     f"its instruments are: {', '.join(active.links) or 'none'}"
                 )
-            role, link = active.links[name]
+            kind, link = active.links[name]
             method = _need(params, "method")
             args = params.get("args", [])
             if not isinstance(args, list):
                 raise ParameterError("'args' must be a list")
-            if method not in role.methods:
+            if method not in kind.methods:
                 raise AttributeError(
-                    f"{role.__name__} has no method '{method}'; "
-                    f"its methods are: {', '.join(role.methods)}"
+                    f"{kind.__name__} has no method '{method}'; "
+                    f"its methods are: {', '.join(kind.methods)}"
                 )
-            return {"value": role.call(link, method, *args)}
+            return {"value": kind.call(link, method, *args)}
 
     def _safe(self, params):
         with self._busy:
@@ -796,12 +797,12 @@ class _DriverWorker(_Worker):
             active = self._the_run(params)
             active.control.disarm()
             results = {}
-            for name, (role, link) in active.links.items():
+            for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
                     continue
                 try:
-                    role.make_safe(link)
+                    kind.make_safe(link)
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
@@ -839,9 +840,9 @@ class _DriverWorker(_Worker):
         try:
             if run is not None and self._connected:
                 run.control.disarm()
-                for name, (role, link) in run.links.items():
+                for name, (kind, link) in run.links.items():
                     try:
-                        role.make_safe(link)
+                        kind.make_safe(link)
                     except BaseException:
                         print(f"safe state failed: {name}", file=sys.stderr)
                         traceback.print_exc()
@@ -873,8 +874,8 @@ def _real(value):
         return None
 
 
-def _role_names() -> set:
-    names, todo = set(), [roles.Role]
+def _kind_names() -> set:
+    names, todo = set(), [kinds.Kind]
     while todo:
         for sub in todo.pop().__subclasses__():
             names.add(sub.__name__)
@@ -1024,12 +1025,12 @@ class _ExperimentWorker(_Worker):
         try:
             ports = {
                 argument: Port(
-                    role,
+                    kind,
                     _Named(argument),
                     control,
                     self._carrier(run, argument, control),
                 )
-                for argument, role in spec.roles
+                for argument, kind in spec.roles
             }
             play(spec, values, ports, control, sink, result)
         except BaseException as exc:  # a fault of the SDK itself, not of the author
@@ -1043,7 +1044,7 @@ class _ExperimentWorker(_Worker):
         def carry(method, args):
             try:
                 reply = self._channel.request(
-                    "role.call", run=run, name=argument, method=method, args=list(args)
+                    "kind.call", run=run, name=argument, method=method, args=list(args)
                 )
             except RemoteError as error:
                 _raise_again(error, control)

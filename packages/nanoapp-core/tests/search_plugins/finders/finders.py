@@ -7,12 +7,12 @@ Each driver stands for one way a search can end. The classes carry no instrument
 import os
 import time
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 CHANNELS = ("a",)
 
 
-class _Meter(roles.SourceMeter):
+class _Meter(kinds.SourceMeter):
     def connect(self, address):
         self._address = address
 

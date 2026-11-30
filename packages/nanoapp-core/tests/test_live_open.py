@@ -79,7 +79,7 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
         entry,
         name="Odd",
         ref="odd",
-        declared={**entry.declared, "roles": [{"name": "gate", "role": "Raw"}]},
+        declared={**entry.declared, "roles": [{"name": "gate", "kind": "Raw"}]},
     )
     odd = dataclasses.replace(scenarios, name="zzz", entries=(other,))
     rig = make_rig(plugins_=[scenarios, odd]).open()
@@ -160,7 +160,7 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
 def test_an_instruments_file_the_bench_refuses_is_kept_too(make_rig, tmp_path):
     path = tmp_path / "settings" / "instruments.toml"
     path.parent.mkdir()
-    text = 'format = 1\n[instruments."bad name!"]\ndriver = "x"\naddress = "y"\n'
+    text = 'format = 1\n[instruments."bad name!"]\nplugin = "x"\naddress = "y"\n'
     path.write_text(text, encoding="utf-8")
     rig = make_rig(write=False).open()
     kept = Path(str(path) + ".damaged")

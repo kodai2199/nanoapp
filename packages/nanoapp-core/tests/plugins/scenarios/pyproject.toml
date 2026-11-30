@@ -32,8 +32,8 @@ entry = "scenarios:sweep"
 kind = "experiment"
 name = "Sweep"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -53,8 +53,8 @@ entry = "scenarios:tagged"
 kind = "experiment"
 name = "Tagged"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -75,8 +75,8 @@ entry = "scenarios:divides"
 kind = "experiment"
 name = "Divides"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -89,8 +89,8 @@ entry = "scenarios:beyond"
 kind = "experiment"
 name = "Beyond"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -103,8 +103,8 @@ entry = "scenarios:catches_limit"
 kind = "experiment"
 name = "Catches limit"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "caught", unit = "" },
@@ -117,8 +117,8 @@ entry = "scenarios:swallows"
 kind = "experiment"
 name = "Swallows"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -131,8 +131,8 @@ entry = "scenarios:ignores_stop"
 kind = "experiment"
 name = "Ignores stop"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -145,8 +145,8 @@ entry = "scenarios:prints"
 kind = "experiment"
 name = "Prints"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -159,7 +159,7 @@ entry = "scenarios:asks"
 kind = "experiment"
 name = "Asks"
 roles = [
-  { name = "inst", role = "Raw" },
+  { name = "inst", kind = "Raw" },
 ]
 columns = [
   { name = "idn", unit = "" },
@@ -172,7 +172,7 @@ entry = "scenarios:needs_stage"
 kind = "experiment"
 name = "Needs a stage"
 roles = [
-  { name = "stage", role = "Thermometer" },
+  { name = "stage", kind = "Thermometer" },
 ]
 columns = [
   { name = "t", unit = "K" },

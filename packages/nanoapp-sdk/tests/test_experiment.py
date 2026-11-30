@@ -4,7 +4,7 @@ import doctest
 
 import pytest
 
-from nanoapp_sdk import DeclarationError, Param, experiment, roles
+from nanoapp_sdk import DeclarationError, Param, experiment, kinds
 from nanoapp_sdk.experiment import ExperimentSpec
 
 
@@ -15,8 +15,8 @@ from nanoapp_sdk.experiment import ExperimentSpec
 )
 def transfer_curve(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     vds: float = Param(0.1, unit="V", min=-1, max=1),
     step: float = Param(0.5, unit="V", min=0.001),
     repeats: int = Param(1, min=1),
@@ -32,7 +32,7 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
     assert spec.kind == "experiment"
     assert spec.name == "Transfer curve"
     assert spec.func is transfer_curve
-    assert spec.roles == (("gate", roles.SourceMeter), ("drain", roles.SourceMeter))
+    assert spec.roles == (("gate", kinds.SourceMeter), ("drain", kinds.SourceMeter))
     assert spec.columns == {"vg": "V", "vds": "V", "ids": "A"}
     assert list(spec.columns) == ["vg", "vds", "ids"]
     assert spec.plots == (("vg", "ids"),)
@@ -62,8 +62,8 @@ def test_an_experiment_needs_neither_instruments_nor_parameters_nor_plots():
     assert spec.roles == () and spec.parameters == () and spec.plots == ()
 
 
-def test_a_role_written_outside_the_sdk_is_accepted():
-    class Thermometer(roles.Role):
+def test_a_kind_written_outside_the_sdk_is_accepted():
+    class Thermometer(kinds.Kind):
         methods = ("read_temperature",)
 
     @experiment(name="Warm up", columns={"t": "K"})
@@ -94,7 +94,7 @@ def test_the_message_starts_with_the_file_and_line_of_the_function():
 def test_the_first_argument_must_be_run():
     def build():
         @experiment(name="Bad", columns={"x": ""})
-        def bad(gate: roles.SourceMeter):
+        def bad(gate: kinds.SourceMeter):
             pass
 
     assert "run" in refused(build)
@@ -108,7 +108,7 @@ def test_an_argument_that_is_neither_instrument_nor_parameter_names_the_fix():
 
     message = refused(build)
     assert "speed" in message
-    assert "Param(" in message and "roles." in message
+    assert "Param(" in message and "kinds." in message
 
 
 @pytest.mark.parametrize(
@@ -116,8 +116,8 @@ def test_an_argument_that_is_neither_instrument_nor_parameter_names_the_fix():
     [
         ("def bad(run, speed: float = 1.0): pass", "speed"),
         ("def bad(run, speed=Param(1.0)): pass", "speed"),
-        ("def bad(run, gate: roles.SourceMeter = None): pass", "gate"),
-        ("def bad(run, gate: roles.Role): pass", "gate"),
+        ("def bad(run, gate: kinds.SourceMeter = None): pass", "gate"),
+        ("def bad(run, gate: kinds.Kind): pass", "gate"),
         ("def bad(run, *more): pass", "more"),
         ("def bad(run, **more): pass", "more"),
         ("def bad(run, speed: float = Param('fast')): pass", "speed"),
@@ -125,7 +125,7 @@ def test_an_argument_that_is_neither_instrument_nor_parameter_names_the_fix():
 )
 def test_wrong_arguments_are_refused_by_name(source, word):
     def build():
-        namespace = {"Param": Param, "roles": roles}
+        namespace = {"Param": Param, "kinds": kinds}
         exec(source, namespace)
         experiment(name="Bad", columns={"x": ""})(namespace["bad"])
 
@@ -164,16 +164,16 @@ def test_a_plot_of_three_columns_says_that_maps_come_later():
 
 
 def test_annotations_written_as_text_are_understood():
-    namespace = {"Param": Param, "roles": roles, "experiment": experiment}
+    namespace = {"Param": Param, "kinds": kinds, "experiment": experiment}
     exec(
         "from __future__ import annotations\n"
         "@experiment(name='Late', columns={'x': ''})\n"
-        "def late(run, gate: roles.SourceMeter, n: int = Param(2)):\n"
+        "def late(run, gate: kinds.SourceMeter, n: int = Param(2)):\n"
         "    pass\n",
         namespace,
     )
     spec = namespace["late"].__nanoapp__
-    assert spec.roles == (("gate", roles.SourceMeter),)
+    assert spec.roles == (("gate", kinds.SourceMeter),)
     assert spec.parameters == ({"name": "n", "type": "int", "default": 2},)
 
 
@@ -219,7 +219,7 @@ def test_the_docstring_example_is_complete_and_runs():
     ) in " ".join(doc.split())
     example = doc[doc.index(">>> from nanoapp_sdk import") :]
     for part in (
-        "roles.SourceMeter",
+        "kinds.SourceMeter",
         "unit=",
         "min=",
         "max=",

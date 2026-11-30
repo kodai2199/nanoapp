@@ -2,10 +2,10 @@
 
 import time
 
-from nanoapp_sdk import LimitError, Param, experiment, roles
+from nanoapp_sdk import LimitError, Param, experiment, kinds
 
 
-class Thermometer(roles.Role):
+class Thermometer(kinds.Kind):
     """A role no test driver plays."""
 
     methods = ("read_temperature",)
@@ -14,8 +14,8 @@ class Thermometer(roles.Role):
 @experiment(name="Sweep", columns={"vg": "V", "vd": "V", "i": "A"})
 def sweep(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     start: float = Param(0.0, unit="V"),
     stop: float = Param(2.0, unit="V"),
     step: float = Param(0.5, unit="V", min=0.001),
@@ -35,8 +35,8 @@ def sweep(
 )
 def tagged(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     start: float = Param(0.0, unit="V"),
     stop: float = Param(2.0, unit="V"),
     step: float = Param(0.5, unit="V", min=0.001),
@@ -49,18 +49,18 @@ def tagged(
 
 
 @experiment(name="Divides", columns={"vg": "V"})
-def divides(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
+def divides(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     run.emit(vg=1.0)
     run.emit(vg=1 / 0)
 
 
 @experiment(name="Beyond", columns={"vg": "V"})
-def beyond(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
+def beyond(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     gate.set_voltage(1000)
 
 
 @experiment(name="Catches limit", columns={"caught": ""})
-def catches_limit(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
+def catches_limit(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     try:
         gate.set_voltage(1000)
     except LimitError:
@@ -68,7 +68,7 @@ def catches_limit(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
 
 
 @experiment(name="Swallows", columns={"vg": "V"})
-def swallows(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
+def swallows(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     while True:
         try:
             gate.set_voltage(1.0)
@@ -80,20 +80,20 @@ def swallows(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
 
 
 @experiment(name="Ignores stop", columns={"vg": "V"})
-def ignores_stop(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
+def ignores_stop(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     run.emit(vg=0.0)
     while True:
         time.sleep(0.01)
 
 
 @experiment(name="Prints", columns={"vg": "V"})
-def prints(run, gate: roles.SourceMeter, drain: roles.SourceMeter):
+def prints(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
     print("hello from the experiment")
     run.emit(vg=0.0)
 
 
 @experiment(name="Asks", columns={"idn": ""})
-def asks(run, inst: roles.Raw):
+def asks(run, inst: kinds.Raw):
     run.emit(idn=inst.query("*IDN?"))
 
 

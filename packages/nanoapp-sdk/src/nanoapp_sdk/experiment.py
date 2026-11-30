@@ -7,7 +7,8 @@ import linecache
 import os
 from dataclasses import dataclass, field
 
-from . import roles as _roles
+from . import kinds as _kinds
+from ._text import check_text
 from .errors import DeclarationError
 from .params import Param
 
@@ -43,12 +44,39 @@ class Plot:
 
 
 @dataclass(frozen=True)
+class Column:
+    """A column with a unit and a label people read, in ``@experiment(columns=...)``.
+
+    ``columns={"ids": "A"}`` says only the unit. ``Column("A", label=...)`` also gives
+    the column a label, a text or one text per language (``"en"`` required), used to
+    name it in tables and plots ("Ids against Vg"); without one the column's id is used.
+
+    Example:
+
+        >>> from nanoapp_sdk import Column, experiment
+        >>> @experiment(
+        ...     name="Gate sweep",
+        ...     columns={"vg": "V", "ids": Column("A", label={"en": "Ids", "it": "Ids"})},
+        ... )
+        ... def gate_sweep(run):
+        ...     pass
+        >>> gate_sweep.__nanoapp__.columns
+        {'vg': 'V', 'ids': 'A'}
+        >>> gate_sweep.__nanoapp__.column_labels
+        {'ids': {'en': 'Ids', 'it': 'Ids'}}
+    """
+
+    unit: str
+    label: str | dict | None = field(default=None, kw_only=True)
+
+
+@dataclass(frozen=True)
 class ExperimentSpec:
     """What ``@experiment`` learned from a function. Stored as ``function.__nanoapp__``."""
 
-    name: str
+    name: str | dict  # a text, or one text per language
     func: object
-    roles: tuple  # ((argument name, role class), ...) in the order of the arguments
+    roles: tuple  # ((argument name, kind class), ...) in the order of the arguments
     columns: dict  # column name -> unit, in the declared order
     plots: tuple  # (x column, y column) pairs; a Plot where it asks for a log axis
     parameters: (
@@ -56,6 +84,7 @@ class ExperimentSpec:
     )
     in_name: tuple = ()  # names of the parameters that go into the run folder's name
     kind: str = "experiment"
+    column_labels: dict = field(default_factory=dict)  # column name -> label, if given
 
     @property
     def log_columns(self) -> frozenset:
@@ -73,7 +102,7 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
     """Mark a function as an experiment and return it unchanged, with ``__nanoapp__`` set.
 
     The function's first argument must be called ``run``. Every other argument is either
-    an instrument (``gate: roles.SourceMeter``, no default) or a parameter
+    an instrument (``gate: kinds.SourceMeter``, no default) or a parameter
     (``step: float = Param(0.5, unit="V")``). ``*args``, ``**kwargs`` and anything else are
     refused.
 
@@ -96,7 +125,7 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
     Example, with everything the window draws from a declaration. This is all the
     window needs: the form, the plots, the progress bar and the log are drawn from it.
 
-    >>> from nanoapp_sdk import Param, Plot, experiment, roles, testing
+    >>> from nanoapp_sdk import Param, Plot, experiment, kinds, testing
     >>> @experiment(
     ...     name="Gate sweep",
     ...     columns={"vg": "V", "ids": "A"},
@@ -105,8 +134,8 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
     ... )
     ... def gate_sweep(
     ...     run,
-    ...     gate: roles.SourceMeter,
-    ...     drain: roles.SourceMeter,
+    ...     gate: kinds.SourceMeter,
+    ...     drain: kinds.SourceMeter,
     ...     top: float = Param(
     ...         1.0, unit="V", min=0.1, max=5, label="Top gate voltage", help="Where the sweep ends."
     ...     ),
@@ -136,16 +165,33 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
         def refuse(message):
             raise DeclarationError(f"{where} {message}")
 
-        if not isinstance(name, str) or not name.strip():
-            refuse('the experiment needs a name, for example name="Transfer curve"')
+        try:
+            text = check_text(
+                name, "the experiment's name", '"Transfer curve"', blank_ok=False
+            )
+        except DeclarationError as error:
+            refuse(str(error))
         if not isinstance(columns, dict) or not columns:
             refuse('columns must be a non-empty dict, for example columns={"v": "V"}')
+        units, labels = {}, {}
         for column, unit in columns.items():
+            if isinstance(unit, Column):
+                unit, label = unit.unit, unit.label
+            else:
+                label = None
             if not isinstance(column, str) or not isinstance(unit, str):
                 refuse(
                     f"column {column!r} needs its unit as text, "
                     f'for example columns={{"{column}": "V"}} ("" for none)'
                 )
+            if label is not None:
+                try:
+                    labels[column] = check_text(
+                        label, f"the label of column '{column}'", '"Voltage"'
+                    )
+                except DeclarationError as error:
+                    refuse(str(error))
+            units[column] = unit
         if "elapsed" in columns:
             refuse(
                 "column 'elapsed' is reserved: NanoApp adds the time of each point "
@@ -190,7 +236,7 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
         arguments = list(inspect.signature(func, eval_str=True).parameters.values())
         if not arguments or arguments[0].name != "run":
             refuse("the first argument must be called 'run': write def f(run, ...)")
-        instrument_roles, parameters = [], []
+        instrument_kinds, parameters = [], []
         for arg in arguments[1:]:
             arg_name, annotation, default = arg.name, arg.annotation, arg.default
             if arg.kind in (arg.VAR_POSITIONAL, arg.VAR_KEYWORD):
@@ -204,21 +250,21 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
                     parameters.append(default.describe(arg_name, annotation))
                 except DeclarationError as error:
                     refuse(str(error))
-            elif isinstance(annotation, type) and issubclass(annotation, _roles.Role):
+            elif isinstance(annotation, type) and issubclass(annotation, _kinds.Kind):
                 if default is not arg.empty:
                     refuse(
                         f"'{arg_name}': an instrument has no default; "
-                        f"write '{arg_name}: roles.{annotation.__name__}' alone"
+                        f"write '{arg_name}: kinds.{annotation.__name__}' alone"
                     )
-                if annotation is _roles.Role or not annotation.methods:
+                if annotation is _kinds.Kind or not annotation.methods:
                     refuse(
-                        f"'{arg_name}': {annotation.__name__} is not a usable role; "
-                        "use a role with methods, such as roles.SourceMeter"
+                        f"'{arg_name}': {annotation.__name__} is not a usable kind; "
+                        "use a kind with methods, such as kinds.SourceMeter"
                     )
-                instrument_roles.append((arg_name, annotation))
+                instrument_kinds.append((arg_name, annotation))
             else:
                 refuse(
-                    f"'{arg_name}': write an instrument as '{arg_name}: roles.SourceMeter' "
+                    f"'{arg_name}': write an instrument as '{arg_name}: kinds.SourceMeter' "
                     f"or a parameter as '{arg_name}: float = Param(0.5, unit=\"V\")'"
                 )
 
@@ -238,10 +284,11 @@ def experiment(*, name: str, columns: dict, plots=(), in_name=()):
                 refuse(f"in_name lists '{item}' twice")
             listed.append(item)
         func.__nanoapp__ = ExperimentSpec(
-            name=name,
+            name=text,
             func=func,
-            roles=tuple(instrument_roles),
-            columns=dict(columns),
+            roles=tuple(instrument_kinds),
+            columns=units,
+            column_labels=labels,
             plots=tuple(plot_list),
             parameters=tuple(parameters),
             in_name=tuple(listed),

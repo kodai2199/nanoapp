@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 from nanoapp_sdk._engine import Link
 from nanoapp_sdk._worker import READINGS_EVERY, _DriverWorker, _NotingLink, _Readings
 
@@ -44,8 +44,8 @@ def make(every=0.25, **kwargs):
     return readings, sent, clock
 
 
-def binding(role=roles.SourceMeter, channel="a", name="gate"):
-    return SimpleNamespace(role=role, channel=channel, argument=name, limits={})
+def binding(kind=kinds.SourceMeter, channel="a", name="gate"):
+    return SimpleNamespace(kind=kind, channel=channel, argument=name, limits={})
 
 
 class Dummy:
@@ -69,9 +69,9 @@ class Dummy:
         return 1e-9
 
 
-def noting(readings, name="gate", channel="a", role=roles.SourceMeter, driver=None):
+def noting(readings, name="gate", channel="a", kind=kinds.SourceMeter, driver=None):
     driver = driver or Dummy()
-    bound = binding(role, channel, name)
+    bound = binding(kind, channel, name)
     bound.driver = driver
     control = SimpleNamespace(sleep=lambda s: None, checkpoint=lambda: None)
     return _NotingLink(bound, control, SimpleNamespace(log=print), readings), driver
@@ -87,7 +87,7 @@ def test_the_first_call_is_sent_at_once_and_says_what_was_set_and_read():
             "run": 7,
             "readings": [
                 {
-                    "role": "SourceMeter",
+                    "kind": "SourceMeter",
                     "channel": "a",
                     "set": {"voltage": 0.5},
                     "read": {},
@@ -161,8 +161,8 @@ def test_close_sends_what_waits_and_then_nothing_more():
     assert sent.empty()
 
 
-def test_a_role_without_declared_readings_or_setting_sends_nothing():
-    class Plain(roles.Role):
+def test_a_kind_without_declared_readings_or_setting_sends_nothing():
+    class Plain(kinds.Kind):
         methods = ("poke",)
 
     class Dummy2:
@@ -170,7 +170,7 @@ def test_a_role_without_declared_readings_or_setting_sends_nothing():
             return 1.0
 
     readings, sent, clock = make(every=0.0)
-    link, _ = noting(readings, role=Plain, driver=Dummy2())
+    link, _ = noting(readings, kind=Plain, driver=Dummy2())
     assert link.send("poke") == 1.0
     readings.close()
     time.sleep(0.05)
@@ -352,7 +352,7 @@ def test_close_leaves_neither_a_timer_nor_a_thread():
 
 
 @driver(name="Memory", channels=("a",))
-class Memory(roles.SourceMeter):
+class Memory(kinds.SourceMeter):
     def __init__(self):
         self.v = 0.0
 
@@ -379,7 +379,7 @@ def test_a_failing_flush_at_safe_changes_neither_the_reply_nor_the_results():
 
     worker.notify = notify
     worker._connect({"address": "x"})
-    bound = {"name": "gate", "channel": "a", "role": "SourceMeter", "limits": {}}
+    bound = {"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": {}}
     worker._begin({"run": 1, "bindings": [bound]})
     worker._call({"run": 1, "name": "gate", "method": "set_voltage", "args": [0.5]})
     worker._active.readings._every = 3600  # the walk's notice is held for the flush

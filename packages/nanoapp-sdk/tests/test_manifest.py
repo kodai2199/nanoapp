@@ -21,7 +21,7 @@ entries = ["transfer_curve:transfer_curve"]
 """
 
 CODE = """\
-from nanoapp_sdk import Param, experiment, roles
+from nanoapp_sdk import Param, experiment, kinds
 
 
 @experiment(
@@ -31,8 +31,8 @@ from nanoapp_sdk import Param, experiment, roles
 )
 def transfer_curve(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     vds: float = Param(0.1, unit="V", min=-1, max=1),
     vg_start: float = Param(-20, unit="V"),
     vg_stop: float = Param(20, unit="V"),
@@ -47,8 +47,8 @@ DECLARED = {
     "kind": "experiment",
     "name": "Transfer curve",
     "roles": [
-        {"name": "gate", "role": "SourceMeter"},
-        {"name": "drain", "role": "SourceMeter"},
+        {"name": "gate", "kind": "SourceMeter"},
+        {"name": "drain", "kind": "SourceMeter"},
     ],
     "columns": [
         {"name": "vg", "unit": "V"},
@@ -191,23 +191,23 @@ def test_a_plugin_may_import_a_helper_file_of_its_own_folder(tmp_path):
 
 def test_a_raw_role_shows_in_the_manifest(tmp_path):
     code = (
-        "from nanoapp_sdk import experiment, roles\n"
+        "from nanoapp_sdk import experiment, kinds\n"
         "@experiment(name='Ask', columns={'idn': ''})\n"
-        "def ask(run, inst: roles.Raw):\n    pass\n"
+        "def ask(run, inst: kinds.Raw):\n    pass\n"
     )
     toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "asker:ask")
     declared = manifest.declared_from_code(
         plugin(tmp_path, toml=toml, code=code, module="asker")
     )
-    assert declared[0]["roles"] == [{"name": "inst", "role": "Raw"}]
+    assert declared[0]["roles"] == [{"name": "inst", "kind": "Raw"}]
 
 
 DRIVER_CODE = """\
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 
 @driver(name="My source meter", channels=("1", "2"))
-class MySourceMeter(roles.SourceMeter):
+class MySourceMeter(kinds.SourceMeter):
     def connect(self, address): pass
     def set_voltage(self, channel, volts): pass
     def measure_voltage(self, channel): return 0.0
@@ -227,11 +227,11 @@ def test_the_declared_block_of_a_driver(tmp_path):
             "entry": "meter:MySourceMeter",
             "kind": "driver",
             "name": "My source meter",
-            "roles": ["SourceMeter", "Raw"],
+            "kinds": ["SourceMeter", "Raw"],
             "channels": ["1", "2"],
         }
     ]
-    assert list(declared[0]) == ["entry", "kind", "name", "roles", "channels"]
+    assert list(declared[0]) == ["entry", "kind", "name", "kinds", "channels"]
 
 
 @pytest.mark.parametrize(
@@ -268,7 +268,7 @@ def test_render_writes_one_inline_table_per_line_as_on_the_spec_page():
     lines = manifest.render([DECLARED]).splitlines()
     assert "[[tool.nanoapp.declared]]" in lines
     assert 'entry = "transfer_curve:transfer_curve"' in lines
-    assert '  { name = "gate", role = "SourceMeter" },' in lines
+    assert '  { name = "gate", kind = "SourceMeter" },' in lines
     assert (
         '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },'
         in lines
@@ -304,7 +304,7 @@ def test_render_survives_awkward_text_and_every_type():
         "entry": "m:D",
         "kind": "driver",
         "name": "D",
-        "roles": ["Raw"],
+        "kinds": ["Raw"],
         "channels": ["1"],
     }
     assert nanoapp_of(manifest.render([awkward, driver_block]))["declared"] == [
@@ -527,7 +527,7 @@ def declared_of(tmp_path, code):
 def test_a_simulated_driver_says_so_after_its_channels_and_only_then(tmp_path):
     (block,) = declared_of(tmp_path, SIMULATED_CODE)
     assert block["simulated"] is True
-    assert list(block) == ["entry", "kind", "name", "roles", "channels", "simulated"]
+    assert list(block) == ["entry", "kind", "name", "kinds", "channels", "simulated"]
     (plain,) = declared_of(tmp_path / "plain", DRIVER_CODE)
     assert "simulated" not in plain
 
@@ -542,7 +542,7 @@ def test_the_manifest_of_a_driver_that_does_not_say_it_is_byte_for_byte_as_befor
         'entry = "meter:MySourceMeter"',
         'kind = "driver"',
         'name = "My source meter"',
-        'roles = ["SourceMeter", "Raw"]',
+        'kinds = ["SourceMeter", "Raw"]',
         'channels = ["1", "2"]',
         END,
     ]

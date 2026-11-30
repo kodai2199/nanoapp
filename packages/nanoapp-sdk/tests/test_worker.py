@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from nanoapp_sdk import __version__, driver, manifest, roles, testing
+from nanoapp_sdk import __version__, driver, manifest, kinds, testing
 from nanoapp_sdk._engine import Result
 from nanoapp_sdk._protocol import PROTOCOL, Channel, RemoteError, decode
 from nanoapp_sdk._worker import READINGS_EVERY, _StreamSink
@@ -29,7 +29,7 @@ import json
 import os
 import time
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 
 def flags():
@@ -41,7 +41,7 @@ def flags():
 
 
 @driver(name="File meter", channels=("a", "b"))
-class FileMeter(roles.SourceMeter):
+class FileMeter(kinds.SourceMeter):
     """Appends every set_voltage to the file given as the address."""
 
     def __init__(self):
@@ -91,7 +91,7 @@ class FileMeter(roles.SourceMeter):
 FINDER = '''
 import json
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 
 def flags():
@@ -103,7 +103,7 @@ def flags():
 
 
 @driver(name="Finder", channels=("a",), simulated=True)
-class Finder(roles.SourceMeter):
+class Finder(kinds.SourceMeter):
     """Says what flags.json says it finds."""
 
     def __init__(self):
@@ -134,24 +134,24 @@ class Finder(roles.SourceMeter):
 '''
 
 EXPERIMENTS = """
-from nanoapp_sdk import LimitError, Param, experiment, roles
+from nanoapp_sdk import LimitError, Param, experiment, kinds
 
 
 @experiment(name="Sweep", columns={"x": "V", "y": "V"}, plots=[("x", "y")])
-def sweep(run, out: roles.SourceMeter, top: float = Param(1.0, unit="V", min=0.1)):
+def sweep(run, out: kinds.SourceMeter, top: float = Param(1.0, unit="V", min=0.1)):
     for x in run.sweep(0, top, top / 20):
         out.set_voltage(x)
         run.emit(x=x, y=out.measure_voltage())
 
 
 @experiment(name="Spin", columns={"n": ""})
-def spin(run, out: roles.SourceMeter):
+def spin(run, out: kinds.SourceMeter):
     while True:
         out.measure_voltage()
 
 
 @experiment(name="Careful", columns={"n": ""})
-def careful(run, out: roles.SourceMeter):
+def careful(run, out: kinds.SourceMeter):
     try:
         out.set_voltage(99.0)
     except LimitError:
@@ -160,7 +160,7 @@ def careful(run, out: roles.SourceMeter):
 
 
 @experiment(name="Reckless", columns={"n": ""})
-def reckless(run, out: roles.SourceMeter):
+def reckless(run, out: kinds.SourceMeter):
     out.set_voltage(99.0)  # MARK reckless
     run.emit(n=1)
 
@@ -171,17 +171,17 @@ def broken(run):
 
 
 @experiment(name="Clumsy", columns={"n": ""})
-def clumsy(run, out: roles.SourceMeter):
+def clumsy(run, out: kinds.SourceMeter):
     out.set_voltage(volts=1.0)
 
 
 @experiment(name="Lost", columns={"n": ""})
-def lost(run, out: roles.SourceMeter):
+def lost(run, out: kinds.SourceMeter):
     out.explode()
 
 
 @experiment(name="Talker", columns={"n": ""})
-def talker(run, out: roles.SourceMeter):
+def talker(run, out: kinds.SourceMeter):
     print("hello from the experiment")
     out.measure_voltage()
     run.emit(n=1)
@@ -243,7 +243,7 @@ class Core:
         )
         self.notices = []
         self.cond = threading.Condition()
-        self.on_call = None  # handles the worker's role.call requests
+        self.on_call = None  # handles the worker's kind.call requests
         self.err = bytearray()
         threading.Thread(target=self._drain, daemon=True).start()
         self.spy = Spy(self.proc.stdout)
@@ -270,7 +270,7 @@ class Core:
             self.cond.notify_all()
 
     def _request(self, method, params):
-        if method == "role.call" and self.on_call is not None:
+        if method == "kind.call" and self.on_call is not None:
             return self.on_call(params)
         raise LookupError(method)
 
@@ -361,8 +361,8 @@ def steps_of(sequence, start=0.0):
     return steps
 
 
-def binding(name, channel="a", role="SourceMeter", **limits):
-    return {"name": name, "channel": channel, "role": role, "limits": limits}
+def binding(name, channel="a", kind="SourceMeter", **limits):
+    return {"name": name, "channel": channel, "kind": kind, "limits": limits}
 
 
 @pytest.fixture
@@ -494,8 +494,8 @@ def test_things_that_do_not_exist_are_refused_by_name(meter):
     core, path = meter
     cases = [
         ([binding("out", channel="zz")], "zz"),
-        ([binding("out", role="Frobnicator")], "Frobnicator"),
-        ([binding("out", role="Raw")], "Raw"),
+        ([binding("out", kind="Frobnicator")], "Frobnicator"),
+        ([binding("out", kind="Raw")], "Raw"),
         ([binding("out", max_voltage=-1)], "max_voltage"),
         ([binding("out", colour=1)], "colour"),
         ([binding("out"), binding("out")], "out"),
@@ -525,11 +525,11 @@ def test_things_that_do_not_exist_are_refused_by_name(meter):
     assert core.count("hello") == 1
 
 
-def test_a_raw_role_is_played_when_the_driver_has_the_methods(start, folder):
+def test_a_raw_kind_is_played_when_the_driver_has_the_methods(start, folder):
     (folder / "raw_meter.py").write_text(
-        "from nanoapp_sdk import driver, roles\n"
+        "from nanoapp_sdk import driver, kinds\n"
         "@driver(name='Raw', channels=('a',))\n"
-        "class RawMeter(roles.SourceMeter):\n"
+        "class RawMeter(kinds.SourceMeter):\n"
         "    def connect(self, address): pass\n"
         "    def set_voltage(self, channel, volts): pass\n"
         "    def measure_voltage(self, channel): return 0.0\n"
@@ -541,7 +541,7 @@ def test_a_raw_role_is_played_when_the_driver_has_the_methods(start, folder):
     core = start("raw_meter:RawMeter")
     core.hello()
     core.request("connect", address="x")
-    begin(core, {"name": "inst", "channel": None, "role": "Raw", "limits": {}})
+    begin(core, {"name": "inst", "channel": None, "kind": "Raw", "limits": {}})
     reply = core.request("call", run=1, name="inst", method="query", args=["*idn?"])
     assert reply == {"value": "*IDN?"}
     log = core.wait_notice("run.log")
@@ -728,7 +728,7 @@ def reference(folder, params=None):
     module = load(folder / "exps.py")
 
     @driver(name="Fake", channels=("a",))
-    class Fake(roles.SourceMeter):
+    class Fake(kinds.SourceMeter):
         def __init__(self):
             self.v = 0.0
 
@@ -1169,8 +1169,8 @@ def test_a_worker_sends_the_last_state_before_run_end_answers(meter):
     notice = core.wait_notice("run.readings")
     assert set(notice) == {"run", "readings"} and notice["run"] == 1
     (entry,) = notice["readings"]
-    assert set(entry) == {"role", "channel", "set", "read", "age"}
-    assert entry["role"] == "SourceMeter" and entry["channel"] == "a"
+    assert set(entry) == {"kind", "channel", "set", "read", "age"}
+    assert entry["kind"] == "SourceMeter" and entry["channel"] == "a"
     assert core.stderr == ""
 
 

@@ -20,6 +20,6 @@ entries = ["file_source_meter:FileSourceMeter"]
 entry = "file_source_meter:FileSourceMeter"
 kind = "driver"
 name = "File source meter"
-roles = ["SourceMeter", "Raw"]
+kinds = ["SourceMeter", "Raw"]
 channels = ["a", "b"]
 # <<< nanoapp

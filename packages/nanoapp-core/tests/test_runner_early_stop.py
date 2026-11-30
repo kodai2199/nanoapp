@@ -283,7 +283,7 @@ def two(make, tmp_path):
         roles=TWO,
         extra={
             "n": {
-                "driver": "file-source-meter",
+                "plugin": "file-source-meter",
                 "address": str(tmp_path / "n"),
                 "connect_timeout": 5,
                 "check_every": 0,

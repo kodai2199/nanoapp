@@ -123,11 +123,11 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
         {"name": "drain_v", "value": 0.25, "unit": "V"},
     ]
     assert record["roles"] == [
-        {"name": "gate", "role": "SourceMeter", "instrument": "m", "channel": "a"},
-        {"name": "drain", "role": "SourceMeter", "instrument": "m", "channel": "b"},
+        {"name": "gate", "kind": "SourceMeter", "instrument": "m", "channel": "a"},
+        {"name": "drain", "kind": "SourceMeter", "instrument": "m", "channel": "b"},
     ]
     (instrument,) = record["instruments"]
-    assert instrument["name"] == "m" and instrument["driver"] == "file-source-meter"
+    assert instrument["name"] == "m" and instrument["plugin"] == "file-source-meter"
     assert instrument["address"] == str(tmp_path / "m")
     assert instrument["identity"] and instrument["sdk"] and instrument["version"]
     assert instrument["limits"] == {"gate": SLOW, "drain": SLOW}

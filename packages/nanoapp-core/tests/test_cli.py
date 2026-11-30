@@ -117,7 +117,7 @@ def instrument(tmp_path, name, limits=LIMITS, **keys):
     keys = {"check_every": 0, "connect_timeout": 5, **keys}
     lines = [
         f"[instruments.{name}]",
-        'driver = "file-source-meter"',
+        'plugin = "file-source-meter"',
         f"address = {toml_text(str(address))}",
         *(f"{key} = {value}" for key, value in keys.items()),
         f"[instruments.{name}.limits]",

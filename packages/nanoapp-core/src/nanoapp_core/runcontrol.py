@@ -483,7 +483,7 @@ class RunControl:
         units = {p["name"]: p.get("unit", "") for p in declared["parameters"]}
         return names.run_folder_name(
             datetime.now(),
-            str(declared.get("name") or entry.ref),
+            names.plain_text(declared.get("name")) or entry.ref,
             request.name,
             [(n, values.get(n), units.get(n, "")) for n in declared.get("in_name", ())],
         )
@@ -557,7 +557,7 @@ class RunControl:
         if problems or blockers:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
-        go.title = str(entry.declared.get("name") or entry.ref)
+        go.title = names.plain_text(entry.declared.get("name")) or entry.ref
         roles = [str(item["name"]) for item in entry.declared["roles"]]
         try:
             loan = self._live.lend(roles)

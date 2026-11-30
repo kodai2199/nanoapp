@@ -201,12 +201,12 @@ def read(folder) -> dict:
 def describe(entry: str, obj) -> dict:
     """Return the ``declared`` block of one entry, from its ``__nanoapp__``.
 
-    An experiment: ``entry``, ``kind``, ``name``, ``roles`` (``[{"name", "role"}]``, the
-    role being the role class's name), ``columns`` (``[{"name", "unit"}]``), ``plots``
+    An experiment: ``entry``, ``kind``, ``name``, ``roles`` (``[{"name", "kind"}]``, the
+    kind being the kind class's name), ``columns`` (``[{"name", "unit", "label"?}]``, the label only for a column that gave one), ``plots``
     (``[x, y]`` for a plain pair, ``{"x", "y", "log_x"?, "log_y"?}`` with only the true
     options for a ``Plot`` that has some), ``in_name`` (a list of parameter names, left out when empty),
     ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
-    list of role class names) and ``channels``, then ``simulated`` and ``discover`` (each
+    list of kind class names) and ``channels``, then ``simulated`` and ``discover`` (each
     ``true``, and left out when not: a driver that says neither keeps the block it
     always had). Keys in that order.
 
@@ -228,8 +228,8 @@ def describe(entry: str, obj) -> dict:
             "entry": entry,
             "kind": "experiment",
             "name": spec.name,
-            "roles": [{"name": n, "role": role.__name__} for n, role in spec.roles],
-            "columns": [{"name": n, "unit": unit} for n, unit in spec.columns.items()],
+            "roles": [{"name": n, "kind": kind.__name__} for n, kind in spec.roles],
+            "columns": [_column(spec, n, unit) for n, unit in spec.columns.items()],
             "plots": [_plot(plot) for plot in spec.plots],
         }
         if spec.in_name:
@@ -240,13 +240,21 @@ def describe(entry: str, obj) -> dict:
         "entry": entry,
         "kind": "driver",
         "name": spec.name,
-        "roles": [role.__name__ for role in spec.roles],
+        "kinds": [kind.__name__ for kind in spec.kinds],
         "channels": [str(channel) for channel in spec.channels],
     }
     if spec.simulated:
         block["simulated"] = True
     if callable(getattr(spec.cls, "discover", None)):
         block["discover"] = True
+    return block
+
+
+def _column(spec, name: str, unit: str) -> dict:
+    """A column written: name and unit, then its label when it has one."""
+    block = {"name": name, "unit": unit}
+    if name in spec.column_labels:
+        block["label"] = copy.deepcopy(spec.column_labels[name])
     return block
 
 

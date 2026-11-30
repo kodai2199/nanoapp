@@ -16,6 +16,7 @@ from pathlib import Path
 __all__ = [
     "SystemFolders",
     "folder_name",
+    "plain_text",
     "run_folder_name",
     "system_folders",
     "unique_folder",
@@ -171,3 +172,10 @@ def system_folders(
     state = _absolute(env, "XDG_STATE_HOME") or home / ".local" / "state"
     documents = _absolute(env, "XDG_DOCUMENTS_DIR") or home / "Documents"
     return SystemFolders(config / "nanoapp", state / "nanoapp" / "logs", documents)
+
+
+def plain_text(value: object) -> str:
+    """An author's text as one string: the text, or the English one of a per-language mapping."""
+    if isinstance(value, Mapping):
+        return str(value.get("en") or "")
+    return "" if value is None else str(value)

@@ -140,7 +140,7 @@ def driver(**changes: Any) -> DriverInfo:
         driver="sim-source-meter",
         name="Simulated source meter",
         channels=("a", "b"),
-        roles=("SourceMeter",),
+        kinds=("SourceMeter",),
         simulated=True,
         can_search=True,
         problem=None,

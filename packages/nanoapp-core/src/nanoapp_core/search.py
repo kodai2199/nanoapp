@@ -14,6 +14,7 @@ from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.names import plain_text
 from nanoapp_core.plugins import Entry, Plugin, current_system
 from nanoapp_core.worker import (
     WorkerDied,
@@ -68,7 +69,7 @@ class DriverInfo:
     driver: str  # what goes in an instrument's `driver` key
     name: str
     channels: tuple[str, ...]
-    roles: tuple[str, ...]
+    kinds: tuple[str, ...]
     simulated: bool
     can_search: bool
     problem: str | None
@@ -115,7 +116,7 @@ def _entries(
             found.append((plugin, entry))
     found.sort(
         key=lambda pair: (
-            (pair[1].name if pair[1] else pair[0].name).casefold(),
+            plain_text(pair[1].name if pair[1] else pair[0].name).casefold(),
             pair[0].name,
             pair[1].ref if pair[1] else "",
         )
@@ -135,7 +136,7 @@ def drivers(plugins: Sequence[Plugin], *, simulated: bool) -> list[DriverInfo]:
                     driver=plugin.name,
                     name=plugin.name,
                     channels=(),
-                    roles=(),
+                    kinds=(),
                     simulated=False,
                     can_search=False,
                     problem=plugin.problem,
@@ -149,7 +150,7 @@ def drivers(plugins: Sequence[Plugin], *, simulated: bool) -> list[DriverInfo]:
                 driver=_driver_key(plugin, entry),
                 name=entry.name,
                 channels=tuple(entry.declared.get("channels", ())),
-                roles=tuple(entry.declared.get("roles", ())),
+                kinds=tuple(entry.declared.get("kinds", ())),
                 simulated=entry.simulated,
                 can_search=entry.can_discover,
                 problem=_system_problem(plugin, system),

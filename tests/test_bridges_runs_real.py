@@ -27,7 +27,7 @@ def write_bench(tmp_path: Path) -> Path:
     path = tmp_path / "bench.toml"
     text = [
         "[instruments.m]",
-        'driver = "file-source-meter"',
+        'plugin = "file-source-meter"',
         f"address = {json.dumps(str(tmp_path / 'm'))}",
         "check_every = 0",
         "connect_timeout = 5",

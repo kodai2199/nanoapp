@@ -461,6 +461,10 @@
         <translation>%1 non ha limiti</translation>
     </message>
     <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
         <source>%1 has nothing to set</source>
         <translation>%1 non ha nulla da impostare</translation>
     </message>
@@ -3229,6 +3233,10 @@
     <message>
         <source>Running</source>
         <translation>In corso</translation>
+    </message>
+    <message>
+        <source>%1 · NOT safe</source>
+        <translation>%1 · NON in sicurezza</translation>
     </message>
     <message>
         <source>Starting</source>

@@ -56,6 +56,12 @@ def _offer_map(offer: Offer, preparing: Mapping[str, float]) -> dict[str, Any]:
         "plugin": offer.plugin,
         "version": offer.version,
         "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
+        # the declared labels, for a run of this experiment opened in Runs
+        "parameters": [
+            {"name": str(p["name"]), "label": str(p.get("label") or p["name"])}
+            for p in offer.parameters
+            if "name" in p
+        ],
         "canStart": not blockers and not offer.problem and not building,
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
@@ -100,7 +106,7 @@ def _safely(action: str) -> Callable:
 class Experiments(Bridge):
     """The experiments of the open group.
 
-    `offers` (maps: ref, name, plugin, version, roles, canStart, blocker, blockers, problem, file,
+    `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
     preparing, since), `lastUsed` (the ref of the experiment of the group's newest run), `pluginFolders`
     and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
     environment. `refused(action, code, detail)` says why a slot did nothing (`not-found`,

@@ -461,6 +461,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 has nothing to set</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3228,6 +3232,10 @@
     </message>
     <message>
         <source>Running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · NOT safe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

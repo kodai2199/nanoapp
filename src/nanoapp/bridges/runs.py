@@ -254,6 +254,24 @@ def _numbers(table: Any, name: str) -> list[float]:
     return out
 
 
+# The unit of each limit the first-party role kinds declare (the record keeps the numbers only).
+_LIMIT_UNITS = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
+
+
+def _limit_items(limits: object) -> list[dict[str, str]]:
+    """A role's limits as the bench words them: name, value text, unit."""
+    if not isinstance(limits, Mapping):
+        return []
+    return [
+        {
+            "name": str(key),
+            "text": _value_text(value),
+            "unit": _LIMIT_UNITS.get(key, ""),
+        }
+        for key, value in limits.items()
+    ]
+
+
 def _limits_text(limits: object) -> str:
     if not isinstance(limits, Mapping):
         return ""
@@ -283,6 +301,7 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
                 "instrument": str(name or ""),
                 "channel": "" if channel is None else str(channel),
                 "limits": _limits_text(limits.get(argument)),
+                "limitItems": _limit_items(limits.get(argument)),
                 "simulated": item.get("simulated") is True,
                 "noLimits": name in names_without_limits
                 or f"{name}:{channel}" in names_without_limits,
@@ -418,6 +437,10 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
         "folder": str(folder),
         "folderName": folder.name,
         "title": str(experiment.get("name") or ""),
+        # what `Experiments.offers` calls the experiment, to look its declared labels up ("" when not recorded)
+        "ref": f"{experiment['plugin']}:{experiment['entry']}"
+        if experiment.get("plugin") and experiment.get("entry")
+        else "",
         "name": str(record.get("name") or ""),
         "sample": str(record.get("sample") or ""),
         "notes": str(record.get("notes") or ""),

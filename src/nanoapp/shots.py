@@ -200,6 +200,10 @@ def _run_views() -> dict[str, AppView]:
 
 
 VIEWS.update(_run_views())
+# The bench during a run: its controls are off and it says "In a run" (the run fake's `running` state).
+VIEWS["bench-inrun"] = AppView(
+    "full", ("enter",), run="running", bench="inrun", height=800
+)
 
 _WRAPPER = """
 import QtQuick
@@ -393,15 +397,18 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
 def _fake_bench(name: str) -> tuple[Any, list[Any]]:
     """A live factory showing the fake bench `name`, and the list that will hold its benches.
 
-    The names are those of `bench_fake.STATES`, and four more that act on a state: "opening"
-    (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s)
-    and "stuck" (a zero that cannot finish).
+    The names are those of `bench_fake.STATES`, and five more that act on a state: "opening"
+    (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s),
+    "stuck" (a zero that cannot finish) and "inrun" (the ready bench lent to a run).
     """
     from nanoapp import _bench_fake as bench_fake
 
-    state = {"opening": "ready", "zeroing": "away", "zeroing-long": "away"}.get(
-        name, name
-    )
+    state = {
+        "opening": "ready",
+        "inrun": "ready",
+        "zeroing": "away",
+        "zeroing-long": "away",
+    }.get(name, name)
     made: list[Any] = []
     stopped = threading.Event()
 
@@ -413,6 +420,8 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
             live.zero_gate = threading.Event()
         if name == "zeroing-long":
             live.zero_seconds = 12.0
+        if name == "inrun":
+            live.current = replace(live.current, lent=True)
         if name == "stuck":
             live.zero_not_safe = bench_fake.stuck_notes()
         made.append(live)

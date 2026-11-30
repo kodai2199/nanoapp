@@ -238,8 +238,21 @@ BENCH_VIEWS = (
     "bench-back",
     "bench-needs",
     "bench-sim-off",
+    "bench-inrun",
     "settings",
 )
+
+
+def test_the_bench_in_a_run_has_a_picture_of_the_run_fakes_running_state() -> None:
+    from nanoapp import shots
+
+    view = shots.VIEWS["bench-inrun"]
+    assert isinstance(view, shots.AppView)
+    assert view.run == "running" and view.steps == ("enter",)  # the Bench section
+    assert view.bench == "inrun"  # the ready bench, lent to the run
+    # the run's own view of the state stays the first one, as the run views test wants
+    names = [n for n, v in shots.VIEWS.items() if getattr(v, "run", "") == "running"]
+    assert names[0] == "run-running"
 
 
 def test_every_state_of_the_bench_screen_has_a_picture() -> None:

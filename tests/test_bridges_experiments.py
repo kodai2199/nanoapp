@@ -32,6 +32,14 @@ def test_an_offer_is_a_map_the_screen_can_read(run_set: RunSet) -> None:
             {"name": "gate", "kind": "SourceMeter"},
             {"name": "drain", "kind": "SourceMeter"},
         ],
+        # the declared labels (a parameter with none is named by its name)
+        "parameters": [
+            {"name": "vds", "label": "vds"},
+            {"name": "n", "label": "n"},
+            {"name": "mode", "label": "mode"},
+            {"name": "fast", "label": "fast"},
+            {"name": "tag", "label": "tag"},
+        ],
         "canStart": True,
         "blocker": {},
         "blockers": [],

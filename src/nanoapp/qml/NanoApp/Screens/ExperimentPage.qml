@@ -79,7 +79,7 @@ FocusScope {
     readonly property bool queueHeld: Queue.held.code !== undefined
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
-        const state = root.going ? RunWords.going(Run.state) : root.ended ? RunWords.ending(root.outcome) : qsTr("Ready to configure")
+        const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
         return Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened
@@ -256,9 +256,7 @@ FocusScope {
             return { role: name, instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
                 readings: "", problem: entry && entry.missingCode !== "" ? BenchWords.missingText(entry) : qsTr("no channel chosen") }
         const choice = entry.choices.find(item => item.value === entry.channel)
-        const limits = entry.limitsState === "set"
-            ? entry.limits.filter(item => item.text !== "").map(item => qsTr("%1 %2").arg(BenchWords.limitLabel(item.name))
-                .arg(item.unit !== "" ? item.text + " " + item.unit : item.text)).join(" · ") : ""
+        const limits = entry.limitsState === "set" ? BenchWords.limitsLine(entry.limits) : ""
         return { role: name, instrument: choice ? choice.instrument : entry.channel.split(":")[0],
             channel: choice ? choice.channel : "", limits: limits, simulated: choice ? choice.simulated : false,
             noLimits: entry.accepted, problem: "",
@@ -662,7 +660,7 @@ FocusScope {
                         going: root.showGoing
                         progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
                         progressMiddle: qsTr("%1 elapsed").arg(RunWords.duration(Run.elapsed))
-                        progressRight: Run.progress >= 0 && Run.remaining >= 0 ? qsTr("about %1 left").arg(RunWords.duration(Run.remaining)) : ""
+                        progressRight: Run.progress >= 0 && Run.remaining >= 0 && Run.state !== "stopping" && Run.state !== "making safe" ? qsTr("about %1 left").arg(RunWords.duration(Run.remaining)) : ""
                         progressValue: Run.progress
                         idleText: qsTr("Not started")
                         emptyText: root.ended ? qsTr("No points saved") : qsTr("The plot appears when the run starts")

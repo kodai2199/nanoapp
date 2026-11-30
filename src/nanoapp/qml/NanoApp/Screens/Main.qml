@@ -675,7 +675,7 @@ ApplicationWindow {
         AppStatusLine {
             id: statusLine
             objectName: "statusLine"
-            readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles)
+            readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
             trailingShown: win.inGroup && entries.length > 0
             stateText: trailingShown ? "" : qsTr("No instruments in use")
             hints: {
@@ -754,6 +754,8 @@ ApplicationWindow {
 
                     AppStateDot {
                         id: entry
+                        objectName: "statusEntry"
+                        dangerText: true
 
                         required property var modelData
                         required property int index

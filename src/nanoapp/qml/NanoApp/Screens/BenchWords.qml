@@ -41,6 +41,13 @@ QtObject {
         }
     }
 
+    // "Maximum voltage 10 V · Largest step 0.5 V": a role's limits (`{name, text, unit}` each), as the bench and the
+    // instruments cards word them; a limit with no value is left out.
+    function limitsLine(items) {
+        return items.filter(item => item.text !== "")
+            .map(item => qsTr("%1 %2").arg(limitLabel(item.name)).arg(item.unit !== "" ? item.text + " " + item.unit : item.text)).join(" · ")
+    }
+
     // The tag of a channel card: its tone is the second part.
     function limitsTag(entry) {
         if (entry.limitsState === "not-needed")
@@ -267,7 +274,7 @@ QtObject {
     }
 
     // The right side of the status line: the instruments in use, then the roles that work without limits.
-    function statusTexts(items, roles) {
+    function statusTexts(items, roles, notSafe) {
         const found = items.map(item => {
             let text
             switch (item.state) {
@@ -293,15 +300,19 @@ QtObject {
             if (role.accepted)
                 found.push({ text: qsTr("%1: no limits, accepted").arg(role.name), status: "warn" })
         }
-        for (const text of awayTexts(roles))
-            found.push({ text: text, status: "warn" })
+        // a role the core says could not be made safe is red, one only away from zero is amber
+        const unsafe = (notSafe ?? []).map(item => item.role)
+        for (const role of roles.filter(role => role.channel !== "" && role.away))
+            found.push({ text: awayText(role), status: unsafe.includes(role.name) ? "bad" : "warn" })
         return found
     }
 
     // "gate at 2.000 V": each channel the bench set away from zero (and has not been told is lost).
     function awayTexts(roles) {
-        return roles.filter(role => role.channel !== "" && role.away)
-            .map(role => qsTr("%1 at %2 %3").arg(role.name).arg(role.output.value).arg(role.output.unit))
+        return roles.filter(role => role.channel !== "" && role.away).map(role => awayText(role))
+    }
+    function awayText(role) {
+        return qsTr("%1 at %2 %3").arg(role.name).arg(role.output.value).arg(role.output.unit)
     }
 
     // "about 12 s": how long a zero or a walk still takes, at most.

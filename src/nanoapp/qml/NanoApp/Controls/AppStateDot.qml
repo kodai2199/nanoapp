@@ -13,6 +13,8 @@ RowLayout {
     property string text
     property string status: "idle"
     property bool quiet: false
+    // A quiet one whose status is "bad" has its words in the danger colour too, not only its dot.
+    property bool dangerText: false
     property int maxLines: 2
     // The whole text in a tooltip while it is cut (a card with a tooltip of its own turns this off).
     property bool tooltip: true
@@ -93,7 +95,7 @@ RowLayout {
         maximumLineCount: root.maxLines
         font.pixelSize: root.quiet || root.status === "bad" ? Theme.textDetail : Theme.textBody
         font.weight: root.quiet ? Theme.weightRegular : Theme.weightMedium
-        color: root.quiet ? Theme.textMuted : root.status === "bad" ? Theme.danger : Theme.textSecondary
+        color: root.status === "bad" && root.dangerText ? Theme.danger : root.quiet ? Theme.textMuted : root.status === "bad" ? Theme.danger : Theme.textSecondary
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignTop
     }

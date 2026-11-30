@@ -145,7 +145,7 @@ Rectangle {
             AppLabel {
                 objectName: "queueHeldText"
                 text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters) : ""
-                color: Theme.warning
+                color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
                 wrap: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -158,7 +158,7 @@ Rectangle {
                 AppButton {
                     objectName: "continueButton"
                     text: qsTr("Continue")
-                    variant: "accent"
+                    variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
                     onClicked: Queue.proceed()
                 }
                 AppButton {

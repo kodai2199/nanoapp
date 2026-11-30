@@ -373,6 +373,16 @@ QtObject {
         return runText !== "" ? qsTr("%1 · %2").arg(place).arg(runText) : place
     }
 
+    // The tone of a hold line: red where outputs may be live or the run failed, amber where the queue
+    // only waits for the person ("danger" or "warning", by the hold's code).
+    function heldTone(code) {
+        return code === "not-safe" || code === "failed" ? "danger" : "warning" // lint-ok: name or a tone code, not shown
+    }
+    // "Continue" is the main button only where going on is the sure next step; elsewhere the core decides.
+    function heldContinueVariant(code) {
+        return code === "stopped" || code === "asked" ? "accent" : "plain" // lint-ok: name or a variant code, not shown
+    }
+
     // Why the queue waits for "Continue"; `held` is `Queue.held` ({code, sentence, blockers, problems,
     // notSafe}, only what the hold has).
     function heldText(held, parameters) {

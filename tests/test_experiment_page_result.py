@@ -366,7 +366,7 @@ def test_a_not_safe_ending_says_so_and_the_banner_is_on_every_section(
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
     screen = page.screen
-    assert page.text("stateTag") == "Failed"
+    assert page.text("stateTag") == "Failed · NOT safe"
     assert detail(page) == "46 points · NOT safe · Exported: CSV, PNG"
     assert verdict(page) == "Failed: smu1 stopped answering"
     for section in ("experiments", "runs"):

@@ -22,6 +22,11 @@ QtObject {
         }
     }
 
+    // The tag of a run that ended with an output still live: "Failed · NOT safe".
+    function endingNotSafe(code) {
+        return qsTr("%1 · NOT safe").arg(ending(code))
+    }
+
     // A run that goes, in one word: what the header's tag and the status line say (the bridge's `state`).
     function going(code) {
         switch (code) {

@@ -83,6 +83,10 @@ def count_text(page: PageScreen) -> str:
     return str(page.screen.one("queueCount").property("text"))
 
 
+AMBER = "#9a5b00"
+RED = "#b42318"
+
+
 def form_page(make: Make, state: str = "form") -> PageScreen:
     return open_run(make, state)
 
@@ -716,25 +720,44 @@ def test_add_to_queue_still_works_while_the_queue_is_running(
 
 
 @pytest.mark.parametrize(
-    ("state", "words"),
+    ("state", "words", "tone", "variant"),
     [
-        ("queue-held-stopped", "Stopped by you"),
-        ("queue-held-failed", "Failed: The experiment stopped: division by zero"),
+        ("queue-held-stopped", "Stopped by you", AMBER, "accent"),
+        (
+            "queue-held-failed",
+            "Failed: The experiment stopped: division by zero",
+            RED,
+            "plain",
+        ),
         (
             "queue-held-refused",
             "Cannot start: gate is at 2.000 V: bring outputs to zero first",
+            AMBER,
+            "plain",
         ),
-        ("queue-held-asked", "Held after this run, as you asked"),
+        ("queue-held-asked", "Held after this run, as you asked", AMBER, "accent"),
     ],
 )
-def test_a_held_queue_says_why_in_amber_with_continue_and_clear(
-    experiments_screen: Make, state: str, words: str
+def test_a_held_queue_says_why_in_its_tone_with_continue_and_clear(
+    experiments_screen: Make, state: str, words: str, tone: str, variant: str
 ) -> None:
     page = form_page(experiments_screen, state)
     assert text_of(page, "queueHeldText") == words
-    assert visible_one(page, "queueHeldText").property("color").name() == "#9a5b00"
+    assert visible_one(page, "queueHeldText").property("color").name() == tone
     assert visible_one(page, "continueButton").property("text") == "Continue"
+    # primary only where Continue is the sure next step; it stays enabled, the core says why not
+    assert visible_one(page, "continueButton").property("variant") == variant
+    assert visible_one(page, "continueButton").property("enabled")
     assert visible_one(page, "clearQueueButton").property("text") == "Clear the queue"
+
+
+def test_a_queue_held_after_a_run_that_was_not_safe_has_a_red_hold_and_a_plain_continue(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-held-notsafe")
+    assert visible_one(page, "queueHeldText").property("color").name() == RED
+    assert visible_one(page, "continueButton").property("variant") == "plain"
+    assert visible_one(page, "continueButton").property("enabled")
 
 
 def test_a_queue_held_after_a_run_that_was_not_safe_says_so(

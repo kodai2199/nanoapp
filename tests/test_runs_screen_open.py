@@ -18,6 +18,7 @@ from tests.bench_screen_support import overflows
 from tests.bridges_support import until
 from tests.item_walk import address_of, checked, walk
 from tests.runs_screen_support import Make, RunsScreen
+from tests.run_support import make_offer
 from tests.runs_support import make_record_run, stamp
 
 pytest_plugins = (
@@ -133,10 +134,58 @@ def test_the_instruments_card_says_channel_limits_simulated_and_no_limits_accept
     screen = opened(runs_screen)
     assert texts(screen, "roleName") == ["gate", "drain"]
     assert texts(screen, "roleChannel") == ["m · channel a", "m"]
-    assert texts(screen, "roleLimits") == ["max_voltage 10, max_step 0.5"]
+    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest step 0.5 V"]
     assert texts(screen, "roleSimulated") == []  # the corner says it once
     assert texts(screen, "roleNoLimits") == ["No limits, accepted"] * 2
     assert texts(screen, "instrumentsSimulated") == ["Simulated"]
+
+
+LABELS = (
+    {"name": "vds", "label": "Vds", "type": "float", "unit": "V"},
+    {"name": "start", "label": "Vg from", "type": "float", "unit": "V"},
+    {"name": "stop", "type": "float", "unit": "V"},  # no label: its name
+)
+
+
+def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits(
+    runs_screen: Make,
+) -> None:
+    screen = opened(runs_screen)
+    screen.shown.bridges.experiments._set_offers(  # noqa: SLF001
+        [
+            make_offer(
+                plugin="scenarios",
+                entry="scenarios:scenarios:tagged",
+                parameters=LABELS,
+            )
+        ],
+        {},
+        "",
+    )
+    screen.wait(
+        lambda: texts(screen, "parameterLabel") == ["Vds", "Vg from", "stop"],
+        "the declared labels",
+    )
+    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest step 0.5 V"]
+    assert texts(screen, "parameterValue") == [
+        "0.1",
+        "0",
+        "2",
+    ]  # the values stay as they ran
+
+
+def test_a_run_of_an_experiment_that_is_gone_shows_names_and_still_worded_limits(
+    runs_screen: Make,
+) -> None:
+    screen = opened(runs_screen)
+    # the experiments found (the first-party plugins) are not this run's: no `scenarios` entry among them
+    assert all(
+        o["plugin"] != "scenarios" for o in screen.shown.bridges.experiments.offers
+    )
+    assert texts(screen, "parameterLabel") == ["vds", "start", "stop"]
+    limits = texts(screen, "roleLimits")
+    assert limits == ["Maximum voltage 10 V · Largest step 0.5 V"]
+    assert "max_" not in " ".join(limits)
 
 
 def test_a_run_without_the_oddities_shows_no_such_tags(runs_screen: Make) -> None:
@@ -144,7 +193,7 @@ def test_a_run_without_the_oddities_shows_no_such_tags(runs_screen: Make) -> Non
     assert screen.items("roleSimulated") == []
     assert screen.items("roleNoLimits") == []
     assert screen.items("instrumentsSimulated") == []
-    assert texts(screen, "roleLimits") == ["max_voltage 10, max_step 0.5"]
+    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest step 0.5 V"]
     assert screen.prop("runName", "text") == "St"
 
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import settle
 from tests.conftest import ShownApp
@@ -36,6 +38,12 @@ OVERLAYS = (
 )
 
 
+def faded(app: ShownApp, name: str) -> bool:
+    """The overlay is closed and its fade is over: `opened` goes false as the fade begins, and a
+    popup gives the focus back only when the fade ends, on a busy machine well after the next key."""
+    return not app.find(name).property("visible")
+
+
 def usable(app: ShownApp) -> bool:
     """The focus sits on a visible, enabled item of the open overlay, or of the frame when none is open."""
     item = app.focus_item()
@@ -53,7 +61,14 @@ def check(app: ShownApp, what: str, ring: bool = True) -> None:
     # What the action queued for the next turn of the loop (a deferred focus move) runs first: the
     # next key of the walk comes after it, as it does from a person.
     settle()
-    app.wait_until(lambda: usable(app), f"a usable focus after: {what}")
+    try:
+        app.wait_until(lambda: usable(app), f"a usable focus after: {what}")
+    except pytest.fail.Exception:
+        opened = [n for n in OVERLAYS if open_state(app, n)]
+        pytest.fail(
+            f"no usable focus after: {what} (on {app.focus_names()}, "
+            f"item {app.focus_item()}, overlays open: {opened})"
+        )
     if ring:
         # The state changed by the keyboard: the ring is on.
         app.wait_until(
@@ -66,7 +81,7 @@ def check(app: ShownApp, what: str, ring: bool = True) -> None:
 def settled(app: ShownApp, what: str) -> None:
     """No overlay is open any more (a closing one fades out first), and the focus is usable."""
     app.wait_until(
-        lambda: not any(open_state(app, name) for name in OVERLAYS),
+        lambda: all(faded(app, name) for name in OVERLAYS),
         f"the overlay closed after: {what}",
     )
     check(app, what)
@@ -118,13 +133,13 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
 
     def cancel(name: str) -> None:
         app.key(Key.Key_Escape)
-        app.wait_until(lambda: not open_state(app, name), f"{name} closed")
+        app.wait_until(lambda: faded(app, name), f"{name} closed")
         check(app, f"{name} cancelled")
 
     def confirm_removal(name: str) -> None:
         app.tab()  # Cancel has focus, the danger button is next
         app.key(Key.Key_Return)
-        app.wait_until(lambda: not open_state(app, name), f"{name} closed")
+        app.wait_until(lambda: faded(app, name), f"{name} closed")
         check(app, f"{name} confirmed")
 
     def leave() -> None:
@@ -182,6 +197,9 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     app.type("zzz")
     check(app, "nothing found")
     press(Key.Key_Escape, "clear the filter")
+    # Esc in the field clears it and the focus stays there; Down goes on to the cards.
+    app.wait_until(lambda: app.focus_name() == "findInput", "focus in the find field")
+    press(Key.Key_Down, "down to the cards")
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
     # Each menu entry of a project.
     for entry, downs in (("open", 0), ("inside", 1), ("show", 2), ("trash", 3)):

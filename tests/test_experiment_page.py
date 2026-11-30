@@ -85,7 +85,7 @@ def test_esc_from_a_field_goes_back_too_and_the_page_can_be_opened_again(
 def test_the_section_keys_still_work_off_a_field(experiments_screen: Make) -> None:
     screen = experiments_screen(LISTED, real_open=True)
     open_page(screen, FORM.ref)
-    screen.focus_on(screen.find("backButton"))
+    screen.focus_on(screen.one("backButton"))
     screen.shown.key(Qt.Key.Key_1)
     screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
     screen.shown.key(Qt.Key.Key_2)

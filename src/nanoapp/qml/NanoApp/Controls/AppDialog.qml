@@ -47,6 +47,7 @@ Popup {
     onAboutToShow: {
         previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
         keyboard = hasRing(previousFocus)
+        lastInside = null
     }
     onAboutToHide: {
         const inside = root.parent ? root.parent.Window.activeFocusItem : null
@@ -59,6 +60,41 @@ Popup {
             // The popup may have given the item its focus back already, with its own reason.
             first.focus = false
             first.forceActiveFocus(Qt.TabFocusReason)
+        }
+    }
+    // A popup that closed a moment ago gives its focus back late (when its fade ends), and that can
+    // land on an item behind this dialog while it is open, so that the keys miss it. The focus
+    // then goes back to where it was in the dialog.
+    property Item lastInside
+    function holds(item: var): bool {
+        for (let p = item; p; p = p.parent) {
+            if (p === root.contentItem)
+                return true
+        }
+        return false
+    }
+    function inAPopup(item: var): bool {
+        for (let p = item; p; p = p.parent) {
+            if (p === Overlay.overlay)
+                return true
+        }
+        return false
+    }
+    function keepFocus(): void {
+        const item = root.parent ? root.parent.Window.activeFocusItem : null
+        if (root.opened && root.lastInside && !holds(item) && !inAPopup(item))
+            root.lastInside.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
+    }
+    Connections {
+        target: root.parent ? root.parent.Window.window : null
+        function onActiveFocusItemChanged() {
+            if (!root.opened)
+                return
+            const item = root.parent.Window.activeFocusItem
+            if (root.holds(item))
+                root.lastInside = item
+            else if (!root.inAPopup(item))
+                Qt.callLater(root.keepFocus)
         }
     }
     onClosed: {

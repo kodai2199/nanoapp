@@ -460,6 +460,11 @@ ApplicationWindow {
         const control = win.activeFocusItem as Control
         if (control)
             win.byKeyboard = control.visualFocus
+        // A popup that closed a moment ago gave its focus back late, to an item that is gone (the
+        // project was opened or the row removed meanwhile): the focus sits where nothing can be done.
+        const item = win.activeFocusItem
+        if (item === win.contentItem || (item && (!item.visible || !item.enabled)))
+            Qt.callLater(win.settle)
     }
     onOverlayOpenChanged: Qt.callLater(win.settle)
     onInProjectChanged: {

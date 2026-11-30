@@ -159,7 +159,10 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: keys.points() == 5, "the plot's points")
     assert run.points == 5 and keys.text("verdict") == "Done"
     detail = keys.text("detail")
-    assert detail.startswith("· 5 points") and "· safe" in detail
+    # The line's "· " lead shows only when the detail fits beside the verdict, and
+    # the longer "Exporting…" tail (automatic export still running) can push it
+    # under: read the words, not the layout.
+    assert detail.removeprefix("· ").startswith("5 points") and "· safe" in detail
     assert not run.busy and not run.locked
     first = run.folder
 

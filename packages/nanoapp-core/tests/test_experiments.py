@@ -335,7 +335,7 @@ def sdk_accepts(entry, values) -> bool:
     specs = entry.declared["parameters"]
     try:
         check_values(specs, values)
-    except ParameterError, OverflowError:  # the SDK overflows on 10**400
+    except ParameterError:
         return False
     return True
 

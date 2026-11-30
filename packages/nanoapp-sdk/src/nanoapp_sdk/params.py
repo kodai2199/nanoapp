@@ -136,7 +136,10 @@ def _kind_of(value, kind: str):
         ok = isinstance(value, int) and not isinstance(value, bool)
     elif kind == "float":
         ok = isinstance(value, (int, float)) and not isinstance(value, bool)
-        ok = ok and math.isfinite(value)
+        try:
+            ok = ok and math.isfinite(value)
+        except OverflowError:  # an int too large for a float
+            ok = False
     else:
         ok = isinstance(value, str)
     return kind if ok else None

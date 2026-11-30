@@ -91,6 +91,8 @@ REFUSED = [
     (FLOAT, True),
     (FLOAT, math.nan),
     (FLOAT, math.inf),
+    (FLOAT, 10**400),
+    (FLOAT, -(10**400)),
     (FLOAT, None),
     (INT, 0),
     (INT, 2.0),
@@ -114,6 +116,11 @@ def test_refused_values_name_the_parameter(spec, value):
     with pytest.raises(ParameterError) as caught:
         check_value(spec, value)
     assert spec["name"] in str(caught.value)
+
+
+def test_an_int_too_large_for_a_float_is_refused_like_any_non_finite_number():
+    with pytest.raises(ParameterError, match="finite number"):
+        check_value(FLOAT, 10**400)
 
 
 def test_a_refusal_says_what_is_allowed():

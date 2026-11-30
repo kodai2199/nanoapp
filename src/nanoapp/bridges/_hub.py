@@ -33,9 +33,30 @@ log = logging.getLogger("nanoapp.run")
 LEAVE_WAIT = (
     75.0  # longest a closing bench waits for a run to end (the core's own bound is 70)
 )
+ABANDON_REASON = "The run did not end in time and was abandoned."
 OVER_GRACE = (
     10.0  # what `RunControl.close` and `abandon` may add to the wait they are given
 )
+
+
+def _sentence(error: BaseException) -> str:
+    """What the core said, or the name of what went wrong."""
+    return (
+        str(error).strip().splitlines()[0]
+        if str(error).strip()
+        else type(error).__name__
+    )
+
+
+def _through(gate: threading.Event, call: Callable[..., None]) -> Callable[..., None]:
+    """`call`, while `gate` is open: a control's threads may call back long after the group
+    moved on, and what they say must reach nothing then (the pipe is shared by the next one)."""
+
+    def gated(*args: Any) -> None:
+        if gate.is_set():
+            call(*args)
+
+    return gated
 
 
 def _nothing(*args: Any) -> None:
@@ -187,6 +208,12 @@ class RunHub:
         self.pipe = Pipe()
         self.queue: Any = None
         self._control: Any = None
+        self.unavailable = ""  # why there is no control or queue, when the core said
+        self._abandoned: Any = None
+        self._live: Any = None
+        self._gate = (
+            threading.Event()
+        )  # set while the control made last is the one in view
         self._listeners: list[Callable[[Any, Any], None]] = []
         self._shut = False
 
@@ -206,16 +233,50 @@ class RunHub:
         before, self._control = self._control, control
         if before is control:
             return
+        self._announce(control, before)
+
+    def _announce(self, now: Any, before: Any) -> None:
         for listener in list(self._listeners):
             try:
-                listener(control, before)
+                listener(now, before)
             except Exception:
                 log.exception("A run hub listener failed")
 
+    def _unavailable(self, sentence: str) -> None:
+        """Say why a control or a queue is missing (`""`: nothing is); listeners hear it."""
+        if sentence != self.unavailable:
+            self.unavailable = sentence
+            if self._control is None:
+                self._announce(None, None)
+
     def opened(self, live: Any) -> None:
         """The live bench just opened: make its control (none when no group or user is open)."""
+        self._live = live
+        self._build(live)
+
+    def renew(self) -> None:
+        """The bench stays open (a cancel at the outputs-to-zero sheet) after the run bridge
+        abandoned the control: that one is closed for good, so, with the queue first, it is
+        closed and another control and queue are made on the same live bench (never two at
+        once). Nothing happens for a control that was not abandoned."""
+        before = self._control
+        if before is None or before is not self._abandoned or self._live is None:
+            return
+        self._close_queue()
+        self._gate.clear()
+        self._control = None
+        try:
+            before.begin_close()
+        except Exception:
+            log.exception("The abandoned run control did not close")
+        self._build(self._live)
+        if self._control is None and not self.unavailable:
+            self._announce(None, before)
+
+    def _build(self, live: Any) -> None:
         if self._shut:
             return
+        self._abandoned = None
         shell = self._shell
         if shell is None:
             return
@@ -223,6 +284,7 @@ class RunHub:
         group = shell.group
         if user is None or not group:
             return
+        self.unavailable = ""
         folders = plugin_folders(self._context.folders.settings, self._context.app_root)
         group_folder = user.folder / group
         who = {"folder": user.folder.name, "name": user.profile.name}
@@ -242,18 +304,22 @@ class RunHub:
             )
 
         factory = self._context.control_factory or RunControl
+        self._gate.clear()  # whatever the one before still says reaches nothing
+        gate = self._gate = threading.Event()  # this control's own
+        gate.set()
         try:
             control = factory(
                 live,
                 folders,
                 save=save,
                 exports=exports,
-                on_change=self.pipe.changed,
-                on_points=self.pipe.points,
-                on_log=self.pipe.log,
+                on_change=_through(gate, self.pipe.changed),
+                on_points=_through(gate, self.pipe.points),
+                on_log=_through(gate, self.pipe.log),
             )
-        except Exception:
+        except Exception as error:
             log.exception("The run control could not be made")
+            self._unavailable(_sentence(error))
             return
         self.queue = self._make_queue(control)
         self._set(control)
@@ -261,9 +327,12 @@ class RunHub:
     def _make_queue(self, control: Any) -> Any:
         factory = self._context.queue_factory or RunQueue
         try:
-            return factory(control, on_change=self.pipe.queue_changed)
-        except Exception:
+            return factory(
+                control, on_change=_through(self._gate, self.pipe.queue_changed)
+            )
+        except Exception as error:
             log.exception("The run queue could not be made")
+            self.unavailable = _sentence(error)  # told with the control, by `_set`
             return None
 
     def _close_queue(self) -> None:
@@ -276,44 +345,61 @@ class RunHub:
         except Exception:
             log.exception("The run queue did not close")
 
+    def abandoned(self, control: Any) -> None:
+        """The run bridge abandoned `control` (an explicit "Leave anyway"): whatever closes it
+        later waits for nothing."""
+        self._abandoned = control
+
     def closing(self) -> Callable[[], None]:
         """The bench is about to close (GUI thread): nothing sees the control from here on, a
         going run is asked to stop. The step returned ends it and waits (off the GUI thread);
-        a run that will not end is abandoned, for the bench is going and its drivers with it."""
+        a run that will not end is abandoned, for the bench is going and its drivers with it.
+        The step holds the control and nothing of the hub."""
         control = self._control
         if control is None:
+            self._unavailable("")
             return _nothing
+        self.unavailable = ""
         self._close_queue()
+        self._gate.clear()
         self._set(None)
         control.begin_close()
+        gone = control is self._abandoned
 
         def finish() -> None:
-            self._end(control, LEAVE_WAIT)
+            RunHub._end(control, LEAVE_WAIT, gone)
 
         return finish
 
     @staticmethod
-    def _end(control: Any, timeout: float) -> bool:
+    def _end(control: Any, timeout: float, gone: bool = False) -> bool:
+        """End `control` within about `timeout` s; one already abandoned (`gone`) is only
+        closed, with no wait. A run that does not end is abandoned by force: nothing can follow
+        but the bench's close, which stops the driver workers."""
         try:
-            if control.close(timeout):
+            if control.close(0.0 if gone else timeout):
                 return True
-            log.error("A run did not end in %s seconds: abandoned", timeout)
-            control.abandon("The run did not end in time and was abandoned.")
+            if not gone:
+                log.error("A run did not end in %s seconds: abandoned", timeout)
+                control.abandon(ABANDON_REASON, force=True)
         except Exception:
             log.exception("A run control did not close")
         return False
 
     def shutdown(self, timeout: float) -> bool:
-        """The app is quitting: end the going run. Blocks for about `timeout` seconds at most
-        (the core adds up to `OVER_GRACE` to the wait it is given); False when it had to be
-        abandoned."""
+        """The app is quitting: end the going run, giving it `timeout` seconds. The window's own
+        close went through the gate (asking, stopping), so by now nothing is normally going; this
+        is the forced path (`--check`, a signal, tests). A run that does not end in `timeout` is
+        abandoned by force (a few seconds more, bounded by the core); one that ended may take up
+        to `OVER_GRACE` more for its exports. False when it had to be abandoned."""
         self._shut = True
         control = self._control
         if control is None:
             return True
         self._close_queue()
+        self._gate.clear()
         self._set(None)
-        return self._end(control, max(timeout - OVER_GRACE, 0.0))
+        return self._end(control, timeout, control is self._abandoned)
 
     def active_runs(self) -> list[Path]:
         """The folder of the run that is going (until its loan is back and it is closed)."""

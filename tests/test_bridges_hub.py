@@ -4,6 +4,7 @@ import threading
 import time
 from pathlib import Path
 
+from nanoapp.bridges._hub import ABANDON_REASON
 from nanoapp_core.session import SaveTo
 
 from tests.bridges_support import enter_group, settle, until
@@ -109,12 +110,12 @@ def test_quitting_ends_the_going_run_before_the_bench_and_within_the_wait(
     control.close_gate = gate
     started = time.monotonic()
 
-    run_set.base.bench.shutdown(12.0)
+    run_set.base.bench.shutdown(1.0)
 
-    assert time.monotonic() - started < 12.0 + 1.0
+    assert time.monotonic() - started < 1.0 + 4.0
     gate.set()
-    assert control.closed_with and control.closed_with[0] <= 2.0
-    assert control.called("abandon")
+    assert control.closed_with == [1.0]  # the wait is the whole budget the run gets
+    assert control.called("abandon") == [(ABANDON_REASON, "force")]
     assert run_set.controls.order.index(
         "control closed"
     ) < run_set.controls.order.index("live closing")

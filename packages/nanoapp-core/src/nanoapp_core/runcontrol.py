@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
-__all__ = ["Guard", "Request", "RunControl", "RunRefused", "RunView"]
+__all__ = ["Guard", "LeftBehind", "Request", "RunControl", "RunRefused", "RunView"]
 
 _SLEEP_CHECK = 1.0  # seconds between two looks at the sleep watch
 _NOTIFY_EVERY = 0.1  # progress and points tell the window at most this often
@@ -54,6 +54,7 @@ _FINAL_WAIT = (
 )
 _THREAD_JOIN = 2.0
 _ABANDON_START_WAIT = 5.0  # longest `abandon` waits for a start still under way
+_FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the kill
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,16 @@ class RunView:
     export_problems: tuple[str, ...]
     awake: str | None
     busy: bool
+
+
+@dataclass(frozen=True)
+class LeftBehind:
+    """What an `abandon` left behind: the experiment's worker processes still alive (their
+    pids), the names of the instruments that were lent, and the sentences of what is not safe."""
+
+    workers: tuple[int, ...] = ()
+    instruments: tuple[str, ...] = ()
+    not_safe: tuple[str, ...] = ()
 
 
 class RunRefused(Exception):
@@ -424,6 +435,7 @@ class RunControl:
         self._active = False
         self._closed = False
         self._quiet = False  # after close() said everything is over, or abandon()
+        self._left = LeftBehind()
         self._notify = threading.Condition(threading.Lock())
         self._flying: list[int] = []  # threads inside `on_change`
         self._last_notice = float("-inf")
@@ -513,7 +525,7 @@ class RunControl:
         """
         with self._lock:
             if self._closed:
-                raise RunRefused("The run control closed.")
+                raise RunRefused("The run control closed.", (Blocker("closed", ()),))
             if self._active:
                 if not self._own_ending():
                     if self._go is not None:
@@ -984,7 +996,7 @@ class RunControl:
                 go.over.wait(_OVER_GRACE)
         return freed
 
-    def abandon(self, reason: str = "") -> bool:
+    def abandon(self, reason: str = "", *, force: bool = False) -> bool:
         """The last resort for a run that will not end, offered only as "Leave anyway".
 
         Asks the session to stop (a start still inside `session.start` then ends as
@@ -998,7 +1010,15 @@ class RunControl:
         view says failed and NOT safe, and `on_change` goes quiet. The view says so only
         when the reclaim really took the loan back; if the run's own ending had given it
         back first, that ending's result stands. The drivers are the bench's and not
-        touched. True when nothing is left lent. Safe from any thread."""
+        touched. True when nothing is left lent. Safe from any thread.
+
+        `force=True` is only for an explicit second "Leave anyway", after a plain `abandon`
+        returned False: it never waits for what already failed. It asks the session to stop
+        and tries once more to kill the experiment's worker (each wait bounded by
+        `_FORCE_WAIT`), then reclaims the loan even when the start has not returned or the
+        worker could not be confirmed dead, marks the run failed and not safe, tells the
+        ending listeners, and returns True. A worker left alive is not touched again: the
+        bench's close, which the caller goes on to, stops the driver workers."""
         with self._lock:
             self._closed = True
             go = self._go
@@ -1007,12 +1027,16 @@ class RunControl:
             return True
         with go.lock:
             go.stop_asked = True  # a start still going never begins
-        if not self._stop_start(go):
-            return False
+        if not self._stop_start(go, _FORCE_WAIT if force else _ABANDON_START_WAIT):
+            if not force:
+                return False
         with go.lock:
             session = go.session
-        if session is not None and self._quietly(session.kill_experiment) is not True:
-            return False
+        if session is not None:
+            killed = self._kill(session, _FORCE_WAIT if force else None)
+            if not killed and not force:
+                return False
+        workers = self._experiment_pids(go, session)
         sentence = (
             f"The run of {go.title or 'an experiment'} did not end and was abandoned."
         )
@@ -1035,6 +1059,11 @@ class RunControl:
                 go.not_safe = (sentence,)
                 go.busy = False
         if mark:
+            self._left = LeftBehind(
+                workers,
+                () if go.loan is None else tuple(sorted(go.loan.bench.instruments)),
+                go.not_safe,
+            )
             go.freed.set()
             self._silence()
             go.over.set()
@@ -1051,11 +1080,40 @@ class RunControl:
             self._silence()
         return True
 
-    def _stop_start(self, go: _Go) -> bool:
+    def left_behind(self) -> LeftBehind:
+        """What the last `abandon` that took the loan back left behind (empty before one).
+        Safe from any thread."""
+        return self._left
+
+    def _experiment_pids(self, go: _Go, session: Session | None) -> tuple[int, ...]:
+        """The pids of the experiment's workers alive (the drivers' are the bench's)."""
+        if session is None:
+            return ()
+        pids = self._quietly(session.worker_pids) or []
+        drivers = set() if go.loan is None else set(go.loan.instruments.pids())
+        return tuple(p for p in pids if p not in drivers)
+
+    def _kill(self, session: Session, wait: float | None) -> bool:
+        """Kill the experiment's worker; True when none is alive afterwards. With `wait`,
+        the kill goes on a thread of its own and a False is answered when it has not
+        returned in time."""
+        if wait is None:
+            return self._quietly(session.kill_experiment) is True
+        answer: list[object] = []
+        thread = threading.Thread(
+            target=lambda: answer.append(self._quietly(session.kill_experiment)),
+            name="runcontrol-kill",
+            daemon=True,
+        )
+        thread.start()
+        thread.join(wait)
+        return answer == [True]
+
+    def _stop_start(self, go: _Go, wait: float = _ABANDON_START_WAIT) -> bool:
         """Ask the session to stop until the start under way has returned; False when it
-        has not within `_ABANDON_START_WAIT`. Asked again each turn: a Stop that came
+        has not within `wait`. Asked again each turn: a Stop that came
         before `session.start` entered is forgotten by it."""
-        deadline = time.monotonic() + _ABANDON_START_WAIT
+        deadline = time.monotonic() + wait
         while True:
             with go.lock:
                 session = go.session

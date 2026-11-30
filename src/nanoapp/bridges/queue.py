@@ -231,7 +231,11 @@ class Queue(Bridge):
             return None
         queue = self._hub.queue
         if queue is None:
-            self._refuse(action, "no-bench")
+            unavailable = self._hub.unavailable
+            if unavailable:
+                self._refuse(action, "unavailable", [unavailable])
+            else:
+                self._refuse(action, "no-bench")
         return queue
 
     def _request(self, action: str) -> Any:

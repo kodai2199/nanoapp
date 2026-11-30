@@ -11,6 +11,7 @@ import importlib.util
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -863,6 +864,83 @@ def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypa
     assert b.spy.reclaims == [] and b.rig.view().lent and b.rc.view().busy
     monkeypatch.setattr(Session, "kill_experiment", real)
     assert b.rc.abandon("now") is True and not b.rig.view().lent
+
+
+def _hanging_run(control, monkeypatch):
+    """A run whose experiment ignores Stop and whose ending cannot get the loan back."""
+    b = control()
+    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    hang, real_safe = threading.Event(), Session._ask_safe
+
+    def ask_safe(self, run, name):
+        assert hang.wait(WAIT)
+        return real_safe(self, run, name)
+
+    monkeypatch.setattr(Session, "_ask_safe", ask_safe)
+    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.wait_view(lambda v: v.points >= 1, "the first point")
+    return b, hang
+
+
+def test_a_forced_abandon_reclaims_even_when_the_kill_cannot_be_confirmed(
+    control, monkeypatch
+):
+    b, hang = _hanging_run(control, monkeypatch)
+    told = []
+    b.rc.on_ended(told.append)
+    session = b.rc._go.session
+    drivers = b.rig.live.pids()
+    (experiment,) = [p for p in session.worker_pids() if p not in drivers]
+    assert b.rc.left_behind().workers == ()  # nothing yet
+    real = Session.kill_experiment
+    monkeypatch.setattr(Session, "kill_experiment", lambda self: False)
+    assert b.rc.abandon("no") is False  # the plain one waits for the confirmation
+    assert b.spy.reclaims == [] and b.rc.view().busy
+    assert b.rc.abandon("The user left anyway.", force=True) is True
+    assert b.spy.reclaims == ["The user left anyway."] and not b.rig.view().lent
+    view = b.rc.view()
+    assert (view.state, view.safe, view.busy) == ("failed", False, False)
+    assert view.not_safe and view.error
+    assert len(told) == 1 and told[0].safe is False
+    left = b.rc.left_behind()  # what the window tells: the worker alive, what was lent
+    assert left.workers == (experiment,) and left.instruments
+    assert all(isinstance(name, str) for name in left.instruments)
+    assert left.not_safe == tuple(view.not_safe)
+    monkeypatch.setattr(Session, "kill_experiment", real)
+    assert real(
+        b.rc._go.session
+    )  # the worker the abandon left alive: the bench's close
+    hang.set()
+    b.rc.close(WAIT)
+    assert len(told) == 1
+
+
+def test_a_forced_abandon_does_not_wait_for_a_kill_that_never_returns(
+    control, monkeypatch
+):
+    b, hang = _hanging_run(control, monkeypatch)
+    stuck, real = threading.Event(), Session.kill_experiment
+    monkeypatch.setattr(Session, "kill_experiment", lambda self: stuck.wait(WAIT))
+    monkeypatch.setattr(runcontrol, "_FORCE_WAIT", 0.3)
+    started = time.monotonic()
+    assert b.rc.abandon("left", force=True) is True
+    assert time.monotonic() - started < 5.0  # not the kill's own 30 s
+    assert b.spy.reclaims == ["left"] and not b.rig.view().lent
+    assert b.rc.view().state == "failed" and b.rc.view().safe is False
+    stuck.set()
+    assert real(b.rc._go.session)
+    hang.set()
+    b.rc.close(WAIT)
+
+
+def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
+    """The refusal is structured: a code the window turns into words, not a sentence."""
+    b = control()
+    b.rc.close()
+    with pytest.raises(RunRefused) as caught:
+        b.rc.start(Request(ref("ignores_stop"), {}))
+    assert [x.code for x in caught.value.blockers] == ["closed"]
+    assert b.spy.loans == []
 
 
 # 8. the session's two additions, with no run going

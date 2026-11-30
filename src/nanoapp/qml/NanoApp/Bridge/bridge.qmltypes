@@ -504,32 +504,33 @@ Module {
         Property { name: "notes"; type: "QString"; notify: "notesChanged"; index: 5; isReadonly: true }
         Property { name: "folderName"; type: "QString"; notify: "folderNameChanged"; index: 6; isReadonly: true }
         Property { name: "canStart"; type: "bool"; notify: "canStartChanged"; index: 7; isReadonly: true }
-        Property { name: "blocker"; type: "QVariantMap"; notify: "blockerChanged"; index: 8; isReadonly: true }
-        Property { name: "locked"; type: "bool"; notify: "lockedChanged"; index: 9; isReadonly: true }
-        Property { name: "state"; type: "QString"; notify: "stateChanged"; index: 10; isReadonly: true }
-        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 11; isReadonly: true }
-        Property { name: "runTitle"; type: "QString"; notify: "runTitleChanged"; index: 12; isReadonly: true }
-        Property { name: "runName"; type: "QString"; notify: "runNameChanged"; index: 13; isReadonly: true }
-        Property { name: "points"; type: "int"; notify: "pointsChanged"; index: 14; isReadonly: true }
-        Property { name: "doneCount"; type: "int"; notify: "progressChanged"; index: 15; isReadonly: true }
-        Property { name: "total"; type: "int"; notify: "progressChanged"; index: 16; isReadonly: true }
-        Property { name: "progress"; type: "double"; notify: "progressChanged"; index: 17; isReadonly: true }
-        Property { name: "elapsed"; type: "double"; notify: "elapsedChanged"; index: 18; isReadonly: true }
-        Property { name: "remaining"; type: "double"; notify: "remainingChanged"; index: 19; isReadonly: true }
-        Property { name: "started"; type: "double"; notify: "startedChanged"; index: 20; isReadonly: true }
-        Property { name: "folder"; type: "QString"; notify: "folderChanged"; index: 21; isReadonly: true }
-        Property { name: "result"; type: "QVariantMap"; notify: "resultChanged"; index: 22; isReadonly: true }
-        Property { name: "awakeProblem"; type: "QString"; notify: "awakeProblemChanged"; index: 23; isReadonly: true }
-        Property { name: "noLimits"; type: "QVariantList"; notify: "noLimitsChanged"; index: 24; isReadonly: true }
-        Property { name: "simulated"; type: "bool"; notify: "simulatedChanged"; index: 25; isReadonly: true }
-        Property { name: "usedRoles"; type: "QVariantList"; notify: "usedRolesChanged"; index: 26; isReadonly: true }
-        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 27; isReadonly: true }
-        Property { name: "plot"; type: "int"; notify: "plotChanged"; index: 28; isReadonly: true }
-        Property { name: "leaving"; type: "QString"; notify: "leavingChanged"; index: 29; isReadonly: true }
-        Property { name: "leaveFacts"; type: "QVariantMap"; notify: "leaveFactsChanged"; index: 30; isReadonly: true }
-        Property { name: "leaveCanForce"; type: "bool"; notify: "leaveCanForceChanged"; index: 31; isReadonly: true }
-        Property { name: "leaveReason"; type: "QString"; notify: "leaveReasonChanged"; index: 32; isReadonly: true }
-        Property { name: "log"; type: "QObject*"; index: 33; isReadonly: true; isConstant: true }
+        Property { name: "unavailable"; type: "QString"; notify: "unavailableChanged"; index: 8; isReadonly: true }
+        Property { name: "blocker"; type: "QVariantMap"; notify: "blockerChanged"; index: 9; isReadonly: true }
+        Property { name: "locked"; type: "bool"; notify: "lockedChanged"; index: 10; isReadonly: true }
+        Property { name: "state"; type: "QString"; notify: "stateChanged"; index: 11; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 12; isReadonly: true }
+        Property { name: "runTitle"; type: "QString"; notify: "runTitleChanged"; index: 13; isReadonly: true }
+        Property { name: "runName"; type: "QString"; notify: "runNameChanged"; index: 14; isReadonly: true }
+        Property { name: "points"; type: "int"; notify: "pointsChanged"; index: 15; isReadonly: true }
+        Property { name: "doneCount"; type: "int"; notify: "progressChanged"; index: 16; isReadonly: true }
+        Property { name: "total"; type: "int"; notify: "progressChanged"; index: 17; isReadonly: true }
+        Property { name: "progress"; type: "double"; notify: "progressChanged"; index: 18; isReadonly: true }
+        Property { name: "elapsed"; type: "double"; notify: "elapsedChanged"; index: 19; isReadonly: true }
+        Property { name: "remaining"; type: "double"; notify: "remainingChanged"; index: 20; isReadonly: true }
+        Property { name: "started"; type: "double"; notify: "startedChanged"; index: 21; isReadonly: true }
+        Property { name: "folder"; type: "QString"; notify: "folderChanged"; index: 22; isReadonly: true }
+        Property { name: "result"; type: "QVariantMap"; notify: "resultChanged"; index: 23; isReadonly: true }
+        Property { name: "awakeProblem"; type: "QString"; notify: "awakeProblemChanged"; index: 24; isReadonly: true }
+        Property { name: "noLimits"; type: "QVariantList"; notify: "noLimitsChanged"; index: 25; isReadonly: true }
+        Property { name: "simulated"; type: "bool"; notify: "simulatedChanged"; index: 26; isReadonly: true }
+        Property { name: "usedRoles"; type: "QVariantList"; notify: "usedRolesChanged"; index: 27; isReadonly: true }
+        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 28; isReadonly: true }
+        Property { name: "plot"; type: "int"; notify: "plotChanged"; index: 29; isReadonly: true }
+        Property { name: "leaving"; type: "QString"; notify: "leavingChanged"; index: 30; isReadonly: true }
+        Property { name: "leaveFacts"; type: "QVariantMap"; notify: "leaveFactsChanged"; index: 31; isReadonly: true }
+        Property { name: "leaveCanForce"; type: "bool"; notify: "leaveCanForceChanged"; index: 32; isReadonly: true }
+        Property { name: "leaveReason"; type: "QString"; notify: "leaveReasonChanged"; index: 33; isReadonly: true }
+        Property { name: "log"; type: "QObject*"; index: 34; isReadonly: true; isConstant: true }
         Signal { name: "experimentChanged" }
         Signal { name: "valuesChanged" }
         Signal { name: "problemsChanged" }
@@ -539,6 +540,7 @@ Module {
         Signal { name: "folderNameChanged" }
         Signal { name: "canStartChanged" }
         Signal { name: "blockerChanged" }
+        Signal { name: "unavailableChanged" }
         Signal { name: "lockedChanged" }
         Signal { name: "stateChanged" }
         Signal { name: "busyChanged" }

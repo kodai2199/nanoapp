@@ -164,7 +164,11 @@ class Running:
                 if self.bridges is not None:
                     self.bridges.close() if run_wait is None else self.bridges.close(
                         run_wait
-                    )  # a going run ends first (for about `run_wait` s), then the live bench: outputs to zero, workers ended, threads joined
+                    )
+                    # The window's own close went through the gate (asking, stopping, the
+                    # sheets): nothing is going by now. A run still going (`--check`, a signal,
+                    # tests) gets `run_wait` s (RUN_WAIT, 10 s), is then abandoned by force, and
+                    # the live bench closes after it: outputs to zero, workers ended, threads joined.
             finally:  # a bench that would not close does not keep the window and the engine alive
                 self._delete_window_and_engine()
         finally:

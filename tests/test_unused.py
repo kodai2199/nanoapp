@@ -70,7 +70,7 @@ for _member in ("lastUsed pluginFolders reload open prepare cancelPrepare").spli
     )
 
 for _member in (
-    "experiment values problems name sample notes folderName canStart blocker locked state "
+    "experiment values problems name sample notes folderName canStart blocker unavailable locked state "
     "busy runTitle runName points doneCount total progress elapsed remaining result "
     "awakeProblem noLimits simulated usedRoles plots plot leaving leaveFacts leaveCanForce "
     "leaveReason log ended defaults start runAgain leaveStay leaveConfirm leaveAnyway pause "

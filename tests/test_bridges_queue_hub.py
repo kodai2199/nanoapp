@@ -67,7 +67,7 @@ def test_a_queue_that_will_not_close_does_not_keep_the_control_open(
     assert "control closed" in queue_set.rs.controls.order
 
 
-def test_a_queue_that_cannot_be_made_leaves_the_group_working(
+def test_a_queue_that_cannot_be_made_is_told_to_the_window(
     queue_set: QueueSet,
 ) -> None:
     def refuse(*args: object, **kwargs: object) -> None:
@@ -77,11 +77,14 @@ def test_a_queue_that_cannot_be_made_leaves_the_group_working(
     open_group(queue_set.rs)
     assert queue_set.queue._hub.queue is None
     queue_set.rs.experiments.open(REF)
-    until(lambda: queue_set.rs.run.folderName, what="the first check")
+    run = queue_set.rs.run
+    until(lambda: run.unavailable == "no queue", what="the sentence told")
     seen = refusals(queue_set.queue)
     queue_set.queue.add()
-    assert seen == [("add", "no-bench", "")]
-    assert queue_set.rs.run.canStart
+    # M6 step 8 fix X4: not silent, and nothing can start without its queue
+    assert seen == [("add", "unavailable", ["no queue"])]
+    assert run.canStart is False
+    assert run.blocker == {"code": "unavailable", "detail": ["no queue"]}
 
 
 def test_the_callback_the_queue_holds_reaches_no_qobject(queue_set: QueueSet) -> None:

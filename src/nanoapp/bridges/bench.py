@@ -39,7 +39,7 @@ from nanoapp.bridges.shell import Shell
 DASH = "–"
 COUNTDOWN_MS = 250  # how often `warningRemaining` is read again while a warning is open
 ZERO_POLL = 0.02  # how often the wait for a zero looks at the view
-RUN_WAIT = 30.0  # longest a quitting app waits for a going run to end
+RUN_WAIT = 10.0  # longest quitting the app waits for a run still going (then it is abandoned by force)
 CLOSE_WAIT = 90.0  # how long a close, or quitting, waits for a job of this bridge (the core's own bound is 60)
 
 _PREFIXES = {
@@ -1107,6 +1107,7 @@ class Bench(Bridge):
             self._pending, self._pending_hold = None, False
             self._set_stuck([])
             self._refresh()
+            self.hub.renew()  # an abandoned run control is closed for good
         elif self._zero_job() is not None:
             self._pending, self._pending_hold = None, False
             self._job = None
@@ -1114,6 +1115,7 @@ class Bench(Bridge):
             self._phase = ""
             self._set_flag("closing", False)
             self._refresh()
+            self.hub.renew()  # an abandoned run control is closed for good
 
     @Slot()
     @_safely()

@@ -19,7 +19,7 @@ from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp_core.experiments import Blocker, Offer
-from nanoapp_core.runcontrol import Request, RunView
+from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused, RunView
 
 from tests.bridges_support import FakeFactory, Set
 
@@ -111,6 +111,10 @@ class FakeControl:
         self.start_gate: threading.Event | None = None
         self.close_result = True
         self.close_gate: threading.Event | None = None
+        self.closed = (
+            False  # `begin_close` or `abandon` was called: like the core, no start
+        )
+        self.left = LeftBehind()
         self.order: list[str] = []
         self.threads: dict[str, str] = {}
         self.closed_with: list[float | None] = []
@@ -139,6 +143,8 @@ class FakeControl:
 
     def start(self, request: Request) -> str:
         self._do("start", request)
+        if self.closed:
+            raise RunRefused("The run control closed.", (Blocker("closed", ()),))
         if self.start_gate is not None:
             assert self.start_gate.wait(30)
         return "r1"
@@ -151,6 +157,7 @@ class FakeControl:
 
     def stop(self) -> bool:
         self._do("stop")
+        self.order.append("control stop")
         return True
 
     def set_notes(self, notes: str) -> None:
@@ -161,20 +168,26 @@ class FakeControl:
 
     def begin_close(self) -> None:
         self._do("begin_close")
+        self.closed = True
         self.order.append("control begin_close")
 
     def close(self, timeout: float | None = None) -> bool:
         self._do("close", timeout)
+        self.closed = True  # `close` is `begin_close` and a wait
         self.closed_with.append(timeout)
         if self.close_gate is not None:
-            self.close_gate.wait(timeout or 30)
+            self.close_gate.wait(30 if timeout is None else timeout)
         self.order.append("control closed")
         return self.close_result
 
-    def abandon(self, reason: str = "") -> bool:
-        self._do("abandon", reason)
+    def abandon(self, reason: str = "", *, force: bool = False) -> bool:
+        self._do("abandon", *((reason, "force") if force else (reason,)))
+        self.closed = True
         self.order.append("control abandoned")
         return True
+
+    def left_behind(self) -> LeftBehind:
+        return self.left
 
     def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
         """As the core's: `listener(result)` when a run ends; answers how to remove it."""
@@ -201,6 +214,8 @@ class FakeControls:
         self.order: list[str] = []
 
     def __call__(self, live: Any, folders: Any, **kwargs: Any) -> FakeControl:
+        for old in self.made:  # the core's rule: one control on one live bench
+            assert old.live is not live or old.closed, "two controls on one live bench"
         control = FakeControl(live, folders, **kwargs)
         control.order = self.order
         self.order.append("control made")

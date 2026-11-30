@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.experiments import Offer
-from nanoapp_core.runcontrol import Request, RunRefused
+from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused
 from nanoapp_core.session import Refused
 from nanoapp_core.workspace import last_values
 from PySide6.QtCore import (
@@ -299,6 +299,7 @@ class Run(Bridge):
     folderNameChanged = Signal()
     canStartChanged = Signal()
     blockerChanged = Signal()
+    unavailableChanged = Signal()
     lockedChanged = Signal()
     stateChanged = Signal()
     busyChanged = Signal()
@@ -359,6 +360,7 @@ class Run(Bridge):
             "folderName": "",
             "canStart": False,
             "blocker": {},
+            "unavailable": "",
             "locked": False,
             "state": "idle",
             "busy": False,
@@ -407,6 +409,7 @@ class Run(Bridge):
         self._feed.changed.connect(self._on_changed, queued)
         self._feed.points.connect(self._on_points, queued)
         self._feed.lines.connect(self._on_lines, queued)
+        self._feed.queue.connect(self._leave_refresh, queued)
         self._check_timer = QTimer(self)
         self._check_timer.setSingleShot(True)
         self._check_timer.setInterval(0)
@@ -457,6 +460,9 @@ class Run(Bridge):
     notes = Property(str, lambda s: s._d["notes"], notify=notesChanged)
     folderName = Property(str, lambda s: s._d["folderName"], notify=folderNameChanged)
     canStart = Property(bool, lambda s: s._d["canStart"], notify=canStartChanged)
+    unavailable = Property(
+        str, lambda s: s._d["unavailable"], notify=unavailableChanged
+    )
     blocker = Property("QVariantMap", lambda s: s._d["blocker"], notify=blockerChanged)
     locked = Property(bool, lambda s: s._d["locked"], notify=lockedChanged)
     state = Property(str, lambda s: s._d["state"], notify=stateChanged)
@@ -736,6 +742,9 @@ class Run(Bridge):
         out are checked in one more, so typing never waits for a file. The control's check is the rule."""
         request = self._request()
         control = self._hub.control
+        if self._d["unavailable"]:
+            self._set(problems={}, blocker=self._unavailable_blocker(), canStart=False)
+            return
         if request is None or control is None:
             self._set(problems={}, blocker={}, canStart=False, folderName="")
             return
@@ -764,6 +773,9 @@ class Run(Bridge):
         if again:
             self._recheck()
 
+    def _unavailable_blocker(self) -> dict[str, Any]:
+        return {"code": "unavailable", "detail": [self._d["unavailable"]]}
+
     def _show_check(self, job: Job) -> None:
         if job.error is not None:
             log.error("The form was not checked: %s", job.error)
@@ -772,6 +784,8 @@ class Run(Bridge):
                 blocker={"code": "internal", "detail": [_one_line(job.error)]},
                 canStart=False,
             )
+            return
+        if self._d["unavailable"]:
             return
         problems, blockers, folder_name = job.outcome
         mine = {
@@ -807,7 +821,11 @@ class Run(Bridge):
             self.refused.emit("start", "no-experiment", "")
             return
         if control is None:
-            self.refused.emit("start", "no-bench", "")
+            unavailable = self._d["unavailable"]
+            if unavailable:
+                self.refused.emit("start", "unavailable", [unavailable])
+            else:
+                self.refused.emit("start", "no-bench", "")
             return
         if self._d["leaving"]:
             self.refused.emit("start", "leaving", "")
@@ -885,6 +903,8 @@ class Run(Bridge):
             self._exported(job)
         elif job.kind == "abandon":
             self._abandoned(job)
+        elif job.kind == "forced":
+            self._forced(job)
         else:
             self._start_ended(job)
 
@@ -1003,11 +1023,14 @@ class Run(Bridge):
                 log.exception("The queue was not cleared")
         control = self._hub.control
         if control is not None:
-            try:
-                control.begin_close()
+            try:  # a stop, never `begin_close`: the group may stay (a cancel at the zero sheet)
+                control.stop()
             except Exception:
                 log.exception("The run was not asked to end")
-        self._on_changed()
+            try:  # not `_on_changed`: the question's numbers stay what was asked about
+                self._apply(control.view())
+            except Exception:
+                log.exception("The run view was not read")
         if control is None or not self._d["busy"]:
             self._hand_over()
             return
@@ -1060,15 +1083,7 @@ class Run(Bridge):
             self.refused.emit("leaveAnyway", "too-early", "")
             return
         if state == "stuck":
-            title = self._d["runTitle"]
-            kept = self._leave_ended()
-            if kept is not None:
-                change, hold = kept
-                if self._bench.request(change, hold):
-                    self._bench.leaveAnyway()
-                else:
-                    change()
-            self.refused.emit("leaveAnyway", "abandoned", [title])
+            self._force_abandon()
             return
         if self._abandoning:
             return
@@ -1078,7 +1093,60 @@ class Run(Bridge):
             return
         self._abandoning = True
         self._jobs.add(
-            launch(self._feed, "abandon", None, lambda: control.abandon(ABANDON_REASON))
+            launch(
+                self._feed, "abandon", control, lambda: control.abandon(ABANDON_REASON)
+            )
+        )
+
+    def _force_abandon(self) -> None:
+        """The second "Leave anyway", after an `abandon` that could not finish: the control is
+        told to reclaim regardless (off the window's thread, bounded by the core), then the way
+        out goes on through the bench's own "Leave anyway" (the hub knows the control is gone:
+        its close waits for nothing)."""
+        if self._abandoning:
+            return
+        control, title = self._hub.control, self._d["runTitle"]
+        if control is None:
+            self._go_through(title, LeftBehind())
+            return
+        self._abandoning = True
+
+        def work() -> tuple[bool, LeftBehind]:
+            done = control.abandon(ABANDON_REASON, force=True)
+            return done, control.left_behind()
+
+        self._jobs.add(launch(self._feed, "forced", (control, title), work))
+
+    def _forced(self, job: Job) -> None:
+        self._abandoning = False
+        if self._d["leaving"] != "stuck":
+            return
+        control, title = job.key  # type: ignore[misc]
+        if job.error is not None or not job.outcome or not job.outcome[0]:
+            log.error("The run was not abandoned by force: %s", job.error)
+            self._set(leaving="stuck", leaveReason="abandon-failed")
+            return
+        self._hub.abandoned(control)
+        self._go_through(title, job.outcome[1])
+
+    def _go_through(self, title: str, left: LeftBehind) -> None:
+        """Close the group through the bench regardless, and say what was left behind."""
+        kept = self._leave_ended()
+        if kept is not None:
+            change, hold = kept
+            if self._bench.request(change, hold):
+                self._bench.leaveAnyway()
+            else:
+                change()
+        self.refused.emit(
+            "leaveAnyway",
+            "abandoned",
+            {
+                "title": title,
+                "workers": list(left.workers),
+                "instruments": list(left.instruments),
+                "notSafe": list(left.not_safe),
+            },
         )
 
     def _abandoned(self, job: Job) -> None:
@@ -1086,6 +1154,7 @@ class Run(Bridge):
         if self._d["leaving"] != "stopping":
             return
         if job.error is None and job.outcome is True:
+            self._hub.abandoned(job.key)
             self._on_changed()
             self._hand_over()
             return
@@ -1106,6 +1175,18 @@ class Run(Bridge):
             return
         self._apply(view)
         self._leave_check()
+        self._leave_refresh()
+
+    def _leave_refresh(self) -> None:
+        """While the question is open, its numbers follow the run and the queue; when nothing
+        goes and nothing waits any more there is nothing to lose and the way out goes on."""
+        if self._d["leaving"] != "asking" or self._shut:
+            return
+        facts = self._leave_facts()
+        if facts is None:
+            self._hand_over()
+        else:
+            self._set(leaveFacts=facts)
 
     def _apply(self, view: Any) -> None:
         shown = self._shown
@@ -1358,12 +1439,27 @@ class Run(Bridge):
     # Following the hub and the shell.
 
     def _control_moved(self, now: Any, before: Any) -> None:
+        self._set(unavailable=self._hub.unavailable)
+        if self._d["unavailable"]:
+            self._set(problems={}, blocker=self._unavailable_blocker(), canStart=False)
+            if now is None:
+                self._gone()
+            else:
+                self._on_changed()
+            return
         if now is not None:
             self._on_changed()
             self._schedule()
         else:
-            self._set(canStart=False)
-            self._tick_timer.stop()
+            self._gone()
+
+    def _gone(self) -> None:
+        """The control went (the bench is closing): nothing here is going or can start, whatever
+        the last view said; the last result stays until the group moves."""
+        self._tick_timer.stop()
+        self._set(busy=False, locked=False, canStart=False)
+        if self._d["state"] not in ("idle", "done", "aborted", "failed"):
+            self._set(state="idle")
 
     def _group_moved(self) -> None:
         """Another group (or none), or another user: what was typed is dropped."""
@@ -1387,6 +1483,7 @@ class Run(Bridge):
         self._set(
             problems={},
             blocker={},
+            unavailable="",
             canStart=False,
             folderName="",
             locked=False,

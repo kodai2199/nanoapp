@@ -1,0 +1,268 @@
+"""Helpers for the tests of the Experiments section (M6 step 9, part A): the app's window, off-screen, on
+a fake control that offers the experiments a test chooses (`nanoapp._run_fake`), and a bench that is ready.
+
+`experiments_screen(offers, last=...)` makes the user and the group, writes one run of the experiment
+named `last` (the list's "last used"), starts the app, opens the group and shows the section. What the
+bridges were asked is read from Python-side seams, never by patching a slot: `opened` (the
+`Experiments.on_open` hook), `builds` (the plugins whose environment was asked for; a build waits on
+`release` or on being cancelled) and the control's recorded calls. Items are found by `Screen`
+(see `tests/bench_screen_support.py`): handles, never a wrapper held across an event-loop turn.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PySide6.QtCore import Qt
+
+from nanoapp import _bench_fake as bench_fake
+from nanoapp import _run_fake as run_fake
+from nanoapp.bridges import experiments as experiments_module
+from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.workspace import Workspace
+from tests.bench_screen_support import Screen, enter, make_context
+from tests.bridges_support import FakeFactory, FakeLive, until
+from tests.conftest import ShownApp
+from tests.item_walk import Handle, items_named
+from tests.runs_support import quick_run
+
+pytest_plugins = ("tests.bridges_support",)
+
+__all__ = ["ExperimentsScreen", "blocked", "experiments_screen", "offer"]
+
+PERSON = "Anna Rossi"
+GROUP = "g"
+
+
+def offer(
+    name: str,
+    *,
+    plugin: str | None = None,
+    version: str = "0.3.1",
+    blockers: tuple[Blocker, ...] = (),
+    roles: tuple[tuple[str, str], ...] = (
+        ("gate", "SourceMeter"),
+        ("drain", "SourceMeter"),
+    ),
+    problem: str | None = None,
+) -> Offer:
+    """An offer the control could make: the plugin's name is `name`'s slug."""
+    slug = plugin or name.lower().replace(" ", "-")
+    return Offer(
+        ref=f"{slug}:{slug}:{slug}",
+        name=name,
+        plugin=slug,
+        version=version,
+        folder=Path("/plugins") / slug,
+        roles=roles,
+        parameters=(),
+        columns={},
+        plots=(),
+        in_name=(),
+        blockers=blockers,
+        problem=problem,
+    )
+
+
+def blocked(code: str, *detail: Any, name: str | None = None) -> Offer:
+    """An offer whose only blocker is `code` with `detail`."""
+    return offer(name or f"Blocked by {code}", blockers=(Blocker(code, detail),))
+
+
+class ExperimentsScreen(Screen):
+    """The app in a group, on the Experiments section."""
+
+    def __init__(
+        self,
+        shown: ShownApp,
+        fake: FakeFactory,
+        seams: run_fake.Seams,
+        offers: tuple[Offer, ...],
+        opened: list[str],
+        builds: list[str],
+        release: threading.Event,
+    ) -> None:
+        super().__init__(shown, fake)
+        self.seams = seams
+        self.offers = offers
+        self.opened = opened
+        self.builds = builds
+        self.release = release
+
+    @property
+    def experiments(self) -> Any:
+        return self.shown.bridges.experiments
+
+    def reads(self) -> int:
+        """How many times the control was asked for the offers."""
+        return len([c for c in self.seams.controls[-1].calls if c[0] == "offers"])
+
+    def offer_now(self, offers: tuple[Offer, ...]) -> None:
+        """The control offers `offers` from the next read on."""
+        self.seams.scene = replace(self.seams.scene, offers=offers)
+        for control in self.seams.controls:
+            control.scene = self.seams.scene
+
+    def section(self) -> str:
+        return self.shown.bridges.shell.section
+
+    def card(self, index: int) -> Handle:
+        return Handle.named(self.root, "experimentCard", index)
+
+    def cards(self) -> int:
+        return len(self.items("experimentCard"))
+
+    def texts(self, name: str, prop: str = "text") -> list[str]:
+        """What the `name` items say, card by card (top to bottom, left to right)."""
+        return [str(h.property(prop)) for h in self.items(name)]
+
+    def part(self, index: int, name: str) -> Handle:
+        """The item called `name` inside card `index`."""
+        return self.card(index).named_below(name)
+
+    def says(self, index: int, name: str) -> str:
+        return str(self.part(index, name).property("text"))
+
+    def status(self, index: int) -> str:
+        """The one status line of card `index`."""
+        return self.says(index, "experimentStatus")
+
+    def action(self, index: int) -> str:
+        """The text of the way out on card `index` ("" when it has none)."""
+        found = items_named(self.card(index).item(), "experimentAction")
+        return str(found[0].property("text")) if found else ""
+
+    def current(self) -> int:
+        return int(self.one("experimentGrid").property("currentIndex"))
+
+    def main_text(self) -> str:
+        return str(self.one("mainButton").property("text"))
+
+    def to_list(self) -> None:
+        """Take the focus into the list the way a person does: Tab from the side bar."""
+        self.find("experimentGrid").forceActiveFocus()
+        self.shown.settle()
+
+    def columns(self) -> int:
+        return int(self.one("experimentGrid").property("columns"))
+
+    def click(self, handle: Handle) -> None:
+        """A left click on the item, found afresh for the press and for the release."""
+        self.shown.press(handle.item())
+        self.shown.release(handle.item())
+
+    def inside(self) -> bool:
+        """The focus is on this screen."""
+        return "experimentsScreen" in self.shown.focus_names()
+
+    def press(self, key: Qt.Key, times: int = 1) -> None:
+        for _ in range(times):
+            self.key(key)
+
+
+Make = Callable[..., ExperimentsScreen]
+
+
+@pytest.fixture
+def experiments_screen(
+    start_app: Callable[..., ShownApp],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Make:
+    made: list[ExperimentsScreen] = []
+
+    def make(
+        offers: tuple[Offer, ...] | None = None,
+        last: str = "",
+        bench: str = "ready",
+        section: str | None = "experiments",
+        size: tuple[int, int] | None = None,
+        slow: bool = False,
+    ) -> ExperimentsScreen:
+        scene = run_fake.Scene(
+            tuple(offers) if offers is not None else run_fake.STATES["list"]().offers,
+            bench=bench,
+        )
+        seams = run_fake.Seams("list", scene)
+        workspace = Workspace(tmp_path / "data")
+        user = workspace.create_user(PERSON)
+        group = workspace.group_folder(user, GROUP)
+        if last:
+            quick_run(group / "run000", experiment=last)
+
+        builds: list[str] = []
+        release = threading.Event()
+        # the control answers `offers()` only when `release` is set (the list is "loading")
+        if slow:
+            original = run_fake.StillControl.offers
+
+            def offers_late(self: Any) -> Any:
+                release.wait(20)
+                return original(self)
+
+            monkeypatch.setattr(run_fake.StillControl, "offers", offers_late)
+        for folder in (tmp_path / "app" / "plugins", tmp_path / "cfg" / "plugins"):
+            folder.mkdir(parents=True)
+
+        def ensure(
+            plugin: str, folder: Path, stop: threading.Event | None = None
+        ) -> None:
+            builds.append(plugin)
+            while not release.is_set():
+                if stop is not None and stop.is_set():
+                    raise EnvironmentProblem(plugin, "cancelled", "cancelled")
+                release.wait(0.01)
+
+        monkeypatch.setattr(experiments_module.environments, "ensure", ensure)
+
+        fake = FakeFactory()
+
+        def prepare(live: FakeLive) -> None:
+            live.current = bench_fake.STATES[bench]()
+
+        fake.setup = prepare
+        context = make_context(tmp_path, fake)
+        context.app_root = tmp_path / "app"
+        context.control_factory = seams.control_factory
+        context.queue_factory = seams.queue_factory
+        shown = start_app(context=context)
+        if size is not None:
+            shown.window.resize(*size)
+            shown.wait_until(lambda: shown.window.width() == size[0], "the size")
+        opened: list[str] = []
+        screen = ExperimentsScreen(
+            shown, fake, seams, tuple(scene.offers), opened, builds, release
+        )
+        enter(shown, GROUP, PERSON)
+        shown.wait_until(
+            lambda: shown.find("benchScreen").property("visible"), "the bench screen"
+        )
+        experiments = shown.bridges.experiments
+        experiments.on_open = lambda found: opened.append(found.ref)
+        if not slow:
+            until(
+                lambda: (
+                    not experiments.loading
+                    and len(experiments.offers) == len(scene.offers)
+                ),
+                what="the offers",
+            )
+        if section is not None:
+            key = {"bench": Qt.Key.Key_1, "experiments": Qt.Key.Key_2}[section]
+            shown.key(key)
+            shown.wait_until(
+                lambda: shown.bridges.shell.section == section, "the section"
+            )
+        shown.settle()
+        made.append(screen)
+        return screen
+
+    yield make
+    for screen in made:  # a build still waiting must end before the app is closed
+        screen.release.set()

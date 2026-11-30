@@ -1,30 +1,295 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
 import NanoApp.Controls
+import NanoApp.Bridge
 
-// The experiments of the group. A place holder until step 9 of M6 puts the list and the run page here;
-// until then it says there is nothing to choose from. It takes no focus: the side bar keeps it.
+// The experiments of a group: one card for each experiment the plugins offer, with the one line that
+// says whether it can start and the way out of what stops it; a plugin that cannot be read has its own
+// card and cannot be opened. Shows what `Experiments` says and passes keys and clicks back; the words
+// are in `ExperimentWords`. The page of an experiment is shown by the section in place of this list.
 FocusScope {
     id: root
     objectName: "experimentsScreen"
 
-    // Tab order across the frame (nothing here takes the focus).
+    // Tab order across the frame: Tab goes on from the last stop, Shift+Tab from the first.
     property Item prevItem
     property Item nextItem
-    readonly property Item firstItem: null
-    readonly property Item lastItem: null
+    readonly property alias grid: grid
+    readonly property var offers: Experiments.offers
+    readonly property bool loading: Experiments.loading && root.offers.length === 0
+    readonly property bool none: !Experiments.loading && root.offers.length === 0
+    readonly property bool showList: root.offers.length > 0
+    readonly property var current: root.offers[grid.currentIndex]
     readonly property bool overlayOpen: false
-    readonly property var hints: [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
+    readonly property Item firstItem: root.showList ? mainButton : root.none ? emptyLook : null
+    readonly property Item lastItem: root.showList ? lookAgain : root.none ? emptyLook : null
+    readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
+    readonly property var hints: root.showList
+        ? [{ keys: [KeyLabels.enter], label: qsTr("open") },
+           { keys: KeyLabels.vertical, label: qsTr("move") },
+           { keys: ["1", "2", "3"], label: qsTr("sections") }]
+        : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
+    // The last refusal, as a sentence.
+    property string message
+    // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
+    property real now: Date.now() / 1000
+    // True once the person moved the selection: the first one is the last used experiment.
+    property bool chosen: false
+    property bool picking: false
+
     signal enterSidebar
+    // A section is wanted: "bench" (the way out of most blockers).
+    signal goTo(string section)
+
+    function lastIndex() {
+        return root.offers.findIndex(offer => offer.ref === Experiments.lastUsed)
+    }
+
+    function pickLast() {
+        if (root.chosen || root.offers.length === 0)
+            return
+        const index = root.lastIndex()
+        root.picking = true
+        grid.currentIndex = index >= 0 ? index : 0
+        root.picking = false
+    }
+
+    function notPrepared(offer) {
+        return !offer.preparing && offer.blockers.some(blocker => blocker.code === "preparing")
+    }
+
+    // Enter on an experiment: its page opens (even when something stops it: the page says what); a plugin
+    // not prepared yet is prepared first; one that cannot be read cannot be opened.
+    function enter(offer) {
+        if (!offer)
+            return
+        root.message = ""
+        if (offer.problem !== "")
+            root.message = ExperimentWords.refusal("open", "unreadable", "") // lint-ok: codes, not shown
+        else if (root.notPrepared(offer))
+            Experiments.prepare(offer.ref)
+        else if (!offer.preparing)
+            Experiments.open(offer.ref)
+    }
+
+    // A way out on a card.
+    function act(offer, action) {
+        root.message = ""
+        if (action === "bench") {
+            root.goTo("bench") // lint-ok: a code, not shown
+        } else if (action === "run") {
+            const name = offer.blocker.detail[0]
+            const going = root.offers.find(item => item.name === name)?.ref ?? Run.experiment.ref ?? offer.ref
+            Experiments.open(going)
+        } else if (action === "prepare") {
+            Experiments.prepare(offer.ref)
+        } else if (action === "cancel") {
+            Experiments.cancelPrepare(offer.ref)
+        }
+    }
 
     function focusMain(reason) {
+        if (root.showList) {
+            grid.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
+        if (root.none) {
+            emptyLook.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
         return false
     }
 
-    AppEmptyState {
-        objectName: "experimentsEmpty"
-        anchors.fill: parent
-        iconName: "flask-conical"
-        title: qsTr("Experiments")
-        text: qsTr("Nothing to choose from yet")
+    // A list that arrives while nothing of this screen holds the focus: the screen takes it.
+    function keepFocus() {
+        const item = Window.window ? Window.window.activeFocusItem : null
+        // A focus on something no longer shown (the empty state's button once cards arrive) is lost.
+        for (let found = item; found && item.visible; found = found.parent) {
+            if (found === root)
+                return
+        }
+        if (root.visible)
+            root.focusMain()
+    }
+
+    onShowListChanged: Qt.callLater(root.keepFocus)
+    onNoneChanged: Qt.callLater(root.keepFocus)
+    onOffersChanged: Qt.callLater(root.pickLast)
+    Component.onCompleted: root.pickLast()
+
+    Connections {
+        target: Experiments
+        function onLastUsedChanged() { Qt.callLater(root.pickLast) }
+        function onRefused(action, code, detail) {
+            root.message = ExperimentWords.refusal(action, code, detail)
+        }
+    }
+
+    Timer {
+        objectName: "experimentsTimer"
+        interval: 1000
+        repeat: true
+        running: root.preparingAny && root.visible
+        triggeredOnStart: true
+        onTriggered: root.now = Date.now() / 1000
+    }
+
+    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
+    ColumnLayout {
+        spacing: 0
+        x: Math.max(Theme.space6, (root.width - width) / 2)
+        y: Theme.contentPadding
+        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        height: root.height - Theme.contentPadding
+
+        AppContentHeader {
+            objectName: "experimentsHeader"
+            initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
+            crumbs: [Shell.userName, Shell.group.split("/").join(" / ")]
+            title: qsTr("Experiments")
+            subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? qsTr("No experiment found") : ExperimentWords.count(root.offers)
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space5
+
+            AppButton {
+                id: mainButton
+                objectName: "mainButton"
+                visible: root.showList
+                text: !root.current ? qsTr("Open")
+                    : root.notPrepared(root.current) ? qsTr("Prepare %1").arg(root.current.name)
+                    : root.current.preparing ? qsTr("Preparing %1…").arg(root.current.name) : qsTr("Open %1").arg(root.current.name)
+                enabled: root.current !== undefined && root.current.problem === "" && !root.current.preparing
+                variant: "accent"
+                large: true
+                keys: [KeyLabels.enter]
+                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.tab: grid
+                onClicked: root.enter(root.current)
+            }
+        }
+
+        AppMessage {
+            objectName: "experimentsMessage"
+            visible: root.message !== ""
+            tone: "error"
+            text: root.message
+            closeLabel: qsTr("Close")
+            onClosed: root.message = ""
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
+        }
+
+        AppStateDot {
+            objectName: "experimentsLoading"
+            visible: root.loading
+            quiet: true
+            status: "busy"
+            text: qsTr("Reading experiments…")
+            Layout.fillWidth: true
+        }
+
+        AppEmptyState {
+            objectName: "experimentsEmpty"
+            visible: root.none
+            iconName: "flask-conical"
+            title: qsTr("No experiment found")
+            text: ExperimentWords.lookedFor(Experiments.pluginFolders)
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            AppButton {
+                id: emptyLook
+                objectName: "emptyLookAgain"
+                text: qsTr("Look again")
+                variant: "accent"
+                keys: [KeyLabels.enter]
+                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.tab: root.nextItem
+                onClicked: Experiments.reload()
+            }
+        }
+
+        AppCardGrid {
+            id: grid
+            objectName: "experimentGrid"
+            visible: root.showList
+            label: qsTr("Experiments")
+            model: root.offers
+            keyRole: "ref" // lint-ok: a field of the offer, not shown
+            minCardWidth: Theme.cardMinWidth
+            // As tall as its cards while they fit, scrolling when they do not.
+            readonly property real wanted: (grid.contentItem as Flickable).contentHeight
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: grid.wanted
+            Layout.maximumHeight: grid.wanted
+            Layout.leftMargin: -margin
+            Layout.rightMargin: -margin
+            Layout.topMargin: -margin
+            KeyNavigation.backtab: mainButton
+            KeyNavigation.tab: lookAgain
+            onCurrentIndexChanged: if (grid.activeFocus && !root.picking) root.chosen = true
+            onActivated: index => root.enter(root.offers[index])
+            onLeftEdge: root.enterSidebar()
+
+            delegate: AppExperimentCard {
+                id: card
+
+                required property var modelData
+                readonly property var line: ExperimentWords.status(card.modelData, root.now)
+
+                objectName: "experimentCard"
+                name: card.modelData.name
+                subtitle: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
+                rolesText: ExperimentWords.needs(card.modelData.roles)
+                problem: card.modelData.problem
+                file: card.modelData.file
+                tag: card.modelData.problem !== "" ? qsTr("Cannot be read")
+                    : card.modelData.ref === Experiments.lastUsed ? qsTr("Last used") : ""
+                tagTone: card.modelData.problem !== "" ? "danger" : "accent"
+                status: card.line.tone
+                statusText: card.line.text
+                actionText: card.line.action !== "" ? ExperimentWords.actionText(card.line.action)
+                    : card.selected && !card.unreadable ? ExperimentWords.actionText("open") : "" // lint-ok: a code, not shown
+                actionKeys: card.line.action === "bench" ? ["1"]
+                    : card.line.action === "" || card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
+                onClicked: root.chosen = true
+                onActionClicked: root.act(card.modelData, card.line.action)
+                onActivated: root.chosen = true
+            }
+        }
+
+        RowLayout {
+            objectName: "pluginsLine"
+            visible: root.showList
+            spacing: Theme.space3
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.space3
+
+            AppLabel {
+                objectName: "pluginFolders"
+                text: ExperimentWords.lookedFor(Experiments.pluginFolders)
+                role: "muted"
+                wrap: true
+                Layout.fillWidth: true
+            }
+            AppButton {
+                id: lookAgain
+                objectName: "lookAgain"
+                text: qsTr("Look again")
+                variant: "quiet"
+                small: true
+                KeyNavigation.backtab: grid
+                KeyNavigation.tab: root.nextItem
+                onClicked: Experiments.reload()
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
     }
 }

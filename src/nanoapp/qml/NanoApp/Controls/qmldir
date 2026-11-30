@@ -29,6 +29,7 @@ AppSessionCard 1.0 AppSessionCard.qml
 AppContentHeader 1.0 AppContentHeader.qml
 AppStatusLine 1.0 AppStatusLine.qml
 AppSelectCard 1.0 AppSelectCard.qml
+AppExperimentCard 1.0 AppExperimentCard.qml
 AppDashedCard 1.0 AppDashedCard.qml
 AppCardGrid 1.0 AppCardGrid.qml
 AppMenu 1.0 AppMenu.qml

@@ -31,9 +31,9 @@ def two_lost() -> object:
     )
 
 
-# name, view, status text, main action, zero button enabled, status line entries
+# name, view, status text, main action (a ready bench points on to the experiments), zero button enabled, status line entries
 STATES = [
-    ("ready", bench_fake.view, READY, None, True, [SMU1]),
+    ("ready", bench_fake.view, READY, "Experiments", True, [SMU1]),
     (
         "attention",
         bench_fake.attention_view,
@@ -74,7 +74,7 @@ STATES = [
         "accepted",
         bench_fake.accepted_view,
         "Ready · gate smu1·a, drain smu1·b · gate without limits",
-        None,
+        "Experiments",
         True,
         [SMU1, ("warn", "gate: no limits, accepted")],
     ),
@@ -82,7 +82,7 @@ STATES = [
         "walking",
         bench_fake.walking_view,
         "Ready · gate at 0.800 V · gate smu1·a, drain smu1·b · limits set",
-        None,
+        "Experiments",
         True,
         [SMU1, ("warn", "gate at 0.800 V")],
     ),

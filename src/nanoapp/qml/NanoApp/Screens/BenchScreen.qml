@@ -26,6 +26,8 @@ FocusScope {
         : mainButton.visible ? mainButton : grid.visible ? grid : null
     property Item lastItem
     readonly property int instrumentCount: Bench.instruments.length
+    // Nothing is left to do on the bench: the way on is the list of experiments.
+    readonly property bool toExperiments: Bench.nextStep === "" && Bench.ready
     readonly property var current: Bench.instruments[grid.currentIndex]
     readonly property bool noDriver: Bench.active && Bench.drivers.length === 0
         && Bench.instruments.length === 0
@@ -265,6 +267,8 @@ FocusScope {
     }
 
     function mainAction() {
+        if (root.toExperiments)
+            Shell.setSection("experiments") // lint-ok: a code, not shown
         if (Bench.nextStep === "add-instrument")
             root.openAdd()
         else if (Bench.nextStep === "choose-channels")
@@ -454,12 +458,12 @@ FocusScope {
             AppButton {
                 id: mainButton
                 objectName: "mainButton"
-                visible: Bench.nextStep !== ""
-                text: Bench.nextStep === "add-instrument" ? qsTr("Add instrument")
+                visible: Bench.nextStep !== "" || root.toExperiments
+                text: root.toExperiments ? qsTr("Experiments") : Bench.nextStep === "add-instrument" ? qsTr("Add instrument")
                     : Bench.nextStep === "choose-channels" ? qsTr("Choose channels") : qsTr("Connect")
                 variant: "accent"
                 large: true
-                keys: Bench.nextStep === "add-instrument" ? [KeyLabels.ctrlI] : Bench.nextStep === "connect" ? [KeyLabels.enter] : []
+                keys: root.toExperiments || Bench.nextStep === "connect" ? [KeyLabels.enter] : Bench.nextStep === "add-instrument" ? [KeyLabels.ctrlI] : []
                 onClicked: root.mainAction()
             }
         }

@@ -58,7 +58,8 @@ ApplicationWindow {
             if (!runsScreen.focusMain(reason))
                 nav.focusSection(reason)
         } else if (win.inGroup && Shell.section === "experiments") {
-            nav.focusSection(reason)
+            if (!experiments.focusMain(reason))
+                nav.focusSection(reason)
         } else if (win.inGroup) {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
             if (!bench.leaving && !bench.focusMain(reason))
@@ -66,6 +67,10 @@ ApplicationWindow {
         } else
             start.focusMain(reason)
     }
+
+    // Whether the Experiments section shows an experiment's page instead of the list (part B: the
+    // experiment is open, `Run.experiment.ref !== undefined`).
+    readonly property bool showsExperimentPage: false
 
     // The section of the group that is shown: its screen.
     readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
@@ -518,13 +523,26 @@ ApplicationWindow {
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
                             }
-                        ExperimentsScreen {
-                            id: experiments
+                        // The Experiments section: its list, and (step 9 part B) the page of the experiment in
+                        // `experimentPageSlot`, shown instead of the list while `showsExperimentPage`.
+                        StackLayout {
+                            id: experimentsStack
+                            objectName: "experimentsStack"
                             anchors.fill: parent
                             visible: win.inGroup && Shell.section === "experiments"
-                            prevItem: nav.lastTop
-                            nextItem: nav.firstFoot
-                            onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                            currentIndex: win.showsExperimentPage ? 1 : 0
+
+                            ExperimentsScreen {
+                                id: experiments
+                                prevItem: nav.lastTop
+                                nextItem: nav.firstFoot
+                                onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                onGoTo: name => win.chooseSection(name)
+                            }
+                            Item {
+                                id: experimentPageSlot
+                                objectName: "experimentPageSlot"
+                            }
                         }
                 }
                 }

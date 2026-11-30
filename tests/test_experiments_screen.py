@@ -1,0 +1,569 @@
+"""The Experiments section (M6 step 9, part A): the cards, their states and blockers in words, the keys,
+the first focus, the header's main action. Italian is not asserted (filled by a later part); the plural
+of the count line is matched loosely for the same reason (`%n experiment(s)` before translation)."""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Any
+
+import pytest
+from PySide6.QtCore import Qt
+
+from nanoapp_core.experiments import Blocker
+from tests.bench_screen_support import TEXT_SLACK
+from tests.experiments_screen_support import (
+    ExperimentsScreen,
+    Make,
+    blocked,
+    offer,
+)
+from tests.item_walk import items_named
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.bench_screen_support",
+    "tests.experiments_screen_support",
+)
+
+TRANSFER = offer("Transfer curve", version="0.3.1")
+RESISTANCE = offer(
+    "Resistance over time",
+    version="0.2.0",
+    roles=(("probe", "SourceMeter"),),
+    blockers=(Blocker("missing-role", ("probe", "SourceMeter")),),
+)
+BROKEN = offer(
+    "old-tools",
+    version="",
+    roles=(),
+    problem="The manifest is not valid: line 14. This plugin cannot be opened.",
+)
+LISTED = (TRANSFER, RESISTANCE, BROKEN)
+
+
+def stays_in_screen(screen: ExperimentsScreen) -> None:
+    assert screen.shown.focus_item() is not None
+    assert screen.inside(), screen.shown.focus_names()
+
+
+# The cards.
+
+
+def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    assert screen.cards() == 3
+    assert screen.texts("experimentName") == [
+        "Transfer curve",
+        "Resistance over time",
+        "old-tools",
+    ]
+    assert screen.texts("experimentPlugin") == [
+        "transfer-curve 0.3.1",
+        "resistance-over-time 0.2.0",
+    ]
+    assert screen.texts("experimentRoles") == [
+        "Needs gate, drain: source meters",
+        "Needs probe: source meter",
+    ]
+    assert screen.status(0) == "Ready"
+    assert screen.status(1) == "Needs probe: no channel chosen"
+    for index in range(3):
+        assert len(items_named(screen.card(index).item(), "experimentStatus")) == 1
+
+
+def test_the_roles_are_grouped_by_kind_in_the_order_declared(
+    experiments_screen: Make,
+) -> None:
+    mixed = offer(
+        "Mixed",
+        roles=(("gate", "SourceMeter"), ("scope", "Raw"), ("drain", "SourceMeter")),
+    )
+    nothing = offer("Nothing", roles=())
+    screen = experiments_screen((mixed, nothing))
+    assert screen.texts("experimentRoles") == [
+        "Needs gate, drain: source meters; scope: direct commands",
+        "Needs no instrument",
+    ]
+
+
+def test_the_header_names_the_group_and_counts_what_it_found(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    header = screen.one("experimentsHeader")
+    assert header.property("title") == "Experiments"
+    assert re.fullmatch(
+        r"2 experiments?(\(s\))? found · 1 plugins?(\(s\))? cannot be read",
+        str(header.property("subtitle")),
+    )
+    crumbs = header.property("crumbs").toVariant()
+    assert crumbs[-1] == "g"
+
+
+def test_the_plugin_folders_are_named_under_the_cards(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    folders = list(screen.experiments.pluginFolders)
+    assert len(folders) == 2
+    assert screen.one("pluginFolders").property(
+        "text"
+    ) == "Plugins are looked for in {} and {}".format(*folders)
+
+
+def test_a_plugin_that_cannot_be_read_has_its_problem_its_file_and_no_way_in(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    assert screen.says(2, "experimentProblem") == BROKEN.problem
+    assert screen.says(2, "experimentFile") == "/plugins/old-tools/pyproject.toml"
+    assert screen.says(2, "experimentTag") == "Cannot be read"
+    assert screen.status(2) == "Not listed as an experiment"
+    assert screen.action(2) == ""
+    assert len(items_named(screen.card(2).item(), "experimentPlugin")) == 0
+    # it cannot be opened: Enter says so, and nothing is asked of the bridge
+    screen.press(Qt.Key.Key_End)
+    assert screen.current() == 2
+    screen.press(Qt.Key.Key_Return)
+    assert screen.opened == [] and screen.builds == []
+    assert (
+        screen.one("experimentsMessage").property("text")
+        == "That plugin cannot be read, so it cannot be opened"
+    )
+    assert not screen.one("mainButton").property("enabled")
+    stays_in_screen(screen)
+
+
+# The first focus, the keys.
+
+
+def test_the_first_focus_is_the_last_used_experiment_and_it_wears_the_tag(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED, last="Resistance over time")
+    assert screen.experiments.lastUsed == RESISTANCE.ref
+    assert screen.current() == 1
+    assert screen.texts("experimentTag") == ["Last used", "Cannot be read"]
+    assert screen.says(1, "experimentTag") == "Last used"
+    assert screen.shown.focus_names()[0] == "experimentGrid"
+    assert screen.main_text() == "Open Resistance over time"
+
+
+def test_without_a_last_used_the_first_card_has_the_focus(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    assert screen.current() == 0
+    assert "Last used" not in screen.texts("experimentTag")
+    assert screen.main_text() == "Open Transfer curve"
+
+
+def test_the_arrows_move_and_the_header_action_follows_the_focus(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(
+        (TRANSFER, RESISTANCE, offer("Third one"), offer("Fourth one"))
+    )
+    columns = screen.columns()
+    assert columns >= 2
+    screen.press(Qt.Key.Key_Right)
+    assert screen.current() == 1 and screen.main_text() == "Open Resistance over time"
+    screen.press(Qt.Key.Key_Left)
+    assert screen.current() == 0
+    screen.press(Qt.Key.Key_End)
+    assert screen.current() == 3 and screen.main_text() == "Open Fourth one"
+    screen.press(Qt.Key.Key_Up)
+    assert screen.current() == 3 - columns
+    screen.press(Qt.Key.Key_Home)
+    assert screen.current() == 0
+    screen.press(Qt.Key.Key_Down)
+    assert screen.current() == min(columns, 3)
+    stays_in_screen(screen)
+
+
+def test_enter_opens_the_experiment_and_a_blocked_one_still_opens(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    screen.press(Qt.Key.Key_Return)
+    assert screen.opened == [TRANSFER.ref]
+    screen.press(Qt.Key.Key_Right)
+    screen.press(Qt.Key.Key_Return)  # blocked: its page says what stops Start
+    assert screen.opened == [TRANSFER.ref, RESISTANCE.ref]
+    assert screen.section() == "experiments"
+    stays_in_screen(screen)
+
+
+def test_the_header_action_opens_the_focused_experiment(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED, last="Resistance over time")
+    screen.click(screen.one("mainButton"))
+    assert screen.opened == [RESISTANCE.ref]
+
+
+def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    screen.press(Qt.Key.Key_Tab)
+    assert screen.shown.focus_names()[0] == "lookAgain"
+    screen.press(Qt.Key.Key_Backtab)
+    assert screen.shown.focus_names()[0] == "experimentGrid"
+    screen.press(Qt.Key.Key_Backtab)
+    assert screen.shown.focus_names()[0] == "mainButton"
+    screen.press(Qt.Key.Key_Return)
+    assert screen.opened == [TRANSFER.ref]
+
+
+# Look again, nothing found, loading.
+
+
+def test_no_experiment_found_names_the_folders_and_looks_again(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(())
+    empty = screen.one("experimentsEmpty")
+    assert empty.property("title") == "No experiment found"
+    folders = list(screen.experiments.pluginFolders)
+    assert empty.property("text") == "Plugins are looked for in {} and {}".format(
+        *folders
+    )
+    assert screen.cards() == 0
+    assert screen.shown.focus_names()[0] == "emptyLookAgain"
+    before = screen.reads()
+    screen.offer_now(LISTED)
+    screen.press(Qt.Key.Key_Return)  # "Look again" -> Experiments.reload()
+    screen.wait(lambda: screen.reads() > before, "the offers read again")
+    screen.wait(lambda: screen.cards() == 3, "the cards")
+    assert screen.cards() == 3 and len(screen.items("experimentsEmpty")) == 0
+    screen.wait(lambda: screen.shown.focus_names()[:1] == ["experimentGrid"], "focus")
+    stays_in_screen(screen)
+
+
+def test_the_look_again_link_under_the_cards_reads_the_offers_again(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    before = screen.reads()
+    screen.click(screen.one("lookAgain"))
+    screen.wait(lambda: screen.reads() > before, "the offers read again")
+    assert screen.cards() == 3
+    assert screen.current() == 0
+
+
+def test_loading_says_so_until_the_offers_arrive(experiments_screen: Make) -> None:
+    screen = experiments_screen(LISTED, slow=True)
+    screen.wait(lambda: screen.experiments.loading, "loading")
+    assert screen.cards() == 0
+    assert screen.prop("experimentsLoading", "text") == "Reading experiments…"
+    assert screen.prop("experimentsHeader", "subtitle") == "Reading experiments…"
+    assert len(screen.items("experimentsEmpty")) == 0
+    screen.release.set()
+    screen.wait(lambda: screen.cards() == 3, "the cards")
+    assert len(screen.items("experimentsLoading")) == 0
+    screen.wait(lambda: screen.shown.focus_names()[0] == "experimentGrid", "focus")
+
+
+# Preparing.
+
+NOT_PREPARED = offer(
+    "Fresh plugin", blockers=(Blocker("preparing", ("fresh-plugin",)),)
+)
+
+
+def test_a_not_prepared_experiment_is_prepared_when_asked_to_open(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen((TRANSFER, NOT_PREPARED))
+    assert screen.status(1) == "Plugin not prepared yet (first time only)"
+    assert screen.action(1) == "Prepare"
+    screen.press(Qt.Key.Key_Right)
+    assert screen.main_text() == "Prepare Fresh plugin"
+    screen.press(Qt.Key.Key_Return)
+    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    assert screen.opened == []
+    stays_in_screen(screen)
+
+
+def test_preparing_shows_the_time_it_has_taken_and_cancel_stops_it(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen((TRANSFER, NOT_PREPARED))
+    screen.experiments.clock = lambda: time.time() - 42  # it began 42 s ago
+    screen.press(Qt.Key.Key_Right)
+    screen.press(Qt.Key.Key_Return)
+    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    head = "Preparing plugin (first time only) · 0:"
+    screen.wait(lambda: screen.status(1).startswith(head), "the preparing line")
+    first = int(screen.status(1)[len(head) :])
+    assert first in (42, 43)
+    assert screen.action(1) == "Cancel"
+    assert screen.main_text() == "Preparing Fresh plugin…"
+    assert not screen.one("mainButton").property("enabled")
+    # the clock ticks (the timer of the screen, one second)
+    screen.wait(
+        lambda: int(screen.status(1)[len(head) :]) > first, "the clock to tick", 4000
+    )
+    # Enter on it again does nothing more
+    screen.press(Qt.Key.Key_Return)
+    assert screen.builds == ["fresh-plugin"] and screen.opened == []
+    done: list[tuple[Any, ...]] = []
+    screen.experiments.done.connect(lambda *args: done.append(args))
+    screen.click(screen.part(1, "experimentAction"))
+    screen.wait(lambda: done == [("cancelPrepare", NOT_PREPARED.ref)], "cancelled")
+    screen.wait(
+        lambda: screen.status(1) == "Plugin not prepared yet (first time only)",
+        "the line back",
+    )
+    stays_in_screen(screen)
+
+
+def test_the_prepare_link_prepares_without_moving_the_focus(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen((TRANSFER, NOT_PREPARED))
+    screen.click(screen.part(1, "experimentAction"))
+    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    assert screen.opened == []
+    stays_in_screen(screen)
+
+
+@pytest.mark.parametrize(
+    ("code", "detail", "text"),
+    [
+        ("missing-role", ("drain", "SourceMeter"), "Needs drain: no channel chosen"),
+        (
+            "wrong-kind",
+            ("gate", "SourceMeter", "Raw"),
+            "gate needs this kind of instrument: source meter (not direct commands)",
+        ),
+        ("not-connected", ("gate", "smu1"), "smu1 is not connected"),
+        ("limits-incomplete", ("gate",), "gate has incomplete limits"),
+        ("no-limits", ("gate",), "gate has no limits"),
+        (
+            "output-not-zero",
+            ("gate", 2.0),
+            "gate is 2.000 V: bring outputs to zero first",
+        ),
+        ("bench-busy", (), "The bench is busy"),
+        ("not-safe", ("gate", "smu1:a"), "NOT safe: gate may still be live"),
+    ],
+)
+def test_a_blocker_that_the_bench_can_clear_says_it_and_leads_to_the_bench(
+    experiments_screen: Make, code: str, detail: tuple[Any, ...], text: str
+) -> None:
+    screen = experiments_screen((blocked(code, *detail),))
+    assert screen.status(0) == text
+    assert screen.action(0) == "Go to the bench"
+    screen.click(screen.part(0, "experimentAction"))
+    screen.wait(lambda: screen.section() == "bench", "the Bench section")
+
+
+def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> None:
+    going = blocked("run-active", "Transfer curve", name="Other one")
+    screen = experiments_screen((going, TRANSFER))
+    assert screen.status(0) == "A run is going: Transfer curve"
+    assert screen.action(0) == "Go to the run"
+    screen.click(screen.part(0, "experimentAction"))
+    assert screen.opened == [TRANSFER.ref]
+
+
+@pytest.mark.parametrize(
+    ("code", "detail", "text"),
+    [
+        ("unknown-experiment", (), "This experiment is not there any more"),
+        ("closed", (), "The group is closing"),
+        ("unavailable", ("No uv here",), "No uv here"),
+        ("unavailable", (), "Runs are not available"),
+        ("something-new", (), "Cannot start"),
+    ],
+)
+def test_a_blocker_with_no_way_out_says_it_and_offers_none(
+    experiments_screen: Make, code: str, detail: tuple[Any, ...], text: str
+) -> None:
+    screen = experiments_screen((blocked(code, *detail),))
+    assert screen.status(0) == text
+    assert screen.action(0) == "Open"  # the card has the focus: its page opens
+
+
+def test_only_the_first_blocker_is_said(experiments_screen: Make) -> None:
+    many = offer(
+        "Many",
+        blockers=(
+            Blocker("not-connected", ("gate", "smu1")),
+            Blocker("no-limits", ("gate",)),
+        ),
+    )
+    screen = experiments_screen((many,))
+    assert screen.status(0) == "smu1 is not connected"
+
+
+def test_the_status_tone_follows_what_stops_the_experiment(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(
+        (TRANSFER, RESISTANCE, blocked("not-safe", "gate", "smu1:a"), BROKEN)
+    )
+    tones = [
+        str(screen.part(i, "experimentStatus").property("status")) for i in range(4)
+    ]
+    assert tones == ["ok", "warn", "bad", "bad"]
+
+
+def test_a_refusal_of_the_bridge_is_said_on_the_screen(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    screen.experiments.refused.emit("prepare", "uv-missing", "")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "The plugin cannot be prepared: uv is not installed"
+        ),
+        "the refusal",
+    )
+    screen.experiments.refused.emit("prepare", "build-failed", "no network")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "The plugin could not be prepared: no network"
+        ),
+        "the second refusal",
+    )
+    screen.experiments.refused.emit("open", "not-found", "x")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "That experiment is not there any more: look again"
+        ),
+        "the third",
+    )
+
+
+# Geometry.
+
+LONG = "Transfer curve of a field effect transistor measured at low temperature"[:60]
+LONG_PROBLEM = (
+    "The manifest is not valid: line 14, expected a comma or a closing brace after the "
+    "value of the entry called experiments. This plugin cannot be opened until it is fixed."
+)
+LONG_BLOCK = blocked(
+    "not-connected",
+    "a very long role name",
+    "SIM::instrument-with-a-long-address",
+    name=LONG + "!",
+)
+
+
+def rect(
+    screen: ExperimentsScreen, handle: Any, base: Any
+) -> tuple[float, float, float, float]:
+    box = handle.rect_in(base)
+    return (box.left(), box.top(), box.right(), box.bottom())
+
+
+def apart(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
+    return a[2] <= b[0] + 1 or b[2] <= a[0] + 1 or a[3] <= b[1] + 1 or b[3] <= a[1] + 1
+
+
+@pytest.mark.parametrize("size", [(960, 600), (1120, 700), (1400, 800)])
+def test_long_names_and_sentences_overlap_and_clip_nothing(
+    experiments_screen: Make, size: tuple[int, int]
+) -> None:
+    long_roles = offer(
+        "Many roles",
+        roles=tuple((f"channel{n}", "SourceMeter") for n in range(1, 9)),
+    )
+    screen = experiments_screen(
+        (
+            offer(
+                LONG,
+                plugin="a-plugin-with-a-rather-long-name-indeed",
+                version="12.345.6789",
+            ),
+            LONG_BLOCK,
+            long_roles,
+            offer("Broken with a long problem", problem=LONG_PROBLEM),
+            TRANSFER,
+        ),
+        size=size,
+        last="Many roles",
+    )
+    assert screen.current() == 2
+    for _ in range(2):
+        screen.shown.settle()
+        screen.shown.window.grabWindow()  # layouts are polished by the next frame
+    for index in range(screen.cards()):
+        card = screen.card(index)
+        box = rect(screen, card, screen.card(index))
+        parts = []
+        for name in (
+            "experimentName",
+            "experimentTag",
+            "experimentPlugin",
+            "experimentRoles",
+            "experimentProblem",
+            "experimentFile",
+            "experimentStatus",
+            "experimentAction",
+        ):
+            for found in items_named(card.item(), name):
+                parts.append((name, found))
+        assert parts
+        placed = []
+        for name, found in parts:
+            handle = card.named_below(name)
+            mine = rect(screen, handle, card)
+            assert mine[0] >= -1 and mine[1] >= -1, (index, name, mine)
+            assert mine[2] <= box[2] + 1 and mine[3] <= box[3] + 1, (
+                index,
+                name,
+                mine,
+                box,
+            )
+            width, shown = found.property("contentWidth"), found.property("truncated")
+            if width is not None and name != "experimentStatus":
+                assert shown or width <= found.width() + TEXT_SLACK, (index, name)
+            high = found.property("contentHeight")
+            if high is not None and name != "experimentStatus":
+                assert high <= found.height() + TEXT_SLACK, (index, name)
+            placed.append((name, mine))
+        for first in range(len(placed)):
+            for second in range(first + 1, len(placed)):
+                assert apart(placed[first][1], placed[second][1]), (
+                    index,
+                    placed[first],
+                    placed[second],
+                )
+    # the cards do not overlap each other
+    grid = screen.one("experimentGrid")
+    boxes = [rect(screen, screen.card(i), grid) for i in range(screen.cards())]
+    for first in range(len(boxes)):
+        for second in range(first + 1, len(boxes)):
+            assert apart(boxes[first], boxes[second]), (boxes[first], boxes[second])
+    # the main action stays whole in the header
+    main = screen.one("mainButton")
+    assert main.property("implicitWidth") <= main.width() + TEXT_SLACK
+    stays_in_screen(screen)
+
+
+@pytest.mark.parametrize("size", [(960, 600), (1400, 800)])
+def test_the_focus_stays_on_the_screen_after_each_action(
+    experiments_screen: Make, size: tuple[int, int]
+) -> None:
+    screen = experiments_screen((TRANSFER, NOT_PREPARED, BROKEN), size=size)
+    for key in (Qt.Key.Key_Right, Qt.Key.Key_Return, Qt.Key.Key_End, Qt.Key.Key_Return):
+        screen.press(key)
+        stays_in_screen(screen)
+    screen.click(screen.one("lookAgain"))
+    screen.wait(lambda: screen.reads() > 1, "reload")
+    stays_in_screen(screen)
+    screen.click(screen.part(1, "experimentAction"))
+    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    screen.shown.settle()
+    assert screen.shown.focus_item() is not None

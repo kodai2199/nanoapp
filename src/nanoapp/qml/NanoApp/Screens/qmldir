@@ -24,3 +24,4 @@ BenchLimitField 1.0 BenchLimitField.qml
 singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
 singleton RunWords 1.0 RunWords.qml
+singleton ExperimentWords 1.0 ExperimentWords.qml

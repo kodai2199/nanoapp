@@ -101,15 +101,17 @@ def test_the_finder_goes_to_a_section_of_the_group(runs_screen: Make) -> None:
         screen.wait(lambda: shown_screens(screen) == [name], f"{name} on screen")
 
 
-def test_the_experiments_section_holds_only_an_empty_state(
+def test_the_experiments_section_shows_the_list_of_experiments(
     runs_screen: Make,
 ) -> None:
+    # (the app's own plugins folder is read here: what is in it is not this test's business)
     screen = runs_screen(section="experiments")
-    assert screen.one("experimentsEmpty").property("title") == "Experiments"
-    assert (
-        screen.one("experimentsEmpty").property("text") == "Nothing to choose from yet"
+    screen.wait(
+        lambda: screen.items("experimentCard") or screen.items("experimentsEmpty"),
+        "the list or its empty state",
     )
-    assert accessible(screen.one("experimentsEmpty"), "Name") != ""
+    assert screen.one("experimentsHeader").property("title") == "Experiments"
+    assert accessible(screen.one("experimentsHeader"), "Name") != ""
 
 
 @pytest.mark.parametrize("section", ["runs", "experiments"])

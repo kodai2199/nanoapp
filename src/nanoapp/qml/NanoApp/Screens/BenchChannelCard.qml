@@ -90,15 +90,9 @@ AppChannelCard {
     subtitle: BenchWords.subtitle(entry)
     tag: BenchWords.limitsTag(entry)
     tagTone: BenchWords.limitsTone(entry)
+    badge: BenchWords.inRunTag(root.locked)
+    badgeName: "inRunLine" // lint-ok: an object name, not shown
 
-    AppLabel {
-        objectName: "inRunLine"
-        visible: root.locked
-        text: qsTr("In a run")
-        role: "detail"
-        color: Theme.textMuted
-        Layout.fillWidth: true
-    }
     AppLabel {
         objectName: "missingLine"
         visible: root.entry.missingCode !== ""

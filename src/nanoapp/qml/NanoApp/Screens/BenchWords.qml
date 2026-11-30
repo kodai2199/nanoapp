@@ -59,6 +59,14 @@ QtObject {
         return entry.limitsState === "none" ? qsTr("No limits") : qsTr("Limits incomplete")
     }
 
+    // The tag a locked card wears in its header (the instruments are on loan to a run); "" when not.
+    function inRunTag(locked) {
+        return locked ? qsTr("In a run") : ""
+    }
+    // First word of the header's status line: the bench is ready, or a run has the instruments.
+    function readyWord(inRun) {
+        return inRun ? qsTr("In a run") : qsTr("Ready")
+    }
     function limitsTone(entry) {
         return entry.limitsState === "set" && !entry.accepted ? "success" : entry.limitsState === "not-needed" ? "" : "warning"  // lint-ok: success and warning are tone names, not shown
     }

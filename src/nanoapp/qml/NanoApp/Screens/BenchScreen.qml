@@ -440,15 +440,15 @@ FocusScope {
             detail: AppStateDot {
                 objectName: "benchStatus"
                 maxLines: 1
-                status: Bench.opening ? "busy" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
+                status: Bench.opening ? "busy" : root.inRun ? "accent" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
                 text: {
                     if (Bench.opening)
                         return qsTr("Opening the bench…")
-                    if (Bench.ready) {
+                    if (Bench.ready || root.inRun) {
                         const bound = Bench.roles.filter(entry => entry.channel !== "")
                             .map(entry => qsTr("%1 %2").arg(entry.name).arg(BenchWords.channelName(entry.channel))).join(", ")
                         // Never a plain "Ready" while a channel is away from zero: the voltage comes first.
-                        const parts = [qsTr("Ready")]
+                        const parts = [BenchWords.readyWord(root.inRun)]
                         if (root.away.length > 0)
                             parts.push(root.away.join(", "))
                         if (bound !== "") {
@@ -625,6 +625,7 @@ FocusScope {
                         objectName: "instrumentCard"
                         name: modelData.name
                         tag: modelData.simulated ? qsTr("Simulated") : ""
+                badge: BenchWords.inRunTag(root.inRun)
                         description: BenchWords.instrumentDescription(modelData)
                         address: modelData.address
                         status: modelData.status

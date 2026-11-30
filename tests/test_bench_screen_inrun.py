@@ -110,3 +110,64 @@ def test_a_keyboard_enter_on_the_grid_asks_nothing_in_a_run(bench_screen: Make) 
     assert len(screen.live.calls) == before
     assert not screen.find("removeInstrumentDialog").property("opened")
     until(lambda: True)
+
+
+def test_the_header_line_says_in_a_run_in_the_run_tone_and_goes_back(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen)
+    before = (screen.prop("benchStatus", "status"), screen.prop("benchStatus", "text"))
+    assert before[1].startswith("Ready · ")
+    for lent in (running(bench_fake.view()), replace(bench_fake.view(), lent=True)):
+        screen.show(lent, lambda: screen.items("inRunLine"))
+        text = screen.prop("benchStatus", "text")
+        assert text == before[1].replace("Ready", "In a run", 1), text
+        assert screen.prop("benchStatus", "status") == "accent"
+        screen.show(bench_fake.view(), lambda: not screen.items("inRunLine"))
+        assert (
+            screen.prop("benchStatus", "status"),
+            screen.prop("benchStatus", "text"),
+        ) == before
+
+
+def test_a_locked_card_wears_an_in_a_run_tag_in_its_header_and_no_bare_line(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen, bench_with_a_gap())
+    assert not screen.items("inRunTag")
+    screen.show(running(bench_with_a_gap()), lambda: screen.items("inRunLine"))
+    for role in ("gate", "drain"):
+        card = screen.card(role)
+        tag = card.named_below("inRunLine")
+        assert tag.property("text") == "In a run"
+        assert tag.property("tone") == "neutral"
+        # in the header row, beside the card title: above the title's bottom, not above the picker
+        picker = card.named_below("channelChoice")
+        assert tag.item().mapToScene(tag.item().boundingRect().bottomLeft()).y() <= (
+            picker.item().mapToScene(picker.item().boundingRect().topLeft()).y()
+        )
+        assert picker.property("label") == ""
+    shown = screen.items("instrumentCard")
+    tags = screen.items("inRunTag")
+    assert len(tags) == len(shown)
+    assert all(t.property("text") == "In a run" for t in tags)
+    screen.show(bench_with_a_gap(), lambda: not screen.items("inRunLine"))
+    assert not screen.items("inRunTag")
+
+
+def test_the_in_a_run_tags_and_line_fit_in_italian_at_the_smallest_width(
+    bench_screen: Make,
+) -> None:
+    from tests.test_bench_screen_long import problems
+
+    screen = ready(bench_screen, bench_with_a_gap())
+    screen.find("languageSwitch").activated.emit("it")
+    until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
+    screen.show(running(bench_with_a_gap()), lambda: screen.items("inRunLine"))
+    window = screen.shown.window
+    window.resize(960, 600)
+    screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
+    screen.shown.settle()
+    assert screen.prop("benchStatus", "text").startswith("In una misura")
+    assert problems(screen) == []
+    assert screen.shown.warnings == []

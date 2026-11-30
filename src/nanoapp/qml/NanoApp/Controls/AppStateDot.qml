@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // A state shown with colour and words. `status`: "idle" (grey), "busy" (a small spinner instead of the
-// dot), "ok", "warn" or "bad". The text wraps to two lines, then elides. The gap between the dot (or the
+// dot), "ok", "accent" (a run going), "warn" or "bad". The text wraps to two lines, then elides. The gap between the dot (or the
 // spinner) and the text is one token, whatever the state; the halo of the dot is drawn in the room the
 // component keeps at its left. `quiet`: muted detail text and a smaller dot without halo, for a line
 // of small print under a reading.
@@ -22,6 +22,7 @@ RowLayout {
     // Which end of a text that does not fit is cut (Text.ElideRight, or Text.ElideLeft: the end of the text stays).
     property int elide: Text.ElideRight
     readonly property color tint: status === "ok" ? Theme.success
+        : status === "accent" ? Theme.accent
         : status === "warn" ? Theme.warning
         : status === "bad" ? Theme.danger : Theme.textFaint
     readonly property bool busy: status === "busy"
@@ -48,7 +49,7 @@ RowLayout {
 
         Rectangle {
             objectName: "halo"
-            visible: !root.quiet && (root.status === "ok" || root.status === "warn" || root.status === "bad")
+            visible: !root.quiet && (root.status === "ok" || root.status === "accent" || root.status === "warn" || root.status === "bad")
             anchors.centerIn: parent
             width: root.dotSize + root.halo * 2
             height: width

@@ -111,10 +111,6 @@
         <translation>Nessuno</translation>
     </message>
     <message>
-        <source>In a run</source>
-        <translation>In una misura</translation>
-    </message>
-    <message>
         <source>Channel of %1</source>
         <translation>Canale di %1</translation>
     </message>
@@ -220,10 +216,6 @@
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
-    </message>
-    <message>
-        <source>Ready</source>
-        <translation>Pronto</translation>
     </message>
     <message>
         <source>open</source>
@@ -463,6 +455,14 @@
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>In a run</source>
+        <translation>In una misura</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Pronto</translation>
     </message>
     <message>
         <source>%1 has nothing to set</source>

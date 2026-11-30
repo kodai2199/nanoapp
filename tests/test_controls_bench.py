@@ -56,7 +56,9 @@ DOTS = """
         AppStateDot { objectName: "ok"; status: "ok"; text: "Connected" }
         AppStateDot { objectName: "warn"; status: "warn"; text: "No limits" }
         AppStateDot { objectName: "bad"; status: "bad"; text: "Not reachable" }
+        AppStateDot { objectName: "accent"; status: "accent"; text: "In a run" }
     }
+    property color accentColour: Theme.accent
     property color idleColour: Theme.textFaint
     property color okColour: Theme.success
     property color warnColour: Theme.warning
@@ -65,7 +67,7 @@ DOTS = """
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad"])
+@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad", "accent"])
 def test_each_state_dot_draws_a_pixel_of_its_token_colour(
     show_window: Callable[..., Any], scheme: str, state: str
 ) -> None:
@@ -124,7 +126,7 @@ def test_the_busy_dot_animates_nothing_when_it_is_not_visible(
         lambda: not turning[0].property("running"), "a spinner turns in the ok state"
     )
     # Every other state draws no animation either.
-    for name in ("idle", "ok", "warn", "bad"):
+    for name in ("idle", "ok", "warn", "bad", "accent"):
         assert not any(a.property("running") for a in animators(shown.find(name)))
 
 
@@ -143,7 +145,7 @@ def scene_x(item: Any, edge: str) -> float:
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad", "busy"])
+@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad", "accent", "busy"])
 def test_the_gap_between_the_dot_or_spinner_and_the_text_is_one_token_in_every_state(
     show_window: Callable[..., Any], scheme: str, state: str
 ) -> None:

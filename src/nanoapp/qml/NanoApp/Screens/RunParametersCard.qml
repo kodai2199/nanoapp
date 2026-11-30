@@ -15,8 +15,16 @@ Rectangle {
     property var parameters: []
     property bool editable: false
     property bool locked: false
+    // editable: what each field holds, by name (text; a switch holds true or false), and why a field is wrong
+    // (a sentence by name; none when right).
+    property var values: ({})
+    property var problems: ({})
     // A field was changed (an editable card): the parameter's name and the text typed.
     signal valueEdited(string name, string text)
+    // a switch was turned.
+    signal switchEdited(string name, bool on)
+    // "Defaults" in the corner of an editable card.
+    signal defaultsClicked
 
     implicitHeight: column.implicitHeight + Theme.space4 * 2
     implicitWidth: Theme.cardMinWidth
@@ -48,9 +56,18 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
+            AppButton {
+                objectName: "defaultsButton"
+                visible: root.editable
+                enabled: !root.locked
+                text: qsTr("Defaults")
+                variant: "quiet"
+                small: true
+                onClicked: root.defaultsClicked()
+            }
             AppLabel {
                 objectName: "parametersCorner"
-                visible: root.cornerText !== ""
+                visible: root.cornerText !== "" && !root.editable
                 text: root.cornerText
                 role: "muted"
                 elide: Text.ElideLeft
@@ -71,6 +88,8 @@ Rectangle {
                     id: item
 
                     required property var modelData
+                    readonly property string current: String(root.values[modelData.name] ?? "")
+                    readonly property string problem: root.problems[modelData.name] ?? ""
 
                     objectName: "runParameter"
                     spacing: Theme.space1
@@ -80,7 +99,11 @@ Rectangle {
 
                     AppLabel {
                         objectName: "parameterLabel"
-                        text: item.modelData.label
+                        // A switch carries its label itself: this line stays (blank) so the switch is level
+                        // with the fields beside it.
+                        readonly property bool blank: item.modelData.kind === "switch" && root.editable
+                        text: blank ? "\u00a0" : item.modelData.label
+                        Accessible.ignored: blank
                         role: "muted"
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -118,18 +141,86 @@ Rectangle {
                             }
                         }
                     }
-                    // made only when edited: a read-only page does not carry fields it never shows
+                    // made only when edited: a read-only page does not carry fields it never shows. One
+            // control by kind; what it shows comes from `values` by name (never from the list of
+            // declared parameters, which stays as it is while the person types).
                     Loader {
+                        id: fieldLoader
                         active: root.editable
                         visible: active
+                        sourceComponent: item.modelData.kind === "choice" ? choiceField
+                            : item.modelData.kind === "switch" ? switchField
+                            : item.modelData.kind === "text" ? textField : numberField
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        sourceComponent: AppNumberField {
+                    }
+                    AppLabel {
+                        objectName: "errorLine"
+                        visible: root.editable && item.problem !== "" && item.modelData.kind !== "number"
+                            && item.modelData.kind !== "integer" && item.modelData.kind !== "text"
+                        text: item.problem
+                        role: "small"
+                        color: Theme.danger
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                    }
+                    AppLabel {
+                        objectName: "parameterHelp"
+                        visible: root.editable && (item.modelData.help ?? "") !== ""
+                        text: item.modelData.help ?? ""
+                        role: "small"
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                    }
+                    Component {
+                        id: numberField
+
+                        AppNumberField {
                             enabled: !root.locked
-                            text: String(item.modelData.value)
+                            text: item.current
                             unit: item.modelData.unit
+                            errorText: item.problem
                             field.objectName: "parameterInput"
-                            onAccepted: root.valueEdited(item.modelData.name, text)
+                            field.onTextEdited: root.valueEdited(item.modelData.name, field.text)
+                        }
+                    }
+                    Component {
+                        id: textField
+
+                        AppTextField {
+                            enabled: !root.locked
+                            text: item.current
+                            errorText: item.problem
+                            field.objectName: "parameterInput"
+                            field.onTextEdited: root.valueEdited(item.modelData.name, field.text)
+                        }
+                    }
+                    Component {
+                        id: choiceField
+
+                        AppComboBox {
+                            enabled: !root.locked
+                            model: item.modelData.choices.map(choice => ({ value: String(choice), text: String(choice) }))
+                            currentValue: item.current
+                            field.objectName: "parameterInput"
+                            Accessible.name: item.modelData.label
+                            onActivated: value => root.valueEdited(item.modelData.name, String(value))
+                        }
+                    }
+                    Component {
+                        id: switchField
+
+                        AppSwitch {
+                            enabled: !root.locked
+                            label: item.modelData.label
+                            checked: root.values[item.modelData.name] === true
+                            objectName: "parameterInput"
+                            onToggled: {
+                                root.switchEdited(item.modelData.name, checked)
+                                checked = Qt.binding(() => root.values[item.modelData.name] === true)
+                            }
                         }
                     }
                 }

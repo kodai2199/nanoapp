@@ -184,6 +184,7 @@ def experiments_screen(
         section: str | None = "experiments",
         size: tuple[int, int] | None = None,
         slow: bool = False,
+        real_open: bool = False,
     ) -> ExperimentsScreen:
         scene = run_fake.Scene(
             tuple(offers) if offers is not None else run_fake.STATES["list"]().offers,
@@ -244,7 +245,13 @@ def experiments_screen(
             lambda: shown.find("benchScreen").property("visible"), "the bench screen"
         )
         experiments = shown.bridges.experiments
-        experiments.on_open = lambda found: opened.append(found.ref)
+        previous = (
+            experiments.on_open
+        )  # the Run bridge's: kept only when a page is wanted
+        experiments.on_open = lambda found: (
+            opened.append(found.ref),
+            previous(found) if real_open and previous else None,
+        )
         if not slow:
             until(
                 lambda: (

@@ -129,6 +129,8 @@ QtObject {
             return qsTr("Go to the run")
         case "prepare":
             return qsTr("Prepare")
+        case "zero":
+            return qsTr("Outputs to zero")
         case "cancel":
             return qsTr("Cancel")
         case "open":
@@ -170,5 +172,78 @@ QtObject {
         default:
             return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong")
         }
+    }
+
+    // A number with its unit: "0.001 V" (no unit: the number alone).
+    function amount(value, unit) {
+        return unit !== "" ? qsTr("%1 %2").arg(String(value)).arg(unit) : String(value)
+    }
+
+    // Why a field's value is wrong, under the field; `problem` {code, detail: [..]} from `Run.problems`.
+    function problem(problem) {
+        const detail = problem.detail ?? []
+        switch (problem.code) {
+        case "empty":
+            return qsTr("enter a value")
+        case "not-a-number":
+            return qsTr("not a number")
+        case "not-an-integer":
+            return qsTr("a whole number")
+        case "below-min":
+            return qsTr("at least %1").arg(amount(detail[0], detail[1] ?? ""))
+        case "above-max":
+            return qsTr("at most %1").arg(amount(detail[0], detail[1] ?? ""))
+        case "not-a-choice":
+            return qsTr("choose one of the list")
+        case "unknown-parameter":
+            return qsTr("not a parameter of this experiment")
+        default:
+            return qsTr("not a valid value")
+        }
+    }
+
+    // The label of parameter `name` among the declared `parameters`.
+    function labelOf(parameters, name) {
+        return (parameters ?? []).find(item => item.name === name)?.label ?? name
+    }
+
+    // The line under Start: why it is off, one sentence; `blocker` {code, detail: [..]}.
+    function startLine(blocker, parameters) {
+        const detail = blocker.detail ?? []
+        switch (blocker.code) {
+        case "field":
+            return qsTr("%1 is not valid").arg(labelOf(parameters, detail[0]))
+        case "refused":
+            return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Cannot start")
+        case "no-experiment":
+            return qsTr("No experiment is open")
+        case "no-bench":
+            return qsTr("The bench is not open")
+        default:
+            return ExperimentWords.blocker(blocker)
+        }
+    }
+
+    // The way out of the line under Start: as the list's, and "zero" for outputs that are not at zero.
+    function startAction(blocker) {
+        return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker) // lint-ok: a code, not shown
+    }
+
+    // A refusal of the page, as one sentence; `action` the slot refused, `detail` a list or text.
+    function pageRefusal(action, code, detail, parameters) {
+        if (action === "start") {
+            const list = Array.isArray(detail) ? detail : [String(detail ?? "")]
+            switch (code) {
+            case "run-active":
+                return qsTr("Could not start: a run is going")
+            case "internal":
+                return qsTr("Could not start: something went wrong inside NanoApp")
+            default:
+                return qsTr("Could not start: %1").arg(startLine({ code: code, detail: list }, parameters))
+            }
+        }
+        if (code === "locked")
+            return qsTr("The form cannot be changed while a run goes")
+        return qsTr("Something went wrong inside NanoApp")
     }
 }

@@ -11,6 +11,7 @@ Rectangle {
     objectName: "runFieldsCard"
 
     property string title: qsTr("Run")
+    property string cornerText
     property string name
     property string sample
     property string notes
@@ -23,6 +24,8 @@ Rectangle {
     signal nameEdited(string text)
     signal sampleEdited(string text)
     signal notesCommitted(string text)
+    // Ctrl+Enter in Notes, after it committed (the page starts the run with it).
+    signal startRequested
 
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
     function commit() {
@@ -49,10 +52,23 @@ Rectangle {
         width: parent.width - Theme.space4 * 2
         spacing: Theme.space3
 
-        AppLabel {
-            text: root.title
-            role: "name"
+        RowLayout {
+            spacing: Theme.space2
             Layout.fillWidth: true
+
+            AppLabel {
+                text: root.title
+                role: "name"
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppLabel {
+                objectName: "fieldsCorner"
+                visible: root.cornerText !== ""
+                text: root.cornerText
+                role: "muted"
+            }
         }
         ColumnLayout {
             spacing: Theme.space1
@@ -76,7 +92,7 @@ Rectangle {
                 enabled: !root.locked
                 text: root.name
                 field.objectName: "runNameInput"
-                onAccepted: root.nameEdited(text)
+                field.onTextEdited: root.nameEdited(text)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
@@ -103,7 +119,7 @@ Rectangle {
                 enabled: !root.locked
                 text: root.sample
                 field.objectName: "runSampleInput"
-                onAccepted: root.sampleEdited(text)
+                field.onTextEdited: root.sampleEdited(text)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
@@ -119,6 +135,7 @@ Rectangle {
             field.Keys.onPressed: event => {
                 if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
                     root.commit()
+                    root.startRequested()
                     event.accepted = true
                 }
             }

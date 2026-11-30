@@ -58,7 +58,7 @@ ApplicationWindow {
             if (!runsScreen.focusMain(reason))
                 nav.focusSection(reason)
         } else if (win.inGroup && Shell.section === "experiments") {
-            if (!experiments.focusMain(reason))
+            if (!win.sectionScreen.focusMain(reason))
                 nav.focusSection(reason)
         } else if (win.inGroup) {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
@@ -68,13 +68,16 @@ ApplicationWindow {
             start.focusMain(reason)
     }
 
-    // Whether the Experiments section shows an experiment's page instead of the list (part B: the
-    // experiment is open, `Run.experiment.ref !== undefined`).
-    readonly property bool showsExperimentPage: false
+    // Whether the Experiments section shows an experiment's page instead of the list: an experiment is open
+    // (`Run.experiment.ref`) and the person did not go back to the list since it was opened. `Run` has no
+    // slot that closes the experiment, so Esc sets `pageClosed`; opening one (`Experiments.done("open")`, or
+    // `Runs.valuesWanted`: use a past run's values) resets it.
+    property bool pageClosed: false
+    readonly property bool showsExperimentPage: Run.experiment.ref !== undefined && !win.pageClosed
 
     // The section of the group that is shown: its screen.
     readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
-        : Shell.section === "experiments" ? experiments : bench
+        : Shell.section === "experiments" ? (win.showsExperimentPage ? experimentPage : experiments) : bench
 
     function chooseSection(name) {
         Shell.setSection(name)
@@ -85,6 +88,12 @@ ApplicationWindow {
     function back() {
         if (Shell.section === "runs" && runsScreen.back())
             return
+        if (Shell.section === "experiments" && win.showsExperimentPage) {
+            experimentPage.fields.commit()
+            win.pageClosed = true
+            win.changed()
+            return
+        }
         win.leaveGroup()
     }
 
@@ -346,6 +355,7 @@ ApplicationWindow {
                 Shell.saveWindowSize(win.width, win.height)
         }
     }
+    onShowsExperimentPageChanged: if (win.inGroup && Shell.section === "experiments") win.changed()
     onWidthChanged: sizeTimer.restart()
     onHeightChanged: sizeTimer.restart()
 
@@ -369,6 +379,17 @@ ApplicationWindow {
         target: Groups
         function onGroupsChanged() { Qt.callLater(win.settle) }
         function onFailed(code, detail) { win.fail(code, detail, "groups") }  // lint-ok: a code or a format, not shown
+    }
+    Connections {
+        target: Experiments
+        function onDone(action) {
+            if (action === "open")
+                win.pageClosed = false
+        }
+    }
+    Connections {
+        target: Runs
+        function onValuesWanted() { win.pageClosed = false }
     }
     Connections {
         target: Bench
@@ -542,6 +563,16 @@ ApplicationWindow {
                             Item {
                                 id: experimentPageSlot
                                 objectName: "experimentPageSlot"
+
+                                ExperimentPage {
+                                    id: experimentPage
+                                    anchors.fill: parent
+                                    prevItem: nav.lastTop
+                                    nextItem: nav.firstFoot
+                                    onBack: win.back()
+                                    onGoTo: name => win.chooseSection(name)
+                                    onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                                }
                             }
                         }
                 }

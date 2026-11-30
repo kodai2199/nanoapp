@@ -65,12 +65,10 @@ for _member in (
     )
 
 for _member in (
-    "values problems name sample notes folderName canStart blocker unavailable state "
-    "busy runTitle runName points doneCount total progress elapsed remaining result "
-    "awakeProblem noLimits simulated usedRoles plots plot leaving leaveFacts leaveCanForce "
-    "leaveReason log ended defaults start runAgain leaveStay leaveConfirm leaveAnyway pause "
-    "resume stop showFolder copyDetails setValue setName setSample setNotes useValues setPlot "
-    "export"
+    "unavailable state busy runTitle runName points doneCount total progress elapsed remaining "
+    "result awakeProblem noLimits simulated plot leaving leaveFacts leaveCanForce leaveReason "
+    "log ended runAgain leaveStay leaveConfirm leaveAnyway pause resume stop showFolder "
+    "copyDetails useValues setPlot export"
 ).split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"

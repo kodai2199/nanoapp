@@ -113,6 +113,10 @@ COMPONENTS: dict[str, str] = {
         'parameters: "vds=0.1V"; points: "81"; duration: "01:04"; ending: "done"; endingText: "Done" }'
     ),
     "AppQueueRow": 'AppQueueRow { width: 360; position: 1; experiment: "Transfer curve"; parameters: "vds = 0.2 V"; tagText: "next" }',
+    "AppExperimentCard": (
+        'AppExperimentCard { width: 320; name: "Transfer curve"; subtitle: "transfer-curve 0.3.1"; '
+        'rolesText: "Needs gate, drain: source meters"; statusText: "Ready"; status: "ready" }'
+    ),
     "AppPlot": 'AppPlot { width: 400; height: 300; emptyText: "No points" }',
     "AppScrollBar": (
         "Flickable { width: 200; height: 100; contentHeight: 400\n"

@@ -117,6 +117,7 @@ ColumnLayout {
         }
     }
     AppLabel {
+        objectName: "errorLine"
         visible: root.errorText !== ""
         text: root.errorText
         role: "small"

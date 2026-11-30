@@ -60,8 +60,19 @@ Button {
                      || event.key === Qt.Key_Enter))
             event.accepted = true
     }
-    Keys.onReturnPressed: if (enabled && !busy) click()
-    Keys.onEnterPressed: if (enabled && !busy) click()
+    // Ctrl+Enter is a screen's shortcut (a run starts), never this button's own click: it goes on up.
+    Keys.onReturnPressed: event => {
+        if (event.modifiers & Qt.ControlModifier)
+            event.accepted = false
+        else if (enabled && !busy)
+            click()
+    }
+    Keys.onEnterPressed: event => {
+        if (event.modifiers & Qt.ControlModifier)
+            event.accepted = false
+        else if (enabled && !busy)
+            click()
+    }
 
     // ... and the mouse.
     MouseArea {

@@ -12,6 +12,7 @@ QtObject {
     readonly property string ctrlK: qsTr("Ctrl K")
     readonly property string ctrlI: qsTr("Ctrl I")
     readonly property string ctrlE: qsTr("Ctrl E")
+    readonly property string ctrlEnter: qsTr("Ctrl ↵")
     readonly property string tab: qsTr("Tab")
     readonly property string ctrlN: qsTr("Ctrl N")
     readonly property string ctrlU: qsTr("Ctrl U")

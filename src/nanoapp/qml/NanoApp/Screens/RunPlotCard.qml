@@ -19,6 +19,9 @@ Rectangle {
     property string resultText
     property string resultDetail
     property string details
+    // Before a run: the plot's title and `idleText` ("Not started") above it, no result line.
+    property bool idle: false
+    property string idleText
     property bool detailsOpen: false
     property string emptyText: qsTr("No points were saved")
     default property alias actions: result.actions
@@ -80,7 +83,7 @@ Rectangle {
         spacing: 0
 
         RowLayout {
-            visible: root.plots.length > 1 || root.chosen !== null
+            visible: root.plots.length > 1 || root.chosen !== null || root.idle
             spacing: Theme.space3
             Layout.fillWidth: true
             Layout.margins: Theme.space3
@@ -96,13 +99,29 @@ Rectangle {
                 implicitWidth: root.plots.length * (root.titleWidth + Theme.space4) + Theme.focusWidth * 2
                 Layout.maximumWidth: column.width - Theme.space7 * 3
             }
-            Item {
+            AppLabel {
+                objectName: "idleTitle"
+                visible: root.idle && root.plots.length <= 1
+                text: root.chosen ? root.chosen.title : ""
+                role: "name"
+                elide: Text.ElideRight
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            Item {
+                visible: !(root.idle && root.plots.length <= 1)
+                Layout.fillWidth: true
+            }
+            AppLabel {
+                objectName: "idleText"
+                visible: root.idle
+                text: root.idleText
+                role: "muted"
             }
             AppSwitch {
                 id: logSwitch
                 objectName: "logSwitch"
-                visible: root.chosen !== null
+                visible: root.chosen !== null && !root.idle
                 label: qsTr("Log")
                 labelBefore: true
                 checked: plot.feed ? plot.feed.logY : false
@@ -115,12 +134,13 @@ Rectangle {
         }
         Rectangle {
             implicitHeight: Theme.focusWidth
-            color: root.resultTone === "done" ? Theme.success : root.resultTone === "stopped" ? Theme.warning : Theme.danger
+            color: root.idle ? Theme.divider : root.resultTone === "done" ? Theme.success : root.resultTone === "stopped" ? Theme.warning : Theme.danger
             Layout.fillWidth: true
         }
         AppResultLine {
             id: result
             objectName: "runResult"
+            visible: !root.idle
             tone: root.resultTone
             text: root.resultText
             detail: root.resultDetail

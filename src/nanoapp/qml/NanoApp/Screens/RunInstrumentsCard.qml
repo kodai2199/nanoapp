@@ -16,6 +16,9 @@ Rectangle {
     // Any role simulated: one tag in the card's corner.
     readonly property bool anySimulated: roles.some(entry => entry.simulated)
 
+    // A role with `problem` (a sentence: "no channel chosen") has nothing behind it: "Go to the bench".
+    signal goToBench
+
     implicitHeight: column.implicitHeight + Theme.space4 * 2
     implicitWidth: Theme.cardMinWidth
     radius: Theme.radiusLarge
@@ -86,6 +89,7 @@ Rectangle {
                     }
                     AppLabel {
                         objectName: "roleChannel"
+                        visible: (item.modelData.instrument ?? "") !== ""
                         text: item.modelData.channel !== ""
                             ? qsTr("%1 · channel %2").arg(item.modelData.instrument).arg(item.modelData.channel)
                             : item.modelData.instrument
@@ -102,6 +106,37 @@ Rectangle {
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                }
+                AppLabel {
+                    objectName: "roleReadings"
+                    visible: (item.modelData.readings ?? "") !== ""
+                    text: item.modelData.readings ?? ""
+                    role: "detail"
+                    font.features: Theme.tabularDigits
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                RowLayout {
+                    visible: (item.modelData.problem ?? "") !== ""
+                    spacing: Theme.space2
+                    Layout.fillWidth: true
+
+                    AppLabel {
+                        objectName: "roleProblem"
+                        text: item.modelData.problem ?? ""
+                        color: Theme.warning
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                    }
+                    AppButton {
+                        objectName: "roleBench"
+                        text: qsTr("Go to the bench")
+                        small: true
+                        variant: "quiet"
+                        onClicked: root.goToBench()
+                    }
                 }
                 Flow {
                     spacing: Theme.space2

@@ -4,6 +4,7 @@ Navigation 1.0 Navigation.qml
 StartScreen 1.0 StartScreen.qml
 BenchScreen 1.0 BenchScreen.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
+ExperimentPage 1.0 ExperimentPage.qml
 RunsScreen 1.0 RunsScreen.qml
 RunView 1.0 RunView.qml
 RunParametersCard 1.0 RunParametersCard.qml

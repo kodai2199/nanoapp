@@ -239,6 +239,7 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     assert sorted(rig.live.pids()) == pids and rig.role("gate").output == 2.0
     assert support.filemeter.last(tmp_path / "m1")["a"] == 2.0
     rig.live.disconnect("m2")  # the other one is not touched by the rule
+    rig.wait_until(lambda v: rig.instrument_view("m2").state == "not connected")
     rig.live.rename_instrument("m1", "smu1")  # a rename keeps the connection
     rig.live.zero()
     rig.wait_until(lambda v: v.zero.state == "idle" and rig.role("gate").output == 0.0)

@@ -184,8 +184,16 @@ def test_callbacks_that_raise_are_logged_once_and_change_nothing(control, caplog
         result = b.rc.wait(WAIT)
         b.settled()
     assert result.state is RunState.DONE and b.rc.view().state == "done"
+    labels = ("on_change", "on_points", "on_log", "ending listener")
+    until(  # the listener's turn comes just after the ending is settled
+        lambda: all(
+            any(label in record.getMessage() for record in list(caplog.records))
+            for label in labels
+        ),
+        "every callback to be logged",
+    )
     texts = [record.getMessage() for record in caplog.records]
-    for label in ("on_change", "on_points", "on_log", "ending listener"):
+    for label in labels:
         assert sum(label in text for text in texts) == 1, (label, texts)
 
 
@@ -257,7 +265,15 @@ def test_busy_lasts_until_the_loan_is_back_the_pc_released_and_the_runner_closed
     stuck.set()
     until(lambda: not b.rc.view().busy, "the ending to be over")
     assert b.rc.view().state == "done"
-    b.rc.start(tagged())  # a new one is accepted now
+
+    def accepted():  # `busy` is false just before the ending listeners return
+        try:
+            b.rc.start(tagged())
+        except RunRefused:
+            return False
+        return True
+
+    until(accepted, "a new run to be accepted")
     assert b.rc.wait(WAIT) is not None
     until(lambda: not b.rc.view().busy, "the second ending")
     assert len(b.spy.given) == 2

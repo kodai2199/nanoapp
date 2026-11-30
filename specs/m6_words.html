@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-30</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-success">Version 1.2</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-01</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6 · Words, help and usability</h1>
   <p class="text-xl opacity-90 max-w-3xl">Giulio, after the M6 build: “groups” sounds like a group of users. Each name should say what the thing is to someone opening the app for the first time, without getting long, and the app should explain itself: a help button now, and a proper HTML guide for users and for plugin authors shipped with the app. Serves A1 (easy for authors) and the constitution’s rule that the app explains itself.</p>
 </header>
@@ -256,6 +256,23 @@
   </form>
 </section>
 
+<section class="space-y-4" id="as-built" data-lavish-revision="r13">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <p class="max-w-3xl">What the build, the second usability walk and the full test runs of 1 Dec 2026 changed or made precise. Where this table and the text above differ, this table is what the app does.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Topic</th><th>Version 1.1 said</th><th>As built</th></tr></thead>
+    <tbody>
+    <tr><th>Retired names</th><td>a test keeps them from coming back</td><td><code class="p">tests/test_retired_names.py</code> reads QML, the words and translation files, Python of the app, the core, the SDK and the plugins, the data keys written, the specs and the README. Tools’ own words (Qt’s <code class="p">Accessible.Grouping</code>, uv dependency groups, a regex’s <code class="p">.group(</code>, “process group”…) are allowed by a list, each with its reason</td></tr>
+    <tr><th>Every button does something</th><td>not said</td><td><code class="p">tests/test_every_button.py</code> clicks, with a real mouse event, every visible enabled button, link, card and row of every view the picture tool draws, and asks for something to happen. Allowed to do nothing: “Defaults” on a form that already holds them, “Use these values” on a run whose plugin is not installed, the two buttons of a settings message that repeat the same message</td></tr>
+    <tr><th>The bench’s next step</th><td>U5 “Next: …”</td><td>The bridge gives one list (<code class="p">todo</code>) for the Next line, the checklist and the header’s main button; the older single <code class="p">nextStep</code> is gone</td></tr>
+    <tr><th>The Help sheet</th><td>“Open the guide”</td><td>The row appears only when a guide is shipped: none yet, M6.2 adds it</td></tr>
+    <tr><th>Esc in a find field</th><td>not said</td><td>Esc clears the text and the focus stays in the field; Down goes on to the cards; Esc in an empty field goes back as everywhere</td></tr>
+    <tr><th>Not acted on, from the second walk</th><td>—</td><td>Searching runs from the finder (M6.1: searching runs across projects); “Roles” stays, it is the glossary’s word; a long Parameters summary in Runs is cut at the end with the whole in its tooltip; the language switch stays small; Runs says “No instruments in use” when a run used none</td></tr>
+    <tr><th>Faults the full runs found</th><td>—</td><td>Running the whole suite on every core at once found four real faults, fixed: exports were written in place (a reader could see half a file; now written beside and moved in one step); a bench that took its instruments back while a run still waited for them left the run waiting its whole 20 s; a menu or dialog that closed late gave its focus back over the one that had just opened, so keys went nowhere; tests let Python’s automatic garbage collection run beside a bridge’s thread, which the app never does</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
 <section class="space-y-4" id="decisions">
   <h2 class="text-2xl font-bold">Decisions</h2>
   <div class="overflow-x-auto"><table class="table api">
@@ -281,7 +298,8 @@
 
 </main>
 <script type="application/json" data-lavish-revisions>
-[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-11-30T20:00:00Z", "summary": "First draft, for review" },
+[{ "id": "r13", "label": "Version 1.2", "timestamp": "2026-12-01T12:00:00Z", "summary": "As built: the two guard tests, todo for the next step, Esc in a find field, what was not acted on, four faults the full runs found" },
+ { "id": "r1", "label": "Version 0.1", "timestamp": "2026-11-30T20:00:00Z", "summary": "First draft, for review" },
  { "id": "r12", "label": "Version 1.1", "timestamp": "2026-12-01T00:20:00Z", "summary": "Banco di misura; the cable icon; U22 the plugin folder link" },
  { "id": "r11", "label": "Version 1.0", "timestamp": "2026-11-30T23:55:00Z", "summary": "Approved" },
  { "id": "r10", "label": "Version 0.10", "timestamp": "2026-11-30T23:40:00Z", "summary": "How it gets built: steps 0 to 6, for approval" },

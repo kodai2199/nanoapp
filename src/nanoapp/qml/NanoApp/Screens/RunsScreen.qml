@@ -41,7 +41,7 @@ FocusScope {
     readonly property var experimentKinds: distinct(Runs.rows, row => row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
     readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || view.overlayOpen
-    readonly property Item firstItem: root.opened ? view.firstItem : exportButton.enabled ? exportButton : find
+    readonly property Item firstItem: root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
     readonly property Item lastItem: root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
     // The run the list's selection follows through changes of the list (by its folder).
     property string currentFolder
@@ -70,6 +70,7 @@ FocusScope {
     }
     // Where the focus is (a hint for the tests): "view" when a run is opened, else "list".
     signal enterSidebar
+    signal goTo(string section)
 
     readonly property string subtitle: {
         if (Runs.total === 0)
@@ -272,9 +273,14 @@ FocusScope {
             Layout.fillHeight: true
 
             AppContentHeader {
+                id: header
                 objectName: "runsHeader"
+                prevItem: root.prevItem
+                nextItem: exportButton.enabled ? exportButton : find
                 initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
                 crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+                linkedCrumbs: [0, 1]
+                onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
                 title: qsTr("Runs")
                 subtitle: root.subtitle
                 Layout.fillWidth: true
@@ -287,7 +293,7 @@ FocusScope {
                     iconName: "external-link"
                     large: true
                     enabled: root.showList
-                    KeyNavigation.backtab: root.prevItem
+                    KeyNavigation.backtab: header.lastLink ?? root.prevItem
                     onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
                 }
                 AppButton {

@@ -20,6 +20,9 @@ Control {
     // a card when an earlier one is removed; without it the selection keeps its index.
     property string keyRole
     property string label
+    // True: one click on a card opens it, as Enter does (cards that are ways in); false: a click selects and a
+    // double click opens.
+    property bool clickOpens: false
     // Room round the cards for the selection and focus rings, which are drawn outside them.
     readonly property int margin: Theme.selectionRingWidth + Theme.focusWidth
     readonly property int columns: Math.min(Theme.gridMaxColumns, Math.max(1, Math.floor((width - margin * 2 + Theme.gridGap)
@@ -73,8 +76,13 @@ Control {
         if (card.focusPolicy !== undefined)
             card.focusPolicy = Qt.NoFocus
         if (card.clicked)
-            card.clicked.connect(() => root.pick(card))
-        if (card.activated)
+            card.clicked.connect(() => {
+                root.pick(card)
+                if (root.clickOpens)
+                    root.activated(root.indexOfCard(card))
+            })
+        // Opening by click already: the second click of a double click must not open twice.
+        if (card.activated && !root.clickOpens)
             card.activated.connect(() => root.activated(root.indexOfCard(card)))
         if (card.menuRequested)
             card.menuRequested.connect(where => root.menuRequested(root.indexOfCard(card), where))

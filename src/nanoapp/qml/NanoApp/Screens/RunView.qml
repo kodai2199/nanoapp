@@ -19,7 +19,7 @@ FocusScope {
     property bool saved: false
     property Item prevItem
     property Item nextItem
-    readonly property Item firstItem: backButton
+    readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: logCard.view
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
@@ -132,7 +132,12 @@ FocusScope {
             Layout.bottomMargin: Theme.space4
         }
         AppContentHeader {
+            id: header
             objectName: "runHeader"
+            prevItem: root.prevItem
+            nextItem: backButton
+            linkedCrumbs: [0]
+            onCrumbPicked: root.back()
             crumbs: [qsTr("Runs"), (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")]
             title: root.run.title ?? ""
             subtitle: (root.run.name ?? "") !== "" ? qsTr("Run %1 · %2").arg(root.run.name).arg(RunWords.longWhen(root.run.when ?? ""))
@@ -168,7 +173,7 @@ FocusScope {
                 iconName: "arrow-left"
                 large: true
                 keys: [KeyLabels.esc]
-                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
                 onClicked: root.back()
             }
             AppButton {

@@ -256,12 +256,39 @@ def _make_gate_class() -> Any:
                 self._ask = gate
 
             def eventFilter(self, watched: Any, event: Any) -> bool:
+                if self._back_button(watched, event):
+                    return True
                 if event.type() == QEvent.Type.Close and self._ask(
                     self._later, hold=True
                 ):
                     event.ignore()
                     return True
                 return False
+
+            def _back_button(self, window: Any, event: Any) -> bool:
+                """The mouse's back button is Esc, through the same gates: QML never sees
+                it under a modal overlay, so it is turned into the key here. Forward does
+                nothing."""
+                from PySide6.QtCore import QCoreApplication, Qt
+                from PySide6.QtGui import QKeyEvent
+
+                kind = event.type()
+                if (
+                    kind
+                    not in (
+                        QEvent.Type.MouseButtonPress,
+                        QEvent.Type.MouseButtonRelease,
+                    )
+                    or event.button() != Qt.MouseButton.BackButton
+                ):
+                    return False
+                if kind == QEvent.Type.MouseButtonPress:
+                    for key_kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                        key = QKeyEvent(
+                            key_kind, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier
+                        )
+                        QCoreApplication.sendEvent(window, key)
+                return True
 
         _gate_class = Gate
     return _gate_class

@@ -206,13 +206,15 @@ def test_the_header_action_opens_the_focused_experiment(
     assert screen.opened == [RESISTANCE.ref]
 
 
-def test_the_open_on_the_selected_card_opens_the_experiment(
+def test_one_click_on_a_card_opens_the_experiment_and_the_card_has_no_open_link(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)
-    assert screen.action(0) == "Open"
-    screen.click(screen.part(0, "experimentAction"))
-    assert screen.opened == [TRANSFER.ref]
+    assert screen.action(0) == ""  # the card is the button
+    assert screen.action(1) != ""  # a way out to the bench stays
+    screen.click(screen.card(1))
+    assert screen.opened == [RESISTANCE.ref]
+    assert screen.section() == "experiments"
 
 
 def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
@@ -397,7 +399,7 @@ def test_a_blocker_with_no_way_out_says_it_and_offers_none(
 ) -> None:
     screen = experiments_screen((blocked(code, *detail),))
     assert screen.status(0) == text
-    assert screen.action(0) == "Open"  # the card has the focus: its page opens
+    assert screen.action(0) == ""  # the card is the way in: one click opens its page
 
 
 def test_only_the_first_blocker_is_said(experiments_screen: Make) -> None:

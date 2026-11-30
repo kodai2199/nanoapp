@@ -2422,6 +2422,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>All projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Start %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2527,6 +2535,10 @@
     </message>
     <message>
         <source>No instruments in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>show projects</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

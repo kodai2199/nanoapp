@@ -16,6 +16,8 @@ AppSidebar {
     // Why New user is disabled; empty when it is not.
     property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
+    // The focus is on a user's row: Enter shows that user's projects.
+    readonly property bool onUser: Window.window?.activeFocusItem?.objectName === "userRow"
 
     // The user's row was activated: Enter or double click.
     signal userOpened(string folder)
@@ -28,6 +30,8 @@ AppSidebar {
     // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.section).
     signal sectionChosen(string name)
     signal back
+    // The user and project card was activated: its menu opens at `where` of `anchor`.
+    signal cardMenu(Item anchor, point where)
     // Right leaves the side bar for the content.
     signal enterContent
     // Tab order across the frame: the item Tab goes to from the last row of the top part (the start's first
@@ -35,7 +39,7 @@ AppSidebar {
     property Item afterTop
     property Item beforeFoot
     readonly property Item lastTop: root.inProject ? runsRow : newUserRow
-    readonly property Item firstFoot: root.inProject ? backRow : settingsRow
+    readonly property Item firstFoot: settingsRow
 
     function dateOf(text, format) {
         return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
@@ -63,8 +67,8 @@ AppSidebar {
         return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
     }
 
-    readonly property var topNames: ["userRow", "newUserRow", "benchRow", "experimentsRow", "runsRow"]  // lint-ok: a code or a format, not shown
-    readonly property var footNames: ["backRow", "settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
+    readonly property var topNames: ["userRow", "newUserRow", "userProjectCard", "backRow", "benchRow", "experimentsRow", "runsRow"]  // lint-ok: a code or a format, not shown
+    readonly property var footNames: ["settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
 
     function focusRow(index) {
         const rows = root.zone(root.topNames)
@@ -174,12 +178,29 @@ AppSidebar {
         onActivated: root.newUser()
     }
 
+    // The user and the project: a click or Enter opens its menu (All projects, Change user).
     AppUserProjectCard {
+        id: card
+        objectName: "userProjectCard"
         visible: root.inProject
         initials: root.chosen?.initials ?? ""
         userName: Shell.userName
         projectName: Shell.project.split("/").pop()
         Layout.fillWidth: true
+        onClicked: root.cardMenu(card, Qt.point(0, card.height))
+        onActivated: root.cardMenu(card, Qt.point(0, card.height))
+    }
+    // The way out of the project, right under the card.
+    AppNavItem {
+        id: backRow
+        objectName: "backRow"
+        visible: root.inProject
+        small: true
+        title: qsTr("All projects")
+        iconName: "arrow-left"
+        keys: [KeyLabels.esc]
+        onClicked: root.back()
+        onActivated: root.back()
     }
     AppNavLabel {
         objectName: "sectionsLabel"
@@ -231,18 +252,6 @@ AppSidebar {
     }
 
     foot: [
-        AppNavItem {
-            id: backRow
-            objectName: "backRow"
-            visible: root.inProject
-            small: true
-            title: qsTr("All projects")
-            iconName: "arrow-left"
-            keys: [KeyLabels.esc]
-            KeyNavigation.backtab: root.beforeFoot
-            onClicked: root.back()
-            onActivated: root.back()
-        },
         AppNavItem {
             id: settingsRow
             objectName: "settingsRow"

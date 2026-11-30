@@ -67,6 +67,8 @@ ApplicationWindow {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
             if (!bench.leaving && !bench.focusMain(reason))
                 nav.focusBench(reason)
+        } else if (win.toUsers) {
+            nav.focusChosen(reason)
         } else
             start.focusMain(reason)
     }
@@ -200,11 +202,40 @@ ApplicationWindow {
         menu.openAt(anchor, where)
     }
 
+    // The card of the user and the project: the way out of the project, or to the users.
+    function openCardMenu(anchor, where) {
+        win.menuTarget = { kind: "card" }
+        menu.items = [
+            { id: "projects", text: qsTr("All projects"), keys: [KeyLabels.esc], iconName: "arrow-left" },  // lint-ok: projects are codes or formats, not shown
+            { id: "user", text: qsTr("Change user"), iconName: "users" }  // lint-ok: user are codes or formats, not shown
+        ]
+        menu.openAt(anchor, where)
+    }
+
+    // Set by "Change user": the users get the focus once the project is left.
+    property bool toUsers: false
+    // What the card's menu chose, done once the menu is closed (it gives the focus back to the card
+    // when it closes, and the card is gone by then).
+    property string cardChoice
+
+    function afterMenu() {
+        const id = win.cardChoice
+        win.cardChoice = ""
+        if (id === "")
+            return
+        win.toUsers = id === "user"
+        win.leaveProject()
+    }
+
     function runMenu(id) {
         const target = win.menuTarget
         if (!target)
             return
-        if (id === "show")
+        if (target.kind === "card") {
+            win.cardChoice = id
+            if (!menu.visible)
+                win.afterMenu()
+        } else if (id === "show")
             target.kind === "user" ? Users.openFolder(target.row.folder) : Projects.openFolder(target.row.path)
         else if (id === "trash")
             target.kind === "user" ? win.askRemoveUser(target.row) : win.askRemoveProject(target.row)
@@ -410,6 +441,8 @@ ApplicationWindow {
     }
     onOverlayOpenChanged: Qt.callLater(win.settle)
     onInProjectChanged: {
+        if (win.inProject)
+            win.toUsers = false
         win.registerCommands()
         win.changed()
     }
@@ -525,6 +558,7 @@ ApplicationWindow {
         anchors.fill: parent
         focus: true
 
+        // The mouse's back button arrives here as Esc (the window's filter in nanoapp/app.py).
         // Keys of the whole window; a field, a list or an overlay that takes a key never lets it get here.
         Keys.onPressed: event => {
             if (win.overlayOpen)
@@ -578,6 +612,7 @@ ApplicationWindow {
                     onNewUser: win.askNewUser()
                     onRemoveUser: row => win.askRemoveUser(row)
                     onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
+        onCardMenu: (anchor, where) => win.openCardMenu(anchor, where)
                     onSettings: settings.open()
                     onBack: win.leaveProject()
                     onSectionChosen: name => win.chooseSection(name)
@@ -628,7 +663,10 @@ ApplicationWindow {
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
-                            onLeavingChanged: if (!leaving) win.changed()
+                            onLeavingChanged: if (!leaving) {
+                                win.changed()
+                                Qt.callLater(() => win.toUsers = false)
+                            }
                         }
                         RunsScreen {
                             id: runsScreen
@@ -637,6 +675,7 @@ ApplicationWindow {
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                            onGoTo: name => win.chooseSection(name)
                             }
                         // The Experiments section: its list, and (step 9 part B) the page of the experiment in
                         // `experimentPageSlot`, shown instead of the list while `showsExperimentPage`.
@@ -681,6 +720,11 @@ ApplicationWindow {
             hints: {
                 if (win.inProject)
                     return win.sectionScreen.hints
+                if (nav.onUser)
+                    return [{ keys: KeyLabels.vertical, label: qsTr("move") },
+                            { keys: [KeyLabels.enter], label: qsTr("show projects") },
+                            { keys: [KeyLabels.ctrlU], label: qsTr("new user") },
+                            { keys: [KeyLabels.del], label: qsTr("move to trash") }]
                 if (win.blocked)
                     return [{ keys: [KeyLabels.ctrlComma], label: qsTr("settings") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
@@ -887,6 +931,7 @@ ApplicationWindow {
         id: menu
         objectName: "menu"
         onTriggered: itemId => win.runMenu(itemId)
+        onClosed: win.afterMenu()
     }
 
     AppFinder {

@@ -295,6 +295,7 @@ FocusScope {
         AppCardGrid {
             id: grid
             objectName: "projectGrid"
+            clickOpens: true
             visible: root.showGrid
             KeyNavigation.tab: root.nextItem
             label: qsTr("Projects")

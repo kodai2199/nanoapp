@@ -22,8 +22,32 @@ Item {
     property int linkedCrumb: -1
     property string linkName
     property Item linkItem
+    // More crumbs that go somewhere (their indexes): objectName `<header's>Crumb<index>`, and the click or
+    // Enter sends `crumbPicked(index)`.
+    property var linkedCrumbs: []
+    // The item before the first link in the Tab order (null: the native order), and the first and the last
+    // link, for a screen that chains its first control to them.
+    property Item prevItem
+    property Item nextItem
+    property Item firstLink
+    property Item lastLink
+    readonly property var links: {
+        const found = []
+        for (let i = 0; i < root.crumbs.length; i++) {
+            if (i === root.linkedCrumb || root.linkedCrumbs.indexOf(i) >= 0)
+                found.push(i)
+        }
+        return found
+    }
 
     signal crumbClicked
+    signal crumbPicked(int index)
+
+    function pick(index) {
+        if (index === root.linkedCrumb)
+            root.crumbClicked()
+        root.crumbPicked(index)
+    }
 
     // the actions start below the top, and what they say may wrap: both count
     implicitHeight: Math.max(texts.implicitHeight, actionSlot.implicitHeight + actionSlot.Layout.topMargin)
@@ -80,9 +104,9 @@ Item {
                         AppLabel {
                             id: crumbLabel
 
-                            readonly property bool linked: crumb.index === root.linkedCrumb
+                            readonly property bool linked: crumb.index === root.linkedCrumb || root.linkedCrumbs.indexOf(crumb.index) >= 0
 
-                            objectName: linked ? root.linkName : ""
+                            objectName: crumb.index === root.linkedCrumb ? root.linkName : linked ? root.objectName + "Crumb" + crumb.index : "" // lint-ok: an item's name, not shown
                             text: crumb.modelData
                             font.weight: Theme.weightMedium
                             color: linked && (crumbHover.containsMouse || activeFocus) ? Theme.text : Theme.textMuted
@@ -90,22 +114,43 @@ Item {
                             Accessible.role: linked ? Accessible.Button : Accessible.StaticText
                             Accessible.name: text
                             Layout.fillWidth: true
+                            Layout.preferredHeight: linked ? Theme.controlHeightSmall : -1
+                            verticalAlignment: Text.AlignVCenter
+                            Keys.onTabPressed: event => {
+                                const to = linked && crumb.index === root.links[root.links.length - 1] ? root.nextItem : null
+                                event.accepted = to !== null
+                                if (to)
+                                    to.forceActiveFocus(Qt.TabFocusReason)
+                            }
+                            Keys.onBacktabPressed: event => {
+                                const to = linked && crumb.index === root.links[0] ? root.prevItem : null
+                                event.accepted = to !== null
+                                if (to)
+                                    to.forceActiveFocus(Qt.BacktabFocusReason)
+                            }
                             Keys.onReturnPressed: event => {
                                 event.accepted = linked && !(event.modifiers & Qt.ControlModifier)
                                 if (event.accepted)
-                                    root.crumbClicked()
+                                    root.pick(crumb.index)
                             }
                             Keys.onEnterPressed: event => {
                                 event.accepted = linked && !(event.modifiers & Qt.ControlModifier)
                                 if (event.accepted)
-                                    root.crumbClicked()
+                                    root.pick(crumb.index)
                             }
                             Keys.onSpacePressed: event => {
                                 event.accepted = linked
                                 if (linked)
-                                    root.crumbClicked()
+                                    root.pick(crumb.index)
                             }
-                            Component.onCompleted: if (linked) root.linkItem = crumbLabel
+                            Component.onCompleted: {
+                                if (crumb.index === root.linkedCrumb)
+                                    root.linkItem = crumbLabel
+                                if (linked && crumb.index === root.links[0])
+                                    root.firstLink = crumbLabel
+                                if (linked && crumb.index === root.links[root.links.length - 1])
+                                    root.lastLink = crumbLabel
+                            }
 
                             MouseArea {
                                 id: crumbHover
@@ -114,7 +159,7 @@ Item {
                                 enabled: crumbLabel.linked
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.crumbClicked()
+                                onClicked: root.pick(crumb.index)
                             }
                             FocusRing {
                                 visible: crumbLabel.linked && crumbLabel.activeFocus

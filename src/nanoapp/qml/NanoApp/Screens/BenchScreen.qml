@@ -26,8 +26,8 @@ FocusScope {
     // Where the focus is: "overlay", "grid", "card" or "other"; the status line follows it.
     readonly property string section: overlayOpen ? "overlay"  // lint-ok: a code or a format, not shown
         : holds(grid, focused) ? "grid" : holds(cards, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
-    readonly property Item firstItem: zeroButton.visible && zeroButton.enabled ? zeroButton
-        : mainButton.visible ? mainButton : grid.visible ? grid : null
+    readonly property Item firstItem: header.firstLink ?? (zeroButton.visible && zeroButton.enabled ? zeroButton
+        : mainButton.visible ? mainButton : grid.visible ? grid : null)
     property Item lastItem
     readonly property int instrumentCount: Bench.instruments.length
     // Nothing is left to do on the bench: the way on is the list of experiments.
@@ -430,9 +430,14 @@ FocusScope {
         height: root.height - Theme.contentPadding
 
         AppContentHeader {
+            id: header
             objectName: "benchHeader"
+            prevItem: root.prevItem
+            nextItem: zeroButton.visible && zeroButton.enabled ? zeroButton : mainButton.visible ? mainButton : grid.visible ? grid : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            linkedCrumbs: [0]
+            onCrumbPicked: Bench.leave()
             title: qsTr("Bench")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
@@ -473,7 +478,7 @@ FocusScope {
                 large: true
                 enabled: Bench.canZero && !Bench.zeroing && !root.inRun
                 busy: Bench.zeroing
-                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
                 onClicked: Bench.zero()
             }
             AppButton {

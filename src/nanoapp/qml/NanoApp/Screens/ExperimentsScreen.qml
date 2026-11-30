@@ -23,7 +23,7 @@ FocusScope {
     readonly property bool showList: root.offers.length > 0
     readonly property var current: root.offers[grid.currentIndex]
     readonly property bool overlayOpen: false
-    readonly property Item firstItem: root.showList ? mainButton : root.none ? emptyLook : null
+    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.none ? emptyLook : null)
     readonly property Item lastItem: root.showList ? lookAgain : root.none ? emptyLook : null
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
     readonly property var hints: root.showList
@@ -145,9 +145,14 @@ FocusScope {
         height: root.height - Theme.contentPadding
 
         AppContentHeader {
+            id: header
             objectName: "experimentsHeader"
+            prevItem: root.prevItem
+            nextItem: root.showList ? mainButton : root.none ? emptyLook : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            linkedCrumbs: [0, 1]
+            onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
             title: qsTr("Experiments")
             subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : ExperimentWords.count(root.offers)
             Layout.fillWidth: true
@@ -164,7 +169,7 @@ FocusScope {
                 variant: "accent"
                 large: true
                 keys: [KeyLabels.enter]
-                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
                 KeyNavigation.tab: grid
                 onClicked: root.enter(root.current)
             }
@@ -214,6 +219,7 @@ FocusScope {
         AppCardGrid {
             id: grid
             objectName: "experimentGrid"
+            clickOpens: true
             visible: root.showList
             label: qsTr("Experiments")
             model: root.offers
@@ -251,12 +257,11 @@ FocusScope {
                 tagTone: card.modelData.problem !== "" ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text
-                actionText: card.line.action !== "" ? ExperimentWords.actionText(card.line.action)
-                    : card.selected && !card.unreadable ? ExperimentWords.actionText("open") : "" // lint-ok: a code, not shown
+                actionText: card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
                 actionKeys: card.line.action === "bench" ? ["1"]
-                    : card.line.action === "" || card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
+                    : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
                 onClicked: root.chosen = true
-                onActionClicked: card.line.action === "" ? root.enter(card.modelData) : root.act(card.modelData, card.line.action)
+                onActionClicked: root.act(card.modelData, card.line.action)
                 onActivated: root.chosen = true
             }
         }

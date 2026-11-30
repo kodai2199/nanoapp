@@ -21,6 +21,7 @@ from nanoapp_core.runcontrol import LeftBehind
 from tests.bridges_support import until
 from tests.experiments_screen_support import ExperimentsScreen, Make
 from tests.item_walk import walk
+from tests.test_moving_around import mouse_back
 
 pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
 
@@ -112,6 +113,11 @@ def way_escape(screen: ExperimentsScreen) -> None:
     screen.key(Qt.Key.Key_Escape)
 
 
+def way_mouse_back(screen: ExperimentsScreen) -> None:
+    """The back button of the mouse does what Esc does."""
+    mouse_back(screen.shown)
+
+
 def way_all_projects(screen: ExperimentsScreen) -> None:
     screen.shown.click(screen.find("backRow"))
 
@@ -143,6 +149,7 @@ def way_window(screen: ExperimentsScreen) -> None:
 
 WAYS: dict[str, Callable[[ExperimentsScreen], None]] = {
     "esc": way_escape,
+    "mouse back": way_mouse_back,
     "all projects": way_all_projects,
     "project": way_project,
     "user": way_user,

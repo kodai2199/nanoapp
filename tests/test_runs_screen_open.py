@@ -644,9 +644,13 @@ def test_shift_tab_from_the_first_control_leaves_to_the_side_bar_and_back(
     screen.key(Qt.Key.Key_Backtab)
     assert screen.focus_name() == "backButton"
     screen.key(Qt.Key.Key_Backtab)
+    assert (
+        screen.focus_name() == "runHeaderCrumb0"
+    )  # the crumb that links to the list (U21)
+    screen.key(Qt.Key.Key_Backtab)
     assert "sidebar" in screen.shown.focus_names()
     screen.key(Qt.Key.Key_Tab)
-    assert screen.focus_name() == "backButton"
+    assert screen.focus_name() == "runHeaderCrumb0"
 
 
 def test_the_focus_stays_in_the_page_after_each_action(

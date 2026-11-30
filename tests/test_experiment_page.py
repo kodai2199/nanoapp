@@ -654,7 +654,7 @@ def test_the_first_focus_is_the_first_field_and_tab_goes_through_the_page_in_ord
         "experimentPage" not in screen.shown.focus_names() and leaving[0] != "runPlot"
     )
     # the page comes round again from the side bar: Back, Start, Defaults, then the fields
-    rest = focus_path(screen, Qt.Key.Key_Tab, 12)
+    rest = focus_path(screen, Qt.Key.Key_Tab, 13)  # the side bar has its card now (U4)
     assert rest[-6:] == [
         "backButton",
         "startButton",

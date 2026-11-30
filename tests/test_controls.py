@@ -63,8 +63,8 @@ COMPONENTS: dict[str, str] = {
     ),
     "AppNavItem": 'AppNavItem { title: "Anna"; subtitle: "3 runs"; initials: "AR"; width: 232; hasMenu: true }',
     "AppNavLabel": 'AppNavLabel { text: "Users"; actionLabel: "New user"; width: 232 }',
-    "AppSessionCard": (
-        'AppSessionCard { caption: "Session"; initials: "AR"; userName: "Anna"; groupName: "Transfer";'
+    "AppUserProjectCard": (
+        'AppUserProjectCard { initials: "AR"; userName: "Anna"; projectName: "Transfer";'
         " width: 232 }"
     ),
     "AppContentHeader": (

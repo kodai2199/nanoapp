@@ -141,7 +141,7 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
         name: scene_rect(screen.one(name).item())
         for name in (
             "runParametersCard",
-            "runFieldsCard",
+            "runDetailsCard",
             "queueActions",
             "queueCard",
             "runPlotCard",
@@ -150,7 +150,7 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
         )
         if screen.items(name)
     }
-    assert {"runParametersCard", "runFieldsCard", "runPlotCard"} <= cards.keys()
+    assert {"runParametersCard", "runDetailsCard", "runPlotCard"} <= cards.keys()
     assert overlapping(cards) == [], cards
     body = scene_rect(screen.one("experimentBody").item())
     for name, rect in cards.items():

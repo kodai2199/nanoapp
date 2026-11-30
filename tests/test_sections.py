@@ -54,7 +54,7 @@ def test_the_side_bar_of_a_project_lists_the_three_sections(
     assert [screen.one(row).property("small") for row in ROWS.values()] == [True] * 3
     assert selected_rows(screen) == ["bench"]
     assert shown_screens(screen) == ["bench"]
-    assert screen.one("sectionsLabel").property("text") == "In this group"
+    assert screen.one("sectionsLabel").property("text") == "In this project"
 
 
 def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:

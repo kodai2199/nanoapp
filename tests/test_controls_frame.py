@@ -615,7 +615,7 @@ def test_no_qml_file_uses_a_shader_effect() -> None:
 LONGS = {
     "AppNavItem": f'AppNavItem {{ width: 232; title: "{LONG}"; subtitle: "{LONG}"; trailingText: "{LONG}"; initials: "AR"; hasMenu: true }}',
     "AppSelectCard": f'AppSelectCard {{ width: 300; title: "{LONG}"; subtitle: "{LONG}"; iconName: "folder"; tag: "Last used"; leftText: "{LONG}"; rightText: "{LONG}"; hasMenu: true }}',
-    "AppSessionCard": f'AppSessionCard {{ width: 232; caption: "{LONG}"; initials: "AR"; userName: "{LONG}"; groupName: "{LONG}" }}',
+    "AppUserProjectCard": f'AppUserProjectCard {{ width: 232; initials: "AR"; userName: "{LONG}"; projectName: "{LONG}" }}',
     "AppContentHeader": f'AppContentHeader {{ width: {MIN_WIDTH}; initials: "AR"; crumbs: ["{LONG}", "{LONG}"]; title: "{LONG}"; subtitle: "{LONG}"; AppButton {{ text: "{LONG}"; variant: "accent"; keys: ["\\u21b5"] }} }}',
     "AppStatusLine": f'AppStatusLine {{ width: {MIN_WIDTH}; stateText: "{LONG}"; hints: [{{ keys: ["Ctrl N"], label: "{LONG}" }}, {{ keys: ["Del"], label: "{LONG}" }}] }}',
     "AppDashedCard": f'AppDashedCard {{ width: 300; text: "{LONG}"; keys: ["Ctrl N"] }}',
@@ -860,7 +860,8 @@ def test_the_find_field_has_the_reference_width_in_the_gallery(
     field = next(
         i
         for i in walk(shown.window.contentItem())
-        if i.property("placeholderText") == "Find a group" and i.property("clearLabel")
+        if i.property("placeholderText") == "Find a project"
+        and i.property("clearLabel")
     )
     assert field.property("width") == 320
 

@@ -6,7 +6,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The way out of a group (or the window's close button) while a run goes or entries wait:
+// The way out of a project (or the window's close button) while a run goes or entries wait:
 // asks first (`Run.leaving` "asking"), then shows the run being stopped ("stopping", with a
 // "Leave anyway" once `Run.leaveCanForce`), and a run that would not end ("stuck"). When the run
 // has ended the sheet goes away and the outputs-to-zero sheet (ZeroingSheet) takes over. After
@@ -41,13 +41,13 @@ AppDialog {
             root.open()
     }
 
-    title: root.left ? qsTr("The group was closed")
+    title: root.left ? qsTr("The project was closed")
         : root.stuck ? qsTr("The run would not end")
         : root.stopping ? qsTr("Stopping the run…")
         : qsTr("Leave now?")
     closePolicy: root.asking || root.left ? Popup.CloseOnEscape : Popup.NoAutoClose
     // Never on "Leave anyway" (the danger button): where it is offered the focus starts on the sheet itself
-    // and the person Tabs to it; Enter on the sheet does nothing.
+    // and the user Tabs to it; Enter on the sheet does nothing.
     initialFocus: root.left ? closeButton : root.asking ? stayButton : root.contentItem
     width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
     onNeededChanged: {

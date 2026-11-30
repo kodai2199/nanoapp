@@ -75,7 +75,7 @@ FocusScope {
     readonly property Item backButton: header.linkItem
     readonly property Item firstItem: backButton
     readonly property Item lastItem: plotCard.plotItem
-    readonly property string groupName: Shell.project.split("/").join(" / ")
+    readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool queueHeld: Queue.held.code !== undefined
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
@@ -84,7 +84,7 @@ FocusScope {
     }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened
     readonly property alias body: body
-    readonly property alias fields: fieldsCard
+    readonly property alias details: detailsCard
     readonly property alias plotCard: plotCard
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
@@ -136,7 +136,7 @@ FocusScope {
             return true
         }
         const first = root.named(paramsCard, "parameterInput") // lint-ok: an item's name, not shown
-            ?? root.named(fieldsCard, "runNameInput") // lint-ok: an item's name, not shown
+            ?? root.named(detailsCard, "runNameInput") // lint-ok: an item's name, not shown
         const target = first ?? backButton
         target.forceActiveFocus(reason ?? Qt.TabFocusReason)
         return true
@@ -174,7 +174,7 @@ FocusScope {
     }
 
     // Start is there and can be pressed: it takes the focus if it waits, or if there is
-    // none; a person who moved on keeps the place.
+    // none; a user who moved on keeps the place.
     function startReady() {
         if (!root.focusPending || !startButton.visible || !startButton.enabled)
             return
@@ -208,7 +208,7 @@ FocusScope {
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
     function start() {
         root.message = ""
-        fieldsCard.commit()
+        detailsCard.commit()
         if (!root.going)
             Run.start()
     }
@@ -218,13 +218,13 @@ FocusScope {
     // One entry for each value of one parameter; the notes first, as for one entry.
     function addSeries(parameter, text) {
         root.message = ""
-        fieldsCard.commit()
+        detailsCard.commit()
         Queue.addSeries(parameter, text)
     }
 
     function addToQueue() {
         root.message = ""
-        fieldsCard.commit()
+        detailsCard.commit()
         Queue.add()
     }
 
@@ -413,8 +413,8 @@ FocusScope {
             linkName: "backButton" // lint-ok: an item's name, not shown
             onCrumbClicked: root.back()
             title: root.experiment.name ?? ""
-            subtitle: Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.groupName)
-                : qsTr("%1 · %2").arg(Shell.userName).arg(root.groupName)
+            subtitle: Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
+                : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
             beside: AppTag {
@@ -583,8 +583,8 @@ FocusScope {
                         onSwitchEdited: (name, on) => Run.setValue(name, on)
                         onDefaultsClicked: Run.defaults()
                     }
-                    RunFieldsCard {
-                        id: fieldsCard
+                    RunDetailsCard {
+                        id: detailsCard
                         editable: true
                         locked: Run.locked
                         cornerText: Run.locked ? qsTr("Notes stay editable") : qsTr("all optional")

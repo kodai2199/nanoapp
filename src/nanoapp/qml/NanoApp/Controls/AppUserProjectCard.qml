@@ -2,14 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// The card naming the session: whose it is (badge, small user name) and in which group (bold).
+// The card naming the user and the project: whose it is (badge, small user name) and which project (bold).
 Rectangle {
     id: root
 
-    property string caption
     property string initials
     property string userName
-    property string groupName
+    property string projectName
 
     implicitWidth: Theme.sidebarWidth
     implicitHeight: column.implicitHeight + Theme.space3 * 2
@@ -18,7 +17,7 @@ Rectangle {
     border.width: Theme.borderWidth
     border.color: Theme.divider
     Accessible.role: Accessible.Grouping
-    Accessible.name: groupName
+    Accessible.name: projectName
     Accessible.description: userName
 
     ColumnLayout {
@@ -28,12 +27,6 @@ Rectangle {
         anchors.margins: Theme.space3
         spacing: Theme.space2
 
-        AppLabel {
-            visible: root.caption !== ""
-            text: root.caption
-            role: "caps"
-            Layout.fillWidth: true
-        }
         RowLayout {
             spacing: Theme.space3
             Layout.fillWidth: true
@@ -56,7 +49,7 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 AppLabel {
-                    text: root.groupName
+                    text: root.projectName
                     role: "detail"
                     wrap: true
                     maximumLineCount: 2

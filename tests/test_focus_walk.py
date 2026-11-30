@@ -26,9 +26,9 @@ pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 OVERLAYS = (
     "newUserDialog",
-    "newGroupDialog",
+    "newProjectDialog",
     "removeUserDialog",
-    "removeGroupDialog",
+    "removeProjectDialog",
     "settingsSheet",
     "finder",
     "menu",
@@ -128,19 +128,19 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
             app.key(Key.Key_Escape)
             app.wait_until(lambda: shell.project == "", "out of the project")
         check(app, "stepped out")
-        assert app.focus_name() == "groupGrid"
+        assert app.focus_name() == "projectGrid"
 
     def enter_project(what: str) -> None:
         app.key(Key.Key_Return)
         wait_project(
-            app, shell.project or app.find("groupGrid").property("model")[0]["path"]
+            app, shell.project or app.find("projectGrid").property("model")[0]["path"]
         )
         check(app, what)
         in_the_project(app, what)
 
     check(app, "the start")
-    app.find("groupGrid").setProperty("currentIndex", 0)
-    assert app.focus_name() == "groupGrid"
+    app.find("projectGrid").setProperty("currentIndex", 0)
+    assert app.focus_name() == "projectGrid"
 
     # Open a project, step out, open it again.
     enter_project("open a project")
@@ -169,16 +169,16 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     # The finder runs a command (a new project dialog), then cancel.
     ctrl(Key.Key_K, "Ctrl+K again")
     opened("finder", "the finder opens again")
-    app.type("new group")
+    app.type("new project")
     app.key(Key.Key_Return)
-    opened("newGroupDialog", "the finder ran New project")
-    cancel("newGroupDialog")
+    opened("newProjectDialog", "the finder ran New project")
+    cancel("newProjectDialog")
     # The find field of the start.
     press(Key.Key_Slash, "the find field")
     app.type("zzz")
     check(app, "nothing found")
     press(Key.Key_Escape, "clear the filter")
-    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the cards")
+    app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
     # Each menu entry of a project.
     for entry, downs in (("open", 0), ("inside", 1), ("show", 2), ("trash", 3)):
         press(Key.Key_Menu, f"the project menu for {entry}")
@@ -193,16 +193,16 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
             in_the_project(app, "menu: open")
             leave()
         elif entry == "inside":
-            opened("newGroupDialog", "menu: new project inside")
-            cancel("newGroupDialog")
+            opened("newProjectDialog", "menu: new project inside")
+            cancel("newProjectDialog")
         elif entry == "show":
             app.wait_until(lambda: len(folder_opened) > before, "menu: show")
             settled(app, "menu: show")
-            assert app.focus_name() == "groupGrid"
+            assert app.focus_name() == "projectGrid"
         else:
-            opened("removeGroupDialog", "menu: trash")
-            cancel("removeGroupDialog")
-            assert app.focus_name() == "groupGrid"
+            opened("removeProjectDialog", "menu: trash")
+            cancel("removeProjectDialog")
+            assert app.focus_name() == "projectGrid"
     # Each menu entry of a user.
     press(Key.Key_Left, "to the users")
     assert app.focus_name() == "userRow"
@@ -222,14 +222,14 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     press(Key.Key_Right, "back to the cards")
     # The dialogs, confirmed and cancelled.
     ctrl(Key.Key_N, "Ctrl+N")
-    opened("newGroupDialog", "new project")
-    cancel("newGroupDialog")
+    opened("newProjectDialog", "new project")
+    cancel("newProjectDialog")
     ctrl(Key.Key_N, "Ctrl+N again")
-    opened("newGroupDialog", "new project again")
+    opened("newProjectDialog", "new project again")
     app.type(f"Fresh{round_}")
     app.key(Key.Key_Return)
     settled(app, "new project created")
-    assert app.focus_name() == "groupGrid"
+    assert app.focus_name() == "projectGrid"
     ctrl(Key.Key_U, "Ctrl+U")
     opened("newUserDialog", "new user")
     cancel("newUserDialog")
@@ -264,19 +264,19 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     settled(app, "user removed")
     app.wait_until(lambda: shell.user == "Alice", "back to Alice")
     app.wait_until(lambda: f"Fresh{round_}" in titles(app), "the project card")
-    app.find("groupGrid").forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    app.find("projectGrid").forceActiveFocus(Qt.FocusReason.TabFocusReason)
     # Select the new project card by name, remove it.
     index = titles(app).index(f"Fresh{round_}")
-    app.find("groupGrid").setProperty("currentIndex", index)
+    app.find("projectGrid").setProperty("currentIndex", index)
     press(Key.Key_Delete, "Delete on the project")
-    opened("removeGroupDialog", "remove project")
-    cancel("removeGroupDialog")
+    opened("removeProjectDialog", "remove project")
+    cancel("removeProjectDialog")
     press(Key.Key_Delete, "Delete on the project again")
-    opened("removeGroupDialog", "remove project again")
-    confirm_removal("removeGroupDialog")
+    opened("removeProjectDialog", "remove project again")
+    confirm_removal("removeProjectDialog")
     app.wait_until(lambda: f"Fresh{round_}" not in titles(app), "the project is gone")
     settled(app, "project removed")
-    assert app.focus_name() == "groupGrid"
+    assert app.focus_name() == "projectGrid"
 
 
 def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
@@ -303,7 +303,7 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     assert app.bridges.settings.setDataFolder(str(data))
     app.wait_until(lambda: shell.user != "", "a user again")
     check(app, "the data folder back")
-    assert app.focus_name() == "groupGrid"
+    assert app.focus_name() == "projectGrid"
     assert DataFolder(data).users()
 
 

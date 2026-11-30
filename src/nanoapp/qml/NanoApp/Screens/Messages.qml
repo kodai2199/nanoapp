@@ -16,7 +16,7 @@ QtObject {
         return qsTr("NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.")
     }
 
-    // Why New user and New group are disabled while the data folder cannot be used.
+    // Why New user and New project are disabled while the data folder cannot be used.
     function blocked() {
         return qsTr("The data folder cannot be used. Choose another one in Settings first.")
     }
@@ -107,7 +107,7 @@ QtObject {
         case "count-changed":
             return qsTr("The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.").arg(detail)
         case "separator":
-            return qsTr("A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.")
+            return qsTr("A name cannot contain a slash or a backslash. To put a project inside another, choose it under “Inside”.")
         case "invalid":
             return qsTr("“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.").arg(detail)
         case "os-error":
@@ -115,7 +115,7 @@ QtObject {
         case "damaged-settings":
             return qsTr("The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.").arg(detail)
         case "damaged-user-settings":
-            return qsTr("The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.").arg(detail)
+            return qsTr("The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.").arg(detail)
         default:
             return detail !== ""
                 ? qsTr("Something went wrong: %1").arg(detail)

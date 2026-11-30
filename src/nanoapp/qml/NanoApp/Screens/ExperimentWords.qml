@@ -90,7 +90,7 @@ QtObject {
         case "unknown-experiment":
             return qsTr("This experiment is not there any more")
         case "closed":
-            return qsTr("The group is closing")
+            return qsTr("The project is closing")
         case "unavailable":
             return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Runs are not available")
         default:
@@ -120,7 +120,7 @@ QtObject {
         }
     }
 
-    // The tag of the experiment opened last: the name the groups of the start screen give theirs.
+    // The tag of the experiment opened last: the name the projects of the start screen give theirs.
     function lastOpened() {
         return qsTr("Last opened")
     }
@@ -329,7 +329,7 @@ QtObject {
         if (action === "add" || action === "addSeries") {
             switch (code) {
             case "leaving":
-                return qsTr("Could not add to the queue: the group is being left")
+                return qsTr("Could not add to the queue: the project is being left")
             case "internal":
                 return qsTr("Could not add to the queue: something went wrong inside NanoApp")
             default:
@@ -342,7 +342,7 @@ QtObject {
         case "no-bench":
             return qsTr("The bench is not open")
         case "leaving":
-            return qsTr("The group is being left: the queue cannot change")
+            return qsTr("The project is being left: the queue cannot change")
         case "locked":
             return qsTr("Cannot edit while a run goes: the form is locked")
         case "entry-lost":
@@ -374,7 +374,7 @@ QtObject {
     }
 
     // The tone of a hold line: red where outputs may be live or the run failed, amber where the queue
-    // only waits for the person ("danger" or "warning", by the hold's code).
+    // only waits for the user ("danger" or "warning", by the hold's code).
     function heldTone(code) {
         return code === "not-safe" || code === "failed" ? "danger" : "warning" // lint-ok: name or a tone code, not shown
     }
@@ -413,7 +413,7 @@ QtObject {
         return held.sentence ?? qsTr("Cannot start")
     }
 
-    // Leaving the group while a run goes or entries wait (`Run.leaveFacts`, `leaveReason`).
+    // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `leaveReason`).
     function leaveRun(title) {
         return qsTr("A run is going: %1. Stop it and leave?").arg(title)
     }
@@ -426,9 +426,9 @@ QtObject {
         return qsTr("The queue is on; leaving switches it off.")
     }
 
-    // What "Leave anyway" will do: while stopping it ends the program; once stuck (that did not work) it closes the group regardless.
+    // What "Leave anyway" will do: while stopping it ends the program; once stuck (that did not work) it closes the project regardless.
     function leaveForce(stuck) {
-        return stuck ? qsTr("Leave anyway closes the group without waiting; the program and the instruments may be left as they are.")
+        return stuck ? qsTr("Leave anyway closes the project without waiting; the program and the instruments may be left as they are.")
             : qsTr("Leave anyway ends the run's program; the instruments may be left as they are.")
     }
 
@@ -442,7 +442,7 @@ QtObject {
 
     // What the forced way out left behind (`refused("leaveAnyway", "abandoned", ...)`).
     function leftRun(title) {
-        return qsTr("The group was closed and the run %1 was abandoned.").arg(title)
+        return qsTr("The project was closed and the run %1 was abandoned.").arg(title)
     }
 
     function leftWorkers(count) {

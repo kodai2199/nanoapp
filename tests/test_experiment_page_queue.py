@@ -116,7 +116,7 @@ def test_the_buttons_sit_under_the_form_in_its_column(
 ) -> None:
     page = form_page(experiments_screen)
     screen = page.screen
-    fields = screen.one("runFieldsCard")
+    fields = screen.one("runDetailsCard")
     add = screen.one("addToQueueButton")
     series = screen.one("addSeriesButton")
     left = fields.rect_in(page.root())
@@ -153,7 +153,7 @@ def test_the_card_is_below_the_form_and_inside_the_column(
     page = form_page(experiments_screen, "queue-idle")
     screen = page.screen
     draw(page)
-    fields = screen.one("runFieldsCard").rect_in(page.root())
+    fields = screen.one("runDetailsCard").rect_in(page.root())
     card = screen.one("queueCard").rect_in(page.root())
     assert card.top() >= fields.bottom() - 1
     assert card.left() == pytest.approx(fields.left(), abs=1)
@@ -277,7 +277,7 @@ def test_adding_works_after_a_run(experiments_screen: Make) -> None:
         ("missing-role", ["gate"], "Needs gate: no channel chosen"),
         ("no-limits", ["gate"], "gate has no limits"),
         ("refused", ["The gate is out of range"], "The gate is out of range"),
-        ("leaving", "", "the group is being left"),
+        ("leaving", "", "the project is being left"),
         ("internal", "boom", "something went wrong inside NanoApp"),
     ],
 )
@@ -398,7 +398,7 @@ def test_edit_while_a_run_goes_is_refused_and_says_so(
     [
         ("not-found", 4, "That entry is not in the queue any more"),
         ("no-bench", "", "The bench is not open"),
-        ("leaving", "", "The group is being left: the queue cannot change"),
+        ("leaving", "", "The project is being left: the queue cannot change"),
         ("internal", "boom", "Something went wrong inside NanoApp"),
     ],
 )
@@ -880,7 +880,7 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
             ["gate", "2.0"],
             "Could not continue: gate is at 2.000 V: bring outputs to zero first",
         ),
-        ("run", "leaving", "", "The group is being left: the queue cannot change"),
+        ("run", "leaving", "", "The project is being left: the queue cannot change"),
         ("proceed", "internal", "boom", "Something went wrong inside NanoApp"),
     ],
 )
@@ -1118,7 +1118,7 @@ def test_the_series_dialog_opens_with_nothing_left_of_the_last_time(
         ("below-min", [0.0, 0.001, "V"], "0 V is below the lowest value, 0.001 V"),
         ("not-a-number", ["abc"], "\u201cabc\u201d is not a number"),
         ("missing-role", ["gate"], "Needs gate: no channel chosen"),
-        ("leaving", "", "the group is being left"),
+        ("leaving", "", "the project is being left"),
     ],
 )
 def test_a_refused_series_is_said_on_the_page(

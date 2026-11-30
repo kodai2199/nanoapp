@@ -5,14 +5,14 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The side bar of the frame. At start it lists the users; inside a group it shows the session and what the
-// group holds. The foot (Settings, language, appearance) is the same in every state.
+// The side bar of the frame. At start it lists the users; inside a project it shows the session and what the
+// project holds. The foot (Settings, language, appearance) is the same in every state.
 AppSidebar {
     id: root
     objectName: "sidebar"
 
     name: qsTr("NanoApp")
-    property bool inGroup: false
+    property bool inProject: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
@@ -25,17 +25,17 @@ AppSidebar {
     signal removeUser(var row)
     signal userMenu(var row, Item anchor, point where)
     signal settings
-    // A section of the group was chosen: Enter, a click or its key (the frame sets Shell.section).
+    // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.section).
     signal sectionChosen(string name)
     signal back
     // Right leaves the side bar for the content.
     signal enterContent
     // Tab order across the frame: the item Tab goes to from the last row of the top part (the start's first
-    // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a group.
+    // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a project.
     property Item afterTop
     property Item beforeFoot
-    readonly property Item lastTop: root.inGroup ? runsRow : newUserRow
-    readonly property Item firstFoot: root.inGroup ? backRow : settingsRow
+    readonly property Item lastTop: root.inProject ? runsRow : newUserRow
+    readonly property Item firstFoot: root.inProject ? backRow : settingsRow
 
     function dateOf(text, format) {
         return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
@@ -128,8 +128,8 @@ AppSidebar {
 
     AppNavLabel {
         id: usersLabel
-        visible: !root.inGroup
-        text: qsTr("Users")
+        visible: !root.inProject
+        text: qsTr("Who is measuring?")
         actionLabel: qsTr("New user")
         actionEnabled: root.blockedReason === ""
         actionReason: root.blockedReason
@@ -139,7 +139,7 @@ AppSidebar {
         Component.onCompleted: plus.objectName = "newUserPlus"
     }
     Repeater {
-        model: root.inGroup ? [] : Users.users
+        model: root.inProject ? [] : Users.users
 
         AppNavItem {
             id: row
@@ -162,7 +162,7 @@ AppSidebar {
     AppNavItem {
         id: newUserRow
         objectName: "newUserRow"
-        visible: !root.inGroup
+        visible: !root.inProject
         small: true
         title: qsTr("New user")
         iconName: "user-plus"
@@ -174,24 +174,23 @@ AppSidebar {
         onActivated: root.newUser()
     }
 
-    AppSessionCard {
-        visible: root.inGroup
-        caption: qsTr("Session")
+    AppUserProjectCard {
+        visible: root.inProject
         initials: root.chosen?.initials ?? ""
         userName: Shell.userName
-        groupName: Shell.project.split("/").pop()
+        projectName: Shell.project.split("/").pop()
         Layout.fillWidth: true
     }
     AppNavLabel {
         objectName: "sectionsLabel"
-        visible: root.inGroup
-        text: qsTr("In this group")
+        visible: root.inProject
+        text: qsTr("In this project")
         Layout.topMargin: Theme.space3
     }
     AppNavItem {
         id: benchRow
         objectName: "benchRow"
-        visible: root.inGroup
+        visible: root.inProject
         title: qsTr("Bench")
         iconName: "cable"
         small: true
@@ -203,7 +202,7 @@ AppSidebar {
     AppNavItem {
         id: experimentsRow
         objectName: "experimentsRow"
-        visible: root.inGroup
+        visible: root.inProject
         title: qsTr("Experiments")
         iconName: "flask-conical"
         small: true
@@ -216,7 +215,7 @@ AppSidebar {
     AppNavItem {
         id: runsRow
         objectName: "runsRow"
-        visible: root.inGroup
+        visible: root.inProject
         title: qsTr("Runs")
         iconName: "list"
         small: true
@@ -227,7 +226,7 @@ AppSidebar {
         onActivated: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
     }
     Item {
-        visible: root.inGroup
+        visible: root.inProject
         Layout.fillHeight: true
     }
 
@@ -235,9 +234,9 @@ AppSidebar {
         AppNavItem {
             id: backRow
             objectName: "backRow"
-            visible: root.inGroup
+            visible: root.inProject
             small: true
-            title: qsTr("All groups")
+            title: qsTr("All projects")
             iconName: "arrow-left"
             keys: [KeyLabels.esc]
             KeyNavigation.backtab: root.beforeFoot

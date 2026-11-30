@@ -8,13 +8,13 @@ import NanoApp.Bridge
 
 // The window: one frame in every state. The side bar on the left, the header, the body and the status line
 // on the right; the finder, the menus, the sheet and the dialogs float above it. What is on screen follows
-// `Shell`: a group in it means the bench, none means the start.
+// `Shell`: a project in it means the bench, none means the start.
 ApplicationWindow {
     id: win
 
-    readonly property bool inGroup: Shell.project !== ""
-    readonly property bool overlayOpen: newUser.opened || newGroup.opened || removeUser.opened
-        || removeGroup.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
+    readonly property bool inProject: Shell.project !== ""
+    readonly property bool overlayOpen: newUser.opened || newProject.opened || removeUser.opened
+        || removeProject.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
         || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
     // A failure outside a dialog, as a sentence.
     // The data folder cannot be used: nothing can be made in it.
@@ -30,8 +30,8 @@ ApplicationWindow {
             settings.message = sentence
         else if (own === "users" && newUser.opened)
             newUser.error = sentence
-        else if (own === "groups" && newGroup.opened)
-            newGroup.error = sentence
+        else if (own === "projects" && newProject.opened)
+            newProject.error = sentence
         else
             win.message = sentence
         // What it names is gone: show the lists as they are now.
@@ -46,10 +46,10 @@ ApplicationWindow {
         Finder.refresh()
     }
 
-    // The rule of the focus: after every change of state (a user or group chosen or left, an
+    // The rule of the focus: after every change of state (a user or project chosen or left, an
     // overlay closed, a list changed, the data folder changed, a row or card removed) it goes to
-    // the main item of the state now shown: the current card of the groups, the Bench row inside
-    // a group, the main button of the welcome; with a ring when the focus last came by keyboard.
+    // the main item of the state now shown: the current card of the projects, the Bench row inside
+    // a project, the main button of the welcome; with a ring when the focus last came by keyboard.
     property bool byKeyboard: true
 
     function focusMain() {
@@ -57,13 +57,13 @@ ApplicationWindow {
         if (leavingSheet.opened)
             return
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
-        if (win.inGroup && Shell.section === "runs") {
+        if (win.inProject && Shell.section === "runs") {
             if (!runsScreen.focusMain(reason))
                 nav.focusSection(reason)
-        } else if (win.inGroup && Shell.section === "experiments") {
+        } else if (win.inProject && Shell.section === "experiments") {
             if (!win.sectionScreen.focusMain(reason))
                 nav.focusSection(reason)
-        } else if (win.inGroup) {
+        } else if (win.inProject) {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
             if (!bench.leaving && !bench.focusMain(reason))
                 nav.focusBench(reason)
@@ -72,13 +72,13 @@ ApplicationWindow {
     }
 
     // Whether the Experiments section shows an experiment's page instead of the list: an experiment is open
-    // (`Run.experiment.ref`) and the person did not go back to the list since it was opened. `Run` has no
+    // (`Run.experiment.ref`) and the user did not go back to the list since it was opened. `Run` has no
     // slot that closes the experiment, so Esc sets `pageClosed`; opening one (`Experiments.done("open")`, or
     // `Runs.valuesWanted`: use a past run's values) resets it.
     property bool pageClosed: false
     readonly property bool showsExperimentPage: Run.experiment.ref !== undefined && !win.pageClosed
 
-    // The section of the group that is shown: its screen.
+    // The section of the project that is shown: its screen.
     readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
         : Shell.section === "experiments" ? (win.showsExperimentPage ? experimentPage : experiments) : bench
 
@@ -90,17 +90,17 @@ ApplicationWindow {
         win.changed()
     }
 
-    // Esc, Alt+Left: one step back; the first screen of a section leaves the group.
+    // Esc, Alt+Left: one step back; the first screen of a section leaves the project.
     function back() {
         if (Shell.section === "runs" && runsScreen.back())
             return
         if (Shell.section === "experiments" && win.showsExperimentPage) {
-            experimentPage.fields.commit()
+            experimentPage.details.commit()
             win.pageClosed = true
             win.changed()
             return
         }
-        win.leaveGroup()
+        win.leaveProject()
     }
 
     // Does the focus sit on something that can be used, in the frame?
@@ -146,12 +146,12 @@ ApplicationWindow {
         newUser.open()
     }
 
-    function askNewGroup(inside) {
-        if (win.inGroup || Shell.user === "" || win.blocked)
+    function askNewProject(inside) {
+        if (win.inProject || Shell.user === "" || win.blocked)
             return
         win.message = ""
-        newGroup.inside = inside
-        newGroup.open()
+        newProject.inside = inside
+        newProject.open()
     }
 
     function askRemoveUser(row) {
@@ -165,15 +165,15 @@ ApplicationWindow {
         removeUser.open()
     }
 
-    function askRemoveGroup(row) {
+    function askRemoveProject(row) {
         win.message = ""
         const runs = Projects.runCount(row.path)
         if (win.message !== "")
             return
-        removeGroup.path = row.path
-        removeGroup.name = row.name
-        removeGroup.runs = runs
-        removeGroup.open()
+        removeProject.path = row.path
+        removeProject.name = row.name
+        removeProject.runs = runs
+        removeProject.open()
     }
 
     function openUserMenu(row, anchor, where) {
@@ -187,11 +187,11 @@ ApplicationWindow {
         menu.openAt(anchor, where)
     }
 
-    function openGroupMenu(row, anchor, where) {
-        win.menuTarget = { kind: "group", row: row }
+    function openProjectMenu(row, anchor, where) {
+        win.menuTarget = { kind: "project", row: row }
         menu.items = [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], iconName: "folder-open" },  // lint-ok: open are codes or formats, not shown
-            { id: "inside", text: qsTr("New group inside"), iconName: "folder-plus" },  // lint-ok: inside are codes or formats, not shown
+            { id: "inside", text: qsTr("New project inside"), iconName: "folder-plus" },  // lint-ok: inside are codes or formats, not shown
             { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: trash are codes or formats, not shown
@@ -207,23 +207,23 @@ ApplicationWindow {
         if (id === "show")
             target.kind === "user" ? Users.openFolder(target.row.folder) : Projects.openFolder(target.row.path)
         else if (id === "trash")
-            target.kind === "user" ? win.askRemoveUser(target.row) : win.askRemoveGroup(target.row)
+            target.kind === "user" ? win.askRemoveUser(target.row) : win.askRemoveProject(target.row)
         else if (id === "open")
             Shell.chooseProject(target.row.path)
         else if (id === "inside")
-            win.askNewGroup(target.row.path)
+            win.askNewProject(target.row.path)
     }
 
-    // The user was picked in the side bar: choose and go on to the groups.
-    function chooseUser(folder, toGroups) {
+    // The user was picked in the side bar: choose and go on to the projects.
+    function chooseUser(folder, toProjects) {
         if (folder !== Shell.user)
             Shell.chooseUser(folder)
-        else if (toGroups)
+        else if (toProjects)
             win.changed()
     }
 
     // Always through the bench: it brings outputs to zero first, and the sheet shows it.
-    function leaveGroup() {
+    function leaveProject() {
         Bench.leave()
     }
 
@@ -232,7 +232,7 @@ ApplicationWindow {
 
     // Commands of a run and the queue, only while they can act (the finder lists them as they are).
     readonly property var runCommands: {
-        if (!win.inGroup)
+        if (!win.inProject)
             return []
         const list = []
         const free = !Run.busy && Run.leaving === "" && !Queue.on
@@ -299,8 +299,8 @@ ApplicationWindow {
         }
         if (win.runRunCommand(id))
             return
-        if (id === "new-group") {
-            win.askNewGroup("")
+        if (id === "new-project") {
+            win.askNewProject("")
         } else if (id === "new-user") {
             win.askNewUser()
         } else if (id === "settings") {
@@ -324,7 +324,7 @@ ApplicationWindow {
 
     function registerCommands() {
         const commands = [
-            { id: "new-group", title: qsTr("New group") },  // lint-ok: new-group are codes or formats, not shown
+            { id: "new-project", title: qsTr("New project") },  // lint-ok: new-project are codes or formats, not shown
             { id: "new-user", title: qsTr("New user") },  // lint-ok: new-user are codes or formats, not shown
             { id: "settings", title: qsTr("Settings") },  // lint-ok: settings are codes or formats, not shown
             { id: "scheme-light", title: qsTr("Appearance: Light") },  // lint-ok: scheme-light are codes or formats, not shown
@@ -340,7 +340,7 @@ ApplicationWindow {
         }
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
-        if (win.inGroup) {
+        if (win.inProject) {
             commands.push({ id: "section-bench", title: qsTr("Go to the bench") }, // lint-ok: section-bench are codes or formats, not shown
                           { id: "section-experiments", title: qsTr("Go to experiments") }, // lint-ok: section-experiments are codes or formats, not shown
                           { id: "section-runs", title: qsTr("Go to runs") }) // lint-ok: section-runs are codes or formats, not shown
@@ -366,7 +366,7 @@ ApplicationWindow {
             return ""
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "settings": "settings", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -395,7 +395,7 @@ ApplicationWindow {
     minimumHeight: Theme.windowMinHeight
     visible: true
     color: Theme.surfaceCanvas
-    title: win.inGroup ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")
+    title: win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")
 
     Component.onCompleted: {
         Shell.restore()
@@ -409,7 +409,7 @@ ApplicationWindow {
             win.byKeyboard = control.visualFocus
     }
     onOverlayOpenChanged: Qt.callLater(win.settle)
-    onInGroupChanged: {
+    onInProjectChanged: {
         win.registerCommands()
         win.changed()
     }
@@ -435,7 +435,7 @@ ApplicationWindow {
                 Shell.saveWindowSize(win.width, win.height)
         }
     }
-    onShowsExperimentPageChanged: if (win.inGroup && Shell.section === "experiments") win.changed()
+    onShowsExperimentPageChanged: if (win.inProject && Shell.section === "experiments") win.changed()
     onWidthChanged: sizeTimer.restart()
     onHeightChanged: sizeTimer.restart()
 
@@ -458,7 +458,7 @@ ApplicationWindow {
     Connections {
         target: Projects
         function onProjectsChanged() { Qt.callLater(win.settle) }
-        function onFailed(code, detail) { win.fail(code, detail, "groups") }  // lint-ok: a code or a format, not shown
+        function onFailed(code, detail) { win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Experiments
@@ -505,7 +505,7 @@ ApplicationWindow {
         function onLanguagesChanged() { win.registerCommands() }
     }
 
-    // Ctrl+1 .. Ctrl+3 choose the section from anywhere in a group, a text field included (which
+    // Ctrl+1 .. Ctrl+3 choose the section from anywhere in a project, a text field included (which
     // would type the digit when it is plain). A held key changes it once.
     Instantiator {
         model: ["bench", "experiments", "runs"]  // lint-ok: codes, not shown
@@ -514,7 +514,7 @@ ApplicationWindow {
             required property string modelData
             sequence: "Ctrl+" + (index + 1)
             autoRepeat: false
-            enabled: win.inGroup && !win.overlayOpen
+            enabled: win.inProject && !win.overlayOpen
             onActivated: win.chooseSection(modelData)
         }
     }
@@ -535,23 +535,23 @@ ApplicationWindow {
                 win.openFinder("")
             else if (ctrl && event.key === Qt.Key_Comma)
                 settings.open()
-            else if (ctrl && event.key === Qt.Key_I && win.inGroup)
+            else if (ctrl && event.key === Qt.Key_I && win.inProject)
                 bench.openAdd()
-            else if (ctrl && event.key === Qt.Key_N && !win.inGroup)
-                win.askNewGroup("")
-            else if (ctrl && event.key === Qt.Key_U && !win.inGroup)
+            else if (ctrl && event.key === Qt.Key_N && !win.inProject)
+                win.askNewProject("")
+            else if (ctrl && event.key === Qt.Key_U && !win.inProject)
                 win.askNewUser()
-            else if (event.key === Qt.Key_Slash && !ctrl && !win.inGroup && start.findField.visible)
+            else if (event.key === Qt.Key_Slash && !ctrl && !win.inProject && start.findField.visible)
                 start.focusFind()
-            else if (event.key === Qt.Key_Slash && !ctrl && win.inGroup && Shell.section === "runs" && !runsScreen.opened)
+            else if (event.key === Qt.Key_Slash && !ctrl && win.inProject && Shell.section === "runs" && !runsScreen.opened)
                 runsScreen.focusFind()
-            else if (event.key === Qt.Key_Escape && !win.inGroup && start.query !== "") {
+            else if (event.key === Qt.Key_Escape && !win.inProject && start.query !== "") {
                 start.clearFilter()
                 start.focusMain()
             } else if ((event.key === Qt.Key_Escape
-                        || event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier)) && win.inGroup)
+                        || event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier)) && win.inProject)
                 win.back()
-            else if (win.inGroup && !ctrl && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+            else if (win.inProject && !ctrl && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                      && event.key >= Qt.Key_1 && event.key <= Qt.Key_3)
                 win.chooseSection(["bench", "experiments", "runs"][event.key - Qt.Key_1])  // lint-ok: codes, not shown
             else if (!win.typed(event))
@@ -569,7 +569,7 @@ ApplicationWindow {
 
                 Navigation {
                     id: nav
-                    inGroup: win.inGroup
+                    inProject: win.inProject
         blockedReason: win.blocked ? Messages.blocked() : ""
                     Layout.fillHeight: true
                     Layout.preferredWidth: Theme.sidebarWidth
@@ -579,11 +579,11 @@ ApplicationWindow {
                     onRemoveUser: row => win.askRemoveUser(row)
                     onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
                     onSettings: settings.open()
-                    onBack: win.leaveGroup()
+                    onBack: win.leaveProject()
                     onSectionChosen: name => win.chooseSection(name)
                     onEnterContent: win.focusMain()
-                    afterTop: win.inGroup ? win.sectionScreen.firstItem : start.firstItem
-                    beforeFoot: win.inGroup ? win.sectionScreen.lastItem : start.lastItem
+                    afterTop: win.inProject ? win.sectionScreen.firstItem : start.firstItem
+                    beforeFoot: win.inProject ? win.sectionScreen.lastItem : start.lastItem
                 }
                 ColumnLayout {
                     spacing: 0
@@ -594,7 +594,7 @@ ApplicationWindow {
                     AppBanner {
                         id: notSafeBanner
                         objectName: "notSafeBanner"
-                        visible: win.inGroup && Shell.section !== "bench" && bench.notSafe.length > 0
+                        visible: win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
                         text: bench.notSafeBanner.text
                         actionLabel: bench.notSafeBanner.back ? qsTr("Outputs to zero") : qsTr("Try again")
                         actionButton.objectName: "notSafeBannerAction"
@@ -608,15 +608,15 @@ ApplicationWindow {
                         StartScreen {
                             id: start
                             anchors.fill: parent
-                            visible: !win.inGroup
+                            visible: !win.inProject
                             message: win.message
                             onMessageClosed: win.message = ""
                             onOpenSettings: settings.open()
                             onNewUser: win.askNewUser()
-                            onNewGroup: inside => win.askNewGroup(inside)
+                            onNewProject: inside => win.askNewProject(inside)
                 onStateChanged: Qt.callLater(win.settle)
-                            onRemoveGroup: row => win.askRemoveGroup(row)
-                            onGroupMenu: (row, anchor, where) => win.openGroupMenu(row, anchor, where)
+                            onRemoveProject: row => win.askRemoveProject(row)
+                            onProjectMenu: (row, anchor, where) => win.openProjectMenu(row, anchor, where)
                             onEnterSidebar: nav.focusChosen(Qt.TabFocusReason)
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
@@ -624,7 +624,7 @@ ApplicationWindow {
                         BenchScreen {
                             id: bench
                             anchors.fill: parent
-                            visible: win.inGroup && Shell.section === "bench"
+                            visible: win.inProject && Shell.section === "bench"
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
@@ -633,7 +633,7 @@ ApplicationWindow {
                         RunsScreen {
                             id: runsScreen
                             anchors.fill: parent
-                            visible: win.inGroup && Shell.section === "runs"
+                            visible: win.inProject && Shell.section === "runs"
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
@@ -644,7 +644,7 @@ ApplicationWindow {
                             id: experimentsStack
                             objectName: "experimentsStack"
                             anchors.fill: parent
-                            visible: win.inGroup && Shell.section === "experiments"
+                            visible: win.inProject && Shell.section === "experiments"
                             currentIndex: win.showsExperimentPage ? 1 : 0
 
                             ExperimentsScreen {
@@ -676,10 +676,10 @@ ApplicationWindow {
             id: statusLine
             objectName: "statusLine"
             readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
-            trailingShown: win.inGroup && entries.length > 0
+            trailingShown: win.inProject && entries.length > 0
             stateText: trailingShown ? "" : qsTr("No instruments in use")
             hints: {
-                if (win.inGroup)
+                if (win.inProject)
                     return win.sectionScreen.hints
                 if (win.blocked)
                     return [{ keys: [KeyLabels.ctrlComma], label: qsTr("settings") },
@@ -687,16 +687,16 @@ ApplicationWindow {
                 if (start.welcome)
                     return [{ keys: [KeyLabels.ctrlU], label: qsTr("new user") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
-                if (start.noGroups)
-                    return [{ keys: [KeyLabels.ctrlN], label: qsTr("new group") },
+                if (start.noProjects)
+                    return [{ keys: [KeyLabels.ctrlN], label: qsTr("new project") },
                             { keys: [KeyLabels.ctrlU], label: qsTr("new user") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
                 if (start.nothingFound)
                     return [{ keys: [KeyLabels.esc], label: qsTr("clear the filter") },
-                            { keys: [KeyLabels.ctrlN], label: qsTr("new group") }]
+                            { keys: [KeyLabels.ctrlN], label: qsTr("new project") }]
                 return [{ keys: KeyLabels.arrows, label: qsTr("move") },
                         { keys: [KeyLabels.enter], label: qsTr("open") },
-                        { keys: [KeyLabels.ctrlN], label: qsTr("new group") },
+                        { keys: [KeyLabels.ctrlN], label: qsTr("new project") },
                         { keys: [KeyLabels.slash], label: qsTr("find") },
                         { keys: [KeyLabels.del], label: qsTr("move to trash") }]
             }
@@ -778,7 +778,7 @@ ApplicationWindow {
             // What a run says on every section: its state and, while it goes, how long (it is the Experiments page's too).
             AppLabel {
                 objectName: "statusRun"
-                visible: win.inGroup && text !== ""
+                visible: win.inProject && text !== ""
                 text: {
                     const run = Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
                     return Queue.on && Queue.total > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, run) : run
@@ -792,7 +792,7 @@ ApplicationWindow {
             // The PC may sleep during the run: said quietly here and on the page.
             AppLabel {
                 objectName: "statusAwake"
-                visible: win.inGroup && Run.awakeProblem !== ""
+                visible: win.inProject && Run.awakeProblem !== ""
                 text: Run.awakeProblem
                 role: "detail"
                 color: Theme.warning
@@ -816,8 +816,8 @@ ApplicationWindow {
         }
     }
 
-    NewGroupDialog {
-        id: newGroup
+    NewProjectDialog {
+        id: newProject
         onSubmitted: (name, inside) => {
             const path = Projects.createIn(inside, name)
             if (path === "")
@@ -853,15 +853,15 @@ ApplicationWindow {
     }
 
     AppConfirmDialog {
-        id: removeGroup
+        id: removeProject
 
         property string path
         property string name
         property int runs
 
-        objectName: "removeGroupDialog"
+        objectName: "removeProjectDialog"
         title: qsTr("Move %1 to the trash?").arg(name)
-        message: qsTr("The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.", "", runs)
+        message: qsTr("The project and its %n run(s) move to the trash. Nothing is deleted outright.", "", runs)
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
         danger: true
@@ -892,7 +892,7 @@ ApplicationWindow {
     AppFinder {
         id: finder
         objectName: "finder"
-        placeholderText: qsTr("Find a user, a group or a command")
+        placeholderText: qsTr("Find a user, a project or a command")
         emptyText: qsTr("Nothing found")
         results: win.found.map(entry => ({
             kind: entry.kind,
@@ -900,7 +900,7 @@ ApplicationWindow {
             subtitle: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)
                 ? nav.runsText(Users.users.find(user => user.folder === entry.user).runs, "") : "")
                 : entry.subtitle,
-            trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("group")
+            trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("project")
                 : win.sectionKeys[entry.command] ?? qsTr("command"),
             iconName: win.finderIcon(entry),
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""

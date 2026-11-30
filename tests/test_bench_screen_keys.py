@@ -176,7 +176,7 @@ def press_hint(screen: Screen, label: str, section: str) -> None:
         until(lambda: "choose" in hints(screen), what="the list open")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: "choose" not in hints(screen), what="the list closed")
-    elif label == "groups":
+    elif label == "projects":
         return  # leaves the project: pressed last by the caller
     else:
         pytest.fail(f"a hint nobody tests: {label!r}")
@@ -218,7 +218,7 @@ def test_every_hinted_key_does_what_its_hint_says(
     screen.shown.settle()
     labels = hints(screen)
     assert labels, state
-    assert "groups" in labels and "find" in labels
+    assert "projects" in labels and "find" in labels
     for label in labels:
         press_hint(screen, label, section)
         assert usable(screen), label
@@ -234,7 +234,7 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
         "add instrument",
         "remove",
         "find",
-        "groups",
+        "projects",
     ]
     assert hint_keys(screen)["add instrument"] == ["Ctrl I"]
     grid = screen.find("instrumentGrid")
@@ -242,7 +242,7 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
     screen.shown.settle()
     assert hints(screen)[1] == "connect"
     screen.focus_on(screen.field(screen.items("channelChoice")[0]))
-    assert hints(screen) == ["next field", "open", "add instrument", "find", "groups"]
+    assert hints(screen) == ["next field", "open", "add instrument", "find", "projects"]
     screen.ctrl(Qt.Key.Key_I)
     screen.open_sheet("addInstrumentSheet")
     assert hints(screen)[-1] == "close"
@@ -465,7 +465,7 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
 
 # --- the hints are true for the item that has the focus (card and add sheet) -------------------
 
-TAIL = ["add instrument", "find", "groups"]
+TAIL = ["add instrument", "find", "projects"]
 
 
 def focus_card_item(screen: Screen, kind: str) -> None:

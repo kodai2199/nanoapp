@@ -136,6 +136,7 @@ def test_run_switches_the_queue_on_off_the_window_thread(queue_set: QueueSet) ->
     until(lambda: queue_set.queue.on, what="the queue on")
     assert queue_set.fake.threads["run"] != threading.current_thread().name
     assert (queue_set.queue.position, queue_set.queue.total) == (1, 2)
+    until(lambda: seen, what="the job's end")  # told after the queue is on
     assert seen == [("run", "")]
 
 

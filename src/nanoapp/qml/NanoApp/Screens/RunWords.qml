@@ -177,7 +177,7 @@ QtObject {
     function reason(code, detail) {
         switch (code) {
         case "not-found":
-            return qsTr("it is not in this group any more")
+            return qsTr("it is not in this project any more")
         case "unreadable":
             return qsTr("its record cannot be read")
         case "newer-format":

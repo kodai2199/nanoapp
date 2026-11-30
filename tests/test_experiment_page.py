@@ -498,7 +498,7 @@ BLOCKERS = [
     ),
     ("unavailable", ("No uv here",), "No uv here", ""),
     ("unavailable", (), "Runs are not available", ""),
-    ("closed", (), "The group is closing", ""),
+    ("closed", (), "The project is closing", ""),
     ("something-new", (), "Cannot start", ""),
 ]
 

@@ -23,7 +23,7 @@ FocusScope {
     readonly property Item lastItem: logCard.view
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
-    readonly property alias fields: fieldsCard
+    readonly property alias details: detailsCard
     readonly property alias plotCard: plotCard
     readonly property alias logCard: logCard
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
@@ -42,7 +42,7 @@ FocusScope {
 
     // The notes field keeps what was typed when it is left; the page closing says so first.
     function commit() {
-        fieldsCard.commit()
+        detailsCard.commit()
     }
 
     function holds(ancestor, item) {
@@ -207,8 +207,8 @@ FocusScope {
                         cornerText: qsTr("as they ran")
                         parameters: root.parameters
                     }
-                    RunFieldsCard {
-                        id: fieldsCard
+                    RunDetailsCard {
+                        id: detailsCard
                         name: root.run.name ?? ""
                         sample: root.run.sample ?? ""
                         notes: root.run.notes ?? ""

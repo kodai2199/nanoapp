@@ -5,7 +5,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The experiments of a group: one card for each experiment the plugins offer, with the one line that
+// The experiments of a project: one card for each experiment the plugins offer, with the one line that
 // says whether it can start and the way out of what stops it; a plugin that cannot be read has its own
 // card and cannot be opened. Shows what `Experiments` says and passes keys and clicks back; the words
 // are in `ExperimentWords`. The page of an experiment is shown by the section in place of this list.
@@ -35,7 +35,7 @@ FocusScope {
     property string message
     // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
     property real now: Date.now() / 1000
-    // True once the person moved the selection: the first one is the last used experiment.
+    // True once the user moved the selection: the first one is the last used experiment.
     property bool chosen: false
     property bool picking: false
 

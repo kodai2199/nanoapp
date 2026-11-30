@@ -154,10 +154,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>groups</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>add instrument</source>
         <translation type="unfinished"></translation>
     </message>
@@ -219,6 +215,10 @@
     </message>
     <message>
         <source>open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>projects</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -310,7 +310,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Say which channel each role of the group uses.</source>
+        <source>Say which channel each role of the project uses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Roles · this project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -335,10 +339,6 @@
     </message>
     <message>
         <source>Instrument menu</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channels · this group</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -551,10 +551,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The bench file of this group could not be read. A copy is kept in %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 is declared as two different kinds: %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -648,6 +644,10 @@
     </message>
     <message>
         <source>Preparing the driver (first time only) · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bench file of this project could not be read. A copy is kept in %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -947,7 +947,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The group is closing</source>
+        <source>The project is closing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1175,7 +1175,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Could not add to the queue: the group is being left</source>
+        <source>Could not add to the queue: the project is being left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project is being left: the queue cannot change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project was closed and the run %1 was abandoned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1188,10 +1200,6 @@
     </message>
     <message>
         <source>That entry is not in the queue any more</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The group is being left: the queue cannot change</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1246,10 +1254,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Leave anyway closes the group without waiting; the program and the instruments may be left as they are.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1263,10 +1267,6 @@
     </message>
     <message>
         <source>The run&apos;s program would not end.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The group was closed and the run %1 was abandoned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -1395,6 +1395,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Top level · 2 projects inside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Top level</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1415,15 +1419,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Who is measuring?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>New user</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>User menu</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Session</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1447,10 +1451,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Find a group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Sorted by last opened</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1459,15 +1459,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Group menu</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>14 runs · 21 May</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Top level · 2 groups inside</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1480,10 +1472,6 @@
     </message>
     <message>
         <source>Ctrl ,</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>4 groups · last opened Transfer curves, 21 May 2026</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1500,10 +1488,6 @@
     </message>
     <message>
         <source>open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>new group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1544,6 +1528,26 @@
     </message>
     <message>
         <source>DB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A project with a name too long to fit on one line of a card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your runs are kept in a folder of your own.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make a project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One for each line of work.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project was created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1947,7 +1951,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Remove group?</source>
+        <source>New project inside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a user, a project or a command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1971,10 +1983,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New group inside</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1983,19 +1991,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Find a user, a group or a command</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Nothing found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Anna Rossi, Graphene FETs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2040,10 +2040,6 @@
     </message>
     <message>
         <source>Chiara Neri</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Groups</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2095,10 +2091,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Plain</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2112,10 +2104,6 @@
     </message>
     <message>
         <source>Quiet action</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A group with a name too long to fit on one line of a card</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2163,6 +2151,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>4 projects · last opened Transfer curves, 21 May 2026</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Busy</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2199,18 +2211,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Your measurements are kept in a folder of your own.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Make a group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>One per sample, device or study.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Set up the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2231,10 +2231,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Users</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No users yet</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2244,10 +2240,6 @@
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The group was created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2268,6 +2260,10 @@
     </message>
     <message>
         <source>Create</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove project?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2330,7 +2326,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Groups that use %1 will ask for a channel again. No data is deleted.</source>
+        <source>Projects that use %1 will ask for a channel again. No data is deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2379,7 +2375,7 @@
 <context>
     <name>LeavingSheet</name>
     <message>
-        <source>The group was closed</source>
+        <source>The project was closed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2426,10 +2422,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New group inside</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Start %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2467,10 +2459,6 @@
     </message>
     <message>
         <source>Export as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2546,15 +2534,38 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>new project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>The project and its %n run move to the trash. Nothing is deleted outright.</numerusform>
+            <numerusform>The project and its %n runs move to the trash. Nothing is deleted outright.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Find a user, a project or a command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>new user</source>
+        <source>New project inside</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>new group</source>
+        <source>New project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new user</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2584,19 +2595,8 @@
             <numerusform>The folder, with %n runs, moves to the trash. Nothing is deleted outright.</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>The group, its subgroups and %n run move to the trash. Nothing is deleted outright.</numerusform>
-            <numerusform>The group, its subgroups and %n runs move to the trash. Nothing is deleted outright.</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Find a user, a group or a command</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2605,10 +2605,6 @@
     </message>
     <message>
         <source>user</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2779,7 +2775,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.</source>
+        <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2807,11 +2803,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
+        <source>A name cannot contain a slash or a backslash. To put a project inside another, choose it under “Inside”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
+        <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2848,19 +2844,11 @@
         </translation>
     </message>
     <message>
-        <source>Users</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New user</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>User menu</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>In this group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2872,15 +2860,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>All groups</source>
+        <source>Who is measuring?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Session</source>
+        <source>In this project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All projects</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2905,13 +2897,13 @@
     </message>
 </context>
 <context>
-    <name>NewGroupDialog</name>
+    <name>NewProjectDialog</name>
     <message>
         <source>Top level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New group</source>
+        <source>New project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3039,9 +3031,9 @@
     </message>
 </context>
 <context>
-    <name>RunFieldsCard</name>
+    <name>RunDetailsCard</name>
     <message>
-        <source>Run</source>
+        <source>Details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3349,7 +3341,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>it is not in this group any more</source>
+        <source>it is not in this project any more</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3510,7 +3502,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The runs made in this group will be listed here.</source>
+        <source>The runs made in this project will be listed here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3737,71 +3729,71 @@
             <numerusform>%n runs</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>Top level · %n group(s) inside</source>
-        <translation>
-            <numerusform>Top level · %n group inside</numerusform>
-            <numerusform>Top level · %n groups inside</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Top level</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>in %1 · %n group(s) inside</source>
-        <translation>
-            <numerusform>in %1 · %n group inside</numerusform>
-            <numerusform>in %1 · %n groups inside</numerusform>
-        </translation>
     </message>
     <message>
         <source>in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Three steps to your first measurement.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No groups yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n group(s)</source>
-        <translation>
-            <numerusform>%n group</numerusform>
-            <numerusform>%n groups</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n group(s) · last opened %1, %2</source>
-        <translation>
-            <numerusform>%n group · last opened %1, %2</numerusform>
-            <numerusform>%n groups · last opened %1, %2</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n group(s) · last opened %1</source>
-        <translation>
-            <numerusform>%n group · last opened %1</numerusform>
-            <numerusform>%n groups · last opened %1</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Welcome to NanoApp</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Groups</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>New user</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>Top level · %n project(s) inside</source>
+        <translation>
+            <numerusform>Top level · %n project inside</numerusform>
+            <numerusform>Top level · %n projects inside</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>in %1 · %n project(s) inside</source>
+        <translation>
+            <numerusform>in %1 · %n project inside</numerusform>
+            <numerusform>in %1 · %n projects inside</numerusform>
+        </translation>
+    </message>
     <message>
-        <source>New group</source>
+        <source>Three steps to your first run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No projects yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n project(s)</source>
+        <translation>
+            <numerusform>%n project</numerusform>
+            <numerusform>%n projects</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n project(s) · last opened %1, %2</source>
+        <translation>
+            <numerusform>%n project · last opened %1, %2</numerusform>
+            <numerusform>%n projects · last opened %1, %2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n project(s) · last opened %1</source>
+        <translation>
+            <numerusform>%n project · last opened %1</numerusform>
+            <numerusform>%n projects · last opened %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3813,15 +3805,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Find a project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your runs are kept in a folder of your own.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make a project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One for each line of work.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No project matches “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Last opened</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Settings</source>
+        <source>Project menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Find a group</source>
+        <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3837,18 +3849,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Your measurements are kept in a folder of your own.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Make an experiment group</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>One for each sample, device or study.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Set up the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3858,14 +3858,6 @@
     </message>
     <message>
         <source>Nothing found</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No group matches “%1”.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Group menu</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

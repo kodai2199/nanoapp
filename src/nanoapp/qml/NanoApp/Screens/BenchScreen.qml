@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // The bench: the header with its state and main action, then the instruments of this PC and the channels
-// of this group. It shows what `Bench` says and passes what is typed or clicked back; it decides nothing.
+// of this project. It shows what `Bench` says and passes what is typed or clicked back; it decides nothing.
 FocusScope {
     id: root
     objectName: "benchScreen"
@@ -57,7 +57,7 @@ FocusScope {
     }
     readonly property var hints: {
         const find = { keys: [KeyLabels.ctrlK], label: qsTr("find") }
-        const groups = { keys: [KeyLabels.esc], label: qsTr("groups") }
+        const projects = { keys: [KeyLabels.esc], label: qsTr("projects") }
         const add = { keys: [KeyLabels.ctrlI], label: qsTr("add instrument") }
         const tab = { keys: [KeyLabels.tab], label: qsTr("next field") }
         const pick = [{ keys: KeyLabels.vertical, label: qsTr("move") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
@@ -86,13 +86,13 @@ FocusScope {
                           add]
             if (picked)
                 keys.push({ keys: [KeyLabels.del], label: qsTr("remove") })
-            return keys.concat([find, groups])
+            return keys.concat([find, projects])
         }
         if (section === "card") {
             const what = enterLabel(focusKind)
-            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what }]).concat([add, find, groups])
+            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what }]).concat([add, find, projects])
         }
-        return Bench.active ? [add, find, groups] : [find, groups]
+        return Bench.active ? [add, find, projects] : [find, projects]
     }
     // The bridge's clock (`Bench.now()`): "Preparing the driver" counts from `since` on it. It ticks only while
     // some instrument is preparing and the screen is shown.
@@ -576,7 +576,7 @@ FocusScope {
                     Layout.maximumWidth: Theme.finderWidth
                     steps: [
                         { title: qsTr("Add an instrument"), text: qsTr("Find one, or give its address."), state: "current" },
-                        { title: qsTr("Choose channels"), text: qsTr("Say which channel each role of the group uses."), state: "todo" },
+                        { title: qsTr("Choose channels"), text: qsTr("Say which channel each role of the project uses."), state: "todo" },
                         { title: qsTr("Set limits"), text: qsTr("The most each channel may be asked for."), state: "todo" }
                     ]
                 }
@@ -651,7 +651,7 @@ FocusScope {
 
                 AppLabel {
                     visible: Bench.roles.length > 0
-                    text: qsTr("Channels · this group")
+                    text: qsTr("Roles · this project")
                     role: "caps"
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.space4

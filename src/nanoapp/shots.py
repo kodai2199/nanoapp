@@ -76,9 +76,9 @@ VIEWS: dict[str, View | AppView] = {
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
     "new-project": AppView(
-        "full", ("ctrl+n", "set:newGroupNameInput=Hall bars"), "newGroupDialog"
+        "full", ("ctrl+n", "set:newProjectNameInput=Hall bars"), "newProjectDialog"
     ),
-    "remove-project": AppView("full", ("delete",), "removeGroupDialog"),
+    "remove-project": AppView("full", ("delete",), "removeProjectDialog"),
     "new-user": AppView(
         "full", ("ctrl+u", "set:newUserNameInput=Dana Moretti"), "newUserDialog"
     ),

@@ -741,7 +741,7 @@ PARTS = (
     "runNotSafe",
     "runHeader",
     "runParametersCard",
-    "runFieldsCard",
+    "runDetailsCard",
     "runInstrumentsCard",
     "runPlotCard",
     "runLogCard",

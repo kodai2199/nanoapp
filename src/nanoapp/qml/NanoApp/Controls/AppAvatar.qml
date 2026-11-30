@@ -1,7 +1,7 @@
 import QtQuick
 import NanoApp.Theme
 
-// A round badge with initials. tone: "accent" (the chosen person) or "neutral" (everyone else).
+// A round badge with initials. tone: "accent" (the chosen user) or "neutral" (everyone else).
 Rectangle {
     id: root
 

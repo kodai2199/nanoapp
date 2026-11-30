@@ -248,7 +248,7 @@ QtObject {
         case "damaged-instruments":
             return qsTr("The list of instruments could not be read. A copy is kept in %1.").arg(item.detail[0])
         case "damaged-bench":
-            return qsTr("The bench file of this group could not be read. A copy is kept in %1.").arg(item.detail[0])
+            return qsTr("The bench file of this project could not be read. A copy is kept in %1.").arg(item.detail[0])
         case "role-kind-conflict":
             return qsTr("%1 is declared as two different kinds: %2.").arg(item.detail[0]).arg(item.detail.slice(1).join(", "))
         case "open-failed":

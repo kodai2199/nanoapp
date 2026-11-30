@@ -386,7 +386,7 @@ def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> 
     ("code", "detail", "text"),
     [
         ("unknown-experiment", (), "This experiment is not there any more"),
-        ("closed", (), "The group is closing"),
+        ("closed", (), "The project is closing"),
         ("unavailable", ("No uv here",), "No uv here"),
         ("unavailable", (), "Runs are not available"),
         ("something-new", (), "Cannot start"),

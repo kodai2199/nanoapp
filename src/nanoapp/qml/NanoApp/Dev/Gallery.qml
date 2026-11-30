@@ -26,10 +26,10 @@ Item {
         { name: qsTr("Bruno Verdi"), initials: qsTr("BV"), info: qsTr("3 runs"), when: "" },
         { name: qsTr("Chiara Neri"), initials: qsTr("CN"), info: qsTr("No runs yet"), when: "" }
     ]
-    readonly property var groups: [
+    readonly property var projects: [
         { name: qsTr("Transfer curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("9 runs"), when: qsTr("21 May 2026") },
         { name: qsTr("Output curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("3 runs"), when: qsTr("17 May 2026") },
-        { name: qsTr("Graphene FETs"), parent: qsTr("Top level · 2 groups inside"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("Graphene FETs"), parent: qsTr("Top level · 2 projects inside"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
         { name: qsTr("MoS₂ pilot"), parent: qsTr("Top level"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
     ]
 
@@ -112,7 +112,7 @@ Item {
                     Layout.preferredWidth: Theme.sidebarWidth
 
                     AppNavLabel {
-                        text: qsTr("Users")
+                        text: qsTr("Who is measuring?")
                         actionLabel: qsTr("New user")
                     }
                     Repeater {
@@ -140,11 +140,10 @@ Item {
                     Item {
                         Layout.fillHeight: true
                     }
-                    AppSessionCard {
-                        caption: qsTr("Session")
+                    AppUserProjectCard {
                         initials: qsTr("AR")
                         userName: qsTr("Anna Rossi")
-                        groupName: qsTr("Transfer curves")
+                        projectName: qsTr("Transfer curves")
                         Layout.fillWidth: true
                     }
 
@@ -191,8 +190,8 @@ Item {
                         AppContentHeader {
                             initials: qsTr("AR")
                             crumbs: [qsTr("Anna Rossi")]
-                            title: qsTr("Groups")
-                            subtitle: qsTr("4 groups · last opened Transfer curves, 21 May 2026")
+                            title: qsTr("Projects")
+                            subtitle: qsTr("4 projects · last opened Transfer curves, 21 May 2026")
                             Layout.fillWidth: true
                             Layout.bottomMargin: Theme.space5
 
@@ -209,7 +208,7 @@ Item {
                             Layout.bottomMargin: Theme.space4
 
                             AppSearchField {
-                                placeholderText: qsTr("Find a group")
+                                placeholderText: qsTr("Find a project")
                                 clearLabel: qsTr("Clear")
                                 keys: ["/"]
                                 Layout.fillWidth: false
@@ -227,8 +226,8 @@ Item {
                             id: frameGrid
                             objectName: "frameGrid"
 
-                            label: qsTr("Groups")
-                            model: root.groups
+                            label: qsTr("Projects")
+                            model: root.projects
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.leftMargin: -margin
@@ -244,10 +243,10 @@ Item {
                                 leftText: modelData.runs
                                 rightText: modelData.when
                                 hasMenu: true
-                                menuLabel: qsTr("Group menu")
+                                menuLabel: qsTr("Project menu")
                             }
                             trailing: AppDashedCard {
-                                text: qsTr("New group")
+                                text: qsTr("New project")
                                 keys: [qsTr("Ctrl N")]
                             }
                         }
@@ -257,7 +256,7 @@ Item {
                         hints: [
                             { keys: ["←", "→", "↑", "↓"], label: qsTr("move") },
                             { keys: ["↵"], label: qsTr("open") },
-                            { keys: [qsTr("Ctrl N")], label: qsTr("new group") },
+                            { keys: [qsTr("Ctrl N")], label: qsTr("new project") },
                             { keys: ["/"], label: qsTr("find") },
                             { keys: ["Del"], label: qsTr("move to trash") }
                         ]
@@ -386,22 +385,22 @@ Item {
                                 rightText: qsTr("21 May 2026")
                                 selected: true
                                 hasMenu: true
-                                menuLabel: qsTr("Group menu")
+                                menuLabel: qsTr("Project menu")
                                 Layout.fillWidth: true
                             }
                             AppSelectCard {
-                                title: qsTr("A group with a name too long to fit on one line of a card")
+                                title: qsTr("A project with a name too long to fit on one line of a card")
                                 subtitle: qsTr("Top level")
                                 iconName: "folder"
                                 leftText: qsTr("2 runs")
                                 rightText: qsTr("3 Apr 2026")
                                 hasMenu: true
-                                menuLabel: qsTr("Group menu")
+                                menuLabel: qsTr("Project menu")
                                 Layout.fillWidth: true
                             }
                         }
                         AppDashedCard {
-                            text: qsTr("New group")
+                            text: qsTr("New project")
                             keys: [qsTr("Ctrl N")]
                             Layout.fillWidth: true
                         }
@@ -498,8 +497,8 @@ Item {
                         AppSteps {
                             Layout.fillWidth: true
                             steps: [
-                                { title: qsTr("Add yourself"), text: qsTr("Your measurements are kept in a folder of your own."), state: "done" },
-                                { title: qsTr("Make a group"), text: qsTr("One per sample, device or study."), state: "current" },
+                                { title: qsTr("Add yourself"), text: qsTr("Your runs are kept in a folder of your own."), state: "done" },
+                                { title: qsTr("Make a project"), text: qsTr("One for each line of work."), state: "current" },
                                 { title: qsTr("Set up the bench"), text: qsTr("Instruments and safety limits."), state: "todo" }
                             ]
                         }
@@ -558,7 +557,7 @@ Item {
                         }
                         AppMessage {
                             tone: "success"
-                            text: qsTr("The group was created.")
+                            text: qsTr("The project was created.")
                             closeLabel: qsTr("Close")
                             Layout.fillWidth: true
                         }
@@ -1233,7 +1232,7 @@ Item {
         anchors.centerIn: root.side ? null : parent
         x: Theme.space6
         y: Theme.space7 * 2
-        title: qsTr("New group")
+        title: qsTr("New project")
         buttons: [
             AppButton {
                 text: qsTr("Cancel")
@@ -1258,7 +1257,7 @@ Item {
         anchors.centerIn: root.side ? null : parent
         x: root.width - width - Theme.space6
         y: Theme.space7 * 3
-        title: qsTr("Remove group?")
+        title: qsTr("Remove project?")
         message: qsTr("It holds 12 runs. The folder goes to the trash.")
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
@@ -1284,7 +1283,7 @@ Item {
 
         items: [
             { id: "open", text: qsTr("Open"), keys: ["↵"], iconName: "folder-open" },  // lint-ok: the id of a menu entry, not shown
-            { id: "inside", text: qsTr("New group inside"), iconName: "folder-plus" },  // lint-ok: the id of a menu entry, not shown
+            { id: "inside", text: qsTr("New project inside"), iconName: "folder-plus" },  // lint-ok: the id of a menu entry, not shown
             { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: ["Del"], danger: true, iconName: "trash-2" },  // lint-ok: the id of a menu entry, not shown
@@ -1294,11 +1293,11 @@ Item {
     AppFinder {
         id: finder
 
-        placeholderText: qsTr("Find a user, a group or a command")
+        placeholderText: qsTr("Find a user, a project or a command")
         emptyText: qsTr("Nothing found")
         results: [
-            { kind: "group", title: qsTr("Transfer curves"), subtitle: qsTr("Anna Rossi, Graphene FETs"), trailing: qsTr("group"), iconName: "folder" },
-            { kind: "group", title: qsTr("Transport, cold"), subtitle: qsTr("Bruno Verdi"), trailing: qsTr("group"), iconName: "folder" },
+            { kind: "project", title: qsTr("Transfer curves"), subtitle: qsTr("Anna Rossi, Graphene FETs"), trailing: qsTr("project"), iconName: "folder" },
+            { kind: "project", title: qsTr("Transport, cold"), subtitle: qsTr("Bruno Verdi"), trailing: qsTr("project"), iconName: "folder" },
             { kind: "user", title: qsTr("Anna Rossi"), subtitle: qsTr("14 runs"), trailing: qsTr("user"), initials: qsTr("AR") },
             { kind: "command", title: qsTr("Move Transfer curves to the trash"), trailing: qsTr("command"), iconName: "trash-2" }
         ]

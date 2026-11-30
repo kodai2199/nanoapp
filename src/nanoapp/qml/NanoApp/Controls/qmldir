@@ -25,7 +25,7 @@ AppTag 1.0 AppTag.qml
 AppSidebar 1.0 AppSidebar.qml
 AppNavItem 1.0 AppNavItem.qml
 AppNavLabel 1.0 AppNavLabel.qml
-AppSessionCard 1.0 AppSessionCard.qml
+AppUserProjectCard 1.0 AppUserProjectCard.qml
 AppContentHeader 1.0 AppContentHeader.qml
 AppStatusLine 1.0 AppStatusLine.qml
 AppSelectCard 1.0 AppSelectCard.qml

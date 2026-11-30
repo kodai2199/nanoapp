@@ -578,7 +578,7 @@ def test_the_second_leave_anyway_closes_the_project_and_says_what_was_left_behin
     until(lambda: at_the_projects(screen), what="the project to go")
     screen.shown.wait_until(lambda: present(screen, "leftRun"), "what was left")
     shown_sheet(screen)
-    assert sheet(screen).property("title") == "The group was closed"
+    assert sheet(screen).property("title") == "The project was closed"
     assert TITLE in says(screen, "leftRun")
     assert "2" in says(screen, "leftWorkers")
     assert "Keithley 2400" in says(screen, "leftInstruments")
@@ -636,7 +636,7 @@ def test_the_stuck_note_does_not_say_the_program_ends_again(
     assert says(screen, "leavingReason") == "The run's program would not end."
     note = says(screen, "leavingForceNote")
     assert "ends the run's program" not in note
-    assert "closes the group" in note and "instruments" in note
+    assert "closes the project" in note and "instruments" in note
 
 
 def test_the_queue_on_between_runs_is_said_to_be_switched_off(

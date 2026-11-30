@@ -48,7 +48,7 @@ QtObject {
     readonly property color accentRing: dark ? "#293e71" : "#c2d3fb"
     readonly property color keyFill: dark ? "#161c27" : "#ffffff"
     readonly property color keyLine: dark ? "#2c3546" : "#d0d5dd"
-    // A person's badge: the chosen one in the accent (initials in `accentContrast`), the others on a
+    // A user's badge: the chosen one in the accent (initials in `accentContrast`), the others on a
     // neutral fill (initials in `textSecondary`).
     readonly property color badgeFill: dark ? "#0b0e14" : "#e9edf3"
     // Red as a fill (the stop and remove buttons) with its text; `danger` is the text colour on a surface.

@@ -107,7 +107,7 @@ Item {
         id: remove
         objectName: "removeInstrumentDialog"
         title: qsTr("Remove %1 from this PC?").arg(root.target.name ?? "")
-        message: qsTr("Groups that use %1 will ask for a channel again. No data is deleted.").arg(root.target.name ?? "")
+        message: qsTr("Projects that use %1 will ask for a channel again. No data is deleted.").arg(root.target.name ?? "")
         confirmText: qsTr("Remove from this PC")
         cancelText: qsTr("Cancel")
         danger: true

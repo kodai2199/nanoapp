@@ -146,7 +146,7 @@ Rectangle {
                     }
                     // made only when edited: a read-only page does not carry fields it never shows. One
             // control by kind; what it shows comes from `values` by name (never from the list of
-            // declared parameters, which stays as it is while the person types).
+            // declared parameters, which stays as it is while the user types).
                     Loader {
                         id: fieldLoader
                         active: root.editable

@@ -6,7 +6,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The runs of the group: the list, newest first, and one run opened. Shows what `Runs` says and passes typed or
+// The runs of the project: the list, newest first, and one run opened. Shows what `Runs` says and passes typed or
 // clicked things back; the words of every code are in `RunWords`.
 FocusScope {
     id: root
@@ -175,7 +175,7 @@ FocusScope {
         return true
     }
 
-    // Esc: from a run to the list, then a filter off; false when the screen has no step back (the group is left).
+    // Esc: from a run to the list, then a filter off; false when the screen has no step back (the project is left).
     function back() {
         if (root.opened) {
             view.commit()
@@ -345,7 +345,7 @@ FocusScope {
                 visible: root.noRuns
                 iconName: "list"
                 title: qsTr("No runs yet")
-                text: qsTr("The runs made in this group will be listed here.")
+                text: qsTr("The runs made in this project will be listed here.")
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 

@@ -91,7 +91,7 @@ EXPECTED = {
         "Move %1 to the trash?",
         "Last opened",
         "New user",
-        "New group",
+        "New project",
         "Settings",
         "Appearance: Light",
         "Appearance: Dark",
@@ -166,8 +166,8 @@ def test_the_finder_commands_and_the_dialogs_carry_the_one_name(
     assert any(title.startswith(f"{language}: ") for title in titles)
     Key, _ = keys()
     app.key(Key.Key_Delete)
-    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
-    dialog = app.find("removeGroupDialog")
+    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
+    dialog = app.find("removeProjectDialog")
     trash = "trash" if code == "en" else "cestino"
     assert "Curves" in dialog.property("title") and trash in dialog.property("title")
     assert dialog.property("confirmText") == (
@@ -209,7 +209,7 @@ def test_the_new_project_card_is_disabled_with_its_reason_when_the_folder_is_unu
 ) -> None:
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    card = app.find("newGroupCard")
+    card = app.find("newProjectCard")
     assert card.isEnabled() and card.property("disabledReason") != ""
     # The folder turns unusable while the app runs: the warning, the button and the card follow.
     shutil.rmtree(tmp_path / "data")
@@ -221,7 +221,7 @@ def test_the_new_project_card_is_disabled_with_its_reason_when_the_folder_is_unu
     assert not card.isEnabled()
     Key, _ = keys()
     ctrl(app, Key.Key_N)
-    assert not open_state(app, "newGroupDialog")
+    assert not open_state(app, "newProjectDialog")
 
 
 def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
@@ -257,14 +257,14 @@ def test_a_slash_in_the_new_project_dialog_is_refused_with_a_sentence(
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     ctrl(app, Key.Key_N)
-    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the dialog")
+    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the dialog")
     app.type(name)
     app.key(Key.Key_Return)
-    field = app.find("newGroupName")
+    field = app.find("newProjectName")
     app.wait_until(lambda: field.property("errorText") != "", "the sentence")
     text = field.property("errorText")
     assert "slash" in text and "Inside" in text
-    assert open_state(app, "newGroupDialog")
+    assert open_state(app, "newProjectDialog")
     assert sorted(g["path"] for g in app.bridges.projects.projects) == [
         "Curves",
         "Device A",
@@ -286,7 +286,7 @@ def test_the_content_is_centred_right_of_the_side_bar_on_a_wide_window(
     app.settle()
     side = box(app.find("sidebar"))
     area_left, area_right = side[0] + side[2], 2560
-    for name in ("startHeader", "groupGrid"):
+    for name in ("startHeader", "projectGrid"):
         x, _, width, _ = box(app.find(name))
         assert abs((x - area_left) - (area_right - (x + width))) <= 2 * 8 + 2, name
     header = box(app.find("startHeader"))
@@ -311,7 +311,7 @@ def test_the_current_step_does_what_the_main_button_does(
     else:
         populate(tmp_path / "data")
         app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
-        dialog = "newGroupDialog"
+        dialog = "newProjectDialog"
     steps = app.find("startSteps")
     live = steps.property("liveItem")
     assert live is not None and live.isEnabled() and live.isVisible()

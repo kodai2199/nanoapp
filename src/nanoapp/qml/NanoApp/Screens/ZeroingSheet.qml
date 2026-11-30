@@ -52,7 +52,7 @@ AppDialog {
         onTriggered: root.late = true
     }
 
-    // A close that ends stuck puts the focus on "Try again" every time; once the group is left, nothing stays.
+    // A close that ends stuck puts the focus on "Try again" every time; once the project is left, nothing stays.
     Connections {
         target: Bench
         function onLeaveStuck() { if (root.visible) retry.forceActiveFocus() }

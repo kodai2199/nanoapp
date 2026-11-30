@@ -195,21 +195,21 @@ class Flow:
             self.ctrl(Qt.Key.Key_N)
         else:
             self.click("mainButton")
-        self.wait(lambda: self.opened("newGroupDialog"), "the new project dialog")
+        self.wait(lambda: self.opened("newProjectDialog"), "the new project dialog")
         shown.type("Curves")
         if keys:
             self.key(Qt.Key.Key_Return)
         else:
-            self.click("newGroupCreate")
+            self.click("newProjectCreate")
         self.wait(
-            lambda: self.closed("newGroupDialog") and self.visible("groupCard"),
+            lambda: self.closed("newProjectDialog") and self.visible("projectCard"),
             "the project",
         )
 
     def open_project(self, keys: bool) -> None:
         if keys:
             self.wait(
-                lambda: self.focus_in("groupGrid") or self.focus_in("mainButton"),
+                lambda: self.focus_in("projectGrid") or self.focus_in("mainButton"),
                 "the focus on the projects",
             )
             self.key(Qt.Key.Key_Return)
@@ -414,7 +414,7 @@ class Flow:
         self.wait(lambda: self.closed("zeroingSheet"), "the zeroing sheet gone")
         assert True in closing, "the bench never said it was closing"
         assert True in seen, "the zeroing sheet never opened"
-        self.wait(lambda: self.visible("groupGrid"), "the projects")
+        self.wait(lambda: self.visible("projectGrid"), "the projects")
         self.track()
 
 
@@ -469,7 +469,7 @@ def test_a_new_start_on_the_same_folders_is_ready_after_one_enter(
     shown = start_app(context=context)
     flow = Flow(shown, set())
     flow.wait(
-        lambda: flow.focus_in("groupGrid") or flow.focus_in("mainButton"),
+        lambda: flow.focus_in("projectGrid") or flow.focus_in("mainButton"),
         "the projects",
     )
     flow.key(Qt.Key.Key_Return)

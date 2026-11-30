@@ -8,9 +8,9 @@ import NanoApp.Controls
 // loses the focus or on Ctrl+Enter, and `saved` says so quietly.
 Rectangle {
     id: root
-    objectName: "runFieldsCard"
+    objectName: "runDetailsCard"
 
-    property string title: qsTr("Run")
+    property string title: qsTr("Details")
     property string cornerText
     property string name
     property string sample

@@ -65,7 +65,7 @@ def test_the_queue_states_overlap_and_clip_nothing(
         name: rect_of(page, name)
         for name in (
             "runParametersCard",
-            "runFieldsCard",
+            "runDetailsCard",
             "runInstrumentsCard",
             "queueCard",
         )

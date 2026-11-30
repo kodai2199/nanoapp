@@ -29,6 +29,23 @@ def require_exposed(exposed: bool) -> None:
     pytest.skip(message)
 
 
+@pytest.fixture(autouse=True)
+def _collect_between_tests() -> Iterator[None]:
+    """No automatic collection during a test, one on the main thread after it, as the app does
+    (`app.py`): an automatic one can free Qt objects while a bridge's thread still uses them, and the
+    test process dies of a segmentation fault."""
+    import gc
+
+    was = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.collect()
+        if was:
+            gc.enable()
+
+
 @pytest.fixture(scope="session")
 def qapp() -> Any:
     """The one QGuiApplication of the test process (an existing one is reused)."""

@@ -329,6 +329,27 @@ def test_the_result_line_puts_actions_on_the_right_or_below(
     assert shown.window.property("taps") == 1
 
 
+def test_a_detail_that_wraps_onto_its_own_row_has_no_separator_in_front(
+    show_window: Show,
+) -> None:
+    source = """
+    Column { x: 20; y: 20; spacing: 20
+        AppResultLine { objectName: "wide"; width: 620; tone: "done"; text: "Done"; detail: "81 points · safe" }
+        AppResultLine { objectName: "narrow"; width: 300; tone: "failed"; text: "Failed: smu1 stopped answering"
+            detail: "81 points · safe" }
+    }
+    """
+    shown = show_window(source, height=300)
+    shown.wait_images()
+    assert (
+        child_named(shown.find("wide"), "detail").property("text")
+        == "· 81 points · safe"
+    )
+    narrow = child_named(shown.find("narrow"), "detail")
+    assert narrow.property("text") == "81 points · safe"
+    assert narrow.x() == 0  # on a row of its own
+
+
 @pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_long_result_text_stays_inside(

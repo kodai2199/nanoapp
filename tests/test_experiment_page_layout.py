@@ -217,3 +217,16 @@ def test_the_body_scrolls_to_its_last_item_above_the_status_line(
     # the last item is in view, with a margin under it before the status line
     assert lowest <= status.top() - 4, (lowest, status.top())
     assert lowest >= scene_rect(body).bottom() - body.height() / 2
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_corner_words_of_the_cards_are_not_cut_in_a_run(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "running", size=size)
+    speak(page, language)
+    draw(page)
+    corners = page.screen.items("parametersCorner")
+    assert len(corners) == 1
+    assert corners[0].property("truncated") is False, corners[0].property("text")

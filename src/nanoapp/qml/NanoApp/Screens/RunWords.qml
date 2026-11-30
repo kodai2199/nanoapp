@@ -124,6 +124,11 @@ QtObject {
             : two(Math.floor(whole / 60)) + ":" + two(whole % 60)
     }
 
+    // "Ids against Vg": a plot named by the column it draws and the one it is drawn against.
+    function plotTitle(y, x) {
+        return qsTr("%1 against %2").arg(y).arg(x)
+    }
+
     function pointsText(count) {
         return qsTr("%n point(s)", "", count)
     }
@@ -195,6 +200,22 @@ QtObject {
         return qsTr("Could not %1: %2.").arg(verb(action)).arg(reason(code, detail))
     }
 
+    // The label of one fact of a failure (`Run.result.errorFacts`); a code nobody named shows as it is.
+    function factLabel(code) {
+        switch (code) {
+        case "type": return qsTr("Error")
+        case "message": return qsTr("Message")
+        case "file": return qsTr("File")
+        case "line": return qsTr("Line")
+        case "time": return qsTr("Time")
+        case "exit_code": return qsTr("Exit code")
+        default: return code
+        }
+    }
+    // A time is shown as the log card shows times, not as ISO text.
+    function factValue(code, value) {
+        return code === "time" && !isNaN(new Date(value).getTime()) ? clock(value) : value
+    }
     function fileName(path) {
         return path.split("/").pop().split("\\").pop()
     }

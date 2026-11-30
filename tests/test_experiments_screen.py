@@ -567,3 +567,33 @@ def test_the_focus_stays_on_the_screen_after_each_action(
     screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
     screen.shown.settle()
     assert screen.shown.focus_item() is not None
+
+
+# F3b item 7: nothing false in the list's lines.
+
+
+def test_no_folder_list_known_gives_no_line_about_folders(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp.bridges.experiments import Experiments
+
+    monkeypatch.setattr(Experiments, "_plugin_places", lambda self: [])
+    screen = experiments_screen(LISTED)
+    assert screen.cards() == 3
+    assert screen.items("pluginFolders") == []
+    assert screen.one("lookAgain").property("visible")
+
+
+def test_the_header_does_not_repeat_the_empty_states_sentence(
+    experiments_screen: Make,
+) -> None:
+    from tests.item_walk import walk
+
+    screen = experiments_screen(())
+    assert screen.one("experimentsEmpty").property("title") == "No experiment found"
+    said = [
+        i
+        for i in walk(screen.root(), "the screen")
+        if i.isVisible() and i.property("text") == "No experiment found"
+    ]
+    assert len(said) == 1  # the empty state's own title, not the header's subtitle

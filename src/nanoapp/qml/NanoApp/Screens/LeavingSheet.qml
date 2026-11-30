@@ -118,6 +118,13 @@ AppDialog {
         Layout.fillWidth: true
     }
     AppLabel {
+        objectName: "leavingQueueOn"
+        visible: root.asking && !root.running && root.facts.queueOn === true
+        text: ExperimentWords.leaveQueueOn()
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
         objectName: "leavingState"
         visible: root.stopping
         text: RunWords.going(Run.state)
@@ -141,7 +148,7 @@ AppDialog {
             spacing: Theme.space3
             Layout.fillWidth: true
             AppStateDot {
-                status: "busy"
+                status: "idle"
                 text: row.modelData.name
                 Layout.fillWidth: true
             }
@@ -156,7 +163,7 @@ AppDialog {
     AppLabel {
         objectName: "leavingForceNote"
         visible: forceButton.visible
-        text: qsTr("The run's program is ended and the instruments may be left as they are.")
+        text: ExperimentWords.leaveForce(root.stuck)
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true

@@ -662,12 +662,13 @@ FocusScope {
                         resultText: root.resultText
                         resultDetail: root.resultDetail
                         details: root.failed ? (Run.result.errorDetail ?? "") : ""
+                        detailFacts: root.failed ? (Run.result.errorFacts ?? []) : []
                         noteText: root.exportNote
                         noteAction: qsTr("Show")
                         onNoteActivated: Run.showFolder()
                         onCopyDetails: Run.copyDetails()
                         plots: Run.plots.length > 0 ? Run.plots
-                            : (root.experiment.plots ?? []).map(item => ({ title: qsTr("%1 against %2").arg(item.y).arg(item.x), feed: null, logY: false }))
+                            : (root.experiment.plots ?? []).map(item => ({ title: RunWords.plotTitle(item.y, item.x), feed: null, logY: false }))
                         AppButton {
                             id: exportButton
                             objectName: "exportButton"
@@ -697,13 +698,13 @@ FocusScope {
                     RunInstrumentsCard {
                         id: instrumentsCard
                         roles: root.roleRows
+                        inRun: root.going
                         onGoToBench: root.goTo("bench") // lint-ok: code, not shown
                     }
                     RunLogCard {
                         id: logCard
                         source: Run.log
                         visible: Run.state !== "idle"
-                        Layout.preferredHeight: Theme.cardHeight * 2
                         onCopied: text => root.copyText(text)
                     }
                 }

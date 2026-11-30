@@ -250,7 +250,6 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         lines: Runs.log.map(line => Object.assign({}, line, { time: RunWords.clock(line.time) }))
-                        Layout.preferredHeight: Theme.cardHeight * 2
                         onCopied: text => root.copyText(text)
                     }
                 }

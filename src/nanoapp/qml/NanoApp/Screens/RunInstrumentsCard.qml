@@ -4,17 +4,24 @@ import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
 
-// The instruments of a run, one block per role: the instrument and channel it used, the limits it was held to,
-// and whether it was simulated or worked without limits. `roles`: a list of `{role, instrument, channel, limits,
-// simulated, noLimits}`.
+// The instruments of a run, a block per role, side by side while the width allows: the role, the instrument and
+// channel it used, the limits it was held to (one line of the Bench's words) and its readings. "Simulated" is said
+// once, in the card's corner; a role tags itself only for what differs (simulated among real ones, no limits
+// accepted). `roles`: a list of `{role, instrument, channel, limits, readings, simulated, noLimits, problem}`.
 Rectangle {
     id: root
     objectName: "runInstrumentsCard"
 
     property string title: qsTr("Instruments")
     property var roles: []
+    // A run goes: the card says so quietly, in its corner.
+    property bool inRun: false
     // Any role simulated: one tag in the card's corner.
     readonly property bool anySimulated: roles.some(entry => entry.simulated)
+    // Some roles simulated and some not: those say so themselves.
+    readonly property bool mixed: anySimulated && !roles.every(entry => entry.simulated)
+    // The narrowest a role's block gets before the blocks go one under the other.
+    readonly property real roleMinWidth: Theme.cardMinWidth - Theme.space4 * 2
 
     // A role with `problem` (a sentence: "no channel chosen") has nothing behind it: "Go to the bench".
     signal goToBench
@@ -48,6 +55,12 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
+            AppLabel {
+                objectName: "instrumentsInRun"
+                visible: root.inRun
+                text: qsTr("in a run")
+                role: "muted"
+            }
             AppTag {
                 objectName: "instrumentsSimulated"
                 visible: root.anySimulated
@@ -62,97 +75,110 @@ Rectangle {
             role: "muted"
             Layout.fillWidth: true
         }
-        Repeater {
-            model: root.roles
+        GridLayout {
+            id: grid
+            visible: root.roles.length > 0
+            columns: Math.max(1, Math.min(root.roles.length,
+                Math.floor((width + columnSpacing) / (root.roleMinWidth + columnSpacing))))
+            columnSpacing: Theme.space4
+            rowSpacing: Theme.space3
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
 
-            ColumnLayout {
-                id: item
+            Repeater {
+                model: root.roles
 
-                required property var modelData
+                ColumnLayout {
+                    id: item
 
-                objectName: "runRole"
-                spacing: Theme.space1
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
+                    required property var modelData
 
-                RowLayout {
-                    spacing: Theme.space2
+                    objectName: "runRole"
+                    spacing: Theme.space1
                     Layout.fillWidth: true
+                    Layout.preferredWidth: root.roleMinWidth
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignTop
 
-                    AppLabel {
-                        objectName: "roleName"
-                        text: item.modelData.role
-                        role: "strong"
-                        elide: Text.ElideRight
+                    RowLayout {
+                        spacing: Theme.space2
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
-                    AppLabel {
-                        objectName: "roleChannel"
-                        visible: (item.modelData.instrument ?? "") !== ""
-                        text: item.modelData.channel !== ""
-                            ? qsTr("%1 · channel %2").arg(item.modelData.instrument).arg(item.modelData.channel)
-                            : item.modelData.instrument
-                        role: "muted"
-                        elide: Text.ElideLeft
-                        Layout.maximumWidth: column.width * 2 / 3
-                    }
-                }
-                AppLabel {
-                    objectName: "roleLimits"
-                    visible: item.modelData.limits !== ""
-                    text: item.modelData.limits
-                    role: "detail"
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                }
-                AppLabel {
-                    objectName: "roleReadings"
-                    visible: (item.modelData.readings ?? "") !== ""
-                    text: item.modelData.readings ?? ""
-                    role: "detail"
-                    font.features: Theme.tabularDigits
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                }
-                RowLayout {
-                    visible: (item.modelData.problem ?? "") !== ""
-                    spacing: Theme.space2
-                    Layout.fillWidth: true
 
+                        AppLabel {
+                            objectName: "roleName"
+                            text: item.modelData.role
+                            role: "strong"
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                        }
+                        AppLabel {
+                            objectName: "roleChannel"
+                            visible: (item.modelData.instrument ?? "") !== ""
+                            text: item.modelData.channel !== ""
+                                ? qsTr("%1 · channel %2").arg(item.modelData.instrument).arg(item.modelData.channel)
+                                : item.modelData.instrument
+                            role: "muted"
+                            elide: Text.ElideLeft
+                            Layout.maximumWidth: root.roleMinWidth * 2 / 3
+                        }
+                    }
                     AppLabel {
-                        objectName: "roleProblem"
-                        text: item.modelData.problem ?? ""
-                        color: Theme.warning
+                        objectName: "roleLimits"
+                        visible: item.modelData.limits !== ""
+                        text: item.modelData.limits
+                        role: "detail"
                         wrap: true
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                     }
-                    AppButton {
-                        objectName: "roleBench"
-                        text: qsTr("Go to the bench")
-                        small: true
-                        variant: "quiet"
-                        onClicked: root.goToBench()
+                    AppLabel {
+                        objectName: "roleReadings"
+                        visible: (item.modelData.readings ?? "") !== ""
+                        text: item.modelData.readings ?? ""
+                        role: "detail"
+                        font.features: Theme.tabularDigits
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                     }
-                }
-                Flow {
-                    spacing: Theme.space2
-                    Layout.fillWidth: true
+                    RowLayout {
+                        visible: (item.modelData.problem ?? "") !== ""
+                        spacing: Theme.space2
+                        Layout.fillWidth: true
 
-                    AppTag {
-                        objectName: "roleSimulated"
-                        visible: item.modelData.simulated
-                        text: qsTr("Simulated")
-                        tone: "neutral"
+                        AppLabel {
+                            objectName: "roleProblem"
+                            text: item.modelData.problem ?? ""
+                            color: Theme.warning
+                            wrap: true
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                        }
+                        AppButton {
+                            objectName: "roleBench"
+                            text: qsTr("Go to the bench")
+                            small: true
+                            variant: "quiet"
+                            onClicked: root.goToBench()
+                        }
                     }
-                    AppTag {
-                        objectName: "roleNoLimits"
-                        visible: item.modelData.noLimits
-                        text: qsTr("No limits, accepted")
-                        tone: "warning"
+                    Flow {
+                        spacing: Theme.space2
+                        Layout.fillWidth: true
+
+                        AppTag {
+                            objectName: "roleSimulated"
+                            visible: item.modelData.simulated && root.mixed
+                            text: qsTr("Simulated")
+                            tone: "neutral"
+                        }
+                        AppTag {
+                            objectName: "roleNoLimits"
+                            visible: item.modelData.noLimits
+                            text: qsTr("No limits, accepted")
+                            tone: "warning"
+                        }
                     }
                 }
             }

@@ -134,7 +134,7 @@ def test_the_instruments_card_says_channel_limits_simulated_and_no_limits_accept
     assert texts(screen, "roleName") == ["gate", "drain"]
     assert texts(screen, "roleChannel") == ["m · channel a", "m"]
     assert texts(screen, "roleLimits") == ["max_voltage 10, max_step 0.5"]
-    assert texts(screen, "roleSimulated") == ["Simulated", "Simulated"]
+    assert texts(screen, "roleSimulated") == []  # the corner says it once
     assert texts(screen, "roleNoLimits") == ["No limits, accepted"] * 2
     assert texts(screen, "instrumentsSimulated") == ["Simulated"]
 
@@ -167,7 +167,7 @@ def test_the_header_names_the_run_its_ending_and_its_tags(runs_screen: Make) -> 
 def test_the_plot_is_drawn_from_the_saved_points(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     assert screen.prop("runPlot", "count") == 5
-    assert screen.prop("runPlot", "accessibleTitle") == "i / vg"
+    assert screen.prop("runPlot", "accessibleTitle") == "i against vg"
     assert screen.items("emptyText") == []
     assert screen.prop("runResult", "text") == "Done"
     assert screen.prop("runResult", "detail") == "5 points · 01:04 · safe"
@@ -180,15 +180,15 @@ def test_with_several_plots_a_chooser_picks_one_and_the_log_switch_follows_it(
     screen = opened(runs_screen)
     assert screen.prop("plotChooser", "visible") is True
     assert [e["text"] for e in screen.prop("plotChooser", "model").toVariant()] == [
-        "i / vg",
-        "elapsed / vg",
+        "i against vg",
+        "elapsed against vg",
     ]
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     # Alt+2 is the card's own key once the focus is inside the page: else click the segment
-    if screen.prop("runPlot", "accessibleTitle") != "elapsed / vg":
-        screen.shown.click(screen.one("plotChooser").with_text("elapsed / vg"))
+    if screen.prop("runPlot", "accessibleTitle") != "elapsed against vg":
+        screen.shown.click(screen.one("plotChooser").with_text("elapsed against vg"))
     screen.wait(
-        lambda: screen.prop("runPlot", "accessibleTitle") == "elapsed / vg",
+        lambda: screen.prop("runPlot", "accessibleTitle") == "elapsed against vg",
         "second plot",
     )
     assert screen.prop("runPlot", "count") == 5
@@ -196,12 +196,13 @@ def test_with_several_plots_a_chooser_picks_one_and_the_log_switch_follows_it(
     screen.wait(lambda: screen.prop("logSwitch", "checked") is True, "log axis on")
     assert screen.runs.plots[1]["feed"].logY is True
     assert screen.runs.plots[0]["feed"].logY is False
-    screen.shown.click(screen.one("plotChooser").with_text("i / vg"))
+    screen.shown.click(screen.one("plotChooser").with_text("i against vg"))
     screen.wait(
-        lambda: screen.prop("runPlot", "accessibleTitle") == "i / vg", "first plot"
+        lambda: screen.prop("runPlot", "accessibleTitle") == "i against vg",
+        "first plot",
     )
     assert screen.prop("logSwitch", "checked") is False
-    screen.shown.click(screen.one("plotChooser").with_text("elapsed / vg"))
+    screen.shown.click(screen.one("plotChooser").with_text("elapsed against vg"))
     screen.wait(lambda: screen.prop("logSwitch", "checked") is True, "still log on")
 
 
@@ -218,7 +219,9 @@ def test_the_plot_chooser_names_are_not_elided_at_the_minimum_size(
     labels = [
         item
         for item in walk(checked(screen.one("plotChooser").item(), "the chooser"))
-        if isinstance(item.property("text"), str) and item.property("text") != ""
+        if isinstance(item.property("text"), str)
+        and item.property("text")
+        not in ("", "Alt", "Alt 1", "Alt 2", "1", "2")  # key caps
     ]
     assert len(labels) == 2
     for label in labels:

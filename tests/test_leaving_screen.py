@@ -20,6 +20,7 @@ from nanoapp import _run_fake as run_fake
 from nanoapp_core.runcontrol import LeftBehind
 from tests.bridges_support import until
 from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.item_walk import walk
 
 pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
 
@@ -568,3 +569,66 @@ def test_the_left_behind_sheet_closes_with_esc(experiments_screen: Make) -> None
     screen.key(Qt.Key.Key_Escape)
     until(lambda: closed(screen), what="the sheet to close")
     assert not present(screen, "leftRun")
+
+
+# --- what the sheet says it will do (F3b item 5) ----------------------------------------------
+
+
+@pytest.mark.parametrize("phase", ["stopping", "stuck"])
+def test_stopping_and_stuck_list_the_roles_without_a_spinner(
+    experiments_screen: Make, phase: str
+) -> None:
+    screen = (stopping if phase == "stopping" else stuck)(experiments_screen)[0]
+    rows = screen.items("leavingRow")
+    assert len(rows) == len(readings(screen))
+    for row in rows:
+        busy = [i for i in walk(row.item(), "a leaving row") if i.property("busy")]
+        assert busy == [], "no spinner in the list of roles"
+
+
+def test_leave_anyway_is_worded_as_what_will_happen_and_only_where_offered(
+    experiments_screen: Make,
+) -> None:
+    screen, clock = stopping(experiments_screen)
+    assert not present(screen, "leavingForceNote")
+    late(screen, clock)
+    note = says(screen, "leavingForceNote")
+    assert note == (
+        "Leave anyway ends the run's program; the instruments may be left as they are."
+    )
+
+
+def test_the_stuck_note_does_not_say_the_program_ends_again(
+    experiments_screen: Make,
+) -> None:
+    screen, _ = stuck(experiments_screen)
+    assert says(screen, "leavingReason") == "The run's program would not end."
+    note = says(screen, "leavingForceNote")
+    assert "ends the run's program" not in note
+    assert "closes the group" in note and "instruments" in note
+
+
+def test_the_queue_on_between_runs_is_said_to_be_switched_off(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def scene() -> run_fake.Scene:
+        base = run_fake.STATES["queue-idle"]()
+        return replace(base, queue=replace(base.queue, on=True))
+
+    monkeypatch.setitem(run_fake.STATES, "queue-idle-on", scene)
+    screen = going(experiments_screen, "queue-idle-on")
+    way_escape(screen)
+    shown_sheet(screen)
+    assert run_of(screen).leaveFacts["queueOn"] is True
+    assert says(screen, "leavingQueueOn") == (
+        "The queue is on; leaving switches it off."
+    )
+
+
+def test_the_queue_off_says_nothing_of_switching_it_off(
+    experiments_screen: Make,
+) -> None:
+    screen = going(experiments_screen, "queue-idle")
+    way_escape(screen)
+    shown_sheet(screen)
+    assert not present(screen, "leavingQueueOn")

@@ -47,15 +47,25 @@ GridLayout {
         Layout.alignment: Qt.AlignVCenter
 
         AppLabel {
+            id: verdict
             objectName: "verdict"
             text: root.text
             role: "name"
+            wrap: true // a long verdict wraps; the full text is in the details too
             width: Math.min(Math.ceil(implicitWidth), words.width)
+        }
+        // the detail as it reads beside the verdict, measured to know whether it fits there
+        AppLabel {
+            id: probe
+
+            visible: false
+            text: "· " + root.detail
         }
         AppLabel {
             objectName: "detail"
             visible: root.detail !== ""
-            text: "· " + root.detail
+            // a detail that wraps onto a row of its own starts there without the separator
+            text: Math.ceil(verdict.width) + words.spacing + Math.ceil(probe.implicitWidth) <= words.width ? probe.text : root.detail
             color: Theme.textSecondary
             width: Math.min(Math.ceil(implicitWidth), words.width)
         }

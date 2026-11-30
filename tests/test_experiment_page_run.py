@@ -335,12 +335,16 @@ def test_the_plot_card_is_live_with_the_points_the_run_has(
     assert screen.items("idleText") == [] and screen.items("idleTitle") == []
     assert [p["feed"].count for p in page.run.plots] == [47, 47]
     assert plot_count(page) == 47
-    assert screen.one("runPlot").property("accessibleTitle") == "ids / vg"
+    assert screen.one("runPlot").property("accessibleTitle") == "ids against vg"
     chooser = screen.one("plotChooser")
-    assert [e["text"] for e in chooser.property("model").toVariant()] == [
-        "ids / vg",
-        "ig / vg",
-    ]
+    entries = chooser.property("model").toVariant()
+    assert [e["text"] for e in entries] == ["ids against vg", "ig against vg"]
+    assert [e["keys"] for e in entries] == [
+        ["Alt 1"],
+        ["Alt 2"],
+    ]  # the keys that choose
+    switch = screen.one("logSwitch")
+    assert switch.property("keys").toVariant() == ["L"]
 
 
 def test_the_plot_gets_the_points_as_they_arrive(experiments_screen: Make) -> None:
@@ -364,7 +368,7 @@ def test_alt_digits_choose_the_plot_and_the_bridge_follows(
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 1, what="the second plot")
     screen.shown.settle()
-    assert screen.one("runPlot").property("accessibleTitle") == "ig / vg"
+    assert screen.one("runPlot").property("accessibleTitle") == "ig against vg"
     assert plot_count(page) == 47
     assert screen.one("plotChooser").property("currentValue") == 1
     screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
@@ -436,6 +440,23 @@ def test_the_log_card_draws_its_lines_during_a_run_and_when_held(
     assert all(item.property("visible") for item in screen.items("lineText"))
 
 
+def test_the_log_card_has_its_title_and_switch_in_a_header_row_above_the_list(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running", size=(1400, 800))
+    screen = page.screen
+    body = screen.one("experimentBody")
+    title = screen.one("logTitle").rect_in(body)
+    toggle = screen.one("onlyProblems").rect_in(body)
+    lines = screen.one("lines").rect_in(body)
+    card = screen.one("runLogCard").rect_in(body)
+    assert screen.texts("logTitle") == ["Log"]
+    assert abs(title.center().y() - toggle.center().y()) <= 2  # one row
+    assert toggle.bottom() <= lines.top() + 1 and title.right() <= toggle.left()
+    log = screen.one("runLog")
+    assert card.height() >= log.property("lineHeight") * 6  # about six lines at least
+
+
 def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
@@ -497,6 +518,22 @@ def test_the_instruments_card_shows_the_roles_the_run_uses_and_what_they_read(
         "voltage 0.000 V · current 1.24 pA",
         "voltage 0.100 V · current 48.3 nA",
     ]
+
+
+def test_the_instruments_card_is_compact_two_roles_side_by_side_and_says_in_a_run(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running", size=(1400, 800))
+    screen = page.screen
+    body = screen.one("experimentBody")
+    roles = [item.rect_in(body) for item in screen.items("runRole")]
+    assert len(roles) == 2
+    assert roles[0].top() == roles[1].top() and roles[0].right() <= roles[1].left()
+    card = screen.one("runInstrumentsCard").rect_in(body)
+    assert card.height() <= 150  # a role is a name, a limits line and a readings line
+    assert screen.texts("instrumentsInRun") == ["in a run"]
+    assert screen.texts("instrumentsSimulated") == ["Simulated"]
+    assert screen.texts("roleSimulated") == []
 
 
 def test_the_readings_follow_the_bench_while_the_run_goes(

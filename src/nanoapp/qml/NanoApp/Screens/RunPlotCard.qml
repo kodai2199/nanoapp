@@ -19,6 +19,8 @@ Rectangle {
     property string resultText
     property string resultDetail
     property string details
+    // The same failure as `{code, value}` facts: the block shows one labelled line each, else `details` as it is.
+    property var detailFacts: []
     // Before a run: the plot's title and `idleText` ("Not started") above it, no result line.
     property bool idle: false
     property string idleText
@@ -49,6 +51,14 @@ Rectangle {
         titleWidth = Math.ceil(widest)
     }
 
+    // "ids against vg": the names the feed holds (what the experiment declares), else the title given.
+    function titleOf(entry) {
+        const feed = entry.feed
+        return feed && feed.xName !== "" && feed.yName !== "" ? RunWords.plotTitle(feed.yName, feed.xName) : entry.title
+    }
+    function keyOf(index) {
+        return KeyLabels.alt + " " + (index + 1)
+    }
     function choose(index) {
         if (index >= 0 && index < plots.length)
             currentPlot = index
@@ -77,13 +87,22 @@ Rectangle {
     Repeater {
         id: titleProbes
         model: root.plots
-        AppLabel {
+        Row {
+            id: probe
+            required property int index
             required property var modelData
             visible: false
-            text: modelData.title
-            role: "detail"
-            font.weight: Theme.weightBold
+            spacing: Theme.space2
             onImplicitWidthChanged: root.measureTitles()
+            AppLabel {
+                text: root.titleOf(probe.modelData)
+                role: "detail"
+                font.weight: Theme.weightBold
+            }
+            AppKeys {
+                small: true
+                keys: [root.keyOf(probe.index)]
+            }
         }
         onCountChanged: root.measureTitles()
     }
@@ -94,37 +113,50 @@ Rectangle {
         height: parent.height
         spacing: 0
 
-        RowLayout {
+        // chooser and switch on one row; the switch goes under the chooser when the two do not fit
+        GridLayout {
+            id: header
+            // what shares the row with the chooser: the switch, or the idle note
+            readonly property real sideWidth: logSwitch.visible ? logSwitch.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
+            readonly property bool wrapped: chooser.visible && sideWidth > 0
+                && chooser.implicitWidth + columnSpacing + sideWidth > column.width - Theme.space3 * 2
             visible: root.plots.length > 1 || root.chosen !== null || root.idle
-            spacing: Theme.space3
+            columns: wrapped ? 1 : 5
+            columnSpacing: Theme.space3
+            rowSpacing: Theme.space2
             Layout.fillWidth: true
             Layout.margins: Theme.space3
 
             AppSegmented {
+                id: chooser
                 objectName: "plotChooser"
                 visible: root.plots.length > 1
                 label: qsTr("Plot")
-                model: root.plots.map((entry, index) => ({ value: index, text: entry.title }))
+                model: root.plots.map((entry, index) => ({ value: index, text: root.titleOf(entry), keys: [root.keyOf(index)] }))
                 currentValue: root.currentPlot
                 onActivated: value => root.choose(value)
                 // equal segments, each wide enough for the longest title (never elided)
-                implicitWidth: root.plots.length * (root.titleWidth + Theme.space4) + Theme.focusWidth * 2
-                Layout.maximumWidth: column.width - Theme.space7 * 3
+                readonly property real rowWidth: root.plots.length * (root.titleWidth + Theme.space4) + Theme.focusWidth * 2
+                // titles too long side by side: one under the other
+                stacked: rowWidth > column.width - Theme.space3 * 2
+                implicitWidth: stacked ? root.titleWidth + Theme.space4 + Theme.focusWidth * 2 : rowWidth
+                Layout.maximumWidth: header.wrapped ? column.width - Theme.space3 * 2 : column.width - Theme.space3 * 2 - header.columnSpacing - header.sideWidth
             }
             AppLabel {
                 objectName: "idleTitle"
                 visible: root.idle && root.plots.length <= 1
-                text: root.chosen ? root.chosen.title : ""
+                text: root.chosen ? root.titleOf(root.chosen) : ""
                 role: "name"
                 elide: Text.ElideRight
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
             Item {
-                visible: !(root.idle && root.plots.length <= 1)
+                visible: !header.wrapped && !(root.idle && root.plots.length <= 1)
                 Layout.fillWidth: true
             }
             AppLabel {
+                id: idleNote
                 objectName: "idleText"
                 visible: root.idle
                 text: root.idleText
@@ -136,6 +168,8 @@ Rectangle {
                 visible: root.chosen !== null && !root.idle
                 label: qsTr("Log")
                 labelBefore: true
+                keys: [KeyLabels.l]
+                Layout.alignment: Qt.AlignRight
                 checked: plot.feed ? plot.feed.logY : false
                 onToggled: {
                     if (plot.feed)
@@ -215,7 +249,7 @@ Rectangle {
         Rectangle {
             objectName: "detailsBlock"
             visible: root.detailsOpen && root.details !== ""
-            implicitHeight: detailsText.implicitHeight + Theme.space3 * 2
+            implicitHeight: (factList.visible ? factList.implicitHeight : detailsText.implicitHeight) + Theme.space3 * 2
             radius: Theme.radiusMedium
             color: Theme.surfaceSide
             border.width: Theme.borderWidth
@@ -225,9 +259,65 @@ Rectangle {
             Layout.rightMargin: Theme.space3
             Layout.bottomMargin: Theme.space3
 
+            // one labelled line per fact; the labels share the width of the widest
+            Column {
+                id: factList
+                objectName: "detailFacts"
+                visible: root.detailFacts.length > 0
+                x: Theme.space3
+                y: Theme.space3
+                width: parent.width - Theme.space3 * 2
+                spacing: Theme.space1
+                property real labelWidth: 0
+                function measure() {
+                    let widest = 0
+                    for (let i = 0; i < probes.count; i++)
+                        widest = Math.max(widest, probes.itemAt(i)?.implicitWidth ?? 0)
+                    labelWidth = Math.ceil(widest)
+                }
+
+                Repeater {
+                    id: probes
+                    model: root.detailFacts
+                    AppLabel {
+                        required property var modelData
+                        visible: false
+                        text: RunWords.factLabel(modelData.code)
+                        role: "muted"
+                        onImplicitWidthChanged: factList.measure()
+                    }
+                    onCountChanged: factList.measure()
+                }
+                Repeater {
+                    model: root.detailFacts
+                    Row {
+                        id: fact
+                        required property var modelData
+                        width: factList.width
+                        spacing: Theme.space3
+                        AppLabel {
+                            objectName: "detailFactName"
+                            width: factList.labelWidth
+                            text: RunWords.factLabel(fact.modelData.code)
+                            role: "muted"
+                        }
+                        Text {
+                            objectName: "detailFactValue"
+                            width: fact.width - factList.labelWidth - fact.spacing
+                            text: RunWords.factValue(fact.modelData.code, fact.modelData.value)
+                            wrapMode: Text.Wrap
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.textDetail
+                            font.features: Theme.tabularDigits
+                        }
+                    }
+                }
+            }
             Text {
                 id: detailsText
                 objectName: "detailsText"
+                visible: !factList.visible
                 x: Theme.space3
                 y: Theme.space3
                 width: parent.width - Theme.space3 * 2
@@ -243,7 +333,7 @@ Rectangle {
             id: plot
             objectName: "runPlot"
             feed: root.chosen ? root.chosen.feed : null
-            accessibleTitle: root.chosen ? root.chosen.title : ""
+            accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
             emptyText: root.emptyText
             visible: root.chosen !== null
             Layout.fillWidth: true

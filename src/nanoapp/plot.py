@@ -161,7 +161,10 @@ class PlotFeed(QObject):
         """Feed this Qt Graphs line series (anything with `replace(list of QPointF)`)."""
         self._series = series
         self._thinner = None
-        self._schedule()
+        if series is not None and self._xs:
+            self.flush()  # points that were there first (a saved run) are drawn at once
+        else:
+            self._schedule()
 
     @Slot(int)
     def setWidth(self, pixels: int) -> None:

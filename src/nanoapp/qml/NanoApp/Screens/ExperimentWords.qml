@@ -412,6 +412,16 @@ QtObject {
         return qsTr("%n run(s) are waiting in the queue and will be dropped.", "", count)
     }
 
+    function leaveQueueOn() {
+        return qsTr("The queue is on; leaving switches it off.")
+    }
+
+    // What "Leave anyway" will do: while stopping it ends the program; once stuck (that did not work) it closes the group regardless.
+    function leaveForce(stuck) {
+        return stuck ? qsTr("Leave anyway closes the group without waiting; the program and the instruments may be left as they are.")
+            : qsTr("Leave anyway ends the run's program; the instruments may be left as they are.")
+    }
+
     function leaveConfirm(running) {
         return running ? qsTr("Stop and leave") : qsTr("Leave")
     }

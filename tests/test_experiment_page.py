@@ -341,7 +341,8 @@ def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_ta
         "voltage 0.000 V · current 1.24 pA",
         "voltage 0.100 V · current 48.3 nA",
     ]
-    assert screen.texts("roleSimulated") == ["Simulated", "Simulated"]
+    assert screen.texts("roleSimulated") == []  # the corner says it once
+    assert screen.texts("instrumentsSimulated") == ["Simulated"]
     assert screen.texts("roleNoLimits") == [
         "No limits, accepted"
     ]  # the gate's, in amber

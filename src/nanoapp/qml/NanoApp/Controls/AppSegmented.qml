@@ -4,8 +4,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// A row of mutually exclusive choices. `model`: `{value, text, iconName}` (with an icon the text is the
-// accessible name and the tooltip). One Tab stop; Left and Right choose the neighbour.
+// A row of mutually exclusive choices. `model`: `{value, text, iconName, keys}` (with an icon the text is the
+// accessible name and the tooltip; `keys` are key caps drawn after the text). One Tab stop; Left and Right choose the neighbour.
 Control {
     id: root
 
@@ -13,6 +13,8 @@ Control {
     property var currentValue
     // The accessible name of the whole row.
     property string label
+    // one choice under the other, when the row does not fit
+    property bool stacked: false
     signal activated(var value)
 
     readonly property int currentIndex: {
@@ -28,7 +30,7 @@ Control {
             activated(model[index].value)
     }
 
-    implicitHeight: Theme.segmentedHeight
+    implicitHeight: stacked ? model.length * Theme.segmentedHeight + padding * 2 : Theme.segmentedHeight
     implicitWidth: model.length * Theme.controlHeight * 2
     padding: Theme.focusWidth
     focusPolicy: Qt.StrongFocus
@@ -51,8 +53,10 @@ Control {
         }
     }
 
-    contentItem: RowLayout {
-        spacing: 0
+    contentItem: GridLayout {
+        columns: root.stacked ? 1 : Math.max(1, root.model.length)
+        columnSpacing: 0
+        rowSpacing: 0
 
         Repeater {
             model: root.model
@@ -90,15 +94,24 @@ Control {
                     size: Theme.iconSmall
                     color: segment.on ? Theme.text : Theme.textMuted
                 }
-                AppLabel {
+                Row {
                     visible: (segment.modelData.iconName ?? "") === ""
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, parent.width - Theme.space2)
-                    horizontalAlignment: Text.AlignHCenter
-                    text: segment.modelData.text
-                    role: "detail"
-                    font.weight: Theme.weightBold
-                    color: segment.on ? Theme.text : Theme.textMuted
+                    spacing: Theme.space2
+                    AppLabel {
+                        width: Math.min(implicitWidth, segment.width - Theme.space2 - keyCaps.width)
+                        horizontalAlignment: Text.AlignHCenter
+                        text: segment.modelData.text
+                        role: "detail"
+                        font.weight: Theme.weightBold
+                        color: segment.on ? Theme.text : Theme.textMuted
+                    }
+                    AppKeys {
+                        id: keyCaps
+                        small: true
+                        keys: segment.modelData.keys ?? []
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
                 MouseArea {
                     id: area

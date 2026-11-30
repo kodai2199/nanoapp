@@ -148,6 +148,24 @@ def _detail_text(detail: object) -> str:
     return "" if detail is None else str(detail)
 
 
+# What a failure's detail carries, in the order the page shows it; the traceback only goes
+# into the copied text.
+_FACT_ORDER = ("type", "message", "file", "line", "exit_code")
+
+
+def _detail_facts(detail: object) -> list[dict[str, str]]:
+    """The failure's detail as `{code, value}` lines, one per fact, in order."""
+    if not isinstance(detail, Mapping):
+        return []
+    codes = [c for c in _FACT_ORDER if c in detail]
+    codes += [c for c in detail if c not in _FACT_ORDER and c != "traceback"]
+    return [
+        {"code": str(code), "value": str(detail[code])}
+        for code in codes
+        if detail[code] not in (None, "")
+    ]
+
+
 @dataclass
 class _Form:
     """What is typed for one experiment."""
@@ -1391,6 +1409,7 @@ class Run(Bridge):
             "notSafe": list(view.not_safe),
             "error": view.error or "",
             "errorDetail": _detail_text(view.error_detail),
+            "errorFacts": _detail_facts(view.error_detail),
             "exported": [
                 {"kind": p.suffix.lstrip("."), "name": p.name, "path": str(p)}
                 for p in paths

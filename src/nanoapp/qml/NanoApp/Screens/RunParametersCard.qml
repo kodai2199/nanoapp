@@ -53,7 +53,7 @@ Rectangle {
                 text: root.title
                 role: "name"
                 elide: Text.ElideRight
-                Layout.fillWidth: true
+                Layout.fillWidth: !corner.visible
                 Layout.minimumWidth: 0
             }
             AppButton {
@@ -64,13 +64,17 @@ Rectangle {
                 small: true
                 onClicked: root.defaultsClicked()
             }
+            // takes the room the title leaves, text to the right edge
             AppLabel {
+                id: corner
                 objectName: "parametersCorner"
                 visible: root.cornerText !== "" && (!root.editable || root.locked)
                 text: root.cornerText
                 role: "muted"
                 elide: Text.ElideLeft
-                Layout.maximumWidth: column.width / 2
+                horizontalAlignment: Text.AlignRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
             }
         }
         GridLayout {

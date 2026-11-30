@@ -818,10 +818,6 @@
         <translation>Mostra</translation>
     </message>
     <message>
-        <source>%1 against %2</source>
-        <translation>%1 in funzione di %2</translation>
-    </message>
-    <message>
         <source>Export…</source>
         <translation>Esporta…</translation>
     </message>
@@ -1240,6 +1236,18 @@
             <numerusform>%n&#xa0;misura è in attesa nella coda e verrà scartata.</numerusform>
             <numerusform>%n&#xa0;misure sono in attesa nella coda e verranno scartate.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The queue is on; leaving switches it off.</source>
+        <translation>La coda è attiva; uscendo viene disattivata.</translation>
+    </message>
+    <message>
+        <source>Leave anyway closes the group without waiting; the program and the instruments may be left as they are.</source>
+        <translation>Esci comunque chiude il gruppo senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
+    </message>
+    <message>
+        <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
+        <translation>Esci comunque termina il programma della misura; gli strumenti possono restare come sono.</translation>
     </message>
     <message>
         <source>Stop and leave</source>
@@ -2336,6 +2344,10 @@
 <context>
     <name>KeyLabels</name>
     <message>
+        <source>L</source>
+        <translation>L</translation>
+    </message>
+    <message>
         <source>Esc</source>
         <translation>Esc</translation>
     </message>
@@ -2409,10 +2421,6 @@
     <message>
         <source>Leave now?</source>
         <translation>Uscire adesso?</translation>
-    </message>
-    <message>
-        <source>The run&apos;s program is ended and the instruments may be left as they are.</source>
-        <translation>Il programma della misura viene terminato e gli strumenti potrebbero restare come sono.</translation>
     </message>
     <message>
         <source>Stay</source>
@@ -3100,6 +3108,10 @@
         <translation>Strumenti</translation>
     </message>
     <message>
+        <source>in a run</source>
+        <translation>durante una misura</translation>
+    </message>
+    <message>
         <source>Simulated</source>
         <translation>Simulato</translation>
     </message>
@@ -3122,6 +3134,10 @@
 </context>
 <context>
     <name>RunLogCard</name>
+    <message>
+        <source>Log</source>
+        <translation>Registro</translation>
+    </message>
     <message>
         <source>The log is empty</source>
         <translation>Il registro è vuoto</translation>
@@ -3286,6 +3302,10 @@
         <source>No limits</source>
         <translation>Senza limiti</translation>
     </message>
+    <message>
+        <source>%1 against %2</source>
+        <translation>%1 in funzione di %2</translation>
+    </message>
     <message numerus="yes">
         <source>%n point(s)</source>
         <translation>
@@ -3403,6 +3423,30 @@
     <message>
         <source>Could not %1: %2.</source>
         <translation>Non è stato possibile %1: %2.</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Errore</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Messaggio</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Riga</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Ora</translation>
+    </message>
+    <message>
+        <source>Exit code</source>
+        <translation>Codice di uscita</translation>
     </message>
     <message>
         <source>Exported: %1</source>

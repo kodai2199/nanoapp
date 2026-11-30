@@ -818,10 +818,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 against %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Export…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1240,6 +1236,18 @@
             <numerusform>%n run are waiting in the queue and will be dropped.</numerusform>
             <numerusform>%n runs are waiting in the queue and will be dropped.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The queue is on; leaving switches it off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave anyway closes the group without waiting; the program and the instruments may be left as they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stop and leave</source>
@@ -2336,6 +2344,10 @@
 <context>
     <name>KeyLabels</name>
     <message>
+        <source>L</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Esc</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2408,10 +2420,6 @@
     </message>
     <message>
         <source>Leave now?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The run&apos;s program is ended and the instruments may be left as they are.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3100,6 +3108,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>in a run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Simulated</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3122,6 +3134,10 @@
 </context>
 <context>
     <name>RunLogCard</name>
+    <message>
+        <source>Log</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>The log is empty</source>
         <translation type="unfinished"></translation>
@@ -3286,6 +3302,10 @@
         <source>No limits</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 against %2</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <source>%n point(s)</source>
         <translation>
@@ -3402,6 +3422,30 @@
     </message>
     <message>
         <source>Could not %1: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit code</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

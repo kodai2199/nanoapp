@@ -9,15 +9,19 @@ Switch {
 
     property string label
     property bool labelBefore: false
+    // Key caps after the switch ("L"): the key that does the same.
+    property var keys: []
+    readonly property real keysSpace: keys.length > 0 ? caps.implicitWidth + Theme.space2 : 0
 
     text: label
     spacing: Theme.space2
     leftPadding: 0
-    rightPadding: 0
+    rightPadding: keysSpace
     topPadding: 0
     bottomPadding: 0
     implicitHeight: Theme.controlHeightSmall
-    implicitWidth: track.width + (label !== "" ? Theme.space2 + words.implicitWidth : 0)
+    // the text item holds the room of the track as padding; the key caps sit in the switch's own
+    implicitWidth: (label !== "" ? words.implicitWidth : track.width) + keysSpace
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
 
@@ -31,7 +35,7 @@ Switch {
         id: track
 
         objectName: "track"
-        x: root.labelBefore ? root.width - width : 0
+        x: root.labelBefore ? root.width - width - root.keysSpace : 0
         y: (root.height - height) / 2
         width: Theme.space6
         height: Theme.space4 + Theme.focusWidth
@@ -61,6 +65,15 @@ Switch {
             visible: root.visualFocus
             controlRadius: track.radius
         }
+    }
+
+    AppKeys {
+        id: caps
+
+        small: true
+        keys: root.keys
+        x: root.width - width
+        y: (root.height - height) / 2
     }
 
     contentItem: Text {

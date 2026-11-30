@@ -5,6 +5,7 @@ and, for the other sections, `running paused stopping`. Italian is not asserted 
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,8 @@ def verdict(page: PageScreen) -> str:
 
 
 def detail(page: PageScreen) -> str:
-    return str(page.screen.one("detail").property("text"))
+    # the separator shows only while the detail sits beside the verdict, so the width decides: without it
+    return str(page.screen.one("detail").property("text")).removeprefix("· ")
 
 
 def calls(page: PageScreen, name: str) -> int:
@@ -93,7 +95,7 @@ def test_the_result_line_and_the_tag_say_how_the_run_ended(
     page = open_run(experiments_screen, state)
     assert page.text("stateTag") == tag
     assert verdict(page) == words
-    assert detail(page) == rest
+    assert detail(page) == rest.removeprefix("· ")
 
 
 @pytest.mark.parametrize("state", list(ENDINGS))
@@ -121,8 +123,18 @@ def test_a_failure_has_details_and_copy_details(
     screen.click(screen.one("detailsButton"))
     block = screen.one("detailsBlock")
     assert block.property("visible")
-    assert screen.one("detailsText").property("text") == page.run.result["errorDetail"]
     assert "ZeroDivisionError" in page.run.result["errorDetail"]
+    # one labelled line per fact, the experiment's file and line among them
+    names = [i.property("text") for i in screen.items("detailFactName")]
+    values = [i.property("text") for i in screen.items("detailFactValue")]
+    assert names == ["Error", "Message", "File", "Line"], names
+    assert values == [
+        "ZeroDivisionError",
+        "division by zero",
+        "transfer_curve.py",
+        "12",
+    ]
+    assert screen.items("detailsText") == []
     screen.click(screen.one("copyDetailsButton"))
     until(lambda: len(seen["copy"]) == 1, what="the details on the clipboard")
     assert run_fake.RAISED in seen["copy"][0] and "ZeroDivisionError" in seen["copy"][0]
@@ -331,7 +343,7 @@ def test_a_not_safe_ending_says_so_and_the_banner_is_on_every_section(
     page = open_run(experiments_screen, "notsafe")
     screen = page.screen
     assert page.text("stateTag") == "Failed"
-    assert detail(page) == "· 46 points · NOT safe · Exported: CSV, PNG"
+    assert detail(page) == "46 points · NOT safe · Exported: CSV, PNG"
     assert verdict(page) == "Failed: smu1 stopped answering"
     for section in ("experiments", "runs"):
         screen.shown.bridges.shell.setSection(section)
@@ -454,3 +466,27 @@ def test_an_ending_fits_the_window(
     notes = screen.one("runNotesInput").rect_in(body)
     assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
     inside_window(screen)
+
+
+def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "failed")
+    screen = page.screen
+    screen.click(screen.one("detailsButton"))
+    block = screen.one("detailFacts")
+    block.setProperty("visible", True)
+    card = screen.one("runPlotCard")
+    card.setProperty(
+        "detailFacts",
+        [
+            {"code": "time", "value": "2026-11-29T14:03:17+00:00"},
+            {"code": "odd_code", "value": "x"},
+        ],
+    )
+    screen.shown.settle()
+    names = [i.property("text") for i in screen.items("detailFactName")]
+    values = [i.property("text") for i in screen.items("detailFactValue")]
+    assert names == ["Time", "odd_code"]
+    assert re.fullmatch(r"\d\d:\d\d:\d\d", values[0]), values
+    assert values[1] == "x"

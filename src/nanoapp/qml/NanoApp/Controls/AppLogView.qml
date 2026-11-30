@@ -31,14 +31,18 @@ Item {
     property bool mouseFocus: false
     property alias list: view
     property bool jumping: false
-    // Lines the view shows at least.
-    readonly property int minLines: 4
+    // Lines the view shows at least; with `maxLines` above it the lines in it set its height between the two.
+    property int minLines: 4
+    property int maxLines: 0
+    // A title puts the title and the switch in a header row (else the switch sits at the bottom).
+    property string title
+    readonly property bool headed: title !== ""
     readonly property real lineHeight: mono.lineSpacing + Theme.space1
 
     signal copy(string text)
 
     implicitWidth: Theme.cardMinWidth * 2
-    implicitHeight: lineHeight * minLines + Theme.space3 * 2 + footer.height
+    implicitHeight: lineHeight * Math.max(minLines, Math.min(maxLines, lineCount)) + Theme.space3 * 2 + footer.height
 
     Accessible.role: Accessible.List
     Accessible.name: qsTr("Log")
@@ -168,7 +172,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        anchors.bottomMargin: footer.height
+        anchors.topMargin: root.headed ? footer.height : 0
+        anchors.bottomMargin: root.headed ? 0 : footer.height
         color: Theme.clear
         radius: Theme.radiusMedium
         clip: true
@@ -235,7 +240,7 @@ Item {
         small: true
         text: qsTr("%n new line(s)", "", root.newLines)
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: footer.top
+        anchors.bottom: root.headed ? parent.bottom : footer.top
         anchors.bottomMargin: Theme.space3
         onClicked: {
             root.jumpToEnd()
@@ -248,15 +253,27 @@ Item {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.top: root.headed ? parent.top : undefined
+        anchors.bottom: root.headed ? undefined : parent.bottom
         height: Theme.controlHeightSmall + Theme.space2
 
+        AppLabel {
+            id: logTitle
+            objectName: "logTitle"
+            visible: root.headed
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.space1
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.title
+            role: "name"
+        }
         AppSwitch {
             objectName: "onlyProblems"
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space3
-            anchors.bottom: parent.bottom
-            width: Math.min(implicitWidth, parent.width - Theme.space3 * 2)
+            anchors.rightMargin: root.headed ? Theme.space1 : Theme.space3
+            anchors.verticalCenter: root.headed ? parent.verticalCenter : undefined
+            anchors.bottom: root.headed ? undefined : parent.bottom
+            width: Math.min(implicitWidth, parent.width - Theme.space3 * 2 - (root.headed ? logTitle.width + Theme.space3 : 0))
             label: qsTr("Only warnings and errors")
             checked: root.onlyProblems
             onToggled: root.onlyProblems = checked

@@ -6,6 +6,7 @@ import QtQuick
 QtObject {
     readonly property string enter: "↵"
     readonly property string slash: "/"
+    readonly property string l: qsTr("L")
     readonly property string esc: qsTr("Esc")
     readonly property string del: qsTr("Del")
     readonly property string alt: qsTr("Alt")

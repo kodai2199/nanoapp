@@ -153,6 +153,7 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         "notSafe": [],
         "error": "",
         "errorDetail": "",
+        "errorFacts": [],
         "exported": [{"kind": "csv", "name": "r1.csv", "path": "/d/exports/r1.csv"}],
         "exportProblems": ["png: no plot"],
         "exporting": False,
@@ -177,6 +178,7 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         and run.result["safe"] is False
     )
     assert run.result["errorDetail"] == "driver"
+    assert run.result["errorFacts"] == [{"code": "where", "value": "driver"}]
     assert ended == ["done"]  # the same run: told once
 
 
@@ -513,3 +515,24 @@ def test_a_group_change_clears_the_run(run_set: RunSet) -> None:
         and not run._tick_timer.isActive()
     )
     _ = make_view
+
+
+def test_a_failure_detail_is_given_as_ordered_facts() -> None:
+    facts = run_module._detail_facts(
+        {
+            "traceback": "Traceback ...",
+            "line": 12,
+            "file": "/p/sweep.py",
+            "message": "no signal",
+            "type": "RuntimeError",
+            "exit_code": None,
+        }
+    )
+    assert facts == [
+        {"code": "type", "value": "RuntimeError"},
+        {"code": "message", "value": "no signal"},
+        {"code": "file", "value": "/p/sweep.py"},
+        {"code": "line", "value": "12"},
+    ]
+    assert run_module._detail_facts(None) == []
+    assert run_module._detail_facts("plain text") == []

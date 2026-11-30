@@ -42,7 +42,7 @@ Item {
             spacing: 0
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: Qt.AlignTop
 
             RowLayout {
                 visible: root.initials !== "" || root.crumbs.length > 0

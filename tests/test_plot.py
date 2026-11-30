@@ -101,6 +101,15 @@ def test_a_few_points_get_a_mark_each(qapp: Any) -> None:
     assert 0.0 <= marks[1]["y"] <= 1.0
 
 
+def test_a_series_attached_after_the_points_gets_them_at_once(qapp: Any) -> None:
+    feed = make()
+    feed.append([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])
+    feed.flush()
+    series = Series()
+    feed.attach(series)
+    assert len(series.points) == 3 and feed.pending == 0
+
+
 def test_updates_are_coalesced_and_the_last_one_is_not_lost(qapp: Any) -> None:
     from PySide6.QtCore import QElapsedTimer
     from PySide6.QtGui import QGuiApplication
@@ -319,3 +328,30 @@ def test_the_plot_is_one_tab_stop_with_a_ring_and_a_name(
     assert shown.ring_visible(plot)
     shown.tab()
     assert shown.focus_name() == "plot"  # the only stop: Tab comes round to it again
+
+
+def test_three_points_are_joined_by_a_line_not_left_as_marks(
+    show_window: Any, qapp: Any
+) -> None:
+    shown = show_window(PLOT, width=800, height=500)
+    feed = make()
+    shown.window.setProperty("feed", feed)
+    feed.append([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])
+    feed.flush()
+    shown.wait_images()
+    shown.settle()
+    image = shown.grab()
+    area = shown.find("plot").property("area")
+    marks = feed.marks
+    assert len(marks) == 3
+    for first, second in zip(marks, marks[1:]):
+        x = area.x() + (first["x"] + second["x"]) / 2 * area.width()
+        y = area.y() + (1 - (first["y"] + second["y"]) / 2) * area.height()
+        blue = [
+            image.pixelColor(int(x) + dx, int(y) + dy)
+            for dx in range(-2, 3)
+            for dy in range(-2, 3)
+        ]
+        # the accent is blue; grid, axes and the page are grey
+        assert any(c.blue() - c.red() > 60 for c in blue), "no line between two marks"
+    shown.window.setProperty("feed", None)

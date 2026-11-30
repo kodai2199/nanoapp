@@ -47,6 +47,9 @@ Rectangle {
     AppLogView {
         id: log
         objectName: "runLog"
+        title: qsTr("Log")
+        minLines: 6
+        maxLines: 10
         anchors.fill: parent
         anchors.margins: Theme.space3
         onCopy: text => root.copied(text)

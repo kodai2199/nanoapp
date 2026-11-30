@@ -149,7 +149,7 @@ FocusScope {
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Shell.group.split("/").join(" / ")]
             title: qsTr("Experiments")
-            subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? qsTr("No experiment found") : ExperimentWords.count(root.offers)
+            subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : ExperimentWords.count(root.offers)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 
@@ -268,11 +268,17 @@ FocusScope {
             Layout.fillWidth: true
             Layout.topMargin: Theme.space3
 
+            // no list of folders known: no line (the button stays)
             AppLabel {
                 objectName: "pluginFolders"
+                visible: Experiments.pluginFolders.length > 0
                 text: ExperimentWords.lookedFor(Experiments.pluginFolders)
                 role: "muted"
                 wrap: true
+                Layout.fillWidth: true
+            }
+            Item {
+                visible: Experiments.pluginFolders.length === 0
                 Layout.fillWidth: true
             }
             AppButton {

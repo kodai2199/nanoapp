@@ -325,7 +325,12 @@ def test_the_current_step_does_what_the_main_button_does(
     if how == "click":
         app.click(live)
     else:
-        app.key(Key.Key_Tab)  # the header button, then the step
+        for _ in range(
+            3
+        ):  # the header button, then the steps that can be done, in order
+            app.key(Key.Key_Tab)
+            if app.focus_item() == live:
+                break
         assert app.focus_item() == live
         assert app.ring_visible(live)
         app.key(Key.Key_Return)
@@ -342,6 +347,70 @@ def test_only_the_current_step_is_a_button(start_app: Start) -> None:
         if child.property("isLive") is True
     ]
     assert len(buttons) == 1
+
+
+def step_items(app: ShownApp) -> list:
+    return [
+        child
+        for child in map(checked, app.find("startSteps").childItems())
+        if child.property("stepState") is not None
+    ]
+
+
+def test_the_steps_tick_when_done_and_each_that_can_be_done_is_a_button(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = start_app()
+    assert [s.property("stepState") for s in step_items(app)] == [
+        "current",
+        "todo",
+        "todo",
+    ]
+    # With nobody yet only "Add yourself" can be done.
+    assert [s.property("isButton") for s in step_items(app)] == [True, False, False]
+
+
+@pytest.mark.parametrize("how", ["click", "keys"])
+def test_a_done_step_shows_its_tick_and_every_step_that_can_be_done_does_it(
+    start_app: Start, tmp_path: Path, how: str
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
+    first, second, third = step_items(app)
+    assert [s.property("stepState") for s in (first, second, third)] == [
+        "done",
+        "current",
+        "todo",
+    ]
+    tick = [i for i in descend(first, "stepTick") if i.isVisible()]
+    assert tick and not [i for i in descend(second, "stepTick") if i.isVisible()]
+    assert [s.property("isButton") for s in (first, second, third)] == [
+        True,
+        True,
+        False,
+    ]
+    for step, dialog in ((first, "newUserDialog"), (second, "newProjectDialog")):
+        if how == "click":
+            app.click(step)
+        else:
+            app.find("mainButton").forceActiveFocus()
+            while app.focus_item() != step:
+                app.key(Key.Key_Tab)
+            assert app.ring_visible(step)
+            app.key(Key.Key_Return)
+        app.wait_until(lambda: open_state(app, dialog), dialog)
+        app.key(Key.Key_Escape)
+        app.wait_until(
+            lambda: not app.find(dialog).property("visible"), f"{dialog} gone"
+        )
+    # The third cannot be done before a project exists: disabled, so a click does nothing.
+    assert not third.isEnabled()
+    app.click(third)
+    app.settle()
+    assert not open_state(app, "newUserDialog")
+    assert not open_state(app, "newProjectDialog")
+    assert app.warnings == []
 
 
 # --- the choices of a switch are radio buttons in a project -------------------------------------------

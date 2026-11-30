@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from nanoapp_core.datafolder import DataFolder
+from tests.bridges_support import settle
 from tests.conftest import ShownApp
 from tests.item_walk import within
 from tests.test_screens import (
@@ -49,6 +50,9 @@ def usable(app: ShownApp) -> bool:
 
 
 def check(app: ShownApp, what: str, ring: bool = True) -> None:
+    # What the action queued for the next turn of the loop (a deferred focus move) runs first: the
+    # next key of the walk comes after it, as it does from a person.
+    settle()
     app.wait_until(lambda: usable(app), f"a usable focus after: {what}")
     if ring:
         # The state changed by the keyboard: the ring is on.

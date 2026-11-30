@@ -259,4 +259,57 @@ QtObject {
     function clock(stamp) {
         return new Date(stamp).toLocaleTimeString(Qt.locale(Language.language), "HH:mm:ss")
     }
+
+    // A number as it reads: a true minus sign.
+    function number(text) {
+        return text.startsWith("-") ? "−" + text.slice(1) : text
+    }
+
+    // The Runs list's Parameters column: every value of a run, compact: "Vds 0.1 V · Vg −20…20 V, step 0.5".
+    // `values` are the row's `{name, value, unit}`; the label of each is the experiment's declared one in
+    // the app's language (`offers` are what `Experiments.offers` gives; the experiment is found by its
+    // name), else the name. A start, stop and step with one stem ("vg_start", "vg_stop", "step") read as
+    // one sweep, labelled by the stem.
+    function parameterSummary(values, offers, experiment) {
+        if (!values || values.length === 0)
+            return ""
+        const offer = (offers ?? []).find(item => item.name === experiment)
+        const labels = {}
+        for (const declared of offer?.parameters ?? [])
+            labels[declared.name] = declared.label
+        const by = {}
+        for (const item of values)
+            by[item.name] = item
+        const ends = [["_start", "_stop"], ["_from", "_to"], ["_start", "_end"], ["start", "stop"]] // lint-ok: parameter name endings, not shown
+        const used = {}
+        const parts = []
+        const unit = item => item.unit === "" ? "" : " " + item.unit
+        for (const item of values) {
+            if (used[item.name])
+                continue
+            let sweep = null
+            for (const [first, last] of ends) {
+                if (!item.name.endsWith(first))
+                    continue
+                const stem = item.name.slice(0, item.name.length - first.length)
+                const stop = by[stem + last]
+                const step = by[stem + "_step"] ?? by["step"] // lint-ok: parameter name, not shown
+                if (stop && step && !used[stop.name] && !used[step.name]) {
+                    sweep = { stem, stop, step }
+                    break
+                }
+            }
+            used[item.name] = true
+            if (sweep) {
+                used[sweep.stop.name] = true
+                used[sweep.step.name] = true
+                const stem = sweep.stem === "" ? qsTr("Sweep") : sweep.stem.charAt(0).toUpperCase() + sweep.stem.slice(1)
+                parts.push(qsTr("%1 %2…%3%4, step %5").arg(stem).arg(number(item.value)).arg(number(sweep.stop.value))
+                    .arg(unit(item)).arg(number(sweep.step.value)))
+            } else {
+                parts.push((labels[item.name] || item.name) + " " + number(item.value) + unit(item))
+            }
+        }
+        return parts.join(" · ")
+    }
 }

@@ -576,7 +576,7 @@ FocusScope {
                                 experiment: modelData.experiment
                                 runName: modelData.name
                                 sample: modelData.sample
-                                parameters: modelData.parameters
+                                parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
                                 points: String(modelData.points)
                                 nameWidth: root.nameColumn
                                 sampleWidth: root.sampleColumn

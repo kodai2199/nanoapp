@@ -89,6 +89,19 @@ class RunsScreen(Screen):
 Make = Callable[..., RunsScreen]
 
 
+def warm_up_parquet(scratch: Path) -> None:
+    """Read one small file here, outside any wait. The first read in a process imports pyarrow's
+    parts lazily, and in the bridge's worker thread, against the event loop the test spins, that took
+    up to 5 s: the first `open_run` of a process timed out (not a race in the app)."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    path = scratch / "warm-up.parquet"
+    pq.write_table(pa.table({"x": [1.0]}), path)
+    pq.read_table(path)
+    path.unlink()
+
+
 @pytest.fixture
 def runs_screen(
     start_app: Callable[..., ShownApp],
@@ -101,6 +114,7 @@ def runs_screen(
         section: str | None = "runs",
         wait_rows: bool = True,
     ) -> RunsScreen:
+        warm_up_parquet(tmp_path)
         data = tmp_path / "data"
         data_folder = DataFolder(data)
         user = data_folder.create_user(PERSON)

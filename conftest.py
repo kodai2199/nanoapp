@@ -17,7 +17,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-_REAL_HOME = Path.home()
+# A process started by a test run (a pytest-xdist worker, a nested pytest) inherits HOME already
+# pointed at the first run's fake folder: the real one is what that run recorded.
+_REAL_HOME = Path(os.environ.get("NANOAPP_TEST_REAL_HOME") or Path.home())
 _ROOT = Path(__file__).resolve().parent
 _FAKE = Path(tempfile.mkdtemp(prefix="nanoapp-home-")).resolve()
 atexit.register(shutil.rmtree, _FAKE, ignore_errors=True)

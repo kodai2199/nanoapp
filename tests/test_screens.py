@@ -165,6 +165,20 @@ def test_no_user_shows_the_welcome_with_its_button_focused(
     assert app.warnings == []
 
 
+def test_the_start_says_nothing_of_the_data_folder_nor_of_instruments(
+    start_app: Start, tmp_path: Path
+) -> None:
+    """The folder's path is for Settings, the instruments are for a project."""
+    app = start_app()
+    assert app.find("startScreen").property("welcome") is True
+    assert app.find("startHeader").property("crumbs").toVariant() == []
+    assert app.find("statusLine").property("stateText") == ""
+    ctrl(app, keys()[0].Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    assert app.find("dataFolderPath").property("text") != ""
+    assert app.find("openFolder").property("text") == "Show folder"
+
+
 def test_a_user_without_a_project_shows_the_steps_and_new_project(
     start_app: Start, tmp_path: Path
 ) -> None:
@@ -277,6 +291,27 @@ def test_the_side_bar_lists_users_at_the_start_and_the_project_inside_one(
     wait_project(app, "Curves")
     app.click(rows(app, "backRow")[0])  # the "Projects" row steps out too
     app.wait_until(lambda: app.bridges.shell.project == "", "out again")
+
+
+def test_the_focus_is_back_on_the_cards_the_moment_the_project_is_left(
+    start_app: Start, tmp_path: Path
+) -> None:
+    """Not a turn later: a deferred move lost to the check made right after the project cleared."""
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Return)
+    wait_project(app, "Curves")
+    seen: list[str] = []
+    # Connected after the window's own handlers, so it runs once they have run.
+    app.bridges.shell.projectChanged.connect(
+        lambda: (
+            seen.append(app.focus_name()) if app.bridges.shell.project == "" else None
+        )
+    )
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
+    assert seen == ["projectGrid"]
 
 
 # --- L4: keys --------------------------------------------------------------------------------------

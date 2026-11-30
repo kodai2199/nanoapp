@@ -116,6 +116,7 @@ RowControl {
             Layout.maximumWidth: root.sampleWidth
         }
         Text {
+            id: parametersText
             objectName: "parameters"
             text: root.parameters
             elide: Text.ElideRight
@@ -126,6 +127,15 @@ RowControl {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             Layout.minimumWidth: root.parametersMinWidth
+            HoverHandler {
+                id: parametersHover
+            }
+            // The whole of it, when the column cannot hold it.
+            AppToolTip {
+                objectName: "parametersTip"
+                text: root.parameters
+                visible: parametersHover.hovered && parametersText.truncated
+            }
         }
         AppLabel {
             objectName: "points"

@@ -52,6 +52,10 @@ MEMBERS["Bench.nextStep"] = (
     "the core's own next step: the bridge tests and the focus walk read it; the screen reads todo (M6 4b)"
 )
 
+MEMBERS["Shell.dataFolder"] = (
+    "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
+)
+
 for _member in ("unavailable runTitle noLimits simulated ended useValues").split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"

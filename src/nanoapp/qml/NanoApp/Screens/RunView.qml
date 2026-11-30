@@ -20,7 +20,7 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
-    readonly property Item lastItem: logCard.view
+    readonly property Item lastItem: logCard.lastItem
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
     readonly property alias details: detailsCard
@@ -260,6 +260,7 @@ FocusScope {
                     }
                     RunLogCard {
                         id: logCard
+                        tabTarget: root.nextItem
                         lines: Runs.log.map(line => Object.assign({}, line, { time: RunWords.clock(line.time) }))
                         onCopied: text => root.copyText(text)
                     }

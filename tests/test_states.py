@@ -500,6 +500,11 @@ def test_the_status_text_is_flush_right_at_the_content_padding(
     resized(app, width)
     line = app.find("statusLine")
     text = line.property("stateText")
+    if (
+        state != "project"
+    ):  # before a project is open it says nothing about instruments (U19)
+        assert text == ""
+        return
     labels = [
         item
         for item in walk(line, "the status line")

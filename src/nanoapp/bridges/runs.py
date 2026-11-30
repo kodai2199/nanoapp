@@ -197,6 +197,11 @@ def _row(
         "parameters": ", ".join(
             f"{name} = {_with_unit(value, unit)}" for name, value, unit in chosen
         ),
+        # every value, as texts, for the list's compact summary (the screen puts the labels to them)
+        "values": [
+            {"name": name, "value": _value_text(value), "unit": unit or ""}
+            for name, value, unit in summary.parameters
+        ],
         "points": summary.points,
         "duration": _duration_text(summary.duration),
         "ending": ending,

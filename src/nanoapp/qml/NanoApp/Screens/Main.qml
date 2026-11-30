@@ -53,8 +53,9 @@ ApplicationWindow {
     property bool byKeyboard: true
 
     function focusMain() {
-        // Behind the sheet of a way out under way nothing takes focus (it settles when it closes).
-        if (leavingSheet.opened)
+        // Behind the sheet of a way out under way, or an open menu a late move would find, nothing
+        // takes focus (it settles when it closes).
+        if (leavingSheet.opened || menu.opened)
             return
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
         if (win.inProject && Shell.section === "runs") {
@@ -465,7 +466,16 @@ ApplicationWindow {
         if (win.inProject)
             win.toUsers = false
         win.registerCommands()
-        win.changed()
+        // Out of the project the focus moves now, not a turn later: it still sits on the screen
+        // being left (or on the sheet that closes after it), and a deferred move can come after
+        // whatever looks at where the focus is, or after an overlay the next key opens.
+        // `settle` is the net for what was not showing yet.
+        if (win.inProject) {
+            win.changed()
+        } else {
+            win.focusMain()
+            Qt.callLater(win.settle)
+        }
     }
 
     Binding {
@@ -754,7 +764,7 @@ ApplicationWindow {
             objectName: "statusLine"
             readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
             trailingShown: win.inProject && entries.length > 0
-            stateText: trailingShown ? "" : qsTr("No instruments in use")
+            stateText: trailingShown || !win.inProject ? "" : qsTr("No instruments in use")
             hints: {
                 if (win.inProject)
                     return win.sectionScreen.hints

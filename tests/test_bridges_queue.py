@@ -195,9 +195,13 @@ def test_the_properties_empty_when_the_project_is_left(queue_set: QueueSet) -> N
     queue_set.rs.base.shell.leaveProject()
     assert queue_set.rs.run.leaving == "asking"  # entries wait: asked first
     queue_set.rs.run.leaveConfirm()
-    until(lambda: not queue_set.queue.on, what="the project left")
+    # The queue is cleared at once (`on` goes off); the hub drops it when the bench closes, a
+    # step later (zero phase, then close phase).
+    until(
+        lambda: not queue_set.queue.on and queue_set.queue._hub.queue is None,
+        what="the project left",
+    )
     assert (queue_set.queue.waiting, queue_set.queue.total) == (0, 0)
-    assert queue_set.queue._hub.queue is None
 
 
 # Adding.

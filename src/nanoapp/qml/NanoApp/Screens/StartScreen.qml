@@ -135,7 +135,7 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property alias firstItem: mainButton
-    readonly property Item lastItem: root.showGrid ? grid : root.nothingFound ? clearButton : (steps.liveItem ?? mainButton)
+    readonly property Item lastItem: root.showGrid ? grid : root.nothingFound ? clearButton : (steps.lastItem ?? mainButton)
 
     onRowsChanged: root.reselect()
     onWelcomeChanged: root.viewChanged()
@@ -164,7 +164,8 @@ FocusScope {
         AppContentHeader {
             objectName: "startHeader"
             initials: root.welcome ? "" : (Users.users.find(user => user.folder === Shell.user)?.initials ?? "")
-            crumbs: [root.welcome ? Shell.dataFolder : Shell.userName]
+            crumbs: root.welcome ? [] : [Shell.userName]
+            keepCrumbRow: true
             title: root.welcome ? qsTr("Welcome to NanoApp") : qsTr("Projects")
             subtitle: root.subtitle
             Layout.fillWidth: true
@@ -180,7 +181,7 @@ FocusScope {
                 variant: "accent"
                 large: true
                 KeyNavigation.backtab: root.prevItem
-                KeyNavigation.tab: find.visible ? null : (steps.liveItem ?? root.nextItem)
+                KeyNavigation.tab: find.visible ? null : (steps.firstItem ?? root.nextItem)
                 enabled: root.blocked || root.welcome || root.noProjects || root.current !== undefined
                 keys: root.blocked ? [KeyLabels.ctrlComma]
                     : root.welcome ? [KeyLabels.ctrlU]
@@ -258,16 +259,24 @@ FocusScope {
             keys: [KeyLabels.enter]
             tabTarget: root.nextItem
             backtabTarget: mainButton
-            onActivated: root.mainAction()
+            // Each step that can be done is a button doing it; "Set up the bench" needs a project.
+            onStepActivated: index => {
+                if (root.blocked)
+                    root.openSettings()
+                else if (index === 0)
+                    root.newUser()
+                else
+                    root.newProject("")
+            }
             visible: root.welcome || root.noProjects
             Layout.fillWidth: true
             Layout.maximumWidth: Theme.finderWidth
             steps: [
                 { title: qsTr("Add yourself"), text: qsTr("Your runs are kept in a folder of your own."),
-                  state: root.welcome ? "current" : "done" },
+                  state: root.welcome ? "current" : "done", enabled: true },
                 { title: qsTr("Make a project"), text: qsTr("One for each line of work."),
-                  state: root.welcome ? "todo" : "current" },
-                { title: qsTr("Set up the bench"), text: qsTr("Instruments, channels and safety limits."), state: "todo" }
+                  state: root.welcome ? "todo" : "current", enabled: !root.welcome },
+                { title: qsTr("Set up the bench"), text: qsTr("Instruments, channels and safety limits."), state: "todo", enabled: false }
             ]
         }
 

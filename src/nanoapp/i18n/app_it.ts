@@ -3681,6 +3681,14 @@
         <source>Exported: %1</source>
         <translation>Esportato: %1</translation>
     </message>
+    <message>
+        <source>Sweep</source>
+        <translation>Scansione</translation>
+    </message>
+    <message>
+        <source>%1 %2…%3%4, step %5</source>
+        <translation>%1 %2…%3%4, passo %5</translation>
+    </message>
 </context>
 <context>
     <name>RunsScreen</name>
@@ -3969,8 +3977,8 @@
         <translation>Predefinita</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Apri</translation>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
     </message>
     <message>
         <source>Choose the data folder</source>

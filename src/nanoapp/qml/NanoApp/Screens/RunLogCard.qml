@@ -13,6 +13,9 @@ Rectangle {
     // A live log instead of `lines`: a model with the four roles that the caller owns (the run's).
     property var source: null
     readonly property alias view: log
+    // The last control of the log, and where Tab goes from it (the page's next item).
+    readonly property Item lastItem: log.lastItem
+    property alias tabTarget: log.tabTarget
     signal copied(string text)
 
     onLinesChanged: root.fill()

@@ -33,6 +33,9 @@ Item {
     property bool jumping: false
     // Lines the view shows at least; with `maxLines` above it the lines in it set its height between the two.
     property int minLines: 4
+    // The last control in Tab order (the switch), and where Tab goes from it.
+    readonly property Item lastItem: problems
+    property Item tabTarget
     property int maxLines: 0
     // A title puts the title and the switch in a header row (else the switch sits at the bottom).
     property string title
@@ -268,7 +271,9 @@ Item {
             role: "name"
         }
         AppSwitch {
+            id: problems
             objectName: "onlyProblems"
+            KeyNavigation.tab: root.tabTarget
             anchors.right: parent.right
             anchors.rightMargin: root.headed ? Theme.space1 : Theme.space3
             anchors.verticalCenter: root.headed ? parent.verticalCenter : undefined

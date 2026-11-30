@@ -10,6 +10,8 @@ Item {
 
     property string initials
     property var crumbs: []
+    // Keep the room of the badge and crumbs row when it is empty, so the head is as high as its neighbours'.
+    property bool keepCrumbRow: false
     property string title
     property string subtitle
     // The title and the line under it wrap instead of eliding (the bench, whose line is long).
@@ -71,7 +73,7 @@ Item {
             Layout.alignment: Qt.AlignTop
 
             RowLayout {
-                visible: root.initials !== "" || root.crumbs.length > 0
+                visible: root.keepCrumbRow || root.initials !== "" || root.crumbs.length > 0
                 Layout.minimumHeight: Theme.avatarSizeSmall
                 spacing: Theme.space2
                 Layout.fillWidth: true

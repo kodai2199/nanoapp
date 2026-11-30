@@ -63,6 +63,10 @@ def test_a_row_has_every_field(rig) -> None:
         "name": "S12",
         "sample": "chip 4",
         "parameters": "vds = 0.1 V, n = 3",
+        "values": [
+            {"name": "vds", "value": "0.1", "unit": "V"},
+            {"name": "n", "value": "3", "unit": ""},
+        ],
         "points": 0,
         "duration": "01:04",
         "ending": "done",

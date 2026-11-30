@@ -174,7 +174,7 @@ AppDialog {
                 }
                 AppButton {
                     objectName: "openFolder"
-                    text: qsTr("Open")
+                    text: qsTr("Show folder")
                     onClicked: Settings.openDataFolder()
                 }
             }

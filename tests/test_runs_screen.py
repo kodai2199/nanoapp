@@ -7,7 +7,7 @@ from pathlib import Path
 
 from typing import Any
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QObject, QPointF, Qt
 
 from tests.bridges_support import until
 from tests.item_walk import checked, walk
@@ -458,6 +458,68 @@ def scene_x(item: Any) -> float:
 
 def cell(row: Any, name: str) -> Any:
     return next(i for i in walk(checked(row, "a row")) if i.objectName() == name)
+
+
+def swept(project: Path) -> None:
+    """One run with a sweep (from, to, step) among its values."""
+    quick_run(
+        project / "a",
+        started=stamp(0),
+        parameters=(
+            ("vds", 0.1, "V"),
+            ("vg_start", -20.0, "V"),
+            ("vg_stop", 20.0, "V"),
+            ("step", 0.5, "V"),
+            ("settle", 0.02, "s"),
+        ),
+        in_name=("vds",),
+    )
+
+
+def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piece(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(swept)
+    shown = screen.shown
+    experiments = shown.bridges.experiments
+    experiments._offers = []
+    experiments.offersChanged.emit()
+    shown.settle()
+    text = cell(screen.items("runRow")[0].item(), "parameters").property("text")
+    # no declared labels known yet: the names; the sweep reads from, to and step as one value
+    assert (
+        text == "vds 0.1 V \u00b7 Vg \u221220\u202620 V, step 0.5 \u00b7 settle 0.02 s"
+    )
+    # the experiment's declared labels, in the app's language
+    experiments._offers = [
+        {
+            "name": "Transfer curve",
+            "parameters": [
+                {"name": "vds", "label": "Drain voltage Vds"},
+                {"name": "settle", "label": "Settling time"},
+            ],
+        }
+    ]
+    experiments.offersChanged.emit()
+    shown.settle()
+    text = cell(screen.items("runRow")[0].item(), "parameters").property("text")
+    assert text == (
+        "Drain voltage Vds 0.1 V \u00b7 Vg \u221220\u202620 V, step 0.5"
+        " \u00b7 Settling time 0.02 s"
+    )
+    # the whole of it is in the tooltip, shown when the column cannot hold it
+
+    def tip_property(name: str) -> Any:
+        # found afresh: a wrapper held over the event loop may be dead
+        row = screen.items("runRow")[0].item()
+        return row.findChild(QObject, "parametersTip").property(name)
+
+    assert tip_property("text") == text
+    shown.window.resize(960, 700)
+    shown.settle()
+    shown.window.grabWindow()
+    shown.hover(cell(screen.items("runRow")[0].item(), "parameters"))
+    until(lambda: tip_property("visible"), what="the whole summary on hover")
 
 
 def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(

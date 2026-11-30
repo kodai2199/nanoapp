@@ -3681,6 +3681,14 @@
         <source>Exported: %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sweep</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2…%3%4, step %5</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>RunsScreen</name>
@@ -3969,7 +3977,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open</source>
+        <source>Show folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

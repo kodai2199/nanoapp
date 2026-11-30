@@ -683,7 +683,10 @@ ApplicationWindow {
             AppLabel {
                 objectName: "statusRun"
                 visible: win.inGroup && text !== ""
-                text: Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
+                text: {
+                    const run = Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
+                    return Queue.on && Queue.total > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, run) : run
+                }
                 role: "detail"
                 color: Run.state === "running" || Run.state === "starting" ? Theme.textSecondary : Theme.warning
                 elide: Text.ElideRight

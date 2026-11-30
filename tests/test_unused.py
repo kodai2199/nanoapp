@@ -16,9 +16,7 @@ QML = SRC / "qml" / "NanoApp"
 CONTROLS = QML / "Controls"
 
 # Allow-lists: name -> why it stays without a user.
-COMPONENTS: dict[str, str] = {
-    "AppQueueRow": "used by the run screens (M6 step 8 and 9)",
-}
+COMPONENTS: dict[str, str] = {}
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
 MEMBERS: dict[str, str] = {
@@ -53,14 +51,6 @@ MEMBERS: dict[str, str] = {
 for _member in ("exportCsv", "exportPng"):
     MEMBERS[f"Settings.{_member}"] = (
         "the settings screen reads the export switches (M6 step 9)"
-    )
-
-for _member in (
-    "waiting on position total held holdAfter add addSeries seriesPreview "
-    "move remove edit clear run setHoldAfter proceed"
-).split():
-    MEMBERS[f"Queue.{_member}"] = (
-        "the queue card and the experiment page use the queue (step 9)"
     )
 
 for _member in (

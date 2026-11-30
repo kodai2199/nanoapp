@@ -164,6 +164,21 @@ FocusScope {
             Run.start()
     }
 
+    // The form as it stands (notes kept first) goes to the end of the queue; a refusal comes
+    // back through `Queue.refused`.
+    // One entry for each value of one parameter; the notes first, as for one entry.
+    function addSeries(parameter, text) {
+        root.message = ""
+        fieldsCard.commit()
+        Queue.addSeries(parameter, text)
+    }
+
+    function addToQueue() {
+        root.message = ""
+        fieldsCard.commit()
+        Queue.add()
+    }
+
     // The line's way out.
     function act(action) {
         if (action === "bench") {
@@ -257,6 +272,17 @@ FocusScope {
         function onPlotChanged() { plotCard.choose(Run.plot) }
     }
     Connections {
+        target: Queue
+        // An entry taken into the form: the first field is next to type in.
+        function onDone(action) {
+            if (action === "edit")
+                Qt.callLater(root.focusMain)
+        }
+        function onRefused(action, code, detail) {
+            root.message = ExperimentWords.queueRefusal(action, code, detail, root.parameters)
+        }
+    }
+    Connections {
         target: Bench
         function onRolesChanged() { root.syncRoles() }
     }
@@ -268,7 +294,10 @@ FocusScope {
     // A key a text field uses never gets here (the field takes it): Space pauses only off a field. The
     // test for the field is the focused item's own, so a space typed in the Notes is text.
     Keys.onPressed: event => {
-        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
+            root.addToQueue()
+            event.accepted = true
+        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
             root.start()
             event.accepted = true
         } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier) && root.afterRun) {
@@ -313,6 +342,12 @@ FocusScope {
                 width: parent ? parent.width : 0
 
                 AppTag {
+                    objectName: "queuePosition"
+                    visible: Queue.on && Queue.total > 0
+                    text: ExperimentWords.queuePosition(Queue.position, Queue.total)
+                    tone: "accent"
+                }
+                AppTag {
                     objectName: "stateTag"
                     text: root.going ? RunWords.going(Run.state) : root.ended ? RunWords.ending(root.outcome) : qsTr("Ready to configure")
                     tone: root.going ? RunWords.goingTone(Run.state) : root.ended ? (root.notSafe ? "danger" : RunWords.endingTone(root.outcome)) : "accent"
@@ -341,7 +376,7 @@ FocusScope {
                     AppButton {
                         id: startButton
                         objectName: "startButton"
-                        visible: !root.going && !root.afterRun
+                        visible: !root.going && !root.afterRun && !Queue.on
                         text: qsTr("Start")
                         variant: "accent"
                         large: true
@@ -353,7 +388,7 @@ FocusScope {
                     AppButton {
                         id: runAgainButton
                         objectName: "runAgainButton"
-                        visible: root.afterRun
+                        visible: root.afterRun && !Queue.on
                         text: qsTr("Run again")
                         variant: "accent"
                         large: true
@@ -362,6 +397,16 @@ FocusScope {
                         Layout.alignment: Qt.AlignRight
                         onEnabledChanged: if (enabled) Qt.callLater(root.refocusRunAgain)
                         onClicked: root.runAgain()
+                    }
+                    AppLabel {
+                        objectName: "queueRunningLine"
+                        visible: Queue.on
+                        text: qsTr("The queue is running: add to it")
+                        color: Theme.textSecondary
+                        horizontalAlignment: Text.AlignRight
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                     }
                     RowLayout {
                         spacing: Theme.space2
@@ -497,6 +542,33 @@ FocusScope {
                         onSampleEdited: text => Run.setSample(text)
                         onNotesCommitted: text => Run.setNotes(text)
                         onStartRequested: root.start()
+                        onAddRequested: root.addToQueue()
+                    }
+                    Flow {
+                        objectName: "queueActions"
+                        spacing: Theme.space2
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+
+                        AppButton {
+                            id: addToQueueButton
+                            objectName: "addToQueueButton"
+                            text: qsTr("Add to queue")
+                            keys: [KeyLabels.ctrlShiftEnter]
+                            onClicked: root.addToQueue()
+                        }
+                        AppButton {
+                            id: addSeriesButton
+                            objectName: "addSeriesButton"
+                            text: qsTr("Add a series…")
+                            enabled: seriesDialog.numeric.length > 0
+                            onClicked: seriesDialog.open()
+                        }
+                    }
+                    QueueCard {
+                        id: queueCard
+                        parameters: root.parameters
+                        onEmptied: addToQueueButton.forceActiveFocus(Qt.TabFocusReason)
                     }
                 }
                 ColumnLayout {
@@ -582,5 +654,11 @@ FocusScope {
             { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" }  // lint-ok: the id png of a menu entry, not shown
         ]
         onTriggered: itemId => Run.export(itemId)
+    }
+
+    SeriesDialog {
+        id: seriesDialog
+        parameters: root.parameters
+        onSubmitted: (parameter, text) => root.addSeries(parameter, text)
     }
 }

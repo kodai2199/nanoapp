@@ -12,6 +12,8 @@ RunFieldsCard 1.0 RunFieldsCard.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
 RunLogCard 1.0 RunLogCard.qml
+QueueCard 1.0 QueueCard.qml
+SeriesDialog 1.0 SeriesDialog.qml
 NewUserDialog 1.0 NewUserDialog.qml
 NewGroupDialog 1.0 NewGroupDialog.qml
 SettingsSheet 1.0 SettingsSheet.qml

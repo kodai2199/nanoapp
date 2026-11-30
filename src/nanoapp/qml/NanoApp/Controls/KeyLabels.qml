@@ -13,6 +13,7 @@ QtObject {
     readonly property string ctrlI: qsTr("Ctrl I")
     readonly property string ctrlE: qsTr("Ctrl E")
     readonly property string ctrlEnter: qsTr("Ctrl ↵")
+    readonly property string ctrlShiftEnter: qsTr("Ctrl Shift ↵")
     readonly property string space: qsTr("Space")
     readonly property string ctrlPeriod: qsTr("Ctrl .")
     readonly property string tab: qsTr("Tab")

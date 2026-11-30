@@ -622,11 +622,13 @@ def test_the_first_focus_is_the_first_field_and_tab_goes_through_the_page_in_ord
     assert (
         screen.shown.focus_name() == "parameterInput"
     )  # never Start: a held Enter starts nothing
-    path = focus_path(screen, Qt.Key.Key_Tab, 8)
+    path = focus_path(screen, Qt.Key.Key_Tab, 10)
     assert path == ["parameterInput"] * 4 + [
         "runNameInput",
         "runSampleInput",
         "runNotesInput",
+        "addToQueueButton",
+        "addSeriesButton",
         "runPlot",
     ]
     leaving = focus_path(screen, Qt.Key.Key_Tab, 1)

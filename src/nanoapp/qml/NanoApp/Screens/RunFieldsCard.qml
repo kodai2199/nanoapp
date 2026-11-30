@@ -26,6 +26,8 @@ Rectangle {
     signal notesCommitted(string text)
     // Ctrl+Enter in Notes, after it committed (the page starts the run with it).
     signal startRequested
+    // Ctrl+Shift+Enter in Notes, after it committed (the page adds the form to the queue).
+    signal addRequested
 
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
     function commit() {
@@ -135,7 +137,10 @@ Rectangle {
             field.Keys.onPressed: event => {
                 if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
                     root.commit()
-                    root.startRequested()
+                    if (event.modifiers & Qt.ShiftModifier)
+                        root.addRequested()
+                    else
+                        root.startRequested()
                     event.accepted = true
                 }
             }

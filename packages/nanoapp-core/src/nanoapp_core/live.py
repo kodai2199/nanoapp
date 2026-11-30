@@ -452,6 +452,8 @@ class _Lent:
         self.after_safe: dict[
             str, float
         ] = {}  # role -> last value the run sent after that
+        # what `lend` waits on until the bench runs are over; the end sets it too
+        self.waiting: threading.Event | None = None
 
 
 class LiveBench:
@@ -1777,6 +1779,7 @@ class LiveBench:
             self._check_pausable()
             self._check_no_operation({bound[role].instrument for role in asked})
             loan = _Lent(asked, {bound[role].instrument for role in asked})
+            loan.waiting = event
             self._hold_lent(loan)
             try:
                 self._loan = loan
@@ -1913,6 +1916,8 @@ class LiveBench:
                 return False
             loan.done = True
             loan.expected = None
+            if loan.waiting is not None:
+                loan.waiting.set()  # a `lend` still waiting stops at once
             unlisten, loan.unlisten = loan.unlisten, None
         try:
             if unlisten is not None:

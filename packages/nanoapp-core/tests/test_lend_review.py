@@ -361,6 +361,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
         release.set()
         thread.join(WAIT)
     assert len(caught) == 1 and isinstance(caught[0], BenchRefused)
+    assert str(caught[0]) == "busy: reclaimed"  # at once, not after its timeout
     assert not rig.view().lent and rig.live.instruments._listeners == []
 
 
@@ -561,7 +562,12 @@ def test_the_request_hook_tells_before_a_request_goes(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
     ins = rig.live.instruments
     told = []
-    stop = ins.listen(on_request=lambda name, method: told.append((name, method)))
+    # the bench's own readings ask too, and when they do is not this test's business
+    stop = ins.listen(
+        on_request=lambda name, method: (
+            told.append((name, method)) if method == "identify" else None
+        )
+    )
     ins.request("m", "identify")
     stop()
     ins.request("m", "identify")

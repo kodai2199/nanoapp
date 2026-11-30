@@ -41,6 +41,22 @@ def test_a_control_that_could_not_be_made_is_told_to_the_window(
     assert run.blocker == {}
 
 
+def test_the_reason_goes_with_it_when_the_control_goes_after_the_group(
+    run_set: RunSet,
+) -> None:
+    """The group's reset can come before the hub clears its reason: once the hub says there is
+    nothing unavailable, the blocker that named it goes too (a full run caught it left behind)."""
+    run = run_set.run
+    hub = run._hub
+    hub.unavailable = "no control"
+    run._control_moved(None, None)
+    assert run.blocker == {"code": "unavailable", "detail": ["no control"]}
+    hub.unavailable = ""
+    run._control_moved(None, None)
+    assert run.unavailable == ""
+    assert run.blocker == {}
+
+
 def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     queue_set: QueueSet,
 ) -> None:

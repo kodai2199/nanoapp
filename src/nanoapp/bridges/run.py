@@ -1609,6 +1609,8 @@ class Run(Bridge):
             else:
                 self._on_changed()
             return
+        if self._d["blocker"].get("code") == "unavailable":
+            self._set(blocker={})
         if now is not None:
             self._on_changed()
             self._schedule()

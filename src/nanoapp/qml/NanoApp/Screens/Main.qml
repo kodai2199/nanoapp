@@ -14,7 +14,7 @@ ApplicationWindow {
 
     readonly property bool inProject: Shell.project !== ""
     readonly property bool overlayOpen: newUser.opened || newProject.opened || removeUser.opened
-        || removeProject.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
+        || removeProject.opened || settings.opened || help.opened || finder.opened || menu.opened || bench.overlayOpen
         || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
     // A failure outside a dialog, as a sentence.
     // The data folder cannot be used: nothing can be made in it.
@@ -79,6 +79,18 @@ ApplicationWindow {
     // `Runs.valuesWanted`: use a past run's values) resets it.
     property bool pageClosed: false
     readonly property bool showsExperimentPage: Run.experiment.ref !== undefined && !win.pageClosed
+
+    // A run goes or a queue is on; the run bar shows then, on every screen but the run's own page.
+    readonly property bool runGoing: Run.busy || Queue.on
+    readonly property bool onRunPage: win.inProject && Shell.section === "experiments" && win.showsExperimentPage
+
+    // Show on the run bar: the run's page.
+    function showRun() {
+        if (!win.inProject)
+            return
+        win.pageClosed = false
+        win.chooseSection("experiments") // lint-ok: code, not shown
+    }
 
     // The section of the project that is shown: its screen.
     readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
@@ -336,6 +348,8 @@ ApplicationWindow {
             win.askNewUser()
         } else if (id === "settings") {
             settings.open()
+        } else if (id === "help") {
+            win.openHelp()
         } else if (id === "bench-add") {
             bench.openAdd()
         } else if (id === "bench-search") {
@@ -357,7 +371,8 @@ ApplicationWindow {
         const commands = [
             { id: "new-project", title: qsTr("New project") },  // lint-ok: new-project are codes or formats, not shown
             { id: "new-user", title: qsTr("New user") },  // lint-ok: new-user are codes or formats, not shown
-            { id: "settings", title: qsTr("Settings") },  // lint-ok: settings are codes or formats, not shown
+            { id: "help", title: qsTr("Help") }, // lint-ok: help is a command id, not shown
+        { id: "settings", title: qsTr("Settings") },  // lint-ok: settings are codes or formats, not shown
             { id: "scheme-light", title: qsTr("Appearance: Light") },  // lint-ok: scheme-light are codes or formats, not shown
             { id: "scheme-dark", title: qsTr("Appearance: Dark") },  // lint-ok: scheme-dark are codes or formats, not shown
             { id: "scheme-system", title: qsTr("Appearance: Follow the system") }  // lint-ok: scheme-system are codes or formats, not shown
@@ -380,6 +395,12 @@ ApplicationWindow {
         Finder.setCommands(commands)
     }
 
+    // The Help sheet, with the keys the status line shows now (taken before the focus moves into it).
+    function openHelp() {
+        help.hints = statusLine.hints
+        help.open()
+    }
+
     function openFinder(query) {
         Finder.refresh()
         win.found = Finder.find(query)
@@ -397,7 +418,7 @@ ApplicationWindow {
             return ""
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "settings": "settings", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "settings": "settings", "help": "circle-question-mark", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -569,6 +590,12 @@ ApplicationWindow {
                 win.openFinder("")
             else if (ctrl && event.key === Qt.Key_Comma)
                 settings.open()
+            else if (event.key === Qt.Key_F1 && !event.isAutoRepeat)
+                win.openHelp()
+            else if (ctrl && event.key === Qt.Key_Period && runBar.visible) {
+                if (!event.isAutoRepeat)
+                    Run.stop()
+            }
             else if (ctrl && event.key === Qt.Key_I && win.inProject)
                 bench.openAdd()
             else if (ctrl && event.key === Qt.Key_N && !win.inProject)
@@ -596,6 +623,15 @@ ApplicationWindow {
             spacing: 0
             anchors.fill: parent
 
+            RunBar {
+                id: runBar
+                visible: win.runGoing && !win.onRunPage
+                after: nav.firstStop
+                before: nav.lastFoot
+                onShowRun: win.showRun()
+                onVisibleChanged: if (!visible) Qt.callLater(win.settle)
+                Layout.fillWidth: true
+            }
             RowLayout {
                 spacing: 0
                 Layout.fillWidth: true
@@ -603,6 +639,7 @@ ApplicationWindow {
 
                 Navigation {
                     id: nav
+                    runBar: runBar
                     inProject: win.inProject
         blockedReason: win.blocked ? Messages.blocked() : ""
                     Layout.fillHeight: true
@@ -614,6 +651,7 @@ ApplicationWindow {
                     onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
         onCardMenu: (anchor, where) => win.openCardMenu(anchor, where)
                     onSettings: settings.open()
+                    onHelp: win.openHelp()
                     onBack: win.leaveProject()
                     onSectionChosen: name => win.chooseSection(name)
                     onEnterContent: win.focusMain()
@@ -927,6 +965,9 @@ ApplicationWindow {
         }
     }
 
+    HelpSheet {
+        id: help
+    }
     AppMenu {
         id: menu
         objectName: "menu"

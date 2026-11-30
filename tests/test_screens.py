@@ -362,9 +362,9 @@ def test_tab_walks_side_bar_button_find_field_cards_and_foot(
         app.tab()
         order.append(app.focus_name())
     squashed = [n for i, n in enumerate(order) if i == 0 or n != order[i - 1]]
-    assert squashed[:11] == [
+    assert squashed[:12] == [
         "userRow", "newUserRow", "mainButton", "findInput", "projectGrid", "settingsRow",
-        "languageSwitch", "schemeSwitch", "newUserPlus", "userRow", "newUserRow",
+        "helpRow", "languageSwitch", "schemeSwitch", "newUserPlus", "userRow", "newUserRow",
     ]  # fmt: skip
     app.find("projectGrid").forceActiveFocus()
     app.key(keys()[0].Key_Backtab)

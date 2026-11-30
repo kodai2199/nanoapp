@@ -156,12 +156,14 @@ def test_the_finder_commands_and_the_dialogs_carry_the_one_name(
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     assert app.bridges.language.setLanguage(code)
     app.settle()
-    titles = set()
-    for entry in app.bridges.finder.find("a"):
-        if entry["kind"] == "command":
-            titles.add(entry["title"])
     appearance = "Appearance" if code == "en" else "Aspetto"
     language = "Language" if code == "en" else "Lingua"
+    titles = set()
+    # One query for each word: the finder lists eight, and the Help command also starts with "a".
+    for query in ("a", appearance, language):
+        for entry in app.bridges.finder.find(query):
+            if entry["kind"] == "command":
+                titles.add(entry["title"])
     assert any(title.startswith(f"{appearance}: ") for title in titles)
     assert any(title.startswith(f"{language}: ") for title in titles)
     Key, _ = keys()

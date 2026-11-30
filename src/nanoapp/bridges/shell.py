@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 
 from nanoapp_core.settings import FONTS
 from nanoapp_core.datafolder import THEMES, SettingsDamaged, User
@@ -16,6 +17,8 @@ from nanoapp.bridges.context import AppContext
 DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
 SECTIONS = ("bench", "experiments", "runs")
+# The guide the app ships (plain HTML, opened in the browser); none yet, so Help has no row for it.
+GUIDE_FILE = Path(__file__).resolve().parent.parent / "guide" / "index.html"
 
 
 class Shell(Bridge):
@@ -160,6 +163,10 @@ class Shell(Bridge):
         except OSError, ValueError:
             return "", ""
 
+    def _get_guide_file(self) -> str:
+        """The guide's file when one ships, else ``""``."""
+        return str(GUIDE_FILE) if GUIDE_FILE.is_file() else ""
+
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder.path)
 
@@ -174,6 +181,7 @@ class Shell(Bridge):
     windowWidth = Property(int, _get_width, notify=windowSizeChanged)
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
+    guideFile = Property(str, lambda self: self._get_guide_file(), constant=True)
     settingsProblem = Property(
         str, lambda self: self._context.settings_problem, constant=True
     )
@@ -324,6 +332,18 @@ class Shell(Bridge):
             self._font_family = family
             self.fontFamilyChanged.emit()
         return True
+
+    @Slot()
+    @guarded()
+    def openGuide(self) -> None:
+        """Open the shipped guide in the system's browser (through `Settings`'s `open_folder`)."""
+        from nanoapp.bridges import settings
+
+        guide = self._get_guide_file()
+        if not guide:
+            self._fail("not-found", str(GUIDE_FILE))
+        elif not settings.open_folder(Path(guide)):
+            self._fail("os-error", guide)
 
     @Slot(int, int)
     @guarded()

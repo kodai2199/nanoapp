@@ -31,7 +31,8 @@ Module {
         Property { name: "windowWidth"; type: "int"; notify: "windowSizeChanged"; index: 8; isReadonly: true }
         Property { name: "windowHeight"; type: "int"; notify: "windowSizeChanged"; index: 9; isReadonly: true }
         Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 10; isReadonly: true }
-        Property { name: "settingsProblem"; type: "QString"; index: 11; isReadonly: true; isConstant: true }
+        Property { name: "guideFile"; type: "QString"; index: 11; isReadonly: true; isConstant: true }
+        Property { name: "settingsProblem"; type: "QString"; index: 12; isReadonly: true; isConstant: true }
         Signal { name: "userChanged" }
         Signal { name: "userNameChanged" }
         Signal { name: "projectChanged" }
@@ -74,6 +75,7 @@ Module {
             type: "bool"
             Parameter { name: "value"; type: "QString" }
         }
+        Method { name: "openGuide" }
         Method {
             name: "saveWindowSize"
             Parameter { name: "width"; type: "int" }

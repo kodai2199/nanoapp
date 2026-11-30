@@ -2352,6 +2352,73 @@
     </message>
 </context>
 <context>
+    <name>HelpSheet</name>
+    <message>
+        <source>User</source>
+        <translation>Utente</translation>
+    </message>
+    <message>
+        <source>Who is measuring. Each user has their own projects and preferences.</source>
+        <translation>Chi sta misurando. Ogni utente ha i propri progetti e le proprie preferenze.</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Progetto</translation>
+    </message>
+    <message>
+        <source>One line of work: its bench and every run made in it, kept together in one folder.</source>
+        <translation>Una linea di lavoro: il suo banco e ogni misura fatta al suo interno, riuniti in una sola cartella.</translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation>Banco</translation>
+    </message>
+    <message>
+        <source>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</source>
+        <translation>Gli strumenti connessi a questo PC e quale canale fa cosa in questo progetto, ciascuno con i suoi limiti di sicurezza.</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
+        <translation>Un tipo di misura offerto da un plugin: un modulo di valori e un grafico.</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Misura</translation>
+    </message>
+    <message>
+        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
+        <translation>Una misura: un esperimento avviato una volta, con i suoi valori, i dati, il grafico e il registro, salvata nella sua cartella.</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
+    </message>
+    <message>
+        <source>How it fits together</source>
+        <translation>Come stanno insieme le cose</translation>
+    </message>
+    <message>
+        <source>User → Project → Bench + Experiments → Runs</source>
+        <translation>Utente → Progetto → Banco + Esperimenti → Misure</translation>
+    </message>
+    <message>
+        <source>Keys here</source>
+        <translation>Tasti qui</translation>
+    </message>
+    <message>
+        <source>Open guide</source>
+        <translation>Apri la guida</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>InstrumentDialogs</name>
     <message>
         <source>Disconnect</source>
@@ -2552,6 +2619,10 @@
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
     </message>
     <message>
         <source>Appearance: Light</source>
@@ -2972,6 +3043,10 @@
         <translation>Impostazioni</translation>
     </message>
     <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
+    </message>
+    <message>
         <source>Language</source>
         <translation>Lingua</translation>
     </message>
@@ -3120,6 +3195,33 @@
     <message>
         <source>Keep it</source>
         <translation>Tienila</translation>
+    </message>
+</context>
+<context>
+    <name>RunBar</name>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Run going</source>
+        <translation>Misura in corso</translation>
+    </message>
+    <message>
+        <source>Running %1</source>
+        <translation>In corso: %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2 points</source>
+        <translation>%1 di %2 punti</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
     </message>
 </context>
 <context>

@@ -75,6 +75,8 @@ VIEWS: dict[str, View | AppView] = {
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
+    "help": AppView("full", ("f1",), "helpSheet"),
+    "help-project": AppView("full", ("enter", "f1"), "helpSheet", bench="ready"),
     "new-project": AppView(
         "full", ("ctrl+n", "set:newProjectNameInput=Hall bars"), "newProjectDialog"
     ),
@@ -204,6 +206,10 @@ def _run_views() -> dict[str, AppView]:
 
 
 VIEWS.update(_run_views())
+# The run bar: the run goes and the person is on the Bench section, not on the run's page.
+VIEWS["run-bar"] = AppView(
+    "full", ("enter", "2", "page", "ctrl+1"), width=1120, height=720, run="running"
+)
 # The bench during a run: its controls are off and it says "In a run" (the run fake's `running` state).
 VIEWS["bench-inrun"] = AppView(
     "full", ("enter",), run="running", bench="inrun", height=800
@@ -388,8 +394,10 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             "delete": Qt.Key.Key_Delete,
             "i": Qt.Key.Key_I,
             "escape": Qt.Key.Key_Escape,
+            "f1": Qt.Key.Key_F1,
             "tab": Qt.Key.Key_Tab,
             "space": Qt.Key.Key_Space,
+            "1": Qt.Key.Key_1,
             "2": Qt.Key.Key_2,
             "3": Qt.Key.Key_3,
             "open": Qt.Key.Key_Return,

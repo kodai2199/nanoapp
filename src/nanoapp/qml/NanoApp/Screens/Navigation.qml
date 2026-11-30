@@ -27,6 +27,7 @@ AppSidebar {
     signal removeUser(var row)
     signal userMenu(var row, Item anchor, point where)
     signal settings
+    signal help
     // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.section).
     signal sectionChosen(string name)
     signal back
@@ -38,8 +39,13 @@ AppSidebar {
     // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a project.
     property Item afterTop
     property Item beforeFoot
+    // The run bar, when it shows: it comes first in the Tab order, before the first row of the top.
+    property RunBar runBar
+    readonly property bool barShown: root.runBar !== null && root.runBar.visible
+    readonly property Item firstStop: root.inProject ? card : usersLabel.plus
     readonly property Item lastTop: root.inProject ? runsRow : newUserRow
     readonly property Item firstFoot: settingsRow
+    readonly property Item lastFoot: schemeSwitch
 
     function dateOf(text, format) {
         return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
@@ -102,7 +108,8 @@ AppSidebar {
 
     // Move the focus up or down the rows of the zone it is in.
     function step(by) {
-        const current = Window.window.activeFocusItem
+        const focused = Window.window.activeFocusItem
+        const current = focused?.objectName === "helpRow" ? settingsRow : focused
         for (const names of [root.topNames, root.footNames]) {
             const items = root.zone(names)
             const at = items.indexOf(current)
@@ -117,7 +124,9 @@ AppSidebar {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
             return
         const user = Window.window.activeFocusItem
-        if (event.key === Qt.Key_Up) {
+        if (event.key === Qt.Key_Backtab && root.barShown && user === root.firstStop) {
+            root.runBar.lastItem.forceActiveFocus(Qt.BacktabFocusReason)
+        } else if (event.key === Qt.Key_Up) {
             root.step(-1)
         } else if (event.key === Qt.Key_Down) {
             root.step(1)
@@ -252,16 +261,27 @@ AppSidebar {
     }
 
     foot: [
-        AppNavItem {
-            id: settingsRow
-            objectName: "settingsRow"
-            KeyNavigation.backtab: root.beforeFoot
-            small: true
-            title: qsTr("Settings")
-            iconName: "settings"
-            keys: [KeyLabels.ctrlComma]
-            onClicked: root.settings()
-            onActivated: root.settings()
+        RowLayout {
+            spacing: Theme.space1
+
+            AppNavItem {
+                id: settingsRow
+                objectName: "settingsRow"
+                KeyNavigation.backtab: root.beforeFoot
+                small: true
+                title: qsTr("Settings")
+                iconName: "settings"
+                onClicked: root.settings()
+                onActivated: root.settings()
+                Layout.fillWidth: true
+            }
+            // Beside Settings (whose key cap gave way: the Italian title would be cut): the Help sheet (F1). Down and Up treat it as the Settings row.
+            AppIconButton {
+                objectName: "helpRow"
+                label: qsTr("Help")
+                iconName: "circle-question-mark"
+                onClicked: root.help()
+            }
         },
         RowLayout {
             spacing: Theme.space2
@@ -275,9 +295,12 @@ AppSidebar {
                 Layout.fillWidth: true
             }
             AppSegmented {
+                id: schemeSwitch
                 objectName: "schemeSwitch"
                 Keys.onTabPressed: event => {
-                    if (usersLabel.visible)
+                    if (root.barShown)
+                        root.runBar.firstItem.forceActiveFocus(Qt.TabFocusReason)
+                    else if (usersLabel.visible)
                         usersLabel.plus.forceActiveFocus(Qt.TabFocusReason)
                     else
                         root.focusRow(0)

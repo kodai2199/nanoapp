@@ -17,6 +17,8 @@ SeriesDialog 1.0 SeriesDialog.qml
 NewUserDialog 1.0 NewUserDialog.qml
 NewProjectDialog 1.0 NewProjectDialog.qml
 SettingsSheet 1.0 SettingsSheet.qml
+HelpSheet 1.0 HelpSheet.qml
+RunBar 1.0 RunBar.qml
 AddInstrumentSheet 1.0 AddInstrumentSheet.qml
 InstrumentDialogs 1.0 InstrumentDialogs.qml
 InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml

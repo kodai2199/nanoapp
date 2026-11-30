@@ -1,0 +1,92 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// A slim bar at the top of every screen but the run's own page, while a run goes or a queue is on: what runs,
+// how far, "Show" (the run's page) and "Stop" (`Run.stop()`, as on the page). The window decides when it shows.
+Rectangle {
+    id: root
+    objectName: "runBar"
+
+    // The experiment's name, and the user's name for the run when there is one.
+    readonly property string experimentName: Run.experiment.name ?? ""
+    readonly property string runTitle: Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(experimentName) : experimentName
+    // First and last stop of the bar in the Tab order.
+    readonly property Item firstItem: showButton
+    readonly property Item lastItem: stopButton
+
+    // Show was asked: the window opens the run's page.
+    signal showRun
+    // Where Tab goes from Stop, and Shift+Tab from Show (the side bar's first and last stops).
+    property Item after
+    property Item before
+
+    implicitHeight: Theme.controlHeightSmall + Theme.space3
+    color: Theme.accentSoft
+    Accessible.role: Accessible.ToolBar
+    Accessible.name: qsTr("Run going")
+
+    Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: Theme.borderWidth
+        color: Theme.accentRing
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: Theme.space4
+        anchors.rightMargin: Theme.space4
+        spacing: Theme.space4
+
+        AppLabel {
+            objectName: "runBarTitle"
+            text: {
+                const running = Run.busy ? qsTr("Running %1").arg(root.runTitle) : ""
+                return Queue.on && Queue.total > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, running) : running
+            }
+            role: "strong"
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
+        }
+        AppLabel {
+            objectName: "runBarProgress"
+            visible: Run.busy
+            text: {
+                if (Run.state !== "running")
+                    return RunWords.statusText(Run.state, Run.elapsed)
+                const points = Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
+                return qsTr("%1 · %2").arg(points).arg(RunWords.duration(Run.elapsed))
+            }
+            role: "detail"
+            color: Theme.textSecondary
+            Layout.minimumWidth: implicitWidth
+            Layout.alignment: Qt.AlignVCenter
+        }
+        AppButton {
+            id: showButton
+            objectName: "runBarShow"
+            text: qsTr("Show")
+            small: true
+            Layout.minimumWidth: implicitWidth
+            KeyNavigation.backtab: root.before
+            onClicked: root.showRun()
+        }
+        AppButton {
+            id: stopButton
+            objectName: "runBarStop"
+            text: qsTr("Stop")
+            variant: "danger"
+            small: true
+            keys: [KeyLabels.ctrlPeriod]
+            Layout.minimumWidth: implicitWidth
+            KeyNavigation.tab: root.after
+            onClicked: Run.stop()
+        }
+    }
+}

@@ -50,10 +50,12 @@ class Whole(Flow):
         raise AssertionError(f"Tab never reached {name}; focus {trail}")
 
     def open_transfer_curve(self) -> None:
-        # A limit field has the focus (and takes digits): the main action goes on.
-        self.tab_name("mainButton")
-        assert self.text("mainButton").startswith("Experiments")
+        # A limit field has the focus and takes digits: a plain 2 stays in it (and is taken back),
+        # Ctrl+2 changes the section from there.
         self.key(Qt.Key.Key_2)
+        assert self.bridges.shell.section == "bench"
+        self.key(Qt.Key.Key_Backspace)
+        self.ctrl(Qt.Key.Key_2)
         self.wait(lambda: self.bridges.shell.section == "experiments", "Experiments")
         self.wait(lambda: self.focus_in("experimentGrid"), "the focus on the list")
         for _ in range(20):

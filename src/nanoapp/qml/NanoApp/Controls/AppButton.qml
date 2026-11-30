@@ -53,24 +53,25 @@ Button {
     Accessible.name: text
     Accessible.description: keys.join(" ")
 
-    // A busy button swallows the keys that would activate it.
+    // A busy button swallows the keys that would activate it, and so does a key held down (its
+    // repeats): one press acts once, or a held Enter would start, stop and start runs as the focus moves.
     Keys.priority: Keys.BeforeItem
     Keys.onPressed: event => {
-        if (busy && (event.key === Qt.Key_Space || event.key === Qt.Key_Return
-                     || event.key === Qt.Key_Enter))
+        if ((busy || event.isAutoRepeat) && (event.key === Qt.Key_Space || event.key === Qt.Key_Return
+                                             || event.key === Qt.Key_Enter))
             event.accepted = true
     }
     // Ctrl+Enter is a screen's shortcut (a run starts), never this button's own click: it goes on up.
     Keys.onReturnPressed: event => {
         if (event.modifiers & Qt.ControlModifier)
             event.accepted = false
-        else if (enabled && !busy)
+        else if (enabled && !busy && !event.isAutoRepeat)
             click()
     }
     Keys.onEnterPressed: event => {
         if (event.modifiers & Qt.ControlModifier)
             event.accepted = false
-        else if (enabled && !busy)
+        else if (enabled && !busy && !event.isAutoRepeat)
             click()
     }
 

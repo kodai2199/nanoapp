@@ -363,21 +363,27 @@ FocusScope {
 
     // A key a text field uses never gets here (the field takes it): Space pauses only off a field. The
     // test for the field is the focused item's own, so a space typed in the Notes is text.
+    // A key held down repeats: its repeats are taken and do nothing (a held Ctrl+Enter must not start runs).
     Keys.onPressed: event => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
-            root.addToQueue()
+            if (!event.isAutoRepeat)
+                root.addToQueue()
             event.accepted = true
         } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-            root.start()
+            if (!event.isAutoRepeat)
+                root.start()
             event.accepted = true
         } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier) && root.afterRun) {
-            exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
+            if (!event.isAutoRepeat)
+                exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
             event.accepted = true
         } else if (event.key === Qt.Key_Period && (event.modifiers & Qt.ControlModifier) && root.going) {
-            Run.stop()
+            if (!event.isAutoRepeat)
+                Run.stop()
             event.accepted = true
         } else if (event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier && root.going && !root.inField) {
-            root.pauseOrResume()
+            if (!event.isAutoRepeat)
+                root.pauseOrResume()
             event.accepted = true
         }
     }

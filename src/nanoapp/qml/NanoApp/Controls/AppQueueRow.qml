@@ -39,7 +39,8 @@ RowControl {
         if (event.accepted)
             moveRequested(1)
     }
-    Keys.onDeletePressed: removeRequested()
+    // a held Delete would empty the queue entry by entry: only its first press removes
+    Keys.onDeletePressed: event => { if (!event.isAutoRepeat) removeRequested() }
 
     background: Rectangle {
         radius: Theme.radiusMedium

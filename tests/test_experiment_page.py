@@ -103,6 +103,20 @@ def test_a_digit_typed_in_a_field_stays_in_the_field(experiments_screen: Make) -
     assert screen.section() == "experiments" and page.shows()
 
 
+@pytest.mark.parametrize("focus", ["parameterInput", "runNameInput", "runNotesInput"])
+def test_ctrl_and_a_digit_change_the_section_from_a_field_of_the_page(
+    experiments_screen: Make, focus: str
+) -> None:
+    screen = experiments_screen(LISTED, real_open=True)
+    open_page(screen, FORM.ref)
+    item = screen.items(focus)[0] if focus == "parameterInput" else screen.one(focus)
+    screen.focus_on(item)
+    screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
+    screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
+    screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
+    screen.shown.wait_until(lambda: screen.section() == "experiments", "Experiments")
+
+
 # 2. the form
 
 

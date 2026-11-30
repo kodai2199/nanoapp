@@ -79,6 +79,40 @@ def test_a_section_key_typed_into_a_field_is_text(runs_screen: Make) -> None:
     assert screen.runs.filter == "2"
 
 
+@pytest.mark.parametrize(
+    ("key", "name"), [(Qt.Key.Key_1, "bench"), (Qt.Key.Key_2, "experiments")]
+)
+def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
+    runs_screen: Make, key: Qt.Key, name: str
+) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 3))
+    screen.key(Qt.Key.Key_Slash)
+    assert screen.focus_name() == "findInput"
+    screen.ctrl(key)
+    screen.wait(lambda: screen.section() == name, f"section {name}")
+    assert screen.runs.filter == ""
+
+
+def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    screen.ctrl(Qt.Key.Key_K)
+    screen.open_sheet("finder")
+    screen.shown.type("go to")
+    screen.wait(
+        lambda: len(screen.find("finder").property("results").toVariant()) >= 3,
+        "the three commands",
+    )
+    shown = {
+        r["title"]: r["trailing"]
+        for r in screen.find("finder").property("results").toVariant()
+    }
+    assert shown["Go to the bench"] == "Ctrl 1"
+    assert shown["Go to experiments"] == "Ctrl 2"
+    assert shown["Go to runs"] == "Ctrl 3"
+
+
 def test_the_finder_goes_to_a_section_of_the_group(runs_screen: Make) -> None:
     screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
     for query, name in (

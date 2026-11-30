@@ -2344,6 +2344,10 @@
 <context>
     <name>KeyLabels</name>
     <message>
+        <source>Ctrl</source>
+        <translation>Ctrl</translation>
+    </message>
+    <message>
         <source>L</source>
         <translation>L</translation>
     </message>
@@ -2360,48 +2364,12 @@
         <translation>Alt</translation>
     </message>
     <message>
-        <source>Ctrl K</source>
-        <translation>Ctrl K</translation>
-    </message>
-    <message>
-        <source>Ctrl I</source>
-        <translation>Ctrl I</translation>
-    </message>
-    <message>
-        <source>Ctrl E</source>
-        <translation>Ctrl E</translation>
-    </message>
-    <message>
-        <source>Ctrl ↵</source>
-        <translation>Ctrl ↵</translation>
-    </message>
-    <message>
-        <source>Ctrl Shift ↵</source>
-        <translation>Ctrl Shift ↵</translation>
-    </message>
-    <message>
         <source>Space</source>
         <translation>Spazio</translation>
     </message>
     <message>
-        <source>Ctrl .</source>
-        <translation>Ctrl .</translation>
-    </message>
-    <message>
         <source>Tab</source>
         <translation>Tab</translation>
-    </message>
-    <message>
-        <source>Ctrl N</source>
-        <translation>Ctrl N</translation>
-    </message>
-    <message>
-        <source>Ctrl U</source>
-        <translation>Ctrl U</translation>
-    </message>
-    <message>
-        <source>Ctrl ,</source>
-        <translation>Ctrl ,</translation>
     </message>
 </context>
 <context>

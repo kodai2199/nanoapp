@@ -46,7 +46,9 @@ AppDialog {
         : root.stopping ? qsTr("Stopping the run…")
         : qsTr("Leave now?")
     closePolicy: root.asking || root.left ? Popup.CloseOnEscape : Popup.NoAutoClose
-    initialFocus: root.left ? closeButton : root.stuck ? forceButton : root.stopping ? null : stayButton
+    // Never on "Leave anyway" (the danger button): where it is offered the focus starts on the sheet itself
+    // and the person Tabs to it; Enter on the sheet does nothing.
+    initialFocus: root.left ? closeButton : root.asking ? stayButton : root.contentItem
     width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
     onNeededChanged: {
         // `visible`, not `opened`: a close asked while the sheet still fades in must not be lost.
@@ -97,7 +99,7 @@ AppDialog {
         Qt.callLater(() => {
             if (!root.opened)
                 return
-            const target = root.left ? closeButton : root.stuck ? forceButton : root.asking ? stayButton : null
+            const target = root.left ? closeButton : root.asking ? stayButton : root.contentItem
             if (target && target.visible)
                 target.forceActiveFocus(Qt.TabFocusReason)
         })

@@ -527,8 +527,37 @@ def test_a_run_that_would_not_end_says_why_and_offers_leave_anyway_again(
     assert not present(screen, "leavingStay")
     assert not present(screen, "leavingState")
     assert len(asked) == 1 and asked[0][1] is False
-    assert screen.focus_name() == "leavingForce"
+    assert screen.focus_name() != "leavingForce"  # the person Tabs to the danger button
     assert in_group(screen)
+
+
+def test_stuck_starts_the_focus_on_the_sheet_and_enter_there_does_nothing(
+    experiments_screen: Make,
+) -> None:
+    screen, asked = stuck(experiments_screen)
+    assert screen.focus_name() != "leavingForce"
+    assert sheet(screen).property("activeFocus") is True
+    screen.key(Qt.Key.Key_Return)
+    screen.key(Qt.Key.Key_Space)
+    assert len(asked) == 1 and run_of(screen).leaving == "stuck"
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "leavingForce"
+    screen.key(Qt.Key.Key_Return)
+    until(lambda: len(asked) == 2, what="the forced abandon")
+
+
+def test_leave_anyway_while_stopping_does_not_take_the_focus_when_it_appears(
+    experiments_screen: Make,
+) -> None:
+    screen, clock = stopping(experiments_screen)
+    late(screen, clock)
+    assert present(screen, "leavingForce")
+    assert screen.focus_name() != "leavingForce"
+    screen.key(Qt.Key.Key_Return)
+    screen.shown.settle()
+    assert [c[0] for c in screen.seams.controls[-1].calls].count("abandon") == 0
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "leavingForce"
 
 
 def test_nothing_dismisses_the_stuck_sheet(experiments_screen: Make) -> None:

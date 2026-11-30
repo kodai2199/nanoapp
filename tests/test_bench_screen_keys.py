@@ -605,3 +605,17 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         )
         assert sent() == []
     assert screen.shown.warnings == []
+
+
+def test_ctrl_and_a_digit_change_the_section_from_a_limit_field(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen)
+    field = screen.field(screen.card("gate").named_below("limitField"))
+    screen.focus_on(field)
+    screen.key(Qt.Key.Key_2)  # plain: the digit is text
+    assert screen.shown.bridges.shell.section == "bench"
+    screen.key(Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
+    until(
+        lambda: screen.shown.bridges.shell.section == "experiments", what="Experiments"
+    )

@@ -146,11 +146,14 @@ Rectangle {
             field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
             field.Keys.onPressed: event => {
                 if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                    root.commit()
-                    if (event.modifiers & Qt.ShiftModifier)
-                        root.addRequested()
-                    else
-                        root.startRequested()
+                    // a held key repeats: only its first press acts
+                    if (!event.isAutoRepeat) {
+                        root.commit()
+                        if (event.modifiers & Qt.ShiftModifier)
+                            root.addRequested()
+                        else
+                            root.startRequested()
+                    }
                     event.accepted = true
                 }
             }

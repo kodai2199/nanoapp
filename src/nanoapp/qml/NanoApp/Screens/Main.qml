@@ -82,6 +82,9 @@ ApplicationWindow {
     readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
         : Shell.section === "experiments" ? (win.showsExperimentPage ? experimentPage : experiments) : bench
 
+    // The key of each "Go to ..." command in the finder.
+    readonly property var sectionKeys: ({ "section-bench": KeyLabels.ctrl1, "section-experiments": KeyLabels.ctrl2, "section-runs": KeyLabels.ctrl3 })  // lint-ok: command ids, not shown
+
     function chooseSection(name) {
         Shell.setSection(name)
         win.changed()
@@ -502,6 +505,20 @@ ApplicationWindow {
         function onLanguagesChanged() { win.registerCommands() }
     }
 
+    // Ctrl+1 .. Ctrl+3 choose the section from anywhere in a group, a text field included (which
+    // would type the digit when it is plain). A held key changes it once.
+    Instantiator {
+        model: ["bench", "experiments", "runs"]  // lint-ok: codes, not shown
+        delegate: Shortcut {
+            required property int index
+            required property string modelData
+            sequence: "Ctrl+" + (index + 1)
+            autoRepeat: false
+            enabled: win.inGroup && !win.overlayOpen
+            onActivated: win.chooseSection(modelData)
+        }
+    }
+
     FocusScope {
         id: frame
         objectName: "frame"
@@ -881,7 +898,8 @@ ApplicationWindow {
             subtitle: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)
                 ? nav.runsText(Users.users.find(user => user.folder === entry.user).runs, "") : "")
                 : entry.subtitle,
-            trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "group" ? qsTr("group") : qsTr("command"),
+            trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "group" ? qsTr("group")
+                : win.sectionKeys[entry.command] ?? qsTr("command"),
             iconName: win.finderIcon(entry),
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""
         }))

@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt
 
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges import runs as runs_module
+from nanoapp.bridges._text import in_language
 from tests.bridges_support import until
 from tests.experiment_page_support import go, open_run
 from tests.runs_screen_support import Make as RunsMake
@@ -42,7 +43,8 @@ def commands(screen: ExperimentsScreen) -> list[str]:
 def names(screen: ExperimentsScreen) -> tuple[str, str, str]:
     """The fake's three offers: one that can start, one blocked, one unreadable."""
     offers = screen.seams.scene.offers
-    return offers[0].name, offers[1].name, offers[2].name
+    first, second, third = (in_language(offer.name, "en") for offer in offers[:3])
+    return first, second, third
 
 
 def choose(screen: ExperimentsScreen, title: str) -> None:

@@ -273,7 +273,7 @@ def test_adding_works_after_a_run(experiments_screen: Make) -> None:
     [
         ("no-experiment", "", "No experiment is open"),
         ("no-bench", "", "The bench is not open"),
-        ("field", ["vds"], "Vds is not valid"),
+        ("field", ["vds"], "Drain voltage Vds is not valid"),
         ("missing-role", ["gate"], "Needs gate: no channel chosen"),
         ("no-limits", ["gate"], "gate has no limits"),
         ("refused", ["The gate is out of range"], "The gate is out of range"),
@@ -791,8 +791,16 @@ def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
 @pytest.mark.parametrize(
     ("blockers", "problems", "words"),
     [
-        ((), {"vds": ("above-max", (1.0, "V"))}, "Cannot start: Vds: at most 1 V"),
-        ((), {"vds": ("not-a-number", ())}, "Cannot start: Vds: not a number"),
+        (
+            (),
+            {"vds": ("above-max", (1.0, "V"))},
+            "Cannot start: Drain voltage Vds: at most 1 V",
+        ),
+        (
+            (),
+            {"vds": ("not-a-number", ())},
+            "Cannot start: Drain voltage Vds: not a number",
+        ),
         (
             (run_fake.Blocker("no-limits", ("gate",)),),
             {},

@@ -114,6 +114,10 @@ COMPONENTS: dict[str, str] = {
     ),
     "AppQueueRow": 'AppQueueRow { width: 360; position: 1; experiment: "Transfer curve"; parameters: "vds = 0.2 V"; tagText: "next" }',
     "AppPlot": 'AppPlot { width: 400; height: 300; emptyText: "No points" }',
+    "AppScrollBar": (
+        "Flickable { width: 200; height: 100; contentHeight: 400\n"
+        "    ScrollBar.vertical: AppScrollBar { } }"
+    ),
     "AppScroller": (
         "AppScroller { width: 200; height: 100; contentHeight: 400\n"
         '    Rectangle { width: 200; height: 400; color: "transparent" } }'

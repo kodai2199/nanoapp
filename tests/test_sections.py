@@ -1,0 +1,149 @@
+"""The sections of a group (M6 step 7b): the side bar, keys 1/2/3, the finder, Esc, the banner on every section."""
+
+from __future__ import annotations
+
+import pytest
+from PySide6.QtCore import Qt
+
+from nanoapp import _bench_fake as bench_fake
+from tests.bench_screen_support import Make as BenchMake
+from tests.bench_screen_support import accessible, ready
+from tests.runs_screen_support import Make, RunsScreen, write_runs
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.bench_screen_support",
+    "tests.runs_screen_support",
+)
+
+SCREENS = {
+    "bench": "benchScreen",
+    "experiments": "experimentsScreen",
+    "runs": "runsScreen",
+}
+ROWS = {"bench": "benchRow", "experiments": "experimentsRow", "runs": "runsRow"}
+
+
+def shown_screens(screen: RunsScreen) -> list[str]:
+    return [
+        name for name, item in SCREENS.items() if screen.find(item).property("visible")
+    ]
+
+
+def selected_rows(screen: RunsScreen) -> list[str]:
+    return [name for name, row in ROWS.items() if screen.one(row).property("selected")]
+
+
+def test_the_side_bar_of_a_group_lists_the_three_sections(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    assert [screen.one(row).property("title") for row in ROWS.values()] == [
+        "Bench",
+        "Experiments",
+        "Runs",
+    ]
+    assert [
+        list(screen.one(row).property("keys").toVariant()) for row in ROWS.values()
+    ] == [
+        ["1"],
+        ["2"],
+        ["3"],
+    ]
+    # the frame draws the three entries as small rows
+    assert [screen.one(row).property("small") for row in ROWS.values()] == [True] * 3
+    assert selected_rows(screen) == ["bench"]
+    assert shown_screens(screen) == ["bench"]
+    assert screen.one("sectionsLabel").property("text") == "In this group"
+
+
+def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    for key, name in (
+        (Qt.Key.Key_2, "experiments"),
+        (Qt.Key.Key_3, "runs"),
+        (Qt.Key.Key_1, "bench"),
+    ):
+        screen.key(key)
+        screen.wait(lambda: screen.section() == name, f"section {name}")
+        screen.wait(lambda: shown_screens(screen) == [name], f"{name} on screen")
+        assert selected_rows(screen) == [name]
+
+
+def test_a_section_key_typed_into_a_field_is_text(runs_screen: Make) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 3))
+    screen.key(Qt.Key.Key_Slash)
+    assert screen.focus_name() == "findInput"
+    screen.shown.type("2")
+    assert screen.section() == "runs"
+    assert screen.runs.filter == "2"
+
+
+def test_the_finder_goes_to_a_section_of_the_group(runs_screen: Make) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    for query, name in (
+        ("go to runs", "runs"),
+        ("go to experiments", "experiments"),
+        ("go to the bench", "bench"),
+    ):
+        screen.ctrl(Qt.Key.Key_K)
+        screen.open_sheet("finder")
+        screen.shown.type(query)
+        screen.wait(
+            lambda: any(
+                r["kind"] == "command"
+                for r in screen.find("finder").property("results").toVariant()
+            ),
+            "the command",
+        )
+        screen.key(Qt.Key.Key_Return)
+        screen.wait(lambda: screen.section() == name, f"went to {name}")
+        screen.wait(lambda: shown_screens(screen) == [name], f"{name} on screen")
+
+
+def test_the_experiments_section_holds_only_an_empty_state(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(section="experiments")
+    assert screen.one("experimentsEmpty").property("title") == "Experiments"
+    assert (
+        screen.one("experimentsEmpty").property("text") == "Nothing to choose from yet"
+    )
+    assert accessible(screen.one("experimentsEmpty"), "Name") != ""
+
+
+@pytest.mark.parametrize("section", ["runs", "experiments"])
+def test_esc_on_the_first_screen_of_a_section_leaves_the_group(
+    runs_screen: Make, section: str
+) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 2), section=section)
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.shown.bridges.shell.group == "", "left the group")
+
+
+def test_the_status_line_hints_follow_the_section(runs_screen: Make) -> None:
+    screen = runs_screen(lambda group: write_runs(group, 2), section="bench")
+    bench = [
+        h["label"] for h in screen.find("statusLine").property("hints").toVariant()
+    ]
+    screen.key(Qt.Key.Key_3)
+    screen.wait(lambda: screen.section() == "runs", "runs")
+    runs = [h["label"] for h in screen.find("statusLine").property("hints").toVariant()]
+    assert bench != runs
+    assert "open" in runs and "filter" in runs
+
+
+def test_the_not_safe_banner_stays_on_every_section(bench_screen: BenchMake) -> None:
+    screen = ready(bench_screen, bench_fake.not_safe_view())
+    assert screen.items("notSafeBanner") == []  # the bench shows its own
+    assert screen.items("notSafeMessage")
+    for key, name in ((Qt.Key.Key_3, "runs"), (Qt.Key.Key_2, "experiments")):
+        screen.key(key)
+        screen.wait(lambda: screen.shown.bridges.shell.section == name, name)
+        screen.wait(lambda: len(screen.items("notSafeBanner")) == 1, "the banner")
+        assert screen.items("notSafeMessage") == []
+        assert "smu1" in screen.prop("notSafeBanner", "text")
+        assert screen.prop("notSafeBannerAction", "text") == "Try again"
+    screen.key(Qt.Key.Key_1)
+    screen.wait(lambda: screen.items("notSafeMessage"), "the bench banner again")
+    assert screen.items("notSafeBanner") == []

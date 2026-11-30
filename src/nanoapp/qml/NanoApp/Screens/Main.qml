@@ -15,6 +15,7 @@ ApplicationWindow {
     readonly property bool inGroup: Shell.group !== ""
     readonly property bool overlayOpen: newUser.opened || newGroup.opened || removeUser.opened
         || removeGroup.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
+        || runsScreen.overlayOpen
     // A failure outside a dialog, as a sentence.
     // The data folder cannot be used: nothing can be made in it.
     readonly property bool blocked: Settings.problem !== ""
@@ -53,12 +54,33 @@ ApplicationWindow {
 
     function focusMain() {
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
-        if (win.inGroup) {
+        if (win.inGroup && Shell.section === "runs") {
+            if (!runsScreen.focusMain(reason))
+                nav.focusSection(reason)
+        } else if (win.inGroup && Shell.section === "experiments") {
+            nav.focusSection(reason)
+        } else if (win.inGroup) {
             // Behind the sheet that brings outputs to zero nothing takes the focus.
             if (!bench.leaving && !bench.focusMain(reason))
                 nav.focusBench(reason)
         } else
             start.focusMain(reason)
+    }
+
+    // The section of the group that is shown: its screen.
+    readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
+        : Shell.section === "experiments" ? experiments : bench
+
+    function chooseSection(name) {
+        Shell.setSection(name)
+        win.changed()
+    }
+
+    // Esc, Alt+Left: one step back; the first screen of a section leaves the group.
+    function back() {
+        if (Shell.section === "runs" && runsScreen.back())
+            return
+        win.leaveGroup()
     }
 
     // Does the focus sit on something that can be used, in the frame?
@@ -186,6 +208,10 @@ ApplicationWindow {
     }
 
     function runCommand(id) {
+        if (id.startsWith("section-")) {
+            win.chooseSection(id.substring(8))
+            return
+        }
         if (id === "new-group") {
             win.askNewGroup("")
         } else if (id === "new-user") {
@@ -227,6 +253,11 @@ ApplicationWindow {
         }
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
+        if (win.inGroup) {
+            commands.push({ id: "section-bench", title: qsTr("Go to the bench") }, // lint-ok: section-bench are codes or formats, not shown
+                          { id: "section-experiments", title: qsTr("Go to experiments") }, // lint-ok: section-experiments are codes or formats, not shown
+                          { id: "section-runs", title: qsTr("Go to runs") }) // lint-ok: section-runs are codes or formats, not shown
+        }
         Finder.setCommands(commands)
     }
 
@@ -241,7 +272,7 @@ ApplicationWindow {
             return ""
         if (entry.kind === "group")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-group": "folder-plus", "new-user": "user-plus", "settings": "settings", "section-bench": "monitor", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -284,7 +315,10 @@ ApplicationWindow {
             win.byKeyboard = control.visualFocus
     }
     onOverlayOpenChanged: Qt.callLater(win.settle)
-    onInGroupChanged: win.changed()
+    onInGroupChanged: {
+        win.registerCommands()
+        win.changed()
+    }
 
     Binding {
         target: Theme
@@ -389,12 +423,17 @@ ApplicationWindow {
                 win.askNewUser()
             else if (event.key === Qt.Key_Slash && !ctrl && !win.inGroup && start.findField.visible)
                 start.focusFind()
+            else if (event.key === Qt.Key_Slash && !ctrl && win.inGroup && Shell.section === "runs" && !runsScreen.opened)
+                runsScreen.focusFind()
             else if (event.key === Qt.Key_Escape && !win.inGroup && start.query !== "") {
                 start.clearFilter()
                 start.focusMain()
             } else if ((event.key === Qt.Key_Escape
                         || event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier)) && win.inGroup)
-                win.leaveGroup()
+                win.back()
+            else if (win.inGroup && !ctrl && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                     && event.key >= Qt.Key_1 && event.key <= Qt.Key_3)
+                win.chooseSection(["bench", "experiments", "runs"][event.key - Qt.Key_1])  // lint-ok: codes, not shown
             else if (!win.typed(event))
                 event.accepted = false
         }
@@ -421,39 +460,73 @@ ApplicationWindow {
                     onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
                     onSettings: settings.open()
                     onBack: win.leaveGroup()
+                    onSectionChosen: name => win.chooseSection(name)
                     onEnterContent: win.focusMain()
-                    afterTop: win.inGroup ? bench.firstItem : start.firstItem
-                    beforeFoot: win.inGroup ? bench.lastItem : start.lastItem
+                    afterTop: win.inGroup ? win.sectionScreen.firstItem : start.firstItem
+                    beforeFoot: win.inGroup ? win.sectionScreen.lastItem : start.lastItem
                 }
-                Item {
+                ColumnLayout {
+                    spacing: 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    StartScreen {
-                        id: start
-                        anchors.fill: parent
-                        visible: !win.inGroup
-                        message: win.message
-                        onMessageClosed: win.message = ""
-                        onOpenSettings: settings.open()
-                        onNewUser: win.askNewUser()
-                        onNewGroup: inside => win.askNewGroup(inside)
-            onStateChanged: Qt.callLater(win.settle)
-                        onRemoveGroup: row => win.askRemoveGroup(row)
-                        onGroupMenu: (row, anchor, where) => win.openGroupMenu(row, anchor, where)
-                        onEnterSidebar: nav.focusChosen(Qt.TabFocusReason)
-                        prevItem: nav.lastTop
-                        nextItem: nav.firstFoot
+                    // The bench lives on under the other sections: a NOT safe stays on top of each of them.
+                    AppBanner {
+                        id: notSafeBanner
+                        objectName: "notSafeBanner"
+                        visible: win.inGroup && Shell.section !== "bench" && bench.notSafe.length > 0
+                        text: bench.notSafeBanner.text
+                        actionLabel: bench.notSafeBanner.back ? qsTr("Outputs to zero") : qsTr("Try again")
+                        actionButton.objectName: "notSafeBannerAction"
+                        onAction: Bench.zero()
+                        Layout.fillWidth: true
                     }
-                    BenchScreen {
-                        id: bench
-                        anchors.fill: parent
-                        visible: win.inGroup
-                        prevItem: nav.lastTop
-                        nextItem: nav.firstFoot
-                        onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
-                        onLeavingChanged: if (!leaving) win.changed()
-                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        StartScreen {
+                            id: start
+                            anchors.fill: parent
+                            visible: !win.inGroup
+                            message: win.message
+                            onMessageClosed: win.message = ""
+                            onOpenSettings: settings.open()
+                            onNewUser: win.askNewUser()
+                            onNewGroup: inside => win.askNewGroup(inside)
+                onStateChanged: Qt.callLater(win.settle)
+                            onRemoveGroup: row => win.askRemoveGroup(row)
+                            onGroupMenu: (row, anchor, where) => win.openGroupMenu(row, anchor, where)
+                            onEnterSidebar: nav.focusChosen(Qt.TabFocusReason)
+                            prevItem: nav.lastTop
+                            nextItem: nav.firstFoot
+                        }
+                        BenchScreen {
+                            id: bench
+                            anchors.fill: parent
+                            visible: win.inGroup && Shell.section === "bench"
+                            prevItem: nav.lastTop
+                            nextItem: nav.firstFoot
+                            onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
+                            onLeavingChanged: if (!leaving) win.changed()
+                        }
+                        RunsScreen {
+                            id: runsScreen
+                            anchors.fill: parent
+                            visible: win.inGroup && Shell.section === "runs"
+                            prevItem: nav.lastTop
+                            nextItem: nav.firstFoot
+                            onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                            }
+                        ExperimentsScreen {
+                            id: experiments
+                            anchors.fill: parent
+                            visible: win.inGroup && Shell.section === "experiments"
+                            prevItem: nav.lastTop
+                            nextItem: nav.firstFoot
+                            onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                        }
+                }
                 }
             }
         AppStatusLine {
@@ -464,7 +537,7 @@ ApplicationWindow {
             stateText: trailingShown ? "" : qsTr("No instruments in use")
             hints: {
                 if (win.inGroup)
-                    return bench.hints
+                    return win.sectionScreen.hints
                 if (win.blocked)
                     return [{ keys: [KeyLabels.ctrlComma], label: qsTr("settings") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]

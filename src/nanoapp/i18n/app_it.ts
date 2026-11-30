@@ -664,6 +664,21 @@
     </message>
 </context>
 <context>
+    <name>ExperimentsScreen</name>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Nothing to choose from yet</source>
+        <translation>Ancora niente da scegliere</translation>
+    </message>
+</context>
+<context>
     <name>Gallery</name>
     <message>
         <source>Anna Rossi</source>
@@ -1691,6 +1706,10 @@
         <translation>Ctrl I</translation>
     </message>
     <message>
+        <source>Ctrl E</source>
+        <translation>Ctrl E</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
@@ -1774,12 +1793,28 @@
         <translation>Lingua: %1</translation>
     </message>
     <message>
+        <source>Go to the bench</source>
+        <translation>Vai al banco</translation>
+    </message>
+    <message>
+        <source>Go to experiments</source>
+        <translation>Vai agli esperimenti</translation>
+    </message>
+    <message>
+        <source>Go to runs</source>
+        <translation>Vai alle misure</translation>
+    </message>
+    <message>
         <source>NanoApp - %1</source>
         <translation>NanoApp - %1</translation>
     </message>
     <message>
         <source>NanoApp</source>
         <translation>NanoApp</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
     </message>
     <message>
         <source>No instruments in use</source>
@@ -2100,6 +2135,14 @@
         <translation>In questo gruppo</translation>
     </message>
     <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
         <source>All groups</source>
         <translation>Tutti i gruppi</translation>
     </message>
@@ -2215,6 +2258,474 @@
     <message>
         <source>Work without limits</source>
         <translation>Lavora senza limiti</translation>
+    </message>
+</context>
+<context>
+    <name>RunFieldsCard</name>
+    <message>
+        <source>Run</source>
+        <translation>Misura</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>No name</source>
+        <translation>Senza nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Nessun campione</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>Salvato</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Cartella</translation>
+    </message>
+</context>
+<context>
+    <name>RunInstrumentsCard</name>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>No instrument was used</source>
+        <translation>Non è stato usato nessuno strumento</translation>
+    </message>
+    <message>
+        <source>%1 · channel %2</source>
+        <translation>%1 · canale %2</translation>
+    </message>
+    <message>
+        <source>No limits, accepted</source>
+        <translation>Senza limiti, accettato</translation>
+    </message>
+</context>
+<context>
+    <name>RunLogCard</name>
+    <message>
+        <source>The log is empty</source>
+        <translation>Il registro è vuoto</translation>
+    </message>
+</context>
+<context>
+    <name>RunParametersCard</name>
+    <message>
+        <source>Parameters</source>
+        <translation>Parametri</translation>
+    </message>
+</context>
+<context>
+    <name>RunPlotCard</name>
+    <message>
+        <source>No points were saved</source>
+        <translation>Non è stato salvato nessun punto</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>Grafico</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Registro</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Copy details</source>
+        <translation>Copia i dettagli</translation>
+    </message>
+</context>
+<context>
+    <name>RunView</name>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Fallita: %1</translation>
+    </message>
+    <message>
+        <source>NOT safe · %1</source>
+        <translation>NON in sicurezza · %1</translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation>NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Run %1 · %2</source>
+        <translation>Misura %1 · %2</translation>
+    </message>
+    <message>
+        <source>All runs</source>
+        <translation>Tutte le misure</translation>
+    </message>
+    <message>
+        <source>Use these values</source>
+        <translation>Usa questi valori</translation>
+    </message>
+    <message>
+        <source>as they ran</source>
+        <translation>come nella misura</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Esporta…</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+</context>
+<context>
+    <name>RunWords</name>
+    <message>
+        <source>Done</source>
+        <translation>Completata</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Fermata</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Fallita</translation>
+    </message>
+    <message>
+        <source>Interrupted</source>
+        <translation>Interrotta</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation>NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation>Senza limiti</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;punto</numerusform>
+            <numerusform>%n&#xa0;punti</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>safe</source>
+        <translation>in sicurezza</translation>
+    </message>
+    <message>
+        <source>safety not recorded</source>
+        <translation>sicurezza non registrata</translation>
+    </message>
+    <message>
+        <source>open the run</source>
+        <translation>aprire la misura</translation>
+    </message>
+    <message>
+        <source>read the runs</source>
+        <translation>leggere le misure</translation>
+    </message>
+    <message>
+        <source>save the notes</source>
+        <translation>salvare le note</translation>
+    </message>
+    <message>
+        <source>export the run</source>
+        <translation>esportare la misura</translation>
+    </message>
+    <message>
+        <source>export the list</source>
+        <translation>esportare l&apos;elenco</translation>
+    </message>
+    <message>
+        <source>show it in the file manager</source>
+        <translation>mostrarla nel gestore file</translation>
+    </message>
+    <message>
+        <source>move the run to the trash</source>
+        <translation>spostare la misura nel cestino</translation>
+    </message>
+    <message>
+        <source>use the values of the run</source>
+        <translation>usare i valori della misura</translation>
+    </message>
+    <message>
+        <source>do that</source>
+        <translation>farlo</translation>
+    </message>
+    <message>
+        <source>it is not in this group any more</source>
+        <translation>non è più in questo gruppo</translation>
+    </message>
+    <message>
+        <source>its record cannot be read</source>
+        <translation>i suoi dati non si possono leggere</translation>
+    </message>
+    <message>
+        <source>it was written by a newer NanoApp</source>
+        <translation>è stata scritta da una versione più recente di NanoApp</translation>
+    </message>
+    <message>
+        <source>it is still being measured</source>
+        <translation>è ancora in corso</translation>
+    </message>
+    <message>
+        <source>this computer has no trash (%1)</source>
+        <translation>questo computer non ha un cestino (%1)</translation>
+    </message>
+    <message>
+        <source>this computer has no trash</source>
+        <translation>questo computer non ha un cestino</translation>
+    </message>
+    <message>
+        <source>the folder cannot be written to</source>
+        <translation>nella cartella non si può scrivere</translation>
+    </message>
+    <message>
+        <source>the system said: %1</source>
+        <translation>il sistema ha risposto: %1</translation>
+    </message>
+    <message>
+        <source>the system refused</source>
+        <translation>il sistema ha rifiutato</translation>
+    </message>
+    <message>
+        <source>that format is not known</source>
+        <translation>formato non riconosciuto</translation>
+    </message>
+    <message>
+        <source>something went wrong inside NanoApp</source>
+        <translation>qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>Could not %1: %2.</source>
+        <translation>Non è stato possibile %1: %2.</translation>
+    </message>
+    <message>
+        <source>Exported: %1</source>
+        <translation>Esportato: %1</translation>
+    </message>
+</context>
+<context>
+    <name>RunsScreen</name>
+    <message>
+        <source>back</source>
+        <translation>indietro</translation>
+    </message>
+    <message>
+        <source>export</source>
+        <translation>esporta</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>filter</source>
+        <translation>filtra</translation>
+    </message>
+    <message>
+        <source>trash</source>
+        <translation>cestino</translation>
+    </message>
+    <message>
+        <source>Reading the runs…</source>
+        <translation>Lettura delle misure…</translation>
+    </message>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n run(s)</source>
+        <translation>
+            <numerusform>%1 su %n&#xa0;misura</numerusform>
+            <numerusform>%1 su %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · last %1</source>
+        <translation>
+            <numerusform>%n&#xa0;misura · ultima: %1</numerusform>
+            <numerusform>%n&#xa0;misure · ultima: %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Export the list</source>
+        <translation>Esporta l&apos;elenco</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Filter runs</source>
+        <translation>Filtra le misure</translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
+    </message>
+    <message>
+        <source>Del moves the focused run to the trash</source>
+        <translation>Canc sposta nel cestino la misura selezionata</translation>
+    </message>
+    <message>
+        <source>The runs made in this group will be listed here.</source>
+        <translation>Le misure fatte in questo gruppo compariranno qui.</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>No run matches</source>
+        <translation>Nessuna misura corrisponde</translation>
+    </message>
+    <message>
+        <source>No run matches “%1”.</source>
+        <translation>Nessuna misura corrisponde a “%1”.</translation>
+    </message>
+    <message>
+        <source>When</source>
+        <translation>Quando</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parametri</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punti</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Durata</translation>
+    </message>
+    <message>
+        <source>Ending</source>
+        <translation>Esito</translation>
+    </message>
+    <message>
+        <source>Run menu</source>
+        <translation>Menu della misura</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Use these values</source>
+        <translation>Usa questi valori</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+    </message>
+    <message>
+        <source>Move %1 to the trash?</source>
+        <translation>Spostare %1 nel cestino?</translation>
+    </message>
+    <message>
+        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
+        <translation>La cartella della misura va nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
 </context>
 <context>

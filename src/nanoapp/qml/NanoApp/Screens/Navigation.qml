@@ -25,6 +25,8 @@ AppSidebar {
     signal removeUser(var row)
     signal userMenu(var row, Item anchor, point where)
     signal settings
+    // A section of the group was chosen: Enter, a click or its key (the frame sets Shell.section).
+    signal sectionChosen(string name)
     signal back
     // Right leaves the side bar for the content.
     signal enterContent
@@ -32,7 +34,7 @@ AppSidebar {
     // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a group.
     property Item afterTop
     property Item beforeFoot
-    readonly property Item lastTop: root.inGroup ? benchRow : newUserRow
+    readonly property Item lastTop: root.inGroup ? runsRow : newUserRow
     readonly property Item firstFoot: root.inGroup ? backRow : settingsRow
 
     function dateOf(text, format) {
@@ -61,7 +63,7 @@ AppSidebar {
         return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
     }
 
-    readonly property var topNames: ["userRow", "newUserRow", "benchRow"]  // lint-ok: a code or a format, not shown
+    readonly property var topNames: ["userRow", "newUserRow", "benchRow", "experimentsRow", "runsRow"]  // lint-ok: a code or a format, not shown
     readonly property var footNames: ["backRow", "settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
 
     function focusRow(index) {
@@ -84,6 +86,14 @@ AppSidebar {
         const rows = root.zone(["benchRow"])
         if (rows.length > 0)
             rows[0].forceActiveFocus(reason ?? Qt.TabFocusReason)
+    }
+
+    // The row of the section that is shown.
+    function focusSection(reason) {
+        const rows = root.zone(["benchRow", "experimentsRow", "runsRow"])  // lint-ok: a name or a tone code, not shown
+        const row = rows.find(item => item.selected) ?? rows[0]
+        if (row)
+            row.forceActiveFocus(reason ?? Qt.TabFocusReason)
     }
 
     // Move the focus up or down the rows of the zone it is in.
@@ -173,6 +183,7 @@ AppSidebar {
         Layout.fillWidth: true
     }
     AppNavLabel {
+        objectName: "sectionsLabel"
         visible: root.inGroup
         text: qsTr("In this group")
         Layout.topMargin: Theme.space3
@@ -182,9 +193,37 @@ AppSidebar {
         objectName: "benchRow"
         visible: root.inGroup
         title: qsTr("Bench")
+        iconName: "monitor"
+        small: true
+        keys: ["1"]
+        selected: Shell.section === "bench"
+        onClicked: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
+    }
+    AppNavItem {
+        id: experimentsRow
+        objectName: "experimentsRow"
+        visible: root.inGroup
+        title: qsTr("Experiments")
         iconName: "flask-conical"
-        selected: true
+        small: true
+        keys: ["2"]
+        selected: Shell.section === "experiments"
+        onClicked: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
+    }
+    AppNavItem {
+        id: runsRow
+        objectName: "runsRow"
+        visible: root.inGroup
+        title: qsTr("Runs")
+        iconName: "list"
+        small: true
+        keys: ["3"]
+        selected: Shell.section === "runs"
         KeyNavigation.tab: root.afterTop
+        onClicked: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
     }
     Item {
         visible: root.inGroup

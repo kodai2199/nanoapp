@@ -20,7 +20,7 @@ GridLayout {
 
     columns: 3
     columnSpacing: Theme.space3
-    rowSpacing: Theme.space3
+    rowSpacing: slot.height > 0 ? Theme.space3 : 0
     implicitWidth: Theme.cardMinWidth
 
     Accessible.role: tone === "failed" || tone === "notsafe" ? Accessible.AlertMessage : Accessible.StaticText
@@ -34,38 +34,38 @@ GridLayout {
         Layout.column: 0
         Layout.alignment: Qt.AlignVCenter
     }
-    RowLayout {
+    // The verdict and what goes with it: on one line when they fit, the detail on the next when they do not.
+    Flow {
+        id: words
+
         spacing: Theme.space2
         Layout.row: 0
         Layout.column: 1
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+        Layout.preferredHeight: childrenRect.height
         Layout.alignment: Qt.AlignVCenter
 
         AppLabel {
             objectName: "verdict"
             text: root.text
             role: "name"
-            Layout.maximumWidth: Math.ceil(implicitWidth)
-            Layout.fillWidth: true
+            width: Math.min(Math.ceil(implicitWidth), words.width)
         }
         AppLabel {
             objectName: "detail"
             visible: root.detail !== ""
             text: "· " + root.detail
             color: Theme.textSecondary
-            Layout.fillWidth: true
-        }
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 0
+            width: Math.min(Math.ceil(implicitWidth), words.width)
         }
     }
     Flow {
         id: slot
 
         objectName: "actions"
-        visible: visibleChildren.length > 0
+        // by what is declared, not by what shows: a Flow hidden for having no visible child never shows again
+        visible: children.length > 0
         spacing: Theme.space2
         Layout.row: root.actionsBelow ? 1 : 0
         Layout.column: root.actionsBelow ? 1 : 2

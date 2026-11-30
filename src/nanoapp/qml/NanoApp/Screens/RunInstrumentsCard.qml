@@ -1,0 +1,126 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+
+// The instruments of a run, one block per role: the instrument and channel it used, the limits it was held to,
+// and whether it was simulated or worked without limits. `roles`: a list of `{role, instrument, channel, limits,
+// simulated, noLimits}`.
+Rectangle {
+    id: root
+    objectName: "runInstrumentsCard"
+
+    property string title: qsTr("Instruments")
+    property var roles: []
+    // Any role simulated: one tag in the card's corner.
+    readonly property bool anySimulated: roles.some(entry => entry.simulated)
+
+    implicitHeight: column.implicitHeight + Theme.space4 * 2
+    implicitWidth: Theme.cardMinWidth
+    radius: Theme.radiusLarge
+    color: Theme.surfaceCard
+    border.width: Theme.borderWidth
+    border.color: Theme.divider
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    Layout.alignment: Qt.AlignTop
+    Accessible.role: Accessible.Grouping
+    Accessible.name: title
+
+    ColumnLayout {
+        id: column
+        x: Theme.space4
+        y: Theme.space4
+        width: parent.width - Theme.space4 * 2
+        spacing: Theme.space3
+
+        RowLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+
+            AppLabel {
+                text: root.title
+                role: "name"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppTag {
+                objectName: "instrumentsSimulated"
+                visible: root.anySimulated
+                text: qsTr("Simulated")
+                tone: "neutral"
+            }
+        }
+        AppLabel {
+            objectName: "noInstruments"
+            visible: root.roles.length === 0
+            text: qsTr("No instrument was used")
+            role: "muted"
+            Layout.fillWidth: true
+        }
+        Repeater {
+            model: root.roles
+
+            ColumnLayout {
+                id: item
+
+                required property var modelData
+
+                objectName: "runRole"
+                spacing: Theme.space1
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                RowLayout {
+                    spacing: Theme.space2
+                    Layout.fillWidth: true
+
+                    AppLabel {
+                        objectName: "roleName"
+                        text: item.modelData.role
+                        role: "strong"
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                    }
+                    AppLabel {
+                        objectName: "roleChannel"
+                        text: item.modelData.channel !== ""
+                            ? qsTr("%1 · channel %2").arg(item.modelData.instrument).arg(item.modelData.channel)
+                            : item.modelData.instrument
+                        role: "muted"
+                        elide: Text.ElideLeft
+                        Layout.maximumWidth: column.width * 2 / 3
+                    }
+                }
+                AppLabel {
+                    objectName: "roleLimits"
+                    visible: item.modelData.limits !== ""
+                    text: item.modelData.limits
+                    role: "detail"
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                Flow {
+                    spacing: Theme.space2
+                    Layout.fillWidth: true
+
+                    AppTag {
+                        objectName: "roleSimulated"
+                        visible: item.modelData.simulated
+                        text: qsTr("Simulated")
+                        tone: "neutral"
+                    }
+                    AppTag {
+                        objectName: "roleNoLimits"
+                        visible: item.modelData.noLimits
+                        text: qsTr("No limits, accepted")
+                        tone: "warning"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,149 @@
+pragma Singleton
+import QtQuick
+import NanoApp.Bridge
+
+// The words of the runs: what the Runs bridge says in codes (an ending, a tag, a refusal), as the words people
+// read. One word per state, wherever it is shown.
+QtObject {
+    function ending(code) {
+        switch (code) {
+        case "done":
+            return qsTr("Done")
+        case "stopped":
+            return qsTr("Stopped")
+        case "failed":
+            return qsTr("Failed")
+        case "interrupted":
+            return qsTr("Interrupted")
+        case "running":
+            return qsTr("Running")
+        default:
+            return ""
+        }
+    }
+
+    // The tone of the tag that carries an ending (AppRunRow and AppResultLine pick their own from the code).
+    function endingTone(code) {
+        return code === "done" ? "success" : code === "stopped" || code === "interrupted" ? "warning"  // lint-ok: a name or a tone code, not shown
+            : code === "running" ? "accent" : "danger"  // lint-ok: a name or a tone code, not shown
+    }
+
+    // The tone AppResultLine draws an ending in.
+    function resultTone(code) {
+        return code === "done" ? "done" : code === "failed" ? "failed" : "stopped"  // lint-ok: a name or a tone code, not shown
+    }
+
+    function tag(code) {
+        switch (code) {
+        case "not-safe":
+            return qsTr("NOT safe")
+        case "simulated":
+            return qsTr("Simulated")
+        case "no-limits":
+            return qsTr("No limits")
+        default:
+            return ""
+        }
+    }
+
+    function tagTone(code) {
+        return code === "not-safe" ? "danger" : code === "no-limits" ? "warning" : "neutral"  // lint-ok: a name or a tone code, not shown
+    }
+
+    // The tags of a row or of an opened run, as AppRunRow takes them: NOT safe first, a run that is going
+    // as a tag of its own (its ending has no word yet).
+    function tags(item) {
+        const found = []
+        for (const code of item.tags)
+            found.push({ text: tag(code), tone: tagTone(code) })
+        if (item.ending === "running")
+            found.push({ text: ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
+        return found
+    }
+
+    function pointsText(count) {
+        return qsTr("%n point(s)", "", count)
+    }
+
+    function runsText(count) {
+        return qsTr("%n run(s)", "", count)
+    }
+
+    function safeText(safe) {
+        return safe === true ? qsTr("safe") : safe === false ? qsTr("NOT safe") : qsTr("safety not recorded")
+    }
+
+    // A refusal names what was refused and why, in one sentence.
+    function verb(action) {
+        switch (action) {
+        case "open":
+            return qsTr("open the run")
+        case "reload":
+            return qsTr("read the runs")
+        case "setNotes":
+            return qsTr("save the notes")
+        case "export":
+            return qsTr("export the run")
+        case "exportList":
+            return qsTr("export the list")
+        case "show":
+            return qsTr("show it in the file manager")
+        case "trash":
+            return qsTr("move the run to the trash")
+        case "useValues":
+            return qsTr("use the values of the run")
+        default:
+            return qsTr("do that")
+        }
+    }
+
+    function reason(code, detail) {
+        switch (code) {
+        case "not-found":
+            return qsTr("it is not in this group any more")
+        case "unreadable":
+            return qsTr("its record cannot be read")
+        case "newer-format":
+            return qsTr("it was written by a newer NanoApp")
+        case "in-run":
+            return qsTr("it is still being measured")
+        case "no-trash":
+            return detail !== "" ? qsTr("this computer has no trash (%1)").arg(detail) : qsTr("this computer has no trash")
+        case "not-writable":
+            return qsTr("the folder cannot be written to")
+        case "os-error":
+            return detail !== "" ? qsTr("the system said: %1").arg(detail) : qsTr("the system refused")
+        case "invalid":
+            return qsTr("that format is not known")
+        default:
+            return qsTr("something went wrong inside NanoApp")
+        }
+    }
+
+    function refusal(action, code, detail) {
+        return qsTr("Could not %1: %2.").arg(verb(action)).arg(reason(code, detail))
+    }
+
+    function fileName(path) {
+        return path.split("/").pop().split("\\").pop()
+    }
+
+    // What a finished action says (nothing for the ones that show themselves).
+    function done(action, detail) {
+        return action === "export" || action === "exportList" ? qsTr("Exported: %1").arg(fileName(detail)) : ""
+    }
+
+    // "2026-11-29 14:02": a stamp as the lists show it, in local time.
+    function when(stamp) {
+        return new Date(stamp).toLocaleString(Qt.locale(Language.language), "yyyy-MM-dd HH:mm")
+    }
+
+    function longWhen(stamp) {
+        return new Date(stamp).toLocaleString(Qt.locale(Language.language), "d MMM yyyy HH:mm")
+    }
+
+    // "14:03:17": a log line's time, in local time.
+    function clock(stamp) {
+        return new Date(stamp).toLocaleTimeString(Qt.locale(Language.language), "HH:mm:ss")
+    }
+}

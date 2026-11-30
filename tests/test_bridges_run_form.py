@@ -237,7 +237,9 @@ def test_each_experiment_keeps_its_form_while_the_project_is_open(
     run_set.experiments.open("p:m:a")
     assert run_set.run.values["vds"] == "0.4" and run_set.run.name == "alpha run"
     run_set.base.shell.leaveProject()
-    until(lambda: not run_set.experiments.offers, what="the project left")
+    # the bench closes first (the offers go), the project changes after it
+    until(lambda: run_set.base.shell.project == "", what="the project left")
+    assert not run_set.experiments.offers
     assert (
         run_set.run.experiment == {}
         and run_set.run.values == {}

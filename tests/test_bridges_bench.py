@@ -204,8 +204,7 @@ def test_leaving_the_user_or_moving_the_data_closes_the_bench(
     folder = tmp_path / "elsewhere"
     assert bench_set.settings.setDataFolder(str(folder))
     until(lambda: fake_live.live.closed.is_set(), what="close after the move")
-    settle()
-    assert not bench_set.bench.active
+    until(lambda: not bench_set.bench.active, what="the bench closed after the move")
 
 
 def test_a_bench_that_fails_to_open_says_so_and_is_not_retried(

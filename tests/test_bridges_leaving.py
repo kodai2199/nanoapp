@@ -721,7 +721,9 @@ def test_leaving_while_the_queue_checks_its_next_entry_starts_nothing(
 
     control.check = slow  # type: ignore[method-assign]
     queue.run()
-    assert checking.wait(30)  # popped, `start` not yet asked
+    # popped, `start` not yet asked; the events keep running: the run may wait its turn
+    # behind the adds, and starts when their jobs end on the GUI thread
+    until(checking.is_set, what="the entry being checked")
     assert not real_leave.run.busy
     _shell(real_leave).leaveProject()
     assert real_leave.run.leaving == "asking"

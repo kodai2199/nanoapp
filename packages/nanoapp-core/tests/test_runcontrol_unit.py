@@ -366,3 +366,26 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
         None,
     )
     assert heard == [3, 2]  # the window still gets the points; the view does not count
+
+
+def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):
+    control = RunControl(object(), [], save=None, exports=lambda: [])
+    go = runcontrol._Go(runcontrol.Request("x", {}))
+    control._go = control._shown = go
+    given, told = [], []
+
+    class Loan:
+        bench = type("B", (), {"instruments": {}})()
+
+        def give_back(self, result=None, **kwargs):
+            given.append(result)
+
+    go.loan = Loan()
+    control.on_ended(told.append)
+    result = RunResult("r", RunState.DONE, None, None, True, (), tmp_path)
+    first = threading.Thread(target=control._end, args=(go, result, None))
+    first.start()
+    first.join()
+    # a second ending of the same run (abandon, an abort)
+    control._end(go, result, None)
+    assert told == [result] and given == [result]

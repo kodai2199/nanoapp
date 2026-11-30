@@ -540,6 +540,30 @@ def test_a_run_that_ends_while_the_queue_is_still_starting_it_is_not_missed(fake
     assert not view.on and view.held is None and view.entries == ()
 
 
+def test_starting_is_true_exactly_while_an_entry_is_being_checked(fake, made):
+    queue = made()
+    queue.add(sweep())
+    checking, release = threading.Event(), threading.Event()
+    real = fake.check
+
+    def slow_check(request):
+        checking.set()
+        assert release.wait(10)
+        return real(request)
+
+    fake.check = slow_check
+    assert queue.starting is False
+    runner = threading.Thread(target=queue.run)
+    runner.start()
+    try:
+        assert checking.wait(10)  # popped, its start not yet answered
+        assert queue.starting is True
+    finally:
+        release.set()
+        runner.join(10)
+    assert queue.starting is False
+
+
 @pytest.mark.parametrize(
     "state, error, safe, held",
     [

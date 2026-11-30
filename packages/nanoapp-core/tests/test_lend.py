@@ -513,6 +513,22 @@ def test_what_touches_a_lent_instrument_is_refused_in_run_and_the_rest_works(
     live.set_limit("gate", "max_voltage", "5")  # and now this one too
 
 
+def test_a_role_not_lent_but_on_a_lent_instrument_is_refused_in_run(
+    make_rig, tmp_path, lend
+):
+    rig = bench_rig(make_rig, tmp_path)  # gate m:a and drain m:b, one instrument m
+    live = rig.live
+    lend(rig, ["gate"])  # only the gate is lent: the drain shares its instrument
+    for label, action in [
+        ("set", lambda: live.set("drain", "1")),
+        ("stop", lambda: live.stop("drain")),
+        ("bind", lambda: live.bind("drain", "m:a")),
+        ("set_limit", lambda: live.set_limit("drain", "max_voltage", "5")),
+        ("warn", lambda: live.warn("drain")),
+    ]:
+        assert refusal(action) == "in-run", label
+
+
 def test_an_instrument_lost_during_a_loan_is_still_reported(make_rig, tmp_path, lend):
     rig = bench_rig(make_rig, tmp_path)
     lend(rig, BOTH)

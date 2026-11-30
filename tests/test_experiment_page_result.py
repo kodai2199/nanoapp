@@ -413,14 +413,14 @@ def test_a_not_safe_ending_says_so_and_the_banner_is_on_every_section(
         assert banner.property("visible")
         assert "gate at 2.000 V" in str(banner.property("text"))
         assert screen.one("notSafeBannerAction").property("text") in (
-            "Outputs to zero",
+            "All outputs to 0 V",
             "Try again",
         )
     screen.shown.bridges.shell.setSection("bench")
     screen.shown.settle()
     assert screen.one("notSafeMessage").property("visible")
     assert screen.one("notSafeAction").property("text") in (
-        "Outputs to zero",
+        "All outputs to 0 V",
         "Try again",
     )
 

@@ -125,9 +125,7 @@ def test_a_preparing_driver_shows_the_elapsed_time_and_the_timer_runs_only_then(
     card = screen.instrument("smu1")
     timer = screen.find("preparingTimer")
     assert timer.property("running") is True
-    assert (
-        card.property("statusText") == "Preparing the driver (first time only) · 0:00"
-    )
+    assert card.property("statusText") == "Preparing (first time only) · 0:00"
     now[0] = 1042.0
     screen.shown.wait_until(
         lambda: card.property("statusText").endswith("· 0:42"), "the elapsed time", 8000
@@ -137,9 +135,7 @@ def test_a_preparing_driver_shows_the_elapsed_time_and_the_timer_runs_only_then(
         lambda: card.property("statusText").endswith("· 2:05"), "two minutes", 8000
     )
     language(screen, "it")
-    assert card.property("statusText").startswith(
-        "Preparazione del driver (solo la prima volta)"
-    )
+    assert card.property("statusText").startswith("Preparazione (solo la prima volta)")
     screen.show(bench_fake.view())  # connected: nothing counts any more
     assert timer.property("running") is False
     assert screen.instrument("smu1").property("statusText") == "Connesso"
@@ -203,7 +199,7 @@ COMMANDS = [
     ("Search for instruments", "bench-search"),
     ("Connect all", "bench-connect"),
     ("Disconnect all", "bench-disconnect"),
-    ("Outputs to zero", "bench-zero"),
+    ("All outputs to 0 V", "bench-zero"),
 ]
 
 
@@ -221,7 +217,7 @@ def run_command(screen: Screen, title: str) -> None:
     [
         ("Connect all", ("connect", None)),
         ("Disconnect all", ("disconnect", None)),
-        ("Outputs to zero", ("zero",)),
+        ("All outputs to 0 V", ("zero",)),
     ],
 )
 def test_the_finder_commands_that_act_on_the_instruments_reach_the_bench(

@@ -64,7 +64,7 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     assert [r.property("enabled") for r in rows] == [False, True]
     assert "already here" in accessible(rows[0], "Description")
     lines = [x.property("text") for x in screen.items("searchedLine")]
-    assert lines == ["VISA instrument: cannot search; add it by address"]
+    assert lines == ["GPIB and USB instruments cannot be searched: type the address"]
     assert screen.items("searchingLine") == []
 
 
@@ -199,7 +199,7 @@ def test_an_unknown_driver_is_refused_under_the_driver_box(bench_screen: Make) -
     screen.key(Qt.Key.Key_Return)
     sheet = screen.find("addInstrumentSheet")
     assert sheet.property("opened") is True
-    assert sheet.property("driverError") == "Choose a driver first."
+    assert sheet.property("driverError") == "Choose a model first."
 
 
 def test_closing_the_sheet_cancels_the_search_and_esc_closes_it(

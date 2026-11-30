@@ -32,8 +32,8 @@
         <translation>Per indirizzo</translation>
     </message>
     <message>
-        <source>Driver</source>
-        <translation>Driver</translation>
+        <source>Model</source>
+        <translation>Modello</translation>
     </message>
     <message>
         <source>%1 · Simulated</source>
@@ -111,8 +111,16 @@
         <translation>Nessuno</translation>
     </message>
     <message>
+        <source>Channel</source>
+        <translation>Canale</translation>
+    </message>
+    <message>
         <source>Channel of %1</source>
         <translation>Canale di %1</translation>
+    </message>
+    <message>
+        <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
+        <translation>Limiti di sicurezza: NanoApp rifiuta un esperimento che ne chiede di più.</translation>
     </message>
     <message>
         <source>Work without limits…</source>
@@ -254,28 +262,12 @@
         <translation>Non pronto</translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation>Uscite a zero</translation>
-    </message>
-    <message>
-        <source>Outputs to zero · %1</source>
-        <translation>Uscite a zero · %1</translation>
-    </message>
-    <message>
         <source>Add instrument</source>
         <translation>Aggiungi strumento</translation>
     </message>
     <message>
-        <source>Experiments</source>
-        <translation>Esperimenti</translation>
-    </message>
-    <message>
         <source>Choose channels</source>
         <translation>Scegli i canali</translation>
-    </message>
-    <message>
-        <source>Connect</source>
-        <translation>Connetti</translation>
     </message>
     <message>
         <source>Close</source>
@@ -284,14 +276,6 @@
     <message>
         <source>Try again</source>
         <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>No driver to choose from</source>
-        <translation>Nessun driver tra cui scegliere</translation>
-    </message>
-    <message>
-        <source>A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.</source>
-        <translation>Un driver è un plugin che sa parlare con un tipo di strumento. NanoApp cerca i plugin in %1.</translation>
     </message>
     <message>
         <source>Look again</source>
@@ -320,6 +304,22 @@
     <message>
         <source>Set limits</source>
         <translation>Imposta limiti</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation>Tutte le uscite a 0 V · %1</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation>Nessun modello di strumento tra cui scegliere</translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
     </message>
     <message>
         <source>The most each channel may be asked for.</source>
@@ -353,24 +353,12 @@
         <translation>Comandi diretti</translation>
     </message>
     <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
         <source>Maximum voltage</source>
         <translation>Tensione massima</translation>
     </message>
     <message>
-        <source>Largest step</source>
-        <translation>Passo massimo</translation>
-    </message>
-    <message>
         <source>Delay between steps</source>
         <translation>Ritardo tra i passi</translation>
-    </message>
-    <message>
-        <source>Step delay</source>
-        <translation>Ritardo tra passi</translation>
     </message>
     <message>
         <source>No limits, accepted</source>
@@ -461,6 +449,42 @@
         <translation>In una misura</translation>
     </message>
     <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>Used by %1</source>
+        <translation>Usato da %1</translation>
+    </message>
+    <message>
+        <source>%1 needs %2: choose the channel for each.</source>
+        <translation>%1 richiede %2: scegli il canale per ciascuno.</translation>
+    </message>
+    <message>
+        <source>%1 need %2: choose the channel for each.</source>
+        <translation>%1 richiedono %2: scegli il canale per ciascuno.</translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation>impostato</translation>
+    </message>
+    <message>
+        <source>measured</source>
+        <translation>misurato</translation>
+    </message>
+    <message>
+        <source>No instrument connected</source>
+        <translation>Nessuno strumento connesso</translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation>Salto massimo</translation>
+    </message>
+    <message>
+        <source>Wait between steps</source>
+        <translation>Attesa tra i passi</translation>
+    </message>
+    <message>
         <source>Ready</source>
         <translation>Pronto</translation>
     </message>
@@ -475,6 +499,66 @@
     <message>
         <source>%1 is not connected</source>
         <translation>%1 non è connesso</translation>
+    </message>
+    <message>
+        <source>Next: add an instrument.</source>
+        <translation>Prossimo passo: aggiungi uno strumento.</translation>
+    </message>
+    <message>
+        <source>Next: connect %1.</source>
+        <translation>Prossimo passo: connetti %1.</translation>
+    </message>
+    <message>
+        <source>Next: choose the channel for %1.</source>
+        <translation>Prossimo passo: scegli il canale per %1.</translation>
+    </message>
+    <message>
+        <source>Next: choose a channel for each role.</source>
+        <translation>Prossimo passo: scegli il canale per ogni ruolo.</translation>
+    </message>
+    <message>
+        <source>Next: set the safety limits for %1.</source>
+        <translation>Prossimo passo: imposta i limiti di sicurezza di %1.</translation>
+    </message>
+    <message>
+        <source>Bench ready. Next: choose an experiment.</source>
+        <translation>Banco pronto. Prossimo passo: scegli un esperimento.</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connetti</translation>
+    </message>
+    <message>
+        <source>Choose channel</source>
+        <translation>Scegli il canale</translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation>Imposta i limiti</translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation>Scegli un esperimento</translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Roles</source>
+        <translation>Ruoli</translation>
+    </message>
+    <message>
+        <source>Safety limits</source>
+        <translation>Limiti di sicurezza</translation>
+    </message>
+    <message>
+        <source>Preparing (first time only) · %1</source>
+        <translation>Preparazione (solo la prima volta) · %1</translation>
     </message>
     <message>
         <source>%1: limits incomplete</source>
@@ -631,20 +715,12 @@
         <translation>%1: nessun risultato</translation>
     </message>
     <message>
-        <source>%1: cannot search; add it by address</source>
-        <translation>%1: non può cercare; aggiungilo per indirizzo</translation>
-    </message>
-    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
         <source>%1 is simulated, turned off in Settings</source>
         <translation>%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
-    </message>
-    <message>
-        <source>Preparing the driver (first time only) · %1</source>
-        <translation>Preparazione del driver (solo la prima volta) · %1</translation>
     </message>
     <message>
         <source>The bench file of this project could not be read. A copy is kept in %1.</source>
@@ -673,6 +749,10 @@
     <message>
         <source>Bring outputs to zero to clear this.</source>
         <translation>Porta le uscite a zero per toglierlo.</translation>
+    </message>
+    <message>
+        <source>GPIB and USB instruments cannot be searched: type the address</source>
+        <translation>Gli strumenti GPIB e USB non si possono cercare: scrivi l’indirizzo</translation>
     </message>
     <message>
         <source>%1: could not search</source>
@@ -975,10 +1055,6 @@
         <translation>Prepara</translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation>Uscite a zero</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -1193,6 +1269,10 @@
     <message>
         <source>Could not add to the queue: something went wrong inside NanoApp</source>
         <translation>Non è stato possibile aggiungere alla coda: qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
     </message>
     <message>
         <source>Could not add to the queue: %1</source>
@@ -2502,10 +2582,6 @@
         <translation>Disconnetti tutti</translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation>Uscite a zero</translation>
-    </message>
-    <message>
         <source>Language: %1</source>
         <translation>Lingua: %1</translation>
     </message>
@@ -2597,6 +2673,10 @@
         <translation>cestino</translation>
     </message>
     <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
         <source>Move %1 to the trash?</source>
         <translation>Spostare %1 nel cestino?</translation>
     </message>
@@ -2657,10 +2737,6 @@
     <message>
         <source>“%1” is not there any more.</source>
         <translation>“%1” non c’è più.</translation>
-    </message>
-    <message>
-        <source>Choose a driver first.</source>
-        <translation>Scegli prima un driver.</translation>
     </message>
     <message>
         <source>Type an address first.</source>
@@ -2809,6 +2885,10 @@
     <message>
         <source>The data folder cannot be used. Choose another one in Settings first.</source>
         <translation>La cartella dei dati non è utilizzabile. Scegline prima un’altra nelle Impostazioni.</translation>
+    </message>
+    <message>
+        <source>Choose a model first.</source>
+        <translation>Scegli prima un modello.</translation>
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
@@ -2985,8 +3065,8 @@
         <translation>Imposta limiti</translation>
     </message>
     <message>
-        <source>Work without limits (%1)</source>
-        <translation>Lavora senza limiti (%1)</translation>
+        <source>Available in %1 s</source>
+        <translation>Disponibile tra %1 s</translation>
     </message>
     <message>
         <source>Work without limits</source>
@@ -3141,8 +3221,8 @@
         <translation>Grafico</translation>
     </message>
     <message>
-        <source>Log</source>
-        <translation>Registro</translation>
+        <source>Logarithmic scale</source>
+        <translation>Scala logaritmica</translation>
     </message>
     <message>
         <source>Details</source>

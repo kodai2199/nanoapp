@@ -32,7 +32,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Driver</source>
+        <source>Model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -111,7 +111,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Channel of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -254,27 +262,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Outputs to zero · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add instrument</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Experiments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Choose channels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Connect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -283,14 +275,6 @@
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No driver to choose from</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -319,6 +303,22 @@
     </message>
     <message>
         <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -353,23 +353,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 · %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Maximum voltage</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Largest step</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Delay between steps</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Step delay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -461,6 +449,42 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 and %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Used by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs %2: choose the channel for each.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 need %2: choose the channel for each.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>measured</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instrument connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait between steps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Ready</source>
         <translation type="unfinished"></translation>
     </message>
@@ -474,6 +498,66 @@
     </message>
     <message>
         <source>%1 is not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next: add an instrument.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next: connect %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next: choose the channel for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next: choose a channel for each role.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next: set the safety limits for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bench ready. Next: choose an experiment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Roles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Safety limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing (first time only) · %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -631,19 +715,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: cannot search; add it by address</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 is simulated, turned off in Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Preparing the driver (first time only) · %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -672,6 +748,10 @@
     </message>
     <message>
         <source>Bring outputs to zero to clear this.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GPIB and USB instruments cannot be searched: type the address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -975,10 +1055,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1192,6 +1268,10 @@
     </message>
     <message>
         <source>Could not add to the queue: something went wrong inside NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2502,10 +2582,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Language: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2597,6 +2673,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Move %1 to the trash?</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2656,10 +2736,6 @@
     </message>
     <message>
         <source>“%1” is not there any more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose a driver first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2808,6 +2884,10 @@
     </message>
     <message>
         <source>The data folder cannot be used. Choose another one in Settings first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a model first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2985,7 +3065,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Work without limits (%1)</source>
+        <source>Available in %1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3141,7 +3221,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Log</source>
+        <source>Logarithmic scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

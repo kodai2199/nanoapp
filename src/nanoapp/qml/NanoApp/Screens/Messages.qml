@@ -33,7 +33,7 @@ QtObject {
         case "not-found":
             return qsTr("“%1” is not there any more.").arg(detail)
         case "unknown-driver":
-            return qsTr("Choose a driver first.")
+            return qsTr("Choose a model first.")
         case "empty-address":
             return qsTr("Type an address first.")
         case "busy":

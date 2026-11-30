@@ -166,7 +166,7 @@ Rectangle {
                 id: logSwitch
                 objectName: "logSwitch"
                 visible: root.chosen !== null && !root.idle
-                label: qsTr("Log")
+                label: qsTr("Logarithmic scale")
                 labelBefore: true
                 keys: [KeyLabels.l]
                 Layout.alignment: Qt.AlignRight

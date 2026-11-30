@@ -21,8 +21,8 @@ AppConfirmDialog {
         : qsTr("NanoApp will send %1 whatever voltage an experiment asks, in one jump.").arg(role)
     cancelText: qsTr("Cancel")
     alternateText: qsTr("Set limits")
-    confirmText: remaining > 0 ? qsTr("Work without limits (%1)").arg(remaining) : qsTr("Work without limits")
-    confirmWidthText: qsTr("Work without limits (%1)").arg(10)
+    confirmText: remaining > 0 ? qsTr("Available in %1 s").arg(remaining) : qsTr("Work without limits")
+    confirmWidthText: qsTr("Available in %1 s").arg(10)
     confirmEnabled: remaining === 0
     danger: true
     onConfirmed: Bench.acceptNoLimits(role)

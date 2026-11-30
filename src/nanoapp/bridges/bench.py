@@ -161,6 +161,8 @@ def _empty() -> dict[str, Any]:
     return {
         "ready": False,
         "nextStep": "",
+        "todo": {"code": "", "name": ""},
+        "steps": [],
         "waiting": [],
         "problems": [],
         "instruments": [],
@@ -199,7 +201,10 @@ def _role(
     readings = []
     for item in role.readings:
         value, shown = format_reading(item.value, item.unit)
-        readings.append({"name": item.name, "value": value, "unit": shown})
+        is_set = role.setting is not None and item.name == role.setting.name
+        readings.append(
+            {"name": item.name, "value": value, "unit": shown, "set": is_set}
+        )
     stamps = [r.at for r in role.readings if r.at is not None and r.value is not None]
     limits = []
     for limit in role.limits:
@@ -286,6 +291,8 @@ def convert(
     return {
         "ready": view.ready,
         "nextStep": view.next,
+        "todo": _todo(view),
+        "steps": _steps(view),
         "waiting": [_waiting(w) for w in view.waiting],
         "problems": [{"code": p.code, "detail": list(p.detail)} for p in view.problems],
         "instruments": instruments,
@@ -356,6 +363,48 @@ def _can_zero(view: BenchView) -> bool:
     """Whether some bound channel is on an instrument connected (so zero can act)."""
     connected = {i.name for i in view.instruments if i.state == "connected"}
     return any(_owner(role) in connected for role in view.roles if role.channel)
+
+
+def _bound_ok(role: RoleView) -> bool:
+    return role.channel is not None and role.missing is None
+
+
+def _limits_ok(role: RoleView) -> bool:
+    return role.accepted or role.limits_state in ("set", "not-needed")
+
+
+def _steps(view: BenchView) -> list[dict[str, Any]]:
+    """The set-up in three steps, each done or not, from the view's facts."""
+    used = [i for i in view.instruments if i.in_use]
+    instruments = bool(view.instruments) and all(i.state == "connected" for i in used)
+    roles = bool(view.roles) and all(_bound_ok(r) for r in view.roles)
+    limits = roles and all(_limits_ok(r) for r in view.roles)
+    return [
+        {"name": "instruments", "done": instruments},
+        {"name": "roles", "done": roles},
+        {"name": "limits", "done": limits},
+    ]
+
+
+def _todo(view: BenchView) -> dict[str, str]:
+    """What to do next on the bench: a code, and the instrument or role it is about ("" when none)."""
+    if not view.instruments:
+        return {"code": "add-instrument", "name": ""}
+    for role in view.roles:
+        if not _bound_ok(role):
+            return {"code": "choose-channel", "name": role.name}
+    if not view.roles:
+        return {"code": "choose-channel", "name": ""}
+    used = [i for i in view.instruments if i.in_use]
+    if any(i.state in ("connecting", "preparing") for i in used):
+        return {"code": "", "name": ""}
+    for item in used:
+        if item.state != "connected":
+            return {"code": "connect", "name": item.name}
+    for role in view.roles:
+        if not _limits_ok(role):
+            return {"code": "set-limits", "name": role.name}
+    return {"code": "experiments" if view.ready else "", "name": ""}
 
 
 def _waiting(item: Any) -> dict[str, str]:
@@ -611,8 +660,10 @@ class Bench(Bridge):
     openingChanged = Signal()
     closingChanged = Signal()
     readyChanged = Signal()
-    nextStepChanged = Signal()
     waitingChanged = Signal()
+    nextStepChanged = Signal()
+    todoChanged = Signal()
+    stepsChanged = Signal()
     problemsChanged = Signal()
     instrumentsChanged = Signal()
     rolesChanged = Signal()
@@ -708,6 +759,10 @@ class Bench(Bridge):
     ready = Property(bool, lambda self: self._data["ready"], notify=readyChanged)
     nextStep = Property(
         str, lambda self: self._data["nextStep"], notify=nextStepChanged
+    )
+    todo = Property("QVariantMap", lambda self: self._data["todo"], notify=todoChanged)
+    steps = Property(
+        "QVariantList", lambda self: self._data["steps"], notify=stepsChanged
     )
     waiting = Property(
         "QVariantList", lambda self: self._data["waiting"], notify=waitingChanged

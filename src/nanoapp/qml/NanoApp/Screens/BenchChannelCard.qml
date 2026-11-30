@@ -106,7 +106,7 @@ AppChannelCard {
         id: choice
         objectName: "channelChoice"
         field.objectName: "channelChoiceBox"
-        label: ""
+        label: qsTr("Channel")
         model: root.choices
         currentValue: root.entry.channel
         enabled: !root.locked
@@ -158,6 +158,14 @@ AppChannelCard {
                 warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
             }
         }
+    }
+    AppLabel {
+        objectName: "limitsCaption"
+        visible: root.entry.limits.length > 0 && root.entry.limitsState !== "not-needed"
+        text: qsTr("Safety limits: NanoApp refuses an experiment that asks for more.")
+        role: "detail"
+        wrap: true
+        Layout.fillWidth: true
     }
     AppButton {
         id: warnButton
@@ -213,7 +221,8 @@ AppChannelCard {
                         objectName: "reading"
                         required property int index
                         readonly property var shown: reading.index < root.entry.readings.length ? root.entry.readings[reading.index] : undefined
-                        value: reading.shown ? reading.shown.value : "–"
+                        label: BenchWords.readingLabel(reading.shown, reading.index)
+                    value: reading.shown ? reading.shown.value : "–"
                         unit: reading.shown && reading.shown.value !== "–" ? reading.shown.unit : ""
                         muted: !reading.shown || reading.shown.value === "–"
                     }

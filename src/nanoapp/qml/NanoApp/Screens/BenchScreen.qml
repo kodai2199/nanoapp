@@ -30,8 +30,6 @@ FocusScope {
         : mainButton.visible ? mainButton : grid.visible ? grid : null)
     property Item lastItem
     readonly property int instrumentCount: Bench.instruments.length
-    // Nothing is left to do on the bench: the way on is the list of experiments.
-    readonly property bool toExperiments: Bench.nextStep === "" && Bench.ready
     readonly property var current: Bench.instruments[grid.currentIndex]
     readonly property bool noDriver: Bench.active && Bench.drivers.length === 0
         && Bench.instruments.length === 0
@@ -247,6 +245,16 @@ FocusScope {
         return true
     }
 
+    // The checklist's step: the focus goes where it is done.
+    function goToStep(step) {
+        if (step === "instruments")
+            root.focusMain()
+        else if (step === "roles")
+            root.chooseChannels()
+        else if (!root.limitsOf(Bench.todo.code === "set-limits" ? Bench.todo.name : (Bench.roles[0]?.name ?? "")))
+            root.focusMain()
+    }
+
     function chooseChannels() {
         const index = roleModel.count > 0 ? Bench.roles.findIndex(entry => entry.channel === "") : -1
         if (!root.focusCard(index >= 0 ? index : 0))
@@ -256,8 +264,10 @@ FocusScope {
     function limitsOf(role) {
         const index = Bench.roles.findIndex(entry => entry.name === role)
         const card = index >= 0 ? cardRepeater.itemAt(index) as BenchChannelCard : null
-        if (card && card.firstLimit)
-            card.firstLimit.field.forceActiveFocus(Qt.TabFocusReason)
+        if (!card || !card.firstLimit)
+            return false
+        card.firstLimit.field.forceActiveFocus(Qt.TabFocusReason)
+        return true
     }
 
     function activate(index) {
@@ -273,14 +283,17 @@ FocusScope {
     }
 
     function mainAction() {
-        if (root.toExperiments)
+        const code = Bench.todo.code
+        if (code === "experiments")
             Shell.setSection("experiments") // lint-ok: a code, not shown
-        if (Bench.nextStep === "add-instrument")
+        else if (code === "add-instrument")
             root.openAdd()
-        else if (Bench.nextStep === "choose-channels")
+        else if (code === "choose-channel")
             root.chooseChannels()
-        else if (Bench.nextStep === "connect")
+        else if (code === "connect")
             Bench.connectAll()
+        else if (code === "set-limits")
+            root.limitsOf(Bench.todo.name)
     }
 
     function usable(item) {
@@ -432,6 +445,7 @@ FocusScope {
         AppContentHeader {
             id: header
             objectName: "benchHeader"
+            wrapTexts: true
             prevItem: root.prevItem
             nextItem: zeroButton.visible && zeroButton.enabled ? zeroButton : mainButton.visible ? mainButton : grid.visible ? grid : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
@@ -439,6 +453,7 @@ FocusScope {
             linkedCrumbs: [0]
             onCrumbPicked: Bench.leave()
             title: qsTr("Bench")
+            subtitle: BenchWords.nextText(Bench.todo)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 
@@ -474,23 +489,55 @@ FocusScope {
                 id: zeroButton
                 objectName: "zeroButton"
                 text: Bench.zeroing && Bench.zeroRemaining > 0
-                    ? qsTr("Outputs to zero · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("Outputs to zero")
+                    ? qsTr("All outputs to 0 V · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("All outputs to 0 V")
                 large: true
                 enabled: Bench.canZero && !Bench.zeroing && !root.inRun
                 busy: Bench.zeroing
+                HoverHandler {
+                    id: zeroHover
+                }
+                AppToolTip {
+                    objectName: "zeroReason"
+                    text: BenchWords.zeroReason(root.inRun)
+                    visible: zeroHover.hovered && !zeroButton.enabled && !Bench.zeroing
+                }
                 KeyNavigation.backtab: header.lastLink ?? root.prevItem
                 onClicked: Bench.zero()
             }
             AppButton {
                 id: mainButton
                 objectName: "mainButton"
-                visible: Bench.nextStep !== "" || root.toExperiments
-                text: root.toExperiments ? qsTr("Experiments") : Bench.nextStep === "add-instrument" ? qsTr("Add instrument")
-                    : Bench.nextStep === "choose-channels" ? qsTr("Choose channels") : qsTr("Connect")
+                visible: Bench.todo.code !== ""
+                text: BenchWords.nextVerb(Bench.todo.code)
                 variant: "accent"
                 large: true
-                keys: root.toExperiments || Bench.nextStep === "connect" ? [KeyLabels.enter] : Bench.nextStep === "add-instrument" ? [KeyLabels.ctrlI] : []
+                keys: Bench.todo.code === "experiments" || Bench.todo.code === "connect" ? [KeyLabels.enter] : Bench.todo.code === "add-instrument" ? [KeyLabels.ctrlI] : []
                 onClicked: root.mainAction()
+            }
+        }
+
+        RowLayout {
+            id: checklist
+            objectName: "benchChecklist"
+            visible: Bench.steps.some(item => !item.done)
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
+
+            Repeater {
+                model: Bench.steps
+
+                AppButton {
+                    required property int index
+                    required property var modelData
+
+                    objectName: BenchWords.stepName(modelData.name)
+                    text: qsTr("%1 %2").arg(index + 1).arg(BenchWords.stepTitle(modelData.name))
+                    readonly property string tick: modelData.done ? "check" : "" // lint-ok: an icon name, not shown
+                    iconName: tick
+                    enabled: !root.inRun
+                    onClicked: root.goToStep(modelData.name)
+                }
             }
         }
 
@@ -536,7 +583,7 @@ FocusScope {
                     visible: root.notSafe.length > 0
                     tone: "error"
                     text: root.notSafeBanner.text
-                    actionLabel: root.notSafeBanner.back ? qsTr("Outputs to zero") : qsTr("Try again")
+                    actionLabel: root.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
                     actionButton.objectName: "notSafeAction"
                     onAction: Bench.zero()
                     Layout.fillWidth: true
@@ -555,8 +602,8 @@ FocusScope {
                     objectName: "noDriver"
                     visible: root.noDriver
                     iconName: "info"
-                    title: qsTr("No driver to choose from")
-                    text: qsTr("A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.")
+                    title: qsTr("No instrument models to choose from")
+                    text: qsTr("Instrument models come in plugins. NanoApp looks for plugins in %1.")
                         .arg(Bench.pluginFolders.join(", "))
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight + Theme.space6
@@ -660,6 +707,14 @@ FocusScope {
                     role: "caps"
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.space4
+                }
+                AppLabel {
+                    objectName: "rolesNeed"
+                    visible: text !== ""
+                    text: BenchWords.rolesNeed(Bench.roles)
+                    role: "detail"
+                    wrap: true
+                    Layout.fillWidth: true
                 }
                 GridLayout {
                     id: cards

@@ -17,10 +17,47 @@ QtObject {
         }
     }
 
-    // "Source meter · Transfer curve": the kind in words and the experiments that need the role.
+    // "gate and drain", "a, b and c": names in one phrase.
+    function list(items) {
+        if (items.length < 2)
+            return items.join("")
+        return qsTr("%1 and %2").arg(items.slice(0, -1).join(", ")).arg(items[items.length - 1])
+    }
+
+    // "Used by Transfer curve": the experiments that need the role (the kind in words when none does).
     function subtitle(entry) {
-        const needed = entry.neededBy.join(", ")
-        return needed !== "" ? qsTr("%1 · %2").arg(kind(entry.kind)).arg(needed) : kind(entry.kind)
+        return entry.neededBy.length > 0 ? qsTr("Used by %1").arg(list(entry.neededBy)) : kind(entry.kind)
+    }
+
+    // "Transfer curve needs gate and drain: choose the channel for each.": from the roles' own facts.
+    function rolesNeed(roles) {
+        const experiments = []
+        for (const role of roles) {
+            for (const name of role.neededBy) {
+                if (!experiments.includes(name))
+                    experiments.push(name)
+            }
+        }
+        if (experiments.length === 0)
+            return ""
+        const names = roles.filter(role => role.neededBy.length > 0).map(role => role.name)
+        return experiments.length === 1
+            ? qsTr("%1 needs %2: choose the channel for each.").arg(experiments[0]).arg(list(names))
+            : qsTr("%1 need %2: choose the channel for each.").arg(list(experiments)).arg(list(names))
+    }
+
+    // Beside the address field: an address as the instrument's own standard writes it.
+    readonly property string addressExample: "GPIB0::24::INSTR" // lint-ok: an address format, not shown as words
+
+    // What a reading is, in a word: the value the channel is set to, or what it measures.
+    function readingLabel(reading, index) {
+        const set = reading ? reading.set : index === 0
+        return set ? qsTr("set") : qsTr("measured")
+    }
+
+    // Why "All outputs to 0 V" is off.
+    function zeroReason(inRun) {
+        return inRun ? qsTr("In a run") : qsTr("No instrument connected")
     }
 
     // The long form of a limit's label: the field's accessible description (the label itself is short, so it never elides).
@@ -33,9 +70,9 @@ QtObject {
         case "max_voltage":
             return qsTr("Maximum voltage")
         case "max_step":
-            return qsTr("Largest step")
+            return qsTr("Largest jump")
         case "step_delay":
-            return qsTr("Step delay")
+            return qsTr("Wait between steps")
         default:
             return name
         }
@@ -109,6 +146,53 @@ QtObject {
         }
     }
 
+    // The line under the bench's title: what to do next (the bridge's `todo`: a code and the name it is about).
+    function nextText(todo) {
+        switch (todo.code) {
+        case "add-instrument":
+            return qsTr("Next: add an instrument.")
+        case "connect":
+            return qsTr("Next: connect %1.").arg(todo.name)
+        case "choose-channel":
+            return todo.name !== "" ? qsTr("Next: choose the channel for %1.").arg(todo.name) : qsTr("Next: choose a channel for each role.")
+        case "set-limits":
+            return qsTr("Next: set the safety limits for %1.").arg(todo.name)
+        case "experiments":
+            return qsTr("Bench ready. Next: choose an experiment.")
+        }
+        return ""
+    }
+
+    // The header's main button: the verb of the same step.
+    function nextVerb(code) {
+        switch (code) {
+        case "add-instrument":
+            return qsTr("Add instrument")
+        case "connect":
+            return qsTr("Connect")
+        case "choose-channel":
+            return qsTr("Choose channel")
+        case "set-limits":
+            return qsTr("Set limits")
+        }
+        return qsTr("Choose experiment")
+    }
+
+    // The checklist: a step's title and the name of its button.
+    function stepTitle(step) {
+        switch (step) {
+        case "instruments":
+            return qsTr("Instruments")
+        case "roles":
+            return qsTr("Roles")
+        }
+        return qsTr("Safety limits")
+    }
+
+    function stepName(step) {
+        return "check" + step.charAt(0).toUpperCase() + step.slice(1) // lint-ok: an item's name, not shown
+    }
+
     // "0:42": whole seconds as minutes and seconds.
     function elapsed(seconds) {
         const whole = Math.max(0, Math.floor(seconds))
@@ -122,7 +206,7 @@ QtObject {
             return item.problem
         switch (item.state) {
         case "preparing":
-            return qsTr("Preparing the driver (first time only) · %1").arg(elapsed(now - item.since))
+            return qsTr("Preparing (first time only) · %1").arg(elapsed(now - item.since))
         case "connecting":
             return qsTr("Connecting")
         case "connected":
@@ -363,7 +447,7 @@ QtObject {
         case "nothing":
             return qsTr("%1: nothing found").arg(item.driverName)
         case "cannot-search":
-            return qsTr("%1: cannot search; add it by address").arg(item.driverName)
+            return qsTr("GPIB and USB instruments cannot be searched: type the address")
         default:
             return item.detail !== "" ? qsTr("%1: %2").arg(item.driverName).arg(item.detail) : qsTr("%1: could not search").arg(item.driverName)
         }

@@ -33,7 +33,7 @@ def two_lost() -> object:
 
 # name, view, status text, main action (a ready bench points on to the experiments), zero button enabled, status line entries
 STATES = [
-    ("ready", bench_fake.view, READY, "Experiments", True, [SMU1]),
+    ("ready", bench_fake.view, READY, "Choose experiment", True, [SMU1]),
     (
         "attention",
         bench_fake.attention_view,
@@ -74,7 +74,7 @@ STATES = [
         "accepted",
         bench_fake.accepted_view,
         "Ready · gate smu1·a, drain smu1·b · gate without limits",
-        "Experiments",
+        "Choose experiment",
         True,
         [SMU1, ("warn", "gate: no limits, accepted")],
     ),
@@ -82,7 +82,7 @@ STATES = [
         "walking",
         bench_fake.walking_view,
         "Ready · gate at 0.800 V · gate smu1·a, drain smu1·b · limits set",
-        "Experiments",
+        "Choose experiment",
         True,
         [SMU1, ("warn", "gate at 0.800 V")],
     ),
@@ -90,7 +90,7 @@ STATES = [
         "warning",
         bench_fake.warning_view,
         "Not ready · gate has no limits",
-        None,
+        "Set limits",
         True,
         [SMU1],
     ),
@@ -116,7 +116,7 @@ def test_each_state_shows_its_header_main_action_and_status_line(
         assert screen.items("mainButton") == []
     else:
         assert screen.prop("mainButton", "text") == main
-    assert screen.prop("zeroButton", "text") == "Outputs to zero"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
     assert screen.prop("zeroButton", "enabled") is zero
     assert screen.entries() == entries
     if not entries:
@@ -146,7 +146,7 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
         "drain",
     ]
     gate, drain = screen.card("gate"), screen.card("drain")
-    assert gate.property("subtitle") == "Source meter · Transfer curve"
+    assert gate.property("subtitle") == "Used by Transfer curve"
     assert (
         gate.property("tag") == "Limits set" and gate.property("tagTone") == "success"
     )
@@ -155,8 +155,8 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     assert [f.property("text") for f in screen.limits("drain")] == ["1", "0.1", "0.01"]
     assert [f.property("label") for f in screen.limits("gate")] == [
         "Maximum voltage",
-        "Largest step",
-        "Step delay",
+        "Largest jump",
+        "Wait between steps",
     ]
     assert [f.property("unit") for f in screen.limits("gate")] == ["V", "V", "s"]
     assert drain.property("tag") == "Limits set"
@@ -343,7 +343,7 @@ def test_a_zero_that_failed_lists_the_channels_with_try_again(
     message = screen.prop("notSafeMessage", "text")
     # the gate was lost and its instrument answers again (C2): the banner says so and offers the zero
     assert "drain" in message and "smu1 is back." in message
-    assert screen.prop("notSafeAction", "text") == "Outputs to zero"
+    assert screen.prop("notSafeAction", "text") == "All outputs to 0 V"
     # nothing lost, only a zero that failed: the plain "Try again"
     both = (NotSafe("gate", "smu1:a", "failed"), NotSafe("drain", "smu1:b", "failed"))
     screen.show(bench_fake.view(zero=ZeroView("failed", both)))

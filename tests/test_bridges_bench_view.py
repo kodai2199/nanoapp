@@ -244,8 +244,8 @@ def test_the_roles() -> None:
         "accepted": False,
         "warningRemaining": -1,
         "readings": [
-            {"name": "voltage", "value": "0.100", "unit": "V"},
-            {"name": "current", "value": "48.3", "unit": "nA"},
+            {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
+            {"name": "current", "value": "48.3", "unit": "nA", "set": False},
         ],
         "readAt": stamp,
         "canSet": True,
@@ -282,7 +282,9 @@ def test_a_role_with_nothing_bound_or_missing() -> None:
         "smu9",
     )
     assert (shown["canSet"], shown["cannotSetWhy"]) == (False, "not-bound")
-    assert shown["readings"] == [{"name": "voltage", "value": DASH, "unit": "V"}]
+    assert shown["readings"] == [
+        {"name": "voltage", "value": DASH, "unit": "V", "set": False}
+    ]
     assert shown["limits"] == [] and shown["accepted"] is True
     assert shown["output"] == {"value": DASH, "unit": "V"}  # nothing set by hand yet
 
@@ -511,6 +513,8 @@ def test_an_instrument_change_says_instruments_and_status_items(
         "canZeroChanged",
         "instrumentsChanged",
         "statusItemsChanged",
+        "stepsChanged",
+        "todoChanged",
     ]
     assert bench_set.bench.statusItems[0]["status"] == "bad"
 

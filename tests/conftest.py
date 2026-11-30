@@ -323,6 +323,7 @@ class ShownWindow:
         # that works out its point before then hits where the item was (a card
         # still 0 wide), and nothing. So draw a frame first.
         self.window.grabWindow()
+        self.scroll_into_view(item)
         point = item.mapToScene(
             QPointF(item.width() * across, item.height() / 2)
         ).toPoint()
@@ -334,6 +335,24 @@ class ShownWindow:
             point,
         )
         self.settle()
+
+    def scroll_into_view(self, item: Any) -> None:
+        """Scroll the nearest scrolling area above `item` so that it is on screen, as a person would."""
+        from PySide6.QtCore import QPointF
+
+        area = item.parentItem()
+        while area is not None and area.property("contentY") is None:
+            area = area.parentItem()
+        if area is None:
+            return
+        top = item.mapToItem(area.property("contentItem"), QPointF(0, 0)).y()
+        bottom = top + item.height()
+        at = area.property("contentY")
+        if top < at:
+            area.setProperty("contentY", max(0.0, top - 8))
+        elif bottom > at + area.height():
+            area.setProperty("contentY", bottom - area.height() + 8)
+        self.window.grabWindow()
 
     @staticmethod
     def ring_visible(item: Any) -> bool:

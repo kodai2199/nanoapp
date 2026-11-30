@@ -48,6 +48,10 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
+MEMBERS["Bench.nextStep"] = (
+    "the core's own next step: the bridge tests and the focus walk read it; the screen reads todo (M6 4b)"
+)
+
 for _member in ("unavailable runTitle noLimits simulated ended useValues").split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"

@@ -126,11 +126,11 @@ def test_stay_goes_back_to_the_bench_where_the_zero_goes_on(
         assert not screen.bench.closing and screen.bench.active
         assert not at_the_projects(screen) and count_close(screen) == 0
         assert screen.bench.zeroing and screen.bench.zeroRemaining == 12
-        assert screen.prop("zeroButton", "text") == "Outputs to zero · about 12 s"
+        assert screen.prop("zeroButton", "text") == "All outputs to 0 V · about 12 s"
         assert screen.prop("zeroButton", "enabled") is False
         gate.set()
         until(lambda: not screen.bench.zeroing, what="the zero ending")
-        assert screen.prop("zeroButton", "text") == "Outputs to zero"
+        assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
         assert screen.shown.warnings == []
     finally:
         gate.set()
@@ -144,12 +144,12 @@ def test_outputs_to_zero_on_the_bench_shows_the_estimate_while_it_runs(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.away_view())
-    assert screen.prop("zeroButton", "text") == "Outputs to zero"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
     running = bench_fake.view(zero=ZeroView("running", remaining_seconds=11.2))
     screen.show(running, until_=lambda: screen.bench.zeroRemaining == 12)
-    assert screen.prop("zeroButton", "text") == "Outputs to zero · about 12 s"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V · about 12 s"
     screen.show(bench_fake.view())
-    assert screen.prop("zeroButton", "text") == "Outputs to zero"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
 
 
 def test_a_walking_channel_says_how_long_it_still_takes(bench_screen: Make) -> None:
@@ -268,7 +268,7 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
         screen.prop("notSafeMessage", "text")
         == "smu1 is back. Bring outputs to zero to clear this."
     )
-    assert screen.prop("notSafeAction", "text") == "Outputs to zero"
+    assert screen.prop("notSafeAction", "text") == "All outputs to 0 V"
     screen.shown.click(screen.one("notSafeAction"))
     until(lambda: ("zero",) in screen.live.calls, what="the zero")
     screen.show(bench_fake.view())  # the zero succeeded: it clears

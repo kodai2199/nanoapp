@@ -367,7 +367,7 @@ ApplicationWindow {
                           { id: "bench-search", title: qsTr("Search for instruments") }, // lint-ok: bench-search is a code or format, not shown
                           { id: "bench-connect", title: qsTr("Connect all") },  // lint-ok: bench-connect are codes or formats, not shown
                           { id: "bench-disconnect", title: qsTr("Disconnect all") },  // lint-ok: bench-disconnect are codes or formats, not shown
-                          { id: "bench-zero", title: qsTr("Outputs to zero") })  // lint-ok: bench-zero are codes or formats, not shown
+                          { id: "bench-zero", title: qsTr("All outputs to 0 V") })  // lint-ok: bench-zero are codes or formats, not shown
         }
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
@@ -631,7 +631,7 @@ ApplicationWindow {
                         objectName: "notSafeBanner"
                         visible: win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
                         text: bench.notSafeBanner.text
-                        actionLabel: bench.notSafeBanner.back ? qsTr("Outputs to zero") : qsTr("Try again")
+                        actionLabel: bench.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
                         actionButton.objectName: "notSafeBannerAction"
                         onAction: Bench.zero()
                         Layout.fillWidth: true

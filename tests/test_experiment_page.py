@@ -349,7 +349,7 @@ def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_ta
     assert screen.texts("roleName") == ["gate", "drain"]
     assert screen.texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
     assert screen.texts("roleLimits") == [
-        "Maximum voltage 1 V · Largest step 0.1 V · Step delay 0.01 s"
+        "Maximum voltage 1 V · Largest jump 0.1 V · Wait between steps 0.01 s"
     ]
     assert screen.texts("roleReadings") == [
         "voltage 0.000 V · current 1.24 pA",
@@ -475,7 +475,7 @@ BLOCKERS = [
         "output-not-zero",
         ("gate", 2.0),
         "gate is at 2.000 V: bring outputs to zero first",
-        "Outputs to zero",
+        "All outputs to 0 V",
     ),
     ("bench-busy", (), "The bench is busy", "Go to the bench"),
     (

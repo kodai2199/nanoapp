@@ -15,7 +15,7 @@ def test_a_ready_bench_offers_the_experiments_as_its_main_action(
 ) -> None:
     screen = ready(bench_screen)
     main = screen.one("mainButton")
-    assert main.property("text") == "Experiments"
+    assert main.property("text") == "Choose experiment"
     assert main.property("enabled")
     screen.focus_on(main)
     screen.key(Qt.Key.Key_Return)

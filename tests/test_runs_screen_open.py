@@ -136,7 +136,7 @@ def test_the_instruments_card_says_channel_limits_simulated_and_no_limits_accept
     screen = opened(runs_screen)
     assert texts(screen, "roleName") == ["gate", "drain"]
     assert texts(screen, "roleChannel") == ["m · channel a", "m"]
-    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest step 0.5 V"]
+    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest jump 0.5 V"]
     assert texts(screen, "roleSimulated") == []  # the corner says it once
     assert texts(screen, "roleNoLimits") == ["No limits, accepted"] * 2
     assert texts(screen, "instrumentsSimulated") == ["Simulated"]
@@ -168,7 +168,7 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
         lambda: texts(screen, "parameterLabel") == ["Vds", "Vg from", "stop"],
         "the declared labels",
     )
-    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest step 0.5 V"]
+    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest jump 0.5 V"]
     assert texts(screen, "parameterValue") == [
         "0.1",
         "0",
@@ -186,7 +186,7 @@ def test_a_run_of_an_experiment_that_is_gone_shows_names_and_still_worded_limits
     )
     assert texts(screen, "parameterLabel") == ["vds", "start", "stop"]
     limits = texts(screen, "roleLimits")
-    assert limits == ["Maximum voltage 10 V · Largest step 0.5 V"]
+    assert limits == ["Maximum voltage 10 V · Largest jump 0.5 V"]
     assert "max_" not in " ".join(limits)
 
 
@@ -195,7 +195,7 @@ def test_a_run_without_the_oddities_shows_no_such_tags(runs_screen: Make) -> Non
     assert screen.items("roleSimulated") == []
     assert screen.items("roleNoLimits") == []
     assert screen.items("instrumentsSimulated") == []
-    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest step 0.5 V"]
+    assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest jump 0.5 V"]
     assert screen.prop("runName", "text") == "St"
 
 

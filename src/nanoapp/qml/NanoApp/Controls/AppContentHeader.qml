@@ -12,6 +12,8 @@ Item {
     property var crumbs: []
     property string title
     property string subtitle
+    // The title and the line under it wrap instead of eliding (the bench, whose line is long).
+    property bool wrapTexts: false
     default property alias action: actionSlot.data
     // Under the title: a line that is more than text (a state with its dot).
     property alias detail: detailSlot.data
@@ -109,7 +111,8 @@ Item {
                             objectName: crumb.index === root.linkedCrumb ? root.linkName : linked ? root.objectName + "Crumb" + crumb.index : "" // lint-ok: an item's name, not shown
                             text: crumb.modelData
                             font.weight: Theme.weightMedium
-                            color: linked && (crumbHover.containsMouse || activeFocus) ? Theme.text : Theme.textMuted
+                            color: !linked ? Theme.textMuted : crumbHover.containsMouse ? Theme.accentHover : Theme.accent
+                            font.underline: linked && crumbHover.containsMouse
                             activeFocusOnTab: linked
                             Accessible.role: linked ? Accessible.Button : Accessible.StaticText
                             Accessible.name: text
@@ -177,6 +180,7 @@ Item {
                 AppLabel {
                     text: root.title
                     role: "title"
+                    wrap: root.wrapTexts
                     Layout.fillWidth: true
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                 }
@@ -196,6 +200,7 @@ Item {
 
                 visible: root.subtitle !== ""
                 text: root.subtitle
+                wrap: root.wrapTexts
                 font.pixelSize: Theme.textName
                 color: Theme.textMuted
                 Layout.fillWidth: true
@@ -220,8 +225,9 @@ Item {
             // As the reference: its top is 20 below the top of the header.
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: Theme.space4 + Theme.space1
-            Layout.maximumWidth: root.width * 0.5
-            Layout.minimumWidth: 0
+            // buttons never elide: the slot keeps the width they ask for (up to 0.6 of the header, so the title keeps room); the title and the line under it wrap.
+            Layout.maximumWidth: root.width * 0.6
+            Layout.minimumWidth: Math.min(implicitWidth, root.width * 0.6)
         }
     }
 }

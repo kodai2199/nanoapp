@@ -135,7 +135,7 @@ QtObject {
         case "prepare":
             return qsTr("Prepare")
         case "zero":
-            return qsTr("Outputs to zero")
+            return qsTr("All outputs to 0 V")
         case "cancel":
             return qsTr("Cancel")
         case "open":

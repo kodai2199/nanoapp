@@ -192,7 +192,7 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
     until(lambda: shown.bridges.language.language == "it", what="Italian")
     shown.settle()
     assert shown.focus_item() == target, (state, "it")
-    assert screen.prop("zeroButton", "text") == "Uscite a zero"
+    assert screen.prop("zeroButton", "text") == "Tutte le uscite a 0 V"
     assert not screen.prop("benchStatus", "text").startswith(
         ("Ready", "Not ready", "Opening")
     )

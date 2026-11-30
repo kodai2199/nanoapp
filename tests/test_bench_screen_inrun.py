@@ -146,7 +146,7 @@ def test_a_locked_card_wears_an_in_a_run_tag_in_its_header_and_no_bare_line(
         assert tag.item().mapToScene(tag.item().boundingRect().bottomLeft()).y() <= (
             picker.item().mapToScene(picker.item().boundingRect().topLeft()).y()
         )
-        assert picker.property("label") == ""
+        assert picker.property("label") == "Channel"
     shown = screen.items("instrumentCard")
     tags = screen.items("inRunTag")
     assert len(tags) == len(shown)

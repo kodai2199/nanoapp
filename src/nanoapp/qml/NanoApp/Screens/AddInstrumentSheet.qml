@@ -224,13 +224,13 @@ AppDialog {
         AppComboBox {
             id: driverChoice
             objectName: "driverChoice"
-            label: qsTr("Driver")
+            label: qsTr("Model")
             model: Bench.drivers.map(item => {
                 const name = item.simulated ? qsTr("%1 · Simulated").arg(item.name) : item.name
                 return { value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(name).arg(item.problem) : name }
             })
             currentValue: root.driver
-            Accessible.name: qsTr("Driver")
+            Accessible.name: qsTr("Model")
             onActivated: value => {
                 if (Bench.drivers.find(item => item.driver === value)?.problem === "") {
                     if (root.refusedCode === "address-in-use")
@@ -265,6 +265,7 @@ AppDialog {
         field.objectName: "addressInput"
         field.maximumLength: 200
         label: qsTr("Address")
+        placeholderText: BenchWords.addressExample
         errorText: root.addressError
         Layout.fillWidth: true
         onAccepted: root.submit()

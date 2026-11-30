@@ -484,6 +484,10 @@ Module {
         Method { name: "refresh" }
         Method { name: "reload" }
         Method {
+            name: "showPluginFolder"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
             name: "open"
             Parameter { name: "ref"; type: "QString" }
         }

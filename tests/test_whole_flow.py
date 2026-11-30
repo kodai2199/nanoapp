@@ -138,7 +138,7 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
         # The user's defaults (CSV and PNG after a run) have written the files already; the page
         # says so a little after Done (the first picture of a fresh matplotlib is slow).
         flow.wait(
-            lambda: "Exported: CSV, PNG" in flow.text("detail"),
+            lambda: "saved as CSV and PNG" in flow.text("detail"),
             "the automatic export told",
             SLOW,
         )

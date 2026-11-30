@@ -191,7 +191,7 @@ def test_look_again_is_there_only_when_there_is_no_driver(bench_screen: Make) ->
     screen.show(bench_fake.nodriver_view())
     assert len(screen.items("lookAgain")) == 1
     language(screen, "it")
-    assert screen.prop("lookAgain", "text") == "Cerca di nuovo"
+    assert screen.prop("lookAgain", "text") == "Aggiorna"
 
 
 COMMANDS = [

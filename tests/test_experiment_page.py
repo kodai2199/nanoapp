@@ -308,7 +308,10 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(experiments_screen)
-    assert screen.texts("fieldsCorner") == ["all optional"]
+    assert screen.texts("fieldsCorner") == []
+    card = screen.one("runDetailsCard")
+    assert card.property("title") == "Details (optional)"
+    assert screen.texts("runFolderNote") == ["in this project, named with your values"]
     assert screen.texts("runFolder") == ["2026-05-21_140213_transfer-curve_vds=0.1V"]
     focus = None
     for char_count, char in enumerate("S12", start=1):
@@ -642,27 +645,38 @@ def test_the_first_focus_is_the_first_field_and_tab_goes_through_the_page_in_ord
     )  # never Start: a held Enter starts nothing
     path = focus_path(screen, Qt.Key.Key_Tab, 10)
     assert path == ["parameterInput"] * 4 + [
+        "addToQueueButton",
+        "addSeriesButton",
         "runNameInput",
         "runSampleInput",
         "runNotesInput",
-        "addToQueueButton",
-        "addSeriesButton",
         "runPlot",
     ]
     leaving = focus_path(screen, Qt.Key.Key_Tab, 1)
     assert (
         "experimentPage" not in screen.shown.focus_names() and leaving[0] != "runPlot"
     )
-    # the page comes round again from the side bar: Back, Start, Defaults, then the fields
-    rest = focus_path(screen, Qt.Key.Key_Tab, 13)  # the side bar has its card now (U4)
-    assert rest[-6:] == [
+    # the page leaves into the side bar's foot, then its card and rows (no run bar: nothing is running),
+    # and comes round again: Back, Start, Defaults, then the fields
+    rest = focus_path(screen, Qt.Key.Key_Tab, 15)
+    assert rest == [
+        "helpRow",
+        "languageSwitch",
+        "schemeSwitch",
+        "userProjectCard",
+        "backRow",
+        "benchRow",
+        "experimentsRow",
+        "runsRow",
         "backButton",
         "startButton",
         "defaultsButton",
         "parameterInput",
         "parameterInput",
         "parameterInput",
+        "parameterInput",
     ]
+    assert leaving == ["settingsRow"]
 
 
 def test_shift_tab_goes_the_other_way_and_a_blocked_start_is_skipped(

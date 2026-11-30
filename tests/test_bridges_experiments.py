@@ -246,6 +246,30 @@ def test_the_plugin_folders_are_texts(run_set: RunSet) -> None:
     assert run_set.experiments.pluginFolders == [str(places)]
 
 
+def test_a_plugin_folder_can_be_shown_but_no_other(
+    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp.bridges import settings
+
+    folder_opened: list[Path] = []
+    monkeypatch.setattr(
+        settings,
+        "open_folder",
+        lambda folder: folder_opened.append(Path(folder)) or True,
+    )
+    places = run_set.base.context.folders.settings / "plugins"
+    places.mkdir(parents=True)
+    done, refused = (
+        collect_pairs(run_set.experiments.done),
+        collect_pairs(run_set.experiments.refused, 3),
+    )
+    run_set.experiments.showPluginFolder(str(places))
+    assert folder_opened == [places] and done == [("showPluginFolder", str(places))]
+    run_set.experiments.showPluginFolder(str(places.parent))
+    assert folder_opened == [places]
+    assert refused == [("showPluginFolder", "not-found", str(places.parent))]
+
+
 def test_shutdown_stops_a_build_and_leaves_no_thread(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:

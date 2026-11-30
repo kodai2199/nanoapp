@@ -610,7 +610,7 @@ FocusScope {
 
                     AppButton {
                         objectName: "lookAgain"
-                        text: qsTr("Look again")
+                        text: qsTr("Refresh")
                         onClicked: Bench.reload()
                     }
                     AppButton {

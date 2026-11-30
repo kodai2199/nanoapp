@@ -74,6 +74,24 @@ QtObject {
         return exported.map(item => word(item.kind)).filter((kind, index, all) => all.indexOf(kind) === index).join(", ")
     }
 
+    // "CSV and PNG": the formats a run was saved as, for "saved as CSV and PNG".
+    function savedAs(exported) {
+        const kinds = exportedKinds(exported).split(", ").filter(kind => kind !== "")
+        if (kinds.length === 0)
+            return ""
+        const text = kinds.length < 2 ? kinds[0] : qsTr("%1 and %2").arg(kinds.slice(0, -1).join(", ")).arg(kinds[kinds.length - 1])
+        return qsTr("saved as %1").arg(text)
+    }
+
+    // What an ending says of the outputs: they are at zero, are not, or nobody wrote it down.
+    function outputsText(safe) {
+        return safe === true ? qsTr("outputs at zero") : safe === false ? qsTr("NOT safe") : qsTr("safety not recorded")
+    }
+
+    function pointsSaved(count) {
+        return qsTr("%n point(s) saved", "", count)
+    }
+
     // A held run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
     function pausedText(rows) {
         return qsTr("Paused · %1").arg(rows.map(row => qsTr("%1 at %2 %3").arg(row.role).arg(row.value).arg(row.unit)).join(", "))

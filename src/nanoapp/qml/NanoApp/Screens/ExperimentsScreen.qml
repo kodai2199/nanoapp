@@ -29,7 +29,8 @@ FocusScope {
     readonly property var hints: root.showList
         ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
            { keys: [KeyLabels.enter], label: qsTr("open") },
-           { keys: ["1", "2", "3"], label: qsTr("sections") }]
+           { keys: ["1", "2", "3"], label: qsTr("sections") }].concat(
+               root.current && root.current.problem !== "" ? [{ keys: ["D"], label: qsTr("details") }] : [])
         : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
     // The last refusal, as a sentence.
     property string message
@@ -38,6 +39,8 @@ FocusScope {
     // True once the user moved the selection: the first one is the last used experiment.
     property bool chosen: false
     property bool picking: false
+    // The refs of the damaged plugins whose details are open.
+    property var faultsOpen: ({})
 
     signal enterSidebar
     // A section is wanted: "bench" (the way out of most blockers).
@@ -75,9 +78,20 @@ FocusScope {
     }
 
     // A way out on a card.
+    function toggleFault(offer) {
+        const open = Object.assign({}, root.faultsOpen)
+        if (open[offer.ref])
+            delete open[offer.ref]
+        else
+            open[offer.ref] = true
+        root.faultsOpen = open
+    }
+
     function act(offer, action) {
         root.message = ""
-        if (action === "bench") {
+        if (action === "details") {
+            root.toggleFault(offer)
+        } else if (action === "bench") {
             root.goTo("bench") // lint-ok: a code, not shown
         } else if (action === "run") {
             const name = offer.blocker.detail[0]
@@ -88,6 +102,18 @@ FocusScope {
         } else if (action === "cancel") {
             Experiments.cancelPrepare(offer.ref)
         }
+    }
+
+    // The folder links join the Tab order between the cards and Refresh.
+    function linkFolders() {
+        const n = folderLinks.count
+        for (let i = 0; i < n; i++) {
+            const link = folderLinks.itemAt(i)
+            link.KeyNavigation.backtab = i > 0 ? folderLinks.itemAt(i - 1) : grid
+            link.KeyNavigation.tab = i < n - 1 ? folderLinks.itemAt(i + 1) : lookAgain
+        }
+        grid.KeyNavigation.tab = n > 0 ? folderLinks.itemAt(0) : lookAgain
+        lookAgain.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : grid
     }
 
     function focusMain(reason) {
@@ -112,6 +138,15 @@ FocusScope {
         }
         if (root.visible)
             root.focusMain()
+    }
+
+    // D opens the details of a damaged plugin's card.
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_D && event.modifiers === Qt.NoModifier && root.showList && grid.activeFocus
+                && root.current && root.current.problem !== "") {
+            root.toggleFault(root.current)
+            event.accepted = true
+        }
     }
 
     onShowListChanged: Qt.callLater(root.keepFocus)
@@ -199,18 +234,27 @@ FocusScope {
             objectName: "experimentsEmpty"
             visible: root.none
             iconName: "flask-conical"
-            title: qsTr("No experiment found")
-            text: ExperimentWords.lookedFor(Experiments.pluginFolders)
+            title: qsTr("No experiments installed yet")
+            text: ExperimentWords.emptyText(Experiments.pluginFolders)
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             AppButton {
+                id: emptyFolder
+                objectName: "emptyOpenFolder"
+                visible: Experiments.pluginFolders.length > 0
+                text: qsTr("Open folder")
+                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.tab: emptyLook
+                onClicked: Experiments.showPluginFolder(Experiments.pluginFolders[0])
+            }
+            AppButton {
                 id: emptyLook
                 objectName: "emptyLookAgain"
-                text: qsTr("Look again")
+                text: qsTr("Refresh")
                 variant: "accent"
                 keys: [KeyLabels.enter]
-                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.backtab: emptyFolder.visible ? emptyFolder : root.prevItem
                 KeyNavigation.tab: root.nextItem
                 onClicked: Experiments.reload()
             }
@@ -245,23 +289,27 @@ FocusScope {
 
                 required property var modelData
                 readonly property var line: ExperimentWords.status(card.modelData, root.now)
+                readonly property bool damaged: card.modelData.problem !== ""
 
                 objectName: "experimentCard"
                 name: card.modelData.name
-                subtitle: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
+                details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
                 rolesText: ExperimentWords.needs(card.modelData.roles)
-                problem: card.modelData.problem
+                problem: card.damaged ? ExperimentWords.damaged() : ""
+                fault: card.modelData.problem
+                faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
-                tag: card.modelData.problem !== "" ? qsTr("Cannot be read")
+                tag: card.damaged ? qsTr("Cannot be opened")
                     : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastOpened() : ""
                 tagTone: card.modelData.problem !== "" ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text
-                actionText: card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
-                actionKeys: card.line.action === "bench" ? ["1"]
+                actionText: card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
+                    : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
+                actionKeys: card.damaged ? ["D"] : card.line.action === "bench" ? ["1"]
                     : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
                 onClicked: root.chosen = true
-                onActionClicked: root.act(card.modelData, card.line.action)
+                onActionClicked: root.act(card.modelData, card.damaged ? "details" : card.line.action) // lint-ok: an action code, not shown
                 onActivated: root.chosen = true
             }
         }
@@ -273,14 +321,39 @@ FocusScope {
             Layout.fillWidth: true
             Layout.topMargin: Theme.space3
 
-            // no list of folders known: no line (the button stays)
-            AppLabel {
+            // The folders plugins are looked for in, each a link that shows it in the file manager; none known:
+            // no line (the button stays).
+            Flow {
                 objectName: "pluginFolders"
+                id: folderLine
                 visible: Experiments.pluginFolders.length > 0
-                text: ExperimentWords.lookedFor(Experiments.pluginFolders)
-                role: "muted"
-                wrap: true
+                spacing: Theme.space2
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
+
+                AppLabel {
+                    objectName: "pluginFoldersText"
+                    text: ExperimentWords.lookedFor(Experiments.pluginFolders)
+                    role: "muted"
+                    height: Theme.controlHeightSmall
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Repeater {
+                    id: folderLinks
+                    model: Experiments.pluginFolders
+                    onItemAdded: Qt.callLater(root.linkFolders)
+                    onItemRemoved: Qt.callLater(root.linkFolders)
+
+                    AppButton {
+                        required property string modelData
+                        objectName: "pluginFolderLink"
+                        text: modelData
+                        variant: "quiet"
+                        small: true
+                        width: Math.min(implicitWidth, folderLine.width)
+                        onClicked: Experiments.showPluginFolder(modelData)
+                    }
+                }
             }
             Item {
                 visible: Experiments.pluginFolders.length === 0
@@ -289,7 +362,7 @@ FocusScope {
             AppButton {
                 id: lookAgain
                 objectName: "lookAgain"
-                text: qsTr("Look again")
+                text: qsTr("Refresh")
                 variant: "quiet"
                 small: true
                 KeyNavigation.backtab: grid

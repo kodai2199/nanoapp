@@ -68,7 +68,7 @@ def test_the_parameters_and_name_and_sample_are_locked_and_the_card_says_so(
     assert not any(h.property("enabled") for h in inputs)
     assert not screen.one("runNameInput").property("enabled")
     assert not screen.one("runSampleInput").property("enabled")
-    assert screen.texts("parametersCorner") == ["Locked in a run"]
+    assert screen.texts("parametersCorner") == ["Locked while measuring"]
     assert screen.items("defaultsButton") == []  # nothing to put back in a run
 
 
@@ -96,6 +96,22 @@ def test_the_notes_stay_editable_and_reach_the_bridge(experiments_screen: Make) 
     assert screen.texts("fieldsCorner") == ["Notes stay editable"]
 
 
+def test_pause_is_a_plain_button_stop_the_strong_one_and_notes_look_live(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    screen = page.screen
+    pause, stop = screen.one("pauseButton"), screen.one("stopButton")
+    assert pause.property("variant") == "plain" and not pause.property("large")
+    assert stop.property("variant") == "danger" and stop.property("large")
+    assert screen.texts("stopHint") == ["Stop: outputs go to zero"]
+    assert screen.one("runNotes").property("lively") is True
+    assert screen.one("runNameField").property("lively") is None
+    go(page, "stopped")
+    assert screen.items("stopHint") == []
+    assert screen.one("runNotes").property("lively") is False
+
+
 def test_the_form_unlocks_when_the_run_is_over_and_the_card_goes_quiet(
     experiments_screen: Make,
 ) -> None:
@@ -105,7 +121,7 @@ def test_the_form_unlocks_when_the_run_is_over_and_the_card_goes_quiet(
     assert not page.run.locked
     assert all(h.property("enabled") for h in page.inputs())
     assert screen.items("parametersCorner") == []
-    assert screen.texts("fieldsCorner") == ["all optional"]
+    assert screen.texts("fieldsCorner") == []
     assert page.text("stateTag") != "Running"
 
 

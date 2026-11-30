@@ -3,17 +3,21 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// The card of one experiment of the list, a delegate of AppCardGrid: name and tag, the plugin and its
-// version, the roles it needs, and at the foot the one line that says whether it can start with the
-// way out of what stops it. A plugin that could not be read has a problem sentence and its file instead
-// (`problem` not empty): a dashed red border, and no action. Shows what it is given; decides nothing.
+// The card of one experiment of the list, a delegate of AppCardGrid: name and tag, the roles it
+// needs (the plugin and its version are in a tooltip), and at the foot the one line that says whether it can
+// start with the way out of what stops it. A plugin that could not be read has a problem sentence instead
+// (`problem` not empty), and under "Details" what the plugin said and its file: a red border. Shows what it is given; decides nothing.
 RowControl {
     id: root
 
     property string name
-    property string subtitle
+    // The plugin and its version: in a tooltip, not on the card.
+    property string details
     property string rolesText
+    // A plugin that cannot be read: `problem` is the sentence, `fault` what the plugin said, `file` where.
     property string problem
+    property string fault
+    property bool faultShown: false
     property string file
     property string tag
     // AppTag tone of `tag`.
@@ -33,7 +37,7 @@ RowControl {
     implicitWidth: Theme.cardMinWidth
     moreAtTop: true
     accessibleTitle: name
-    Accessible.description: [subtitle, rolesText, problem, file, statusText].filter(s => s !== "").join(", ")
+    Accessible.description: [details, rolesText, problem, statusText].filter(s => s !== "").join(", ")
     leftPadding: Theme.space5 - Theme.space1
     rightPadding: Theme.space4
     topPadding: Theme.space4
@@ -58,6 +62,12 @@ RowControl {
             border.color: Theme.accentRing
             z: -1
         }
+    }
+
+    AppToolTip {
+        objectName: "experimentTip"
+        text: root.details
+        visible: root.hot && root.details !== ""
     }
 
     contentItem: ColumnLayout {
@@ -94,13 +104,6 @@ RowControl {
             }
         }
         AppLabel {
-            objectName: "experimentPlugin"
-            visible: !root.unreadable
-            text: root.subtitle
-            role: "detail"
-            Layout.fillWidth: true
-        }
-        AppLabel {
             objectName: "experimentRoles"
             visible: !root.unreadable
             text: root.rolesText
@@ -112,7 +115,7 @@ RowControl {
         }
         AppLabel {
             objectName: "experimentProblem"
-            visible: root.unreadable
+            visible: root.unreadable && !root.faultShown
             text: root.problem
             wrap: true
             maximumLineCount: 3
@@ -120,8 +123,17 @@ RowControl {
             Layout.fillWidth: true
         }
         AppLabel {
+            objectName: "experimentFault"
+            visible: root.unreadable && root.faultShown
+            text: root.fault
+            wrap: true
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+        AppLabel {
             objectName: "experimentFile"
-            visible: root.unreadable
+            visible: root.unreadable && root.faultShown
             text: root.file
             role: "detail"
             elide: Text.ElideLeft

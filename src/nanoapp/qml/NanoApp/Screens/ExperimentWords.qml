@@ -17,7 +17,7 @@ QtObject {
         }
     }
 
-    // "Needs gate, drain: source meters", roles grouped by kind in the order they are declared.
+    // "Needs a gate and a drain (source meters)": the roles grouped by kind, in the order declared.
     function needs(roles) {
         if (roles.length === 0)
             return qsTr("Needs no instrument")
@@ -28,10 +28,17 @@ QtObject {
                 names[role.kind] = []
                 kinds.push(role.kind)
             }
-            names[role.kind].push(role.name)
+            names[role.kind].push(qsTr("a %1").arg(role.name))
         }
-        const parts = kinds.map(item => qsTr("%1: %2").arg(names[item].join(", ")).arg(kind(item, names[item].length)))
+        const parts = kinds.map(item => qsTr("%1 (%2)").arg(list(names[item])).arg(kind(item, names[item].length)))
         return qsTr("Needs %1").arg(parts.join("; "))
+    }
+
+    // "a, b and c".
+    function list(items) {
+        if (items.length < 2)
+            return items.join("")
+        return qsTr("%1 and %2").arg(items.slice(0, -1).join(", ")).arg(items[items.length - 1])
     }
 
     // How many experiments the list holds and how many plugins could not be read.
@@ -49,11 +56,21 @@ QtObject {
         return qsTr("%1 and %2").arg(list.slice(0, -1).join(", ")).arg(list[list.length - 1])
     }
 
-    // Where the plugins are looked for, as one sentence (no full stop); no folder exists yet: say so.
-    function lookedFor(list) {
+    // The empty state's second line: where experiments are put (no folder exists yet: just that they come in plugins).
+    function emptyText(list) {
         if (list.length === 0)
-            return qsTr("No plugins folder exists yet")
-        return qsTr("Plugins are looked for in %1").arg(folders(list))
+            return qsTr("Experiments come in plugins.")
+        return qsTr("Experiments come in plugins: put them in %1.").arg(folders(list))
+    }
+
+    // What stands before the folder links under the cards.
+    function lookedFor(list) {
+        return list.length === 0 ? qsTr("No plugins folder exists yet") : qsTr("Plugins are looked for in")
+    }
+
+    // A plugin that cannot be read: its experiment cannot be opened.
+    function damaged() {
+        return qsTr("This experiment cannot be opened: its plugin is damaged")
     }
 
     // Seconds as minutes and seconds: "0:42".
@@ -163,9 +180,9 @@ QtObject {
     function refusal(action, code, detail) {
         switch (code) {
         case "not-found":
-            return qsTr("That experiment is not there any more: look again")
+            return qsTr("That experiment is not there any more: refresh")
         case "unreadable":
-            return qsTr("That plugin cannot be read, so it cannot be opened")
+            return damaged()
         case "uv-missing":
             return qsTr("The plugin cannot be prepared: uv is not installed")
         case "lock-outdated":

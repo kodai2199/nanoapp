@@ -18,6 +18,8 @@ ColumnLayout {
     property alias text: area.text
     property string errorText
     property alias readOnly: area.readOnly
+    // Drawn with the accent border: a field that stays live while its neighbours are locked.
+    property bool lively: false
     property alias field: area
     property int minLines: 2
     property int maxLines: 5
@@ -62,6 +64,7 @@ ColumnLayout {
         border.width: root.errorText !== "" ? Theme.focusWidth : Theme.borderWidth
         border.color: root.errorText !== "" ? Theme.danger
             : !area.enabled ? Theme.divider
+            : root.lively ? Theme.accent
             : hover.hovered ? Theme.textMuted : Theme.outline
         Layout.fillWidth: true
 

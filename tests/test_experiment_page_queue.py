@@ -111,12 +111,12 @@ def test_a_form_with_nothing_waiting_has_no_queue_card_but_the_two_buttons(
     assert add.property("enabled") and series.property("enabled")
 
 
-def test_the_buttons_sit_under_the_form_in_its_column(
+def test_the_buttons_sit_under_the_parameters_in_their_column(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen)
     screen = page.screen
-    fields = screen.one("runDetailsCard")
+    fields = screen.one("runParametersCard")
     add = screen.one("addToQueueButton")
     series = screen.one("addSeriesButton")
     left = fields.rect_in(page.root())

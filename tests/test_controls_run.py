@@ -98,6 +98,33 @@ def test_long_progress_text_stays_inside(
     assert shown.warnings == []
 
 
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("width", [200, 300, 400])
+def test_a_narrow_progress_line_wraps_and_cuts_nothing(
+    show_window: Show, scheme: str, width: int
+) -> None:
+    source = f"""
+AppProgress {{ objectName: "subject"; x: 20; y: 20; width: {width}; value: 0.58
+    leftText: "47 di 81 punti"; middleText: "00:38 trascorsi"; rightText: "mancano circa 00:26" }}
+"""
+    shown = show_window(source, scheme=scheme, width=600, height=300)
+    subject = shown.find("subject")
+    for name in ("leftText", "middleText", "rightText"):
+        label = child_named(subject, name)
+        assert not label.property("truncated"), name
+        assert label.width() <= subject.width() + 1, name
+    first = child_named(subject, "leftText")
+    last = child_named(subject, "rightText")
+    if width < 400:
+        assert last.mapToItem(subject, 0, 0).y() > first.mapToItem(subject, 0, 0).y()
+    bar = child_named(subject, "bar")
+    assert (
+        bar.mapToItem(subject, 0, 0).y()
+        >= last.mapToItem(subject, 0, last.height()).y()
+    )
+    assert shown.warnings == []
+
+
 # --- switch --------------------------------------------------------------------------------------
 
 SWITCH = """

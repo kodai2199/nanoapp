@@ -262,6 +262,10 @@
         <translation>Non pronto</translation>
     </message>
     <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
         <source>Add instrument</source>
         <translation>Aggiungi strumento</translation>
     </message>
@@ -276,10 +280,6 @@
     <message>
         <source>Try again</source>
         <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>Look again</source>
-        <translation>Cerca di nuovo</translation>
     </message>
     <message>
         <source>Show simulated instruments</source>
@@ -762,14 +762,6 @@
 <context>
     <name>ExperimentPage</name>
     <message>
-        <source>Failed: %1</source>
-        <translation>Fallita: %1</translation>
-    </message>
-    <message>
-        <source>Exported: %1</source>
-        <translation>Esportato: %1</translation>
-    </message>
-    <message>
         <source>resume</source>
         <translation>riprendi</translation>
     </message>
@@ -818,6 +810,10 @@
         <translation>%1 · %2</translation>
     </message>
     <message>
+        <source>Stopped by an error</source>
+        <translation>Fermata da un errore</translation>
+    </message>
+    <message>
         <source>Exporting…</source>
         <translation>Esportazione…</translation>
     </message>
@@ -850,28 +846,52 @@
         <translation>Ferma</translation>
     </message>
     <message>
+        <source>Stop: outputs go to zero</source>
+        <translation>Ferma: le uscite vanno a zero</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <source>Locked in a run</source>
-        <translation>Bloccati durante una misura</translation>
+        <source>Locked while measuring</source>
+        <translation>Bloccato durante la misura</translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation>Più di una misura?</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Esporta come…</translation>
     </message>
     <message>
         <source>Notes stay editable</source>
         <translation>Le note restano modificabili</translation>
     </message>
     <message>
-        <source>all optional</source>
-        <translation>tutti facoltativi</translation>
-    </message>
-    <message>
         <source>Add to queue</source>
         <translation>Aggiungi alla coda</translation>
     </message>
     <message>
+        <source>Run several, one after the other</source>
+        <translation>Ne fa partire diverse, una dopo l&apos;altra</translation>
+    </message>
+    <message>
         <source>Add a series…</source>
         <translation>Aggiungi una serie…</translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation>Una misura per ogni valore di un parametro</translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation>Dettagli (facoltativi)</translation>
+    </message>
+    <message>
+        <source>in this project, named with your values</source>
+        <translation>in questo progetto, col nome fatto dai tuoi valori</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -900,10 +920,6 @@
     <message>
         <source>Show</source>
         <translation>Mostra</translation>
-    </message>
-    <message>
-        <source>Export…</source>
-        <translation>Esporta…</translation>
     </message>
     <message>
         <source>Show in the file manager</source>
@@ -977,10 +993,6 @@
     <message>
         <source>No plugins folder exists yet</source>
         <translation>La cartella dei plugin non esiste ancora</translation>
-    </message>
-    <message>
-        <source>Plugins are looked for in %1</source>
-        <translation>I plugin si cercano in %1</translation>
     </message>
     <message>
         <source>A run is going: %1</source>
@@ -1073,14 +1085,6 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
-    </message>
-    <message>
-        <source>That experiment is not there any more: look again</source>
-        <translation>Quell’esperimento non c’è più: cerca di nuovo</translation>
-    </message>
-    <message>
-        <source>That plugin cannot be read, so it cannot be opened</source>
-        <translation>Quel plugin non si può leggere, quindi non si può aprire</translation>
     </message>
     <message>
         <source>The plugin cannot be prepared: uv is not installed</source>
@@ -1271,8 +1275,36 @@
         <translation>Non è stato possibile aggiungere alla coda: qualcosa è andato storto dentro NanoApp</translation>
     </message>
     <message>
+        <source>a %1</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins.</source>
+        <translation>Gli esperimenti arrivano con i plugin.</translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins: put them in %1.</source>
+        <translation>Gli esperimenti arrivano con i plugin: mettili in %1.</translation>
+    </message>
+    <message>
+        <source>Plugins are looked for in</source>
+        <translation>I plugin si cercano in</translation>
+    </message>
+    <message>
+        <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>That experiment is not there any more: refresh</source>
+        <translation>Quell&apos;esperimento non c&apos;è più: aggiorna</translation>
     </message>
     <message>
         <source>Could not add to the queue: %1</source>
@@ -1376,6 +1408,10 @@
         <translation>sezioni</translation>
     </message>
     <message>
+        <source>details</source>
+        <translation>dettagli</translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
     </message>
@@ -1384,8 +1420,28 @@
         <translation>Lettura degli esperimenti…</translation>
     </message>
     <message>
-        <source>No experiment found</source>
-        <translation>Nessun esperimento trovato</translation>
+        <source>No experiments installed yet</source>
+        <translation>Nessun esperimento installato</translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Apri la cartella</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Cannot be opened</source>
+        <translation>Non si può aprire</translation>
+    </message>
+    <message>
+        <source>Hide details</source>
+        <translation>Nascondi i dettagli</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1408,16 +1464,8 @@
         <translation>Chiudi</translation>
     </message>
     <message>
-        <source>Look again</source>
-        <translation>Cerca di nuovo</translation>
-    </message>
-    <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
-    </message>
-    <message>
-        <source>Cannot be read</source>
-        <translation>Non si può leggere</translation>
     </message>
 </context>
 <context>
@@ -3255,8 +3303,8 @@
         <translation>Salvato</translation>
     </message>
     <message>
-        <source>Folder</source>
-        <translation>Cartella</translation>
+        <source>Saved as</source>
+        <translation>Salvata come</translation>
     </message>
 </context>
 <context>
@@ -3493,6 +3541,25 @@
     <message>
         <source>safety not recorded</source>
         <translation>sicurezza non registrata</translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>saved as %1</source>
+        <translation>salvata come %1</translation>
+    </message>
+    <message>
+        <source>outputs at zero</source>
+        <translation>uscite a zero</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s) saved</source>
+        <translation>
+            <numerusform>%n punto salvato</numerusform>
+            <numerusform>%n punti salvati</numerusform>
+        </translation>
     </message>
     <message>
         <source>open the run</source>

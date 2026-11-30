@@ -16,6 +16,8 @@ Rectangle {
     property string sample
     property string notes
     property string folderName
+    // Under the folder name: what that name is (the page where the run starts says it).
+    property string folderNote
     property bool editable: false
     property bool notesEditable: true
     property bool locked: false
@@ -141,6 +143,7 @@ Rectangle {
             label: qsTr("Notes")
             labelRole: "muted" // lint-ok: a role name, not shown
             readOnly: !root.notesEditable
+        lively: root.locked && root.notesEditable
             text: root.notes
             field.objectName: "runNotesInput"
             field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
@@ -172,7 +175,7 @@ Rectangle {
             Layout.fillWidth: true
 
             AppLabel {
-                text: qsTr("Folder")
+                text: qsTr("Saved as")
                 role: "muted"
             }
             AppLabel {
@@ -183,6 +186,14 @@ Rectangle {
                 wrapMode: Text.WrapAnywhere
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+            }
+            AppLabel {
+                objectName: "runFolderNote"
+                visible: root.folderNote !== ""
+                text: root.folderNote
+                role: "detail"
+                wrap: true
+                Layout.fillWidth: true
             }
         }
     }

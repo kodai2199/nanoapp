@@ -209,6 +209,21 @@ class Experiments(Bridge):
         """Read the plugin folders again, in a job."""
         self._recompute()
 
+    @Slot(str)
+    @_safely("showPluginFolder")
+    def showPluginFolder(self, path: str) -> None:
+        """Show one of `pluginFolders` in the file manager (any other path is refused: `not-found`)."""
+        from nanoapp.bridges import (
+            settings,
+        )  # looked up at call time: tests replace `open_folder`
+
+        if path not in self.pluginFolders:
+            self.refused.emit("showPluginFolder", "not-found", path)
+        elif settings.open_folder(Path(path)):
+            self.done.emit("showPluginFolder", path)
+        else:
+            self.refused.emit("showPluginFolder", "os-error", path)
+
     def _recompute(self) -> None:
         control = self._hub.control
         if control is None or self._shut:

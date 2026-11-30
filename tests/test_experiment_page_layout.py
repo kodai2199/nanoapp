@@ -229,3 +229,18 @@ def test_the_corner_words_of_the_cards_are_not_cut_in_a_run(
     corners = page.screen.items("parametersCorner")
     assert len(corners) == 1
     assert corners[0].property("truncated") is False, corners[0].property("text")
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_progress_line_wraps_and_cuts_nothing_above_the_plot(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "running", size=size)
+    speak(page, language)
+    bar = page.screen.one("runProgress").item()
+    area = scene_rect(bar)
+    for name in ("leftText", "middleText", "rightText"):
+        label = next(i for i in walk(bar, name) if i.objectName() == name)
+        assert label.isVisible() and not label.property("truncated"), name
+        assert area.adjusted(-1, -1, 1, 1).contains(scene_rect(label)), (name, area)

@@ -262,6 +262,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add instrument</source>
         <translation type="unfinished"></translation>
     </message>
@@ -275,10 +279,6 @@
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Look again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -762,14 +762,6 @@
 <context>
     <name>ExperimentPage</name>
     <message>
-        <source>Failed: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Exported: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>resume</source>
         <translation type="unfinished"></translation>
     </message>
@@ -818,6 +810,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stopped by an error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Exporting…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -850,11 +846,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stop: outputs go to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Locked in a run</source>
+        <source>Locked while measuring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -862,15 +870,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>all optional</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add to queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Run several, one after the other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add a series…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in this project, named with your values</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -899,10 +919,6 @@
     </message>
     <message>
         <source>Show</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -976,10 +992,6 @@
     </message>
     <message>
         <source>No plugins folder exists yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Plugins are looked for in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1072,14 +1084,6 @@
     </message>
     <message>
         <source>Ready</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That experiment is not there any more: look again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That plugin cannot be read, so it cannot be opened</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1271,7 +1275,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>a %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins: put them in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plugins are looked for in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That experiment is not there any more: refresh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1376,6 +1408,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1384,7 +1420,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No experiment found</source>
+        <source>No experiments installed yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot be opened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1408,15 +1464,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Look again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cannot be read</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3255,7 +3303,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Folder</source>
+        <source>Saved as</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3493,6 +3541,25 @@
     <message>
         <source>safety not recorded</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>saved as %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>outputs at zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s) saved</source>
+        <translation>
+            <numerusform>%n point saved</numerusform>
+            <numerusform>%n points saved</numerusform>
+        </translation>
     </message>
     <message>
         <source>open the run</source>

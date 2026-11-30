@@ -181,3 +181,28 @@ def test_a_form_with_no_numeric_parameter_cannot_add_a_series(
 def test_a_form_with_a_numeric_parameter_can(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "form")
     assert page.screen.one("addSeriesButton").property("enabled")
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_more_than_one_run_is_said_and_seen_without_scrolling_at_1280_by_800(
+    experiments_screen: Make, language: str
+) -> None:
+    page = open_run(experiments_screen, "form", size=(1280, 800))
+    speak(page, language)
+    draw(page)
+    screen = page.screen
+    if language == "en":
+        assert screen.texts("moreRunsTitle") == ["More than one run?"]
+        assert screen.texts("addToQueueNote") == ["Run several, one after the other"]
+        assert screen.texts("addSeriesNote") == [
+            "One run for each value of a parameter"
+        ]
+    body = QRectF(
+        0,
+        0,
+        screen.one("experimentBody").property("width"),
+        screen.one("experimentBody").property("height"),
+    )
+    for name in ("queueActions", "addToQueueNote", "addSeriesNote", "addSeriesButton"):
+        rect = rect_of(page, name)
+        assert body.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, body)

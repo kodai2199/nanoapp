@@ -136,7 +136,7 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
         assert [p for p, _ in seen if p > 0][:3] == [1, 2, 3]
         assert run.state == "done" and run.points == POINTS[-1]
-        assert "· safe" in keys.text("detail")
+        assert "· outputs at zero" in keys.text("detail")
         assert queue.waiting == 0 and not queue.held
         keys.wait(
             lambda: keys.shown_items("queueRow") == [], "the queue's card is empty"

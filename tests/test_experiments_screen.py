@@ -61,13 +61,13 @@ def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
         "Resistance over time",
         "old-tools",
     ]
-    assert screen.texts("experimentPlugin") == [
-        "transfer-curve 0.3.1",
-        "resistance-over-time 0.2.0",
-    ]
+    # no plugin code name or version on the card: they are in its tooltip
+    assert screen.items("experimentPlugin") == []
+    for index, tip in enumerate(("transfer-curve 0.3.1", "resistance-over-time 0.2.0")):
+        assert screen.card(index).property("details") == tip
     assert screen.texts("experimentRoles") == [
-        "Needs gate, drain: source meters",
-        "Needs probe: source meter",
+        "Needs a gate and a drain (source meters)",
+        "Needs a probe (source meter)",
     ]
     assert screen.status(0) == "Ready"
     assert screen.status(1) == "Needs probe: no channel chosen"
@@ -85,7 +85,7 @@ def test_the_roles_are_grouped_by_kind_in_the_order_declared(
     nothing = offer("Nothing", roles=())
     screen = experiments_screen((mixed, nothing))
     assert screen.texts("experimentRoles") == [
-        "Needs gate, drain: source meters; scope: direct commands",
+        "Needs a gate and a drain (source meters); a scope (direct commands)",
         "Needs no instrument",
     ]
 
@@ -110,20 +110,67 @@ def test_the_plugin_folders_are_named_under_the_cards(
     screen = experiments_screen(LISTED)
     folders = list(screen.experiments.pluginFolders)
     assert len(folders) == 2
-    assert screen.one("pluginFolders").property(
-        "text"
-    ) == "Plugins are looked for in {} and {}".format(*folders)
+    assert (
+        screen.one("pluginFoldersText").property("text") == "Plugins are looked for in"
+    )
+    assert screen.texts("pluginFolderLink") == folders
 
 
-def test_a_plugin_that_cannot_be_read_has_its_problem_its_file_and_no_way_in(
+def test_a_plugin_folder_is_a_link_that_shows_it_by_mouse_and_by_keys(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp.bridges import settings
+
+    shown: list[str] = []
+    monkeypatch.setattr(
+        settings, "open_folder", lambda folder: shown.append(str(folder)) or True
+    )
+    screen = experiments_screen(LISTED)
+    folders = list(screen.experiments.pluginFolders)
+    screen.click(screen.items("pluginFolderLink")[1])
+    assert shown == [folders[1]]
+    # Tab: the cards, the two links, Refresh
+    screen.to_list()
+    screen.press(Qt.Key.Key_Tab)
+    assert screen.shown.focus_item().property("text") == folders[0]
+    screen.press(Qt.Key.Key_Tab)
+    screen.press(Qt.Key.Key_Return)
+    assert shown == [folders[1], folders[1]]
+    screen.press(Qt.Key.Key_Tab)
+    assert screen.shown.focus_names()[0] == "lookAgain"
+    screen.press(Qt.Key.Key_Backtab)
+    screen.press(Qt.Key.Key_Backtab)
+    screen.press(Qt.Key.Key_Space)
+    assert shown[-1] == folders[0]
+
+
+def fault_shown(screen: ExperimentsScreen) -> bool:
+    return bool(items_named(screen.card(2).item(), "experimentFault"))
+
+
+def test_a_damaged_plugin_says_so_and_has_details_by_mouse_and_by_keys(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)
-    assert screen.says(2, "experimentProblem") == BROKEN.problem
-    assert screen.says(2, "experimentFile") == "/plugins/old-tools/pyproject.toml"
-    assert screen.says(2, "experimentTag") == "Cannot be read"
+    sentence = "This experiment cannot be opened: its plugin is damaged"
+    assert screen.says(2, "experimentProblem") == sentence
+    assert screen.says(2, "experimentTag") == "Cannot be opened"
     assert screen.status(2) == "Not listed as an experiment"
-    assert screen.action(2) == ""
+    assert screen.action(2) == "Details"
+    assert not fault_shown(screen)
+    screen.click(screen.part(2, "experimentAction"))
+    assert screen.action(2) == "Hide details"
+    assert screen.says(2, "experimentFault") == BROKEN.problem
+    assert screen.says(2, "experimentFile") == "/plugins/old-tools/pyproject.toml"
+    assert len(items_named(screen.card(2).item(), "experimentProblem")) == 0
+    screen.click(screen.part(2, "experimentAction"))
+    assert screen.action(2) == "Details"
+    # by keys: D on the focused card
+    screen.press(Qt.Key.Key_End)
+    screen.press(Qt.Key.Key_D)
+    assert fault_shown(screen)
+    screen.press(Qt.Key.Key_D)
+    assert not fault_shown(screen)
     assert len(items_named(screen.card(2).item(), "experimentPlugin")) == 0
     # it cannot be opened: Enter says so, and nothing is asked of the bridge
     screen.press(Qt.Key.Key_End)
@@ -132,7 +179,7 @@ def test_a_plugin_that_cannot_be_read_has_its_problem_its_file_and_no_way_in(
     assert screen.opened == [] and screen.builds == []
     assert (
         screen.one("experimentsMessage").property("text")
-        == "That plugin cannot be read, so it cannot be opened"
+        == "This experiment cannot be opened: its plugin is damaged"
     )
     assert not screen.one("mainButton").property("enabled")
     stays_in_screen(screen)
@@ -147,7 +194,7 @@ def test_the_first_focus_is_the_last_used_experiment_and_it_wears_the_tag(
     screen = experiments_screen(LISTED, last="Resistance over time")
     assert screen.experiments.lastUsed == RESISTANCE.ref
     assert screen.current() == 1
-    assert screen.texts("experimentTag") == ["Last opened", "Cannot be read"]
+    assert screen.texts("experimentTag") == ["Last opened", "Cannot be opened"]
     assert screen.says(1, "experimentTag") == "Last opened"
     assert screen.shown.focus_names()[0] == "experimentGrid"
     assert screen.main_text() == "Open Resistance over time"
@@ -222,8 +269,10 @@ def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
 ) -> None:
     screen = experiments_screen(LISTED)
     screen.press(Qt.Key.Key_Tab)
+    assert screen.shown.focus_names()[0] == "pluginFolderLink"
+    screen.press(Qt.Key.Key_Tab, 2)
     assert screen.shown.focus_names()[0] == "lookAgain"
-    screen.press(Qt.Key.Key_Backtab)
+    screen.press(Qt.Key.Key_Backtab, 3)
     assert screen.shown.focus_names()[0] == "experimentGrid"
     screen.press(Qt.Key.Key_Backtab)
     assert screen.shown.focus_names()[0] == "mainButton"
@@ -239,11 +288,13 @@ def test_no_experiment_found_names_the_folders_and_looks_again(
 ) -> None:
     screen = experiments_screen(())
     empty = screen.one("experimentsEmpty")
-    assert empty.property("title") == "No experiment found"
+    assert empty.property("title") == "No experiments installed yet"
     folders = list(screen.experiments.pluginFolders)
-    assert empty.property("text") == "Plugins are looked for in {} and {}".format(
-        *folders
+    assert empty.property("text") == (
+        "Experiments come in plugins: put them in {} and {}.".format(*folders)
     )
+    assert screen.prop("emptyOpenFolder", "text") == "Open folder"
+    assert screen.prop("emptyLookAgain", "text") == "Refresh"
     assert screen.cards() == 0
     assert screen.shown.focus_names()[0] == "emptyLookAgain"
     before = screen.reads()
@@ -450,7 +501,7 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
     screen.wait(
         lambda: (
             screen.prop("experimentsMessage", "text")
-            == "That experiment is not there any more: look again"
+            == "That experiment is not there any more: refresh"
         ),
         "the third",
     )
@@ -516,7 +567,7 @@ def test_long_names_and_sentences_overlap_and_clip_nothing(
         for name in (
             "experimentName",
             "experimentTag",
-            "experimentPlugin",
+            "experimentFault",
             "experimentRoles",
             "experimentProblem",
             "experimentFile",
@@ -601,10 +652,34 @@ def test_the_header_does_not_repeat_the_empty_states_sentence(
     from tests.item_walk import walk
 
     screen = experiments_screen(())
-    assert screen.one("experimentsEmpty").property("title") == "No experiment found"
+    assert (
+        screen.one("experimentsEmpty").property("title")
+        == "No experiments installed yet"
+    )
     said = [
         i
         for i in walk(screen.root(), "the screen")
-        if i.isVisible() and i.property("text") == "No experiment found"
+        if i.isVisible() and i.property("text") == "No experiments installed yet"
     ]
     assert len(said) == 1  # the empty state's own title, not the header's subtitle
+
+
+def test_the_empty_state_opens_the_plugin_folder_by_mouse_and_by_keys(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp.bridges import settings
+
+    shown: list[str] = []
+    monkeypatch.setattr(
+        settings, "open_folder", lambda folder: shown.append(str(folder)) or True
+    )
+    screen = experiments_screen(())
+    first = list(screen.experiments.pluginFolders)[0]
+    screen.click(screen.one("emptyOpenFolder"))
+    assert shown == [first]
+    screen.press(Qt.Key.Key_Tab)
+    assert screen.shown.focus_names()[0] == "emptyLookAgain"
+    screen.press(Qt.Key.Key_Backtab)
+    assert screen.shown.focus_names()[0] == "emptyOpenFolder"
+    screen.press(Qt.Key.Key_Return)
+    assert shown == [first, first]

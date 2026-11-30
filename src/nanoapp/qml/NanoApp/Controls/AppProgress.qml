@@ -21,50 +21,59 @@ ColumnLayout {
     Accessible.role: Accessible.ProgressBar
     Accessible.name: parts.join(", ")
 
-    RowLayout {
+    // The parts flow onto the next line when they do not fit side by side; a part longer than the line wraps
+    // itself. Nothing is elided: the whole of the line is the information. Each separator travels with the
+    // part that follows it.
+    Flow {
+        id: line
+
         spacing: Theme.space2
         Layout.fillWidth: true
+        Layout.preferredWidth: 0
 
         AppLabel {
             objectName: "leftText"
             visible: root.leftText !== ""
             text: root.leftText
             color: Theme.textSecondary
-            Layout.minimumWidth: 0
-            Layout.maximumWidth: Math.ceil(implicitWidth)
-            Layout.fillWidth: true
+            wrap: true
+            width: Math.min(implicitWidth, line.width)
         }
-        AppLabel {
-            visible: root.leftText !== "" && root.middleText !== ""
-            text: "·"
-            color: Theme.textFaint
-            Layout.fillWidth: false
-        }
-        AppLabel {
-            objectName: "middleText"
+        Row {
             visible: root.middleText !== ""
-            text: root.middleText
-            color: Theme.textSecondary
-            Layout.maximumWidth: Math.ceil(implicitWidth)
-            Layout.fillWidth: true
+            spacing: Theme.space2
+
+            AppLabel {
+                visible: root.leftText !== ""
+                text: "·"
+                color: Theme.textFaint
+            }
+            AppLabel {
+                objectName: "middleText"
+                text: root.middleText
+                color: Theme.textSecondary
+                wrap: true
+                width: Math.min(implicitWidth, line.width - (root.leftText !== "" ? dot.width + parent.spacing : 0))
+            }
         }
-        AppLabel {
-            visible: root.rightText !== "" && (root.leftText !== "" || root.middleText !== "")
-            text: "·"
-            color: Theme.textFaint
-            Layout.fillWidth: false
-        }
-        AppLabel {
-            objectName: "rightText"
+        Row {
             visible: root.rightText !== ""
-            text: root.rightText
-            color: Theme.textSecondary
-            Layout.maximumWidth: Math.ceil(implicitWidth)
-            Layout.fillWidth: true
-        }
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 0
+            spacing: Theme.space2
+
+            AppLabel {
+                id: dot
+
+                visible: root.leftText !== "" || root.middleText !== ""
+                text: "·"
+                color: Theme.textFaint
+            }
+            AppLabel {
+                objectName: "rightText"
+                text: root.rightText
+                color: Theme.textSecondary
+                wrap: true
+                width: Math.min(implicitWidth, line.width - (dot.visible ? dot.width + parent.spacing : 0))
+            }
         }
     }
 

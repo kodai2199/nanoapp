@@ -26,21 +26,27 @@ FocusScope {
     readonly property string outcome: root.ended ? RunWords.outcome(Run.result.state) : ""
     readonly property bool failed: root.outcome === "failed"
     readonly property bool notSafe: root.ended && (Run.result.safe === false || (Run.result.notSafe ?? []).length > 0)
-    readonly property string resultText: root.failed ? qsTr("Failed: %1").arg(Run.result.error ?? "") : RunWords.ending(root.outcome)
+    readonly property string resultText: root.failed ? qsTr("Stopped by an error") : RunWords.ending(root.outcome)
     // points, time (a finished run only), safe or not, then what was exported (or why not)
     readonly property string resultDetail: {
         const result = Run.result
         if (result.state === undefined)
             return ""
-        const parts = [RunWords.pointsText(result.points ?? 0)]
-        if (root.outcome === "done")
-            parts.push(RunWords.duration(result.duration ?? 0))
-        parts.push(RunWords.safeText(result.safe ?? null))
-        const kinds = RunWords.exportedKinds(result.exported ?? [])
-        if (result.exporting === true)
-            parts.push(qsTr("Exporting…"))
-        else if (kinds !== "")
-            parts.push(qsTr("Exported: %1").arg(kinds))
+        const parts = []
+        if (root.failed) {
+            parts.push(RunWords.outputsText(result.safe ?? null))
+            parts.push(RunWords.pointsSaved(result.points ?? 0))
+        } else {
+            parts.push(RunWords.pointsText(result.points ?? 0))
+            if (root.outcome === "done")
+                parts.push(RunWords.duration(result.duration ?? 0))
+            parts.push(RunWords.outputsText(result.safe ?? null))
+            const saved = RunWords.savedAs(result.exported ?? [])
+            if (result.exporting === true)
+                parts.push(qsTr("Exporting…"))
+            else if (saved !== "")
+                parts.push(saved)
+        }
         for (const problem of result.exportProblems ?? [])
             parts.push(problem)
         return parts.join(" · ")
@@ -465,7 +471,6 @@ FocusScope {
                         id: pauseButton
                         objectName: "pauseButton"
                         text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
-                        large: true
                         // stays on until Run says it is over (`going`), or the focus on it would fall
                         // before the page has read it
                         enabled: root.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
@@ -483,6 +488,17 @@ FocusScope {
                         Layout.minimumWidth: implicitWidth
                         onClicked: Run.stop()
                     }
+                }
+                AppLabel {
+                    objectName: "stopHint"
+                    visible: root.showGoing
+                    text: qsTr("Stop: outputs go to zero")
+                    role: "detail"
+                    horizontalAlignment: Text.AlignRight
+                    wrap: true
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: Theme.cardMinWidth
+                    Layout.minimumWidth: 0
                 }
                 AppLabel {
                     objectName: "pausedLine"
@@ -575,7 +591,7 @@ FocusScope {
                         id: paramsCard
                         editable: true
                         locked: Run.locked
-                        cornerText: qsTr("Locked in a run")
+                        cornerText: qsTr("Locked while measuring")
                         parameters: root.parameters
                         values: Run.values
                         problems: root.problemTexts
@@ -583,11 +599,72 @@ FocusScope {
                         onSwitchEdited: (name, on) => Run.setValue(name, on)
                         onDefaultsClicked: Run.defaults()
                     }
+                    // More than one run: queue the form as it is, or make one run for each value of a parameter.
+                    ColumnLayout {
+                        objectName: "queueActions"
+                        spacing: Theme.space2
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+
+                        AppLabel {
+                            objectName: "moreRunsTitle"
+                            text: qsTr("More than one run?")
+                            role: "muted"
+                        }
+                        // Side by side while both fit whole, one under the other when not.
+                        Flow {
+                            id: moreRuns
+                            spacing: Theme.space3
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+
+                            ColumnLayout {
+                                spacing: Theme.space1
+                                width: Math.min(moreRuns.width, Math.max(addToQueueButton.implicitWidth, Math.floor((moreRuns.width - moreRuns.spacing) / 2)))
+
+                                AppButton {
+                                    id: addToQueueButton
+                                    objectName: "addToQueueButton"
+                                    text: qsTr("Add to queue")
+                                    keys: [KeyLabels.ctrlShiftEnter]
+                                    onClicked: root.addToQueue()
+                                }
+                                AppLabel {
+                                    objectName: "addToQueueNote"
+                                    text: qsTr("Run several, one after the other")
+                                    role: "detail"
+                                    wrap: true
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            ColumnLayout {
+                                spacing: Theme.space1
+                                width: Math.min(moreRuns.width, Math.max(addSeriesButton.implicitWidth, Math.floor((moreRuns.width - moreRuns.spacing) / 2)))
+
+                                AppButton {
+                                    id: addSeriesButton
+                                    objectName: "addSeriesButton"
+                                    text: qsTr("Add a series…")
+                                    enabled: seriesDialog.numeric.length > 0
+                                    onClicked: seriesDialog.open()
+                                }
+                                AppLabel {
+                                    objectName: "addSeriesNote"
+                                    text: qsTr("One run for each value of a parameter")
+                                    role: "detail"
+                                    wrap: true
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+                    }
                     RunDetailsCard {
                         id: detailsCard
                         editable: true
+                        title: qsTr("Details (optional)")
+                        folderNote: qsTr("in this project, named with your values")
                         locked: Run.locked
-                        cornerText: Run.locked ? qsTr("Notes stay editable") : qsTr("all optional")
+                        cornerText: Run.locked ? qsTr("Notes stay editable") : ""
                         name: Run.name
                         sample: Run.sample
                         notes: Run.notes
@@ -597,27 +674,6 @@ FocusScope {
                         onNotesCommitted: text => Run.setNotes(text)
                         onStartRequested: root.start()
                         onAddRequested: root.addToQueue()
-                    }
-                    Flow {
-                        objectName: "queueActions"
-                        spacing: Theme.space2
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-
-                        AppButton {
-                            id: addToQueueButton
-                            objectName: "addToQueueButton"
-                            text: qsTr("Add to queue")
-                            keys: [KeyLabels.ctrlShiftEnter]
-                            onClicked: root.addToQueue()
-                        }
-                        AppButton {
-                            id: addSeriesButton
-                            objectName: "addSeriesButton"
-                            text: qsTr("Add a series…")
-                            enabled: seriesDialog.numeric.length > 0
-                            onClicked: seriesDialog.open()
-                        }
                     }
                     QueueCard {
                         id: queueCard
@@ -647,7 +703,7 @@ FocusScope {
                         resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.outcome) // lint-ok: code, not shown
                         resultText: root.resultText
                         resultDetail: root.resultDetail
-                        details: root.failed ? (Run.result.errorDetail ?? "") : ""
+                        details: root.failed ? [Run.result.error ?? "", Run.result.errorDetail ?? ""].filter(part => part !== "").join("\n") : ""
                         detailFacts: root.failed ? (Run.result.errorFacts ?? []) : []
                         noteText: root.exportNote
                         noteAction: qsTr("Show")
@@ -658,7 +714,7 @@ FocusScope {
                         AppButton {
                             id: exportButton
                             objectName: "exportButton"
-                            text: qsTr("Export…")
+                            text: qsTr("Export as…")
                             iconName: "external-link"
                             small: true
                             keys: [KeyLabels.ctrlE]

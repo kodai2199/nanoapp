@@ -68,22 +68,30 @@ def seen(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, list[Any]
 # 1. the result line
 
 ENDINGS = {
-    "done": ("Done", "Done", "· 81 points · 01:04 · safe · Exported: CSV, PNG"),
-    "stopped": ("Stopped", "Stopped", "· 47 points · safe · Exported: CSV, PNG"),
+    "done": (
+        "Done",
+        "Done",
+        "· 81 points · 01:04 · outputs at zero · saved as CSV and PNG",
+    ),
+    "stopped": (
+        "Stopped",
+        "Stopped",
+        "· 47 points · outputs at zero · saved as CSV and PNG",
+    ),
     "failed": (
         "Failed",
-        "Failed: The experiment stopped: division by zero",
-        "· 47 points · safe · Exported: CSV, PNG",
+        "Stopped by an error",
+        "· outputs at zero · 47 points saved",
     ),
     "nosave": (
         "Failed",
-        f"Failed: {run_fake.UNSAVED}",
-        "· 47 points · safe",
+        "Stopped by an error",
+        "· outputs at zero · 47 points saved",
     ),
     "lost": (
         "Failed",
-        "Failed: smu2 stopped answering: nothing answers at SIM::7",
-        "· 46 points · safe · Exported: CSV, PNG",
+        "Stopped by an error",
+        "· outputs at zero · 46 points saved",
     ),
 }
 
@@ -125,6 +133,9 @@ def test_a_failure_has_details_and_copy_details(
     block = screen.one("detailsBlock")
     assert block.property("visible")
     assert "ZeroDivisionError" in page.run.result["errorDetail"]
+    # the error itself is only here, never in the headline
+    assert "division by zero" in str(screen.one("runPlotCard").property("details"))
+    assert "division" not in verdict(page)
     # one labelled line per fact, the experiment's file and line among them
     names = [i.property("text") for i in screen.items("detailFactName")]
     values = [i.property("text") for i in screen.items("detailFactValue")]
@@ -173,7 +184,7 @@ def test_the_export_problems_are_told_instead_of_the_files(
     )
     page.screen.shown.settle()
     assert "Could not write the PNG: no space left" in detail(page)
-    assert "Exported" not in detail(page)
+    assert "saved as" not in detail(page)
 
 
 def test_the_result_line_says_exporting_until_the_files_are_written(
@@ -191,11 +202,11 @@ def test_the_result_line_says_exporting_until_the_files_are_written(
     until(lambda: page.run.result["exporting"] is True, what="the exports going")
     page.screen.shown.settle()
     assert detail(page).endswith("Exporting…")
-    assert "Exported" not in detail(page)
+    assert "saved as" not in detail(page)
     show(exporting=False)
     until(lambda: page.run.result["exporting"] is False, what="the exports done")
     page.screen.shown.settle()
-    assert detail(page).endswith("Exported: CSV, PNG")
+    assert detail(page).endswith("saved as CSV and PNG")
     assert "Exporting" not in detail(page)
 
 
@@ -300,7 +311,7 @@ def test_the_actions_are_beside_the_result_in_every_ending(
     page = open_run(experiments_screen, state)
     screen = page.screen
     words = {
-        "exportButton": "Export…",
+        "exportButton": "Export as…",
         "showButton": "Show in the file manager",
         "openInRunsButton": "Open in Runs",
     }
@@ -404,8 +415,8 @@ def test_a_not_safe_ending_says_so_and_the_banner_is_on_every_section(
     page = open_run(experiments_screen, "notsafe")
     screen = page.screen
     assert page.text("stateTag") == "Failed · NOT safe"
-    assert detail(page) == "46 points · NOT safe · Exported: CSV, PNG"
-    assert verdict(page) == "Failed: smu1 stopped answering"
+    assert detail(page) == "NOT safe · 46 points saved"
+    assert verdict(page) == "Stopped by an error"
     for section in ("experiments", "runs"):
         screen.shown.bridges.shell.setSection(section)
         screen.shown.settle()
@@ -455,7 +466,7 @@ def test_lost_is_a_failure_with_the_outputs_safe_and_no_red_banner(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "lost")
-    assert "· safe" in detail(page)
+    assert "outputs at zero" in detail(page)
     assert page.screen.items("notSafeBanner") == [] or not page.screen.one(
         "notSafeBanner"
     ).property("visible")

@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-29</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-11-30</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6 · Run screen</h1>
   <p class="text-xl opacity-90 max-w-3xl" data-lavish-revision="r2">Step 5 of the example flow: choose an experiment, fill its form, start it, watch it, stop it, and find it again afterwards. Needs M3 (<a class="link" href="m3_data.html">data</a>) and M5 (<a class="link" href="m5_bench.html">bench</a>). Serves A2, A8, A9, A10, A13. Rule numbers (A1…) are the <a class="link" href="constitution.html">constitution</a>’s; “M5 F7” means requirement F7 of <a class="link" href="m5_bench.html">m5_bench.html</a>.</p>
 </header>
@@ -265,6 +265,36 @@
   </table></div>
 </section>
 
+<section class="space-y-4" id="as-built" data-lavish-revision="r3">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <p class="max-w-3xl">What the reviews and the tests of 30 Nov 2026 changed or made precise. Where this table and the text above differ, this table is what the app does.</p>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Topic</th><th>Version 1.0 said</th><th>As built</th></tr></thead>
+    <tbody>
+    <tr><th>Opening a group</th><td>not said</td><td>The focus goes to the bench’s main action once the bench has opened: “Experiments ↵” when the bench is ready, so Enter, Enter leads from a group to the experiments</td></tr>
+    <tr><th>Sections by key</th><td>1, 2, 3</td><td>1, 2, 3 when no text field has the focus; Ctrl+1, Ctrl+2, Ctrl+3 from anywhere in a group, a text field included</td></tr>
+    <tr><th>The way back from an experiment’s page</th><td>not said</td><td>The crumb “Experiments” and Esc. During a run Esc goes back to the list and the run goes on</td></tr>
+    <tr><th>A held key</th><td>not said</td><td>No button and no key of a run acts on a repeated key: a held Enter cannot start, stop and start runs</td></tr>
+    <tr><th>The focus when a run ends</th><td>“Run again” on Enter</td><td>If the focus was on Pause or Stop it goes to “Run again” as soon as a run can start (until then it waits on a result action); anywhere else it stays where it was. Start never takes the focus first</td></tr>
+    <tr><th>Numbers</th><td>a point as decimal separator</td><td>A comma is accepted too</td></tr>
+    <tr><th>The experiments list</th><td>“last used”</td><td>“Last opened”, the name the start screen already uses</td></tr>
+    <tr><th>Plots</th><td>“Ids against Vg”</td><td>“<y> against <x>” with the names the experiment declares; the reading is two lines; single points are marked only while few are drawn</td></tr>
+    <tr><th>A run that cannot be saved</th><td>stopped, safe</td><td>Ends as Failed with the reason, the points kept, outputs safe</td></tr>
+    <tr><th>The queue</th><td>holds on stop, failure, refusal, NOT safe</td><td>Also: Stop between two runs holds the queue; a switch “Hold after this run”; “Clear the queue” asks when more than one entry waits; a series is a list or from:to:step, at most 200 values, with a preview; “Run 2 of 5” is part of the state tag and of the status line</td></tr>
+    <tr><th>Leaving</th><td>asks during a run or with entries waiting</td><td>Asks whenever the queue is on, also between two runs. If the run will not end within 10 s, “Leave anyway” is offered and says what it does; a second one closes the group regardless and says what was left behind. Nothing starts once a way out is under way</td></tr>
+    <tr><th>Limits on a run</th><td>a role accepted without limits runs without them</td><td>A role accepted without complete limits still gets the limits the person did set</td></tr>
+    <tr><th>What is NOT safe</th><td>the banner until outputs are at zero</td><td>Also: disconnecting, pausing readings and choosing another channel are refused until outputs were brought to zero; the fact is never forgotten without a zero</td></tr>
+    <tr><th>Exports after a run</th><td>written at the end</td><td>Written just after the ending; the result line says “Exporting…” meanwhile. Ctrl+E opens one menu (CSV, Feather, PNG)</td></tr>
+    <tr><th>A failure’s details</th><td>Details and Copy details</td><td>Labelled lines (kind, message, file, line, time)</td></tr>
+    <tr><th>The bench during a run</th><td>locked actions say “in a run”</td><td>Every control the core would refuse is disabled and the cards say “in a run”; readings stay live. Reloading the bench is refused</td></tr>
+    <tr><th>Notes and Sample</th><td>Sample kept from run to run</td><td>Notes are saved when the field is left and by Ctrl+Enter; Sample is that of the group’s newest run of any experiment</td></tr>
+    <tr><th>Key labels</th><td>Ctrl</td><td>⌘ on macOS, where Qt maps the app’s shortcuts to Cmd</td></tr>
+    <tr><th>The command line</th><td>uses the same run object as the window</td><td><code class="p">run</code> keeps its own session and shares keeping the PC awake and the sleep check</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl opacity-80">Proof: the whole example flow by keys (<code class="p">tests/test_whole_flow.py</code>, F24), an author’s change seen after sync (<code class="p">tests/test_author_flow.py</code>, F25), one real test per way the queue holds, 37 rules of lending, run control and the queue broken one at a time and each noticed by a test, and a picture of every state in both schemes and languages (<code class="p">python -m nanoapp.shots</code>).</p>
+</section>
+
 <section class="space-y-4" id="questions">
   <h2 class="text-2xl font-bold">Questions</h2>
   <p class="max-w-3xl">All five were answered in review on 29 Nov 2026; the answers are in Decisions.</p>
@@ -284,6 +314,7 @@
     <tr><th>Review, 29 Nov</th><td>Q4: Name and Sample are optional; Sample is kept from run to run</td><td>Giulio, answer a</td></tr>
     <tr><th>Review, 29 Nov</th><td>Q5: a queue of runs is part of M6 (not the recommendation)</td><td>Giulio, answer b</td></tr>
     <tr><th>Review, 29 Nov</th><td>Approved as version 1.0</td><td>Giulio</td></tr>
+    <tr><th>Build, 30 Nov</th><td>Version 1.1, as built: the differences are in “As built”</td><td>reviews of safety, other systems and the spec; the whole-flow test</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -291,7 +322,8 @@
 </main>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-11-29T21:30:00Z", "summary": "First draft, for review" },
- { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-29T23:00:00Z", "summary": "Approved. Q1 to Q4 as recommended; Q5: a queue of runs is part of M6 (new section, F26 to F28)" }]
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-29T23:00:00Z", "summary": "Approved. Q1 to Q4 as recommended; Q5: a queue of runs is part of M6 (new section, F26 to F28)" },
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-11-30T15:00:00Z", "summary": "As built: section As built (focus and keys, held keys, the queue between runs, leaving, limits kept on a loan, exports, the bench during a run)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

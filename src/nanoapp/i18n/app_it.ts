@@ -959,6 +959,10 @@
         <translation>Non si può avviare</translation>
     </message>
     <message>
+        <source>Last opened</source>
+        <translation>Ultimo aperto</translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation>Vai al banco</translation>
     </message>
@@ -1322,10 +1326,6 @@
     <message>
         <source>Cannot be read</source>
         <translation>Non si può leggere</translation>
-    </message>
-    <message>
-        <source>Last used</source>
-        <translation>Ultimo aperto</translation>
     </message>
 </context>
 <context>

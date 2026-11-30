@@ -68,6 +68,33 @@ def settled(app: ShownApp, what: str) -> None:
     check(app, what)
 
 
+def bench_main(app: ShownApp) -> str:
+    """The item an open bench puts the focus on: its grid when it shows one, else its main action, else the Bench row."""
+    bench = app.bridges.bench
+    if app.find("instrumentGrid").isVisible():
+        return "instrumentGrid"
+    return "mainButton" if bench.nextStep != "" or bench.ready else "benchRow"
+
+
+def in_the_group(app: ShownApp, what: str) -> None:
+    """A group was opened: once its bench has finished opening, the focus is on the bench's main item.
+
+    The bench opens on a thread, so before that the focus is on the Bench row and after it on the main
+    action (when the bench has one): both orders end on the same item, which is what this waits for.
+    """
+    bench = app.bridges.bench
+    app.wait_until(
+        lambda: (
+            bench.active
+            and not bench.opening
+            and not bench.closing
+            and app.focus_name() == bench_main(app)
+        ),
+        f"the focus on {bench_main(app)} once the bench opened, after: {what} "
+        f"(on {app.focus_names()})",
+    )
+
+
 def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     from PySide6.QtCore import Qt
 
@@ -109,7 +136,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
             app, shell.group or app.find("groupGrid").property("model")[0]["path"]
         )
         check(app, what)
-        assert app.focus_name() == "benchRow", f"focus on the Bench row after: {what}"
+        in_the_group(app, what)
 
     check(app, "the start")
     app.find("groupGrid").setProperty("currentIndex", 0)
@@ -134,7 +161,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     app.key(Key.Key_Return)
     app.wait_until(lambda: shell.group == "Noise", "the finder goes to the group")
     settled(app, "the finder went to a group")
-    assert app.focus_name() == "benchRow"
+    in_the_group(app, "the finder went to a group")
     leave()
     app.type("n")
     opened("finder", "typing opens the finder")
@@ -163,7 +190,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
         if entry == "open":
             app.wait_until(lambda: shell.group != "", "the menu opened the group")
             settled(app, "menu: open")
-            assert app.focus_name() == "benchRow"
+            in_the_group(app, "menu: open")
             leave()
         elif entry == "inside":
             opened("newGroupDialog", "menu: new group inside")
@@ -278,6 +305,45 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     check(app, "the data folder back")
     assert app.focus_name() == "groupGrid"
     assert Workspace(data).users()
+
+
+def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_first(
+    bench_screen,  # noqa: ANN001
+) -> None:
+    from nanoapp import _bench_fake as bench_fake
+    from tests.bridges_support import until
+
+    screen = bench_screen(bench_fake.empty_view())
+    until(lambda: screen.bench.active, what="the bench opened")
+    screen.shown.wait_until(
+        lambda: screen.shown.focus_name() == "instrumentGrid", "the grid"
+    )
+    assert screen.shown.warnings == []
+
+
+def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_after(
+    bench_screen,  # noqa: ANN001
+) -> None:
+    """The open is held until the focus has settled on the Bench row, then it ends."""
+    import threading
+
+    from nanoapp import _bench_fake as bench_fake
+    from tests.bridges_support import until
+
+    released = threading.Event()
+    screen = bench_screen(bench_fake.empty_view(), setup=lambda live: released.wait(10))
+    try:
+        screen.shown.wait_until(
+            lambda: screen.shown.focus_name() == "benchRow", "the Bench row first"
+        )
+        assert not screen.bench.active
+    finally:
+        released.set()
+    until(lambda: screen.bench.active, what="the bench opened")
+    screen.shown.wait_until(
+        lambda: screen.shown.focus_name() == "instrumentGrid", "the grid"
+    )
+    assert screen.shown.warnings == []
 
 
 # --- the bench screen (M5 step 7) ------------------------------------------------------------------

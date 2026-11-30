@@ -959,6 +959,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Last opened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1321,10 +1325,6 @@
     </message>
     <message>
         <source>Cannot be read</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Last used</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

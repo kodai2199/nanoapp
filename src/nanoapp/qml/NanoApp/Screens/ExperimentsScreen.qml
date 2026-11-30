@@ -247,7 +247,7 @@ FocusScope {
                 problem: card.modelData.problem
                 file: card.modelData.file
                 tag: card.modelData.problem !== "" ? qsTr("Cannot be read")
-                    : card.modelData.ref === Experiments.lastUsed ? qsTr("Last used") : ""
+                    : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastOpened() : ""
                 tagTone: card.modelData.problem !== "" ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text

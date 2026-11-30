@@ -120,6 +120,11 @@ QtObject {
         }
     }
 
+    // The tag of the experiment opened last: the name the groups of the start screen give theirs.
+    function lastOpened() {
+        return qsTr("Last opened")
+    }
+
     // The name of a way out, on its button or link.
     function actionText(action) {
         switch (action) {

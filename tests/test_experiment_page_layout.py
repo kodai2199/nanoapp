@@ -233,6 +233,21 @@ def test_the_corner_words_of_the_cards_are_not_cut_in_a_run(
 
 @pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("size", SIZES)
+def test_the_title_of_the_details_card_is_never_cut_by_its_note(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "running", size=size)
+    speak(page, language)
+    title = page.screen.one("runDetailsTitle")
+    assert title.property("truncated") is False, title.property("text")
+    note = page.screen.one("fieldsCorner")
+    assert note.property("truncated") is False, note.property("text")
+    card = scene_rect(page.screen.one("runDetailsCard").item())
+    assert card.adjusted(-1, -1, 1, 1).contains(scene_rect(note.item()))
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
 def test_the_progress_line_wraps_and_cuts_nothing_above_the_plot(
     experiments_screen: Make, size: tuple[int, int], language: str
 ) -> None:

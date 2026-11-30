@@ -56,11 +56,25 @@ Rectangle {
         width: parent.width - Theme.space4 * 2
         spacing: Theme.space3
 
-        RowLayout {
-            spacing: Theme.space2
+        // The title is never cut: the note goes under it when the two do not fit on one line.
+        GridLayout {
+            id: head
+            readonly property bool oneLine: !corner.visible
+                || titleLabel.implicitWidth + columnSpacing + cornerSize.width <= width
+            columns: oneLine ? 2 : 1
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space1
             Layout.fillWidth: true
 
+            // The note's width on one line (a wrapped label's own width depends on the choice).
+            TextMetrics {
+                id: cornerSize
+                font: corner.font
+                text: corner.text
+            }
             AppLabel {
+                id: titleLabel
+                objectName: "runDetailsTitle"
                 text: root.title
                 role: "name"
                 elide: Text.ElideRight
@@ -68,10 +82,13 @@ Rectangle {
                 Layout.minimumWidth: 0
             }
             AppLabel {
+                id: corner
                 objectName: "fieldsCorner"
                 visible: root.cornerText !== ""
                 text: root.cornerText
                 role: "muted"
+                wrap: !head.oneLine
+                Layout.fillWidth: !head.oneLine
             }
         }
         RowLayout {

@@ -10,14 +10,21 @@ Rectangle {
     objectName: "runLogCard"
 
     property var lines: []
+    // A live log instead of `lines`: a model with the four roles that the caller owns (the run's).
+    property var source: null
     readonly property alias view: log
     signal copied(string text)
 
     onLinesChanged: root.fill()
+    onSourceChanged: root.fill()
     Component.onCompleted: root.fill()
 
     // The view wants a model that has its roles once it has a line: a list model, filled in one go.
     function fill() {
+        if (source !== null) {
+            log.model = source
+            return
+        }
         linesModel.clear()
         if (lines.length > 0)
             for (const line of lines)
@@ -46,7 +53,7 @@ Rectangle {
     }
     AppLabel {
         objectName: "runLogEmpty"
-        visible: root.lines.length === 0
+        visible: log.lineCount === 0
         anchors.centerIn: parent
         text: qsTr("The log is empty")
         role: "muted"

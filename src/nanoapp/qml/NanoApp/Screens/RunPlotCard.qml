@@ -23,6 +23,13 @@ Rectangle {
     property bool idle: false
     property string idleText
     property bool detailsOpen: false
+    // A run that goes: the progress (`progressLeft`, `progressMiddle`, `progressRight`, `progressValue`, -1 for
+    // no bar) takes the result line's place above the plot.
+    property bool going: false
+    property string progressLeft
+    property string progressMiddle
+    property string progressRight
+    property real progressValue: -1
     property string emptyText: qsTr("No points were saved")
     default property alias actions: result.actions
     readonly property alias plotItem: plot
@@ -134,13 +141,24 @@ Rectangle {
         }
         Rectangle {
             implicitHeight: Theme.focusWidth
-            color: root.idle ? Theme.divider : root.resultTone === "done" ? Theme.success : root.resultTone === "stopped" ? Theme.warning : Theme.danger
+            color: root.idle || root.going ? Theme.divider : root.resultTone === "done" ? Theme.success : root.resultTone === "stopped" ? Theme.warning : Theme.danger
             Layout.fillWidth: true
+        }
+        AppProgress {
+            objectName: "runProgress"
+            visible: root.going
+            leftText: root.progressLeft
+            middleText: root.progressMiddle
+            rightText: root.progressRight
+            value: root.progressValue
+            Layout.fillWidth: true
+            Layout.margins: Theme.space3
+            Layout.minimumWidth: 0
         }
         AppResultLine {
             id: result
             objectName: "runResult"
-            visible: !root.idle
+            visible: !root.idle && !root.going
             tone: root.resultTone
             text: root.resultText
             detail: root.resultDetail

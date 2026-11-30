@@ -17,7 +17,6 @@ CONTROLS = QML / "Controls"
 
 # Allow-lists: name -> why it stays without a user.
 COMPONENTS: dict[str, str] = {
-    "AppProgress": "used by the run screens (M6 step 8 and 9)",
     "AppQueueRow": "used by the run screens (M6 step 8 and 9)",
 }
 TOKENS: dict[str, str] = {}
@@ -65,10 +64,9 @@ for _member in (
     )
 
 for _member in (
-    "unavailable state busy runTitle runName points doneCount total progress elapsed remaining "
-    "result awakeProblem noLimits simulated plot leaving leaveFacts leaveCanForce leaveReason "
-    "log ended runAgain leaveStay leaveConfirm leaveAnyway pause resume stop showFolder "
-    "copyDetails useValues setPlot export"
+    "unavailable runTitle runName result awakeProblem noLimits simulated leaving leaveFacts "
+    "leaveCanForce leaveReason ended runAgain leaveStay leaveConfirm leaveAnyway showFolder "
+    "copyDetails useValues export"
 ).split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"

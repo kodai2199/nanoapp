@@ -58,8 +58,7 @@ Rectangle {
             }
             AppButton {
                 objectName: "defaultsButton"
-                visible: root.editable
-                enabled: !root.locked
+                visible: root.editable && !root.locked
                 text: qsTr("Defaults")
                 variant: "quiet"
                 small: true
@@ -67,7 +66,7 @@ Rectangle {
             }
             AppLabel {
                 objectName: "parametersCorner"
-                visible: root.cornerText !== "" && !root.editable
+                visible: root.cornerText !== "" && (!root.editable || root.locked)
                 text: root.cornerText
                 role: "muted"
                 elide: Text.ElideLeft

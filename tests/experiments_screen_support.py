@@ -185,12 +185,19 @@ def experiments_screen(
         size: tuple[int, int] | None = None,
         slow: bool = False,
         real_open: bool = False,
+        state: str = "",
     ) -> ExperimentsScreen:
-        scene = run_fake.Scene(
-            tuple(offers) if offers is not None else run_fake.STATES["list"]().offers,
-            bench=bench,
-        )
-        seams = run_fake.Seams("list", scene)
+        if state:  # one of the fake's states, as `run_fake.seams(state)` builds it
+            scene = run_fake.STATES[state]()
+            bench = scene.bench
+        else:
+            scene = run_fake.Scene(
+                tuple(offers)
+                if offers is not None
+                else run_fake.STATES["list"]().offers,
+                bench=bench,
+            )
+        seams = run_fake.Seams(state or "list", scene)
         workspace = Workspace(tmp_path / "data")
         user = workspace.create_user(PERSON)
         group = workspace.group_folder(user, GROUP)

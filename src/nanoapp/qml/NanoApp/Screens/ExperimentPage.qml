@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQml
 import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
@@ -18,6 +19,9 @@ FocusScope {
     readonly property var experiment: Run.experiment
     readonly property var parameters: root.experiment.parameters ?? []
     readonly property var blocker: Run.blocker
+    readonly property bool going: Run.busy
+    // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
+    readonly property bool canPause: Run.state === "running" || Run.state === "paused"
     readonly property bool blocked: root.blocker.code !== undefined
     readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.blocker, root.parameters),
         action: ExperimentWords.startAction(root.blocker) }) : ({ text: "", action: "" })
@@ -40,6 +44,7 @@ FocusScope {
     readonly property alias fields: fieldsCard
     readonly property alias plotCard: plotCard
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
+    readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     readonly property real leftWidth: Math.max(Theme.cardMinWidth, Math.round((column.width - Theme.gridGap) / 3))
     readonly property var hints: [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
@@ -78,11 +83,19 @@ FocusScope {
         return true
     }
 
+    function pauseOrResume() {
+        if (Run.state === "paused")
+            Run.resume()
+        else if (root.canPause)
+            Run.pause()
+    }
+
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
     function start() {
         root.message = ""
         fieldsCard.commit()
-        Run.start()
+        if (!root.going)
+            Run.start()
     }
 
     // The line's way out.
@@ -115,6 +128,13 @@ FocusScope {
             readings: entry.readings.map(item => qsTr("%1 %2").arg(item.name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ") }
     }
 
+    // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.
+    readonly property var heldRoles: Run.usedRoles.map(name => {
+        const entry = Bench.roles.find(item => item.name === name)
+        const reading = entry ? entry.readings.find(item => !isNaN(parseFloat(item.value))) : undefined
+        return reading ? { role: name, value: reading.value, unit: reading.unit } : null
+    }).filter(item => item !== null)
+
     function syncRoles() {
         const next = Run.usedRoles.map(name => root.roleRow(name))
         if (JSON.stringify(next) !== JSON.stringify(root.roleRows))
@@ -137,12 +157,23 @@ FocusScope {
     onVisibleChanged: if (visible) root.message = ""
     Component.onCompleted: root.syncRoles()
 
+    // Alt+1 .. Alt+9 choose a plot, also from a text field (which would type the digit): a shortcut, not a key.
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequence: "Alt+" + (index + 1)
+            enabled: root.visible && Run.plots.length > 1
+            onActivated: plotCard.choose(index)
+        }
+    }
     Connections {
         target: Run
         function onRefused(action, code, detail) {
             root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        function onPlotChanged() { plotCard.choose(Run.plot) }
     }
     Connections {
         target: Bench
@@ -153,9 +184,17 @@ FocusScope {
         function onLanguageChanged() { root.syncRoles() }
     }
 
+    // A key a text field uses never gets here (the field takes it): Space pauses only off a field. The
+    // test for the field is the focused item's own, so a space typed in the Notes is text.
     Keys.onPressed: event => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
             root.start()
+            event.accepted = true
+        } else if (event.key === Qt.Key_Period && (event.modifiers & Qt.ControlModifier) && root.going) {
+            Run.stop()
+            event.accepted = true
+        } else if (event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier && root.going && !root.inField) {
+            root.pauseOrResume()
             event.accepted = true
         }
     }
@@ -191,8 +230,8 @@ FocusScope {
 
                 AppTag {
                     objectName: "stateTag"
-                    text: qsTr("Ready to configure")
-                    tone: "accent"
+                    text: root.going ? RunWords.going(Run.state) : qsTr("Ready to configure")
+                    tone: root.going ? RunWords.goingTone(Run.state) : "accent"
                 }
             }
 
@@ -218,6 +257,7 @@ FocusScope {
                     AppButton {
                         id: startButton
                         objectName: "startButton"
+                        visible: !root.going
                         text: qsTr("Start")
                         variant: "accent"
                         large: true
@@ -227,8 +267,44 @@ FocusScope {
                         onClicked: root.start()
                     }
                     RowLayout {
+                        spacing: Theme.space2
+                        visible: root.going
+                        Layout.alignment: Qt.AlignRight
+                        Layout.minimumWidth: implicitWidth // the two buttons stay whole
+
+                        AppButton {
+                            id: pauseButton
+                            objectName: "pauseButton"
+                            text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
+                            large: true
+                            enabled: root.canPause
+                            keys: [KeyLabels.space]
+                            onClicked: root.pauseOrResume()
+                        }
+                        AppButton {
+                            id: stopButton
+                            objectName: "stopButton"
+                            text: qsTr("Stop")
+                            variant: "danger"
+                            large: true
+                            keys: [KeyLabels.ctrlPeriod]
+                            onClicked: Run.stop()
+                        }
+                    }
+                    AppLabel {
+                        objectName: "pausedLine"
+                        visible: Run.state === "paused" && root.heldRoles.length > 0
+                        text: RunWords.pausedText(root.heldRoles)
+                        color: Theme.warning
+                        font.features: Theme.tabularDigits
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0 // wraps to the buttons' width, never widens the header
+                        Layout.minimumWidth: 0
+                    }
+                    RowLayout {
                         objectName: "startLineRow"
-                        visible: root.blocked
+                        visible: root.blocked && !root.going
                         spacing: Theme.space2
                         Layout.fillWidth: true
 
@@ -291,6 +367,7 @@ FocusScope {
                         id: paramsCard
                         editable: true
                         locked: Run.locked
+                        cornerText: qsTr("Locked in a run")
                         parameters: root.parameters
                         values: Run.values
                         problems: root.problemTexts
@@ -302,7 +379,7 @@ FocusScope {
                         id: fieldsCard
                         editable: true
                         locked: Run.locked
-                        cornerText: qsTr("all optional")
+                        cornerText: Run.locked ? qsTr("Notes stay editable") : qsTr("all optional")
                         name: Run.name
                         sample: Run.sample
                         notes: Run.notes
@@ -322,11 +399,24 @@ FocusScope {
 
                     RunPlotCard {
                         id: plotCard
+                        onCurrentPlotChanged: if (Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
                         idle: Run.plots.length === 0
+                        going: root.going
+                        progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
+                        progressMiddle: qsTr("%1 elapsed").arg(RunWords.duration(Run.elapsed))
+                        progressRight: Run.progress >= 0 && Run.remaining >= 0 ? qsTr("about %1 left").arg(RunWords.duration(Run.remaining)) : ""
+                        progressValue: Run.progress
                         idleText: qsTr("Not started")
                         emptyText: qsTr("The plot appears when the run starts")
                         plots: Run.plots.length > 0 ? Run.plots
                             : (root.experiment.plots ?? []).map(item => ({ title: qsTr("%1 against %2").arg(item.y).arg(item.x), feed: null, logY: false }))
+                    }
+                    RunLogCard {
+                        id: logCard
+                        source: Run.log
+                        visible: Run.state !== "idle"
+                        Layout.preferredHeight: Theme.cardHeight * 2
+                        onCopied: text => root.copyText(text)
                     }
                     RunInstrumentsCard {
                         id: instrumentsCard

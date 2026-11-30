@@ -128,7 +128,7 @@ Rectangle {
             id: notesArea
             objectName: "runNotes"
             label: qsTr("Notes")
-            readOnly: !root.notesEditable || root.locked
+            readOnly: !root.notesEditable
             text: root.notes
             field.objectName: "runNotesInput"
             field.onActiveFocusChanged: if (!field.activeFocus) root.commit()

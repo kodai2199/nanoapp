@@ -22,6 +22,32 @@ QtObject {
         }
     }
 
+    // A run that goes, in one word: what the header's tag and the status line say (the bridge's `state`).
+    function going(code) {
+        switch (code) {
+        case "starting":
+            return qsTr("Starting")
+        case "running":
+            return qsTr("Running")
+        case "paused":
+            return qsTr("Paused")
+        case "stopping":
+            return qsTr("Stopping")
+        case "making safe":
+            return qsTr("Bringing instruments safe")
+        default:
+            return ""
+        }
+    }
+
+    // A held run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
+    function pausedText(rows) {
+        return qsTr("Paused · %1").arg(rows.map(row => qsTr("%1 at %2 %3").arg(row.role).arg(row.value).arg(row.unit)).join(", "))
+    }
+    function goingTone(code) {
+        return code === "running" || code === "starting" ? "accent" : "warning"  // lint-ok: a name or a tone code, not shown
+    }
+
     // The tone of the tag that carries an ending (AppRunRow and AppResultLine pick their own from the code).
     function endingTone(code) {
         return code === "done" ? "success" : code === "stopped" || code === "interrupted" ? "warning"  // lint-ok: a name or a tone code, not shown
@@ -59,6 +85,14 @@ QtObject {
         if (item.ending === "running")
             found.push({ text: ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
         return found
+    }
+
+    // Seconds as "00:38" (minutes and seconds; "1:05:00" from an hour on).
+    function duration(seconds) {
+        const whole = Math.max(0, Math.floor(seconds))
+        const two = value => (value < 10 ? "0" : "") + value
+        return whole >= 3600 ? Math.floor(whole / 3600) + ":" + two(Math.floor(whole / 60) % 60) + ":" + two(whole % 60)
+            : two(Math.floor(whole / 60)) + ":" + two(whole % 60)
     }
 
     function pointsText(count) {

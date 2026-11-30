@@ -397,4 +397,34 @@ QtObject {
             return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(problem(held.problems[names[0]]))
         return held.sentence ?? qsTr("Cannot start")
     }
+
+    // Leaving the group while a run goes or entries wait (`Run.leaveFacts`, `leaveReason`).
+    function leaveRun(title) {
+        return qsTr("A run is going: %1. Stop it and leave?").arg(title)
+    }
+
+    function leaveQueue(count) {
+        return qsTr("%n run(s) are waiting in the queue and will be dropped.", "", count)
+    }
+
+    function leaveConfirm(running) {
+        return running ? qsTr("Stop and leave") : qsTr("Leave")
+    }
+
+    function leaveReason(code) {
+        return code === "abandon-failed" ? qsTr("The run's program would not end.") : ""
+    }
+
+    // What the forced way out left behind (`refused("leaveAnyway", "abandoned", ...)`).
+    function leftRun(title) {
+        return qsTr("The group was closed and the run %1 was abandoned.").arg(title)
+    }
+
+    function leftWorkers(count) {
+        return qsTr("%n program(s) of the run may still be alive.", "", count)
+    }
+
+    function leftInstruments(names) {
+        return qsTr("Instruments lent to the run and not given back: %1.").arg(names.join(", "))
+    }
 }

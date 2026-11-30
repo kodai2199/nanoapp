@@ -22,6 +22,7 @@ InstrumentDialogs 1.0 InstrumentDialogs.qml
 InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml
 NoLimitsDialog 1.0 NoLimitsDialog.qml
 ZeroingSheet 1.0 ZeroingSheet.qml
+LeavingSheet 1.0 LeavingSheet.qml
 BenchChannelCard 1.0 BenchChannelCard.qml
 BenchLimitField 1.0 BenchLimitField.qml
 singleton Messages 1.0 Messages.qml

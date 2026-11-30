@@ -27,8 +27,8 @@ FocusScope {
     readonly property Item lastItem: root.showList ? lookAgain : root.none ? emptyLook : null
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
     readonly property var hints: root.showList
-        ? [{ keys: [KeyLabels.enter], label: qsTr("open") },
-           { keys: KeyLabels.vertical, label: qsTr("move") },
+        ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
+           { keys: [KeyLabels.enter], label: qsTr("open") },
            { keys: ["1", "2", "3"], label: qsTr("sections") }]
         : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
     // The last refusal, as a sentence.

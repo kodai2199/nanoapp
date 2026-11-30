@@ -15,7 +15,7 @@ ApplicationWindow {
     readonly property bool inGroup: Shell.group !== ""
     readonly property bool overlayOpen: newUser.opened || newGroup.opened || removeUser.opened
         || removeGroup.opened || settings.opened || finder.opened || menu.opened || bench.overlayOpen
-        || runsScreen.overlayOpen
+        || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
     // A failure outside a dialog, as a sentence.
     // The data folder cannot be used: nothing can be made in it.
     readonly property bool blocked: Settings.problem !== ""
@@ -53,6 +53,9 @@ ApplicationWindow {
     property bool byKeyboard: true
 
     function focusMain() {
+        // Behind the sheet of a way out under way nothing takes focus (it settles when it closes).
+        if (leavingSheet.opened)
+            return
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
         if (win.inGroup && Shell.section === "runs") {
             if (!runsScreen.focusMain(reason))
@@ -221,11 +224,78 @@ ApplicationWindow {
         Bench.leave()
     }
 
+    // A run opened in the Runs section, and over: its exports are the ones to offer.
+    readonly property bool runsOpened: Shell.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.ending !== "running"
+
+    // Commands of a run and the queue, only while they can act (the finder lists them as they are).
+    readonly property var runCommands: {
+        if (!win.inGroup)
+            return []
+        const list = []
+        const free = !Run.busy && Run.leaving === "" && !Queue.on
+        for (const offer of Experiments.offers) {
+            if (offer.canStart && free)
+                list.push({ id: "experiment-start:" + offer.ref, title: qsTr("Start %1").arg(offer.name) }) // lint-ok: experiment-start: is a command's id, not shown
+        }
+        for (const offer of Experiments.offers) {
+            if (offer.problem === "")
+                list.push({ id: "experiment-open:" + offer.ref, title: qsTr("Open %1").arg(offer.name) }) // lint-ok: experiment-open: is a command's id, not shown
+        }
+        const asking = Run.leaving !== ""
+        if (Run.busy && !asking)
+            list.push({ id: "run-stop", title: qsTr("Stop the run") }) // lint-ok: run-stop is a command's id, not shown
+        if (Run.state === "running" && !asking)
+            list.push({ id: "run-pause", title: qsTr("Pause") }) // lint-ok: run-pause is a command's id, not shown
+        if (Run.state === "paused" && !asking)
+            list.push({ id: "run-resume", title: qsTr("Resume") }) // lint-ok: run-resume is a command's id, not shown
+        if (Run.experiment.ref !== undefined && !asking && (Run.canStart || Run.busy || Queue.on))
+            list.push({ id: "queue-add", title: qsTr("Add to queue") }) // lint-ok: queue-add is a command's id, not shown
+        if (!Queue.on && !Run.busy && !asking && Queue.waiting > 0)
+            list.push({ id: "queue-run", title: qsTr("Run the queue") }) // lint-ok: queue-run is a command's id, not shown
+        if ((win.runsOpened || (Shell.section !== "runs" && Run.result.state !== undefined)) && !Run.busy && !asking) {
+            list.push({ id: "export-csv", title: qsTr("Export as CSV") }, // lint-ok: export-csv is a command's id, not shown
+                { id: "export-feather", title: qsTr("Export as Feather") }, // lint-ok: export-feather is a command's id, not shown
+                { id: "export-png", title: qsTr("Export as PNG") }) // lint-ok: export-png is a command's id, not shown
+        }
+        return list
+    }
+
+    onRunCommandsChanged: win.registerCommands()
+
+    // A command of a run: true when `id` was one.
+    function runRunCommand(id) {
+        if (id.startsWith("experiment-start:")) {
+            Experiments.open(id.substring(17))
+            experimentPage.start()
+        } else if (id.startsWith("experiment-open:")) {
+            Experiments.open(id.substring(16))
+        } else if (id === "run-stop") {
+            Run.stop()
+        } else if (id === "run-pause") {
+            Run.pause()
+        } else if (id === "run-resume") {
+            Run.resume()
+        } else if (id === "queue-add") {
+            win.pageClosed = false
+            win.chooseSection("experiments") // lint-ok: code, not shown
+            experimentPage.addToQueue()
+        } else if (id === "queue-run") {
+            Queue.run()
+        } else if (id.startsWith("export-")) {
+            win.runsOpened ? Runs.export(id.substring(7)) : Run.export(id.substring(7))
+        } else {
+            return false
+        }
+        return true
+    }
+
     function runCommand(id) {
         if (id.startsWith("section-")) {
             win.chooseSection(id.substring(8))
             return
         }
+        if (win.runRunCommand(id))
+            return
         if (id === "new-group") {
             win.askNewGroup("")
         } else if (id === "new-user") {
@@ -272,6 +342,7 @@ ApplicationWindow {
                           { id: "section-experiments", title: qsTr("Go to experiments") }, // lint-ok: section-experiments are codes or formats, not shown
                           { id: "section-runs", title: qsTr("Go to runs") }) // lint-ok: section-runs are codes or formats, not shown
         }
+        commands.push(...win.runCommands)
         Finder.setCommands(commands)
     }
 
@@ -282,6 +353,12 @@ ApplicationWindow {
     }
 
     function finderIcon(entry) {
+        if (entry.kind === "command" && entry.command.startsWith("export-"))
+            return "external-link" // lint-ok: an icon name, not shown
+        if (entry.kind === "command" && (entry.command.startsWith("experiment-") || entry.command.startsWith("run-")))
+            return "flask-conical" // lint-ok: an icon name, not shown
+        if (entry.kind === "command" && entry.command.startsWith("queue-"))
+            return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "user")
             return ""
         if (entry.kind === "group")
@@ -773,6 +850,10 @@ ApplicationWindow {
             Groups.remove(path, runs)
             win.changed()
         }
+    }
+
+    LeavingSheet {
+        id: leavingSheet
     }
 
     SettingsSheet {

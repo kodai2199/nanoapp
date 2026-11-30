@@ -424,6 +424,18 @@ def test_the_log_card_shows_the_lines_and_follows_the_end(
     assert page.run.log.rowCount() == 44
 
 
+@pytest.mark.parametrize(("state", "lines"), [("running", 4), ("paused", 5)])
+def test_the_log_card_draws_its_lines_during_a_run_and_when_held(
+    experiments_screen: Make, state: str, lines: int
+) -> None:
+    """The delegates exist (the lines are drawn), not only the count the view reports."""
+    page = open_run(experiments_screen, state)
+    screen = page.screen
+    until(lambda: len(screen.items("lineText")) == lines, what="the lines drawn")
+    assert screen.one("runLog").property("lineCount") == lines
+    assert all(item.property("visible") for item in screen.items("lineText"))
+
+
 def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen

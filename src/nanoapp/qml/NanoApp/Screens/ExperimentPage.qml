@@ -60,13 +60,18 @@ FocusScope {
     property string message
     // What the last export wrote, said quietly under the result line until a run begins.
     property string exportNote
-    // Focus sat on Pause or Stop when it last moved: when the run ends they go and Run again takes it.
-    property bool goingHadFocus: false
+    // What the run's buttons show: set once, in `onGoingChanged`, after the focus is read there.
+    property bool showGoing: false
+    // The run ended with the focus on Pause or Stop and Run again has not taken it yet.
+    property bool focusPending: false
+    // Where the focus waits meanwhile: Run again takes it from there, and only from there.
+    property Item parkedOn: null
+    readonly property string ref: root.experiment.ref ?? ""
     property Item prevItem
     property Item nextItem
     readonly property Item firstItem: backButton
     readonly property Item lastItem: plotCard.plotItem
-    readonly property bool overlayOpen: exportMenu.opened
+    readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened
     readonly property alias body: body
     readonly property alias fields: fieldsCard
     readonly property alias plotCard: plotCard
@@ -74,9 +79,21 @@ FocusScope {
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     readonly property real leftWidth: Math.max(Theme.cardMinWidth, Math.round((column.width - Theme.gridGap) / 3))
-    readonly property var hints: [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
-        { keys: [KeyLabels.esc], label: qsTr("all experiments") },
-        { keys: ["1", "2", "3"], label: qsTr("sections") }]
+    readonly property var hints: {
+        if (root.going)
+            return [{ keys: [KeyLabels.space], label: Run.state === "paused" ? qsTr("resume") : qsTr("pause") },
+                    { keys: [KeyLabels.ctrlPeriod], label: qsTr("stop") },
+                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
+        if (root.afterRun)
+            return [{ keys: [KeyLabels.enter], label: qsTr("run again") },
+                    { keys: [KeyLabels.ctrlE], label: qsTr("export") },
+                    { keys: [KeyLabels.esc], label: qsTr("all experiments") },
+                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
+        return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
+                { keys: [KeyLabels.ctrlShiftEnter], label: qsTr("add to queue") },
+                { keys: [KeyLabels.esc], label: qsTr("all experiments") },
+                { keys: ["1", "2", "3"], label: qsTr("sections") }]
+    }
 
     signal back
     signal goTo(string section)
@@ -103,6 +120,10 @@ FocusScope {
 
     // The first thing to type in; Start never takes the focus first (a held Enter must not start a run).
     function focusMain(reason) {
+        if (root.focusPending && !root.going) {
+            root.settleAfterRun()
+            return true
+        }
         const first = root.named(paramsCard, "parameterInput") // lint-ok: an item's name, not shown
             ?? root.named(fieldsCard, "runNameInput") // lint-ok: an item's name, not shown
         const target = first ?? backButton
@@ -117,16 +138,40 @@ FocusScope {
             Run.pause()
     }
 
-    // the buttons of a run are gone: focus they had goes to Run again, unless it sits elsewhere now.
-    function refocusRunAgain() {
-        if (!root.goingHadFocus || root.going)
-            return
-        if (root.focused && root.focused.visible) {
-            root.goingHadFocus = false
-        } else if (runAgainButton.visible && runAgainButton.enabled) {
-            runAgainButton.forceActiveFocus(Qt.TabFocusReason)
-            root.goingHadFocus = false
+    // The first result action, else Back: where the focus waits for Run again.
+    function parkItem() {
+        for (const item of [exportButton, showButton, openInRunsButton]) {
+            if (item.visible && item.enabled)
+                return item
         }
+        return backButton
+    }
+
+    // The run ended with the focus on its buttons (gone now): it goes to Run again, or waits
+    // on a result action until Run again can have it.
+    function settleAfterRun() {
+        if (!root.focusPending)
+            return
+        if (runAgainButton.visible && runAgainButton.enabled) {
+            root.focusPending = false
+            root.parkedOn = null
+            runAgainButton.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
+        root.parkedOn = root.parkItem()
+        root.parkedOn.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // Run again is there and can be pressed: it takes the focus if it waits, or if there is
+    // none; a person who moved on keeps the place.
+    function runAgainReady() {
+        if (!root.focusPending || !runAgainButton.visible || !runAgainButton.enabled)
+            return
+        const now = root.focused
+        if (now === root.parkedOn || !now || now === root || !now.visible || !now.enabled)
+            runAgainButton.forceActiveFocus(Qt.TabFocusReason)
+        root.focusPending = false
+        root.parkedOn = null
     }
 
     // Start or Run again was pressed and went with the run, or the focus sat in the form that is locked now:
@@ -234,20 +279,36 @@ FocusScope {
             body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
     }
 
-    onFocusedChanged: {
-        root.reveal(root.focused)
-        if (root.focused)
-            root.goingHadFocus = root.holds(goingRow, root.focused)
+    onFocusedChanged: root.reveal(root.focused)
+    onRefChanged: {
+        root.focusPending = false
+        root.parkedOn = null
     }
     onGoingChanged: {
         if (root.going) {
             root.exportNote = ""
+            root.showGoing = true
+            // the gap between two runs of the queue: the focus waited, Stop is back
+            if (root.focusPending && root.parkedOn && root.focused === root.parkedOn)
+                stopButton.forceActiveFocus(Qt.TabFocusReason)
+            root.focusPending = false
+            root.parkedOn = null
             Qt.callLater(root.keepFocusInRun)
-        } else
-            Qt.callLater(root.refocusRunAgain)
+        } else {
+            // decided once, while Pause and Stop are still shown
+            const had = root.holds(goingRow, root.focused)
+            root.showGoing = false
+            if (had) {
+                root.focusPending = true
+                root.settleAfterRun()
+            }
+        }
     }
     onVisibleChanged: if (visible) root.message = ""
-    Component.onCompleted: root.syncRoles()
+    Component.onCompleted: {
+        root.showGoing = root.going
+        root.syncRoles()
+    }
 
     // Alt+1 .. Alt+9 choose a plot, also from a text field (which would type the digit): a shortcut, not a key.
     Instantiator {
@@ -388,14 +449,15 @@ FocusScope {
                     AppButton {
                         id: runAgainButton
                         objectName: "runAgainButton"
-                        visible: root.afterRun && !Queue.on
+                        visible: root.ended && !root.showGoing && !Queue.on
                         text: qsTr("Run again")
                         variant: "accent"
                         large: true
                         enabled: Run.canStart
                         keys: [KeyLabels.enter]
                         Layout.alignment: Qt.AlignRight
-                        onEnabledChanged: if (enabled) Qt.callLater(root.refocusRunAgain)
+                        onEnabledChanged: root.runAgainReady()
+                        onVisibleChanged: root.runAgainReady()
                         onClicked: root.runAgain()
                     }
                     AppLabel {
@@ -405,13 +467,13 @@ FocusScope {
                         color: Theme.textSecondary
                         horizontalAlignment: Text.AlignRight
                         wrap: true
-                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignRight
                         Layout.minimumWidth: 0
                     }
                     RowLayout {
                         spacing: Theme.space2
                         id: goingRow
-                        visible: root.going
+                        visible: root.showGoing
                         Layout.alignment: Qt.AlignRight
                         Layout.minimumWidth: implicitWidth // the two buttons stay whole
 
@@ -420,7 +482,9 @@ FocusScope {
                             objectName: "pauseButton"
                             text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
                             large: true
-                            enabled: root.canPause
+                            // stays on until the run says it is over (`going`), or the focus on it would fall
+                            // before the page has read it
+                            enabled: root.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
                             keys: [KeyLabels.space]
                             onClicked: root.pauseOrResume()
                         }
@@ -582,7 +646,7 @@ FocusScope {
                         id: plotCard
                         onCurrentPlotChanged: if (Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
                         idle: Run.plots.length === 0 && !root.ended
-                        going: root.going
+                        going: root.showGoing
                         progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
                         progressMiddle: qsTr("%1 elapsed").arg(RunWords.duration(Run.elapsed))
                         progressRight: Run.progress >= 0 && Run.remaining >= 0 ? qsTr("about %1 left").arg(RunWords.duration(Run.remaining)) : ""
@@ -609,6 +673,7 @@ FocusScope {
                             onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
                         }
                         AppButton {
+                            id: showButton
                             objectName: "showButton"
                             text: qsTr("Show in the file manager")
                             iconName: "folder"
@@ -616,6 +681,7 @@ FocusScope {
                             onClicked: Run.showFolder()
                         }
                         AppButton {
+                            id: openInRunsButton
                             objectName: "openInRunsButton"
                             text: qsTr("Open in Runs")
                             iconName: "list"

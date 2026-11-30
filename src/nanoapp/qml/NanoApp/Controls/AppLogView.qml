@@ -20,7 +20,7 @@ Item {
     property bool following: true
     // The lines that came since the user scrolled away from the end.
     readonly property int newLines: following ? 0 : Math.max(0, view.count - seen)
-    readonly property int lineCount: view.count
+    readonly property int lineCount: lines.count
     // The chosen lines, as display rows from `selFrom` to `selTo` (-1 when none).
     readonly property int selFrom: anchorRow < 0 ? -1 : Math.min(anchorRow, currentRow)
     readonly property int selTo: anchorRow < 0 ? -1 : Math.max(anchorRow, currentRow)

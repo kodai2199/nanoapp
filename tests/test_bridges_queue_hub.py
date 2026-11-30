@@ -2,7 +2,6 @@
 (M6 step 8b)."""
 
 import threading
-import time
 from types import SimpleNamespace
 
 from nanoapp_core.runqueue import RunQueue
@@ -250,8 +249,7 @@ def test_nothing_waits_on_the_window_thread_for_a_slow_check(
         return original(request)
 
     control.check = slow  # type: ignore[method-assign]
-    started = time.monotonic()
-    queue.add()
-    assert time.monotonic() - started < 1.0
+    queue.add()  # the check cannot end before `gate.set()`: add did not wait for it
+    assert queue.waiting == 0
     gate.set()
     until(lambda: queue.waiting == 1, what="the entry")

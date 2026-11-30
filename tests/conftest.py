@@ -303,19 +303,35 @@ class ShownWindow:
         return names[0] if names else ""
 
     def click(self, item: Any) -> None:
-        """Click the middle of `item`, where it is once the layout waiting to be polished is done."""
+        """Click the middle of `item`, once its layout is polished."""
+        self.click_at(item)
+
+    def click_at(
+        self,
+        item: Any,
+        button: Any = None,
+        across: float = 0.5,
+        double: bool = False,
+    ) -> None:
+        """Click `item` at `across` of its width, middle of its height.
+
+        `button` is the left one unless given; `double` sends a double click."""
         from PySide6.QtCore import QPointF, Qt
         from PySide6.QtTest import QTest
 
-        # A layout is polished at the next frame, not by the event loop: a click that works out its
-        # point before that hits where the item was (a card still `-10` wide), and nothing.
+        # The layout is polished on the next frame, not by the event loop: a click
+        # that works out its point before then hits where the item was (a card
+        # still 0 wide), and nothing. So draw a frame first.
         self.window.grabWindow()
-        centre = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
-        QTest.mouseClick(
+        point = item.mapToScene(
+            QPointF(item.width() * across, item.height() / 2)
+        ).toPoint()
+        send = QTest.mouseDClick if double else QTest.mouseClick
+        send(
             self.window,
-            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton if button is None else button,
             Qt.KeyboardModifier.NoModifier,
-            centre,
+            point,
         )
         self.settle()
 

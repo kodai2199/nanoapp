@@ -751,8 +751,7 @@ def test_in_a_card_grid_the_instrument_card_behaves_as_the_select_card(
 def test_the_instrument_card_asks_for_a_menu_with_its_button_and_a_right_click(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
 
     shown = show_window(CARD, scheme=scheme, height=700)
     card = shown.find("card")
@@ -763,11 +762,7 @@ def test_the_instrument_card_asks_for_a_menu_with_its_button_and_a_right_click(
     assert more.property("opacity") == 1
     shown.click(more)
     assert len(asked) == 1
-    point = card.mapToScene(QPointF(card.width() / 3, card.height() / 2)).toPoint()
-    QTest.mouseClick(
-        shown.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
+    shown.click_at(card, Qt.MouseButton.RightButton, across=1 / 3)
     assert len(asked) == 2
 
 

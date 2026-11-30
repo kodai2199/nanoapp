@@ -128,8 +128,7 @@ Column {
 def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
     show_window: Callable[..., Any], scheme: str, name: str
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
 
     shown = show_window(MENUS, scheme=scheme)
     item = shown.find(name)
@@ -140,11 +139,7 @@ def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
     assert more.property("height") >= TARGET_HEIGHT
     shown.click(more)
     assert item.property("asked") == 1
-    point = item.mapToScene(QPointF(item.width() / 3, item.height() / 2)).toPoint()
-    QTest.mouseClick(
-        shown.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
+    shown.click_at(item, Qt.MouseButton.RightButton, across=1 / 3)
     assert item.property("asked") == 2
     item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
     shown.key(Qt.Key.Key_Menu)
@@ -286,8 +281,6 @@ def test_the_grid_scrolls_the_current_card_into_view(
 def test_clicking_a_card_selects_it_and_a_double_click_activates_it(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
 
     shown = show_grid(show_window, scheme, 2)
     grid = shown.find("grid")
@@ -295,11 +288,7 @@ def test_clicking_a_card_selects_it_and_a_double_click_activates_it(
     shown.click(card)
     assert grid.property("currentIndex") == 3
     assert card.property("selected") is True
-    point = card.mapToScene(QPointF(card.width() / 2, card.height() / 2)).toPoint()
-    QTest.mouseDClick(
-        shown.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
+    shown.click_at(card, double=True)
     assert grid.property("activated_index") == 3
 
 

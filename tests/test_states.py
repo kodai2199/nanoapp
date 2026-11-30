@@ -259,8 +259,7 @@ def child_named(item: Any, name: str) -> Any:
 
 def ask_menu(app: ShownApp, kind: str, how: str) -> None:
     """Open the menu of the first user row or group card by `how`: button, right click or key."""
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
 
     Key, _ = keys()
 
@@ -273,13 +272,7 @@ def ask_menu(app: ShownApp, kind: str, how: str) -> None:
         app.click(child_named(first(), "moreButton"))
     elif how == "right click":
         item = first()
-        point = item.mapToScene(QPointF(item.width() / 3, item.height() / 2)).toPoint()
-        QTest.mouseClick(
-            app.window,
-            Qt.MouseButton.RightButton,
-            Qt.KeyboardModifier.NoModifier,
-            point,
-        )
+        app.click_at(item, Qt.MouseButton.RightButton, across=1 / 3)
     else:
         if kind == "user":
             app.key(Key.Key_Left)

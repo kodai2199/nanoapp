@@ -460,8 +460,7 @@ def test_a_group_gone_since_the_finder_listed_it_says_so(
 def test_the_menu_of_a_card_by_key_and_by_right_click(
     start_app: Start, tmp_path: Path, folder_opened: list[Path]
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
 
     Key, _ = keys()
     populate(tmp_path / "data")
@@ -477,10 +476,7 @@ def test_the_menu_of_a_card_by_key_and_by_right_click(
     app.key(Key.Key_Escape)
     app.wait_until(lambda: not open_state(app, "menu"), "closed")
     card = cards(app)[1]
-    centre = card.mapToScene(QPointF(card.width() / 2, card.height() / 2)).toPoint()
-    QTest.mouseClick(
-        app.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, centre
-    )
+    app.click_at(card, Qt.MouseButton.RightButton)
     app.wait_until(lambda: open_state(app, "menu"), "right click")
     app.key(Key.Key_Down)
     app.key(Key.Key_Down)

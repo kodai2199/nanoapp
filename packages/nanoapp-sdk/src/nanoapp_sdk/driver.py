@@ -93,7 +93,7 @@ def driver(*, name: str, channels, simulated: bool = False):
         >>> Finder.__nanoapp__.simulated
         True
 
-    What ``connect`` may do. NanoApp connects an instrument as soon as a group opens,
+    What ``connect`` may do. NanoApp connects an instrument as soon as a project opens,
     before anyone has chosen a voltage. So ``connect`` must only open the link and
     identify the instrument. It must never switch an output on, reset the instrument or
     change a level; leave that to ``set_voltage`` and the other kind methods::

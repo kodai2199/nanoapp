@@ -40,7 +40,7 @@ def rig(rs: RunSet, limits: bool = True) -> Any:
     until(lambda: rs.experiments.offers, what="the offers")
     if limits:
         bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-        until(lambda: bench.nextStep == "choose-channels", what="the next step")
+        until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
         bench.bind("gate", "smu1:a")
         bench.bind("drain", "smu1:b")
         until(

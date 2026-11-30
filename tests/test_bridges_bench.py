@@ -56,7 +56,7 @@ def test_nothing_opens_without_a_project(
     assert fake_live.made == []
     bench = bench_set.bench
     assert not (bench.active or bench.opening or bench.closing or bench.ready)
-    assert bench.instruments == [] and bench.roles == [] and bench.nextStep == ""
+    assert bench.instruments == [] and bench.roles == [] and bench.todo["code"] == ""
 
 
 def test_entering_a_project_opens_a_bench_off_the_gui_thread(

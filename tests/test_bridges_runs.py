@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from PySide6.QtCore import QObject, Signal
+
 from nanoapp.bridges import runs as runs_module
 from nanoapp_core.record import write_json
 
@@ -351,3 +353,49 @@ def test_a_slower_older_read_never_replaces_a_newer_one(rig, held) -> None:
     until(lambda: not project.runs._jobs, what="both jobs")
     assert not project.runs.loading
     assert paths(project.runs.rows) == ["b", "a"]
+
+
+class _Offers(QObject):
+    """What `Runs` reads of the `Experiments` bridge: `offers` and `offersChanged`."""
+
+    offersChanged = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.offers: list[dict] = []
+
+
+def test_the_parameters_of_a_row_carry_the_declared_labels_when_the_experiment_is_found(
+    rig,
+) -> None:
+    project = rig()
+    offers = _Offers()
+    project.runs.declared_from(offers)
+    project.run(
+        "a", parameters=(("vds", 0.1, "V"), ("n", 3, None)), in_name=("vds", "n")
+    )
+    project.reload()
+    # the experiment is not found yet: the names
+    (row,) = project.runs.rows
+    assert row["parameters"] == "vds = 0.1 V, n = 3"
+    assert all("label" not in value for value in row["values"])
+    # found: its declared labels (a parameter it does not declare keeps its name)
+    offers.offers = [
+        {
+            "name": "Transfer curve",
+            "parameters": [{"name": "vds", "label": "Drain voltage Vds"}],
+        }
+    ]
+    offers.offersChanged.emit()
+    (row,) = project.runs.rows
+    assert row["parameters"] == "Drain voltage Vds = 0.1 V, n = 3"
+    assert [value.get("label") for value in row["values"]] == [
+        "Drain voltage Vds",
+        None,
+    ]
+    # another experiment of the same name in the list does not label this one
+    offers.offers = [
+        {"name": "Output curve", "parameters": [{"name": "vds", "label": "Other"}]}
+    ]
+    offers.offersChanged.emit()
+    assert project.runs.rows[0]["parameters"] == "vds = 0.1 V, n = 3"

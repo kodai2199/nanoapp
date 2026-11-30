@@ -262,7 +262,7 @@ BANNER = """
 property int pressed: 0
 AppBanner { objectName: "subject"; x: 0; y: 0; width: parent.width
     text: "NOT safe: smu1 did not answer while gate was at 3.000 V. Check the instrument."
-    actionLabel: "Outputs to zero"; onAction: win.pressed++
+    actionLabel: "All outputs 0 V"; onAction: win.pressed++
     property color fillColour: Theme.dangerFill }
 """
 

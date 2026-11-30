@@ -108,7 +108,7 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
     bench = bridges.bench
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     bench.addInstrument("smu1", "sim-source-meter", "SIM::1")
-    until(lambda: bench.nextStep == "choose-channels", what="the next step")
+    until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
     bench.bind("gate", "smu1:a")
     bench.bind("drain", "smu1:b")
     until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")

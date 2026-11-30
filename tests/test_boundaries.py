@@ -103,12 +103,12 @@ def test_pyarrow_and_matplotlib_only_in_their_modules(tmp_path: Path) -> None:
     (tmp_path / "export.py").write_text(
         "import pyarrow\ndef png():\n    import matplotlib\n", encoding="utf-8"
     )
-    (tmp_path / "session.py").write_text("import pyarrow\n", encoding="utf-8")
-    (tmp_path / "workspace.py").write_text("import matplotlib\n", encoding="utf-8")
+    (tmp_path / "another.py").write_text("import pyarrow\n", encoding="utf-8")
+    (tmp_path / "third.py").write_text("import matplotlib\n", encoding="utf-8")
     found = violations(tmp_path, "nanoapp_core", {"nanoapp_sdk"}, CORE_EXTRA)
     assert found == [
-        "session.py: pyarrow",
-        "workspace.py: matplotlib",
+        "another.py: pyarrow",
+        "third.py: matplotlib",
     ]
 
 

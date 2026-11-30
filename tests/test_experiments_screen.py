@@ -137,7 +137,7 @@ def test_a_plugin_folder_is_a_link_that_shows_it_by_mouse_and_by_keys(
     screen.press(Qt.Key.Key_Return)
     assert shown == [folders[1], folders[1]]
     screen.press(Qt.Key.Key_Tab)
-    assert screen.shown.focus_names()[0] == "lookAgain"
+    assert screen.shown.focus_names()[0] == "refreshButton"
     screen.press(Qt.Key.Key_Backtab)
     screen.press(Qt.Key.Key_Backtab)
     screen.press(Qt.Key.Key_Space)
@@ -271,7 +271,7 @@ def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
     screen.press(Qt.Key.Key_Tab)
     assert screen.shown.focus_names()[0] == "pluginFolderLink"
     screen.press(Qt.Key.Key_Tab, 2)
-    assert screen.shown.focus_names()[0] == "lookAgain"
+    assert screen.shown.focus_names()[0] == "refreshButton"
     screen.press(Qt.Key.Key_Backtab, 3)
     assert screen.shown.focus_names()[0] == "experimentGrid"
     screen.press(Qt.Key.Key_Backtab)
@@ -280,7 +280,7 @@ def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
     assert screen.opened == [TRANSFER.ref]
 
 
-# Look again, nothing found, loading.
+# Refresh, nothing found, loading.
 
 
 def test_no_experiment_found_names_the_folders_and_looks_again(
@@ -294,12 +294,12 @@ def test_no_experiment_found_names_the_folders_and_looks_again(
         "Experiments come in plugins: put them in {} and {}.".format(*folders)
     )
     assert screen.prop("emptyOpenFolder", "text") == "Open folder"
-    assert screen.prop("emptyLookAgain", "text") == "Refresh"
+    assert screen.prop("emptyRefresh", "text") == "Refresh"
     assert screen.cards() == 0
-    assert screen.shown.focus_names()[0] == "emptyLookAgain"
+    assert screen.shown.focus_names()[0] == "emptyRefresh"
     before = screen.reads()
     screen.offer_now(LISTED)
-    screen.press(Qt.Key.Key_Return)  # "Look again" -> Experiments.reload()
+    screen.press(Qt.Key.Key_Return)  # "Refresh" -> Experiments.reload()
     screen.wait(lambda: screen.reads() > before, "the offers read again")
     screen.wait(lambda: screen.cards() == 3, "the cards")
     assert screen.cards() == 3 and len(screen.items("experimentsEmpty")) == 0
@@ -312,7 +312,7 @@ def test_the_look_again_link_under_the_cards_reads_the_offers_again(
 ) -> None:
     screen = experiments_screen(LISTED)
     before = screen.reads()
-    screen.click(screen.one("lookAgain"))
+    screen.click(screen.one("refreshButton"))
     screen.wait(lambda: screen.reads() > before, "the offers read again")
     assert screen.cards() == 3
     assert screen.current() == 0
@@ -622,7 +622,7 @@ def test_the_focus_stays_on_the_screen_after_each_action(
     for key in (Qt.Key.Key_Right, Qt.Key.Key_Return, Qt.Key.Key_End, Qt.Key.Key_Return):
         screen.press(key)
         stays_in_screen(screen)
-    screen.click(screen.one("lookAgain"))
+    screen.click(screen.one("refreshButton"))
     screen.wait(lambda: screen.reads() > 1, "reload")
     stays_in_screen(screen)
     screen.click(screen.part(1, "experimentAction"))
@@ -643,7 +643,7 @@ def test_no_folder_list_known_gives_no_line_about_folders(
     screen = experiments_screen(LISTED)
     assert screen.cards() == 3
     assert screen.items("pluginFolders") == []
-    assert screen.one("lookAgain").property("visible")
+    assert screen.one("refreshButton").property("visible")
 
 
 def test_the_header_does_not_repeat_the_empty_states_sentence(
@@ -678,7 +678,7 @@ def test_the_empty_state_opens_the_plugin_folder_by_mouse_and_by_keys(
     screen.click(screen.one("emptyOpenFolder"))
     assert shown == [first]
     screen.press(Qt.Key.Key_Tab)
-    assert screen.shown.focus_names()[0] == "emptyLookAgain"
+    assert screen.shown.focus_names()[0] == "emptyRefresh"
     screen.press(Qt.Key.Key_Backtab)
     assert screen.shown.focus_names()[0] == "emptyOpenFolder"
     screen.press(Qt.Key.Key_Return)
@@ -696,4 +696,4 @@ def test_the_empty_state_says_plainly_when_no_folder_is_known(
         "Experiments come in plugins, and no plugins folder exists yet."
     )
     assert screen.items("emptyOpenFolder") == []  # nothing to open
-    assert screen.one("emptyLookAgain").property("visible")
+    assert screen.one("emptyRefresh").property("visible")

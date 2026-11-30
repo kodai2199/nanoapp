@@ -282,7 +282,7 @@ class Flow:
         self.wait(lambda: self.closed("addInstrumentSheet"), "the sheet closed")
         # Binding a channel connects the instrument; the main action now says to choose channels.
         self.wait(
-            lambda: self.bench.nextStep == "choose-channels",
+            lambda: self.bench.todo["code"] == "choose-channel",
             "the main action says Choose channels",
         )
         self.shown.settle()

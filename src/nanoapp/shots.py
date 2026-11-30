@@ -13,7 +13,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -523,6 +523,7 @@ def _draw_app(
     work: Path,
     problems: list[str],
     label: str = "",
+    inspect: Callable[[Any, Any, Callable[[], int]], None] | None = None,
 ):  # noqa: ANN202
     """Start the app on a sample folder, drive it through the steps and grab it.
 
@@ -532,7 +533,7 @@ def _draw_app(
     before = len(problems)
     image = None
     try:
-        image = _draw_steps(view, scheme, language, work, problems)
+        image = _draw_steps(view, scheme, language, work, problems, inspect)
     except ShotTimeout as timeout:
         problems.append(f"{name}: {timeout}")
     except Exception as failure:  # whatever breaks, the tool says which view it was
@@ -544,7 +545,12 @@ def _draw_app(
 
 
 def _draw_steps(
-    view: AppView, scheme: str, language: str, work: Path, problems: list[str]
+    view: AppView,
+    scheme: str,
+    language: str,
+    work: Path,
+    problems: list[str],
+    inspect: Callable[[Any, Any, Callable[[], int]], None] | None = None,
 ):  # noqa: ANN202
     from PySide6.QtCore import QObject
     from PySide6.QtGui import QGuiApplication
@@ -593,7 +599,11 @@ def _draw_steps(
             context.clock = lambda: (
                 1000.0 + (42.0 if running_bench and running_bench[0]._since else 0.0)
             )
-    running = create(context, i18n_dir=I18N_DIR)
+    # NANOAPP_QML_DIR points the picture at another QML folder. Only tests use it.
+    qml_dir = (
+        Path(os.environ["NANOAPP_QML_DIR"]) if "NANOAPP_QML_DIR" in os.environ else None
+    )
+    running = create(context, qml_dir=qml_dir, i18n_dir=I18N_DIR)
     running_bench.append(running.bridges.bench)
     undo_runs = _runs_fake.install(view.runs) if view.runs else None
     try:
@@ -648,6 +658,8 @@ def _draw_steps(
         for _ in range(3):
             QGuiApplication.processEvents()
         problems.extend(running.warnings)
+        if inspect is not None:  # for the tests that use the live window
+            inspect(window, running, lambda: _recorded(benches, seams))
         return window.grabWindow()
     finally:
         if undo_runs is not None:
@@ -661,6 +673,14 @@ def _draw_steps(
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()
+
+
+def _recorded(benches: list[Any], seams: Any) -> int:
+    """How many calls the fakes have recorded so far: the benches', the controls' and the queues'."""
+    fakes = [*benches]
+    if seams is not None:
+        fakes += [*seams.controls, *seams.queues]
+    return sum(len(getattr(fake, "calls", ())) for fake in fakes)
 
 
 def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001

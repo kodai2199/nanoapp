@@ -199,7 +199,7 @@ class Waits:
     A pause of `READ` seconds is the reading tick: "manual" waits for `tick()`, "real"
     waits for real, "none" does not wait. Any other pause is a step delay, as in real
     life: it returns True at once when the event is set, and otherwise lets the fake
-    clock of the rig move on by the pause and returns False. Step delays are counted;
+    clock of the rig move on by the pause and returns False. The step delays are counted;
     while `hold_at` is a number, the step delay with that number or a later one blocks
     until `release()`.
     """

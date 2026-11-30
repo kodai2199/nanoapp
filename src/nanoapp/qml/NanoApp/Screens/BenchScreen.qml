@@ -609,7 +609,7 @@ FocusScope {
                     Layout.preferredHeight: implicitHeight + Theme.space6
 
                     AppButton {
-                        objectName: "lookAgain"
+                        objectName: "refreshButton"
                         text: qsTr("Refresh")
                         onClicked: Bench.reload()
                     }

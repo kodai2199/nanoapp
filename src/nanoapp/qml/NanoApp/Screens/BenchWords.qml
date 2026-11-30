@@ -84,7 +84,7 @@ QtObject {
         }
     }
 
-    // "Maximum voltage 10 V · Largest step 0.5 V": a role's limits (`{name, text, unit}` each), as the bench and the
+    // "Maximum voltage 10 V · Largest jump 0.5 V": a role's limits (`{name, text, unit}` each), as the bench and the
     // instruments cards word them; a limit with no value is left out.
     function limitsLine(items) {
         return items.filter(item => item.text !== "")

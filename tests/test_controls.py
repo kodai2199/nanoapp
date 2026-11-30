@@ -101,7 +101,7 @@ COMPONENTS: dict[str, str] = {
     ),
     "AppSwitch": 'AppSwitch { label: "Hold after this run"; checked: true }',
     "AppTextArea": 'AppTextArea { label: "Notes"; optionalText: "optional"; width: 300 }',
-    "AppBanner": 'AppBanner { width: 600; text: "NOT safe"; actionLabel: "Outputs to zero" }',
+    "AppBanner": 'AppBanner { width: 600; text: "NOT safe"; actionLabel: "All outputs 0 V" }',
     "AppResultLine": 'AppResultLine { width: 400; tone: "done"; text: "Done"; detail: "81 points" }',
     "AppLogView": (
         "AppLogView { width: 400; height: 160\n"

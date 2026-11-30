@@ -350,7 +350,10 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         ),
     )
     shown = convert(view, {}, {})
-    assert shown["ready"] is True and shown["nextStep"] == "connect"
+    assert shown["ready"] is True and shown["todo"] == {
+        "code": "choose-channel",
+        "name": "gate",
+    }
     assert shown["waiting"] == [
         {"code": "no-instrument", "role": "", "instrument": ""},
         {"code": "no-channel", "role": "", "instrument": ""},
@@ -470,7 +473,7 @@ def test_the_properties_show_the_view_once_open(
 ) -> None:
     shown_bench(bench_set, fake_live)
     bench = bench_set.bench
-    assert bench.ready is True and bench.nextStep == ""
+    assert bench.ready is True and bench.todo == {"code": "set-limits", "name": "gate"}
     assert [i["name"] for i in bench.instruments] == ["smu1"]
     assert [r["name"] for r in bench.roles] == ["gate"]
     assert [s["name"] for s in bench.statusItems] == ["smu1"]
@@ -519,14 +522,10 @@ def test_an_instrument_change_says_instruments_and_status_items(
     assert bench_set.bench.statusItems[0]["status"] == "bad"
 
 
-def test_ready_and_next_step_and_waiting_each_alone(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
+def test_ready_and_waiting_each_alone(bench_set: Set, fake_live: FakeFactory) -> None:
     live = shown_bench(bench_set, fake_live)
     fired = spy(bench_set.bench)
-    live.current = replace(
-        live.current, ready=False, next="connect", waiting=(Reason("zeroing"),)
-    )
+    live.current = replace(live.current, ready=False, waiting=(Reason("zeroing"),))
     threading.Thread(target=live.fire, args=("ready",)).start()
-    until(lambda: len(fired) >= 3, what="the change")
-    assert sorted(fired) == ["nextStepChanged", "readyChanged", "waitingChanged"]
+    until(lambda: len(fired) >= 2, what="the change")
+    assert sorted(fired) == ["readyChanged", "waitingChanged"]

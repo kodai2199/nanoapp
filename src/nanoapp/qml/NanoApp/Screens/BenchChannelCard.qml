@@ -79,7 +79,7 @@ AppChannelCard {
         target: Language
         function onLanguageChanged() { root.syncChoices() }
     }
-    // Outputs to zero: every field is empty.
+    // All outputs 0 V: every field is empty.
     Connections {
         target: Bench
         function onDone(action) { if (action === "zero") root.emptySet() }

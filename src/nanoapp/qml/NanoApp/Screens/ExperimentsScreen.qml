@@ -23,8 +23,8 @@ FocusScope {
     readonly property bool showList: root.offers.length > 0
     readonly property var current: root.offers[grid.currentIndex]
     readonly property bool overlayOpen: false
-    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.none ? emptyLook : null)
-    readonly property Item lastItem: root.showList ? lookAgain : root.none ? emptyLook : null
+    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.none ? emptyRefreshButton : null)
+    readonly property Item lastItem: root.showList ? refreshButton : root.none ? emptyRefreshButton : null
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
     readonly property var hints: root.showList
         ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
@@ -110,10 +110,10 @@ FocusScope {
         for (let i = 0; i < n; i++) {
             const link = folderLinks.itemAt(i)
             link.KeyNavigation.backtab = i > 0 ? folderLinks.itemAt(i - 1) : grid
-            link.KeyNavigation.tab = i < n - 1 ? folderLinks.itemAt(i + 1) : lookAgain
+            link.KeyNavigation.tab = i < n - 1 ? folderLinks.itemAt(i + 1) : refreshButton
         }
-        grid.KeyNavigation.tab = n > 0 ? folderLinks.itemAt(0) : lookAgain
-        lookAgain.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : grid
+        grid.KeyNavigation.tab = n > 0 ? folderLinks.itemAt(0) : refreshButton
+        refreshButton.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : grid
     }
 
     function focusMain(reason) {
@@ -122,7 +122,7 @@ FocusScope {
             return true
         }
         if (root.none) {
-            emptyLook.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            emptyRefreshButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
             return true
         }
         return false
@@ -183,7 +183,7 @@ FocusScope {
             id: header
             objectName: "experimentsHeader"
             prevItem: root.prevItem
-            nextItem: root.showList ? mainButton : root.none ? emptyLook : null
+            nextItem: root.showList ? mainButton : root.none ? emptyRefreshButton : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
             linkedCrumbs: [0, 1]
@@ -245,12 +245,12 @@ FocusScope {
                 visible: Experiments.pluginFolders.length > 0
                 text: qsTr("Open folder")
                 KeyNavigation.backtab: root.prevItem
-                KeyNavigation.tab: emptyLook
+                KeyNavigation.tab: emptyRefreshButton
                 onClicked: Experiments.showPluginFolder(Experiments.pluginFolders[0])
             }
             AppButton {
-                id: emptyLook
-                objectName: "emptyLookAgain"
+                id: emptyRefreshButton
+                objectName: "emptyRefresh"
                 text: qsTr("Refresh")
                 variant: "accent"
                 keys: [KeyLabels.enter]
@@ -279,7 +279,7 @@ FocusScope {
             Layout.rightMargin: -margin
             Layout.topMargin: -margin
             KeyNavigation.backtab: mainButton
-            KeyNavigation.tab: lookAgain
+            KeyNavigation.tab: refreshButton
             onCurrentIndexChanged: if (grid.activeFocus && !root.picking) root.chosen = true
             onActivated: index => root.enter(root.offers[index])
             onLeftEdge: root.enterSidebar()
@@ -360,8 +360,8 @@ FocusScope {
                 Layout.fillWidth: true
             }
             AppButton {
-                id: lookAgain
-                objectName: "lookAgain"
+                id: refreshButton
+                objectName: "refreshButton"
                 text: qsTr("Refresh")
                 variant: "quiet"
                 small: true

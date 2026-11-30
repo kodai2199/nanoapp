@@ -81,7 +81,7 @@ import NanoApp.Bridge
 QtObject {
     property bool ready: Bench.ready
     property bool active: Bench.active
-    property string next: Bench.nextStep
+    property string next: Bench.todo.code
     property string suggested: Bench.suggestName("x")
     property int roles: Bench.roles.length
 }

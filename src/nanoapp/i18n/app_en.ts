@@ -1787,10 +1787,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Largest step</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1916,10 +1912,6 @@
     </message>
     <message>
         <source>NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Outputs to zero</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2088,6 +2080,14 @@
     </message>
     <message>
         <source>Move to trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs 0 V</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2402,7 +2402,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Who is measuring. Each user has their own projects and preferences.</source>
+        <source>Who is measuring. Each user has their own projects and settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

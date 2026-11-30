@@ -16,7 +16,7 @@ AppDialog {
 
     // The five names of the chain, as the glossary says them.
     readonly property var fits: [
-        { name: qsTr("User"), text: qsTr("Who is measuring. Each user has their own projects and preferences.") },
+        { name: qsTr("User"), text: qsTr("Who is measuring. Each user has their own projects and settings.") },
         { name: qsTr("Project"), text: qsTr("One line of work: its bench and every run made in it, kept together in one folder.") },
         { name: qsTr("Bench"), text: qsTr("The instruments connected to this PC, and which channel does what in this project, each with its safety limits.") },
         { name: qsTr("Experiment"), text: qsTr("A kind of measurement that a plugin offers: a form of values and a plot.") },

@@ -160,7 +160,6 @@ def _needs(texts: Any) -> list[dict[str, str]]:
 def _empty() -> dict[str, Any]:
     return {
         "ready": False,
-        "nextStep": "",
         "todo": {"code": "", "name": ""},
         "steps": [],
         "waiting": [],
@@ -290,7 +289,6 @@ def convert(
     ]
     return {
         "ready": view.ready,
-        "nextStep": view.next,
         "todo": _todo(view),
         "steps": _steps(view),
         "waiting": [_waiting(w) for w in view.waiting],
@@ -661,7 +659,6 @@ class Bench(Bridge):
     closingChanged = Signal()
     readyChanged = Signal()
     waitingChanged = Signal()
-    nextStepChanged = Signal()
     todoChanged = Signal()
     stepsChanged = Signal()
     problemsChanged = Signal()
@@ -757,9 +754,6 @@ class Bench(Bridge):
     closing = Property(bool, lambda self: self._closing, notify=closingChanged)
     stuck = Property(bool, lambda self: bool(self._stuck), notify=stuckChanged)
     ready = Property(bool, lambda self: self._data["ready"], notify=readyChanged)
-    nextStep = Property(
-        str, lambda self: self._data["nextStep"], notify=nextStepChanged
-    )
     todo = Property("QVariantMap", lambda self: self._data["todo"], notify=todoChanged)
     steps = Property(
         "QVariantList", lambda self: self._data["steps"], notify=stepsChanged

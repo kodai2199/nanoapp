@@ -108,7 +108,7 @@ Rectangle {
                         text: blank ? "\u00a0" : item.modelData.label
                         Accessible.ignored: blank
                         role: "muted"
-                        elide: Text.ElideRight
+                        wrap: true  // a long label takes a second line, never cut
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                     }

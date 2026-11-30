@@ -176,7 +176,7 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
     assert len(screen.fake.made) == 1
     first = screen.live
-    screen.shown.click(screen.one("lookAgain"))
+    screen.shown.click(screen.one("refreshButton"))
     until(
         lambda: len(screen.fake.made) == 2 and screen.bench.active, what="a new bench"
     )
@@ -187,11 +187,11 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
 
 def test_look_again_is_there_only_when_there_is_no_driver(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert screen.items("lookAgain") == []
+    assert screen.items("refreshButton") == []
     screen.show(bench_fake.nodriver_view())
-    assert len(screen.items("lookAgain")) == 1
+    assert len(screen.items("refreshButton")) == 1
     language(screen, "it")
-    assert screen.prop("lookAgain", "text") == "Aggiorna"
+    assert screen.prop("refreshButton", "text") == "Aggiorna"
 
 
 COMMANDS = [

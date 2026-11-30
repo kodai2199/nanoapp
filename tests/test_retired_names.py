@@ -1,0 +1,370 @@
+"""No retired name of the glossary comes back (M6 words, step 6).
+
+`specs/m6_words.html` keeps one list of names, one per concept. The names it retires are searched for in
+what the app is made of: QML (identifiers, object names, strings), the words files and the translation
+sources, the Python of the app, the core, the SDK and the plugins (identifiers and strings), the data keys,
+the help of the command lines, the specs with their pictures, and the README.
+
+The words of the tools themselves are not the app's concepts and stay: an entry of `ALLOWED` names the file,
+the line and the reason, and an entry that no longer matches a line fails, so the list stays honest.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from typing import NamedTuple
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+
+# The retired names: name -> regular expression. An identifier, a string or a comment that matches is a fault.
+RETIRED: dict[str, str] = {
+    # "Group" for a line of work is the project. The verbs "grouped" and "grouping" are plain English.
+    "group": r"(?i)group(?!ed|ing)|gruppo|gruppi",
+    "workspace": r"(?i)workspace|area di lavoro",
+    "profile": r"(?i)\bprofiles?\b",
+    "the core's Session": r"\bSession\b|\bSession[A-Z]\w*|nanoapp_core\.session\b|\bsession\.py",
+    "roles. for kinds": r"\broles\.[A-Z]",
+    "run fields": r"(?i)run[ _-]?fields?",
+    "Run again": r"Run again",
+    "Look again": r"Look again|lookAgain|LookAgain",
+    "Outputs to zero": r"Outputs to zero",
+    "Largest step": r"Largest step",
+    "Step delay": r"Step delay",
+    "data directory": r"(?i)data director(?:y|ies)",
+    "preferences": r"(?i)\bpreferences\b|\bpreferenz[ae]\b",
+}
+
+# A data key that holds a plugin's name is "plugin"; "driver" is the instrument's driver, never the key.
+_DRIVER_KEY = r"""["']driver["']\s*:\s*["']|^\s*driver\s*=\s*["']"""
+DATA_KEYS: dict[str, str] = {
+    'a key "driver" holding a plugin name': _DRIVER_KEY,
+}
+DATA_KEY_SCOPES = (
+    "specs/",
+    "plugins/",
+    "packages/nanoapp-core/src/",
+    "packages/nanoapp-sdk/src/",
+    "bench.example.toml",
+)
+
+# What is searched, from the repository root.
+SOURCE_SUFFIXES = {
+    ".py",
+    ".qml",
+    ".ts",
+    ".html",
+    ".md",
+    ".toml",
+    ".json",
+    ".txt",
+    ".qmltypes",
+}
+SKIPPED_FOLDERS = {
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    "node_modules",
+    ".git",
+    "build",
+    "dist",
+}
+# The pages that list the retired names are the one place they are written on purpose.
+LISTS_THEM = {
+    "specs/m6_words.html": "the glossary: it names every retired name to retire it",
+    "tests/test_retired_names.py": "this test: it holds the patterns and plants the names",
+}
+
+
+class Allowed(NamedTuple):
+    path: str  # regular expression on the path from the repository root
+    line: str  # regular expression on the line
+    reason: str
+
+
+ALLOWED: list[Allowed] = [
+    Allowed(r"\.py$", r"\.group\(", "the match method of the standard library's `re`"),
+    Allowed(
+        r"\.(py|toml)$",
+        r"[Pp]rocess groups?\b",
+        "POSIX process group: Ctrl+C reaches the whole group",
+    ),
+    Allowed(
+        r"pyproject\.toml$",
+        r"dependency-groups|dev group|\[dependency-groups\]",
+        "uv's dependency groups, a word of the tool",
+    ),
+    Allowed(
+        r"^\.github/workflows/ci\.yml$",
+        r"^\s*group: ci-",
+        "GitHub Actions `concurrency: group`",
+    ),
+    Allowed(
+        r"^src/nanoapp/plot(math)?\.py$",
+        r"\bgroup\b",
+        "the SI-prefix group of a number (thousands, millions): plot code, not the app's concept",
+    ),
+    Allowed(
+        r"^tests/test_controls_bench\.py$",
+        r"isGroup|a_named_group",
+        "Qt's accessibility role `Accessible.Grouping`",
+    ),
+    Allowed(
+        r"^tests/test_polish\.py$",
+        r"a_group_of_radio_buttons",
+        "the accessibility role of a radio group (`Accessible.RadioButton` siblings)",
+    ),
+    Allowed(
+        r"^\.github/workflows/ci\.yml$",
+        r"workspace",
+        "uv's workspace (`uv sync` installs the workspace): the tool's word",
+    ),
+    Allowed(
+        r"pyproject\.toml$",
+        r"workspace",
+        "uv's workspace tables and `workspace = true`: the tool's word",
+    ),
+    Allowed(
+        r"^specs/(m0_|m1_|roadmap|tech_stack)[^/]*\.html$",
+        r"(?i)workspace",
+        "the one uv workspace that holds the app and its libraries (M0), not the data folder",
+    ),
+    Allowed(
+        r"^(tests/test_workspace\.py|tests/test_author_flow\.py|packages/nanoapp-core/tests/test_plugin_locks\.py)$",
+        r"(?i)workspace",
+        "the uv workspace: the SDK version its lock file records",
+    ),
+    Allowed(
+        r"^(src/nanoapp/shots\.py|conftest\.py|packages/nanoapp-core/src/nanoapp_core/names\.py|"
+        r"packages/nanoapp-core/tests/test_names\.py)$",
+        r"USERPROFILE|userprofile|\bprofile\b",
+        "Windows' own user profile folder (`USERPROFILE`), which holds Documents",
+    ),
+]
+
+
+class Hit(NamedTuple):
+    path: str
+    number: int
+    name: str
+    line: str
+
+
+def _files(root: Path) -> list[Path]:
+    """Every searched file under `root`: the source folders, the specs and their pictures, the README."""
+    found: list[Path] = []
+    spots = [
+        root / "src",
+        root / "packages",
+        root / "plugins",
+        root / "tests",
+        root / "README.md",
+        root / "bench.example.toml",
+        root / ".github",
+        *sorted((root / "specs").glob("*.html")),
+        *sorted((root / "specs").glob("*_frame/*.html")),
+    ]
+    for spot in spots:
+        if spot.is_file():
+            found.append(spot)
+        elif spot.is_dir():
+            for path in sorted(spot.rglob("*")):
+                parts = set(path.relative_to(spot).parts)
+                if parts & SKIPPED_FOLDERS or not path.is_file():
+                    continue
+                if path.suffix in SOURCE_SUFFIXES or path.suffix == ".yml":
+                    found.append(path)
+    return found
+
+
+def _allowed(path: str, line: str) -> list[Allowed]:
+    return [a for a in ALLOWED if re.search(a.path, path) and re.search(a.line, line)]
+
+
+def scan(root: Path, used: set[Allowed] | None = None) -> list[Hit]:
+    """Every line under `root` that holds a retired name and is not allowed, with the name it holds."""
+    hits: list[Hit] = []
+    for file in _files(root):
+        path = file.relative_to(root).as_posix()
+        if path in LISTS_THEM:
+            continue
+        try:
+            text = file.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        keyed = path.startswith(DATA_KEY_SCOPES) and not path.endswith("pyproject.toml")
+        for number, line in enumerate(text.splitlines(), 1):
+            names = [
+                name for name, pattern in RETIRED.items() if re.search(pattern, line)
+            ]
+            if keyed:
+                names += [
+                    name
+                    for name, pattern in DATA_KEYS.items()
+                    if re.search(pattern, line)
+                ]
+            if not names:
+                continue
+            allowed = _allowed(path, line)
+            if allowed:
+                if used is not None:
+                    used.update(allowed)
+                continue
+            hits.extend(Hit(path, number, name, line.strip()[:110]) for name in names)
+    return hits
+
+
+def _show(hits: list[Hit]) -> str:
+    return "\n".join(f"{h.path}:{h.number}: {h.name}: {h.line}" for h in hits[:60])
+
+
+def test_no_retired_name_is_left_in_the_app_the_specs_or_the_readme() -> None:
+    hits = scan(REPO)
+    assert not hits, f"{len(hits)} retired names:\n{_show(hits)}"
+
+
+def test_every_allowance_still_covers_a_line() -> None:
+    used: set[Allowed] = set()
+    scan(REPO, used)
+    unused = [a for a in ALLOWED if a not in used]
+    assert not unused, "allowances that cover nothing any more: " + "; ".join(
+        a.reason for a in unused
+    )
+
+
+def test_every_allowance_gives_its_reason() -> None:
+    assert all(len(a.reason) >= 20 for a in ALLOWED)
+    assert all(len(reason) >= 20 for reason in LISTS_THEM.values())
+
+
+# What the search must catch: one planted line of each kind, in the kind of file it is looked for in.
+PLANTED = [
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'property string lastGroup: ""', "group"),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'text: qsTr("Group")', "group"),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'objectName: "groupCard"', "group"),
+    ("src/nanoapp/i18n/app_it.ts", "<translation>Gruppo</translation>", "group"),
+    ("src/nanoapp/bridges/a.py", 'data = {"last_group": name}', "group"),
+    (
+        "packages/nanoapp-core/src/nanoapp_core/a.py",
+        "def open_workspace(): ...",
+        "workspace",
+    ),
+    (
+        "packages/nanoapp-sdk/src/nanoapp_sdk/a.py",
+        'PROFILE = "profile.json"',
+        "profile",
+    ),
+    ("plugins/p/a.py", "class Session: ...", "the core's Session"),
+    (
+        "plugins/p/a.py",
+        "from nanoapp_sdk import roles\nx = roles.SourceMeter",
+        "roles. for kinds",
+    ),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'qsTr("Run fields")', "run fields"),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'qsTr("Run again")', "Run again"),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'qsTr("Look again")', "Look again"),
+    (
+        "src/nanoapp/qml/NanoApp/Screens/A.qml",
+        'qsTr("Outputs to zero")',
+        "Outputs to zero",
+    ),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'qsTr("Largest step")', "Largest step"),
+    ("src/nanoapp/qml/NanoApp/Screens/A.qml", 'qsTr("Step delay")', "Step delay"),
+    (
+        "src/nanoapp/qml/NanoApp/Screens/A.qml",
+        'Text { text: qsTr("Session") }',
+        "the core's Session",
+    ),
+    ("specs/m9_x.html", "<p>Pick a group of runs.</p>", "group"),
+    ("specs/m9_x_frame/a.html", '<div class="eyebrow">Group</div>', "group"),
+    ("README.md", "The data directory holds runs.", "data directory"),
+    (
+        "plugins/p/bench.toml",
+        'driver = "sim-source-meter"',
+        'a key "driver" holding a plugin name',
+    ),
+    (
+        "specs/m9_x.html",
+        '"instruments": [{"name": "smu1", "driver": "sim-source-meter"}]',
+        'a key "driver" holding a plugin name',
+    ),
+]
+
+
+@pytest.mark.parametrize(("path", "line", "name"), PLANTED)
+def test_a_planted_retired_name_is_found(
+    tmp_path: Path, path: str, line: str, name: str
+) -> None:
+    target = tmp_path / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(line + "\n", encoding="utf-8")
+    assert name in {h.name for h in scan(tmp_path)}
+
+
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [
+        ("src/nanoapp/a.py", "found = url.group(1)"),
+        ("src/nanoapp/qml/A.qml", "Accessible.role: Accessible.Grouping"),
+        ("src/nanoapp/qml/A.qml", "// the roles grouped by kind"),
+        ("pyproject.toml", "[dependency-groups]"),
+        ("src/nanoapp/plot.py", "group = math.floor(math.log10(biggest) / 3) * 3"),
+        ("packages/nanoapp-core/src/nanoapp_core/a.py", "# the whole process group"),
+        ("specs/m0_foundations.html", "<p>One uv workspace holds the app.</p>"),
+        ("src/nanoapp/qml/A.qml", 'qsTr("Bring outputs to zero first.")'),
+        ("src/nanoapp/qml/A.qml", 'qsTr("Largest jump")'),
+    ],
+)
+def test_the_tools_own_words_pass(tmp_path: Path, path: str, line: str) -> None:
+    target = tmp_path / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(line + "\n", encoding="utf-8")
+    assert scan(tmp_path) == []
+
+
+def test_a_search_folder_with_an_environment_is_not_walked(tmp_path: Path) -> None:
+    other = tmp_path / "plugins" / "p" / ".venv" / "lib" / "a.py"
+    other.parent.mkdir(parents=True)
+    other.write_text("group = 1\n", encoding="utf-8")
+    assert scan(tmp_path) == []
+
+
+def _help_of(main, argv: list[str]) -> str:
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        main(argv)
+    return out.getvalue() + err.getvalue()
+
+
+def _words(text: str) -> list[str]:
+    return [name for name, pattern in RETIRED.items() if re.search(pattern, text)]
+
+
+def test_the_help_of_the_core_command_line_holds_no_retired_name() -> None:
+    from nanoapp_core import cli
+
+    commands = list(cli._parser()._subparsers._group_actions[0].choices)
+    assert {"plugins", "bench", "run", "runs", "show", "export"} <= set(commands)
+    for argv in ([], ["--help"], *([command, "--help"] for command in commands)):
+        text = _help_of(cli.main, argv)
+        assert text, argv
+        assert _words(text) == [], (argv, _words(text))
+
+
+def test_the_help_of_the_sdk_command_line_holds_no_retired_name() -> None:
+    from nanoapp_sdk import cli
+
+    for argv in (
+        ["--help"],
+        ["sync", "--help"],
+        ["check", "--help"],
+        ["run", "--help"],
+    ):
+        text = _help_of(cli.main, argv)
+        assert text, argv
+        assert _words(text) == [], (argv, _words(text))

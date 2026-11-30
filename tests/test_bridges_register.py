@@ -532,7 +532,7 @@ def test_the_source_check_sees_each_forbidden_call(line: str) -> None:
 @pytest.mark.parametrize(
     "line",
     [
-        "x.replace('a', 'b')\nreplace(profile, a=1)",
+        "x.replace('a', 'b')\nreplace(plan, a=1)",
         "items.remove(3)",
         "open(p)",
         "open(p, 'r')",

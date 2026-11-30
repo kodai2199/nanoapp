@@ -101,7 +101,7 @@ def test_every_property_follows_the_view(run_set: RunSet) -> None:
     assert run.progress == -1.0 and run.remaining == -1.0 and run.doneCount == 0
 
 
-def test_a_shared_notify_signal_is_told_once_every_value_of_its_group_is_set(
+def test_a_shared_notify_signal_is_told_once_all_its_values_are_set(
     run_set: RunSet,
 ) -> None:
     control = ready(run_set)

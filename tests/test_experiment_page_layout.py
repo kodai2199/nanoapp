@@ -244,3 +244,22 @@ def test_the_progress_line_wraps_and_cuts_nothing_above_the_plot(
         label = next(i for i in walk(bar, name) if i.objectName() == name)
         assert label.isVisible() and not label.property("truncated"), name
         assert area.adjusted(-1, -1, 1, 1).contains(scene_rect(label)), (name, area)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_a_field_label_of_the_form_is_never_cut_and_takes_two_lines_at_most(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "form", size=size)
+    speak(page, language)
+    labels = [
+        item
+        for item in page.screen.items("parameterLabel")
+        if item.property("text").strip()
+    ]
+    assert len(labels) >= 5
+    for label in labels:
+        text = label.property("text")
+        assert label.property("truncated") is False, text
+        assert label.property("lineCount") <= 2, text

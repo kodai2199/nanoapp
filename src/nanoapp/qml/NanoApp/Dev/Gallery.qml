@@ -718,7 +718,7 @@ Item {
                                 Layout.preferredWidth: 1
                             }
                             AppNumberField {
-                                label: qsTr("Largest step")
+                                label: qsTr("Largest jump")
                                 text: qsTr("1")
                                 unit: qsTr("V")
                                 Layout.fillWidth: true
@@ -806,7 +806,7 @@ Item {
                                 Layout.preferredWidth: 1
                             }
                             AppNumberField {
-                                label: qsTr("Largest step")
+                                label: qsTr("Largest jump")
                                 placeholderText: qsTr("–")
                                 unit: qsTr("V")
                                 warn: true
@@ -1021,7 +1021,7 @@ Item {
                 }
                 AppBanner {
                     text: qsTr("NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.")
-                    actionLabel: qsTr("Outputs to zero")
+                    actionLabel: qsTr("All outputs 0 V")
                     Layout.fillWidth: true
                 }
                 RowLayout {

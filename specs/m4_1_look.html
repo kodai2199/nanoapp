@@ -125,16 +125,16 @@
 <section class="space-y-5" id="frame">
   <h2 class="text-2xl font-bold">The frame</h2>
   <p class="max-w-3xl">Three parts, the same on every screen. The <b>side bar</b> answers "where can I go from here"; the <b>header</b> answers "where am I, and what is the main thing to do"; the <b>status line</b> shows the keys that work now and, from M5, the state of the instruments and of the run.</p>
-  <div class="frame"><div data-mk='{"side":"users","content":"groups"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","content":"projects"}'></div></div>
   <p class="cap2">Start. The last user is chosen and the last project is selected: Enter opens its bench, and the selected card says so. The bin has left the rows; a card shows its menu button on hover and on focus.</p>
-  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"groups"}'></div></div>
+  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"projects"}'></div></div>
   <p class="cap2">The same, dark and in Italian.</p>
 </section>
 
 <section class="space-y-5" id="inside">
   <h2 class="text-2xl font-bold">Inside a project</h2>
   <p class="max-w-3xl">Opening a project steps <em>into</em> it. The side bar keeps its three zones but its middle now lists what the project holds: today the bench, later experiments and past runs. The card at its top says whose work this is and in which project, which matters on a shared PC. Esc, or "Projects", steps back out.</p>
-  <div class="frame"><div data-mk='{"side":"group","content":"bench"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"project","content":"bench"}'></div></div>
   <p class="cap2">The bench placeholder in the frame. Experiments and Runs are dimmed here only to show where M6 puts them; M4.1 ships the Bench entry alone.</p>
 </section>
 
@@ -142,15 +142,15 @@
   <h2 class="text-2xl font-bold">Every state</h2>
   <div class="frame"><div data-mk='{"side":"none","content":"first"}'></div></div>
   <p class="cap2">First start, empty data folder. The three steps of your example flow; the live one is ringed. The header's crumb shows where the data will go.</p>
-  <div class="frame"><div data-mk='{"side":"users","sel":2,"content":"nogroups"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","sel":2,"content":"noprojects"}'></div></div>
   <p class="cap2">A user with no project yet: step 1 is done, step 2 is live.</p>
-  <div class="frame"><div data-mk='{"side":"users","content":"groups","over":"palette"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","content":"projects","over":"palette"}'></div></div>
   <p class="cap2">Ctrl+K, or just start typing: users, projects and a few commands by name. Enter goes there. Later it also finds experiments and runs.</p>
-  <div class="frame"><div data-mk='{"dark":1,"side":"users","content":"groups","over":"menu"}'></div></div>
+  <div class="frame"><div data-mk='{"dark":1,"side":"users","content":"projects","over":"menu"}'></div></div>
   <p class="cap2">The menu of a card: the button on the card, a right click, or the Menu key. The same menu exists on a user. The red line is the only red on screen.</p>
-  <div class="frame"><div data-mk='{"side":"users","content":"groups","over":"settings"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","content":"projects","over":"settings"}'></div></div>
   <p class="cap2">Settings is a sheet over the frame, not a screen. Choices are visible switches, not drop-downs, and apply at once. "Font" is your addition to L2.</p>
-  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"groups","over":"remove"}'></div></div>
+  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"projects","over":"remove"}'></div></div>
   <p class="cap2">Removing: unchanged in what it does (trash, after the count), new in look. Focus starts on Cancel.</p>
 </section>
 
@@ -269,7 +269,7 @@
     const runs = (n) => (n === 0 ? T("No runs yet", "Ancora nessuna misura") : n + " " + (o.it ? (n === 1 ? "misura" : "misure") : n === 1 ? "run" : "runs"));
     const foot = '<div class="foot"><span class="chip">' + T("EN", "IT") + ' ▾</span><span class="chip">' + (o.dark ? "☾" : "☀") + '</span><span class="chip" style="margin-left:auto">⚙ ' + T("Settings", "Impostazioni") + "</span></div>";
     let side = '<div class="brand">' + MARK + "NanoApp</div>";
-    if (o.side === "group") {
+    if (o.side === "project") {
       side += '<div class="it sm" style="color:var(--muted)"><span class="ic">‹</span>' + T("Projects", "Progetti") + '<span class="tr"><kbd>Esc</kbd></span></div>' +
         '<div class="ctx"><span class="av" style="background:' + P[0][3] + '">AR</span><div><small>Anna Rossi</small><b>Transfer curves</b></div></div>' +
         '<div class="lbl">' + T("In this project", "In questo progetto") + "</div>" +
@@ -284,13 +284,13 @@
     const search = '<div class="sr">⌕ ' + T("Find", "Cerca") + "<kbd>Ctrl K</kbd></div>";
     const hints = (a) => '<div class="st">' + a.map((h) => "<span><kbd>" + h[0] + "</kbd>" + h[1] + "</span>").join("") + '<span class="r">' + (o.content === "bench" ? '<span style="color:var(--faint)">' + T("No instruments yet", "Ancora nessuno strumento") + "</span>" : "") + "</span></div>";
     let ct = "";
-    if (o.content === "groups") {
+    if (o.content === "projects") {
       ct = '<div class="hd"><div><div class="crumb">' + P[sel][1] + "</div><h4>" + T("Projects", "Progetti") + "</h4></div>" + search + '<div class="bt">+ ' + T("New project", "Nuovo progetto") + "</div></div>" +
         '<div class="bd"><div class="stats"><div><b>14</b>' + T("runs", "misure") + "</div><div><b>4</b>" + T("projects", "progetti") + "</div><div><b>" + date(21, 4) + "</b>" + T("last run", "ultima misura") + '</div></div><div class="grid">' +
         G.map((g, i) => '<div class="g' + (i === 0 ? " on" : "") + '">' + (i === 0 || (o.over === "menu" && i === 1) ? '<span class="dots">⋯</span>' : "") + "<b>" + g[0] + "</b><small>" + (g[1] ? T("in ", "in ") + g[1] : T("Top level", "Primo livello")) + '</small><div class="row"><span class="tag">' + runs(g[2]) + "</span>" + date(g[3], g[4]) + (i === 0 ? '<span class="go">' + T("Open", "Apri") + " <kbd>↵</kbd></span>" : "") + "</div></div>").join("") +
         '<div class="g new">+ ' + T("New project", "Nuovo progetto") + "</div></div></div>" +
         hints([["↑↓←→", T("move", "sposta")], ["↵", T("open", "apri")], ["Ctrl N", T("new project", "nuovo progetto")], ["Del", T("to the trash", "nel cestino")]]);
-    } else if (o.content === "first" || o.content === "nogroups") {
+    } else if (o.content === "first" || o.content === "noprojects") {
       const first = o.content === "first";
       ct = '<div class="hd"><div><div class="crumb">' + (first ? "Documents <i>›</i> NanoApp" : P[sel][1]) + "</div><h4>" + (first ? T("Welcome to NanoApp", "Benvenuti in NanoApp") : T("Projects", "Progetti")) + "</h4></div>" + (first ? "" : search) + '<div class="bt" style="' + (first ? "margin-left:auto" : "") + '">+ ' + (first ? T("New user", "Nuovo utente") : T("New project", "Nuovo progetto")) + "</div></div>" +
         '<div class="bd"><div style="color:var(--muted);max-width:520px">' + (first ? T("Three steps to the first run. Everything you make is kept in the data folder above; nothing is ever deleted from here.", "") : T("Chiara has no project yet. A project holds the runs of one sample, device or study.", "")) + '</div><div class="steps">' +

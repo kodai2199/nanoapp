@@ -158,6 +158,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     bench = Bench(context, shell, settings)
     runs = Runs(context, shell)
     experiments = Experiments(context, shell, bench)
+    runs.declared_from(experiments)
     run = Run(context, shell, bench, experiments, runs)
     queue = Queue(context, shell, bench, experiments, run)
     language.engine = engine

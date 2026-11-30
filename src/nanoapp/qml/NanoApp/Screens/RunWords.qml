@@ -307,7 +307,7 @@ QtObject {
                 parts.push(qsTr("%1 %2…%3%4, step %5").arg(stem).arg(number(item.value)).arg(number(sweep.stop.value))
                     .arg(unit(item)).arg(number(sweep.step.value)))
             } else {
-                parts.push((labels[item.name] || item.name) + " " + number(item.value) + unit(item))
+                parts.push((item.label || labels[item.name] || item.name) + " " + number(item.value) + unit(item))
             }
         }
         return parts.join(" · ")

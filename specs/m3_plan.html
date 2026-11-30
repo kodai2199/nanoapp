@@ -74,7 +74,7 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
                  "name": "Transfer curve", "sdk": "0.3.0"},
   "parameters": [{"name": "vds", "value": 0.1, "unit": "V"}, ...],
   "roles": [{"name": "gate", "kind": "SourceMeter", "instrument": "smu1", "channel": "a"}, ...],
-  "instruments": [{"name": "smu1", "driver": "sim-source-meter", "version": "0.1.0", "sdk": "0.3.0",
+  "instruments": [{"name": "smu1", "plugin": "sim-source-meter", "version": "0.1.0", "sdk": "0.3.0",
                    "address": "sim://1", "identity": "...", "limits": {"gate": {...}}}],   limits per role
   "columns": [{"name": "vg", "unit": "V"}, ..., {"name": "elapsed", "unit": "s"}],
   "plots": [["vg", "ids"]],

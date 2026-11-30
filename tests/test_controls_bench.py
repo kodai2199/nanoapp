@@ -324,7 +324,7 @@ ROW = """
         objectName: "row"; x: 20; y: 20; spacing: 12; width: 540
         AppNumberField { objectName: "f1"; label: "Maximum voltage"; unit: "V"; text: "25"
             Layout.preferredWidth: 160 }
-        AppNumberField { objectName: "f2"; label: "Largest step"; unit: "V"; text: "x"
+        AppNumberField { objectName: "f2"; label: "Largest jump"; unit: "V"; text: "x"
             Layout.preferredWidth: 160
             errorText: "Not a number, and a message long enough to wrap onto a second line." }
         AppNumberField { objectName: "f3"; label: "Delay between steps"; unit: "s"; text: "0.01"
@@ -348,7 +348,7 @@ def test_a_row_of_number_fields_stays_aligned_when_one_shows_an_error(
     labels = [
         next(i for i in walk(f) if i.property("text") == t)
         for f, t in zip(
-            fields, ("Maximum voltage", "Largest step", "Delay between steps")
+            fields, ("Maximum voltage", "Largest jump", "Delay between steps")
         )
     ]
     units = [
@@ -814,7 +814,7 @@ CHANNEL = """
                 model: [{ value: "a", text: "smu1 \\u00b7 channel a" }, { value: "b", text: "smu1 \\u00b7 channel b" }]
             }
             AppNumberField { objectName: "first"; label: "Maximum voltage"; unit: "V"; text: "25"; Layout.fillWidth: true }
-            AppNumberField { objectName: "second"; label: "Largest step"; unit: "V"; text: "1"; Layout.fillWidth: true }
+            AppNumberField { objectName: "second"; label: "Largest jump"; unit: "V"; text: "1"; Layout.fillWidth: true }
             AppButton { objectName: "set"; text: "Set"; Layout.alignment: Qt.AlignRight }
         }
         AppButton { objectName: "after"; text: "After" }

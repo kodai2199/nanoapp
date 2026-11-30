@@ -72,7 +72,7 @@
       <li>“Can start” is said in words, never by greying alone: “Ready”, or the first thing missing with the way to it: “Needs drain: no channel chosen” (→ Bench), “smu1 is not connected” (→ Connect), “gate has no limits” (→ Bench), “Preparing the plugin (first time only) · 0:42”, “A run is going: Transfer curve” (→ that run).</li>
       <li>A plugin that cannot be read is listed too, with its problem in a sentence and the file it came from (A10): an author sees why their experiment is missing.</li>
       <li>Enter opens the focused experiment; the last one used in this project is focused first. The bench header’s main action, once the bench is ready, is “Experiments ↵” (promised in M5).</li>
-      <li>No experiment found: an empty state that says where plugins are looked for (the folders) and “Look again”.</li>
+      <li>No experiment found: an empty state that says where plugins are looked for (the folders) and “Refresh”.</li>
     </ul></article>
 
   <article class="rounded-box bg-base-200 p-4 space-y-4"><h3 class="font-semibold text-lg">2 · An experiment’s page (the run screen)</h3>
@@ -105,8 +105,8 @@
     <h4 class="font-semibold">After a run</h4>
     <ul class="list-disc pl-5 space-y-2 opacity-90">
       <li>A result line above the plot: “Done · 81 points · 01:04 · safe”, or “Stopped · 47 points · safe”, or “Failed: &lt;one sentence&gt;” with “Details” (the error as the plugin raised it, where, and the last log lines) and “Copy details”.</li>
-      <li><strong>NOT safe</strong> cannot be missed (M2): a red banner at the top of every screen of the project, naming the instrument, the channel and the reason (“smu1 did not answer while gate was at 3.000 V”), with what to do (“Check the instrument. Outputs to zero”). It stays until the outputs are confirmed at zero (M5’s rule) and is written in the run’s record.</li>
-      <li>Actions: “Export…”, “Show in the file manager”, “Open in Runs”. The form unlocks and keeps the values it ran; Start (Ctrl+Enter) runs what the form shows, so there is no separate “Run again” (changed in <a class="link" href="m6_words.html">M6 words</a>); the plot stays until the next Start.</li>
+      <li><strong>NOT safe</strong> cannot be missed (M2): a red banner at the top of every screen of the project, naming the instrument, the channel and the reason (“smu1 did not answer while gate was at 3.000 V”), with what to do (“Check the instrument. All outputs 0 V”). It stays until the outputs are confirmed at zero (M5’s rule) and is written in the run’s record.</li>
+      <li>Actions: “Export…”, “Show in the file manager”, “Open in Runs”. The form unlocks and keeps the values it ran; Start (Ctrl+Enter) runs what the form shows, so there is no separate button to run again (changed in <a class="link" href="m6_words.html">M6 words</a>); the plot stays until the next Start.</li>
       <li>A new user’s settings export CSV and PNG after every run (M3 Q4): the result line says “Exported: CSV, PNG” or why it failed, and Settings gets the switches (“After each run also write: CSV, PNG”).</li>
     </ul></article>
 
@@ -146,7 +146,7 @@
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th>State</th><th>What you see</th></tr></thead>
     <tbody>
-    <tr><th>No experiment found</th><td>Empty state naming the plugin folders, “Look again”</td></tr>
+    <tr><th>No experiment found</th><td>Empty state naming the plugin folders, “Refresh”</td></tr>
     <tr><th>An experiment that cannot start</th><td>Its card and its Start line say the first reason and the way to it</td></tr>
     <tr><th>A plugin that cannot be read</th><td>Listed with its problem and file; cannot be opened</td></tr>
     <tr><th>Preparing the plugin (first run after install or change)</th><td>“Preparing (first time only) · 0:42”; Start waits; can be cancelled</td></tr>

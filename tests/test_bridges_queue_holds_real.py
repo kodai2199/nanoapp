@@ -212,7 +212,7 @@ def rig_file_meter(qs: QueueSet, directory: Path) -> Any:
     until(lambda: bench.active and bench.hub.control is not None, what="the bench")
     until(lambda: rs.experiments.offers, what="the offers")
     bench.addInstrument("m", "file-source-meter", str(directory))
-    until(lambda: bench.nextStep == "choose-channels", what="the next step")
+    until(lambda: bench.todo["code"] == "choose-channel", what="the next step")
     bench.bind("gate", "m:a")
     bench.bind("drain", "m:b")
     until(lambda: bench.instruments[0]["state"] == "connected", what="the connection")

@@ -48,10 +48,6 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
-MEMBERS["Bench.nextStep"] = (
-    "the core's own next step: the bridge tests and the focus walk read it; the screen reads todo (M6 4b)"
-)
-
 MEMBERS["Shell.dataFolder"] = (
     "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
 )

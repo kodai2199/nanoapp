@@ -59,17 +59,20 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     bridge = simulated_bench(bench_set)
     left: list[int] = []
     bridge.left.connect(lambda: left.append(1))
-    assert bridge.nextStep == "add-instrument" and not bridge.ready
+    assert bridge.todo["code"] == "add-instrument" and not bridge.ready
     assert any(d["driver"] == "sim-source-meter" for d in bridge.drivers)
     name = bridge.suggestName("sim-source-meter")
     assert name == "smu1"
     bridge.addInstrument(name, "sim-source-meter", "SIM::1")
-    until(lambda: bridge.nextStep == "choose-channels", what="the next step")
+    until(lambda: bridge.todo["code"] == "choose-channel", what="the next step")
     assert bridge.instruments[0]["simulated"] is True
     bridge.bind("gate", "smu1:a")
     bridge.bind("drain", "smu1:b")
     until(
-        lambda: bridge.instruments[0]["state"] == "connected" and bridge.nextStep == "",
+        lambda: (
+            bridge.instruments[0]["state"] == "connected"
+            and bridge.todo == {"code": "choose-channel", "name": "inst"}
+        ),
         what="the connection",
     )
     assert not bridge.ready and {w["code"] for w in bridge.waiting} == {"no-limits"}

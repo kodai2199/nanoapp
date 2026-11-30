@@ -1787,10 +1787,6 @@
         <translation>V</translation>
     </message>
     <message>
-        <source>Largest step</source>
-        <translation>Passo massimo</translation>
-    </message>
-    <message>
         <source>1</source>
         <translation>1</translation>
     </message>
@@ -1917,10 +1913,6 @@
     <message>
         <source>NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.</source>
         <translation>NON in sicurezza · smu1 non ha risposto mentre il gate era a 3.000 V. Controlla lo strumento.</translation>
-    </message>
-    <message>
-        <source>Outputs to zero</source>
-        <translation>Uscite a zero</translation>
     </message>
     <message>
         <source>81 points · 01:04 · safe · Exported: CSV, PNG</source>
@@ -2089,6 +2081,14 @@
     <message>
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation>Salto massimo</translation>
+    </message>
+    <message>
+        <source>All outputs 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
     </message>
     <message>
         <source>Work without limits?</source>
@@ -2402,8 +2402,8 @@
         <translation>Utente</translation>
     </message>
     <message>
-        <source>Who is measuring. Each user has their own projects and preferences.</source>
-        <translation>Chi sta misurando. Ogni utente ha i propri progetti e le proprie preferenze.</translation>
+        <source>Who is measuring. Each user has their own projects and settings.</source>
+        <translation>Chi sta misurando. Ogni utente ha i propri progetti e le proprie impostazioni.</translation>
     </message>
     <message>
         <source>Project</source>

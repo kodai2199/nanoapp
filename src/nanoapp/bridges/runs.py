@@ -176,15 +176,35 @@ def _local(stamp: str) -> str:
         return ""
 
 
+def _declared_labels(
+    offers: Collection[Mapping[str, Any]],
+) -> dict[str, dict[str, str]]:
+    """The declared parameter labels of each experiment (`Experiments.offers`): its name in the
+    app's language -> {parameter name: label in that language}."""
+    return {
+        str(offer.get("name")): {
+            str(item["name"]): str(item["label"])
+            for item in offer.get("parameters") or ()
+            if item.get("name") and item.get("label")
+        }
+        for offer in offers
+    }
+
+
 def _row(
-    summary: RunSummary, active: Collection[Path], language: str
+    summary: RunSummary,
+    active: Collection[Path],
+    language: str,
+    declared: Mapping[str, Mapping[str, str]] = {},
 ) -> dict[str, Any]:
-    """The list row of one run."""
+    """The list row of one run; its parameters carry the experiment's declared labels
+    (`declared`, see `_declared_labels`) when the experiment is found, else their names."""
     state = summary.state
     if state == "running" and not _is_active(summary.folder, active):
         ending = "interrupted"  # left running by an app that ended: the core completes it on opening
     else:
         ending = ENDINGS.get(state, "failed")
+    labels = declared.get(in_language(summary.experiment, language)) or {}
     listed = {name: (name, value, unit) for name, value, unit in summary.parameters}
     chosen = [listed[name] for name in summary.in_name if name in listed]
     chosen = chosen or list(summary.parameters[:2])
@@ -195,11 +215,17 @@ def _row(
         "name": summary.name,
         "sample": summary.sample,
         "parameters": ", ".join(
-            f"{name} = {_with_unit(value, unit)}" for name, value, unit in chosen
+            f"{labels.get(name, name)} = {_with_unit(value, unit)}"
+            for name, value, unit in chosen
         ),
         # every value, as texts, for the list's compact summary (the screen puts the labels to them)
         "values": [
-            {"name": name, "value": _value_text(value), "unit": unit or ""}
+            {
+                "name": name,
+                **({"label": labels[name]} if name in labels else {}),
+                "value": _value_text(value),
+                "unit": unit or "",
+            }
             for name, value, unit in summary.parameters
         ],
         "points": summary.points,
@@ -234,13 +260,17 @@ def _haystack(summary: RunSummary) -> str:
 
 
 def _read_list(
-    data_folder: DataFolder, folder: Path, active: Collection[Path], language: str
+    data_folder: DataFolder,
+    folder: Path,
+    active: Collection[Path],
+    language: str,
+    declared: Mapping[str, Mapping[str, str]],
 ) -> tuple[list[RunSummary], list[dict[str, Any]], list[str]]:
     """The runs directly in `folder`, newest first: their summaries, rows and filter texts."""
     summaries = data_folder.runs(folder, below=False)
     return (
         summaries,
-        [_row(summary, active, language) for summary in summaries],
+        [_row(summary, active, language, declared) for summary in summaries],
         [_haystack(summary) for summary in summaries],
     )
 
@@ -580,6 +610,7 @@ class Runs(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._experiments: Any = None  # where the declared labels come from, once wired
         self._project_folder: Path | None = None
         self._summaries: list[RunSummary] = []
         self._all: list[dict[str, Any]] = []
@@ -689,7 +720,10 @@ class Runs(Bridge):
         data_folder = self._context.data_folder
         active, language = self._active(), self._context.language
         self._set_loading(True)
-        self._launch("list", lambda: _read_list(data_folder, folder, active, language))
+        declared = self._declared()
+        self._launch(
+            "list", lambda: _read_list(data_folder, folder, active, language, declared)
+        )
 
     @Slot()
     def reload(self) -> None:
@@ -779,6 +813,27 @@ class Runs(Bridge):
     def _shown_title(self) -> str:
         return in_language(self._opened_title, self._context.language)
 
+    def declared_from(self, experiments: Any) -> None:
+        """Label the parameters of the list with the declared labels of `experiments`'s offers
+        (the `Experiments` bridge), now and whenever they change."""
+        self._experiments = experiments
+        experiments.offersChanged.connect(self._rebuild_rows)
+
+    def _declared(self) -> dict[str, dict[str, str]]:
+        offers = self._experiments.offers if self._experiments is not None else []
+        return _declared_labels(offers)
+
+    def _rebuild_rows(self) -> None:
+        """The rows again, in the app's language and with the declared labels known now."""
+        active, language = self._active(), self._context.language
+        declared = self._declared()
+        rows = [
+            _row(summary, active, language, declared) for summary in self._summaries
+        ]
+        if rows != self._all:
+            self._all = rows
+            self._apply_filter(force=True)
+
     def relabel(self) -> None:
         """The app's language changed: the list's and the open run's experiment names and the
         plots' column names in it."""
@@ -786,11 +841,7 @@ class Runs(Bridge):
             x, y, labels = plot["columns"]
             plot["feed"].xName = column_label(labels, x, self._context.language)
             plot["feed"].yName = column_label(labels, y, self._context.language)
-        active, language = self._active(), self._context.language
-        rows = [_row(summary, active, language) for summary in self._summaries]
-        if rows != self._all:
-            self._all = rows
-            self._apply_filter(force=True)
+        self._rebuild_rows()
         if self._opened and self._opened.get("title") != self._shown_title():
             self._opened = {**self._opened, "title": self._shown_title()}
             self.openedChanged.emit()
@@ -887,7 +938,9 @@ class Runs(Bridge):
             if summary.folder == folder:
                 changed = replace(summary, notes=text)
                 self._summaries[index] = changed
-                self._all[index] = _row(changed, active, self._context.language)
+                self._all[index] = _row(
+                    changed, active, self._context.language, self._declared()
+                )
                 self._haystacks[index] = _haystack(changed)
                 self._apply_filter(force=True)
                 break

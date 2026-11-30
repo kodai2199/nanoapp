@@ -77,7 +77,7 @@ def bench_main(app: ShownApp) -> str:
     bench = app.bridges.bench
     if app.find("instrumentGrid").isVisible():
         return "instrumentGrid"
-    return "mainButton" if bench.nextStep != "" or bench.ready else "benchRow"
+    return "mainButton" if bench.todo["code"] != "" or bench.ready else "benchRow"
 
 
 def in_the_project(app: ShownApp, what: str) -> None:

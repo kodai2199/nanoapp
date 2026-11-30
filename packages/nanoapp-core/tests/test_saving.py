@@ -249,6 +249,23 @@ def test_an_instrument_not_made_safe_is_saved_as_not_safe(make, tmp_path):
     assert result.not_safe[0] in lines(run, "core")
 
 
+def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
+    make, tmp_path
+):
+    """The same record as above, with no process killed (so also on Windows and macOS)."""
+    rig = make(crashes.bench(tmp_path))
+    directory = tmp_path / "m"
+    start_slow(rig, save=target(tmp_path))
+    filemeter.set_flags(directory, fail=["set_voltage"])  # the zero fails too
+    result = rig.finish()
+    assert result.state is RunState.FAILED and result.safe is False
+    assert len(result.not_safe) >= 1
+    run = saved(rig, result)  # its record says the state the run ended in
+    assert run.record["safe"] is False
+    assert run.record["not_safe"] == list(result.not_safe)
+    assert result.not_safe[0].startswith("gate (m:a): ")
+
+
 def test_a_paused_and_resumed_run_is_one_table(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     params = {"stop": 6, "step": 1}

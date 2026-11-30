@@ -279,7 +279,7 @@ def test_plots_are_one_feed_per_declared_plot_fed_in_order_and_kept_after_the_en
     assert run_set.run.plot == 0
 
 
-def test_a_hundred_thousand_points_in_batches_hold_the_loop_less_than_50_ms_each(
+def test_a_hundred_thousand_points_in_batches_hold_the_loop_less_than_150_ms_each(
     run_set: RunSet,
 ) -> None:
     control = ready(run_set)

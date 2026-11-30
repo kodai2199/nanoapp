@@ -53,9 +53,7 @@ for _member in ("exportCsv", "exportPng"):
         "the settings screen reads the export switches (M6 step 9)"
     )
 
-for _member in (
-    "unavailable runTitle runName noLimits simulated ended useValues"
-).split():
+for _member in ("unavailable runTitle noLimits simulated ended useValues").split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"
     )

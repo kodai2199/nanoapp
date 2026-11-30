@@ -666,7 +666,8 @@ def test_the_header_and_the_status_line_say_which_run_while_the_queue_is_on(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen, "queue")
-    assert text_of(page, "queuePosition") == "Run 2 of 5"
+    assert text_of(page, "stateTag") == "Running · Run 2 of 5"  # one tag, not two
+    assert page.screen.items("queuePosition") == []
     status = str(page.screen.one("statusRun").property("text"))
     assert status.startswith("Run 2 of 5")
     assert "Running" in status
@@ -677,7 +678,7 @@ def test_nothing_says_which_run_while_the_queue_is_off(
     experiments_screen: Make, state: str
 ) -> None:
     page = form_page(experiments_screen, state)
-    assert page.screen.items("queuePosition") == []
+    assert "Run 2" not in text_of(page, "stateTag")
     for found in page.screen.items("statusRun"):
         assert "Run 2" not in str(found.property("text"))
 
@@ -689,7 +690,10 @@ def test_start_is_replaced_by_its_line_while_the_queue_is_on(
     page = form_page(experiments_screen, state)
     assert page.screen.items("startButton") == []
     assert page.screen.items("runAgainButton") == []
-    assert text_of(page, "queueRunningLine") == "The queue is running: add to it"
+    if state == "queue":
+        assert text_of(page, "queueRunningLine") == "The queue is running: add to it"
+    else:  # held: the queue card says why, the header says nothing
+        assert page.screen.items("queueRunningLine") == []
 
 
 def test_start_comes_back_when_the_queue_is_off(experiments_screen: Make) -> None:

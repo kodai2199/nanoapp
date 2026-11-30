@@ -738,8 +738,8 @@
         <translation>Pronto da configurare</translation>
     </message>
     <message>
-        <source>All experiments</source>
-        <translation>Tutti gli esperimenti</translation>
+        <source>Run %1 · %2 · %3</source>
+        <translation>Misura %1 · %2 · %3</translation>
     </message>
     <message>
         <source>Start</source>

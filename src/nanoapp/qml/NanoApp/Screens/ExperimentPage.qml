@@ -69,8 +69,17 @@ FocusScope {
     readonly property string ref: root.experiment.ref ?? ""
     property Item prevItem
     property Item nextItem
+    // The crumb "Experiments": the way back, first in the Tab order.
+    readonly property Item backButton: header.linkItem
     readonly property Item firstItem: backButton
     readonly property Item lastItem: plotCard.plotItem
+    readonly property string groupName: Shell.group.split("/").join(" / ")
+    readonly property bool queueHeld: Queue.held.code !== undefined
+    // One tag: the state of the run, and which run of the queue it is while the queue goes.
+    readonly property string stateText: {
+        const state = root.going ? RunWords.going(Run.state) : root.ended ? RunWords.ending(root.outcome) : qsTr("Ready to configure")
+        return Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
+    }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened
     readonly property alias body: body
     readonly property alias fields: fieldsCard
@@ -387,152 +396,145 @@ FocusScope {
         }
     }
 
+    // Where the other screens put theirs: the column is at most `contentMaxWidth` wide, centred in the area
+    // right of the side bar, and starts `contentPadding` under its top.
     ColumnLayout {
-        anchors.fill: parent
+        id: frame
         spacing: 0
+        x: Math.max(Theme.space6, (root.width - width) / 2)
+        y: Theme.contentPadding
+        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        height: root.height - Theme.contentPadding
 
         AppContentHeader {
+            id: header
             objectName: "experimentHeader"
             crumbs: [qsTr("Experiments"), root.experiment.name ?? ""]
+            linkedCrumb: 0
+            linkName: "backButton" // lint-ok: an item's name, not shown
+            onCrumbClicked: root.back()
             title: root.experiment.name ?? ""
-            subtitle: qsTr("%1 · %2").arg(Shell.userName).arg(Shell.group.split("/").join(" / "))
+            subtitle: Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.groupName)
+                : qsTr("%1 · %2").arg(Shell.userName).arg(root.groupName)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
-            detail: Flow {
-                spacing: Theme.space2
-                width: parent ? parent.width : 0
-
-                AppTag {
-                    objectName: "queuePosition"
-                    visible: Queue.on && Queue.total > 0
-                    text: ExperimentWords.queuePosition(Queue.position, Queue.total)
-                    tone: "accent"
-                }
-                AppTag {
-                    objectName: "stateTag"
-                    text: root.going ? RunWords.going(Run.state) : root.ended ? RunWords.ending(root.outcome) : qsTr("Ready to configure")
-                    tone: root.going ? RunWords.goingTone(Run.state) : root.ended ? (root.notSafe ? "danger" : RunWords.endingTone(root.outcome)) : "accent"
-                }
+            beside: AppTag {
+                objectName: "stateTag"
+                text: root.stateText
+                tone: root.going ? RunWords.goingTone(Run.state) : root.ended ? (root.notSafe ? "danger" : RunWords.endingTone(root.outcome)) : "accent"
             }
 
-            RowLayout {
-                spacing: Theme.space3
+            ColumnLayout {
+                spacing: Theme.space2
                 Layout.alignment: Qt.AlignTop
+                Layout.maximumWidth: Math.round(root.width / 2)
 
                 AppButton {
-                    id: backButton
-                    objectName: "backButton"
-                    text: qsTr("All experiments")
-                    iconName: "arrow-left"
+                    id: startButton
+                    objectName: "startButton"
+                    visible: !root.going && !root.afterRun && !Queue.on
+                    text: qsTr("Start")
+                    variant: "accent"
                     large: true
-                    keys: [KeyLabels.esc]
-                    KeyNavigation.backtab: root.prevItem
-                    onClicked: root.back()
+                    enabled: Run.canStart
+                    keys: [KeyLabels.ctrlEnter]
+                    Layout.alignment: Qt.AlignRight
+                    Layout.minimumWidth: implicitWidth
+                    onClicked: root.start()
                 }
-                ColumnLayout {
+                AppButton {
+                    id: runAgainButton
+                    objectName: "runAgainButton"
+                    visible: root.ended && !root.showGoing && !Queue.on
+                    text: qsTr("Run again")
+                    variant: "accent"
+                    large: true
+                    enabled: Run.canStart
+                    keys: [KeyLabels.enter]
+                    Layout.alignment: Qt.AlignRight
+                    Layout.minimumWidth: implicitWidth
+                    onEnabledChanged: root.runAgainReady()
+                    onVisibleChanged: root.runAgainReady()
+                    onClicked: root.runAgain()
+                }
+                AppLabel {
+                    objectName: "queueRunningLine"
+                    visible: Queue.on && !root.queueHeld
+                    text: qsTr("The queue is running: add to it")
+                    color: Theme.textSecondary
+                    horizontalAlignment: Text.AlignRight
+                    wrap: true
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: Theme.cardMinWidth
+                    Layout.minimumWidth: 0
+                }
+                RowLayout {
                     spacing: Theme.space2
-                    Layout.alignment: Qt.AlignTop
-                    Layout.maximumWidth: Math.round(root.width / 2)
+                    id: goingRow
+                    visible: root.showGoing
+                    Layout.alignment: Qt.AlignRight
+                    Layout.minimumWidth: implicitWidth // two buttons stay whole
 
                     AppButton {
-                        id: startButton
-                        objectName: "startButton"
-                        visible: !root.going && !root.afterRun && !Queue.on
-                        text: qsTr("Start")
-                        variant: "accent"
+                        id: pauseButton
+                        objectName: "pauseButton"
+                        text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
                         large: true
-                        enabled: Run.canStart
-                        keys: [KeyLabels.ctrlEnter]
-                        Layout.alignment: Qt.AlignRight
-                        onClicked: root.start()
+                        // stays on until Run says it is over (`going`), or the focus on it would fall
+                        // before the page has read it
+                        enabled: root.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
+                        keys: [KeyLabels.space]
+                        Layout.minimumWidth: implicitWidth
+                        onClicked: root.pauseOrResume()
                     }
                     AppButton {
-                        id: runAgainButton
-                        objectName: "runAgainButton"
-                        visible: root.ended && !root.showGoing && !Queue.on
-                        text: qsTr("Run again")
-                        variant: "accent"
+                        id: stopButton
+                        objectName: "stopButton"
+                        text: qsTr("Stop")
+                        variant: "danger"
                         large: true
-                        enabled: Run.canStart
-                        keys: [KeyLabels.enter]
-                        Layout.alignment: Qt.AlignRight
-                        onEnabledChanged: root.runAgainReady()
-                        onVisibleChanged: root.runAgainReady()
-                        onClicked: root.runAgain()
+                        keys: [KeyLabels.ctrlPeriod]
+                        Layout.minimumWidth: implicitWidth
+                        onClicked: Run.stop()
                     }
+                }
+                AppLabel {
+                    objectName: "pausedLine"
+                    visible: Run.state === "paused" && root.heldRoles.length > 0
+                    text: RunWords.pausedText(root.heldRoles)
+                    color: Theme.warning
+                    font.features: Theme.tabularDigits
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0 // wraps at the buttons' width, never widens the header
+                    Layout.minimumWidth: 0
+                }
+                RowLayout {
+                    objectName: "startLineRow"
+                    visible: root.blocked && !root.going
+                    spacing: Theme.space2
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: Theme.cardMinWidth
+
                     AppLabel {
-                        objectName: "queueRunningLine"
-                        visible: Queue.on
-                        text: qsTr("The queue is running: add to it")
-                        color: Theme.textSecondary
+                        objectName: "startLine"
+                        text: root.line.text
+                        color: Theme.danger
                         horizontalAlignment: Text.AlignRight
                         wrap: true
-                        Layout.alignment: Qt.AlignRight
+                        Layout.fillWidth: true
                         Layout.minimumWidth: 0
                     }
-                    RowLayout {
-                        spacing: Theme.space2
-                        id: goingRow
-                        visible: root.showGoing
-                        Layout.alignment: Qt.AlignRight
-                        Layout.minimumWidth: implicitWidth // the two buttons stay whole
-
-                        AppButton {
-                            id: pauseButton
-                            objectName: "pauseButton"
-                            text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
-                            large: true
-                            // stays on until the run says it is over (`going`), or the focus on it would fall
-                            // before the page has read it
-                            enabled: root.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
-                            keys: [KeyLabels.space]
-                            onClicked: root.pauseOrResume()
-                        }
-                        AppButton {
-                            id: stopButton
-                            objectName: "stopButton"
-                            text: qsTr("Stop")
-                            variant: "danger"
-                            large: true
-                            keys: [KeyLabels.ctrlPeriod]
-                            onClicked: Run.stop()
-                        }
-                    }
-                    AppLabel {
-                        objectName: "pausedLine"
-                        visible: Run.state === "paused" && root.heldRoles.length > 0
-                        text: RunWords.pausedText(root.heldRoles)
-                        color: Theme.warning
-                        font.features: Theme.tabularDigits
-                        wrap: true
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 0 // wraps to the buttons' width, never widens the header
-                        Layout.minimumWidth: 0
-                    }
-                    RowLayout {
-                        objectName: "startLineRow"
-                        visible: root.blocked && !root.going
-                        spacing: Theme.space2
-                        Layout.fillWidth: true
-
-                        AppLabel {
-                            objectName: "startLine"
-                            text: root.line.text
-                            color: Theme.danger
-                            horizontalAlignment: Text.AlignRight
-                            wrap: true
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                        }
-                        AppButton {
-                            id: lineAction
-                            objectName: "startAction"
-                            visible: root.line.action !== ""
-                            text: ExperimentWords.actionText(root.line.action)
-                            variant: "quiet"
-                            small: true
-                            onClicked: root.act(root.line.action)
-                        }
+                    AppButton {
+                        id: lineAction
+                        objectName: "startAction"
+                        visible: root.line.action !== ""
+                        text: ExperimentWords.actionText(root.line.action)
+                        variant: "quiet"
+                        small: true
+                        Layout.alignment: Qt.AlignTop
+                        Layout.minimumWidth: implicitWidth
+                        onClicked: root.act(root.line.action)
                     }
                 }
             }
@@ -572,6 +574,8 @@ FocusScope {
                 x: root.pad
                 y: root.pad
                 width: body.width - root.pad * 2
+                // at least as tall as the window shows, so the plot takes what the other cards leave
+                height: Math.max(implicitHeight, body.height - root.pad * 2)
                 spacing: Theme.gridGap
 
                 ColumnLayout {
@@ -640,10 +644,11 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.preferredWidth: column.width - Theme.gridGap - root.leftWidth
                     Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignTop
+                    Layout.fillHeight: true
 
                     RunPlotCard {
                         id: plotCard
+                        Layout.fillHeight: true
                         onCurrentPlotChanged: if (Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
                         idle: Run.plots.length === 0 && !root.ended
                         going: root.showGoing
@@ -689,17 +694,17 @@ FocusScope {
                             onClicked: root.openInRuns()
                         }
                     }
+                    RunInstrumentsCard {
+                        id: instrumentsCard
+                        roles: root.roleRows
+                        onGoToBench: root.goTo("bench") // lint-ok: code, not shown
+                    }
                     RunLogCard {
                         id: logCard
                         source: Run.log
                         visible: Run.state !== "idle"
                         Layout.preferredHeight: Theme.cardHeight * 2
                         onCopied: text => root.copyText(text)
-                    }
-                    RunInstrumentsCard {
-                        id: instrumentsCard
-                        roles: root.roleRows
-                        onGoToBench: root.goTo("bench") // lint-ok: code, not shown
                     }
                 }
             }

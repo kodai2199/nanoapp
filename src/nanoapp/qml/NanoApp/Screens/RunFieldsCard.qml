@@ -72,64 +72,74 @@ Rectangle {
                 role: "muted"
             }
         }
-        ColumnLayout {
-            spacing: Theme.space1
+        RowLayout {
+            spacing: Theme.space3
             Layout.fillWidth: true
 
-            AppLabel {
-                text: qsTr("Name")
-                role: "muted"
-            }
-            AppLabel {
-                objectName: "runName"
-                visible: !root.editable
-                text: root.name !== "" ? root.name : qsTr("No name")
-                elide: Text.ElideRight
+            ColumnLayout {
+                spacing: Theme.space1
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-            AppTextField {
-                objectName: "runNameField"
-                visible: root.editable
-                enabled: !root.locked
-                text: root.name
-                field.objectName: "runNameInput"
-                field.onTextEdited: root.nameEdited(text)
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-        }
-        ColumnLayout {
-            spacing: Theme.space1
-            Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.alignment: Qt.AlignTop
 
-            AppLabel {
-                text: qsTr("Sample")
-                role: "muted"
+                AppLabel {
+                    text: qsTr("Name")
+                    role: "muted"
+                }
+                AppLabel {
+                    objectName: "runName"
+                    visible: !root.editable
+                    text: root.name !== "" ? root.name : qsTr("No name")
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                AppTextField {
+                    objectName: "runNameField"
+                    visible: root.editable
+                    enabled: !root.locked
+                    text: root.name
+                    field.objectName: "runNameInput"
+                    field.onTextEdited: root.nameEdited(text)
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
             }
-            AppLabel {
-                objectName: "runSample"
-                visible: !root.editable
-                text: root.sample !== "" ? root.sample : qsTr("No sample")
-                elide: Text.ElideRight
+            ColumnLayout {
+                spacing: Theme.space1
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-            AppTextField {
-                objectName: "runSampleField"
-                visible: root.editable
-                enabled: !root.locked
-                text: root.sample
-                field.objectName: "runSampleInput"
-                field.onTextEdited: root.sampleEdited(text)
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
+                Layout.preferredWidth: 0
+                Layout.alignment: Qt.AlignTop
+
+                AppLabel {
+                    text: qsTr("Sample")
+                    role: "muted"
+                }
+                AppLabel {
+                    objectName: "runSample"
+                    visible: !root.editable
+                    text: root.sample !== "" ? root.sample : qsTr("No sample")
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                AppTextField {
+                    objectName: "runSampleField"
+                    visible: root.editable
+                    enabled: !root.locked
+                    text: root.sample
+                    field.objectName: "runSampleInput"
+                    field.onTextEdited: root.sampleEdited(text)
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
             }
         }
         AppTextArea {
             id: notesArea
             objectName: "runNotes"
             label: qsTr("Notes")
+            labelRole: "muted" // lint-ok: a role name, not shown
             readOnly: !root.notesEditable
             text: root.notes
             field.objectName: "runNotesInput"
@@ -166,7 +176,8 @@ Rectangle {
                 objectName: "runFolder"
                 text: root.folderName
                 font.features: Theme.tabularDigits
-                elide: Text.ElideMiddle
+                wrap: true
+                wrapMode: Text.WrapAnywhere
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }

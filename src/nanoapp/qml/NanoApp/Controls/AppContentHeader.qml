@@ -15,8 +15,18 @@ Item {
     default property alias action: actionSlot.data
     // Under the title: a line that is more than text (a state with its dot).
     property alias detail: detailSlot.data
+    // Beside the title: a tag with the state.
+    property alias beside: besideSlot.data
+    // The crumb that goes somewhere (-1: none): focusable, Enter and click send `crumbClicked`; `linkName` is
+    // its objectName and `linkItem` the item itself.
+    property int linkedCrumb: -1
+    property string linkName
+    property Item linkItem
 
-    implicitHeight: Math.max(texts.implicitHeight, actionSlot.implicitHeight)
+    signal crumbClicked
+
+    // the actions start below the top, and what they say may wrap: both count
+    implicitHeight: Math.max(texts.implicitHeight, actionSlot.implicitHeight + actionSlot.Layout.topMargin)
     implicitWidth: Theme.windowMinWidth - Theme.sidebarWidth
     Accessible.role: Accessible.Heading
     Accessible.name: title
@@ -68,18 +78,73 @@ Item {
                             color: Theme.textFaint
                         }
                         AppLabel {
+                            id: crumbLabel
+
+                            readonly property bool linked: crumb.index === root.linkedCrumb
+
+                            objectName: linked ? root.linkName : ""
                             text: crumb.modelData
                             font.weight: Theme.weightMedium
-                            color: Theme.textMuted
+                            color: linked && (crumbHover.containsMouse || activeFocus) ? Theme.text : Theme.textMuted
+                            activeFocusOnTab: linked
+                            Accessible.role: linked ? Accessible.Button : Accessible.StaticText
+                            Accessible.name: text
                             Layout.fillWidth: true
+                            Keys.onReturnPressed: event => {
+                                event.accepted = linked && !(event.modifiers & Qt.ControlModifier)
+                                if (event.accepted)
+                                    root.crumbClicked()
+                            }
+                            Keys.onEnterPressed: event => {
+                                event.accepted = linked && !(event.modifiers & Qt.ControlModifier)
+                                if (event.accepted)
+                                    root.crumbClicked()
+                            }
+                            Keys.onSpacePressed: event => {
+                                event.accepted = linked
+                                if (linked)
+                                    root.crumbClicked()
+                            }
+                            Component.onCompleted: if (linked) root.linkItem = crumbLabel
+
+                            MouseArea {
+                                id: crumbHover
+
+                                anchors.fill: parent
+                                enabled: crumbLabel.linked
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.crumbClicked()
+                            }
+                            FocusRing {
+                                visible: crumbLabel.linked && crumbLabel.activeFocus
+                                controlRadius: Theme.radiusMedium
+                            }
                         }
                     }
                 }
             }
-            AppLabel {
-                text: root.title
-                role: "title"
+            RowLayout {
+                spacing: Theme.space3
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                AppLabel {
+                    text: root.title
+                    role: "title"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                }
+                RowLayout {
+                    id: besideSlot
+
+                    spacing: Theme.space2
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Item {
+                    visible: besideSlot.children.length > 0
+                    Layout.fillWidth: true
+                }
             }
             AppLabel {
                 id: subtitleLabel

@@ -10,6 +10,8 @@ ColumnLayout {
     id: root
 
     property string label
+    // The role of the label (AppLabel's): "strong" by default.
+    property string labelRole: "strong" // lint-ok: a role name, not shown
     // A muted word after the label ("optional"), the caller's.
     property string optionalText
     property alias placeholderText: area.placeholderText
@@ -32,7 +34,7 @@ ColumnLayout {
 
         AppLabel {
             text: root.label
-            role: "strong"
+            role: root.labelRole
             enabled: root.enabled
             Layout.fillWidth: true
             Layout.maximumWidth: Math.ceil(implicitWidth)

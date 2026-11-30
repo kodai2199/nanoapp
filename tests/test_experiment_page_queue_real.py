@@ -129,7 +129,7 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         keys.key(Qt.Key.Key_Return)
         for number in (1, 2, 3):
             keys.wait(
-                lambda: keys.text("queuePosition") == f"Run {number} of 3",
+                lambda: keys.text("stateTag").endswith(f"Run {number} of 3"),
                 f"Run {number} of 3",
             )
             assert queue.on

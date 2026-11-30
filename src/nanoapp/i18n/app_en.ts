@@ -738,7 +738,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>All experiments</source>
+        <source>Run %1 · %2 · %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

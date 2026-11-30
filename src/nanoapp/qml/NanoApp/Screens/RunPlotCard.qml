@@ -91,6 +91,7 @@ Rectangle {
     ColumnLayout {
         id: column
         width: parent.width
+        height: parent.height
         spacing: 0
 
         RowLayout {
@@ -248,6 +249,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.preferredHeight: Theme.cardHeight * 2 + Theme.space7
+            Layout.fillHeight: true
             Layout.margins: Theme.space3
         }
     }

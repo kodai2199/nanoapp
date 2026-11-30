@@ -49,6 +49,9 @@ class AppView:
     height: int = 720
     bench: str = ""  # a fake live bench (`bench_fake`) the group opens with
     runs: str = ""  # fake runs (`_runs_fake`) written in the group the person opens
+    run: str = (
+        ""  # a state of `_run_fake` (its bench goes with it unless `bench` is given)
+    )
     simulated: bool = True  # the setting "show simulated instruments"
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
@@ -147,6 +150,56 @@ VIEWS: dict[str, View | AppView] = {
     ),
     "sections": AppView("full", ("enter", "3", "left"), runs="list"),
 }
+
+
+def _run_views() -> dict[str, AppView]:
+    """The Experiments section and the experiment's page, one view per state of
+    `_run_fake` (and the series dialog open on the form): `run-<state>` for the page, the state's
+    own name for the queue and leaving ones, `experiments*` for the list."""
+    from nanoapp import _run_fake
+
+    def view(
+        state: str, *steps: str, dialog: str = "", ready: str = "opened"
+    ) -> AppView:
+        page = ("page",) if _run_fake.STATES[state]().opened else ()
+        return AppView(
+            "full",
+            ("enter", "2", *page, *steps),
+            dialog,
+            width=1280,
+            height=1200
+            if state.startswith("queue")
+            else 800,  # the queue is under the form
+            run=state,
+            ready=ready,
+        )
+
+    named = {
+        "list": "experiments",
+        "none": "experiments-none",
+        "preparing": "experiments-preparing",
+    }
+    views: dict[str, AppView] = {}
+    for state in _run_fake.STATES:
+        if state in named:
+            name = named[state]
+        elif state.startswith(("queue", "leaving")):
+            name = state
+        else:
+            name = f"run-{state}"
+        if state.startswith("leaving"):
+            views[name] = view(state, "leave", dialog="leavingSheet")
+        elif state == "failed":  # Details open
+            views[name] = view(state, "click:detailsButton")
+        else:
+            views[name] = view(state)
+    views["series"] = view(
+        "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
+    )
+    return views
+
+
+VIEWS.update(_run_views())
 
 _WRAPPER = """
 import QtQuick
@@ -247,7 +300,17 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    if step.startswith("click:"):
+    if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
+        return
+    if step.startswith(
+        "press:"
+    ):  # focus an item and press Enter (it may be off the screen)
+        item = _find(window, step[6:], visible=True)
+        if item is None:
+            raise ShotTimeout(f"step {step!r}: no visible item of that name")
+        item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+        QTest.keyClick(window, Qt.Key.Key_Return)
+    elif step.startswith("click:"):
         from PySide6.QtCore import QPointF
 
         item = _find(window, step[6:], visible=True)
@@ -319,6 +382,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             "escape": Qt.Key.Key_Escape,
             "tab": Qt.Key.Key_Tab,
             "space": Qt.Key.Key_Space,
+            "2": Qt.Key.Key_2,
             "3": Qt.Key.Key_3,
             "open": Qt.Key.Key_Return,
         }
@@ -465,7 +529,7 @@ def _draw_steps(
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    from nanoapp import _runs_fake
+    from nanoapp import _run_fake, _runs_fake
     from nanoapp.app import I18N_DIR, create
     from nanoapp.bridges import AppContext
     from nanoapp_core.names import SystemFolders
@@ -489,12 +553,17 @@ def _draw_steps(
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
     context = AppContext(folders, settings, app_root=None)
+    seams = _run_fake.seams(view.run) if view.run else None
+    if seams is not None:  # the control and the queue show the state; so does the bench
+        context.control_factory = seams.control_factory
+        context.queue_factory = seams.queue_factory
+    bench_name = view.bench or (seams.bench if seams is not None else "")
     benches: list[Any] = []
     running_bench: list[Any] = []  # the Bench bridge, once there is one
-    if view.bench:
-        settings.simulated = view.simulated and view.bench != "nodriver"
-        context.live_factory, benches = _fake_bench(view.bench)
-        if view.bench == "preparing":
+    if bench_name:
+        settings.simulated = view.simulated and bench_name != "nodriver"
+        context.live_factory, benches = _fake_bench(bench_name)
+        if bench_name == "preparing":
             # The time of the picture is fixed: the driver has been preparing for 42 seconds. The
             # bridge stamps an instrument with the time it first saw it (`_since`); the clock moves on
             # once it has, whatever order the bridge fills its other properties in.
@@ -521,9 +590,11 @@ def _draw_steps(
             _step(window, step, work)
             if view.runs:
                 _after_runs_step(window, running, view, step)
-            if view.bench and step == "enter" and not entered:  # the group opens
+            if seams is not None:
+                _after_run_step(window, running, view, seams, step)
+            if bench_name and step == "enter" and not entered:  # the group opens
                 entered = True
-                if view.bench == "opening":
+                if bench_name == "opening":
                     _wait(lambda: bench.opening, "the bench did not start opening")
                 else:
                     _wait(lambda: bench.active, "the bench did not open")
@@ -537,7 +608,7 @@ def _draw_steps(
                 lambda: dialog.property("opened") and dialog.property(view.ready),
                 f"the dialog {view.dialog} did not become {view.ready}",
             )
-        if view.bench == "preparing":
+        if bench_name == "preparing":
             _wait(
                 lambda: _preparing_shown(window),
                 "the elapsed time of the preparing driver did not show",
@@ -567,6 +638,64 @@ def _draw_steps(
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()
+
+
+def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
+    """Wait for what a step of a run view starts: the section and its offers, the page (the
+    experiment open and the fake's run, points, log and queue told), the leaving question,
+    the series dialog and its preview."""
+    from PySide6.QtCore import QObject
+
+    bridges = running.bridges
+    run, scene = bridges.run, seams.scene
+    if step == "2":
+        experiments = bridges.experiments
+        _wait(lambda: bridges.shell.section == "experiments", "no Experiments section")
+        _wait(
+            lambda: (
+                not experiments.loading and len(experiments.offers) == len(scene.offers)
+            ),
+            "the experiments did not arrive",
+        )
+        if not scene.opened:
+            _wait(
+                lambda: _find(window, "experimentsScreen", visible=True) is not None,
+                "no Experiments screen",
+            )
+    elif step == "page":
+        bridges.experiments.open(scene.opened)
+        _wait(
+            lambda: run.experiment.get("ref") == scene.opened, "the page did not open"
+        )
+        _wait(lambda: run.folderName != "", "the first check did not come")
+        _wait(
+            lambda: _find(window, "experimentPage", visible=True) is not None,
+            "no experiment page",
+        )
+        seams.replay()
+        _wait(lambda: run.state == scene.view.state, "the run did not show its state")
+        _wait(lambda: run.log.rowCount() == len(scene.log), "the log did not arrive")
+        _wait(
+            lambda: all(p["feed"].count == scene.view.points for p in run.plots),
+            "the points did not arrive",
+        )
+        _wait(
+            lambda: bridges.queue.waiting == len(scene.queue.entries),
+            "the queue did not arrive",
+        )
+    elif step == "leave":
+        _wait(lambda: run.busy == scene.view.busy, "the run was not read")
+        seams.drive(run)
+        _wait(lambda: seams.driven(run), f"the way out did not become {scene.leaving}")
+    elif step == "click:detailsButton":
+        _wait(lambda: _find(window, "detailsBlock", visible=True), "no details")
+    elif step == "press:addSeriesButton":
+        dialog = window.findChild(QObject, "seriesDialog")
+        _wait(lambda: dialog.property("opened"), "the series dialog did not open")
+        _wait(lambda: _in_runs(window, "seriesValuesInput"), "no focus in the values")
+    elif step.startswith("type:") and view.dialog == "seriesDialog":
+        add = window.findChild(QObject, "seriesAdd")
+        _wait(lambda: add.property("enabled"), "the series was not good")
 
 
 def _runs_group(data: Path) -> Path:

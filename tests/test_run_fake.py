@@ -18,7 +18,7 @@ PROMISED = (
     "none list preparing form form-wrong form-blocked form-away starting running "
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
     "queue queue-idle queue-held-stopped queue-held-failed queue-held-refused "
-    "queue-held-notsafe queue-held-asked"
+    "queue-held-notsafe queue-held-asked leaving-run leaving-queue leaving-stopping leaving-stuck"
 ).split()
 GOING = ("starting", "running", "paused", "stopping", "making safe")
 FINAL = ("done", "aborted", "failed")
@@ -46,6 +46,10 @@ RUNS: dict[str, tuple[str, int]] = {
     "queue-held-refused": ("done", 81),
     "queue-held-notsafe": ("failed", 46),
     "queue-held-asked": ("done", 81),
+    "leaving-run": ("running", 47),
+    "leaving-queue": ("idle", 0),
+    "leaving-stopping": ("stopping", 47),
+    "leaving-stuck": ("stopping", 47),
 }
 HELD = {
     "queue-held-stopped": "stopped",
@@ -397,3 +401,81 @@ def test_a_held_queue_gives_its_reason(name: str, real_queue_set: QueueSet) -> N
     if name == "queue-held-notsafe":
         assert held["notSafe"] == [run_fake.UNSAFE]
     assert queue.holdAfter == (name == "queue-held-asked")
+
+
+# The leaving states: a screen built on one shows the leaving sheet once `Seams.drive` ran.
+
+LEAVING = {
+    "leaving-run": "asking",
+    "leaving-queue": "asking",
+    "leaving-stopping": "stopping",
+    "leaving-stuck": "stuck",
+}
+
+
+@pytest.mark.parametrize("name", sorted(LEAVING))
+def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
+    name: str, real_queue_set: QueueSet
+) -> None:
+    seams = start(name, real_queue_set)
+    run, queue = real_queue_set.rs.run, real_queue_set.queue
+    until(lambda: queue.waiting == len(seams.scene.queue.entries), what="the queue")
+    assert run.leaving == ""  # nothing asked until the way out is
+    seams.drive(run)
+    until(lambda: seams.driven(run), what=f"leaving {LEAVING[name]}")
+    assert run.leaving == LEAVING[name]
+    facts = run.leaveFacts
+    if name == "leaving-run":
+        assert facts == {"running": True, "title": "Transfer curve", "waiting": 0}
+    if name == "leaving-queue":
+        assert facts == {"running": False, "title": "", "waiting": 3}
+    if name == "leaving-stopping":
+        assert run.leaveCanForce and run.leaveReason == ""
+    if name == "leaving-stuck":
+        assert run.leaveReason == "abandon-failed" and run.leaveCanForce
+    if LEAVING[name] == "asking":
+        assert not run.leaveCanForce
+        assert facts["waiting"] == (3 if name == "leaving-queue" else 0)
+    assert real_queue_set.rs.base.shell.group == "g"  # nothing left yet
+
+
+def test_a_state_that_asks_nothing_is_not_driven(real_queue_set: QueueSet) -> None:
+    seams = start("running", real_queue_set)
+    seams.drive(real_queue_set.rs.run)
+    assert real_queue_set.rs.run.leaving == "" and seams.driven(real_queue_set.rs.run)
+
+
+def test_the_still_control_that_will_not_end_abandons_only_by_force() -> None:
+    control = run_fake.seams("leaving-stuck").control_factory(None, None)
+    assert control.abandon("why") is False
+    assert control.abandon("why", force=True) is True
+    assert control.left_behind().not_safe
+    ends = run_fake.seams("leaving-stopping").control_factory(None, None)
+    assert ends.abandon("why") is True
+
+
+# The queue reads a series from the text, as the core does.
+
+
+def test_the_still_queue_reads_a_series_from_its_text_like_the_core() -> None:
+    queue = run_fake.seams("form").queue_factory(None, None)
+    request = Request(run_fake.REF, {})
+
+    def read(text: str, parameter: str = "vds") -> Any:
+        return queue.series_values(request, parameter, text)
+
+    assert read("0.2:0.6:0.2") == ((0.2, 0.4, 0.6), None)
+    assert read("0.1; 0,2") == ((0.1, 0.2), None)  # ";" splits, "," is a decimal comma
+    assert read("0.1,0.2,0.3") == ((0.1, 0.2, 0.3), None)
+    assert read("") == ((), ("empty", ()))
+    assert read("1:2") == ((), ("bad-range", ("1:2",)))
+    assert read("0.1:0.5:0") == ((), ("step-zero", ()))
+    assert read("0.1,x") == ((), ("not-a-number", ("x",)))
+    values, problem = read("0.5, 2")
+    assert values == (0.5, 2.0) and problem == ("above-max", (2.0, 1.0, "V"))
+    assert read("1", "nothing") == ((), ("unknown-parameter", ("nothing",)))
+    assert queue.series_values(Request("no:such:thing", {}), "vds", "1") == (
+        (),
+        ("unknown-experiment", ("no:such:thing",)),
+    )
+    assert [c[0] for c in queue.calls] == ["series_values"] * 10

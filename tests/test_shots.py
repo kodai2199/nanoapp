@@ -435,3 +435,74 @@ def test_every_runs_view_is_drawn_in_each_scheme_and_language(
     for scheme in ("light", "dark"):
         shown = [images[view, scheme] for view in RUNS_VIEWS]
         assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+RUN_VIEWS = (
+    "experiments experiments-none experiments-preparing "
+    "run-form run-form-wrong run-form-blocked run-form-away run-starting run-running "
+    "run-running-noprogress run-paused run-stopping run-making-safe run-done run-stopped "
+    "run-failed run-notsafe run-lost run-awake run-nosave "
+    "queue queue-idle queue-held-stopped queue-held-failed queue-held-refused "
+    "queue-held-notsafe queue-held-asked series "
+    "leaving-run leaving-queue leaving-stopping leaving-stuck"
+).split()
+
+
+def test_every_state_of_the_run_fake_has_a_picture() -> None:
+    from nanoapp import _run_fake, shots
+
+    for state in _run_fake.STATES:
+        views = [n for n, v in shots.VIEWS.items() if getattr(v, "run", "") == state]
+        assert views, state
+        assert views[0] in RUN_VIEWS, (state, views)
+    assert set(RUN_VIEWS) <= set(shots.VIEWS)
+    assert len(RUN_VIEWS) == len(set(RUN_VIEWS)) == len(_run_fake.STATES) + 1
+
+
+def test_the_run_views_say_what_they_show() -> None:
+    from nanoapp import shots
+
+    for name in RUN_VIEWS:
+        view = shots.VIEWS[name]
+        assert isinstance(view, shots.AppView) and view.run, name
+        assert view.steps[:2] == ("enter", "2"), name
+    assert shots.VIEWS["experiments"].run == "list"
+    assert shots.VIEWS["run-form"].steps[-1] == "page"
+    assert "click:detailsButton" in shots.VIEWS["run-failed"].steps
+    assert shots.VIEWS["series"].dialog == "seriesDialog"
+    assert shots.VIEWS["series"].run == "form"
+    assert shots.VIEWS["queue-held-refused"].run == "queue-held-refused"
+    for name in ("leaving-run", "leaving-queue", "leaving-stopping", "leaving-stuck"):
+        view = shots.VIEWS[name]
+        assert view.dialog == "leavingSheet" and view.steps[-1] == "leave", name
+
+
+def test_every_run_view_is_drawn_in_each_scheme_and_language(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    from nanoapp import shots
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *RUN_VIEWS, tmp_path=tmp_path, timeout=3000)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in RUN_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    images = {}
+    for view in RUN_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert not shots._is_flat(image), f"{view}-{scheme}: blank picture"
+            images[view, scheme] = image
+            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
+                f"{view} not translated"
+            )
+        assert images[view, "light"] != images[view, "dark"]
+    for scheme in ("light", "dark"):
+        shown = [images[view, scheme] for view in RUN_VIEWS]
+        assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])

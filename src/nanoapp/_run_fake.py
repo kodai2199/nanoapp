@@ -6,8 +6,9 @@ data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the 
 (`tests/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
 (`control_factory`, `queue_factory`) and names the `_bench_fake` state that goes with it.
 
-The `leaving-*` states (a run or entries waiting while the group is left) are not here: they are
-states of the bridges, not of a control, and wait for the leaving members of `Run`.
+The `leaving-*` states (a run or entries waiting while the group is left) are states of the `Run`
+bridge, not of a control: the scene says what the sheet should be (`leaving`), and `Seams.drive(run)`
+asks the question the way a way out does, once the run and the queue were read.
 """
 
 import math
@@ -20,8 +21,8 @@ from typing import Any
 
 from nanoapp_core import names
 from nanoapp_core.experiments import Blocker, Offer
-from nanoapp_core.runcontrol import Request, RunView
-from nanoapp_core.runqueue import Entry, QueueView
+from nanoapp_core.runcontrol import LeftBehind, Request, RunView
+from nanoapp_core.runqueue import Entry, QueueView, RunQueue
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
@@ -223,6 +224,10 @@ class Scene:
     queue: QueueView = field(default_factory=queue_view)
     bench: str = "ready"
     opened: str = ""
+    leaving: str = (
+        ""  # what `Run.leaving` says after `Seams.drive`: asking, stopping, stuck
+    )
+    wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
 def _listed(transfer: Offer) -> tuple[Offer, ...]:
@@ -410,7 +415,23 @@ STATES: dict[str, Callable[[], Scene]] = {
     "queue-held-refused": _refused_at_turn,
     "queue-held-notsafe": lambda: _held(_notsafe(), ("not-safe", (UNSAFE,))),
     "queue-held-asked": lambda: _held(_done(), ("asked", ()), hold_after=True),
+    "leaving-run": lambda: replace(_going(), leaving="asking"),
+    "leaving-queue": lambda: replace(
+        Scene(
+            _listed(transfer_offer()),
+            queue=queue_view(entries=entries(0.2, 0.5, 1.0)),
+            opened=REF,
+        ),
+        leaving="asking",
+    ),
+    "leaving-stopping": lambda: replace(_stopping(), leaving="stopping"),
+    "leaving-stuck": lambda: replace(_stopping(), leaving="stuck", wont_end=True),
 }
+
+
+def _stopping() -> Scene:
+    """A run asked to stop that has not ended (the way out of a group stops it)."""
+    return _going("stopping", log=log_of(47, line(38.5, "State: stopping")))
 
 
 def _problem(spec: Mapping[str, Any], value: object) -> tuple[str, tuple] | None:
@@ -518,9 +539,17 @@ class StillControl:
         self.closed = True
         return True
 
-    def abandon(self, reason: str = "") -> bool:
-        self.calls.append(("abandon", reason))
-        return True
+    def abandon(self, reason: str = "", force: bool = False) -> bool:
+        self.calls.append(
+            ("abandon", reason, "force") if force else ("abandon", reason)
+        )
+        return force or not self.scene.wont_end
+
+    def left_behind(self) -> LeftBehind:
+        """What a forced `abandon` left (the stuck run's program and an output)."""
+        return LeftBehind(
+            workers=(4242,), instruments=("smu1",), not_safe=("gate 3.000 V",)
+        )
 
     def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
         self._listeners.append(listener)
@@ -561,8 +590,16 @@ class StillQueue:
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 
     def series_values(self, request: Request, parameter: str, text: str) -> tuple:
+        """What the core says of the text: its own `RunQueue.series_values`, which only
+        needs the experiment's parameters (`_spec_of`, here from the scene's offers)."""
         self.calls.append(("series_values", request, parameter, text))
-        return (1.0, 2.0, 3.0), None
+        return RunQueue.series_values(self, request, parameter, text)  # type: ignore[arg-type]
+
+    def _spec_of(self, ref: str) -> tuple[str, Any, Any] | None:
+        offer = next(
+            (o for o in self.scene.offers if o.ref == ref and o.problem is None), None
+        )
+        return None if offer is None else (offer.name, offer.parameters, offer.in_name)
 
     def add_series(self, request: Request, parameter: str, text: str) -> tuple:
         self.calls.append(("add_series", request, parameter, text))
@@ -636,6 +673,32 @@ class Seams:
         queue = StillQueue(self.scene, control, on_change)
         self.queues.append(queue)
         return queue
+
+    def drive(self, run: Any) -> None:
+        """Ask the leaving question of the scene on the `Run` bridge `run` the way a way out
+        does (`gate`, Leave, then, when the run will not end, the late "Leave anyway");
+        wait for `driven(run)`. Call it once the run and the queue were read.
+        Its clock is frozen, the stop taking 11 s of it."""
+        want = self.scene.leaving
+        if not want:
+            return
+        now = [run.clock()]
+        run.clock = lambda: now[0]
+        run.gate(lambda: None)
+        if want == "asking":
+            return
+        run.leaveConfirm()
+        now[0] += 11.0
+        run._leave_tick()
+        if want == "stuck":
+            run.leaveAnyway()
+
+    def driven(self, run: Any) -> bool:
+        """True once `run` says what the scene's leaving state promises."""
+        want = self.scene.leaving
+        if not want:
+            return True
+        return run.leaving == want and (want == "asking" or bool(run.leaveCanForce))
 
     def replay(self) -> None:
         if self.controls:

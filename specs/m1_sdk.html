@@ -36,7 +36,7 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
       <h3 class="font-semibold">1 · The experiment <span class="opacity-60 font-normal">· plugins/transfer-curve/transfer_curve.py</span></h3>
 <pre data-code="transfer_curve.py">"""Transfer curve: sweep the gate, read the drain current."""
 
-from nanoapp_sdk import Param, experiment, roles
+from nanoapp_sdk import Param, experiment, kinds
 
 
 @experiment(
@@ -46,8 +46,8 @@ from nanoapp_sdk import Param, experiment, roles
 )
 def transfer_curve(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     vds: float = Param(0.1, unit="V", min=-1, max=1),
     vg_start: float = Param(-20, unit="V"),
     vg_stop: float = Param(20, unit="V"),
@@ -60,7 +60,7 @@ def transfer_curve(
         run.sleep(settle)
         run.emit(vg=vg, vds=vds, ids=drain.measure_current())
 </pre>
-      <p class="opacity-85">No threads, files, limits, ramps, Stop or Pause handling. The function says which instruments it needs, which numbers the operator may set, and what one point is.</p>
+      <p class="opacity-85">No threads, files, limits, ramps, Stop or Pause handling. The function says which instruments it needs, which numbers the user may set, and what one point is.</p>
     </div>
     <div class="space-y-2">
       <h3 class="font-semibold">2 · Its test <span class="opacity-60 font-normal">· test_transfer_curve.py</span></h3>
@@ -135,7 +135,7 @@ entries = ["transfer_curve:transfer_curve"]
   </figure>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table"><thead><tr><th>Path</th><th>What it is after M1</th><th></th></tr></thead><tbody>
     <tr><th class="align-top"><code class="p">packages/nanoapp-sdk/</code></th><td class="align-top">The SDK: the author API, the manifest tools, the dev mode and the simulated source meter. Standard library only, Python 3.11 and newer.</td><td class="align-top"><span class="badge badge-info badge-soft whitespace-nowrap">filled</span></td></tr>
-    <tr><th class="align-top"><code class="p">plugins/transfer-curve/</code></th><td class="align-top">The first first-party plugin: the three files above plus its own <code class="p">uv.lock</code>. A standalone project, not a workspace member (M0 spec).</td><td class="align-top"><span class="badge badge-success badge-soft whitespace-nowrap">new</span></td></tr>
+    <tr><th class="align-top"><code class="p">plugins/transfer-curve/</code></th><td class="align-top">The first first-party plugin: the three files above plus its own <code class="p">uv.lock</code>. A standalone plugin folder, not a workspace member (M0 spec).</td><td class="align-top"><span class="badge badge-success badge-soft whitespace-nowrap">new</span></td></tr>
     <tr><th class="align-top"><code class="p">pyproject.toml</code>, <code class="p">ci.yml</code></th><td class="align-top">ruff reads <code class="p">plugins/</code> as Python 3.11 code. CI gains one step: the plugin&#x27;s tests in the plugin&#x27;s own environment.</td><td class="align-top"><span class="badge badge-info badge-soft whitespace-nowrap">changed</span></td></tr>
     <tr><th class="align-top"><code class="p">spikes/plugin-ipc/</code></th><td class="align-top">Stays until M2 replaces it. M1 copies ideas from it, not files.</td><td class="align-top"><span class="badge badge-ghost whitespace-nowrap">untouched</span></td></tr>
   </tbody></table></div>
@@ -147,7 +147,7 @@ entries = ["transfer_curve:transfer_curve"]
 
   <div class="space-y-2" id="api-experiment">
     <h3 class="text-xl font-semibold">Experiments and parameters</h3>
-    <p class="max-w-3xl">An experiment is a plain function marked with <code class="p">@experiment</code>. Its first argument is <code class="p">run</code>. Every other argument is either an instrument the experiment needs (written as <code class="p">name: roles.Something</code>) or a number the operator sets (written with a <code class="p">Param</code> default). Anything else is refused when the file is loaded, with a message naming the argument and what to write instead.</p>
+    <p class="max-w-3xl">An experiment is a plain function marked with <code class="p">@experiment</code>. Its first argument is <code class="p">run</code>. Every other argument is either an instrument the experiment needs (written as <code class="p">name: kinds.Something</code>) or a number the user sets (written with a <code class="p">Param</code> default). Anything else is refused when the file is loaded, with a message naming the argument and what to write instead.</p>
     <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table api"><thead><tr><th>Name</th><th>What the author gives</th><th>What it is for</th></tr></thead><tbody>
       <tr id="api-exp"><th><code class="p">@experiment</code></th><td><code class="p">name</code>, <code class="p">columns</code> (name and unit of each value in a point), <code class="p">plots</code> (pairs of columns, x then y; each pair is drawn as a line)</td><td class="opacity-85">The app lists the experiment, labels the axes, and knows the table before the run starts (A2, A9).</td></tr>
       <tr id="api-param"><th><code class="p">Param</code></th><td>A default, then any of <code class="p">unit</code>, <code class="p">min</code>, <code class="p">max</code>, <code class="p">choices</code>, <code class="p">label</code>, <code class="p">help</code></td><td class="opacity-85">One field of the form. The type comes from the annotation: <code class="p">float</code>, <code class="p">int</code>, <code class="p">bool</code> or <code class="p">str</code>. <code class="p">choices</code> makes a menu, which the sweep-direction option of M9 needs. A value outside the bounds is refused before the run starts.</td></tr>
@@ -157,7 +157,7 @@ entries = ["transfer_curve:transfer_curve"]
   <div class="space-y-2" id="api-run">
     <h3 class="text-xl font-semibold">The <code class="p">run</code> object</h3>
     <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table api"><thead><tr><th>Call</th><th>What it does</th></tr></thead><tbody>
-      <tr><th><code class="p">run.emit(vg=…, ids=…)</code></th><td>Records one point. Only emitted points are data (A9), so a ramp is never saved as a measurement. The names must be the declared columns; a missing or unknown one is an error that names the line.</td></tr>
+      <tr><th><code class="p">run.emit(vg=…, ids=…)</code></th><td>Records one point. Only emitted points are data (A9), so a ramp is never saved as a data point. The names must be the declared columns; a missing or unknown one is an error that names the line.</td></tr>
       <tr><th><code class="p">run.sweep(start, stop, step)</code></th><td>Gives the values from <code class="p">start</code> to <code class="p">stop</code>, both ends included, in either direction, and reports progress.</td></tr>
       <tr><th><code class="p">run.sleep(seconds)</code></th><td>Waits. Stop cuts the wait short. Pause stops its clock (answer Q6).</td></tr>
       <tr><th><code class="p">run.progress(done, total)</code></th><td>Progress for a loop that does not use <code class="p">run.sweep</code>.</td></tr>
@@ -167,27 +167,27 @@ entries = ["transfer_curve:transfer_curve"]
   </div>
 
   <div class="space-y-2" id="api-roles">
-    <h3 class="text-xl font-semibold">Roles</h3>
-    <p class="max-w-3xl">A role is a list of things an instrument can do. An experiment asks for roles and never names a model (A3). A driver says which role it plays by building on that role&#x27;s class.</p>
-    <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table api"><thead><tr><th>Role</th><th>The experiment calls</th><th>The driver author writes</th><th>The SDK adds</th></tr></thead><tbody>
-      <tr id="api-smu"><th><code class="p">roles.SourceMeter</code><br><span class="opacity-60 font-normal">one channel</span></th><td><code class="p">set_voltage(volts)</code><br><code class="p">measure_voltage()</code><br><code class="p">measure_current()</code></td><td><code class="p">set_voltage(channel, volts)</code><br><code class="p">measure_voltage(channel)</code><br><code class="p">measure_current(channel)</code></td><td class="opacity-85">The voltage limit, the walk in safe steps, and the safe state: every channel back to 0 V.</td></tr>
-      <tr id="api-raw"><th><code class="p">roles.Raw</code><br><span class="opacity-60 font-normal">a whole instrument</span></th><td><code class="p">write(command)</code><br><code class="p">query(command)</code></td><td><code class="p">write(command)</code><br><code class="p">query(command)</code></td><td class="opacity-85">Nothing: the text goes to the instrument as it is. This is the generic low-level role of rule A3. Any driver that has these two methods can be bound to it.</td></tr>
-      <tr id="api-own"><th><code class="p">roles.Role</code><br><span class="opacity-60 font-normal">the base of both</span></th><td colspan="2">A plugin makes a new role by writing a class on <code class="p">roles.Role</code> that lists its methods and says what its safe state is. <code class="p">SourceMeter</code> and <code class="p">Raw</code> are built this same way, with nothing private.</td><td class="opacity-85">The experiment-side object and the checkpoints, made from the method list.</td></tr>
+    <h3 class="text-xl font-semibold">Kinds</h3>
+    <p class="max-w-3xl">A kind is a list of things an instrument can do. An experiment asks for kinds and never names a model (A3). A driver says which kind it plays by building on that kind&#x27;s class.</p>
+    <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table api"><thead><tr><th>Kind</th><th>The experiment calls</th><th>The driver author writes</th><th>The SDK adds</th></tr></thead><tbody>
+      <tr id="api-smu"><th><code class="p">kinds.SourceMeter</code><br><span class="opacity-60 font-normal">one channel</span></th><td><code class="p">set_voltage(volts)</code><br><code class="p">measure_voltage()</code><br><code class="p">measure_current()</code></td><td><code class="p">set_voltage(channel, volts)</code><br><code class="p">measure_voltage(channel)</code><br><code class="p">measure_current(channel)</code></td><td class="opacity-85">The voltage limit, the walk in safe steps, and the safe state: every channel back to 0 V.</td></tr>
+      <tr id="api-raw"><th><code class="p">kinds.Raw</code><br><span class="opacity-60 font-normal">a whole instrument</span></th><td><code class="p">write(command)</code><br><code class="p">query(command)</code></td><td><code class="p">write(command)</code><br><code class="p">query(command)</code></td><td class="opacity-85">Nothing: the text goes to the instrument as it is. This is the generic low-level kind of rule A3. Any driver that has these two methods can be bound to it.</td></tr>
+      <tr id="api-own"><th><code class="p">kinds.Kind</code><br><span class="opacity-60 font-normal">the base of both</span></th><td colspan="2">A plugin makes a new kind by writing a class on <code class="p">kinds.Kind</code> that lists its methods and says what its safe state is. <code class="p">SourceMeter</code> and <code class="p">Raw</code> are built this same way, with nothing private.</td><td class="opacity-85">The experiment-side object and the checkpoints, made from the method list.</td></tr>
     </tbody></table></div>
     <div class="grid md:grid-cols-2 gap-4">
-      <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">What the source meter does not cover yet</h3><p>It covers what the old app does: set a voltage, read voltage and current. A current limit (compliance), sourcing a current, integration time and four-wire sensing wait for the real Keithley in M9. Until then they are reachable through <code class="p">roles.Raw</code>.</p></div></div>
-      <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">New roles: built now, shared later</h3><p>M1 proves that a role written outside the SDK works. How two plugins in two environments share one role class is left until the first such role exists (roadmap, &ldquo;More roles&rdquo;).</p></div></div>
+      <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">What the source meter does not cover yet</h3><p>It covers what the old app does: set a voltage, read voltage and current. A current limit (compliance), sourcing a current, integration time and four-wire sensing wait for the real Keithley in M9. Until then they are reachable through <code class="p">kinds.Raw</code>.</p></div></div>
+      <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">New kinds: built now, shared later</h3><p>M1 proves that a kind written outside the SDK works. How two plugins in two environments share one kind class is left until the first such kind exists (roadmap, &ldquo;More kinds&rdquo;).</p></div></div>
     </div>
   </div>
 
   <div class="space-y-2" id="api-driver">
     <h3 class="text-xl font-semibold">Drivers</h3>
     <div class="grid lg:grid-cols-2 gap-4 items-start">
-<pre data-code="my_source_meter.py">from nanoapp_sdk import driver, roles
+<pre data-code="my_source_meter.py">from nanoapp_sdk import driver, kinds
 
 
 @driver(name="My source meter", channels=("1", "2"))
-class MySourceMeter(roles.SourceMeter):
+class MySourceMeter(kinds.SourceMeter):
     def connect(self, address):
         self.link = open_my_instrument(address)
 
@@ -204,7 +204,7 @@ class MySourceMeter(roles.SourceMeter):
         return float(self.link.query(f"MEAS{channel}:CURR?"))
 
     # Optional. With these two methods, experiments can
-    # also ask for this instrument as roles.Raw.
+    # also ask for this instrument as kinds.Raw.
     def write(self, command):
         self.link.write(command)
 
@@ -216,7 +216,7 @@ class MySourceMeter(roles.SourceMeter):
         <tr><th><code class="p">connect(address)</code></th><td>Opens the instrument. The address comes from the Bench.</td></tr>
         <tr><th><code class="p">disconnect()</code></th><td>Closes it. Optional.</td></tr>
         <tr><th><code class="p">identify()</code></th><td>Optional: model and serial number as text, stored with every run (A9).</td></tr>
-        <tr><th>the role&#x27;s methods</th><td>One instruction to the instrument each. No limit checks, no ramps, no waiting: the SDK does those around them.</td></tr>
+        <tr><th>the kind&#x27;s methods</th><td>One instruction to the instrument each. No limit checks, no ramps, no waiting: the SDK does those around them.</td></tr>
       </tbody></table></div>
     </div>
   </div>
@@ -250,7 +250,7 @@ class MySourceMeter(roles.SourceMeter):
       <figcaption class="text-sm opacity-70 px-2 pt-1">The same line of the experiment, <code class="p">gate.set_voltage(-20)</code>, in both cases.</figcaption>
     </figure>
     <div class="space-y-3">
-      <p data-lavish-revision="r1">Limits belong to the instrument, not to the experiment. The operator sets them on the Bench (M5) and may change them from one run to the next, the safe step above all. A run takes the limits in force when it starts and keeps them to its end: nothing changes them during a run, and nothing has to be reconnected between runs. In M1 the dev mode passes them with each run.</p>
+      <p data-lavish-revision="r1">Limits belong to the instrument, not to the experiment. The user sets them on the Bench (M5) and may change them from one run to the next, the safe step above all. A run takes the limits in force when it starts and keeps them to its end: nothing changes them during a run, and nothing has to be reconnected between runs. In M1 the dev mode passes them with each run.</p>
       <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table api"><thead><tr><th>Limit</th><th>Meaning</th></tr></thead><tbody>
         <tr><th><code class="p">max_voltage</code></th><td>Largest voltage, either sign. Beyond it: <code class="p">LimitError</code>, nothing sent.</td></tr>
         <tr><th><code class="p">max_step</code></th><td>Largest single change of voltage. A larger change is walked in steps.</td></tr>
@@ -286,8 +286,8 @@ entry = "transfer_curve:transfer_curve"
 kind = "experiment"
 name = "Transfer curve"
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -310,7 +310,7 @@ parameters = [
         <tr><th><code class="p">entries</code></th><td>Author</td><td>Where each experiment or driver is: file name, colon, name in the file.</td></tr>
         <tr><th><code class="p">systems</code></th><td>Author, optional</td><td>Where the plugin is known to work. Left out means all three. Elsewhere the app warns and carries on (A12).</td></tr>
         <tr><th><code class="p">requires</code></th><td>Author, optional</td><td>What must be installed that uv cannot install, such as a vendor driver. The Doctor page (M7) shows it.</td></tr>
-        <tr><th><code class="p">declared</code></th><td>SDK</td><td>One block per entry. An experiment: kind, name, roles, columns, plots, parameters. A driver: kind, name, roles it plays, channels.</td></tr>
+        <tr><th><code class="p">declared</code></th><td>SDK</td><td>One block per entry. An experiment: kind, name, roles, columns, plots, parameters. A driver: kind, name, kinds it plays, channels.</td></tr>
       </tbody></table></div>
       <p>The plugin&#x27;s name and version are the standard <code class="p">[project]</code> ones, and are stored with every run (A9).</p>
     </div>
@@ -331,7 +331,7 @@ parameters = [
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table api"><thead><tr><th>Name</th><th>What it does</th></tr></thead><tbody>
     <tr><th><code class="p">testing.run(experiment, …)</code></th><td>Runs to the end and returns the result: <code class="p">state</code> (<code class="p">done</code>, <code class="p">aborted</code> or <code class="p">failed</code>), <code class="p">points</code>, <code class="p">log</code>, and on failure the <code class="p">error</code> with the author&#x27;s own file and line. Takes <code class="p">params</code>, <code class="p">roles</code>, <code class="p">limits</code> and <code class="p">stop_after</code> (a number of points). With no <code class="p">roles</code> given, source-meter roles are bound to one simulated source meter, channel by channel.</td></tr>
     <tr><th><code class="p">testing.start(experiment, …)</code></th><td>The same, but returns at once with a handle: <code class="p">pause()</code>, <code class="p">resume()</code>, <code class="p">stop()</code>, <code class="p">wait()</code>. For tests of Pause, and for anything interactive.</td></tr>
-    <tr><th><code class="p">testing.SimSourceMeter</code></th><td>A two-channel source meter with a made-up transistor between its channels: gate on <code class="p">a</code>, drain on <code class="p">b</code>. Noise is repeatable from a seed or can be switched off. It remembers every voltage it was asked for, so a test can show that nothing jumped. It also answers <code class="p">*IDN?</code>, to exercise <code class="p">roles.Raw</code>.</td></tr>
+    <tr><th><code class="p">testing.SimSourceMeter</code></th><td>A two-channel source meter with a made-up transistor between its channels: gate on <code class="p">a</code>, drain on <code class="p">b</code>. Noise is repeatable from a seed or can be switched off. It remembers every voltage it was asked for, so a test can show that nothing jumped. It also answers <code class="p">*IDN?</code>, to exercise <code class="p">kinds.Raw</code>.</td></tr>
     <tr><th><code class="p">testing.check_plugin(folder)</code></th><td>The one-line test that the manifest matches the code.</td></tr>
     <tr><th><code class="p">python -m nanoapp_sdk run</code></th><td>Runs an entry of the current folder on simulated instruments and prints progress and the points as a table. <code class="p">--set step=1</code> changes a parameter. Ctrl+C is Stop.</td></tr>
   </tbody></table></div>
@@ -344,7 +344,7 @@ parameters = [
     <tr><th class="align-top">Worker processes, one environment per plugin</th><td class="align-top">M2</td><td class="align-top opacity-85">Experiment code talks only to <code class="p">run</code> and to roles, so a process boundary can be put behind them.</td></tr>
     <tr><th class="align-top">Protocol version 2, with a run id on every event</th><td class="align-top">M2</td><td class="align-top opacity-85">Nothing in M1 speaks a protocol. The spike&#x27;s version 1 stays in the spike.</td></tr>
     <tr><th class="align-top">Finding plugin folders, and checking the manifest against the code at start</th><td class="align-top">M2</td><td class="align-top opacity-85">The manifest can be read and checked without loading the plugin.</td></tr>
-    <tr><th class="align-top">Safe state after a crash; a driver process that dies</th><td class="align-top">M2</td><td class="align-top opacity-85">Every role has a safe state the core can ask for.</td></tr>
+    <tr><th class="align-top">Safe state after a crash; a driver process that dies</th><td class="align-top">M2</td><td class="align-top opacity-85">Every kind has a safe state the core can ask for.</td></tr>
     <tr><th class="align-top">Where limits come from, and the 10-second warning when there are none</th><td class="align-top">M5</td><td class="align-top opacity-85">Authors never see limits, so the Bench can set them per instrument or per channel, and change them between runs, without touching a plugin.</td></tr>
     <tr><th class="align-top">Storing runs</th><td class="align-top">M3</td><td class="align-top opacity-85">Columns and units are declared, so the table is known before the first point.</td></tr>
     <tr><th class="align-top">Spectra, images and large arrays in a point</th><td class="align-top">Later (tech stack T5)</td><td class="align-top opacity-85">A point holds numbers, text and true/false only.</td></tr>
@@ -370,9 +370,9 @@ parameters = [
     <tr id="f5"><th class="align-top">F5</th><td class="align-top">Pause holds a run at the next checkpoint: no instrument call, no new point, outputs unchanged. Resume continues it, and the finished data set equals that of a run never paused. Stop works while paused.</td><td class="align-top opacity-85">A test that pauses, asserts all three, resumes, and compares the data with an unpaused run</td><td class="align-top">A8</td></tr>
     <tr id="f6"><th class="align-top">F6</th><td class="align-top">However a run ends in dev mode (finish, Stop, error), every instrument it used is brought to its safe state. One instrument failing to get there does not stop the others, and the failure is reported.</td><td class="align-top opacity-85">One test per ending, each asserting 0 V on every channel; one with a driver whose safe state fails</td><td class="align-top">A8</td></tr>
     <tr id="f7" data-lavish-revision="r1"><th class="align-top">F7</th><td class="align-top">Limits are enforced around the driver&#x27;s code. A voltage beyond <code class="p">max_voltage</code> raises <code class="p">LimitError</code> and nothing is sent. No change sent to the instrument is larger than <code class="p">max_step</code>, with <code class="p">step_delay</code> between steps. Limits are given with each run: two runs in a row on the same driver, with different limits, each obey their own. A driver contains no limit code.</td><td class="align-top opacity-85">A recording driver: the test reads back every voltage it received, including a return from +20 V to −20 V, and two runs with a different <code class="p">max_step</code></td><td class="align-top">A8</td></tr>
-    <tr id="f8"><th class="align-top">F8</th><td class="align-top"><code class="p">roles.SourceMeter</code> exists with the methods above. A second driver for it runs the transfer curve with the experiment file unchanged.</td><td class="align-top opacity-85">The same experiment run on two different driver classes</td><td class="align-top">A3</td></tr>
-    <tr id="f9"><th class="align-top">F9</th><td class="align-top"><code class="p">roles.Raw</code> exists. An experiment sends a raw command and reads the answer through any driver that has <code class="p">write</code> and <code class="p">query</code>. Each raw command is written to the run log, and the manifest shows that the experiment uses raw access (answer Q4).</td><td class="align-top opacity-85">A test that asks the simulated source meter for <code class="p">*IDN?</code>; a test of the log line and of the manifest</td><td class="align-top">A3, A8</td></tr>
-    <tr id="f10"><th class="align-top">F10</th><td class="align-top">A new role can be written outside the SDK, using public names only, with a driver and an experiment for it.</td><td class="align-top opacity-85">A test file that defines a thermometer role, a fake thermometer and an experiment, and runs them</td><td class="align-top">A3</td></tr>
+    <tr id="f8"><th class="align-top">F8</th><td class="align-top"><code class="p">kinds.SourceMeter</code> exists with the methods above. A second driver for it runs the transfer curve with the experiment file unchanged.</td><td class="align-top opacity-85">The same experiment run on two different driver classes</td><td class="align-top">A3</td></tr>
+    <tr id="f9"><th class="align-top">F9</th><td class="align-top"><code class="p">kinds.Raw</code> exists. An experiment sends a raw command and reads the answer through any driver that has <code class="p">write</code> and <code class="p">query</code>. Each raw command is written to the run log, and the manifest shows that the experiment uses raw access (answer Q4).</td><td class="align-top opacity-85">A test that asks the simulated source meter for <code class="p">*IDN?</code>; a test of the log line and of the manifest</td><td class="align-top">A3, A8</td></tr>
+    <tr id="f10"><th class="align-top">F10</th><td class="align-top">A new kind can be written outside the SDK, using public names only, with a driver and an experiment for it.</td><td class="align-top opacity-85">A test file that defines a thermometer kind, a fake thermometer and an experiment, and runs them</td><td class="align-top">A3</td></tr>
     <tr id="f11"><th class="align-top">F11</th><td class="align-top">A class marked with <code class="p">@driver</code> is a driver: name, channels, <code class="p">connect</code>, optional <code class="p">disconnect</code> and <code class="p">identify</code>. A call for an unknown channel or method is refused with a message naming it.</td><td class="align-top opacity-85">Tests on the simulated source meter and on a deliberately incomplete driver</td><td class="align-top">A1, A10</td></tr>
     <tr id="f12"><th class="align-top">F12</th><td class="align-top">The manifest holds everything the app needs to list a plugin and draw its form. <code class="p">sync</code> writes the generated part without disturbing the rest of the file. <code class="p">check</code> fails on a stale or mistaken manifest and says what differs.</td><td class="align-top opacity-85">Tests on plugin folders made in a temporary directory: sync, then read back with Python&#x27;s own TOML reader; edit the code, check fails</td><td class="align-top">A2</td></tr>
     <tr id="f13"><th class="align-top">F13</th><td class="align-top">The manifest is read, and parameter values are checked against it, without loading the plugin&#x27;s code. Checking from the manifest and checking from the code give the same verdict on every value.</td><td class="align-top opacity-85">A test that reads a manifest and asserts the plugin was never imported; the F2 table run both ways</td><td class="align-top">A2, A6</td></tr>
@@ -380,7 +380,7 @@ parameters = [
     <tr id="f15"><th class="align-top">F15</th><td class="align-top">Dev mode runs an experiment in one process with <code class="p">testing.run</code> and <code class="p">testing.start</code>, on the simulated source meter or on drivers the test supplies. The simulated source meter gives the same numbers for the same seed.</td><td class="align-top opacity-85">The dev-mode tests themselves; a test that two runs with one seed are equal</td><td class="align-top">A7</td></tr>
     <tr id="f16"><th class="align-top">F16</th><td class="align-top"><code class="p">python -m nanoapp_sdk</code> offers <code class="p">sync</code>, <code class="p">check</code> and <code class="p">run</code>. Each exits with an error and a plain message when it cannot do its job.</td><td class="align-top opacity-85">Tests that start the command in a temporary plugin folder</td><td class="align-top">A1, A10</td></tr>
     <tr id="f17"><th class="align-top">F17</th><td class="align-top">A failed run reports the author&#x27;s own file and line, not the SDK&#x27;s.</td><td class="align-top opacity-85">A test with an experiment that divides by zero, asserting the file name and line in the result</td><td class="align-top">A10</td></tr>
-    <tr id="f18"><th class="align-top">F18</th><td class="align-top"><code class="p">plugins/transfer-curve/</code> is a standalone project with its own lock file. It imports nothing from NanoApp but <code class="p">nanoapp_sdk</code>, and its tests pass in its own environment.</td><td class="align-top opacity-85">CI on the three systems, on Python 3.11 and 3.14; the boundary test extended to <code class="p">plugins/</code></td><td class="align-top">A1, A5, A12</td></tr>
+    <tr id="f18"><th class="align-top">F18</th><td class="align-top"><code class="p">plugins/transfer-curve/</code> is a standalone plugin folder with its own lock file. It imports nothing from NanoApp but <code class="p">nanoapp_sdk</code>, and its tests pass in its own environment.</td><td class="align-top opacity-85">CI on the three systems, on Python 3.11 and 3.14; the boundary test extended to <code class="p">plugins/</code></td><td class="align-top">A1, A5, A12</td></tr>
     <tr id="f19"><th class="align-top">F19</th><td class="align-top">The SDK imports the standard library only, runs on Python 3.11 to 3.14, and holds no system-specific path.</td><td class="align-top opacity-85">The M0 boundary test and the M0 CI jobs, now with real code to guard</td><td class="align-top">A4, A7, A12</td></tr>
     <tr id="f20"><th class="align-top">F20</th><td class="align-top">Every public name has a docstring with an example, and every example runs.</td><td class="align-top opacity-85">A test that walks the public names; the examples run as doctests</td><td class="align-top">A1, A15</td></tr>
     <tr id="f21"><th class="align-top">F21</th><td class="align-top">The public names are listed in one file. Adding, removing or renaming one without changing that list fails the build.</td><td class="align-top opacity-85">A test comparing the list with what the package exports</td><td class="align-top">A4</td></tr>
@@ -390,7 +390,7 @@ parameters = [
 
 <section class="space-y-4" id="open" data-lavish-revision="r1">
   <h2 class="text-2xl font-bold">Your six answers, on record</h2>
-  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><thead><tr><th>Question</th><th>Your answer</th><th>What it means for M1</th></tr></thead><tbody><tr><th class='align-top'>Q1 · Where parameters are written</th><td class='align-top'>In Python only; the SDK writes the manifest part</td><td class='align-top opacity-85'><code class='p'>Param</code> in the function is the one place. <code class='p'>python -m nanoapp_sdk sync</code> writes the generated block of <code class='p'>pyproject.toml</code>, and <code class='p'>check</code> fails when it is out of date (F12, F13).</td></tr><tr><th class='align-top'>Q2 · One or several per folder</th><td class='align-top'>Several experiments or drivers per folder</td><td class='align-top opacity-85'><code class='p'>entries</code> is a list. Everything in one folder shares one environment, one lock file and its helper code. Your note is answered below.</td></tr><tr><th class='align-top'>Q3 · Changing a voltage</th><td class='align-top'>One call, <code class='p'>set_voltage</code>, that always walks in safe steps</td><td class='align-top opacity-85'>There is no <code class='p'>ramp_to</code>; a jump cannot be written (F7). Your note changed the page: limits are taken at the start of each run, see below.</td></tr><tr><th class='align-top'>Q4 · Raw commands</th><td class='align-top'>Allowed; marked in the manifest and every raw command logged</td><td class='align-top opacity-85'><code class='p'>roles.Raw</code> goes around the limits. The manifest shows which experiments use it, and each command is in the run log (F9). No confirmation step is asked of the run screen.</td></tr><tr><th class='align-top'>Q5 · Columns and units</th><td class='align-top'>Yes: columns with units, declared in <code class='p'>@experiment</code></td><td class='align-top opacity-85'><code class='p'>run.emit</code> accepts the declared columns only; a missing or misspelt one fails the run (F3).</td></tr><tr><th class='align-top'>Q6 · Pause during a wait</th><td class='align-top'>The clock stops; the remaining time is waited after Resume</td><td class='align-top opacity-85'>Pause acts at once inside <code class='p'>run.sleep</code>; after Resume only the rest of the wait is waited (F5).</td></tr></tbody></table></div>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><thead><tr><th>Question</th><th>Your answer</th><th>What it means for M1</th></tr></thead><tbody><tr><th class='align-top'>Q1 · Where parameters are written</th><td class='align-top'>In Python only; the SDK writes the manifest part</td><td class='align-top opacity-85'><code class='p'>Param</code> in the function is the one place. <code class='p'>python -m nanoapp_sdk sync</code> writes the generated block of <code class='p'>pyproject.toml</code>, and <code class='p'>check</code> fails when it is out of date (F12, F13).</td></tr><tr><th class='align-top'>Q2 · One or several per folder</th><td class='align-top'>Several experiments or drivers per folder</td><td class='align-top opacity-85'><code class='p'>entries</code> is a list. Everything in one folder shares one environment, one lock file and its helper code. Your note is answered below.</td></tr><tr><th class='align-top'>Q3 · Changing a voltage</th><td class='align-top'>One call, <code class='p'>set_voltage</code>, that always walks in safe steps</td><td class='align-top opacity-85'>There is no <code class='p'>ramp_to</code>; a jump cannot be written (F7). Your note changed the page: limits are taken at the start of each run, see below.</td></tr><tr><th class='align-top'>Q4 · Raw commands</th><td class='align-top'>Allowed; marked in the manifest and every raw command logged</td><td class='align-top opacity-85'><code class='p'>kinds.Raw</code> goes around the limits. The manifest shows which experiments use it, and each command is in the run log (F9). No confirmation step is asked of the run screen.</td></tr><tr><th class='align-top'>Q5 · Columns and units</th><td class='align-top'>Yes: columns with units, declared in <code class='p'>@experiment</code></td><td class='align-top opacity-85'><code class='p'>run.emit</code> accepts the declared columns only; a missing or misspelt one fails the run (F3).</td></tr><tr><th class='align-top'>Q6 · Pause during a wait</th><td class='align-top'>The clock stops; the remaining time is waited after Resume</td><td class='align-top opacity-85'>Pause acts at once inside <code class='p'>run.sleep</code>; after Resume only the rest of the wait is waited (F5).</td></tr></tbody></table></div>
   <h3 class="text-xl font-semibold pt-2">Four things you asked</h3>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra"><thead><tr><th>Your question</th><th>Short answer</th><th>In full</th></tr></thead><tbody><tr><th class='align-top'>Does <code class='p'>plots</code> work for 3D plots as well?</th><td class='align-top'>Not in this version</td><td class='align-top opacity-85'>A plot is a line of one column against another. A map of three columns is on the roadmap as &ldquo;later&rdquo;. Its data can be measured and stored already, and the declaration has room for it (<a class='link' href='#l-map'>left out</a>).</td></tr><tr><th class='align-top'>Is a single file still supported?</th><td class='align-top'>In dev mode yes; as a plugin no</td><td class='align-top opacity-85'><code class='p'>testing.run</code> takes any function, wherever it is written. For the app to list it, the folder needs <code class='p'>pyproject.toml</code> beside it: two files, the test being optional (<a class='link' href='#l-onefile'>left out</a>).</td></tr><tr><th class='align-top'>Can a plugin share another plugin&#x27;s environment, extend it, or depend on it?</th><td class='align-top'>Share: no. Depend on it: yes, as a Python dependency</td><td class='align-top opacity-85'>One environment per folder is what keeps a broken plugin from breaking another (A6, A11). A plugin that names another as a dependency gets its own copy of that code. Environments are built in M2, so M1 does not test this (<a class='link' href='#l-extend'>left out</a>).</td></tr><tr><th class='align-top'>Limits, the safe step above all, may change at each run. Is that accounted for?</th><td class='align-top'>Now it is</td><td class='align-top opacity-85'>The draft said limits arrive when the instrument connects. They now arrive with each run, can be changed between runs without reconnecting, and never change during a run (<a class='link' href='#safety'>safety</a>, F7). An experiment that wants smaller steps than the limit simply sets them itself. Showing and saving the limits of a run belongs to M5 and M3.</td></tr></tbody></table></div>
   <div class="alert alert-success alert-soft max-w-2xl"><span>Approved by Giulio as version 1.0 on 2026-11-28. The steps are in <a class="link" href="m1_plan.html">m1_plan.html</a>.</span></div>
@@ -424,7 +424,8 @@ parameters = [
 <footer class="text-sm opacity-60 border-t border-base-content/10 pt-4">Evidence: <code class="p">spikes/plugin-ipc/README.md</code> and its two plugins; the old app&#x27;s <code class="p">Measure/Instruments.py</code> for what a source meter is asked to do today. Parent pages: <a class="link" href="constitution.html">constitution</a>, <a class="link" href="tech_stack.html">tech stack</a>, <a class="link" href="roadmap.html">roadmap</a>, <a class="link" href="m0_foundations.html">M0 spec</a>.</footer>
 </main>
 <script type="application/json" data-lavish-revisions>
-[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T04:10:00Z", "summary": "Q1 to Q6 recorded; limits per run (F7); three rows left out; approved" }]
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T04:10:00Z", "summary": "Q1 to Q6 recorded; limits per run (F7); three rows left out; approved" },
+ { "id": "r2", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

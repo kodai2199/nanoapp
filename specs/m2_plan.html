@@ -60,7 +60,7 @@
     <thead><tr><th>Place</th><th>What</th></tr></thead>
     <tbody>
     <tr><th><code class="p">packages/nanoapp-sdk</code></th><td>Two private modules, the protocol and the worker, and the seam in the run code. No public name is added or changed, so no plugin has to change. The version becomes 0.2.0 and the plugins' lock files are refreshed.</td></tr>
-    <tr><th><code class="p">packages/nanoapp-core</code></th><td>Plugins, environments, one worker, the bench with instrument states, the run's states, the session that ties them, the command line. Each is one module with its own test file.</td></tr>
+    <tr><th><code class="p">packages/nanoapp-core</code></th><td>Plugins, environments, one worker, the bench with instrument states, the run's states, the runner that ties them, the command line. Each is one module with its own test file.</td></tr>
     <tr><th><code class="p">plugins/sim-source-meter</code></th><td>New. A few lines, public SDK names only.</td></tr>
     <tr><th><code class="p">plugins/transfer-curve</code></th><td>Untouched, apart from its lock file.</td></tr>
     <tr><th><code class="p">spikes/</code></th><td>Deleted in step 13.</td></tr>
@@ -120,7 +120,8 @@
 
 </main>
 <script type="application/json" data-lavish-revisions>
-[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T08:55:00Z", "summary": "Go-ahead recorded: Start" }]
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T08:55:00Z", "summary": "Go-ahead recorded: Start" },
+ { "id": "r2", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

@@ -80,6 +80,8 @@ class RunView:
     there is no run), else the sentence why it is not. `busy` is true from the moment
     `start` took the loan until the loan is back, the PC released and the session closed
     (`state` can already say "done"); a new `start` is refused while it is true.
+    `exporting` is true from the ending until the exports the user's preferences ask for
+    were written or failed (`exported` and `export_problems` are final once it is false).
     """
 
     state: str
@@ -104,6 +106,7 @@ class RunView:
     export_problems: tuple[str, ...]
     awake: str | None
     busy: bool
+    exporting: bool = False
 
 
 @dataclass(frozen=True)
@@ -369,6 +372,7 @@ class _Go:
     simulated: bool = False
     exported: tuple[Path, ...] = ()
     export_problems: tuple[str, ...] = ()
+    exporting: bool = False  # the exports of the ending are being written
 
 
 _IDLE = RunView(
@@ -678,6 +682,8 @@ class RunControl:
             told = RunResult(
                 go.run or "", RunState.FAILED, reason, None, False, (reason,), go.folder
             )
+        folder = None if result is None else result.folder
+        kinds = [] if folder is None else self._kinds()
         with go.lock:
             if go.ended:
                 return
@@ -685,7 +691,11 @@ class RunControl:
             go.result = told
         try:
             self._quietly(
-                self._apply, go, result if result is not None else told, unknown
+                self._apply,
+                go,
+                result if result is not None else told,
+                unknown,
+                bool(kinds),
             )
             loan = go.loan
             if loan is not None:
@@ -716,8 +726,10 @@ class RunControl:
                 go.busy = False
             go.freed.set()
             try:
-                if result is not None and result.folder is not None:
-                    self._quietly(self._export, go, result.folder)
+                if folder is not None:
+                    if kinds:
+                        self._changed()  # the window hears that the exports begin
+                    self._quietly(self._export, go, folder, kinds)
                 self._changed()
             finally:
                 go.over.set()
@@ -789,11 +801,18 @@ class RunControl:
         return self._guarded(label, call, *args, **kwargs)
 
     def _apply(
-        self, go: _Go, result: RunResult | None, unknown: BaseException | None
+        self,
+        go: _Go,
+        result: RunResult | None,
+        unknown: BaseException | None,
+        exporting: bool = False,
     ) -> None:
         with go.lock:
             if go.abandoned:
                 return
+            go.exporting = (
+                exporting  # with the final state: no view says one without the other
+            )
             if go.t_end is None:
                 go.t_end = self._clock()
             if result is not None:
@@ -833,18 +852,24 @@ class RunControl:
         with go.lock:
             go.points = kept
 
-    def _export(self, go: _Go, folder: Path) -> None:
+    def _kinds(self) -> list[str]:
         try:
-            kinds = list(self._exports())
+            return list(self._exports())
         except Exception:
-            kinds = []
+            return []
+
+    def _export(self, go: _Go, folder: Path, kinds: list[str]) -> None:
+        written: list[Path] = []
+        problems: list[str] = []
         try:
             written, problems = export.after_run(folder, kinds)
         except Exception as error:
-            written, problems = [], [f"The exports could not be written: {error}"]
-        with go.lock:
-            go.exported = tuple(written)
-            go.export_problems = go.export_problems + tuple(problems)
+            problems = [f"The exports could not be written: {error}"]
+        finally:
+            with go.lock:
+                go.exported = tuple(written)
+                go.export_problems = go.export_problems + tuple(problems)
+                go.exporting = False
 
     # control of the going run
 
@@ -958,7 +983,7 @@ class RunControl:
                 max(0.0, now - go.t0), go.rate.remaining() if go.t_end is None else None,
                 go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
                 go.simulated, go.exported, go.export_problems,
-                None if guard is None else guard.awake, go.busy,
+                None if guard is None else guard.awake, go.busy, go.exporting,
             )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
@@ -993,7 +1018,13 @@ class RunControl:
         if freed:
             self._silence()
             if go is not None:  # the exports and the listeners, which tell no window
-                go.over.wait(_OVER_GRACE)
+                if not go.over.wait(_OVER_GRACE) and go.exporting:
+                    _logger.warning(
+                        "The exports of %s were still being written after %s s; they go on"
+                        " in the background and are lost if the app quits.",
+                        go.folder,
+                        _OVER_GRACE,
+                    )
         return freed
 
     def abandon(self, reason: str = "", *, force: bool = False) -> bool:
@@ -1058,6 +1089,7 @@ class RunControl:
                 go.state, go.safe, go.error = "failed", False, sentence
                 go.not_safe = (sentence,)
                 go.busy = False
+                go.exporting = False
         if mark:
             self._left = LeftBehind(
                 workers,

@@ -403,3 +403,93 @@ def test_core_lines_held_back_for_a_refused_run_reach_on_log_with_no_run(
     b.wait_log("Could not keep this PC awake: no inhibitor")
     runs = [r for r, line in b.logs if "Could not keep" in line["text"]]
     assert runs == [None]
+
+
+# 4. the exports after the ending: the view says so, and leaving does not lose them
+
+
+def slow_exports(monkeypatch):
+    """`export.after_run` held back until `gate` is set; `begun` says it was called."""
+    gate, begun = threading.Event(), threading.Event()
+    real = runcontrol.export.after_run
+
+    def slow(folder, kinds):
+        begun.set()
+        assert gate.wait(WAIT)
+        return real(folder, kinds)
+
+    monkeypatch.setattr(runcontrol.export, "after_run", slow)
+    return gate, begun
+
+
+def test_the_view_says_the_exports_are_being_written(control, monkeypatch):
+    b = control()
+    gate, begun = slow_exports(monkeypatch)
+    b.rc.start(tagged())
+    try:
+        view = b.wait_view(lambda v: v.exporting, "the exports to begin")
+        assert begun.wait(WAIT) and view.state == "done" and not view.busy
+        assert view.exported == () and view.export_problems == ()
+    finally:
+        gate.set()
+    view = b.wait_view(lambda v: not v.exporting and v.exported, "the exports written")
+    assert [p.suffix for p in view.exported] == [".csv"] and all(
+        p.exists() for p in view.exported
+    )
+    assert not any(v.exporting and v.state == "running" for v in b.views)
+    b.settled()
+
+
+def test_a_run_whose_preferences_ask_for_no_export_is_never_exporting(
+    control, monkeypatch
+):
+    b = control()
+    b.rc._exports = lambda: []
+    called = []
+    monkeypatch.setattr(
+        runcontrol.export, "after_run", lambda f, k: called.append(k) or ([], [])
+    )
+    b.rc.start(tagged())
+    b.settled()
+    assert b.rc.wait(WAIT) is not None and not b.rc.view().exporting
+    assert not any(v.exporting for v in b.views)
+    assert b.rc.view().exported == ()
+
+
+def test_exports_that_raise_end_exporting_and_say_why(control, monkeypatch):
+    b = control()
+
+    def boom(folder, kinds):
+        raise RuntimeError("exports broke")
+
+    monkeypatch.setattr(runcontrol.export, "after_run", boom)
+    b.rc.start(tagged())
+    view = b.wait_view(
+        lambda v: v.state == "done" and not v.exporting and v.export_problems,
+        "the failed exports",
+    )
+    assert any("exports broke" in text for text in view.export_problems)
+    b.settled()
+
+
+def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_loses_nothing(
+    control, monkeypatch, caplog
+):
+    b = control()
+    monkeypatch.setattr(runcontrol, "_OVER_GRACE", 0.3)
+    gate, begun = slow_exports(monkeypatch)
+    b.rc.start(tagged())
+    assert begun.wait(WAIT)
+    go = b.rc._go
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.runcontrol"):
+        # the ending (loan back, session closed) is done: close answers within the grace
+        assert b.rc.close(WAIT) is True
+    assert b.rc.view().exporting and b.rc.view().state == "done"
+    assert any("still being written" in r.getMessage() for r in caplog.records)
+    assert not any(support.alive(p) for p in b.rc._experiment_pids(go, go.session))
+    gate.set()  # the writer goes on by itself: finished, never dropped
+    assert b.rc.wait(WAIT) is not None
+    view = b.rc.view()
+    assert not view.exporting and [p.suffix for p in view.exported] == [".csv"]
+    assert all(p.exists() for p in view.exported)
+    b.settled()

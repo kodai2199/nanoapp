@@ -951,6 +951,15 @@ class Run(Bridge):
         self._jobs.discard(job)
         if self._shut:
             return
+        try:
+            self._job_done(job)
+        except (
+            Exception
+        ) as error:  # a slot's exception is only printed: tell the window
+            log.exception("Run job %s failed", job.kind)
+            self.refused.emit(job.kind, "internal", _one_line(error))
+
+    def _job_done(self, job: Job) -> None:
         if job.kind == "last":
             self._last_read(job)
         elif job.kind == "check":
@@ -1278,7 +1287,7 @@ class Run(Bridge):
         else:
             self._set(leaveFacts=facts)
 
-    def _apply(self, view: Any) -> None:
+    def _apply(self, view: Any, exporting: bool | None = None) -> None:
         shown = self._shown
         if view.started is not None and view.started != shown.started:
             self._new_run(view)
@@ -1317,14 +1326,16 @@ class Run(Bridge):
             remaining=-1.0 if view.remaining is None else float(view.remaining),
         )
         if final:
-            self._set(result=self._result(view))
+            self._set(result=self._result(view, exporting))
         running = busy and not final
         if running != self._tick_timer.isActive():
             self._tick_timer.start() if running else self._tick_timer.stop()
-        if busy != shown.busy:
-            shown.busy = busy
+        exporting = bool(view.exporting) if exporting is None else exporting
+        working = busy or exporting  # the run is over once its exports are
+        if working != shown.busy:
+            shown.busy = working
             self._experiments.refresh()
-            if not busy and view.started is not None:
+            if not working and view.started is not None:
                 shown.ended = True
                 self._since_run = True
                 self._runs.reload()
@@ -1367,7 +1378,7 @@ class Run(Bridge):
         self._plot_feeds, self._plot_columns = [], []
         self._set(plots=[])
 
-    def _result(self, view: Any) -> dict[str, Any]:
+    def _result(self, view: Any, exporting: bool | None = None) -> dict[str, Any]:
         paths = [Path(p) for p in view.exported]
         for extra in self._shown.extra:
             if extra not in paths:
@@ -1385,6 +1396,7 @@ class Run(Bridge):
                 for p in paths
             ],
             "exportProblems": list(view.export_problems),
+            "exporting": bool(view.exporting) if exporting is None else exporting,
         }
 
     def _tick(self) -> None:
@@ -1511,9 +1523,7 @@ class Run(Bridge):
             self.refused.emit("export", "in-run", str(folder))
             return
         self._jobs.add(
-            launch(
-                self._feed, "export", None, lambda: _write_export(folder, kind, False)
-            )
+            launch(self._feed, "export", None, lambda: _write_export(folder, kind))
         )
 
     def _exported(self, job: Job) -> None:
@@ -1576,7 +1586,7 @@ class Run(Bridge):
             self._form_ok = False
             self._set(problems={}, blocker=self._unavailable_blocker())
             if now is None:
-                self._gone()
+                self._gone(before)
             else:
                 self._on_changed()
             return
@@ -1584,11 +1594,25 @@ class Run(Bridge):
             self._on_changed()
             self._schedule()
         else:
-            self._gone()
+            self._gone(before)
 
-    def _gone(self) -> None:
+    def _last_view(self, before: Any) -> None:
+        """The control that went tells no more: read its last view once, with exports that
+        are still being written no longer awaited (it can say "exporting" for good)."""
+        if before is None or self._shut:
+            return
+        try:
+            view = before.view()
+        except Exception:
+            log.exception("The last run view was not read")
+            return
+        self._apply(view, exporting=False)
+        self._tell_ends()
+
+    def _gone(self, before: Any = None) -> None:
         """The control went (the bench is closing): nothing here is going or can start, whatever
         the last view said; the last result stays until the group moves."""
+        self._last_view(before)
         self._tick_timer.stop()
         self._form_ok = False
         self._set(busy=False, locked=False)

@@ -11,7 +11,6 @@ import csv
 from pathlib import Path
 from typing import Any
 
-import pytest
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import gone, worker_token  # noqa: F401
@@ -175,12 +174,6 @@ def test_the_whole_flow_by_keys_on_the_simulated_source_meter(
     drive(start_app, tmp_path, again=False)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="DEFECT: Run.export (src/nanoapp/bridges/run.py:1515) calls _write_export(folder, kind, "
-    "False) but runs.py:448 defines _write_export(folder, kind): a TypeError, so Ctrl+E then "
-    "Enter on the page writes nothing (the page tests replace _write_export with a fake)",
-)
 def test_the_page_export_by_key_writes_a_second_csv(
     start_app: Start,
     tmp_path: Path,

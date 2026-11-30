@@ -426,9 +426,14 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
     assert run.leaving == LEAVING[name]
     facts = run.leaveFacts
     if name == "leaving-run":
-        assert facts == {"running": True, "title": "Transfer curve", "waiting": 0}
+        assert facts == {
+            "running": True,
+            "title": "Transfer curve",
+            "waiting": 0,
+            "queueOn": False,
+        }
     if name == "leaving-queue":
-        assert facts == {"running": False, "title": "", "waiting": 3}
+        assert facts == {"running": False, "title": "", "waiting": 3, "queueOn": False}
     if name == "leaving-stopping":
         assert run.leaveCanForce and run.leaveReason == ""
     if name == "leaving-stuck":

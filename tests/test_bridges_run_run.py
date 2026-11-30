@@ -155,6 +155,7 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         "errorDetail": "",
         "exported": [{"kind": "csv", "name": "r1.csv", "path": "/d/exports/r1.csv"}],
         "exportProblems": ["png: no plot"],
+        "exporting": False,
     }
     until(lambda: len(control.called("offers")) > before, what="offers again")
     control.show(
@@ -424,7 +425,7 @@ def test_export_and_copy_details(
     monkeypatch.setattr(
         run_module,
         "_write_export",
-        lambda folder, kind, active: (
+        lambda folder, kind: (
             written.append((folder, kind)) or [f"/d/r1/exports/r1.{kind}"]
         ),
     )

@@ -687,7 +687,13 @@ class Runs(Bridge):
         if self._shut:
             return
         handler = getattr(self, f"_done_{job.kind}")
-        handler(job)
+        try:
+            handler(job)
+        except (
+            Exception
+        ) as error:  # a slot's exception is only printed: tell the window
+            log.exception("Runs job %s failed", job.kind)
+            self.refused.emit(job.kind, "internal", _one_line(error))
 
     def _current(self, job: _Job) -> bool:
         return job.epoch == self._epoch and job.token == self._tokens[job.kind]

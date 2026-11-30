@@ -96,6 +96,9 @@ class RunQueue:
         self._hold_after = False
         self._started = 0
         self._starting = False
+        self._stop_asked = False  # a Stop came while an entry was being started
+        self._dropped = False  # a `clear` came while an entry was being started
+        self._dropped = False  # `clear` came while an entry was being started
         self._late: tuple | None = None  # a run ended while this queue was starting one
         self._closed = False
         self._hold = None
@@ -221,9 +224,13 @@ class RunQueue:
 
     def clear(self) -> None:
         """Drop what waits (and a hold, which has nothing left to hold). A going run
-        is never touched; the queue switches off when it ends."""
+        is never touched; the queue switches off when it ends. An entry being checked or
+        started at that moment is dropped too: it does not start (one that already did is
+        stopped)."""
         with self._lock:
             self._items.clear()
+            if self._starting:
+                self._dropped = True
             if self._held is not None:
                 self._held = None
                 self._started = 0
@@ -246,6 +253,24 @@ class RunQueue:
         self._changed()
         self._settle(None)
 
+    def stop(self) -> bool:
+        """A Stop pressed with no run to stop: in the gap between two runs (the queue is on
+        and the control has none going). The queue holds as "stopped", its entries kept;
+        an entry being checked at that moment is not started. True when it did; False when
+        the queue is off or closed (a run going is stopped by the control, not by this)."""
+        with self._lock:
+            if self._closed or not self._on:
+                return False
+            if self._starting:
+                self._stop_asked = (
+                    True  # `_settle` holds when the start in hand returns
+                )
+                return True
+            self._hold_it(("stopped", ()))
+        self._sync_awake()
+        self._changed()
+        return True
+
     def hold_after(self, on: bool) -> None:
         """ "Hold after this run": the queue stops feeding once the going run is done
         (hold "asked"), or no longer does."""
@@ -265,6 +290,12 @@ class RunQueue:
         self._sync_awake()
         self._changed()
         self._settle(None)
+
+    @property
+    def starting(self) -> bool:
+        """An entry is being checked or started (popped, its start not yet answered)."""
+        with self._lock:
+            return self._starting
 
     def view(self) -> QueueView:
         """A snapshot; never changed."""
@@ -342,8 +373,19 @@ class RunQueue:
             with self._lock:
                 self._starting = False
                 late, self._late = self._late, None
+                stopped, self._stop_asked = self._stop_asked, False
+                dropped, self._dropped = self._dropped, False
                 closed = self._closed
-                if not closed and outcome != "started":
+                if stopped and outcome != "started":
+                    outcome = "stopped", ()
+                if not closed and dropped and outcome != "started":
+                    self._started = 0  # the entry in hand went with the clear
+                    if self._items:  # added since: they wait for a Continue
+                        self._hold_it(("stopped", ()))
+                    else:
+                        self._finish()
+                    outcome = "dropped"
+                elif not closed and outcome != "started":
                     self._items.insert(0, item)
                     self._started -= 1
                     if outcome == "busy":
@@ -354,6 +396,11 @@ class RunQueue:
                         self._hold_it(outcome)
                 elif outcome == "started":
                     ended = None if closed else late
+            if (stopped or dropped) and outcome == "started" and not closed:
+                try:  # the Stop came after the last look: the run just started is stopped
+                    self._control.stop()
+                except Exception:
+                    pass
             if raised is not None:
                 self._sync_awake()
                 self._changed()
@@ -379,6 +426,11 @@ class RunQueue:
                 return "busy"
             if problems or blockers:
                 return _refusal(blockers, problems)
+            with self._lock:
+                if self._dropped:
+                    return "dropped"
+                if self._stop_asked:
+                    return "stopped", ()
             self._control.start(item.request)
             return "started"
         except StoppedBeforeStart:

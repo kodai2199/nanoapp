@@ -647,3 +647,83 @@ def test_the_next_entry_starts_only_when_the_control_is_not_busy(fake, made):
     busy[0] = False
     fake.end()  # the listener of the real ending, now over
     assert len(fake.started) == 2
+
+
+# a Stop pressed in the gap between two runs
+
+
+def test_a_stop_in_the_gap_holds_the_queue_as_stopped_and_the_next_run_never_starts(
+    fake, made
+):
+    queue = made()
+    assert queue.stop() is False  # off: nothing to hold
+    queue.add(sweep())
+    queue.add(sweep(vds="0.2"))
+    fake.blockers = (Blocker("run-active", ("Sweep",)),)  # the last run is still ending
+    queue.run()
+    assert queue.view().on and fake.started == []
+    assert queue.stop() is True
+    view = queue.view()
+    assert view.held == ("stopped", ()) and not view.on and len(view.entries) == 2
+    fake.blockers = ()
+    fake.end()
+    assert fake.started == [] and queue.view().held == ("stopped", ())
+    queue.proceed()  # Continue still goes on from it
+    assert len(fake.started) == 1
+
+
+def test_a_stop_while_the_turn_is_checked_holds_before_the_start(fake, made):
+    queue = made()
+    queue.add(sweep())
+    queue.add(sweep(vds="0.2"))
+    checking, release = threading.Event(), threading.Event()
+    real = fake.check
+
+    def slow_check(request):
+        checking.set()
+        assert release.wait(10)
+        return real(request)
+
+    fake.check = slow_check
+    runner = threading.Thread(target=queue.run)
+    runner.start()
+    try:
+        assert checking.wait(10)  # the entry is popped, `start` not yet asked
+        assert queue.stop() is True
+    finally:
+        release.set()
+        runner.join(10)
+    view = queue.view()
+    assert fake.started == [] and view.held == ("stopped", ()) and not view.on
+    assert len(view.entries) == 2  # the entry is kept
+
+
+# leaving: a clear while an entry is being checked
+
+
+def test_a_clear_while_the_turn_is_checked_starts_nothing_and_keeps_nothing(fake, made):
+    queue = made()
+    queue.add(sweep())
+    queue.add(sweep(vds="0.2"))
+    checking, release = threading.Event(), threading.Event()
+    real = fake.check
+
+    def slow_check(request):
+        checking.set()
+        assert release.wait(10)
+        return real(request)
+
+    fake.check = slow_check
+    runner = threading.Thread(target=queue.run)
+    runner.start()
+    try:
+        assert checking.wait(10)  # the entry is popped, `start` not yet asked
+        queue.clear()
+    finally:
+        release.set()
+        runner.join(10)
+    view = queue.view()
+    assert fake.started == []
+    assert view.entries == () and not view.on and view.held is None
+    queue.run()  # nothing waits: nothing starts
+    assert fake.started == []

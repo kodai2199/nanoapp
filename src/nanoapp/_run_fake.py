@@ -627,6 +627,10 @@ class StillQueue:
     def run(self) -> None:
         self._record("run")
 
+    def stop(self) -> bool:
+        self._record("stop")
+        return False
+
     def hold_after(self, on: bool) -> None:
         self._record("hold_after", on)
 

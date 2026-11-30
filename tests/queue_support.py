@@ -168,6 +168,10 @@ class FakeQueue:
         self._put(self._entries(), on=True, held=None, position=1, total=count)
         self._changed()
 
+    def stop(self) -> bool:
+        self._do("stop")
+        return False
+
     def hold_after(self, on: bool) -> None:
         self._do("hold_after", on)
         self._put(self._entries(), hold_after=on)

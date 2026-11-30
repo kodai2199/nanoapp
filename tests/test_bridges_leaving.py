@@ -75,7 +75,7 @@ class Leave:
     def waiting(self, count: int = 3) -> None:
         self.fake.show(
             entries=tuple(make_entry(i + 1) for i in range(count)),
-            on=True,
+            on=count > 0,  # the core queue is off with nothing in it and nothing going
             position=1,
             total=count,
         )
@@ -148,6 +148,7 @@ def facts(scene: str) -> dict[str, Any]:
         "running": running,
         "title": TITLE if running else "",
         "waiting": 3 if scene in (ENTRIES, BOTH) else 0,
+        "queueOn": scene in (ENTRIES, BOTH),  # `waiting()` switches the fake queue on
     }
 
 
@@ -569,7 +570,7 @@ def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
     _shell(leave).leaveGroup()
     assert leave.run.leaving == "asking" and leave.run.leaveFacts == facts(BOTH)
     leave.ends()
-    nothing_running = {"running": False, "title": "", "waiting": 3}
+    nothing_running = {"running": False, "title": "", "waiting": 3, "queueOn": True}
     until(lambda: leave.run.leaveFacts == nothing_running, what="the run's end")
     assert leave.run.leaving == "asking"
     leave.waiting(1)
@@ -626,3 +627,136 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     until(lambda: seen == ["add"], what="the entry added")
     assert queues.queue.called("add") != [] and old_queue.called("add") == []
     assert old.called("start") == [] and refused == [] and leave.run.unavailable == ""
+
+
+# The queue is on but between two runs (M6 step 10, S3): the question is asked, and once
+# the bench is leaving nothing starts.
+
+
+@pytest.mark.parametrize("way", WAYS, ids=repr)
+def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
+    leave: Leave, way: Way
+) -> None:
+    leave.fake.show(entries=(), on=True, position=1, total=2)  # popped, not yet busy
+    assert not leave.run.busy
+    way.ask(leave)
+    assert leave.run.leaving == "asking"
+    assert leave.run.leaveFacts == {
+        "running": False,
+        "title": "",
+        "waiting": 0,
+        "queueOn": True,
+    }
+    assert not_made(leave, way) and leave.live.called("zero") == []
+    leave.run.leaveConfirm()
+    assert leave.fake.called("clear") == [()]
+    until(lambda: way.made(leave), what="the way out")
+
+
+def test_the_question_goes_on_by_itself_when_the_queue_goes_off(leave: Leave) -> None:
+    leave.fake.show(entries=(), on=True, position=1, total=2)
+    _shell(leave).leaveGroup()
+    assert leave.run.leaving == "asking"
+    leave.fake.show(on=False, position=0, total=0)
+    until(lambda: _shell(leave).group == "", what="the way out")
+
+
+def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
+    gate = threading.Event()
+    leave.live.zero_gate = gate  # the zero waits: the bench is closing meanwhile
+    run_refused = collect_pairs(leave.run.refused, 2)
+    queue_refused = collect_pairs(leave.qs.queue.refused, 2)
+    _shell(leave).leaveGroup()  # nothing going, nothing waiting: straight to the bench
+    until(lambda: leave.qs.rs.base.bench.closing, what="the bench closing")
+    assert leave.run.leaving == "" and not leave.run.canStart
+    leave.run.start()
+    leave.run.runAgain()
+    leave.qs.queue.add()
+    leave.qs.queue.run()
+    settle()
+    assert ("start", "leaving") in run_refused
+    assert ("runAgain", "leaving") in run_refused
+    assert ("add", "leaving") in queue_refused and ("run", "leaving") in queue_refused
+    assert leave.control.called("start") == []
+    assert leave.fake.called("add") == [] and leave.fake.called("run") == []
+    gate.set()
+    until(lambda: _shell(leave).group == "", what="the way out")
+
+
+@pytest.fixture
+def real_leave(real_queue_set: QueueSet) -> Any:
+    """`leave`, with the core's own `RunQueue` over the fake control."""
+    control = ready(real_queue_set)
+    window = Window()
+    gate = app._close_gate(window, real_queue_set.rs.run.gate)
+    yield Leave(
+        real_queue_set,
+        control,
+        window,
+        gate,
+        "",
+        real_queue_set.rs.live.live,
+    )
+    window.deleteLater()
+
+
+def test_leaving_while_the_queue_checks_its_next_entry_starts_nothing(
+    real_leave: Leave,
+) -> None:
+    """The entry is popped and being checked, `busy` still false: the question is asked,
+    the confirm drops the entry, and no zero begins before the check has returned."""
+    control, queue, live = real_leave.control, real_leave.qs.queue, real_leave.live
+    for name in ("a", "b"):
+        real_leave.run.setName(name)
+        queue.add()
+    until(lambda: queue.waiting == 2, what="two entries")
+    checking, release = threading.Event(), threading.Event()
+    original = control.check
+
+    def slow(request: object) -> object:
+        if threading.current_thread() is not threading.main_thread():
+            checking.set()
+            assert release.wait(30)
+        return original(request)
+
+    control.check = slow  # type: ignore[method-assign]
+    queue.run()
+    assert checking.wait(30)  # popped, `start` not yet asked
+    assert not real_leave.run.busy
+    _shell(real_leave).leaveGroup()
+    assert real_leave.run.leaving == "asking"
+    assert real_leave.run.leaveFacts["queueOn"] is True
+    real_leave.run.leaveConfirm()
+    assert live.called("zero") == []  # the start in hand has not returned
+    release.set()
+    until(lambda: _shell(real_leave).group == "", what="the way out")
+    assert control.called("start") == []
+
+
+# Bench.reload is a way out too (M6 step 10, S5): refused while a run goes or the queue is on.
+
+
+@pytest.mark.parametrize("scene", [RUN, ENTRIES, "gap"])
+def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
+    leave: Leave, scene: str
+) -> None:
+    bench = leave.qs.rs.base.bench
+    refused = collect_pairs(bench.refused, 2)
+    if scene == "gap":
+        leave.fake.show(entries=(), on=True, position=1, total=2)
+    else:
+        arrange(leave, scene)
+    bench.reload()
+    settle()
+    assert ("reload", "in-run") in refused
+    assert leave.live.called("zero") == [] and not bench.closing
+    assert len(leave.qs.rs.live.made) == 1  # nothing was reopened
+    assert leave.run.leaving == ""  # and no question took the place of the person's own
+
+
+def test_reload_goes_through_when_nothing_goes(leave: Leave) -> None:
+    bench = leave.qs.rs.base.bench
+    refused = collect_pairs(bench.refused, 2)
+    bench.reload()
+    until(lambda: len(leave.qs.rs.live.made) == 2, what="a second bench")
+    assert ("reload", "in-run") not in refused

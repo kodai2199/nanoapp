@@ -4,6 +4,7 @@
 import threading
 from types import SimpleNamespace
 
+from nanoapp_core.experiments import Blocker
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
@@ -253,3 +254,26 @@ def test_nothing_waits_on_the_window_thread_for_a_slow_check(
     assert queue.waiting == 0
     gate.set()
     until(lambda: queue.waiting == 1, what="the entry")
+
+
+def test_a_stop_in_the_gap_between_two_runs_holds_the_real_queue_as_stopped(
+    real_queue_set: QueueSet,
+) -> None:
+    control = ready(real_queue_set)
+    queue, run = real_queue_set.queue, real_queue_set.rs.run
+    for name in ("a", "b"):
+        run.setName(name)
+        queue.add()
+    until(lambda: queue.waiting == 2, what="two entries")
+    control.blockers = (Blocker("run-active", ("a",)),)  # the last run is still ending
+    control.stop = lambda: False  # type: ignore[method-assign]  # nothing to stop
+    seen = refusals(run)
+    queue.run()
+    until(lambda: queue.on, what="the queue on")
+    run.stop()
+    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
+    assert not queue.on and queue.waiting == 2 and control.called("start") == []
+    assert ("stop", "no-run", "") not in seen
+    control.blockers = ()
+    control.end(ended())
+    assert control.called("start") == []  # the next run never starts

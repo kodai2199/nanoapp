@@ -464,6 +464,9 @@ class Run(Bridge):
         experiments.offersChanged.connect(self._offers_changed)
         runs.valuesWanted.connect(self.useValues)
         self._hub.subscribe(self._control_moved)
+        closing = getattr(bench, "closingChanged", None)
+        if closing is not None:  # the bench zeroing or closing: nothing may start
+            closing.connect(self._sync_can_start)
         shell.groupChanged.connect(self._group_moved)
         shell.userChanged.connect(self._group_moved)
         for signal in (
@@ -561,7 +564,7 @@ class Run(Bridge):
         can = (
             self._form_ok
             and not (d["busy"] or d["locked"] or self._starting)
-            and not (d["leaving"] or d["unavailable"])
+            and not (d["leaving"] or d["unavailable"] or self.is_leaving())
             and not self.queue_on()
         )
         self._set(canStart=can)
@@ -875,7 +878,7 @@ class Run(Bridge):
             else:
                 self.refused.emit("start", "no-bench", "")
             return
-        if self._d["leaving"]:
+        if self.is_leaving():
             self.refused.emit("start", "leaving", "")
             return
         if self.queue_on():
@@ -922,6 +925,9 @@ class Run(Bridge):
     def runAgain(self) -> None:
         """Start the last request again: its experiment, values, name, sample and notes."""
         view = self._view()
+        if self.is_leaving():
+            self.refused.emit("runAgain", "leaving", "")
+            return
         request = view.request if view is not None else None
         if request is None:
             self.refused.emit("runAgain", "no-run", "")
@@ -1006,8 +1012,16 @@ class Run(Bridge):
     # Leaving the group (or the app) while a run goes or runs wait.
 
     def is_leaving(self) -> bool:
-        """True while the way out is being asked or made (the queue refuses to feed)."""
-        return bool(self._d["leaving"])
+        """True while the way out is being asked or made, the bench's own included (it
+        zeroes, closes or holds a change): no run starts, the queue refuses to feed."""
+        if self._d["leaving"]:
+            return True
+        way_out = getattr(self._bench, "way_out", None)
+        try:
+            return bool(way_out is not None and way_out())
+        except Exception:
+            log.exception("The bench was not asked about the way out")
+            return False
 
     def gate(self, change: Callable[[], None], hold: bool = False) -> bool:
         """The gate of every way out (the shell's, the window's close). Nothing going and nothing
@@ -1029,24 +1043,29 @@ class Run(Bridge):
         return True
 
     def _leave_facts(self) -> dict[str, Any] | None:
-        """`{running, title, waiting}`, or None when nothing goes and nothing waits."""
+        """`{running, title, waiting, queueOn}`, or None when nothing goes, nothing waits
+        and the queue is off (on between two runs it still feeds: it is asked about)."""
         control = self._hub.control
         if control is None:
             return None
         running, title, waiting = bool(self._d["busy"]), self._d["runTitle"], 0
+        queue_on = False
         try:
             view = control.view()
             running, title = running or bool(view.busy), title or view.title or ""
             queue = self._hub.queue
-            waiting = len(queue.view().entries) if queue is not None else 0
+            if queue is not None:
+                queue_view = queue.view()
+                waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
         except Exception:
             log.exception("The run was not read for leaving")
-        if not running and not waiting:
+        if not running and not waiting and not queue_on:
             return None
         return {
             "running": running,
             "title": title if running else "",
             "waiting": waiting,
+            "queueOn": queue_on,
         }
 
     @Slot()
@@ -1082,15 +1101,29 @@ class Run(Bridge):
                 self._apply(control.view())
             except Exception:
                 log.exception("The run view was not read")
-        if control is None or not self._d["busy"]:
+        if control is None or not (self._d["busy"] or self._queue_starting()):
             self._hand_over()
             return
         self._leave_since = self.clock()
         self._set(leaving="stopping")
         self._leave_timer.start()
 
+    def _queue_starting(self) -> bool:
+        """The queue is checking or starting an entry (popped, `busy` not yet true): the
+        bench is not asked to zero before that has returned (it is dropped, or stopped)."""
+        queue = self._hub.queue
+        try:
+            return bool(queue is not None and getattr(queue, "starting", False))
+        except Exception:
+            log.exception("The queue was not read for leaving")
+            return False
+
     def _leave_check(self) -> None:
-        if self._d["leaving"] == "stopping" and not self._d["busy"]:
+        if (
+            self._d["leaving"] == "stopping"
+            and not self._d["busy"]
+            and not self._queue_starting()
+        ):
             self._hand_over()
 
     def _leave_tick(self) -> None:
@@ -1232,7 +1265,12 @@ class Run(Bridge):
     def _leave_refresh(self) -> None:
         """While the question is open, its numbers follow the run and the queue; when nothing
         goes and nothing waits any more there is nothing to lose and the way out goes on."""
-        if self._d["leaving"] != "asking" or self._shut:
+        if self._shut:
+            return
+        if self._d["leaving"] == "stopping":  # a start the queue had in hand returned
+            self._leave_check()
+            return
+        if self._d["leaving"] != "asking":
             return
         facts = self._leave_facts()
         if facts is None:
@@ -1422,8 +1460,20 @@ class Run(Bridge):
         except Exception as error:
             self.refused.emit("stop", "internal", _one_line(error))
             return
-        if not asked:
+        if not asked and not self._stop_queue():
             self.refused.emit("stop", "no-run", "")
+
+    def _stop_queue(self) -> bool:
+        """A Stop with no run to stop: in the gap between two runs of a queue that is on,
+        the queue holds as "stopped" instead (True)."""
+        queue = self._hub.queue
+        if queue is None:
+            return False
+        try:
+            return bool(queue.stop())
+        except Exception:
+            log.exception("The queue was not stopped")
+            return False
 
     def _folder(self, action: str) -> Path | None:
         folder = self._d["folder"]

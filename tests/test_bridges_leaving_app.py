@@ -73,7 +73,12 @@ def test_the_windows_close_with_a_run_going_asks_and_then_closes(
     window = shown.running.window
     assert window.close() is False  # held: the run is asked about first
     assert window.isVisible() and run.leaving == "asking"
-    assert run.leaveFacts == {"running": True, "title": "Transfer curve", "waiting": 2}
+    assert run.leaveFacts == {
+        "running": True,
+        "title": "Transfer curve",
+        "waiting": 2,
+        "queueOn": True,
+    }
     assert fake.live.called("zero") == []
     run.leaveConfirm()
     assert run.leaving == "stopping" and window.isVisible()

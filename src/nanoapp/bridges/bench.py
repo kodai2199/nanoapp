@@ -1117,12 +1117,29 @@ class Bench(Bridge):
             self._refresh()
             self.hub.renew()  # an abandoned run control is closed for good
 
+    def way_out(self) -> bool:
+        """A way out is under way: the bench zeroes or closes, or a change waits for that.
+        Nothing may start a run from here on (the run bridge and the queue ask)."""
+        return bool(self._closing or self._pending is not None)
+
+    def _in_run(self) -> bool:
+        """A run goes or the queue is on (the run bridge's gate asks about those)."""
+        try:
+            control, queue = self.hub.control, self.hub.queue
+            if control is not None and control.view().busy:
+                return True
+            return queue is not None and bool(queue.view().on)
+        except Exception:
+            log.exception("The run was not read for reloading")
+            return True  # unknown: not now
+
     @Slot()
     @_safely()
     def reload(self) -> None:
         """Read the plugin folders again: the bench is reopened through the usual gate
         (outputs zeroed first). Nothing happens while a way out is waiting, the bench closes or a job
-        (an open, say) is running: pressed twice, it reloads once."""
+        (an open, say) is running: pressed twice, it reloads once.
+        A run going or the queue on: refused `in-run`."""
         if (
             self._shut
             or self._closing
@@ -1130,6 +1147,9 @@ class Bench(Bridge):
             or self._pending is not None
             or self._job is not None
         ):
+            return
+        if self._in_run():  # not a way out the run gate would ask about: refused
+            self.refused.emit("reload", "in-run", "")
             return
         self._parked = None
         if self._open_error:

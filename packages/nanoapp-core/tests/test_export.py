@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pyarrow.feather as feather
 import pytest
+from nanoapp_core import export as export_module
 from nanoapp_core.export import (
     EXPORTERS,
     export,
@@ -119,6 +120,40 @@ def test_feather(tmp_path: Path) -> None:
     assert table.schema.field("ids").metadata[b"unit"] == "µA".encode()
     assert table.schema.field("flag").metadata[b"unit"] == b""
     assert json.loads(table.schema.metadata[b"nanoapp.run"])["run"] == "r1"
+
+
+def test_a_file_takes_its_name_only_when_complete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nobody listing `exports/` meets a file empty or cut short, and a failed write leaves none."""
+    run = make(tmp_path / "run")
+    out = run.folder / "exports"
+    seen: list[list[str]] = []
+    real = feather.write_feather
+
+    def watching(table, path, *args, **kwargs):
+        real(table, path, *args, **kwargs)
+        seen.append(sorted(p.name for p in out.iterdir() if not p.name.startswith(".")))
+        raise OSError("disk full")
+
+    monkeypatch.setattr(feather, "write_feather", watching)
+    with pytest.raises(OSError):
+        export(run, ["feather"])
+    assert seen == [[]]  # written in full, still not under its name
+    assert list(out.iterdir()) == []
+
+    monkeypatch.setattr(feather, "write_feather", real)
+    seen_csv: list[list[str]] = []
+    real_cell = export_module._cell
+
+    def cell(value: object) -> str:
+        seen_csv.append(sorted(p.name for p in out.iterdir() if p.suffix == ".csv"))
+        return real_cell(value)
+
+    monkeypatch.setattr(export_module, "_cell", cell)
+    export(run, ["csv"])
+    assert seen_csv and all(names == [] for names in seen_csv)
+    assert [p.name for p in out.iterdir()] == ["points.csv"]
 
 
 def test_png_size_and_resolution(tmp_path: Path) -> None:

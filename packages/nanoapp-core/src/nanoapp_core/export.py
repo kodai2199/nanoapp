@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import logging
 import math
-from collections.abc import Mapping, Sequence
+import os
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
@@ -71,10 +73,23 @@ def _cell(value: object) -> str:
     return str(value)
 
 
+@contextlib.contextmanager
+def _whole(path: Path) -> Iterator[Path]:
+    """The path to write instead of ``path``: the file takes its name once it is complete, so
+    nobody reading the folder meets it empty or cut short (a failed write leaves nothing)."""
+    part = path.with_name(f".{path.name}.part")
+    try:
+        yield part
+        os.replace(part, path)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+
+
 def _write_csv(
     path: Path, header: Sequence[str], rows: Sequence[Sequence[object]]
 ) -> None:
-    with open(path, "w", encoding=_ENCODING, newline="") as f:
+    with _whole(path) as part, open(part, "w", encoding=_ENCODING, newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(header)
         writer.writerows([_cell(value) for value in row] for row in rows)
@@ -103,7 +118,8 @@ class _Feather:
     def export(self, run: StoredRun, out: Path) -> list[Path]:
         """``points.feather``: the table as it is, with the units and the record inside."""
         path = free_path(out, "points.feather")
-        feather.write_feather(run.table(), path)
+        with _whole(path) as part:
+            feather.write_feather(run.table(), part)
         return [path]
 
 
@@ -230,7 +246,8 @@ class _Png:
             axes.set_ylabel(_label(y, units, log_y))
             axes.set_title(title)
             path = free_path(out, folder_name(f"{x}-{y}", fallback="plot") + ".png")
-            figure.savefig(path, dpi=_DPI, format="png")
+            with _whole(path) as part:
+                figure.savefig(part, dpi=_DPI, format="png")
             written.append(path)
         return written
 
@@ -312,5 +329,6 @@ def export_run_list(
         table = pa.Table.from_arrays(
             [_column(values) for values in columns], names=keys
         )
-        feather.write_feather(table, path)
+        with _whole(path) as part:
+            feather.write_feather(table, part)
     return path

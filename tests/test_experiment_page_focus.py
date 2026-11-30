@@ -1,6 +1,6 @@
 """Where the focus goes when a run ends (M6 step 9): the decision is taken once, when the
 run ends, while Pause and Stop are still there. On the fake's states; the form's check is
-held shut (`gate`) to say "Run again is not possible yet" without a sleep."""
+held shut (`gate`) to say "Start is not possible yet" without a sleep."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def focus(page: PageScreen, name: str) -> None:
 
 
 @pytest.mark.parametrize("button", ["stopButton", "pauseButton"])
-def test_focus_on_a_run_button_goes_to_run_again_at_once(
+def test_focus_on_a_run_button_goes_to_start_at_once(
     experiments_screen: Make, button: str
 ) -> None:
     page = open_run(
@@ -76,11 +76,11 @@ def test_focus_on_a_run_button_goes_to_run_again_at_once(
     )
     focus(page, button)
     go(page, "done")
-    assert where(page) == "runAgainButton"
+    assert where(page) == "startButton"
 
 
 @pytest.mark.parametrize("button", ["stopButton", "pauseButton"])
-def test_focus_waits_on_the_first_action_until_run_again_is_possible(
+def test_focus_waits_on_the_first_action_until_start_is_possible(
     experiments_screen: Make, gate: threading.Event, button: str
 ) -> None:
     page = open_run(
@@ -93,7 +93,7 @@ def test_focus_waits_on_the_first_action_until_run_again_is_possible(
     assert where(page) != PARK  # Tab moves on from it: it is a usable item
     focus(page, PARK)
     allow(page, gate)
-    assert where(page) == "runAgainButton"
+    assert where(page) == "startButton"
 
 
 def test_a_person_who_tabs_away_while_waiting_keeps_the_place(
@@ -105,7 +105,7 @@ def test_a_person_who_tabs_away_while_waiting_keeps_the_place(
     assert where(page) == PARK
     page.screen.shown.tab()
     elsewhere = where(page)
-    assert elsewhere not in (PARK, "runAgainButton")
+    assert elsewhere not in (PARK, "startButton")
     allow(page, gate)
     assert where(page) == elsewhere
 
@@ -146,7 +146,7 @@ def test_when_it_is_not_safe_the_focus_stays_on_the_first_action_and_tab_walks_o
     for _ in range(6):
         page.screen.shown.tab()
         seen.add(where(page))
-    assert len(seen) > 3 and "runAgainButton" not in seen
+    assert len(seen) > 3 and "startButton" not in seen
 
 
 def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
@@ -156,8 +156,8 @@ def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
     assert page.screen.shown.bridges.queue.on
     focus(page, "stopButton")
     go(page, "done")
-    assert page.screen.items("runAgainButton") == [] or not page.screen.one(
-        "runAgainButton"
+    assert page.screen.items("startButton") == [] or not page.screen.one(
+        "startButton"
     ).property("visible")
     assert where(page) == PARK
     go(page, "running")
@@ -180,7 +180,7 @@ def test_the_window_settling_again_never_moves_the_focus_to_a_field(
         settle()
         assert where(page) == PARK
     allow(page, gate)
-    assert where(page) == "runAgainButton"
+    assert where(page) == "startButton"
     for _ in range(50):
         settle()
-        assert where(page) == "runAgainButton"
+        assert where(page) == "startButton"

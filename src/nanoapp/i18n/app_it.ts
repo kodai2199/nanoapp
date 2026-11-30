@@ -706,10 +706,6 @@
         <translation>sezioni</translation>
     </message>
     <message>
-        <source>run again</source>
-        <translation>rifai</translation>
-    </message>
-    <message>
         <source>export</source>
         <translation>esporta</translation>
     </message>
@@ -756,10 +752,6 @@
     <message>
         <source>Start</source>
         <translation>Avvia</translation>
-    </message>
-    <message>
-        <source>Run again</source>
-        <translation>Rifai la misura</translation>
     </message>
     <message>
         <source>The queue is running: add to it</source>
@@ -3351,10 +3343,6 @@
     <message>
         <source>copy the details</source>
         <translation>copiare i dettagli</translation>
-    </message>
-    <message>
-        <source>run it again</source>
-        <translation>rifarla</translation>
     </message>
     <message>
         <source>do that</source>

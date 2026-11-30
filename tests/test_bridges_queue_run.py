@@ -210,7 +210,6 @@ def test_start_is_refused_queue_on_while_the_queue_is_on(queue_set: QueueSet) ->
     run = queue_set.rs.run
     seen = refusals(run)
     run.start()
-    run.runAgain()
     assert [r[:2] for r in seen][:1] == [("start", "queue-on")]
     assert control.called("start") == []
     assert not run.canStart  # step 8 fix Y3: not while the queue is on

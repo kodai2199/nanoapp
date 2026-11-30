@@ -125,7 +125,6 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
         name: scene_rect(screen.one(name).item())
         for name in (
             "startButton",
-            "runAgainButton",
             "pauseButton",
             "stopButton",
             "startLineRow",

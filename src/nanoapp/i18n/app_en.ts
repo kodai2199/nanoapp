@@ -706,10 +706,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>run again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>export</source>
         <translation type="unfinished"></translation>
     </message>
@@ -755,10 +751,6 @@
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Run again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3350,10 +3342,6 @@
     </message>
     <message>
         <source>copy the details</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>run it again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

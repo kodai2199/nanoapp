@@ -145,16 +145,16 @@ def test_a_held_space_does_not_pause_and_a_plain_one_pauses_once(
     until(lambda: calls(page, "pause") == 1, what="the pause")
 
 
-def test_a_held_enter_on_run_again_does_not_start_and_a_plain_one_starts_once(
+def test_a_held_enter_on_start_after_a_run_does_not_start_and_a_plain_one_starts_once(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    screen.focus_on(screen.one("runAgainButton"))
+    screen.focus_on(screen.one("startButton"))
     held(screen.shown.window, Qt.Key.Key_Return)
     assert starts_of(page) == 0
     screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: starts_of(page) == 1, what="the run again")
+    until(lambda: starts_of(page) == 1, what="the start")
 
 
 def test_a_held_ctrl_enter_after_a_run_does_not_start_the_next(
@@ -167,7 +167,7 @@ def test_a_held_ctrl_enter_after_a_run_does_not_start_the_next(
 
 
 def starts_of(page: Any) -> int:
-    return len([c for c in page.calls if c[0] in ("start", "run_again")])
+    return len([c for c in page.calls if c[0] == "start"])
 
 
 # --- the queue ------------------------------------------------------------------------------

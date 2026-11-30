@@ -18,7 +18,7 @@ from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, go, open_run
 from tests.experiments_screen_support import ExperimentsScreen, Make
-from tests.test_experiment_page import inside_window
+from tests.test_experiment_page import inside_window, type_over
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -233,22 +233,59 @@ def test_nothing_is_said_about_sleep_when_the_pc_is_held_awake(
 # 2. the actions
 
 
-def test_run_again_takes_the_place_of_start_and_runs_the_last_request(
+def starts(page: PageScreen) -> list[Any]:
+    return [c[1] for c in page.calls if c[0] == "start"]
+
+
+def test_after_a_run_the_button_is_start_and_runs_the_form_as_it_shows(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    assert screen.items("startButton") == []
-    button = screen.one("runAgainButton")
-    assert button.property("text") == "Run again" and button.property("enabled")
+    button = screen.one("startButton")
+    assert button.property("text") == "Start" and button.property("enabled")
+    assert screen.items("runAgainButton") == []
+    shown = dict(page.run.values), page.run.name, page.run.sample, page.run.notes
     screen.focus_on(button)
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: calls(page, "start") == 1, what="the second start")
-    request = [c for c in page.calls if c[0] == "start"][0][1]
-    assert request.experiment == run_fake.REF and request.name == "S12"
+    request = starts(page)[0]
+    assert request.experiment == run_fake.REF
+    assert (request.values, request.name, request.sample, request.notes) == shown
 
 
-def test_run_again_is_not_started_by_a_key_in_a_field(experiments_screen: Make) -> None:
+@pytest.mark.parametrize("by", ["enter", "ctrl-enter", "click"])
+def test_after_a_run_a_changed_value_is_what_start_runs_and_what_the_form_keeps(
+    experiments_screen: Make, by: str
+) -> None:
+    page = open_run(experiments_screen, "done")
+    screen = page.screen
+    type_over(page, 0, "0.7")
+    until(lambda: page.run.values["vds"] == "0.7", what="the value typed")
+    until(lambda: page.run.canStart, what="the form checked")
+    button = screen.one("startButton")
+    if by == "click":
+        screen.click(button)
+    elif by == "enter":
+        screen.focus_on(button)
+        screen.shown.key(Qt.Key.Key_Return)
+    else:
+        screen.shown.key(Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    until(lambda: calls(page, "start") == 1, what="the start")
+    assert starts(page)[0].values["vds"] == "0.7"
+    assert page.run.values["vds"] == "0.7"
+    assert str(page.inputs()[0].property("text")) == "0.7"
+
+
+def test_there_is_no_run_again_on_the_page(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "done")
+    assert page.screen.items("runAgainButton") == []
+    assert page.texts("startButton") == ["Start"]
+
+
+def test_start_is_not_started_by_a_plain_enter_in_a_field(
+    experiments_screen: Make,
+) -> None:
     page = open_run(experiments_screen, "done")
     page.screen.focus_on(page.inputs()[0])
     page.screen.shown.key(Qt.Key.Key_Return)
@@ -305,7 +342,7 @@ def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    screen.focus_on(screen.one("runAgainButton"))
+    screen.focus_on(screen.one("startButton"))
     screen.shown.key(Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
     screen.shown.wait_until(
         lambda: screen.find("pageExportMenu").property("opened"), "the menu"
@@ -401,12 +438,12 @@ def test_the_banner_action_brings_the_outputs_to_zero_from_the_page(
     )
 
 
-def test_run_again_is_off_with_its_reason_while_the_bench_is_not_safe(
+def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
     screen = page.screen
-    assert not screen.one("runAgainButton").property("enabled")
+    assert not screen.one("startButton").property("enabled")
     assert (
         screen.one("startLine").property("text") == "NOT safe: gate may still be live"
     )
@@ -435,16 +472,16 @@ def test_the_focus_stays_in_the_notes_when_the_run_ends(
     assert screen.one("runNotesInput").property("text") == "kept"
 
 
-def test_the_focus_on_stop_goes_to_run_again_when_the_run_ends(
+def test_the_focus_on_stop_goes_to_start_when_the_run_ends(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
     page.screen.focus_on(page.screen.one("stopButton"))
     go(page, "done")
-    # the form's check runs off the window's thread: Run again is there once it says yes
+    # the form's check runs off the window's thread: Start is there once it says yes
     page.screen.shown.wait_until(
-        lambda: page.screen.shown.focus_names()[0] == "runAgainButton",
-        "the focus on Run again",
+        lambda: page.screen.shown.focus_names()[0] == "startButton",
+        "the focus on Start",
     )
 
 
@@ -483,7 +520,7 @@ def test_an_ending_fits_the_window(
     assert plot.property("height") > 0
     params = screen.one("runParametersCard").rect_in(body)
     assert params.right() <= card.rect_in(body).left() + 1
-    for name in ("runAgainButton", "stateTag"):
+    for name in ("startButton", "stateTag"):
         assert screen.one(name).property("visible"), name
     screen.focus_on(screen.one("runNotesInput"))
     screen.shown.settle()

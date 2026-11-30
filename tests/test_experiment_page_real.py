@@ -166,18 +166,16 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     assert not run.busy and not run.locked
     first = run.folder
 
-    # Run again: once the form is checked again, Tab to the button, Enter
-    keys.wait(lambda: keys.prop("runAgainButton", "enabled"), "Run again on")
-    keys.tab_to("runAgainButton")
+    # Start again, unchanged: once the form is checked again, Tab to the button, Enter
+    keys.wait(lambda: keys.prop("startButton", "enabled"), "Start on")
+    keys.tab_to("startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
         lambda: run.folder != first and run.state == "done", "the second run is done"
     )
     keys.wait(lambda: keys.points() == 5 and not run.busy, "its points")
     keys.wait(
-        lambda: (
-            keys.text("stateTag") == "Done" and keys.prop("runAgainButton", "enabled")
-        ),
+        lambda: keys.text("stateTag") == "Done" and keys.prop("startButton", "enabled"),
         "Done again",
     )
 

@@ -206,6 +206,15 @@ def test_the_header_action_opens_the_focused_experiment(
     assert screen.opened == [RESISTANCE.ref]
 
 
+def test_the_open_on_the_selected_card_opens_the_experiment(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED)
+    assert screen.action(0) == "Open"
+    screen.click(screen.part(0, "experimentAction"))
+    assert screen.opened == [TRANSFER.ref]
+
+
 def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
     experiments_screen: Make,
 ) -> None:

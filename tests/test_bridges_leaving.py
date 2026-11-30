@@ -670,12 +670,10 @@ def test_nothing_starts_once_the_bench_is_closing(leave: Leave) -> None:
     until(lambda: leave.qs.rs.base.bench.closing, what="the bench closing")
     assert leave.run.leaving == "" and not leave.run.canStart
     leave.run.start()
-    leave.run.runAgain()
     leave.qs.queue.add()
     leave.qs.queue.run()
     settle()
     assert ("start", "leaving") in run_refused
-    assert ("runAgain", "leaving") in run_refused
     assert ("add", "leaving") in queue_refused and ("run", "leaving") in queue_refused
     assert leave.control.called("start") == []
     assert leave.fake.called("add") == [] and leave.fake.called("run") == []

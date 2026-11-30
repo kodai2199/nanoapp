@@ -103,7 +103,7 @@ def test_a_paused_run_offers_resume_instead_of_pause(experiments_screen: Make) -
     assert "Resume" in found and "Pause" not in found and "Stop the run" in found
 
 
-def test_a_finished_run_offers_the_exports_and_start_again(
+def test_a_finished_run_offers_the_exports_and_start(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "done")
@@ -111,6 +111,9 @@ def test_a_finished_run_offers_the_exports_and_start_again(
     assert {"Export as CSV", "Export as Feather", "Export as PNG"} <= set(found)
     assert not {"Stop the run", "Pause", "Resume", "Run the queue"} & set(found)
     assert f"Start {names(page.screen)[0]}" in found
+    finder = page.screen.shown.bridges.finder
+    assert not [e for e in finder.find("again") if e["kind"] == "command"]
+    assert not [t for t in found if "again" in t.lower()]
 
 
 def test_entries_waiting_with_the_queue_idle_offer_to_run_it(
@@ -145,7 +148,7 @@ def test_the_commands_follow_the_run_when_its_state_changes(
     assert "Resume" not in commands(page.screen)
     until(
         lambda: f"Start {names(page.screen)[0]}" in commands(page.screen),
-        what="Start again",
+        what="Start",
     )
 
 
@@ -305,7 +308,7 @@ def test_the_list_says_arrows_move_and_enter_opens(experiments_screen: Make) -> 
         ("form", ["start", "add to queue", "all experiments", "sections"]),
         ("running", ["pause", "stop", "sections"]),
         ("paused", ["resume", "stop", "sections"]),
-        ("done", ["run again", "export", "all experiments", "sections"]),
+        ("done", ["start", "export", "all experiments", "sections"]),
         ("queue", ["pause", "stop", "sections"]),
     ],
 )
@@ -325,9 +328,9 @@ def test_the_hints_follow_the_run_when_its_state_changes(
     go(page, "paused")
     until(lambda: hints(page.screen)[0] == "resume", what="resume")
     go(page, "done")
-    until(lambda: hints(page.screen)[0] == "run again", what="run again")
+    until(lambda: hints(page.screen)[0] == "start", what="start")
     assert hint_keys(page.screen, "export") == ["Ctrl E"]
-    assert hint_keys(page.screen, "run again") == ["\u21b5"]
+    assert hint_keys(page.screen, "start") == ["Ctrl \u21b5"]
 
 
 def test_the_form_hints_name_the_two_start_keys(experiments_screen: Make) -> None:

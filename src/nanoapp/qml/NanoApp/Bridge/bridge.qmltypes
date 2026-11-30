@@ -605,7 +605,6 @@ Module {
             Parameter { name: "sample"; type: "QString" }
         }
         Method { name: "start" }
-        Method { name: "runAgain" }
         Method { name: "leaveStay" }
         Method { name: "leaveConfirm" }
         Method { name: "leaveAnyway" }

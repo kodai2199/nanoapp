@@ -256,7 +256,7 @@ FocusScope {
                 actionKeys: card.line.action === "bench" ? ["1"]
                     : card.line.action === "" || card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
                 onClicked: root.chosen = true
-                onActionClicked: root.act(card.modelData, card.line.action)
+                onActionClicked: card.line.action === "" ? root.enter(card.modelData) : root.act(card.modelData, card.line.action)
                 onActivated: root.chosen = true
             }
         }

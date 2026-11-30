@@ -169,8 +169,6 @@ QtObject {
             return qsTr("show it in the file manager")
         case "copyDetails":
             return qsTr("copy the details")
-        case "runAgain":
-            return qsTr("run it again")
         default:
             return qsTr("do that")
         }

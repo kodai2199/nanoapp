@@ -938,33 +938,6 @@ class Run(Bridge):
             launch(self._feed, "start", None, lambda: control.start(request))
         )
 
-    @Slot()
-    @_safely("runAgain")
-    def runAgain(self) -> None:
-        """Start the last request again: its experiment, values, name, sample and notes."""
-        view = self._view()
-        if self.is_leaving():
-            self.refused.emit("runAgain", "leaving", "")
-            return
-        request = view.request if view is not None else None
-        if request is None:
-            self.refused.emit("runAgain", "no-run", "")
-            return
-        offer = self._experiments.offer(request.experiment)
-        if offer is None:
-            self.refused.emit("runAgain", "not-found", request.experiment)
-            return
-        if self._locked("runAgain"):
-            return
-        form = self._forms.get(offer.ref) or _Form(_defaults(offer))
-        form.values = {**form.values, **request.values}
-        form.name, form.sample, form.notes = request.name, request.sample, request.notes
-        form.touched = form.read = True
-        self._forms[offer.ref] = form
-        self._offer = offer
-        self._show_form()
-        self.start()
-
     def _on_job(self, job: Job) -> None:
         self._jobs.discard(job)
         if self._shut:

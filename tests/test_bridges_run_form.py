@@ -379,19 +379,19 @@ def test_start_without_a_bench_is_refused(run_set: RunSet) -> None:
     assert seen == [("start", "no-experiment", "")]
 
 
-def test_run_again_starts_the_last_request_again(run_set: RunSet) -> None:
+def _ran(run_set: RunSet, **typed: str) -> Request:
+    """Fill the form (`typed`, name "go", sample "S", notes "N"), start, let the run end."""
     form(run_set)
     control = run_set.controls.control
-    seen = collect_pairs(run_set.run.refused, 3)
-    run_set.run.runAgain()
-    assert seen == [("runAgain", "no-run", "")]
-    request = Request(
-        REF,
-        {"vds": "0.8", "n": "2", "mode": "b", "fast": False, "tag": "t"},
-        "again",
-        "S",
-        "N",
-    )
+    for name, value in typed.items():
+        run_set.run.setValue(name, value)
+    run_set.run.setName("go")
+    run_set.run.setSample("S")
+    run_set.run.setNotes("N")
+    until(lambda: run_set.run.folderName == "run-go", what="the check")
+    run_set.run.start()
+    until(lambda: control.called("start"), what="the start")
+    request = control.called("start")[0][0]
     control.show(
         state="done",
         run="r0",
@@ -401,14 +401,42 @@ def test_run_again_starts_the_last_request_again(run_set: RunSet) -> None:
         busy=False,
     )
     until(lambda: run_set.run.state == "done", what="the view")
-    run_set.run.runAgain()
-    until(lambda: control.called("start"), what="the start")
-    assert control.called("start")[0][0] == request
-    assert (
-        run_set.run.values["vds"] == "0.8"
-        and run_set.run.name == "again"
-        and run_set.run.notes == "N"
-    )
+    until(lambda: not run_set.run.locked, what="the unlock")
+    return request
+
+
+def test_there_is_no_run_again(run_set: RunSet) -> None:
+    assert not hasattr(run_set.run, "runAgain")
+
+
+def test_after_a_run_the_form_shows_the_values_that_ran_and_start_runs_them_again(
+    run_set: RunSet,
+) -> None:
+    request = _ran(run_set, vds="0.8", mode="b")
+    run = run_set.run
+    assert run.values == request.values and run.values["vds"] == "0.8"
+    assert (run.name, run.sample, run.notes) == ("go", "S", "N")
+    control = run_set.controls.control
+    run.start()
+    until(lambda: len(control.called("start")) == 2, what="the second start")
+    assert control.called("start")[1][0] == request
+
+
+def test_after_a_run_start_runs_what_the_form_shows_with_the_change(
+    run_set: RunSet,
+) -> None:
+    request = _ran(run_set, vds="0.8")
+    run = run_set.run
+    run.setValue("vds", "0.3")
+    run.setSample("T")
+    assert run.values["vds"] == "0.3" and run.sample == "T"
+    control = run_set.controls.control
+    run.start()
+    until(lambda: len(control.called("start")) == 2, what="the second start")
+    again = control.called("start")[1][0]
+    assert again.values["vds"] == "0.3" and again.sample == "T"
+    assert again.values == {**request.values, "vds": "0.3"}
+    assert run.values["vds"] == "0.3" and run.sample == "T"
 
 
 def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) -> None:

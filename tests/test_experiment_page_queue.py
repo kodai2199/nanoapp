@@ -693,7 +693,6 @@ def test_start_is_replaced_by_its_line_while_the_queue_is_on(
 ) -> None:
     page = form_page(experiments_screen, state)
     assert page.screen.items("startButton") == []
-    assert page.screen.items("runAgainButton") == []
     if state == "queue":
         assert text_of(page, "queueRunningLine") == "The queue is running: add to it"
     else:  # held: the queue card says why, the header says nothing

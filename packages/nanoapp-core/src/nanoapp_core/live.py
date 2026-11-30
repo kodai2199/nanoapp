@@ -1683,8 +1683,8 @@ class LiveBench:
             if self._walking(role):
                 raise BenchRefused("busy", role)
         for role in self._bound():
-            if _off_zero(self._out.get(role)):
-                raise BenchRefused("output-not-zero", (role, self._out[role]))
+            if self._away(role):
+                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
 
     def _declare_pause(self, event: threading.Event) -> None:
         """From here no bench run begins (`_rebind` looks again under the lock) and each
@@ -1837,7 +1837,9 @@ class LiveBench:
 
     def _loan_bench(self, loan: _Lent) -> bench_module.Bench:
         """The bench for the lent roles: limits as `_bindings` would send them, except
-        that a role whose limits are invalid or incomplete has none. Caller holds the lock."""
+        that a role whose limits are invalid or incomplete and was not accepted has none
+        (the session then refuses it), and an accepted one keeps the valid limits the
+        person did set. Caller holds the lock."""
         instruments = {
             name: dataclasses.replace(item, limits={}, channel_limits={})
             for name, item in self._file.items()
@@ -1847,9 +1849,17 @@ class LiveBench:
         for role in loan.roles:
             saved = self._group.get(role, GroupRole())
             state = self._limits_state(self._role_info(role))[1]
-            group[role] = GroupRole(
-                saved.channel, {} if state == "incomplete" else dict(saved.limits)
-            )
+            limits = dict(saved.limits)
+            if state == "incomplete":
+                if role in self._accepted:
+                    limits = {
+                        key: value
+                        for key, value in limits.items()
+                        if not _limit_error(key, value)
+                    }
+                else:
+                    limits = {}
+            group[role] = GroupRole(saved.channel, limits)
         return bench_module.compose(instruments, bench_module.GroupBench(group)).bench
 
     def reclaim(self, reason: str = "") -> bool:
@@ -2182,18 +2192,29 @@ class LiveBench:
             if self._walking(role):
                 raise BenchRefused("busy", role)
         for role in roles:
-            if _off_zero(self._out.get(role)):
-                raise BenchRefused("output-not-zero", (role, self._out[role]))
+            if self._away(role):
+                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
+
+    def _away(self, role: str) -> bool:
+        """The role's channel is not known to be at zero: it was set away from zero, or a
+        run left it not safe (`_lost`, whatever the last value known). Caller holds the lock."""
+        return role in self._lost or _off_zero(self._out.get(role))
+
+    def _away_value(self, role: str) -> float | None:
+        """The value to name for a role `_away` says is not at zero; None when unknown."""
+        for value in (self._out.get(role), self._lost.get(role)):
+            if _off_zero(value):
+                return value
+        return None
 
     def _forget(self, roles: Sequence[str]) -> None:
-        """Roles whose channel changes or goes: what is known of them ends."""
+        """Roles whose channel changes or goes: what is known of them ends, except that
+        a role not safe stays so until a zero reaches it (the callers refuse first)."""
         for role in roles:
             self._accepted.discard(role)
             self._warned.pop(role, None)
             self._readings.pop(role, None)
             self._out.pop(role, None)
-            self._lost.pop(role, None)
-            self._lost_why.pop(role, None)
 
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the bench."""
@@ -2537,9 +2558,8 @@ class LiveBench:
             if current.channel == text:
                 return
             self._check_still(role)
-            value = self._out.get(role)
-            if _off_zero(value):
-                raise BenchRefused("output-not-zero", (role, value))
+            if self._away(role):
+                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
             previous = self._target(role)
             before = dict(self._group)
             self._group[role] = GroupRole(text, dict(current.limits))

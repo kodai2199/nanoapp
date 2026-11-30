@@ -702,3 +702,30 @@ def test_acceptance_names_roles_not_channels_and_a_string_is_not_a_collection(
     )  # the loan's own; the session's is gone
     loan.give_back(None)
     assert rig.live.instruments._listeners == []
+
+
+# 3. a not-safe record stays until a zero reaches it
+
+
+def test_a_not_safe_role_blocks_detach_pause_and_bind_until_zero(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    loan.expect("r1")
+    tell(rig, notice(set={"voltage": 0.0}))  # the last set the readings delivered
+    assert rig.live.reclaim("the run was killed") is True
+    settled(rig)
+    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}
+    assert rig.role("gate").output == 0.0 and rig.role("drain").output is None
+    for action in (
+        lambda: rig.live.disconnect("m"),
+        lambda: rig.live.disconnect(),
+        lambda: rig.live.remove_instrument("m"),
+        lambda: rig.live.bind("gate", None),
+        lambda: rig.live.bind("drain", None),
+        rig.live.pause_live,
+    ):
+        assert refusal(action) == "output-not-zero"
+    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}  # kept
+    rig.live.zero()
+    rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
+    rig.live.bind("gate", None)  # the zero reached it: free again

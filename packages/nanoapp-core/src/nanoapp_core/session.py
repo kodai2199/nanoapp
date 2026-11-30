@@ -372,9 +372,7 @@ class Session:
                 self._folder = None
             if save is not None:
                 missing = (
-                    self._bench.without_limits(
-                        [name for name, (_, channel) in roles.items() if channel]
-                    )
+                    self._without_limits(roles, accept_no_limits)
                     if accept_no_limits
                     else []
                 )
@@ -480,6 +478,22 @@ class Session:
             name for name in bench.instruments if name in {i for i, _ in roles.values()}
         ]
         return entry, roles, used, values
+
+    def _without_limits(
+        self,
+        roles: Mapping[str, tuple[str, str | None]],
+        accept_no_limits: bool | Collection[str],
+    ) -> list[str]:
+        """The `instrument:channel` texts the record names as accepted without limits:
+        those with none at all, and any role named in `accept_no_limits` (a loan
+        applies the part of its limits the person did set, the role is still named)."""
+        channeled = {name: target for name, target in roles.items() if target[1]}
+        found = set(self._bench.without_limits(channeled))
+        if not isinstance(accept_no_limits, bool):
+            for name in accept_no_limits:
+                if name in channeled:
+                    found.add(f"{channeled[name][0]}:{channeled[name][1]}")
+        return sorted(found)
 
     def _warn(self, plugin_name: str, warned: set[str]) -> None:
         if plugin_name in warned:

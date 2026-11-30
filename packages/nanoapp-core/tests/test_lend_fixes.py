@@ -94,9 +94,11 @@ def test_nothing_is_expected_or_taken_after_the_loan_ended(make_rig, tmp_path):
         else:
             assert rig.live.reclaim("gone") is True
         loan.expect("r1")  # harmless
+        rig.live.zero()  # the loan ended with no result: lent again only once at zero
+        rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
         again = rig.live.lend(BOTH)  # the next loan has its own expectation
         tell(rig, notice(run="r1", set={"voltage": 4.0}))
-        assert rig.role("gate").output is None
+        assert rig.role("gate").output == 0.0  # the zero's, not the 4 V
         again.give_back(None)
 
 

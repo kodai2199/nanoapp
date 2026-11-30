@@ -376,6 +376,33 @@ def test_a_role_accepted_without_limits_runs_and_is_recorded_and_another_is_refu
     back_to_normal(rig, loan, session, result, same_pids=None)
 
 
+def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
+    make_rig, tmp_path, borrow
+):
+    roles = group(gate=("m:a", {"max_voltage": 1.0}), drain=("n:a", SLOW))
+    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
+    rig.connected("m", "n")
+    rig.live.warn("gate")
+    rig.now += 11.0
+    rig.wait_until(lambda v: rig.role("gate").warning_remaining == 0.0)
+    rig.live.accept("gate")
+    loan, session = borrow(rig)
+    assert loan.accepted == frozenset({"gate"})
+    assert loan.bench.instruments["m"].limits_for("a") == {"max_voltage": 1.0}
+    session.start(
+        exp("sweep"),
+        {"stop": 2.0, "step": 0.5},
+        accept_no_limits=loan.accepted,
+        save=save_to(tmp_path, "partial"),
+    )
+    result = session.wait(WAIT)
+    # what the bench's own run does with a 2 V ask under a 1 V cap: nothing above 1 V
+    assert all(abs(volts) <= 1.0 for _, volts in filemeter.voltages(tmp_path / "m"))
+    record = json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
+    assert record["no_limits"]["instruments"] == ["m:a"]  # still named as without
+    back_to_normal(rig, loan, session, result, same_pids=None)
+
+
 def test_the_run_record_says_which_instruments_are_simulated(
     make_rig, tmp_path, borrow
 ):

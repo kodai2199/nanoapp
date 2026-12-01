@@ -4,15 +4,27 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from nanoapp_core import tidy
 from nanoapp_core.names import folder_name
 from nanoapp_core.datafolder import RunStats, User, is_run
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges import trash
 from nanoapp.bridges.base import Bridge, guarded
-from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
+
+
+# `tidy.Refused` codes as the codes of `failed`; any other is ``invalid``.
+_REFUSED = {
+    "not-a-project": "not-found",
+    "invalid-name": "invalid",
+    "name-taken": "exists",
+    "project-open": "project-open",
+    "in-run": "in-run",
+    "os": "os-error",
+}
 
 
 def _match(parent: Path, part: str) -> str | None:
@@ -36,6 +48,8 @@ class Projects(Bridge):
     """
 
     projectsChanged = Signal()
+    renamed = Signal(str, str)  # old path, new path
+    done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -161,6 +175,61 @@ class Projects(Bridge):
             return ""
         self.refresh()
         return made.relative_to(user.folder).as_posix()
+
+    @Slot(str, str, result=str)
+    @guarded("")
+    def rename(self, path: str, newName: str) -> str:
+        """Rename project ``path`` of the chosen user to ``newName``; returns the new path.
+
+        ``""`` on a refusal, with ``not-found``, ``empty-name``, ``separator``, ``invalid``, ``exists``,
+        ``project-open`` (it, or a project in it, is the open one), ``in-run`` or ``os-error``. The
+        same name returns ``path`` and changes nothing. Every run's record and the user's last
+        project follow; `renamed` and `done` tell the others.
+        """
+        user = self._shell.current_user()
+        folder = self._folder(path)
+        if user is None or folder is None:
+            self._fail("not-found", path)
+            return ""
+        name = newName.strip()
+        if not name:
+            self._fail("empty-name")
+            return ""
+        if "/" in name or "\\" in name:
+            self._fail("separator", name)
+            return ""
+        if not any(char.isalnum() for char in name):
+            self._fail("invalid", name)
+            return ""
+        chosen = self._shell.project
+        if chosen == path or chosen.startswith(f"{path}/"):
+            self._fail("project-open", path)
+            return ""
+        active = self._context.active_runs()
+        if isinstance(active, AnyFolder):
+            self._fail("in-run", path)
+            return ""
+        try:
+            adopted, target = tidy.rename_project(
+                self._context.data_folder,
+                user,
+                path,
+                name,
+                open_project=user.folder / chosen if chosen else None,
+                active=[Path(one) for one in active],
+            )
+        except tidy.Refused as refused:
+            code = _REFUSED.get(refused.code, "invalid")
+            self._fail(code, str(refused) if code == "os-error" else name)
+            return ""
+        if target == folder:
+            return path
+        new = target.relative_to(user.folder).as_posix()
+        self._shell.adopt_user(adopted)
+        self.refresh()
+        self.renamed.emit(path, new)
+        self.done.emit("rename", f"{path}\t{new}")
+        return new
 
     @Slot(str, result=int)
     @guarded(0)

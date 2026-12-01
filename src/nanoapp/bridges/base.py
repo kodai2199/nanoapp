@@ -21,6 +21,8 @@ CODES = (
     "invalid",
     "separator",
     "os-error",
+    "project-open",
+    "in-run",
     "damaged-user-settings",
 )
 

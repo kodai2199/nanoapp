@@ -74,6 +74,17 @@ class Shell(Bridge):
         if self._get_last_project() != before:
             self.lastProjectChanged.emit()
 
+    def adopt_user(self, user: User) -> None:
+        """Take ``user`` as the chosen user's settings, saved by another bridge (nothing is written)."""
+        before = self._user
+        if before is None or before.folder != user.folder:
+            return
+        self._user = user
+        if user.settings.last_project != before.settings.last_project:
+            self.lastProjectChanged.emit()
+        if user.settings.name != before.settings.name:
+            self.userNameChanged.emit()
+
     def gated(self, change: Callable[[], None]) -> bool:
         """Ask the gate to make ``change`` once the open bench has closed safely.
 

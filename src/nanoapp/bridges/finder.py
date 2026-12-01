@@ -6,10 +6,14 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
+from nanoapp_core import tidy
+from nanoapp_core.datafolder import User
 from PySide6.QtCore import QObject, Slot
 
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.projects import Projects
@@ -17,6 +21,7 @@ from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
 
 LIMIT = 8
+MAX_RUNS = 5  # of the results: the runs come after everything else
 SEPARATOR = " › "
 _WORDS = re.compile(r"[\W_]+")
 
@@ -33,6 +38,20 @@ _LETTERS = str.maketrans(
         "\u0131": "i",
         "\u00fe": "th",
     }
+)
+_MONTHS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
 )
 MAX_AGE = (
     2.0  # seconds an index may be used for the empty query before it is read again
@@ -60,6 +79,7 @@ class Entry:
     path: str
     last_run: str
     of_user: str  # the folder of the user it belongs to ("" for a command)
+    folder: str = ""  # a run's folder, absolute ("" for the rest)
 
     def result(self) -> dict:
         return {
@@ -69,6 +89,7 @@ class Entry:
             "user": self.user,
             "project": self.project,
             "command": self.command,
+            "folder": self.folder,
         }
 
 
@@ -81,7 +102,19 @@ def _entry(kind: str, title: str, **fields: Any) -> Entry:
     fields.setdefault("command", "")
     fields.setdefault("path", "")
     fields.setdefault("last_run", "")
+    fields.setdefault("folder", "")
+    extra = fields.pop("extra_words", ())
+    words += tuple(word for text in extra for word in _WORDS.split(fold(text)) if word)
     return Entry(kind, title, name=name, words=words, of_user=fields["user"], **fields)
+
+
+def _day(started: str) -> str:
+    """``started`` (ISO, with its offset) as a local date such as ``21 May``; ``""`` if unreadable."""
+    try:
+        when = datetime.fromisoformat(started).astimezone()
+    except ValueError:
+        return ""
+    return f"{when.day} {_MONTHS[when.month - 1]}"
 
 
 def level(query: str, entry: Entry) -> int | None:
@@ -101,7 +134,7 @@ def level(query: str, entry: Entry) -> int | None:
         return 2
     if query in name:
         return 3
-    if entry.kind == "project" and query in entry.path:
+    if entry.kind in ("project", "run") and query in entry.path:
         return 3
     return None
 
@@ -123,6 +156,7 @@ class Finder(Bridge):
         self._built = 0.0
         self._commands: list[Entry] = []
         users.usersChanged.connect(self._drop)
+        shell.userChanged.connect(self._drop)  # the runs are the chosen user's
         projects.projectsChanged.connect(self._drop)
         shell.dataFolderChanged.connect(self._drop)
 
@@ -159,6 +193,37 @@ class Finder(Bridge):
                         last_run=run.last_started or "",
                     )
                 )
+        current = self._shell.current_user()
+        if current is not None:
+            entries.extend(self._runs(current))
+        return entries
+
+    def _runs(self, user: User) -> list[Entry]:
+        """The chosen user's runs, newest first."""
+        data_folder = self._context.data_folder
+        language = self._context.language
+        entries = []
+        for project, run in tidy.user_runs(data_folder, user):
+            experiment = in_language(run.experiment, language)
+            title = " · ".join(
+                part for part in (run.name, experiment, run.sample) if part
+            )
+            if not title:  # nothing to find it by but its place
+                continue
+            day = _day(run.started)
+            entries.append(
+                _entry(
+                    "run",
+                    title,
+                    subtitle=f"{project}, {day}" if day else project,
+                    user=user.folder.name,
+                    project=project,
+                    path=fold(project),
+                    extra_words=(run.name, run.sample, experiment, project),
+                    last_run=run.started,
+                    folder=str(run.folder),
+                )
+            )
         return entries
 
     def _entries(self) -> list[Entry]:
@@ -196,7 +261,10 @@ class Finder(Bridge):
     @Slot(str, result="QVariantList")
     @guarded([])
     def find(self, text: str) -> list:
-        """At most 8 results: ``{kind, title, subtitle, user, project, command}``, best first."""
+        """At most 8 results: ``{kind, title, subtitle, user, project, command, folder}``, best first.
+
+        The runs (``folder`` is the run's folder) come after the rest, at most 5 of them.
+        """
         query = fold(text).strip()
         if not query and time.monotonic() - self._built > MAX_AGE:
             self._index = None  # opened again: what changed outside the app shows
@@ -217,7 +285,13 @@ class Finder(Bridge):
         )
         matched.sort(key=lambda pair: pair[0].kind == "command")
         matched.sort(key=lambda pair: pair[1])
-        return [entry.result() for entry, _ in matched[:LIMIT]]
+        matched.sort(key=lambda pair: pair[0].kind == "run")
+        # At most MAX_RUNS runs, which come last, in what is left of LIMIT.
+        shown = [pair for pair in matched if pair[0].kind != "run"][:LIMIT]
+        shown += [pair for pair in matched if pair[0].kind == "run"][
+            : min(MAX_RUNS, LIMIT - len(shown))
+        ]
+        return [entry.result() for entry, _ in shown]
 
     def _suggestions(self, entries: list[Entry]) -> list:
         """With nothing typed: the user's most recent projects, then the other users."""
@@ -230,10 +304,10 @@ class Finder(Bridge):
     @Slot("QVariantMap", result=bool)
     @guarded(False)
     def go(self, result: dict) -> bool:
-        """Go to a user or project result; ``False`` for a command (the QML runs it)."""
+        """Go to a user or project result; ``False`` for a command or a run (the QML runs those)."""
         kind = result.get("kind")
         folder, path = result.get("user", ""), result.get("project", "")
-        if kind == "command":
+        if kind in ("command", "run"):
             return False
         if kind not in ("user", "project") or not isinstance(folder, str):
             self._fail("invalid", str(kind))

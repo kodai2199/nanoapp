@@ -462,13 +462,14 @@ def _run(
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False
     try:
-        guard.open()
         with _CtrlC(runner) as ctrl_c:
             try:
                 try:
                     runner.start(
                         experiment, params, accept_no_limits=accept_no_limits, save=save
                     )
+                    # only for a run that was accepted: a refusal is one error line
+                    guard.open()
                 except Refused as error:
                     return _start_refused(error)
                 except KeyboardInterrupt:

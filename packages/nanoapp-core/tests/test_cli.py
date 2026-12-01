@@ -645,6 +645,23 @@ def test_run_without_limits_needs_the_flag(env, tmp_path):
     assert len(rows(out)[1]) == 5
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="systemd-inhibit is Linux's")
+def test_a_refused_run_never_asks_to_keep_the_pc_awake(env, tmp_path):
+    # As on a CI runner: the system refuses to hold the PC awake. A run refused before
+    # it starts must not ask, so its one line is the error.
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    inhibit = fake / "systemd-inhibit"
+    inhibit.write_text("#!/bin/sh\necho refused >&2\nexit 1\n")
+    inhibit.chmod(0o755)
+    env = {**env, "PATH": f"{fake}{os.pathsep}{env.get('PATH', '')}"}
+    path = write_bench(tmp_path, limits={})
+    code, out, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
+    assert code == 1
+    assert err.startswith("error: "), err
+    assert "awake" not in err
+
+
 @pytest.mark.parametrize(
     "argv, words",
     [

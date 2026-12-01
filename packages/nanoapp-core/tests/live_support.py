@@ -142,11 +142,38 @@ def _descendants():
             more = kernel.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel.CloseHandle(snapshot)
+    # Windows reuses process ids: an old process whose parent ended long ago still names that
+    # parent's id, which may be ours now (the system's services name a session manager that
+    # ended at boot). A child is made after its parent, so only a later process is ours.
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [
+        ctypes.POINTER(wintypes.FILETIME)
+    ] * 4
+    born = {}
+
+    def created(pid):
+        if pid not in born:
+            born[pid] = None
+            handle = kernel.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+            if handle:
+                try:
+                    times = [wintypes.FILETIME() for _ in range(4)]
+                    if kernel.GetProcessTimes(handle, *map(ctypes.byref, times)):
+                        made = times[0]
+                        born[pid] = (made.dwHighDateTime << 32) | made.dwLowDateTime
+                finally:
+                    kernel.CloseHandle(handle)
+        return born[pid]
+
     mine, grew = {os.getpid()}, True
     while grew:
         grew = False
         for pid, parent in parents.items():
             if parent in mine and pid not in mine:
+                child, father = created(pid), created(parent)
+                if child is None or father is None or child < father:
+                    continue  # not readable, or older than the id it names: not ours
                 mine.add(pid)
                 grew = True
     mine.discard(os.getpid())

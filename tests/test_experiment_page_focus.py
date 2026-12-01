@@ -76,6 +76,9 @@ def test_focus_on_a_run_button_goes_to_start_at_once(
     )
     focus(page, button)
     go(page, "done")
+    # Start is possible once the form's check is back; before that the focus may wait on Export.
+    until(lambda: page.run.canStart, what="Start possible")
+    page.screen.shown.settle()
     assert where(page) == "startButton"
 
 

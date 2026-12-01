@@ -88,6 +88,22 @@ def test_write_json_failure_leaves_the_old_file(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
 
 
+class _Only:
+    """A stand-in for a module (``os``, ``time``) in ``record`` alone: ``changes`` apply on the calling thread only.
+
+    Patching the real module's attributes would reach every thread of the process, the test runner's own among them
+    (a ``time.sleep`` that returns at once makes any polling loop of theirs spin).
+    """
+
+    def __init__(self, real, **changes) -> None:
+        self._real, self._changes, self._owner = real, changes, threading.get_ident()
+
+    def __getattr__(self, name):
+        if name in self._changes and threading.get_ident() == self._owner:
+            return self._changes[name]
+        return getattr(self._real, name)
+
+
 def _flaky_replace(monkeypatch, failures):
     """Make ``os.replace`` raise PermissionError ``failures`` times, then work; return the call log."""
     real, calls, pauses = os.replace, [], []
@@ -98,8 +114,8 @@ def _flaky_replace(monkeypatch, failures):
             raise PermissionError(13, "in use")
         real(src, dst)
 
-    monkeypatch.setattr(record_module.os, "replace", replace)
-    monkeypatch.setattr(record_module.time, "sleep", pauses.append)
+    monkeypatch.setattr(record_module, "os", _Only(os, replace=replace))
+    monkeypatch.setattr(record_module, "time", _Only(time, sleep=pauses.append))
     return calls, pauses
 
 

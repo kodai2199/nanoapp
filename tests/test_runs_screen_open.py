@@ -14,6 +14,8 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF, Qt
 
+import nanoapp.bridges.experiments as experiments_module
+
 from tests.bench_screen_support import overflows
 from tests.bridges_support import until
 from tests.item_walk import address_of, checked, walk
@@ -150,22 +152,21 @@ LABELS = (
 
 
 def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits(
-    runs_screen: Make,
+    runs_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Every read of the offers (the first, and any a bench change brings later) finds this one,
+    # so no read still out can put the project's own offers back over it.
+    real = experiments_module._read
+
+    def read(*args: Any) -> tuple[list, str]:
+        _, newest = real(*args)
+        offer = make_offer(
+            plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
+        )
+        return [offer], newest
+
+    monkeypatch.setattr(experiments_module, "_read", read)
     screen = opened(runs_screen)
-    # The project's own offers are read in a job: set these after it, or it puts its own back.
-    screen.wait(lambda: not screen.shown.bridges.experiments.loading, "the offers read")
-    screen.shown.bridges.experiments._set_offers(  # noqa: SLF001
-        [
-            make_offer(
-                plugin="scenarios",
-                entry="scenarios:scenarios:tagged",
-                parameters=LABELS,
-            )
-        ],
-        {},
-        "",
-    )
     screen.wait(
         lambda: texts(screen, "parameterLabel") == ["Vds", "Vg from", "stop"],
         "the declared labels",

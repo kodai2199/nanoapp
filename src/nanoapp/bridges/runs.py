@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import logging
 import math
+import re
 import threading
 import weakref
 from collections.abc import Callable, Collection, Mapping
@@ -19,9 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import export as core_export
+from nanoapp_core import tidy
+from nanoapp_core.names import folder_name
 from nanoapp_core.record import RUN_FILE, read_json
 from nanoapp_core.table import RecordFormatError, StoredRun, open_run
-from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes
+from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, User
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
@@ -46,6 +49,17 @@ EXPORT_KINDS = ("csv", "feather", "png")
 LIST_KINDS = ("csv", "feather")
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 LOG_TAIL = 5  # log lines the error's details end with
+SCOPES = ("project", "all")
+# Words of the filter's haystack: split on spaces and on these.
+_WORD = re.compile(r"[\s=,;:()\[\]]+")
+# How the core's refusals of a change (`tidy.Refused.code`) are told here; any other code is kept.
+_CODES = {
+    "in-run": "in-run",
+    "not-a-run": "not-found",
+    "unreadable": "unreadable",
+    "invalid-name": "invalid",
+    "os": "os-error",
+}
 
 
 def _nothing(*args: Any) -> None:
@@ -210,6 +224,7 @@ def _row(
     chosen = chosen or list(summary.parameters[:2])
     return {
         "folder": str(summary.folder),
+        "project": summary.folder.parent.name,
         "when": summary.started,
         "experiment": in_language(summary.experiment, language),
         "name": summary.name,
@@ -245,18 +260,34 @@ def _texts(value: object) -> list[str]:
     )
 
 
-def _haystack(summary: RunSummary) -> str:
-    """What the filter looks in: name, sample, experiment, notes and the time, both as stored and local."""
-    return "\n".join(
-        (
-            summary.name,
-            summary.sample,
-            *_texts(summary.experiment),
-            summary.notes,
-            summary.started,
-            _local(summary.started),
-        )
-    ).casefold()
+def _words(text: str) -> list[str]:
+    """The words of `text`, casefolded: split on spaces and on ``= , ; : ( ) [ ]``."""
+    return [word for word in _WORD.split(text.casefold()) if word]
+
+
+def _haystack(
+    summary: RunSummary, language: str, declared: Mapping[str, Mapping[str, str]]
+) -> tuple[str, ...]:
+    """The words the filter looks in: name, sample, experiment, notes, time (stored and
+    local), project and each parameter (declared label, name, value, value with unit)."""
+    labels = declared.get(in_language(summary.experiment, language)) or {}
+    texts = [
+        summary.name,
+        summary.sample,
+        *_texts(summary.experiment),
+        summary.notes,
+        summary.started,
+        _local(summary.started),
+        summary.folder.parent.name,
+    ]
+    for name, value, unit in summary.parameters:
+        texts += [
+            labels.get(name, ""),
+            name,
+            _value_text(value),
+            _with_unit(value, unit),
+        ]
+    return tuple(dict.fromkeys(_words("\n".join(texts))))
 
 
 def _read_list(
@@ -265,13 +296,18 @@ def _read_list(
     active: Collection[Path],
     language: str,
     declared: Mapping[str, Mapping[str, str]],
-) -> tuple[list[RunSummary], list[dict[str, Any]], list[str]]:
-    """The runs directly in `folder`, newest first: their summaries, rows and filter texts."""
-    summaries = data_folder.runs(folder, below=False)
+    user: User | None = None,
+) -> tuple[list[RunSummary], list[dict[str, Any]], list[tuple[str, ...]]]:
+    """The runs directly in `folder`, newest first (with `user`: every run of every project
+    of that user): summaries, rows and filter words."""
+    if user is None:
+        summaries = data_folder.runs(folder, below=False)
+    else:
+        summaries = [summary for _, summary in tidy.user_runs(data_folder, user)]
     return (
         summaries,
         [_row(summary, active, language, declared) for summary in summaries],
-        [_haystack(summary) for summary in summaries],
+        [_haystack(summary, language, declared) for summary in summaries],
     )
 
 
@@ -537,6 +573,18 @@ def _move_to_trash(folder: Path) -> tuple[bool, str]:
     return system_trash.move_to_trash(folder)
 
 
+def _trash_all(paths: list[Path]) -> list[tuple[Path, bool, str]]:
+    """Move each run's folder to the system's trash; stop at the first that cannot be:
+    `(folder, moved, why not)` for each tried."""
+    tried: list[tuple[Path, bool, str]] = []
+    for path in paths:
+        moved, why = _move_to_trash(path)
+        tried.append((path, moved, why))
+        if not moved:
+            break
+    return tried
+
+
 def _write_list(rows: list[dict[str, Any]], path: Path, kind: str) -> str:
     return str(core_export.export_run_list(rows, path, kind))
 
@@ -582,18 +630,31 @@ def _code_of(error: BaseException) -> str:
 
 
 class Runs(Bridge):
-    """The runs of the open project and the one opened.
+    """The runs of the open project (or of every project of the user) and the one opened.
 
-    ``rows`` (maps: folder, when, experiment, name, sample, parameters, points, duration, ending, tags,
-    notes), ``filter``, ``total``, ``loading``, ``opened`` (a map, ``{}`` when none), ``plots``
-    (``{title, feed, logY}``) and ``log`` follow the project the Shell has open. A slot that does not do
-    what it was asked says ``refused(action, code, detail)``; one that did says ``done(action, detail)``.
-    Codes: ``not-found``, ``in-run``, ``unreadable``, ``newer-format``, ``not-writable``, ``os-error``,
-    ``no-trash``, ``invalid``, ``internal``.
+    ``rows`` (maps: folder, project, when, experiment, name, sample, parameters, values, points,
+    duration, ending, tags, notes), ``filter`` (every word is the start of a word of a row's texts),
+    ``scope`` (``project``, the default, or ``all``: every run of the user; kept while the app
+    runs), ``selection`` (the folders chosen in the list, in the order shown), ``total``,
+    ``loading``, ``opened`` (a map, ``{}`` when none; ``project`` and ``here``: the run is in the
+    open project), ``plots`` (``{title, feed, logY}``) and ``log`` follow the project the Shell
+    has open. A slot that does not do what it was asked says ``refused(action, code, detail)``; one
+    that did says ``done(action, detail)`` (``edit``: the run's new folder; ``move``: the count,
+    a tab and the project; ``trash``: the folder, or the count after ``trashMany``).
+
+    Codes: ``not-found``, ``in-run``, ``unreadable``, ``newer-format``, ``not-writable``,
+    ``os-error``, ``no-trash``, ``invalid``, ``internal``; from tidying a run or moving runs:
+    ``same-project`` (the run is already there), ``not-a-project``, ``exists`` (a project of that
+    name, ignoring case), ``empty-name``, ``separator`` (a slash or backslash in a project name)
+    and ``not-here`` (``useValues`` of a run of another project whose experiment this project
+    does not offer). The core's own codes map: ``not-a-run`` to ``not-found``, ``invalid-name`` to
+    ``invalid``, ``os`` to ``os-error``.
     """
 
     rowsChanged = Signal()
     filterChanged = Signal()
+    scopeChanged = Signal()
+    selectionChanged = Signal()
     totalChanged = Signal()
     loadingChanged = Signal()
     openedChanged = Signal()
@@ -618,6 +679,9 @@ class Runs(Bridge):
         self._shown: list[int] = []
         self._rows: list[dict[str, Any]] = []
         self._filter = ""
+        self._scope = "project"
+        self._selection: list[str] = []
+        self._anchor: str | None = None
         self._loading = False
         self._opened: dict[str, Any] = {}
         self._opened_title: object = ""  # the experiment's name as the record has it
@@ -649,6 +713,21 @@ class Runs(Bridge):
             self._apply_filter()
             self.filterChanged.emit()
 
+    def _get_scope(self) -> str:
+        return self._scope
+
+    def _set_scope(self, scope: str) -> None:
+        if scope not in SCOPES:
+            self.refused.emit("scope", "invalid", _one_line(scope))
+            return
+        if scope != self._scope:
+            self._scope = scope
+            self.scopeChanged.emit()
+            self.reload()
+
+    def _get_selection(self) -> list:
+        return self._selection
+
     def _get_total(self) -> int:
         return len(self._all)
 
@@ -669,6 +748,8 @@ class Runs(Bridge):
 
     rows = Property("QVariantList", _get_rows, notify=rowsChanged)
     filter = Property(str, _get_filter, _set_filter, notify=filterChanged)
+    scope = Property(str, _get_scope, _set_scope, notify=scopeChanged)
+    selection = Property("QVariantList", _get_selection, notify=selectionChanged)
     total = Property(int, _get_total, notify=totalChanged)
     loading = Property(bool, _get_loading, notify=loadingChanged)
     opened = Property("QVariantMap", _get_opened, notify=openedChanged)
@@ -686,6 +767,8 @@ class Runs(Bridge):
             return
         self._project_folder = folder
         self._epoch += 1  # what jobs bring for the old project is dropped
+        if self._scope == "project":
+            self._set_selection([])
         self._clear_opened()
         if folder is None:
             self._set_list([], [], [])
@@ -719,10 +802,12 @@ class Runs(Bridge):
             return
         data_folder = self._context.data_folder
         active, language = self._active(), self._context.language
+        user = self._shell.current_user() if self._scope == "all" else None
         self._set_loading(True)
         declared = self._declared()
         self._launch(
-            "list", lambda: _read_list(data_folder, folder, active, language, declared)
+            "list",
+            lambda: _read_list(data_folder, folder, active, language, declared, user),
         )
 
     @Slot()
@@ -738,7 +823,10 @@ class Runs(Bridge):
             self.loadingChanged.emit()
 
     def _set_list(
-        self, summaries: list[RunSummary], rows: list[dict], haystacks: list[str]
+        self,
+        summaries: list[RunSummary],
+        rows: list[dict],
+        haystacks: list[tuple[str, ...]],
     ) -> None:
         before = len(self._all)
         self._summaries, self._all, self._haystacks = summaries, rows, haystacks
@@ -747,13 +835,13 @@ class Runs(Bridge):
             self.totalChanged.emit()
 
     def _apply_filter(self, force: bool = False) -> None:
-        """Keep the rows that have every word of the filter, in any of the texts (case ignored)."""
-        words = self._filter.casefold().split()
+        """Keep the rows in which every word of the filter starts a word (case ignored)."""
+        words = _words(self._filter)
         if words:
             shown = [
                 index
-                for index, text in enumerate(self._haystacks)
-                if all(word in text for word in words)
+                for index, have in enumerate(self._haystacks)
+                if all(any(one.startswith(word) for one in have) for word in words)
             ]
         else:
             shown = list(range(len(self._all)))
@@ -761,6 +849,66 @@ class Runs(Bridge):
             self._shown = shown
             self._rows = [self._all[index] for index in shown]
             self.rowsChanged.emit()
+        self._prune_selection()
+
+    # Selection (folders, in the order shown).
+
+    def _set_selection(self, chosen: list[str]) -> None:
+        if chosen != self._selection:
+            self._selection = chosen
+            self.selectionChanged.emit()
+
+    def _prune_selection(self) -> None:
+        shown = {row["folder"] for row in self._rows}
+        self._set_selection([one for one in self._selection if one in shown])
+        if self._anchor not in shown:
+            self._anchor = None
+
+    def _in_order(self, chosen: Collection[str]) -> list[str]:
+        return [row["folder"] for row in self._rows if row["folder"] in chosen]
+
+    def _is_shown(self, folder: str) -> bool:
+        return any(row["folder"] == folder for row in self._rows)
+
+    @Slot(str)
+    def select(self, folder: str) -> None:
+        """Select just this run (and make it the anchor of ``extendTo``)."""
+        if self._is_shown(folder):
+            self._anchor = folder
+            self._set_selection([folder])
+
+    @Slot(str)
+    def toggle(self, folder: str) -> None:
+        """Add the run to the selection, or take it out."""
+        if not self._is_shown(folder):
+            return
+        chosen = set(self._selection)
+        chosen.symmetric_difference_update({folder})
+        self._anchor = folder
+        self._set_selection(self._in_order(chosen))
+
+    @Slot(str)
+    def extendTo(self, folder: str) -> None:
+        """Select every run shown from the anchor to this one, replacing the selection."""
+        shown = [row["folder"] for row in self._rows]
+        if folder not in shown:
+            return
+        if self._anchor is None or self._anchor not in shown:
+            self.select(folder)
+            return
+        first, last = sorted((shown.index(self._anchor), shown.index(folder)))
+        self._set_selection(shown[first : last + 1])
+
+    @Slot()
+    def selectAll(self) -> None:
+        """Select every run shown."""
+        self._set_selection([row["folder"] for row in self._rows])
+
+    @Slot()
+    def clearSelection(self) -> None:
+        """Select nothing."""
+        self._anchor = None
+        self._set_selection([])
 
     def _on_job(self, job: _Job) -> None:
         self._jobs.discard(job)
@@ -792,12 +940,31 @@ class Runs(Bridge):
     # One run.
 
     def _run_folder(self, text: str) -> Path | None:
-        """The folder of a run directly in the open project named by `text`, or None."""
+        """The folder of the run named by `text`: directly in the open project, or (scope
+        ``all``) directly in any project of the user; or None."""
         project = self._project_folder
         if project is None or not text:
             return None
         folder = Path(text)
-        return folder if folder.parent == project and is_run(folder) else None
+        if folder.parent == project:
+            return folder if is_run(folder) else None
+        user = self._shell.current_user() if self._scope == "all" else None
+        if user is not None and folder.parent.parent == user.folder and is_run(folder):
+            return folder
+        return None
+
+    def _list_base(self, project: Path) -> Path:
+        """What the folders of an exported list are relative to: the project, or the user's
+        folder when the list holds runs of every project."""
+        user = self._shell.current_user() if self._scope == "all" else None
+        return user.folder if user is not None else project
+
+    def _place(self, folder: Path) -> dict[str, Any]:
+        """Where an opened run is: its project's folder name and whether it is the open one."""
+        return {
+            "project": folder.parent.name,
+            "here": folder.parent == self._project_folder,
+        }
 
     @Slot(str)
     @_safely("open")
@@ -830,8 +997,11 @@ class Runs(Bridge):
         rows = [
             _row(summary, active, language, declared) for summary in self._summaries
         ]
-        if rows != self._all:
-            self._all = rows
+        haystacks = [
+            _haystack(summary, language, declared) for summary in self._summaries
+        ]
+        if rows != self._all or haystacks != self._haystacks:
+            self._all, self._haystacks = rows, haystacks
             self._apply_filter(force=True)
 
     def relabel(self) -> None:
@@ -856,7 +1026,11 @@ class Runs(Bridge):
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._opened_title = found["opened"]["title"]
-        self._opened = {**found["opened"], "title": self._shown_title()}
+        self._opened = {
+            **found["opened"],
+            "title": self._shown_title(),
+            **self._place(Path(found["opened"]["folder"])),
+        }
         self._opened_folder = Path(found["opened"]["folder"])
         self._log = found["log"]
         self.openedChanged.emit()
@@ -941,7 +1115,9 @@ class Runs(Bridge):
                 self._all[index] = _row(
                     changed, active, self._context.language, self._declared()
                 )
-                self._haystacks[index] = _haystack(changed)
+                self._haystacks[index] = _haystack(
+                    changed, self._context.language, self._declared()
+                )
                 self._apply_filter(force=True)
                 break
         self.done.emit("setNotes", str(folder))
@@ -991,7 +1167,8 @@ class Runs(Bridge):
             self.refused.emit("exportList", "not-found", "")
             return
         rows = [
-            self._summaries[index].row(relative_to=project) for index in self._shown
+            self._summaries[index].row(relative_to=self._list_base(project))
+            for index in self._shown
         ]
         path = project / f"runs.{kind}"
         self._launch("exportList", lambda: _write_list(rows, path, kind))
@@ -1054,7 +1231,8 @@ class Runs(Bridge):
     @Slot(str)
     @_safely("useValues")
     def useValues(self, folder: str) -> None:
-        """Ask for the form of this run's experiment to start from its values and sample."""
+        """Ask the form for the run's experiment to start from its values and sample; for a
+        run of another project the open project must offer its experiment (else `not-here`)."""
         path = self._run_folder(folder)
         if path is None:
             self.refused.emit("useValues", "not-found", folder)
@@ -1065,6 +1243,9 @@ class Runs(Bridge):
         if not isinstance(ref, str) or not ref:
             self.refused.emit("useValues", "unreadable", folder)
             return
+        if path.parent != self._project_folder and not self._offered(ref):
+            self.refused.emit("useValues", "not-here", ref)
+            return
         values = {
             str(item["name"]): item.get("value")
             for item in record.get("parameters") or ()
@@ -1072,7 +1253,230 @@ class Runs(Bridge):
         }
         self.valuesWanted.emit(ref, values, str(record.get("sample") or ""))
 
+    def _offered(self, ref: str) -> bool:
+        """Whether the experiments on offer now include `ref`."""
+        offers = self._experiments.offers if self._experiments is not None else []
+        return any(offer.get("ref") == ref for offer in offers)
+
     # The end.
+
+    # Tidying: a run's details, moving runs, trashing many.
+
+    def _refuse(self, action: str, error: tidy.Refused) -> None:
+        self.refused.emit(action, _CODES.get(error.code, error.code), _one_line(error))
+
+    def _follow(self, moves: Mapping[Path, Path], **fields: str) -> None:
+        """Runs went to new folders (and `fields` of one changed): rows, selection and the
+        opened run follow."""
+        active, language = self._active(), self._context.language
+        declared = self._declared()
+        for index, summary in enumerate(self._summaries):
+            new = moves.get(summary.folder)
+            if new is not None:
+                changed = replace(summary, folder=new, **fields)
+                self._summaries[index] = changed
+                self._all[index] = _row(changed, active, language, declared)
+                self._haystacks[index] = _haystack(changed, language, declared)
+        texts = {str(old): str(new) for old, new in moves.items()}
+        self._set_selection([texts.get(one, one) for one in self._selection])
+        if self._anchor in texts:
+            self._anchor = texts[self._anchor]
+        opened = self._opened_folder
+        if opened is not None and opened in moves:
+            new = moves[opened]
+            self._opened_folder = new
+            self._opened = {
+                **self._opened,
+                "folder": str(new),
+                "folderName": new.name,
+                "exports": _exports_of(new),
+                **self._place(new),
+                **fields,
+            }
+            self.openedChanged.emit()
+        self._apply_filter(force=True)
+
+    def _drop(self, folders: Collection[Path]) -> None:
+        """Take the runs in `folders` out of the list (they are not in this project now)."""
+        gone = set(folders)
+        keep = [
+            index
+            for index, summary in enumerate(self._summaries)
+            if summary.folder not in gone
+        ]
+        if len(keep) == len(self._summaries):
+            return
+        self._summaries = [self._summaries[index] for index in keep]
+        self._all = [self._all[index] for index in keep]
+        self._haystacks = [self._haystacks[index] for index in keep]
+        self._apply_filter(force=True)
+        self.totalChanged.emit()
+
+    @Slot(str, str, str, str)
+    @_safely("edit")
+    def editDetails(self, folder: str, name: str, sample: str, notes: str) -> None:
+        """Change a run's name, sample and notes (the core's `edit_run`); a new name renames
+        its folder. ``done("edit", new folder)``; a run going is `in-run`."""
+        path = self._run_folder(folder)
+        if path is None:
+            self.refused.emit("edit", "not-found", folder)
+            return
+        left = any(
+            summary.folder == path and summary.state == "running"
+            for summary in self._summaries
+        )
+        try:
+            new = tidy.edit_run(
+                path, name=name, sample=sample, notes=notes, active=self._active()
+            )
+        except tidy.Refused as error:
+            self._refuse("edit", error)
+            return
+        self._follow({path: new}, name=name.strip(), sample=sample.strip(), notes=notes)
+        if left:  # the core completed it: the row is out of date
+            self.reload()
+        self.done.emit("edit", str(new))
+
+    @Slot("QVariantList", str)
+    @_safely("move")
+    def move(self, folders: list, project: str) -> None:
+        """Move runs into `project` (a project folder name of the user); ``done("move",
+        "<count>\t<project>")``."""
+        user = self._shell.current_user()
+        if user is None:
+            self.refused.emit("move", "not-found", project)
+            return
+        if project not in self._context.data_folder.projects(user):
+            self.refused.emit("move", "not-a-project", project)
+            return
+        self._move(folders, user.folder / project)
+
+    @Slot("QVariantList", str)
+    @_safely("move")
+    def moveToNew(self, folders: list, name: str) -> None:
+        """Make the project `name` and move runs into it."""
+        user = self._shell.current_user()
+        if user is None:
+            self.refused.emit("move", "not-found", name)
+            return
+        name = name.strip()
+        if not name:
+            self.refused.emit("move", "empty-name", "")
+            return
+        if "/" in name or "\\" in name:
+            self.refused.emit("move", "separator", name)
+            return
+        data_folder = self._context.data_folder
+        wanted = folder_name(name).casefold()
+        if any(one.casefold() == wanted for one in data_folder.projects(user)):
+            self.refused.emit("move", "exists", name)
+            return
+        paths = self._movable(folders)
+        if paths is None:
+            return  # refused before the project is made, so none is left empty
+        try:
+            target = data_folder.project_folder(user, name)
+        except ValueError as error:
+            self.refused.emit("move", "invalid", _one_line(error))
+            return
+        self._move(folders, target)  # a system failure now leaves the new project
+
+    def _movable(self, folders: list) -> list[Path] | None:
+        """The runs named in `folders`, or None after a refusal: not found, none, or one going."""
+        paths: list[Path] = []
+        for text in dict.fromkeys(str(one) for one in folders):
+            path = self._run_folder(text)
+            if path is None:
+                self.refused.emit("move", "not-found", text)
+                return None
+            paths.append(path)
+        if not paths:
+            self.refused.emit("move", "invalid", "no run")
+            return None
+        active = self._active()
+        for path in paths:
+            if _is_active(path, active) or isinstance(active, AnyFolder):
+                self.refused.emit("move", "in-run", str(path))
+                return None
+        return paths
+
+    def _move(self, folders: list, target: Path) -> bool:
+        """Move the runs named in `folders` into the project folder `target`; whether they moved."""
+        paths = self._movable(folders)
+        if paths is None:
+            return False
+        try:
+            new = tidy.move_runs(paths, target, active=self._active())
+        except tidy.Refused as error:
+            self._refuse("move", error)
+            if error.code == "os":  # some moved: read the list again
+                opened = self._opened_folder
+                if opened is not None and not opened.exists():
+                    self._clear_opened()
+                self.reload()
+            return False
+        self._follow(dict(zip(paths, new)))
+        if self._scope == "project":
+            self._drop(new)
+        self.done.emit("move", f"{len(new)}\t{target.name}")
+        return True
+
+    @Slot("QVariantList")
+    @_safely("trash")
+    def trashMany(self, folders: list) -> None:
+        """Move the folders of these runs to the system's trash, in a job (``done("trash",
+        "<count>")`` later); none when one is a run going (`in-run`)."""
+        paths: list[Path] = []
+        for text in dict.fromkeys(str(one) for one in folders):
+            path = self._run_folder(text)
+            if path is None:
+                self.refused.emit("trash", "not-found", text)
+                return
+            paths.append(path)
+        if not paths:
+            self.refused.emit("trash", "not-found", "")
+            return
+        active = self._active()
+        for path in paths:
+            if _is_active(path, active):
+                self.refused.emit("trash", "in-run", str(path))
+                return
+        self._launch("trashMany", lambda: _trash_all(paths))
+
+    def _done_trashMany(self, job: _Job) -> None:
+        if job.epoch != self._epoch:
+            return
+        if job.error is not None:
+            self.refused.emit("trash", _write_code(job.error), _one_line(job.error))
+            return
+        tried: list[tuple[Path, bool, str]] = job.outcome
+        gone = [path for path, moved, _ in tried if moved]
+        if self._opened_folder in gone:
+            self._clear_opened()
+        if gone:
+            self.reload()
+        failed = [why for _, moved, why in tried if not moved]
+        if failed:
+            self.refused.emit("trash", "no-trash", failed[0])
+            return
+        self.done.emit("trash", str(len(gone)))
+
+    def project_renamed(self, old: str, new: str) -> None:
+        """A project of the user was renamed (folder names): the rows, the selection and the
+        opened run under the old folder follow it; the list is read again."""
+        user = self._shell.current_user()
+        if user is not None and old != new:
+            paths = [summary.folder for summary in self._summaries]
+            if self._opened_folder is not None:
+                paths.append(self._opened_folder)
+            moves = {
+                path: user.folder / new / path.name
+                for path in paths
+                if path.parent == user.folder / old
+            }
+            if moves:
+                self._follow(moves)
+        self.reload()
 
     def shutdown(self) -> None:
         """Wait for the jobs (the app is quitting); one that does not end is left, its result unread."""
@@ -1095,3 +1499,4 @@ class Runs(Bridge):
         self._jobs.clear()
         self._plots = []
         self._summaries, self._all, self._haystacks, self._rows = [], [], [], []
+        self._selection, self._anchor = [], None

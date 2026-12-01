@@ -53,6 +53,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
+          # The app and the core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
       - name: Qt system libraries (Linux)
         if: runner.os == 'Linux'
         run: >
@@ -118,6 +120,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
+          # The app and the core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-*
@@ -202,6 +206,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
+          # The app and the core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
       - name: Qt system libraries
         run: >
           sudo apt-get update && sudo apt-get install -y

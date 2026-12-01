@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -161,7 +162,9 @@ def test_a_damaged_plugin_says_so_and_has_details_by_mouse_and_by_keys(
     screen.click(screen.part(2, "experimentAction"))
     assert screen.action(2) == "Hide details"
     assert screen.says(2, "experimentFault") == BROKEN.problem
-    assert screen.says(2, "experimentFile") == "/plugins/old-tools/pyproject.toml"
+    assert screen.says(2, "experimentFile") == str(
+        Path("/plugins/old-tools/pyproject.toml")
+    )
     assert len(items_named(screen.card(2).item(), "experimentProblem")) == 0
     screen.click(screen.part(2, "experimentAction"))
     assert screen.action(2) == "Details"

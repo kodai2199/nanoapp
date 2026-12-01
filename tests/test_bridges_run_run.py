@@ -26,6 +26,11 @@ REF = "plug:mod:exp"
 REQUEST = Request(REF, {"vds": "0.1"}, "my run", "S", "")
 
 
+def native(path: str) -> str:
+    """A path as the app shows it and gives it to the file manager: with the system's separators."""
+    return str(Path(path))
+
+
 def ready(rs: RunSet) -> FakeControl:
     control = open_project(rs)
     rs.experiments.open(REF)
@@ -79,7 +84,7 @@ def test_every_property_follows_the_view(run_set: RunSet) -> None:
         12.5,
         20.0,
         100.0,
-        "/data/u/g/r1",
+        native("/data/u/g/r1"),
     )
     assert (
         run.awakeProblem == "No keep-awake."
@@ -154,7 +159,9 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         "error": "",
         "errorDetail": "",
         "errorFacts": [],
-        "exported": [{"kind": "csv", "name": "r1.csv", "path": "/d/exports/r1.csv"}],
+        "exported": [
+            {"kind": "csv", "name": "r1.csv", "path": native("/d/exports/r1.csv")}
+        ],
         "exportProblems": ["png: no plot"],
         "exporting": False,
     }
@@ -406,7 +413,7 @@ def test_show_folder_goes_through_the_file_manager_wrapper(
     assert folder_opened == [inside] and done == [("showFolder", str(inside))]
     going(control, run_set, folder=Path("/elsewhere/r1"), started=200.0)
     run_set.run.showFolder()
-    assert seen[-1] == ("showFolder", "not-found", "/elsewhere/r1")
+    assert seen[-1] == ("showFolder", "not-found", native("/elsewhere/r1"))
 
 
 def test_export_and_copy_details(
@@ -433,7 +440,7 @@ def test_export_and_copy_details(
     )
     going(control, run_set)
     run_set.run.export("csv")
-    assert seen[-1] == ("export", "in-run", "/data/u/g/r1")
+    assert seen[-1] == ("export", "in-run", native("/data/u/g/r1"))
     control.show(
         state="failed",
         busy=False,
@@ -450,12 +457,12 @@ def test_export_and_copy_details(
     until(lambda: written, what="the export")
     until(lambda: done, what="done")
     assert written == [(Path("/data/u/g/r1"), "csv")] and done == [
-        ("export", "/d/r1/exports/r1.csv")
+        ("export", native("/d/r1/exports/r1.csv"))
     ]
     assert run_set.run.result["exported"][-1] == {
         "kind": "csv",
         "name": "r1.csv",
-        "path": "/d/r1/exports/r1.csv",
+        "path": native("/d/r1/exports/r1.csv"),
     }
     copied = []
     monkeypatch.setattr(run_module, "copy_text", copied.append)

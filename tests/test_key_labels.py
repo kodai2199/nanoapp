@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 
+from tests.key_support import ctrl_cap
+
 LABELS = ["ctrlK", "ctrlI", "ctrlE", "ctrlEnter", "ctrlShiftEnter", "ctrlPeriod", "ctrlN", "ctrlU",
           "ctrlComma", "ctrl1", "ctrl2", "ctrl3"]  # fmt: skip
 
@@ -43,3 +45,19 @@ def test_on_the_other_systems_they_stay_ctrl(
     assert labels["ctrlComma"] == "Ctrl ,"
     assert labels["ctrl3"] == "Ctrl 3"
     assert all(text.startswith("Ctrl ") for text in labels.values())
+
+
+@pytest.mark.parametrize(
+    "system, platform", [("osx", "darwin"), ("linux", "linux"), ("windows", "win32")]
+)
+def test_the_tests_name_the_ctrl_key_as_the_app_does(
+    show_window: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+    system: str,
+    platform: str,
+) -> None:
+    """The one helper the key-cap tests use says what `KeyLabels` shows on each system."""
+    monkeypatch.setattr("sys.platform", platform)
+    labels = labels_on(show_window, system)
+    assert ctrl_cap("K") == labels["ctrlK"]
+    assert ctrl_cap("Shift \u21b5") == labels["ctrlShiftEnter"]

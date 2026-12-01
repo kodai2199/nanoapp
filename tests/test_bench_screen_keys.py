@@ -13,6 +13,7 @@ from nanoapp import _bench_fake as bench_fake
 from tests.bench_screen_support import Make, Screen, accessible, ready
 from tests.bridges_support import until
 from tests.item_walk import address_of, checked, walk
+from tests.key_support import ctrl_cap
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
@@ -236,7 +237,7 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
         "find",
         "projects",
     ]
-    assert hint_keys(screen)["add instrument"] == ["Ctrl I"]
+    assert hint_keys(screen)["add instrument"] == [ctrl_cap("I")]
     grid = screen.find("instrumentGrid")
     grid.setProperty("currentIndex", 1)
     screen.shown.settle()

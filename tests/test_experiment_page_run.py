@@ -18,6 +18,7 @@ from tests.bridges_support import until
 from tests.bench_screen_support import accessible
 from tests.experiment_page_support import FORM, PageScreen, go, open_page, open_run
 from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.key_support import ctrl_cap
 from tests.test_experiment_page import inside_window
 
 pytest_plugins = (
@@ -158,7 +159,7 @@ def test_start_is_replaced_by_pause_and_stop_and_stop_works_in_every_state(
     assert screen.one("stopButton").property("text") == "Stop"
     assert screen.one("stopButton").property("enabled")
     assert "Space" in accessible(pause, "Description")
-    assert "Ctrl ." in accessible(screen.one("stopButton"), "Description")
+    assert ctrl_cap(".") in accessible(screen.one("stopButton"), "Description")
 
 
 def test_the_buttons_reach_pause_resume_and_stop(experiments_screen: Make) -> None:

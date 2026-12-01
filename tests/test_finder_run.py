@@ -14,6 +14,7 @@ from nanoapp.bridges import runs as runs_module
 from nanoapp.bridges._text import in_language
 from tests.bridges_support import until
 from tests.experiment_page_support import go, open_run
+from tests.key_support import ctrl_cap
 from tests.runs_screen_support import Make as RunsMake
 from tests.runs_support import make_record_run, stamp
 from tests.test_bench_screen_final import TOKEN, check_packed, hint_boxes
@@ -326,19 +327,19 @@ def test_the_hints_follow_the_run_when_its_state_changes(
 ) -> None:
     page = open_run(experiments_screen, "running")
     assert hint_keys(page.screen, "pause") == ["Space"]
-    assert hint_keys(page.screen, "stop") == ["Ctrl ."]
+    assert hint_keys(page.screen, "stop") == [ctrl_cap(".")]
     go(page, "paused")
     until(lambda: hints(page.screen)[0] == "resume", what="resume")
     go(page, "done")
     until(lambda: hints(page.screen)[0] == "start", what="start")
-    assert hint_keys(page.screen, "export") == ["Ctrl E"]
-    assert hint_keys(page.screen, "start") == ["Ctrl \u21b5"]
+    assert hint_keys(page.screen, "export") == [ctrl_cap("E")]
+    assert hint_keys(page.screen, "start") == [ctrl_cap("\u21b5")]
 
 
 def test_the_form_hints_name_the_two_start_keys(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "form")
-    assert hint_keys(page.screen, "start") == ["Ctrl \u21b5"]
-    assert hint_keys(page.screen, "add to queue") == ["Ctrl Shift \u21b5"]
+    assert hint_keys(page.screen, "start") == [ctrl_cap("\u21b5")]
+    assert hint_keys(page.screen, "add to queue") == [ctrl_cap("Shift \u21b5")]
 
 
 @pytest.mark.parametrize("state", ["form", "done"])

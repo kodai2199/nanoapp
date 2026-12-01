@@ -20,6 +20,7 @@ from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import make_run
 from tests.conftest import ShownApp
 from tests.item_walk import walk
+from tests.key_support import ctrl_cap
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -331,7 +332,7 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
         "find",
         "move to trash",
     ]
-    assert [h["keys"] for h in hints][2:] == [["Ctrl N"], ["/"], ["Del"]]
+    assert [h["keys"] for h in hints][2:] == [[ctrl_cap("N")], ["/"], ["Del"]]
     app.key(Key.Key_Right)
     assert app.find("projectGrid").property("currentIndex") == 1
     app.key(Key.Key_Left)
@@ -353,7 +354,7 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     hints = app.find("statusLine").property("hints").toVariant()
     assert [h["label"] for h in hints] == ["add instrument", "find", "projects"]
-    assert [h["keys"] for h in hints] == [["Ctrl I"], ["Ctrl K"], ["Esc"]]
+    assert [h["keys"] for h in hints] == [[ctrl_cap("I")], [ctrl_cap("K")], ["Esc"]]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.project == "", "Esc steps out")
     ctrl(app, Key.Key_U)

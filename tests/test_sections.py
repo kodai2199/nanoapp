@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from nanoapp import _bench_fake as bench_fake
 from tests.bench_screen_support import Make as BenchMake
 from tests.bench_screen_support import accessible, ready
+from tests.key_support import ctrl_cap
 from tests.runs_screen_support import Make, RunsScreen, write_runs
 
 pytest_plugins = (
@@ -108,9 +109,9 @@ def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
         r["title"]: r["trailing"]
         for r in screen.find("finder").property("results").toVariant()
     }
-    assert shown["Go to the bench"] == "Ctrl 1"
-    assert shown["Go to experiments"] == "Ctrl 2"
-    assert shown["Go to runs"] == "Ctrl 3"
+    assert shown["Go to the bench"] == ctrl_cap("1")
+    assert shown["Go to experiments"] == ctrl_cap("2")
+    assert shown["Go to runs"] == ctrl_cap("3")
 
 
 def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:

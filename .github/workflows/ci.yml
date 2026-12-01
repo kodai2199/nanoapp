@@ -105,10 +105,12 @@ jobs:
         continue-on-error: true
         run: uv run python packages/nanoapp-core/tests/call_time.py
 
-  # The three Linux shares together, held to the floor in pyproject.toml.
+  # The three Linux shares together, held to the floor in pyproject.toml. It runs whatever
+  # Windows and macOS did: a Linux share that failed uploaded nothing, and so fails it too.
   coverage:
     name: Coverage
     needs: test-shares
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

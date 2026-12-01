@@ -737,7 +737,8 @@ def test_the_move_sheet_makes_a_new_project_and_says_what_is_refused(
     screen.wait(lambda: screen.items("moveError"), "the refusal")
     assert "mos2" in screen.prop("moveError", "text")
     assert screen.find("moveRunsSheet").property("opened")
-    assert not (screen.project.parent / "mos2").exists()
+    # by the names listed: on a file system that ignores case "mos2" opens "MoS2"
+    assert "mos2" not in [entry.name for entry in screen.project.parent.iterdir()]
     screen.key(Qt.Key.Key_A, CTRL)
     screen.shown.type("Fresh")
     screen.key(Qt.Key.Key_Return)

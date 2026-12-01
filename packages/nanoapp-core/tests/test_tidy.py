@@ -481,7 +481,9 @@ def test_a_change_of_case_alone_is_allowed(data, user):
     user, folder = rename_project(data, user, "graphene", "Graphene")
     assert folder == user.folder / "Graphene"
     assert data.projects(user) == ["Graphene"]
-    assert (folder / "r1" / "points.csv").exists() and not run.exists()
+    assert (folder / "r1" / "points.csv").exists()
+    # by the names listed: on a file system that ignores case the old path still opens
+    assert run.parent.name not in [entry.name for entry in user.folder.iterdir()]
     assert [e["what"] for e in trail(read_json(folder / "r1" / RUN_FILE))] == [
         "project-renamed"
     ]

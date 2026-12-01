@@ -530,8 +530,25 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         return again and where[0] == 960 and bool(found.property("truncated"))
 
     until(cut_and_laid_out, what="the summary cut at the new width")
-    shown.hover(cell(screen.items("runRow")[0].item(), "parameters"))
-    until(lambda: tip_property("visible"), what="the whole summary on hover")
+
+    def shown_on_hover() -> bool:
+        # A row made again under a still pointer is not hovered until the pointer moves, so
+        # move it again then, as a person would; while hovered, wait out the tip's delay.
+        found = cell(screen.items("runRow")[0].item(), "parameters")
+        if not found.findChild(QObject, "parametersHover").property("hovered"):
+            shown.hover(found)
+        return bool(tip_property("visible"))
+
+    try:
+        until(shown_on_hover, what="the whole summary on hover")
+    except AssertionError:
+        found = cell(screen.items("runRow")[0].item(), "parameters")
+        hover = found.findChild(QObject, "parametersHover")
+        raise AssertionError(
+            f"no tip: truncated={found.property('truncated')}, "
+            f"hovered={hover.property('hovered') if hover else 'no handler'}, "
+            f"centre={shown.centre(found)}, window={shown.window.size()}"
+        ) from None
 
 
 def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(

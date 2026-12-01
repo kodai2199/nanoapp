@@ -129,6 +129,7 @@ RowControl {
             Layout.minimumWidth: root.parametersMinWidth
             HoverHandler {
                 id: parametersHover
+                objectName: "parametersHover"
             }
             // The whole of it, when the column cannot hold it.
             AppToolTip {

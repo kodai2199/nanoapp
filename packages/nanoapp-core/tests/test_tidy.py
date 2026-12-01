@@ -528,3 +528,167 @@ def test_user_runs_skips_an_unreadable_record(data, user):
     (bad / RUN_FILE).write_text("{", encoding="utf-8")
     found = tidy.user_runs(data, user)
     assert [summary.folder.name for _project, summary in found] == ["good"]
+
+
+# --- review fixes -----------------------------------------------------------------------
+
+
+def test_a_failed_case_change_leaves_a_visible_project_behind(data, user, monkeypatch):
+    _run(user.folder / "graphene", "r1")
+    real = os.rename
+    calls = []
+
+    def rename(old, new):
+        calls.append(old)
+        if len(calls) == 1:
+            real(old, new)
+        else:
+            raise OSError(13, "Permission denied")
+
+    monkeypatch.setattr(tidy.os, "rename", rename)
+    with pytest.raises(Refused) as caught:
+        rename_project(data, user, "graphene", "Graphene")
+    assert caught.value.code == "os"
+    found = data.projects(user)
+    assert len(found) == 1 and not found[0].startswith(".")
+    assert (user.folder / found[0] / "r1" / "points.csv").exists()
+
+
+def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatch):
+    source, target = user.folder / "A", user.folder / "B"
+    target.mkdir()
+    runs = [_run(source, f"r{n}") for n in (1, 2, 3)]
+    real = tidy.write_json
+
+    def write(path, record):
+        if Path(path).parent == runs[2]:
+            raise OSError(28, "No space left on device")
+        real(path, record)
+
+    monkeypatch.setattr(tidy, "write_json", write)
+    with pytest.raises(Refused) as caught:
+        move_runs(runs, target)
+    assert caught.value.code == "os"
+    assert caught.value.path == runs[2]
+    assert "2 of 3" in str(caught.value)
+    assert (target / "r1").exists() and (target / "r2").exists() and runs[2].exists()
+
+
+def test_a_run_listed_twice_is_moved_once(user):
+    source, target = user.folder / "A", user.folder / "B"
+    target.mkdir()
+    one, two = _run(source, "r1"), _run(source, "r2")
+    moved = move_runs([one, two, source / ".." / "A" / "r1", one], target)
+    assert moved == [target / "r1", target / "r2"]
+    assert not (target / "r1 (2)").exists()
+    record = read_json(target / "r1" / RUN_FILE)
+    assert len(trail(record)) == 1
+
+
+def test_a_failed_settings_save_still_returns_the_new_last_project(
+    data, user, monkeypatch
+):
+    _run(user.folder / "A", "r1")
+    user = data.save_settings(user, Settings(name="Giulio", last_project="A"))
+
+    def refuse(*_args, **_kwargs):
+        raise OSError(30, "Read-only file system")
+
+    monkeypatch.setattr(DataFolder, "save_settings", refuse)
+    user, folder = rename_project(data, user, "A", "C")
+    assert folder == user.folder / "C" and folder.is_dir()
+    assert user.settings.last_project == "C"
+
+
+@pytest.mark.parametrize("text", ["👨‍👩‍👧", "می‌خواهم"])
+def test_joiners_are_allowed_in_a_name(user, text):
+    run = _run(user.folder / "P", "r")
+    new = edit_run(run, name=text, sample="chip 4", notes="first try")
+    assert read_json(new / RUN_FILE)["name"] == text
+
+
+def test_a_tab_in_a_name_is_refused(user):
+    run = _run(user.folder / "P", "r")
+    with pytest.raises(Refused) as caught:
+        edit_run(run, name="a\tb", sample="", notes="")
+    assert caught.value.code == "invalid-name"
+
+
+def _fail(*_args, **_kwargs):
+    raise OSError(5, "Input/output error")
+
+
+def test_edit_run_refuses_when_the_folder_cannot_be_listed(user, monkeypatch):
+    run = _run(user.folder / "P", "r")
+    before = (run / RUN_FILE).read_bytes()
+    monkeypatch.setattr(tidy.names, "free_name", _fail)
+    with pytest.raises(Refused) as caught:
+        edit_run(run, name="S13", sample="chip 4", notes="first try")
+    assert caught.value.code == "os" and caught.value.path == run
+    assert (run / RUN_FILE).read_bytes() == before
+
+
+def test_move_runs_refuses_when_the_target_cannot_be_listed(user, monkeypatch):
+    target = user.folder / "B"
+    target.mkdir()
+    run = _run(user.folder / "A", "r1")
+    monkeypatch.setattr(tidy.names, "free_name", _fail)
+    with pytest.raises(Refused) as caught:
+        move_runs([run], target)
+    assert caught.value.code == "os"
+    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
+
+
+def test_move_runs_refuses_when_the_target_cannot_be_checked(user, monkeypatch):
+    target = user.folder / "B"
+    target.mkdir()
+    run = _run(user.folder / "A", "r1")
+    monkeypatch.setattr(Path, "is_dir", _fail)
+    with pytest.raises(Refused) as caught:
+        move_runs([run], target)
+    assert caught.value.code == "os"
+
+
+def test_rename_project_refuses_when_the_user_folder_cannot_be_listed(
+    data, user, monkeypatch
+):
+    run = _run(user.folder / "A", "r1")
+    monkeypatch.setattr(Path, "iterdir", _fail)
+    with pytest.raises(Refused) as caught:
+        rename_project(data, user, "A", "C")
+    assert caught.value.code == "os"
+    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
+
+
+@pytest.mark.parametrize("error", [OverflowError, ValueError])
+def test_a_start_time_that_cannot_be_turned_into_a_name_is_unreadable(
+    user, monkeypatch, error
+):
+    run = _run(user.folder / "P", "r")
+
+    def fail(*_args, **_kwargs):
+        raise error("out of range")
+
+    monkeypatch.setattr(tidy.names, "run_folder_name", fail)
+    with pytest.raises(Refused) as caught:
+        edit_run(run, name="S13", sample="chip 4", notes="first try")
+    assert caught.value.code == "unreadable"
+
+
+def test_a_project_rename_skips_a_record_that_is_not_an_object(data, user, monkeypatch):
+    good = _run(user.folder / "A", "r1")
+    odd = _run(user.folder / "A", "r2")
+    (odd / RUN_FILE).write_text("[1, 2]", encoding="utf-8")
+    real = data.runs
+    monkeypatch.setattr(
+        data, "runs", lambda folder, **kw: [*real(folder, **kw), _Summary(odd)]
+    )
+    _user, folder = rename_project(data, user, "A", "C")
+    assert trail(read_json(folder / "r1" / RUN_FILE))[-1]["what"] == "project-renamed"
+    assert (folder / "r2" / RUN_FILE).read_text(encoding="utf-8") == "[1, 2]"
+    assert not good.exists()
+
+
+class _Summary:
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder

@@ -86,7 +86,8 @@ def _line(text: str, what: str) -> str:
         raise Refused(
             "invalid-name", f"The {what} is longer than {NAME_LIMIT} characters."
         )
-    if any(unicodedata.category(c).startswith("C") for c in text):
+    # line breaks, tabs and control characters; format characters (ZWJ, ZWNJ) belong to scripts
+    if any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in text):
         raise Refused(
             "invalid-name", f"The {what} must be one line, without control characters."
         )
@@ -240,11 +241,17 @@ def edit_run(
     if "name" in after:
         try:
             wanted = _folder_name_of(record, name)
-        except (KeyError, TypeError, ValueError) as error:
+        except (KeyError, TypeError, ValueError, OverflowError) as error:
             raise Refused(
                 "unreadable", f"{folder}: no usable start time ({error}).", folder
             ) from None
-        target = folder.parent / names.free_name(folder.parent, wanted, own=folder)
+        try:
+            free = names.free_name(folder.parent, wanted, own=folder)
+        except OSError as error:
+            raise Refused(
+                "os", f"{folder.parent}: {error.strerror or error}", folder
+            ) from None
+        target = folder.parent / free
         if target.name != folder.name:
             before["folder"], after["folder"] = folder.name, target.name
     entry = {"when": _stamp(now), "what": "details", "from": before, "to": after}
@@ -275,18 +282,29 @@ def move_runs(
     ``DataFolder.project_folder``). Each run keeps its folder name, or gets the next free
     `` (2)`` on a clash. All runs are checked before any moves: one in ``active``
     (``in-run``), not a run, unreadable, or already in that project (``same-project``)
-    refuses the whole move. Runs are then moved one at a time; when one fails with ``os``
-    the ones already moved stay moved (each is whole) and ``Refused`` says how many moved
-    in its message and has the failing run as ``path``.
+    refuses the whole move. A run listed twice moves once. Runs are then moved one at a
+    time; when one fails with ``os`` (record write, listing or rename) the ones already
+    moved stay moved (each is whole) and ``Refused`` says how many moved in its message
+    and has the failing run as ``path``.
     """
-    runs = [Path(one) for one in run_folders]
+    runs: list[Path] = []
+    seen: set[Path] = set()
+    for one in run_folders:  # a run listed twice moves once
+        run = Path(one)
+        if _resolved(run) not in seen:
+            seen.add(_resolved(run))
+            runs.append(run)
     target = Path(project_folder)
     users = {_resolved(run.parent.parent) for run in runs}
-    if (
-        not target.is_dir()
-        or is_run(target)
-        or any(user != _resolved(target.parent) for user in users)
-    ):
+    try:
+        not_a_project = (
+            not target.is_dir()
+            or is_run(target)
+            or any(user != _resolved(target.parent) for user in users)
+        )
+    except OSError as error:
+        raise Refused("os", f"{target}: {error.strerror or error}", target) from None
+    if not_a_project:
         raise Refused(
             "not-a-project",
             f"{target} is not a project of the same user as the runs.",
@@ -303,18 +321,26 @@ def move_runs(
             )
     moved: list[Path] = []
     for run, record in zip(runs, records):
-        new = target / names.free_name(target, run.name)
-        entry = {
-            "when": _stamp(now),
-            "what": "moved",
-            "from": {"project": run.parent.name, "folder": run.name},
-            "to": {"project": target.name, "folder": new.name},
-        }
-        _write_record(run, _with_entry(record, entry))
         try:
-            _rename(run, new, f"{run.name} cannot be moved")
+            try:
+                new = target / names.free_name(target, run.name)
+            except OSError as error:
+                raise Refused(
+                    "os", f"{target}: {error.strerror or error}", run
+                ) from None
+            entry = {
+                "when": _stamp(now),
+                "what": "moved",
+                "from": {"project": run.parent.name, "folder": run.name},
+                "to": {"project": target.name, "folder": new.name},
+            }
+            _write_record(run, _with_entry(record, entry))
+            try:
+                _rename(run, new, f"{run.name} cannot be moved")
+            except Refused:
+                _restore(run, record)
+                raise
         except Refused as error:
-            _restore(run, record)
             raise Refused(
                 "os",
                 f"{len(moved)} of {len(runs)} runs moved; {error}",
@@ -345,7 +371,11 @@ def rename_project(
     every record is written back. ``last_project`` follows when it named the project.
     Nothing changes when the name is the same.
     """
-    if project not in data.projects(user):
+    try:
+        listed = data.projects(user)
+    except OSError as error:
+        raise Refused("os", f"{user.folder}: {error.strerror or error}") from None
+    if project not in listed:
         raise Refused("not-a-project", f"{project!r} is not a project of this user.")
     folder = user.folder / project
     new_name = _line(new_name, "project name")
@@ -364,10 +394,17 @@ def rename_project(
         here == one or here in one.parents for one in map(_resolved, map(Path, active))
     ):
         raise Refused("in-run", f"A run is going in {project!r}.", folder)
-    if any(
-        entry.name != project and entry.name.casefold() == new_folder_name.casefold()
-        for entry in user.folder.iterdir()
-    ):
+    try:
+        taken = any(
+            entry.name != project
+            and entry.name.casefold() == new_folder_name.casefold()
+            for entry in user.folder.iterdir()
+        )
+    except OSError as error:
+        raise Refused(
+            "os", f"{user.folder}: {error.strerror or error}", folder
+        ) from None
+    if taken:
         raise Refused(
             "name-taken",
             f"There is already a project named {new_folder_name!r}.",
@@ -384,6 +421,8 @@ def rename_project(
         try:
             record = read_json(summary.folder / RUN_FILE)
         except OSError, ValueError:
+            continue
+        if not isinstance(record, dict):
             continue
         entry = {
             "when": _stamp(now),
@@ -404,7 +443,14 @@ def rename_project(
             and project.casefold() == new_folder_name.casefold()
         ):
             # a change of case alone: through a name that is free on any file system
-            temp = user.folder / f".{project}.{os.getpid()}.renaming"
+            # (visible, so a project left under it still shows in the list)
+            try:
+                free = names.free_name(user.folder, f"{new_folder_name} (renaming)")
+            except OSError as error:
+                raise Refused(
+                    "os", f"{what}: {error.strerror or error}", folder
+                ) from None
+            temp = user.folder / free
             _rename(folder, temp, what)
             try:
                 _rename(temp, target, what)
@@ -420,12 +466,12 @@ def rename_project(
         put_back()
         raise Refused("os", str(error), folder) from None
     if user.settings.last_project == project:
+        settings = dataclasses.replace(user.settings, last_project=new_folder_name)
         try:
-            user = data.save_settings(
-                user, dataclasses.replace(user.settings, last_project=new_folder_name)
-            )
+            user = data.save_settings(user, settings)
         except (SettingsDamaged, OSError) as error:
-            log.warning("last_project of %s not updated: %s", user.folder, error)
+            log.warning("last_project of %s not saved: %s", user.folder, error)
+            user = dataclasses.replace(user, settings=settings)
     return user, target
 
 

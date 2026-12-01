@@ -107,6 +107,7 @@ def test_author_text_follows_the_language_with_no_restart(
 
 
 def test_plots_are_named_from_the_column_labels_in_the_apps_language(
+    qapp: Any,
     tmp_path: Path,
     context: AppContext,
     fake_live: FakeFactory,

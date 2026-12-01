@@ -556,9 +556,15 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
             {"code": "odd_code", "value": "x"},
         ],
     )
-    screen.shown.settle()
-    names = [i.property("text") for i in screen.items("detailFactName")]
+
+    def names() -> list[str]:
+        return [i.property("text") for i in screen.items("detailFactName")]
+
+    # `items` sorts by place on screen: until the column has laid its rows out they share one
+    # place and come back in the walk's order, so wait for the layout, not for two event turns
+    screen.shown.wait_until(
+        lambda: names() == ["Time", "odd_code"], "the facts laid out in order"
+    )
     values = [i.property("text") for i in screen.items("detailFactValue")]
-    assert names == ["Time", "odd_code"]
     assert re.fullmatch(r"\d\d:\d\d:\d\d", values[0]), values
     assert values[1] == "x"

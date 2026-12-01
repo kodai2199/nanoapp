@@ -121,16 +121,20 @@ def test_updates_are_coalesced_and_the_last_one_is_not_lost(qapp: Any) -> None:
     clock = QElapsedTimer()
     clock.start()
     sent = 0
-    while clock.elapsed() < 450:
+    # offer at least 50 points and for at least 450 ms: how many a slow system gets in 450 ms varies
+    while clock.elapsed() < 450 or sent < 50:
         feed.append([float(sent)], [float(sent % 7)])
         sent += 1
         QGuiApplication.processEvents()
         QTest.qWait(2)
-    assert sent > 50
     # at most 10 a second, the first of them straight away
-    assert 1 <= len(series.calls) <= 7
+    assert 1 <= len(series.calls) <= 3 + clock.elapsed() // 100
+    assert len(series.calls) < sent
     feed.append([float(sent)], [99.0])
-    QTest.qWait(250)
+    clock.restart()
+    while series.points[-1].y() != 99.0 and clock.elapsed() < 5000:
+        QGuiApplication.processEvents()
+        QTest.qWait(5)
     assert (
         series.points[-1].y() == 99.0
     )  # the last point arrived without another append

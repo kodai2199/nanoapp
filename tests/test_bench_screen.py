@@ -413,7 +413,9 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
     screen.open_sheet("noLimitsDialog")
     check("noLimitsDialog")
     screen.key(Qt.Key.Key_Escape)
-    app.wait_until(lambda: not app.find("noLimitsDialog").property("opened"), "closed")
+    # not visible, not just not opened: a dialog gives the focus back to its opener when it has
+    # finished closing, and that must come before the test moves the focus itself
+    app.wait_until(lambda: not app.find("noLimitsDialog").property("visible"), "closed")
     screen.focus_on(screen.items("instrumentGrid")[0])
     screen.key(Qt.Key.Key_Menu)
     screen.open_sheet("instrumentMenu")

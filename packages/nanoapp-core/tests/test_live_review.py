@@ -110,7 +110,10 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
             pass  # drain is walking: refused, as it should be
         rig.live.set("drain", "1")
         time.sleep(0.002)
-    rig.live.set("gate", "1")
+    # How far the flood's own walks got depends on when the worker thread runs (on a slow system
+    # each is replaced before its first step): a last walk of 10 or more steps, from wherever the
+    # output stands, makes sure enough steps were sent for the delay between them to mean something.
+    rig.live.set("gate", "5")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the walk to end")
     sent = [at for at, name, _ in calls if name == "gate"]
     assert len(sent) > 5

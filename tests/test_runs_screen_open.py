@@ -153,6 +153,8 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
+    # The project's own offers are read in a job: set these after it, or it puts its own back.
+    screen.wait(lambda: not screen.shown.bridges.experiments.loading, "the offers read")
     screen.shown.bridges.experiments._set_offers(  # noqa: SLF001
         [
             make_offer(

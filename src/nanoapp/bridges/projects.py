@@ -222,10 +222,10 @@ class Projects(Bridge):
             code = _REFUSED.get(refused.code, "invalid")
             self._fail(code, str(refused) if code == "os-error" else name)
             return ""
-        if target == folder:
-            return path
         new = target.relative_to(user.folder).as_posix()
-        self._shell.adopt_user(adopted)
+        if new == path:  # names, not Paths: those are blind to case on Windows
+            return path
+        self._shell.adopt_user(adopted, (path, new))
         self.refresh()
         self.renamed.emit(path, new)
         self.done.emit("rename", f"{path}\t{new}")

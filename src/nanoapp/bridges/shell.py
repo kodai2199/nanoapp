@@ -74,12 +74,17 @@ class Shell(Bridge):
         if self._get_last_project() != before:
             self.lastProjectChanged.emit()
 
-    def adopt_user(self, user: User) -> None:
-        """Take ``user`` as the chosen user's settings, saved by another bridge (nothing is written)."""
+    def adopt_user(self, user: User, renamed: tuple[str, str] | None = None) -> None:
+        """Take ``user`` as the chosen user's settings, saved by another bridge (nothing is written).
+
+        ``renamed`` is ``(old, new)`` when a project was renamed: the previous project follows it.
+        """
         before = self._user
         if before is None or before.folder != user.folder:
             return
         self._user = user
+        if renamed is not None and self.previous_project == renamed[0]:
+            self.previous_project = renamed[1]
         if user.settings.last_project != before.settings.last_project:
             self.lastProjectChanged.emit()
         if user.settings.name != before.settings.name:

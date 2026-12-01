@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 import unicodedata
@@ -19,6 +20,8 @@ from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
+
+log = logging.getLogger("nanoapp.app")
 
 LIMIT = 8
 MAX_RUNS = 5  # of the results: the runs come after everything else
@@ -38,6 +41,20 @@ _LETTERS = str.maketrans(
         "\u0131": "i",
         "\u00fe": "th",
     }
+)
+_MONTHS_IT = (
+    "gen",
+    "feb",
+    "mar",
+    "apr",
+    "mag",
+    "giu",
+    "lug",
+    "ago",
+    "set",
+    "ott",
+    "nov",
+    "dic",
 )
 _MONTHS = (
     "Jan",
@@ -108,13 +125,14 @@ def _entry(kind: str, title: str, **fields: Any) -> Entry:
     return Entry(kind, title, name=name, words=words, of_user=fields["user"], **fields)
 
 
-def _day(started: str) -> str:
+def _day(started: str, language: str = "en") -> str:
     """``started`` (ISO, with its offset) as a local date such as ``21 May``; ``""`` if unreadable."""
     try:
         when = datetime.fromisoformat(started).astimezone()
     except ValueError:
         return ""
-    return f"{when.day} {_MONTHS[when.month - 1]}"
+    months = _MONTHS_IT if language == "it" else _MONTHS
+    return f"{when.day} {months[when.month - 1]}"
 
 
 def level(query: str, entry: Entry) -> int | None:
@@ -195,7 +213,12 @@ class Finder(Bridge):
                 )
         current = self._shell.current_user()
         if current is not None:
-            entries.extend(self._runs(current))
+            try:
+                entries.extend(self._runs(current))
+            except OSError as error:  # the runs are lost, not the users and projects
+                log.warning(
+                    "Cannot read the runs of %s: %s", current.folder.name, error
+                )
         return entries
 
     def _runs(self, user: User) -> list[Entry]:
@@ -210,7 +233,7 @@ class Finder(Bridge):
             )
             if not title:  # nothing to find it by but its place
                 continue
-            day = _day(run.started)
+            day = _day(run.started, language)
             entries.append(
                 _entry(
                     "run",
@@ -287,10 +310,11 @@ class Finder(Bridge):
         matched.sort(key=lambda pair: pair[1])
         matched.sort(key=lambda pair: pair[0].kind == "run")
         # At most MAX_RUNS runs, which come last, in what is left of LIMIT.
-        shown = [pair for pair in matched if pair[0].kind != "run"][:LIMIT]
-        shown += [pair for pair in matched if pair[0].kind == "run"][
-            : min(MAX_RUNS, LIMIT - len(shown))
-        ]
+        others = [pair for pair in matched if pair[0].kind != "run"]
+        runs = [pair for pair in matched if pair[0].kind == "run"]
+        # Matching runs keep up to three slots, so a crowd of projects cannot hide them.
+        shown = others[: LIMIT - min(len(runs), 3)]
+        shown += runs[: min(MAX_RUNS, LIMIT - len(shown))]
         return [entry.result() for entry, _ in shown]
 
     def _suggestions(self, entries: list[Entry]) -> list:

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.record import RUN_FILE, read_json
+from nanoapp_core import tidy
 from nanoapp_core.tidy import trail
 
 from nanoapp.bridges.context import AnyFolder
@@ -227,3 +228,47 @@ def test_a_rename_tells_the_runs_and_the_finder(
     runs.done.emit("move", "x")
     assert refreshed == ["finder"] * 3
     assert bridges.projects.projects[0]["runs"] == 1
+
+
+def test_a_case_only_rename_is_done_even_where_paths_compare_blind_to_case(
+    bridges: Set, chosen: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows ``Path("graphene") == Path("Graphene")``: the bridge compares names."""
+
+    class Blind(type(Path())):  # type: ignore[misc]
+        def __eq__(self, other: object) -> bool:
+            return str(self).casefold() == str(other).casefold()
+
+        def __hash__(self) -> int:
+            return hash(str(self).casefold())
+
+    real = tidy.rename_project
+
+    def blind(*args, **kwargs):
+        user, target = real(*args, **kwargs)
+        return user, Blind(target)
+
+    monkeypatch.setattr(tidy, "rename_project", blind)
+    make_project(bridges, "graphene")
+    renamed: list[tuple[str, str]] = []
+    done: list[tuple[str, str]] = []
+    bridges.projects.renamed.connect(lambda old, new: renamed.append((old, new)))
+    bridges.projects.done.connect(lambda action, detail: done.append((action, detail)))
+    assert bridges.projects.rename("graphene", "Graphene") == "Graphene"
+    assert renamed == [("graphene", "Graphene")]
+    assert done == [("rename", "graphene\tGraphene")]
+    assert names(bridges) == ["Graphene"]
+
+
+def test_the_previous_project_follows_a_rename(bridges: Set, chosen: Path) -> None:
+    make_project(bridges, "A")
+    make_project(bridges, "C")
+    assert bridges.shell.chooseProject("A")
+    bridges.shell.leaveProject()
+    assert bridges.shell.chooseProject("C")  # "A" is now the previous project
+    assert bridges.shell.previous_project == "A"
+    bridges.shell.leaveProject()
+    assert bridges.projects.rename("A", "B") == "B"
+    assert bridges.shell.previous_project == "B"
+    assert bridges.projects.rename("C", "D") == "D"
+    assert bridges.shell.previous_project == "B"

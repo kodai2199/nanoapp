@@ -153,7 +153,7 @@ def test_the_results_stay_within_the_limit(found: Set, trashed: list[Path]) -> N
         make_project(found, f"Sweep project {number}")
     kinds = [r["kind"] for r in found.finder.find("sweep")]
     assert len(kinds) == finder_module.LIMIT
-    assert kinds == ["project"] * 8  # the runs have no room left
+    assert kinds == ["project"] * 5 + ["run"] * 3  # three slots are kept for runs
     for number in range(5):
         found.projects.remove(f"Sweep project {number}", 0)
     kinds = [r["kind"] for r in found.finder.find("sweep")]
@@ -205,3 +205,30 @@ def test_a_run_is_found_by_its_project(found: Set) -> None:
     assert [r["title"] for r in runs_of(found, "ubes")] == [
         "Tube run · CNT"
     ]  # substring
+
+
+def test_the_date_of_a_run_is_in_the_language_of_the_app(found: Set) -> None:
+    assert [r["subtitle"] for r in runs_of(found, "first")] == ["Graphene, 21 May"]
+    found.context.language = "it"
+    found.finder.refresh()
+    assert [r["subtitle"] for r in runs_of(found, "first")] == ["Graphene, 21 mag"]
+    found.context.language = "xx"
+    found.finder.refresh()
+    assert [r["subtitle"] for r in runs_of(found, "first")] == ["Graphene, 21 May"]
+
+
+def test_unreadable_runs_drop_only_the_runs(
+    found: Set, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(data, user):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(tidy, "user_runs", broken)
+    found.finder.refresh()
+    failures = collect(found.finder)
+    with caplog.at_level("WARNING"):
+        results = found.finder.find("graphene")
+    assert {r["kind"] for r in results} == {"project"}  # Anna's and Zoe's
+    assert any(r.levelname == "WARNING" for r in caplog.records)
+    assert not failures
+    assert [r["kind"] for r in found.finder.find("zoe")] == ["user"]

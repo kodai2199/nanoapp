@@ -13,14 +13,31 @@ permissions:
   contents: read
 
 jobs:
+  # The checks master requires are named "Tests (<os>)": this job gives each that name and
+  # passes only when every share of the tests passed.
   tests:
     name: Tests (${{ matrix.os }})
+    needs: test-shares
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Every share of the tests passed
+        run: test "${{ needs.test-shares.result }}" = success
+
+  test-shares:
+    name: Tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        # A third of the tests each: all of them on one runner take about half an hour.
+        shard: [1, 2, 3]
     env:
       # Qt tests need no display and no graphics card: the software scene graph draws off-screen.
       QT_QPA_PLATFORM: offscreen
@@ -43,6 +60,8 @@ jobs:
       # On every core, but the four files that drive real plugin processes through the window run
       # alone after: under load their timing is not the test's business.
       - name: Tests
+        env:
+          NANOAPP_TEST_SHARD: ${{ matrix.shard }}/3
         run: >
           uv run pytest -rs -n auto
           --ignore=tests/test_experiment_page_real.py
@@ -50,6 +69,7 @@ jobs:
           --ignore=tests/test_whole_flow.py
           --ignore=tests/test_author_flow.py
       - name: Tests with real plugin processes
+        if: matrix.shard == 1
         run: >
           uv run pytest -rs
           tests/test_experiment_page_real.py

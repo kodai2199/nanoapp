@@ -125,3 +125,23 @@ def _guard(event: str, args: tuple) -> None:
 
 
 sys.addaudithook(_guard)
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    """``NANOAPP_TEST_SHARD=k/n`` keeps the k-th of n shares of the tests (CI runs the shares on
+    separate machines); a share is chosen from each test's id, so it never depends on the order."""
+    import zlib
+
+    shard = os.environ.get("NANOAPP_TEST_SHARD", "")
+    if not shard:
+        return
+    k, n = (int(part) for part in shard.split("/"))
+    if not 1 <= k <= n:
+        raise ValueError(f"NANOAPP_TEST_SHARD={shard!r}: k must be 1 to n")
+    kept, left = [], []
+    for item in items:
+        share = zlib.crc32(item.nodeid.encode()) % n + 1
+        (kept if share == k else left).append(item)
+    if left:
+        config.hook.pytest_deselected(items=left)
+    items[:] = kept

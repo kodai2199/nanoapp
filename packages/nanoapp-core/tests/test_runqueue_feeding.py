@@ -41,6 +41,7 @@ two_rig = rc_tests.two_rig
 filemeter = rc_tests.filemeter
 
 QUICK = {"stop": 1.0, "step": 0.5}
+RUNS_WAIT = 3 * WAIT  # for whole runs to end, see `Rig.over`
 
 
 @pytest.fixture(autouse=True)
@@ -75,8 +76,8 @@ class Rig:
             )
         )
 
-    def wait(self, predicate, what):
-        until(lambda: predicate(self.q.view()), what)
+    def wait(self, predicate, what, timeout=WAIT):
+        until(lambda: predicate(self.q.view()), what, timeout)
         return self.q.view()
 
     def positions(self):
@@ -87,8 +88,11 @@ class Rig:
         return found
 
     def over(self, runs):
-        """The queue is off and `runs` runs have ended, every ending whole."""
-        self.wait(lambda v: not v.on, "the queue to switch off")
+        """The queue is off and `runs` runs have ended, every ending whole.
+
+        The wait bounds whole runs (a long one walks for seconds, step by step), not a reaction:
+        on a loaded runner whose short sleeps stretch, two take longer than `WAIT`."""
+        self.wait(lambda v: not v.on, "the queue to switch off", RUNS_WAIT)
         until(lambda: len(self.b.spy.given) == runs, f"{runs} runs given back")
         until(lambda: self.b.order[-1:] == ["runner closed"], "the last ending")
         assert self.b.order == ["loan back", "released", "runner closed"] * runs

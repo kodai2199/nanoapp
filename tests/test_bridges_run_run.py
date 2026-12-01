@@ -435,7 +435,7 @@ def test_export_and_copy_details(
         run_module,
         "_write_export",
         lambda folder, kind: (
-            written.append((folder, kind)) or [f"/d/r1/exports/r1.{kind}"]
+            written.append((folder, kind)) or [native(f"/d/r1/exports/r1.{kind}")]
         ),
     )
     going(control, run_set)

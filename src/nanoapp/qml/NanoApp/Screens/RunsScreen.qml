@@ -457,7 +457,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                 }
                 AppLabel {
                 visible: root.showList && Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth) - Theme.findFieldWidth - scopeSwitch.width - Theme.space4 * 3 >= implicitWidth
-                text: qsTr("Del moves the focused run to the trash")
+                text: Runs.selection.length > 1 ? qsTr("Del moves the selected runs to the trash") : qsTr("Del moves the focused run to the trash")
                     color: Theme.textMuted
                     elide: Text.ElideLeft
                     Layout.maximumWidth: Math.max(0, listPage.width - Theme.findFieldWidth - scopeSwitch.width - Theme.space4 * 2)

@@ -3992,6 +3992,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Del moves the selected runs to the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The runs made in this project will be listed here.</source>
         <translation type="unfinished"></translation>
     </message>

@@ -3992,6 +3992,10 @@
         <translation>Non è in questo progetto</translation>
     </message>
     <message>
+        <source>Del moves the selected runs to the trash</source>
+        <translation>Canc sposta nel cestino le misure selezionate</translation>
+    </message>
+    <message>
         <source>The runs made in this project will be listed here.</source>
         <translation>Le misure fatte in questo progetto compariranno qui.</translation>
     </message>

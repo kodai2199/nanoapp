@@ -40,8 +40,22 @@ jobs:
       - name: Install the workspace
         run: uv sync --locked
       # -rs lists every skipped test with its reason, so a screen test that cannot draw here shows up.
+      # On every core, but the four files that drive real plugin processes through the window run
+      # alone after: under load their timing is not the test's business.
       - name: Tests
-        run: uv run pytest -rs
+        run: >
+          uv run pytest -rs -n auto
+          --ignore=tests/test_experiment_page_real.py
+          --ignore=tests/test_experiment_page_queue_real.py
+          --ignore=tests/test_whole_flow.py
+          --ignore=tests/test_author_flow.py
+      - name: Tests with real plugin processes
+        run: >
+          uv run pytest -rs
+          tests/test_experiment_page_real.py
+          tests/test_experiment_page_queue_real.py
+          tests/test_whole_flow.py
+          tests/test_author_flow.py
       - name: The app loads its window
         run: uv run nanoapp --check
       # Informative: a slow runner must not fail the build.

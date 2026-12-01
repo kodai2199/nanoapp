@@ -1491,10 +1491,6 @@
         <translation>Curve di trasferimento</translation>
     </message>
     <message>
-        <source>in Graphene FETs</source>
-        <translation>in FET di grafene</translation>
-    </message>
-    <message>
         <source>9 runs</source>
         <translation>9 misure</translation>
     </message>
@@ -1517,14 +1513,6 @@
     <message>
         <source>Graphene FETs</source>
         <translation>FET di grafene</translation>
-    </message>
-    <message>
-        <source>Top level · 2 projects inside</source>
-        <translation>Livello principale · 2 progetti all’interno</translation>
-    </message>
-    <message>
-        <source>Top level</source>
-        <translation>Livello principale</translation>
     </message>
     <message>
         <source>2 runs</source>
@@ -2067,10 +2055,6 @@
         <translation>vds = 1 V</translation>
     </message>
     <message>
-        <source>New project inside</source>
-        <translation>Nuovo progetto all’interno</translation>
-    </message>
-    <message>
         <source>Find a user, a project or a command</source>
         <translation>Cerca un utente, un progetto o un comando</translation>
     </message>
@@ -2105,10 +2089,6 @@
     <message>
         <source>Set limits</source>
         <translation>Imposta limiti</translation>
-    </message>
-    <message>
-        <source>Show in file manager</source>
-        <translation>Mostra nel gestore file</translation>
     </message>
     <message>
         <source>Goes to the system trash. Nothing is deleted.</source>
@@ -2597,10 +2577,6 @@
 <context>
     <name>Main</name>
     <message>
-        <source>Show in file manager</source>
-        <translation>Mostra nel gestore file</translation>
-    </message>
-    <message>
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
     </message>
@@ -2760,10 +2736,6 @@
         <translation>impostazioni</translation>
     </message>
     <message>
-        <source>New project inside</source>
-        <translation>Nuovo progetto all’interno</translation>
-    </message>
-    <message>
         <source>New project</source>
         <translation>Nuovo progetto</translation>
     </message>
@@ -2786,6 +2758,10 @@
     <message>
         <source>move to trash</source>
         <translation>cestino</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
     </message>
     <message>
         <source>All outputs to 0 V</source>
@@ -2978,6 +2954,10 @@
         <translation>NanoApp non può scrivere lì (%1). Scegli un’altra cartella o cambia i permessi di quella cartella.</translation>
     </message>
     <message>
+        <source>A name cannot contain a slash or a backslash.</source>
+        <translation>Un nome non può contenere una barra o una barra rovesciata.</translation>
+    </message>
+    <message>
         <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
         <translation>Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Ripara o rimuovi quel file.</translation>
     </message>
@@ -3008,10 +2988,6 @@
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
         <translation>Il numero di misure è cambiato mentre decidevi (ora %1). Non è stato rimosso nulla: controlla di nuovo e conferma ancora.</translation>
-    </message>
-    <message>
-        <source>A name cannot contain a slash or a backslash. To put a project inside another, choose it under “Inside”.</source>
-        <translation>Un nome non può contenere una barra o una barra rovesciata. Per mettere un progetto dentro un altro, sceglilo sotto “Dentro”.</translation>
     </message>
     <message>
         <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
@@ -3110,10 +3086,6 @@
 <context>
     <name>NewProjectDialog</name>
     <message>
-        <source>Top level</source>
-        <translation>Livello principale</translation>
-    </message>
-    <message>
         <source>New project</source>
         <translation>Nuovo progetto</translation>
     </message>
@@ -3124,10 +3096,6 @@
     <message>
         <source>For example Transfer curves</source>
         <translation>Per esempio Curve di trasferimento</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation>Dentro</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -3995,34 +3963,12 @@
         </translation>
     </message>
     <message>
-        <source>Top level</source>
-        <translation>Livello principale</translation>
-    </message>
-    <message>
-        <source>in %1</source>
-        <translation>in %1</translation>
-    </message>
-    <message>
         <source>Welcome to NanoApp</source>
         <translation>Benvenuto in NanoApp</translation>
     </message>
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
-    </message>
-    <message numerus="yes">
-        <source>Top level · %n project(s) inside</source>
-        <translation>
-            <numerusform>Livello principale · %n&#xa0;progetto all’interno</numerusform>
-            <numerusform>Livello principale · %n&#xa0;progetti all’interno</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>in %1 · %n project(s) inside</source>
-        <translation>
-            <numerusform>in %1 · %n&#xa0;progetto all’interno</numerusform>
-            <numerusform>in %1 · %n&#xa0;progetti all’interno</numerusform>
-        </translation>
     </message>
     <message>
         <source>Three steps to your first run.</source>

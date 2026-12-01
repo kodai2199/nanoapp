@@ -522,15 +522,14 @@ def test_the_menu_of_a_card_by_key_and_by_right_click(
         for i in app.find("menu").property("items").toVariant()
         if i.get("id")
     ]
-    assert ids == ["open", "inside", "show", "trash"]
+    assert ids == ["open", "show", "trash"]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: not open_state(app, "menu"), "closed")
     card = cards(app)[1]
     app.click_at(card, Qt.MouseButton.RightButton)
     app.wait_until(lambda: open_state(app, "menu"), "right click")
     app.key(Key.Key_Down)
-    app.key(Key.Key_Down)
-    app.key(Key.Key_Return)  # Show in file manager
+    app.key(Key.Key_Return)  # Show in the file manager
     app.wait_until(lambda: len(folder_opened) == 1, "the file manager")
     assert folder_opened[0].name == titles(app)[1]
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus back")
@@ -544,16 +543,34 @@ def test_the_menu_entries_do_what_their_keys_do(
     app = start_app()
     app.key(Key.Key_Menu)
     app.wait_until(lambda: open_state(app, "menu"), "the menu")
-    app.key(Key.Key_Down)  # New project inside
-    app.key(Key.Key_Return)
-    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the dialog")
-    assert app.find("newProjectDialog").property("inside") == "Curves"
-    app.key(Key.Key_Escape)
-    app.key(Key.Key_Menu)
-    app.wait_until(lambda: open_state(app, "menu"), "the menu again")
     app.key(Key.Key_End)
     app.key(Key.Key_Return)  # Move to trash
     app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
+
+
+def test_a_project_card_has_no_place_line_and_projects_do_not_nest(
+    start_app: Start, tmp_path: Path
+) -> None:
+    """Projects are one level: no "Top level" line on the card, no nesting entry or place box."""
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    shown = cards(app)
+    assert shown
+    assert [card.property("subtitle") for card in shown] == [""] * len(shown)
+    app.key(Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "menu"), "the menu")
+    texts = [i.get("text") for i in app.find("menu").property("items").toVariant()]
+    assert not [text for text in texts if text and "inside" in text.lower()]
+    assert "Show in the file manager" in texts
+    app.key(Key.Key_Escape)
+    app.wait_until(lambda: not open_state(app, "menu"), "closed")
+    ctrl(app, Key.Key_N)
+    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the dialog")
+    dialog = app.find("newProjectDialog")
+    assert dialog.property("inside") is None
+    with pytest.raises(AssertionError):
+        app.find("newProjectInside")
 
 
 def test_the_menu_of_a_user_by_key(
@@ -565,7 +582,7 @@ def test_the_menu_of_a_user_by_key(
     app.key(Key.Key_Left)
     app.key(Key.Key_Menu)
     app.wait_until(lambda: open_state(app, "menu"), "the user's menu")
-    app.key(Key.Key_Return)  # the first entry: Show in file manager
+    app.key(Key.Key_Return)  # the first entry: Show in the file manager
     app.wait_until(
         lambda: folder_opened == [tmp_path / "data" / "Alice"], "the file manager"
     )
@@ -897,7 +914,7 @@ def test_long_names_and_the_smallest_window_paint_nothing_outside(
     app = start_app()
     long = "N" * 60
     assert app.bridges.users.create(long) != ""
-    assert app.bridges.projects.createIn("", "G" * 60) != ""
+    assert app.bridges.projects.create("G" * 60) != ""
     app.window.resize(960, 600)
     app.wait_until(lambda: app.window.width() == 960, "the minimum size")
     app.settle()

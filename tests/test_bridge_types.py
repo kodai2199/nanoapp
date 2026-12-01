@@ -100,7 +100,7 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
         "    Component.onCompleted: {\n"
         '        Users.create("x")\n'
         '        Language.setLanguage("it")\n'
-        '        Projects.createIn("a", "b")\n'
+        '        Projects.create("a")\n'
         "        Settings.openDataFolder()\n"
         '        Users.openFolder("x")\n'
         '        Projects.openFolder("x")\n'

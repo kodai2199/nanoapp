@@ -107,7 +107,7 @@ QtObject {
         case "count-changed":
             return qsTr("The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.").arg(detail)
         case "separator":
-            return qsTr("A name cannot contain a slash or a backslash. To put a project inside another, choose it under “Inside”.")
+            return qsTr("A name cannot contain a slash or a backslash.")
         case "invalid":
             return qsTr("“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.").arg(detail)
         case "os-error":

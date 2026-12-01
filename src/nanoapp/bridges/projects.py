@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from pathlib import Path
 
 from nanoapp_core.names import folder_name
@@ -30,8 +29,7 @@ def _match(parent: Path, part: str) -> str | None:
 
 
 class Projects(Bridge):
-    """One dict per project: ``path``, ``name``, ``parent``, ``depth``, ``runs``, ``lastRun``, ``last``,
-    ``children``.
+    """One dict per project: ``path``, ``name``, ``runs``, ``lastRun``, ``last``.
 
     ``last`` is for drawing a tag on the user's last project, not for selecting it: the window
     selects with `Shell.lastProject` and `Shell.startState`.
@@ -66,22 +64,16 @@ class Projects(Bridge):
             stats = data_folder.project_stats(user)
             for path in data_folder.projects(user):
                 found = stats.get(path, RunStats(0, None))
-                head, _, name = path.rpartition("/")
+                name = path.rpartition("/")[2]
                 rows.append(
                     {
                         "path": path,
                         "name": name,
-                        "parent": head,
-                        "depth": path.count("/"),
                         "runs": found.count,
                         "lastRun": found.last_started or "",
                         "last": path == last,
-                        "children": 0,
                     }
                 )
-            below = Counter(row["parent"] for row in rows)
-            for row in rows:
-                row["children"] = below[row["path"]]
         # Last used first, then the newest run, then by path (stable sorts, last key first).
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
@@ -123,13 +115,13 @@ class Projects(Bridge):
             return False
         return True
 
-    @Slot(str, str, result=str)
+    @Slot(str, result=str)
     @guarded("")
-    def createIn(self, parent: str, name: str) -> str:
-        """Make the project ``name`` inside ``parent`` (``""``: top level); returns its path.
+    def create(self, name: str) -> str:
+        """Make the project ``name`` in the chosen user's folder; returns its path.
 
-        ``name`` is one folder name: a ``/`` or a backslash in it is refused (``separator``). ``""`` and
-        ``not-found`` when ``parent`` is not one of the user's projects.
+        ``name`` is one folder name: a ``/`` or a backslash in it is refused (``separator``). ``""`` on
+        any refusal.
         """
         user = self._shell.current_user()
         if user is None or not user.folder.is_dir():
@@ -139,20 +131,13 @@ class Projects(Bridge):
         if not name:
             self._fail("empty-name")
             return ""
-        if (
-            "/" in name or "\\" in name
-        ):  # one folder name; nesting is `parent`, never renamed
+        if "/" in name or "\\" in name:  # one folder name, never renamed
             self._fail("separator", name)
             return ""
         if not any(char.isalnum() for char in name):
             self._fail("invalid", name)
             return ""
-        if parent and parent not in self._context.data_folder.projects(user):
-            self._fail("not-found", parent)
-            return ""
-        part = folder_name(name)
-        path = f"{parent}/{part}" if parent else part
-        return self._make(user, name, path.split("/"))
+        return self._make(user, name, [folder_name(name)])
 
     def _make(self, user: User, shown: str, parts: list[str]) -> str:
         """Make the project of ``parts`` and the projects above it; ``shown`` names it in a failure."""

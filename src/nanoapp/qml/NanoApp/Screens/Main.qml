@@ -161,11 +161,10 @@ ApplicationWindow {
         newUser.open()
     }
 
-    function askNewProject(inside) {
+    function askNewProject() {
         if (win.inProject || Shell.user === "" || win.blocked)
             return
         win.message = ""
-        newProject.inside = inside
         newProject.open()
     }
 
@@ -194,7 +193,7 @@ ApplicationWindow {
     function openUserMenu(row, anchor, where) {
         win.menuTarget = { kind: "user", row: row }
         menu.items = [
-            { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
+            { id: "show", text: qsTr("Show in the file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: trash are codes or formats, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
@@ -206,8 +205,7 @@ ApplicationWindow {
         win.menuTarget = { kind: "project", row: row }
         menu.items = [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], iconName: "folder-open" },  // lint-ok: open are codes or formats, not shown
-            { id: "inside", text: qsTr("New project inside"), iconName: "folder-plus" },  // lint-ok: inside are codes or formats, not shown
-            { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
+            { id: "show", text: qsTr("Show in the file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: trash are codes or formats, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
@@ -254,8 +252,6 @@ ApplicationWindow {
             target.kind === "user" ? win.askRemoveUser(target.row) : win.askRemoveProject(target.row)
         else if (id === "open")
             Shell.chooseProject(target.row.path)
-        else if (id === "inside")
-            win.askNewProject(target.row.path)
     }
 
     // The user was picked in the side bar: choose and go on to the projects.
@@ -344,7 +340,7 @@ ApplicationWindow {
         if (win.runRunCommand(id))
             return
         if (id === "new-project") {
-            win.askNewProject("")
+            win.askNewProject()
         } else if (id === "new-user") {
             win.askNewUser()
         } else if (id === "settings") {
@@ -614,7 +610,7 @@ ApplicationWindow {
             else if (ctrl && event.key === Qt.Key_I && win.inProject)
                 bench.openAdd()
             else if (ctrl && event.key === Qt.Key_N && !win.inProject)
-                win.askNewProject("")
+                win.askNewProject()
             else if (ctrl && event.key === Qt.Key_U && !win.inProject)
                 win.askNewUser()
             else if (event.key === Qt.Key_Slash && !ctrl && !win.inProject && start.findField.visible)
@@ -701,7 +697,7 @@ ApplicationWindow {
                             onMessageClosed: win.message = ""
                             onOpenSettings: settings.open()
                             onNewUser: win.askNewUser()
-                            onNewProject: inside => win.askNewProject(inside)
+                            onNewProject: win.askNewProject()
                 onStateChanged: Qt.callLater(win.settle)
                             onRemoveProject: row => win.askRemoveProject(row)
                             onProjectMenu: (row, anchor, where) => win.openProjectMenu(row, anchor, where)
@@ -915,8 +911,8 @@ ApplicationWindow {
 
     NewProjectDialog {
         id: newProject
-        onSubmitted: (name, inside) => {
-            const path = Projects.createIn(inside, name)
+        onSubmitted: name => {
+            const path = Projects.create(name)
             if (path === "")
                 return
             close()

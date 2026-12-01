@@ -36,7 +36,7 @@ def test_register_builds_and_wires_the_six(
     assert made.language.languages == [{"code": "en", "name": "English"}]
     made.users.create("a")
     assert made.shell.chooseUser("a")
-    assert made.projects.createIn("", "g") == "g"
+    assert made.projects.create("g") == "g"
     assert made.language.engine is None
 
 

@@ -132,9 +132,8 @@ Module {
             Parameter { name: "path"; type: "QString" }
         }
         Method {
-            name: "createIn"
+            name: "create"
             type: "QString"
-            Parameter { name: "parent"; type: "QString" }
             Parameter { name: "name"; type: "QString" }
         }
         Method {

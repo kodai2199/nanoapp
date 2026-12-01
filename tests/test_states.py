@@ -299,7 +299,7 @@ def choose(app: ShownApp, entry: str) -> None:
 
 
 ENTRIES = [("user", "show"), ("user", "trash")] + [
-    ("project", entry) for entry in ("open", "inside", "show", "trash")
+    ("project", entry) for entry in ("open", "show", "trash")
 ]
 
 
@@ -325,11 +325,6 @@ def test_the_menu_of_a_user_and_of_a_project_by_button_right_click_and_key(
     elif entry == "trash":
         dialog = "removeUserDialog" if kind == "user" else "removeProjectDialog"
         app.wait_until(lambda: open_state(app, dialog), dialog)
-    elif entry == "inside":
-        app.wait_until(
-            lambda: open_state(app, "newProjectDialog"), "new project inside"
-        )
-        assert app.find("newProjectDialog").property("inside") != ""
     else:
         wait_project(app, app.bridges.shell.project or "Curves")
         assert app.bridges.shell.project != ""
@@ -392,7 +387,7 @@ def test_tab_reaches_every_item_which_is_28_high_and_nothing_paints_outside(
     if wide and state != "welcome":
         user = app.bridges.users.create("N" * 60)
         assert user != ""
-        app.bridges.projects.createIn("", "G" * 60)
+        app.bridges.projects.create("G" * 60)
         app.settle()
     if overlay:
         open_overlay(app, overlay)
@@ -523,7 +518,7 @@ def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     for number in range(30):
-        assert app.bridges.projects.createIn("", f"Extra {number:02d}") != ""
+        assert app.bridges.projects.create(f"Extra {number:02d}") != ""
     app.settle()
     resized(app, width, 1440 if width > 1600 else 720)
     columns = app.find("projectGrid").property("columns")

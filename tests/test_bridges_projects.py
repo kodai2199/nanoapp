@@ -29,7 +29,7 @@ def test_no_user_no_projects(bridges: Set) -> None:
 
 def test_a_created_project_is_found_by_the_core(bridges: Set, chosen: Path) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "Samples 1") == "Samples 1"
+    assert bridges.projects.create("Samples 1") == "Samples 1"
     assert not failures
     user = DataFolder(bridges.context.data_folder.path).user(chosen.name)
     assert DataFolder(bridges.context.data_folder.path).projects(user) == ["Samples 1"]
@@ -37,24 +37,10 @@ def test_a_created_project_is_found_by_the_core(bridges: Set, chosen: Path) -> N
     assert row == {
         "path": "Samples 1",
         "name": "Samples 1",
-        "parent": "",
-        "depth": 0,
         "runs": 0,
         "lastRun": "",
         "last": False,
-        "children": 0,
     }
-
-
-def test_a_project_inside_a_project_is_refused(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "a") == "a"
-    assert bridges.projects.createIn("a", "b") == ""
-    assert failures == [("invalid", "b")]
-    assert not (chosen / "a" / "b").exists()
-    assert names(bridges) == ["a"]
-    (row,) = bridges.projects.projects
-    assert row["name"] == "a" and row["parent"] == "" and row["depth"] == 0
 
 
 def test_projects_made_by_hand_or_by_the_core_appear_after_refresh(
@@ -85,7 +71,7 @@ def test_awkward_names_become_valid_folders(
     bridges: Set, chosen: Path, path: str
 ) -> None:
     failures = collect(bridges.projects)
-    made = bridges.projects.createIn("", path)
+    made = bridges.projects.create(path)
     assert made and not failures
     assert (chosen / made).is_dir()
     assert not any(part.endswith((".", " ")) for part in made.split("/"))
@@ -94,7 +80,7 @@ def test_awkward_names_become_valid_folders(
 @pytest.mark.parametrize("path", ["", "   "])
 def test_a_blank_path_is_refused(bridges: Set, chosen: Path, path: str) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", path) == ""
+    assert bridges.projects.create(path) == ""
     assert failures == [("empty-name", "")]
 
 
@@ -105,7 +91,7 @@ def test_a_name_with_a_separator_is_refused_not_renamed(
     bridges: Set, chosen: Path, name: str
 ) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", name) == ""
+    assert bridges.projects.create(name) == ""
     assert failures == [("separator", name)]
     assert sorted(p.name for p in chosen.iterdir()) == ["settings.json"]
 
@@ -113,9 +99,8 @@ def test_a_name_with_a_separator_is_refused_not_renamed(
 def test_a_part_that_is_a_run_is_invalid(bridges: Set, chosen: Path) -> None:
     make_run(chosen / "r1")
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "r1") == ""
-    assert bridges.projects.createIn("r1", "inside") == ""
-    assert [code for code, _ in failures] == ["invalid", "not-found"]
+    assert bridges.projects.create("r1") == ""
+    assert [code for code, _ in failures] == ["invalid"]
     assert not (chosen / "r1" / "inside").exists()
 
 
@@ -123,9 +108,9 @@ def test_a_part_that_is_a_run_is_invalid(bridges: Set, chosen: Path) -> None:
 def test_the_same_name_in_another_case_exists(
     bridges: Set, chosen: Path, again: str
 ) -> None:
-    assert bridges.projects.createIn("", "Samples")
+    assert bridges.projects.create("Samples")
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", again) == ""
+    assert bridges.projects.create(again) == ""
     assert [code for code, _ in failures] == ["exists"]
     assert sorted(p.name for p in chosen.iterdir()) == ["Samples", "settings.json"]
 
@@ -133,15 +118,14 @@ def test_the_same_name_in_another_case_exists(
 def test_an_existing_project_cannot_be_made_again(bridges: Set, chosen: Path) -> None:
     make_project(bridges, "Top")
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "TOP") == ""
-    assert bridges.projects.createIn("Top", "other") == ""
-    assert [code for code, _ in failures] == ["exists", "invalid"]
+    assert bridges.projects.create("TOP") == ""
+    assert [code for code, _ in failures] == ["exists"]
     assert sorted(p.name for p in chosen.iterdir()) == ["Top", "settings.json"]
 
 
 def test_a_project_without_a_user_is_refused(bridges: Set) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "a") == ""
+    assert bridges.projects.create("a") == ""
     assert [code for code, _ in failures] == ["not-found"]
     assert not bridges.context.data_folder.path.exists()
 
@@ -270,7 +254,7 @@ def test_a_user_folder_that_vanished_is_not_recreated(
 
     shutil.rmtree(chosen)
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "x") == ""
+    assert bridges.projects.create("x") == ""
     assert failures == [("not-found", chosen.name)]
     assert not chosen.exists()
 
@@ -280,56 +264,43 @@ def test_a_name_without_a_letter_or_digit_is_invalid(
     bridges: Set, chosen: Path, name: str
 ) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", name) == ""
+    assert bridges.projects.create(name) == ""
     assert [code for code, _ in failures] in (["invalid"], ["separator"])
     assert names(bridges) == []
 
 
-def test_create_in_makes_one_project_at_the_top_and_refuses_one_inside_another(
+def test_create_refuses_a_slash_instead_of_renaming_it_or_making_two_levels(
     bridges: Set, chosen: Path
 ) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "curves") == "curves"
-    assert bridges.projects.createIn("curves", "device a") == ""
-    assert names(bridges) == ["curves"]
-    assert failures == [("invalid", "device a")]
-
-
-def test_create_in_refuses_a_slash_instead_of_renaming_it_or_making_two_levels(
-    bridges: Set, chosen: Path
-) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "x/y") == ""
-    assert bridges.projects.createIn("", "a\\b") == ""
+    assert bridges.projects.create("x/y") == ""
+    assert bridges.projects.create("a\\b") == ""
     assert failures == [("separator", "x/y"), ("separator", "a\\b")]
     assert names(bridges) == [] and not (chosen / "x").exists()
 
 
-def test_create_in_refuses_what_create_refuses(bridges: Set, chosen: Path) -> None:
+def test_create_refuses_what_create_refuses(bridges: Set, chosen: Path) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "  ") == ""
-    bridges.projects.createIn("", "Curves")
-    assert bridges.projects.createIn("", "curves") == ""
-    assert bridges.projects.createIn("nowhere", "x") == ""
+    assert bridges.projects.create("  ") == ""
+    bridges.projects.create("Curves")
+    assert bridges.projects.create("curves") == ""
     assert failures == [
         ("empty-name", ""),
         ("exists", "curves"),
-        ("not-found", "nowhere"),
     ]
     assert names(bridges) == ["Curves"]
 
 
-def test_create_in_without_a_user_is_refused(bridges: Set) -> None:
+def test_create_without_a_user_is_refused(bridges: Set) -> None:
     failures = collect(bridges.projects)
-    assert bridges.projects.createIn("", "x") == ""
+    assert bridges.projects.create("x") == ""
     assert [code for code, _ in failures] == ["not-found"]
 
 
-def test_last_and_children(bridges: Set, chosen: Path) -> None:
+def test_last_flag(bridges: Set, chosen: Path) -> None:
     for path in ("a", "b", "e"):
         make_project(bridges, path)
     rows = {g["path"]: g for g in bridges.projects.projects}
-    assert {p: g["children"] for p, g in rows.items()} == {"a": 0, "b": 0, "e": 0}
     assert not any(g["last"] for g in rows.values())
     assert bridges.shell.chooseProject("b")
     assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["b"]

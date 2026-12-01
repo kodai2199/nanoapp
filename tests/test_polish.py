@@ -80,7 +80,7 @@ def test_the_side_bar_scrolls_to_the_focused_row_and_the_foot_stays(
 # --- one name per action ---------------------------------------------------------------------------
 
 FORBIDDEN = {
-    "en": ("Remove", "Delete", "Last used", "Trash it"),
+    "en": ("Remove", "Delete", "Last used", "Trash it", "Show in file manager"),
     "it": ("Rimuovi", "Rimuovere", "Elimina", "Eliminare", "Ultimo usato", "Cancella"),
 }
 # An instrument is "removed from this PC" (no data goes to the trash): its own action, its own name.
@@ -93,6 +93,7 @@ EXPECTED = {
         "New user",
         "New project",
         "Settings",
+        "Show in the file manager",
         "Appearance: Light",
         "Appearance: Dark",
         "Appearance: Follow the system",
@@ -265,7 +266,7 @@ def test_a_slash_in_the_new_project_dialog_is_refused_with_a_sentence(
     field = app.find("newProjectName")
     app.wait_until(lambda: field.property("errorText") != "", "the sentence")
     text = field.property("errorText")
-    assert "slash" in text and "Inside" in text
+    assert "slash" in text and "Inside" not in text
     assert open_state(app, "newProjectDialog")
     assert sorted(g["path"] for g in app.bridges.projects.projects) == [
         "Curves",

@@ -1491,10 +1491,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>in Graphene FETs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>9 runs</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1516,14 +1512,6 @@
     </message>
     <message>
         <source>Graphene FETs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Top level · 2 projects inside</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Top level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2067,10 +2055,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New project inside</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Find a user, a project or a command</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2104,10 +2088,6 @@
     </message>
     <message>
         <source>Set limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show in file manager</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2597,10 +2577,6 @@
 <context>
     <name>Main</name>
     <message>
-        <source>Show in file manager</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Move to trash</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2760,10 +2736,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New project inside</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New project</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2785,6 +2757,10 @@
     </message>
     <message>
         <source>move to trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2978,6 +2954,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A name cannot contain a slash or a backslash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3007,10 +2987,6 @@
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A name cannot contain a slash or a backslash. To put a project inside another, choose it under “Inside”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3110,10 +3086,6 @@
 <context>
     <name>NewProjectDialog</name>
     <message>
-        <source>Top level</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New project</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3123,10 +3095,6 @@
     </message>
     <message>
         <source>For example Transfer curves</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Inside</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3995,34 +3963,12 @@
         </translation>
     </message>
     <message>
-        <source>Top level</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>in %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Welcome to NanoApp</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>New user</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Top level · %n project(s) inside</source>
-        <translation>
-            <numerusform>Top level · %n project inside</numerusform>
-            <numerusform>Top level · %n projects inside</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>in %1 · %n project(s) inside</source>
-        <translation>
-            <numerusform>in %1 · %n project inside</numerusform>
-            <numerusform>in %1 · %n projects inside</numerusform>
-        </translation>
     </message>
     <message>
         <source>Three steps to your first run.</source>

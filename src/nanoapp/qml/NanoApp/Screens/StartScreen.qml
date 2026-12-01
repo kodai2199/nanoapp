@@ -30,7 +30,7 @@ FocusScope {
 
     signal openSettings
     signal newUser
-    signal newProject(string inside)
+    signal newProject()
     signal removeProject(var row)
     signal projectMenu(var row, Item anchor, point where)
     signal enterSidebar
@@ -44,15 +44,6 @@ FocusScope {
 
     function runsText(runs) {
         return runs === 0 ? qsTr("No runs yet") : qsTr("%n run(s)", "", runs)
-    }
-
-    function placeText(project) {
-        if (project.parent === "")
-            return project.children > 0 ? qsTr("Top level · %n project(s) inside", "", project.children)
-                                      : qsTr("Top level")
-        const parent = project.parent.split("/").join(" / ")
-        return project.children > 0 ? qsTr("in %1 · %n project(s) inside", "", project.children).arg(parent)
-                                  : qsTr("in %1").arg(parent)
     }
 
     readonly property string subtitle: {
@@ -76,7 +67,7 @@ FocusScope {
         else if (root.welcome)
             root.newUser()
         else if (root.noProjects)
-            root.newProject("")
+            root.newProject()
         else
             root.open(grid.currentIndex)
     }
@@ -108,7 +99,7 @@ FocusScope {
         if (index < root.rows.length)
             root.open(index)
         else
-            root.newProject("")
+            root.newProject()
     }
 
     function clearFilter() {
@@ -266,7 +257,7 @@ FocusScope {
                 else if (index === 0)
                     root.newUser()
                 else
-                    root.newProject("")
+                    root.newProject()
             }
             visible: root.welcome || root.noProjects
             Layout.fillWidth: true
@@ -330,8 +321,6 @@ FocusScope {
 
                 objectName: "projectCard"
                 title: modelData.name
-                subtitle: root.placeText(modelData)
-                iconName: "folder"
                 tag: modelData.last ? qsTr("Last opened") : ""
                 leftText: root.runsText(modelData.runs)
                 rightText: modelData.lastRun !== "" ? root.dateOf(modelData.lastRun, "d MMM yyyy") : ""  // lint-ok: a code or a format, not shown
@@ -344,7 +333,7 @@ FocusScope {
                 keys: [KeyLabels.ctrlN]
                 enabled: !root.blocked
                 disabledReason: Messages.blocked()
-                onClicked: root.newProject("")
+                onClicked: root.newProject()
             }
         }
 

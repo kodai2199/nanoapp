@@ -202,7 +202,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     press(Key.Key_Down, "down to the cards")
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
     # Each menu entry of a project.
-    for entry, downs in (("open", 0), ("inside", 1), ("show", 2), ("trash", 3)):
+    for entry, downs in (("open", 0), ("show", 1), ("trash", 2)):
         press(Key.Key_Menu, f"the project menu for {entry}")
         opened("menu", f"the project menu opens for {entry}")
         for _ in range(downs):
@@ -214,9 +214,6 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
             settled(app, "menu: open")
             in_the_project(app, "menu: open")
             leave()
-        elif entry == "inside":
-            opened("newProjectDialog", "menu: new project inside")
-            cancel("newProjectDialog")
         elif entry == "show":
             app.wait_until(lambda: len(folder_opened) > before, "menu: show")
             settled(app, "menu: show")

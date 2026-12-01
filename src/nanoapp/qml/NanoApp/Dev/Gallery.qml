@@ -27,10 +27,10 @@ Item {
         { name: qsTr("Chiara Neri"), initials: qsTr("CN"), info: qsTr("No runs yet"), when: "" }
     ]
     readonly property var projects: [
-        { name: qsTr("Transfer curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("9 runs"), when: qsTr("21 May 2026") },
-        { name: qsTr("Output curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("3 runs"), when: qsTr("17 May 2026") },
-        { name: qsTr("Graphene FETs"), parent: qsTr("Top level · 2 projects inside"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
-        { name: qsTr("MoS₂ pilot"), parent: qsTr("Top level"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
+        { name: qsTr("Transfer curves"), runs: qsTr("9 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("Output curves"), runs: qsTr("3 runs"), when: qsTr("17 May 2026") },
+        { name: qsTr("Graphene FETs"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("MoS₂ pilot"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
     ]
 
     // A transfer curve as the run screens show it: Ids (in A) against Vg from -20 V in 0.5 V steps.
@@ -237,8 +237,6 @@ Item {
                                 required property var modelData
 
                                 title: modelData.name
-                                subtitle: modelData.parent
-                                iconName: "folder"
                                 tag: index === 0 ? qsTr("Last used") : ""
                                 leftText: modelData.runs
                                 rightText: modelData.when
@@ -378,8 +376,6 @@ Item {
 
                             AppSelectCard {
                                 title: qsTr("Selected")
-                                subtitle: qsTr("in Graphene FETs")
-                                iconName: "folder"
                                 tag: qsTr("Last used")
                                 leftText: qsTr("9 runs")
                                 rightText: qsTr("21 May 2026")
@@ -390,8 +386,6 @@ Item {
                             }
                             AppSelectCard {
                                 title: qsTr("A project with a name too long to fit on one line of a card")
-                                subtitle: qsTr("Top level")
-                                iconName: "folder"
                                 leftText: qsTr("2 runs")
                                 rightText: qsTr("3 Apr 2026")
                                 hasMenu: true
@@ -1283,8 +1277,7 @@ Item {
 
         items: [
             { id: "open", text: qsTr("Open"), keys: ["↵"], iconName: "folder-open" },  // lint-ok: the id of a menu entry, not shown
-            { id: "inside", text: qsTr("New project inside"), iconName: "folder-plus" },  // lint-ok: the id of a menu entry, not shown
-            { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
+            { id: "show", text: qsTr("Show in the file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: ["Del"], danger: true, iconName: "trash-2" },  // lint-ok: the id of a menu entry, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }

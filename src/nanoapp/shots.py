@@ -38,7 +38,7 @@ class View:
 class AppView:
     """The whole app on a sample data folder, driven by `steps` (see `_step`) like a person.
 
-    `sample` is "full" (three users, nested projects, records) or "empty". `dialog` names the
+    `sample` is "full" (three users, projects, records) or "empty". `dialog` names the
     dialog that must be open before the picture is taken.
     """
 

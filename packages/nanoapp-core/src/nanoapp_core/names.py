@@ -16,6 +16,7 @@ from pathlib import Path
 __all__ = [
     "SystemFolders",
     "folder_name",
+    "free_name",
     "plain_text",
     "run_folder_name",
     "system_folders",
@@ -87,6 +88,29 @@ def run_folder_name(
         f"{key}={_value_text(value)}{unit or ''}" for key, value, unit in parameters
     ]
     return folder_name("_".join(parts), limit=120)
+
+
+def free_name(parent: Path, name: str, *, own: Path | None = None) -> str:
+    """Return ``name``, or ``name (2)``, ``name (3)`` ... when taken in ``parent``; nothing is made.
+
+    The clash rule is that of ``unique_folder``: an entry of ``parent`` with the same name
+    ignoring case. ``own``, when given, is an entry that does not count (a folder being renamed
+    does not clash with itself). A missing ``parent`` has no entries.
+    """
+    try:
+        taken = {
+            entry.name.casefold()
+            for entry in parent.iterdir()
+            if own is None or entry.name != own.name
+        }
+    except FileNotFoundError:
+        taken = set()
+    n = 1
+    while True:
+        candidate = name if n == 1 else f"{name} ({n})"
+        if candidate.casefold() not in taken:
+            return candidate
+        n += 1
 
 
 def unique_folder(parent: Path, name: str) -> Path:

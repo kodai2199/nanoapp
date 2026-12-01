@@ -25,7 +25,7 @@ from nanoapp_core.live import (
 from tests.bench_screen_support import Make, Screen, accessible, fits, open_add, ready
 from tests.bridges_support import until
 from tests.item_walk import Handle, walk
-from tests.test_bench_screen_leave import at_the_groups, gated, rows, sheet, stuck
+from tests.test_bench_screen_leave import at_the_projects, gated, rows, sheet, stuck
 from tests.test_bench_screen_instruments import open_menu, pick
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
@@ -96,7 +96,7 @@ def test_the_zeroing_sheet_says_how_long_and_offers_stay_at_once(
         gate.set()
 
 
-def test_leave_anyway_comes_after_the_wait_and_leaves_the_group(
+def test_leave_anyway_comes_after_the_wait_and_leaves_the_project(
     bench_screen: Make,
 ) -> None:
     screen, gate = zeroing(bench_screen)
@@ -108,7 +108,7 @@ def test_leave_anyway_comes_after_the_wait_and_leaves_the_group(
         assert screen.prop("leaveAnywayButton", "variant") == "danger"
         assert "taking long" in screen.prop("waitingExplanation", "text")
         screen.shown.click(screen.one("leaveAnywayButton"))
-        until(lambda: at_the_groups(screen), what="the groups")
+        until(lambda: at_the_projects(screen), what="the projects")
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
         assert screen.live.closed.is_set()
         assert screen.shown.warnings == []
@@ -124,13 +124,13 @@ def test_stay_goes_back_to_the_bench_where_the_zero_goes_on(
         screen.shown.click(screen.one("stayButton"))
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
         assert not screen.bench.closing and screen.bench.active
-        assert not at_the_groups(screen) and count_close(screen) == 0
+        assert not at_the_projects(screen) and count_close(screen) == 0
         assert screen.bench.zeroing and screen.bench.zeroRemaining == 12
-        assert screen.prop("zeroButton", "text") == "Outputs to zero · about 12 s"
+        assert screen.prop("zeroButton", "text") == "All outputs to 0 V · about 12 s"
         assert screen.prop("zeroButton", "enabled") is False
         gate.set()
         until(lambda: not screen.bench.zeroing, what="the zero ending")
-        assert screen.prop("zeroButton", "text") == "Outputs to zero"
+        assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
         assert screen.shown.warnings == []
     finally:
         gate.set()
@@ -144,12 +144,12 @@ def test_outputs_to_zero_on_the_bench_shows_the_estimate_while_it_runs(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.away_view())
-    assert screen.prop("zeroButton", "text") == "Outputs to zero"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
     running = bench_fake.view(zero=ZeroView("running", remaining_seconds=11.2))
     screen.show(running, until_=lambda: screen.bench.zeroRemaining == 12)
-    assert screen.prop("zeroButton", "text") == "Outputs to zero · about 12 s"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V · about 12 s"
     screen.show(bench_fake.view())
-    assert screen.prop("zeroButton", "text") == "Outputs to zero"
+    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
 
 
 def test_a_walking_channel_says_how_long_it_still_takes(bench_screen: Make) -> None:
@@ -268,7 +268,7 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
         screen.prop("notSafeMessage", "text")
         == "smu1 is back. Bring outputs to zero to clear this."
     )
-    assert screen.prop("notSafeAction", "text") == "Outputs to zero"
+    assert screen.prop("notSafeAction", "text") == "All outputs to 0 V"
     screen.shown.click(screen.one("notSafeAction"))
     until(lambda: ("zero",) in screen.live.calls, what="the zero")
     screen.show(bench_fake.view())  # the zero succeeded: it clears
@@ -468,7 +468,7 @@ def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
     until(lambda: field.property("errorText") == "", what="the error cleared")
     assert field.property("text") == "25"
     assert len(screen.live.called("set_limit")) == asked  # nothing more was sent
-    assert screen.shown.bridges.shell.group != ""  # that Esc was the field's
+    assert screen.shown.bridges.shell.project != ""  # that Esc was the field's
 
 
 TOO_LARGE = (
@@ -515,7 +515,7 @@ def test_a_delay_over_the_bound_is_said_in_words_and_esc_shows_the_file_again(
         delay.property("errorText") == "At most 60 s."
     )  # still the file's, until corrected
     assert len(screen.live.called("set_limit")) == asked
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
 
 
 # --- D3: a bound channel is always visible, however long the name --------------------------------------
@@ -671,7 +671,7 @@ def test_a_close_that_failed_says_which_reason_in_words_on_the_next_screen(
     screen.live.not_safe = (NotSafe("", "", reason),)
     gate.set()
     screen.key(Qt.Key.Key_Escape)
-    until(lambda: at_the_groups(screen), what="the groups")
+    until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: screen.items("startMessage") != [], what="the message")
     assert screen.prop("startMessage", "text") == words
     assert screen.shown.warnings == []

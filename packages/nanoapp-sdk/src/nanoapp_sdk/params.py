@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 
+from ._text import check_text
 from .errors import DeclarationError, ParameterError
 
 __all__ = ["Param", "check_value", "check_values"]
@@ -81,10 +82,16 @@ class Param:
         def refuse(key, problem):
             raise DeclarationError(f"argument '{name}': {key} {problem}")
 
-        for key in ("unit", "label", "help"):
-            value = getattr(self, key)
-            if value is not None and not isinstance(value, str):
-                refuse(key, f'must be text, for example {key}="V"; got {value!r}')
+        texts = {"label": self.label, "help": self.help}
+        if self.unit is not None and not isinstance(self.unit, str):
+            refuse("unit", f'must be text, for example unit="V"; got {self.unit!r}')
+        for key in ("label", "help"):
+            if texts[key] is None:
+                continue
+            try:
+                texts[key] = check_text(texts[key], key, f'"{key.capitalize()}"')
+            except DeclarationError as error:
+                raise DeclarationError(f"argument '{name}': {error}") from None
 
         for key in ("min", "max"):
             if getattr(self, key) is not None and kind in ("bool", "str"):
@@ -120,8 +127,8 @@ class Param:
             ("min", low),
             ("max", high),
             ("choices", choices),
-            ("label", self.label),
-            ("help", self.help),
+            ("label", texts["label"]),
+            ("help", texts["help"]),
         ):
             if value is not None:
                 spec[key] = value
@@ -136,7 +143,10 @@ def _kind_of(value, kind: str):
         ok = isinstance(value, int) and not isinstance(value, bool)
     elif kind == "float":
         ok = isinstance(value, (int, float)) and not isinstance(value, bool)
-        ok = ok and math.isfinite(value)
+        try:
+            ok = ok and math.isfinite(value)
+        except OverflowError:  # an int too large for a float
+            ok = False
     else:
         ok = isinstance(value, str)
     return kind if ok else None

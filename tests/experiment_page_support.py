@@ -1,0 +1,149 @@
+"""Helpers for the page of an experiment before a run (M6 step 9, part B): an offer with one parameter of
+every kind, opening it through the bridge and reading the page's items by name. Built on
+`tests/experiments_screen_support.py` (the fake control, the live bench, the plugin folders)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from nanoapp import _run_fake as run_fake
+from nanoapp_core.experiments import Blocker, Offer
+from tests.bridges_support import until
+from tests.experiments_screen_support import ExperimentsScreen, Make, offer
+from tests.item_walk import Handle, items_named
+
+__all__ = [
+    "FORM",
+    "NAMES",
+    "PageScreen",
+    "form_offer",
+    "go",
+    "open_page",
+    "open_run",
+    "page",
+]
+
+PARAMETERS: tuple[dict[str, Any], ...] = (
+    {"name": "vds", "label": "Drain voltage", "help": "Held while the gate sweeps", "type": "float",
+     "unit": "V", "default": 0.1, "min": -1.0, "max": 1.0},
+    {"name": "n", "label": "Repeats", "help": "", "type": "int", "default": 3},
+    {"name": "mode", "label": "Mode", "help": "How the sweep goes", "type": "str",
+     "choices": ["a", "b"], "default": "a"},
+    {"name": "fast", "label": "Fast sweep", "help": "Skips the settle time", "type": "bool",
+     "default": False},
+    {"name": "tag", "label": "Tag", "help": "", "type": "str", "default": ""},
+)  # fmt: skip
+NAMES = tuple(p["name"] for p in PARAMETERS)
+
+
+def form_offer(
+    name: str = "Transfer curve",
+    blockers: tuple[Blocker, ...] = (),
+    parameters: tuple[dict[str, Any], ...] = PARAMETERS,
+    **more: Any,
+) -> Offer:
+    """An offer whose form has a number, an integer, a choice, a switch and a text."""
+    base = offer(name, blockers=blockers)
+    return replace(
+        base, parameters=parameters, columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
+        in_name=("vds",), **more,
+    )  # fmt: skip
+
+
+FORM = form_offer()
+
+
+class PageScreen:
+    """A screen of the Experiments section, read as the page of one experiment."""
+
+    def __init__(
+        self, screen: ExperimentsScreen, clock: list[float] | None = None
+    ) -> None:
+        self.screen = screen
+        self._clock = clock if clock is not None else [1000.0]
+
+    @property
+    def run(self) -> Any:
+        return self.screen.shown.bridges.run
+
+    @property
+    def clock(self) -> list[float]:
+        """The bridge's clock, a list of one number the test moves (see `open_run`)."""
+        return self._clock
+
+    @property
+    def calls(self) -> list[tuple[Any, ...]]:
+        return self.screen.seams.controls[-1].calls
+
+    def shows(self) -> bool:
+        found = items_named(self.screen.root(), "experimentPage")
+        return len(found) == 1
+
+    def root(self) -> Handle:
+        return self.screen.one("experimentPage")
+
+    def inputs(self) -> list[Handle]:
+        return self.screen.items("parameterInput")
+
+    def text(self, name: str) -> str:
+        return str(self.screen.one(name).property("text"))
+
+    def texts(self, name: str) -> list[str]:
+        return self.screen.texts(name)
+
+
+def page(screen: ExperimentsScreen) -> PageScreen:
+    return PageScreen(screen)
+
+
+def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
+    """Open `ref` the way the list does and wait for the page to be up with its first check done."""
+    shown = screen.shown
+    screen.experiments.open(ref)
+    shown.wait_until(
+        lambda: shown.bridges.run.experiment.get("ref") == ref, "the experiment open"
+    )
+    shown.wait_until(lambda: shown.bridges.run.folderName != "", "the first check")
+    shown.wait_until(lambda: page(screen).shows(), "the page")
+    shown.settle()
+    return page(screen)
+
+
+def drawn(page_: PageScreen) -> bool:
+    plots = page_.run.plots
+    want = page_.screen.seams.scene.view.points
+    return all(p["feed"].count == want for p in plots)
+
+
+def open_run(make: Make, state: str, **more: Any) -> PageScreen:
+    """The page of the fake's state `state` (`running`, `paused`...), the run replayed: the page is open
+    first (as a person opens it), then the control tells the bridges the run, its points and its log.
+    The bridge's clock is a list of one number (`page.clock`) the test moves, then `page.run._tick()`."""
+    screen = make(state=state, real_open=True, **more)
+    clock = [1000.0]
+    screen.shown.bridges.run.clock = lambda: clock[0]
+    found = open_page(screen, screen.seams.scene.opened)
+    found._clock = clock
+    seen = screen.seams.scene.view.state
+    screen.seams.replay()
+    run = found.run
+    screen.shown.wait_until(lambda: run.state == seen, f"the run to say {seen}")
+    screen.shown.wait_until(
+        lambda: run.log.rowCount() == len(screen.seams.scene.log), "the log"
+    )
+    screen.shown.wait_until(lambda: drawn(found), "the points")
+    screen.shown.settle()
+    return found
+
+
+def go(found: PageScreen, state: str) -> None:
+    """The run changes to the fake's state `state` as the core would tell it (same run, same points)."""
+    control = found.screen.seams.controls[-1]
+    scene = run_fake.STATES[state]()
+    view = scene.view
+    # the core's check says what the end of a run lets through (no more run-active)
+    control.scene = replace(control.scene, view=view, offers=scene.offers)
+    control.on_change()
+    until(lambda: found.run.state == view.state, what=f"the run to say {view.state}")
+    found.screen.shown.settle()

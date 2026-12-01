@@ -7,14 +7,25 @@ import NanoApp.Theme
 RowLayout {
     id: root
 
+    property string label
     property string value
     property string unit
     property bool muted: false
 
     spacing: Theme.space1
     Accessible.role: Accessible.StaticText
-    Accessible.name: unit !== "" ? value + " " + unit : value
+    Accessible.name: (label !== "" ? label + " " : "") + (unit !== "" ? value + " " + unit : value)
 
+    Text {
+        objectName: "readingLabel"
+        visible: root.label !== ""
+        text: root.label
+        color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.textDetail
+        font.weight: Theme.weightMedium
+        Layout.alignment: Qt.AlignBaseline
+    }
     Text {
         text: root.value
         color: root.muted ? Theme.textMuted : Theme.text

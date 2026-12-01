@@ -56,7 +56,9 @@ DOTS = """
         AppStateDot { objectName: "ok"; status: "ok"; text: "Connected" }
         AppStateDot { objectName: "warn"; status: "warn"; text: "No limits" }
         AppStateDot { objectName: "bad"; status: "bad"; text: "Not reachable" }
+        AppStateDot { objectName: "accent"; status: "accent"; text: "In a run" }
     }
+    property color accentColour: Theme.accent
     property color idleColour: Theme.textFaint
     property color okColour: Theme.success
     property color warnColour: Theme.warning
@@ -65,7 +67,7 @@ DOTS = """
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad"])
+@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad", "accent"])
 def test_each_state_dot_draws_a_pixel_of_its_token_colour(
     show_window: Callable[..., Any], scheme: str, state: str
 ) -> None:
@@ -124,7 +126,7 @@ def test_the_busy_dot_animates_nothing_when_it_is_not_visible(
         lambda: not turning[0].property("running"), "a spinner turns in the ok state"
     )
     # Every other state draws no animation either.
-    for name in ("idle", "ok", "warn", "bad"):
+    for name in ("idle", "ok", "warn", "bad", "accent"):
         assert not any(a.property("running") for a in animators(shown.find(name)))
 
 
@@ -143,7 +145,7 @@ def scene_x(item: Any, edge: str) -> float:
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad", "busy"])
+@pytest.mark.parametrize("state", ["idle", "ok", "warn", "bad", "accent", "busy"])
 def test_the_gap_between_the_dot_or_spinner_and_the_text_is_one_token_in_every_state(
     show_window: Callable[..., Any], scheme: str, state: str
 ) -> None:
@@ -322,7 +324,7 @@ ROW = """
         objectName: "row"; x: 20; y: 20; spacing: 12; width: 540
         AppNumberField { objectName: "f1"; label: "Maximum voltage"; unit: "V"; text: "25"
             Layout.preferredWidth: 160 }
-        AppNumberField { objectName: "f2"; label: "Largest step"; unit: "V"; text: "x"
+        AppNumberField { objectName: "f2"; label: "Largest jump"; unit: "V"; text: "x"
             Layout.preferredWidth: 160
             errorText: "Not a number, and a message long enough to wrap onto a second line." }
         AppNumberField { objectName: "f3"; label: "Delay between steps"; unit: "s"; text: "0.01"
@@ -346,7 +348,7 @@ def test_a_row_of_number_fields_stays_aligned_when_one_shows_an_error(
     labels = [
         next(i for i in walk(f) if i.property("text") == t)
         for f, t in zip(
-            fields, ("Maximum voltage", "Largest step", "Delay between steps")
+            fields, ("Maximum voltage", "Largest jump", "Delay between steps")
         )
     ]
     units = [
@@ -751,8 +753,7 @@ def test_in_a_card_grid_the_instrument_card_behaves_as_the_select_card(
 def test_the_instrument_card_asks_for_a_menu_with_its_button_and_a_right_click(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
 
     shown = show_window(CARD, scheme=scheme, height=700)
     card = shown.find("card")
@@ -763,11 +764,7 @@ def test_the_instrument_card_asks_for_a_menu_with_its_button_and_a_right_click(
     assert more.property("opacity") == 1
     shown.click(more)
     assert len(asked) == 1
-    point = card.mapToScene(QPointF(card.width() / 3, card.height() / 2)).toPoint()
-    QTest.mouseClick(
-        shown.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
+    shown.click_at(card, Qt.MouseButton.RightButton, across=1 / 3)
     assert len(asked) == 2
 
 
@@ -817,7 +814,7 @@ CHANNEL = """
                 model: [{ value: "a", text: "smu1 \\u00b7 channel a" }, { value: "b", text: "smu1 \\u00b7 channel b" }]
             }
             AppNumberField { objectName: "first"; label: "Maximum voltage"; unit: "V"; text: "25"; Layout.fillWidth: true }
-            AppNumberField { objectName: "second"; label: "Largest step"; unit: "V"; text: "1"; Layout.fillWidth: true }
+            AppNumberField { objectName: "second"; label: "Largest jump"; unit: "V"; text: "1"; Layout.fillWidth: true }
             AppButton { objectName: "set"; text: "Set"; Layout.alignment: Qt.AlignRight }
         }
         AppButton { objectName: "after"; text: "After" }

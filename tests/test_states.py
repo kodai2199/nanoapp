@@ -1,7 +1,7 @@
 """Every state and overlay of the window (M4.1 step 5): hinted keys, menus, text fields, Tab and sizes.
 
-The states are the start, the start with no user, with no group, with a filter that finds nothing, and
-inside a group; the overlays are the sheets, dialogs, finder and menu. Nothing waits a fixed time.
+The states are the start, the start with no user, with no project, with a filter that finds nothing, and
+inside a project; the overlays are the sheets, dialogs, finder and menu. Nothing waits a fixed time.
 """
 
 from __future__ import annotations
@@ -25,21 +25,21 @@ from tests.test_screens import (
     populate,
     app_items,
     rows,
-    wait_group,
+    wait_project,
 )
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 OVERLAYS = (
     "newUserDialog",
-    "newGroupDialog",
+    "newProjectDialog",
     "removeUserDialog",
-    "removeGroupDialog",
+    "removeProjectDialog",
     "settingsSheet",
     "finder",
     "menu",
 )
-STATES = ("start", "welcome", "nogroups", "nothing", "group")
+STATES = ("start", "welcome", "noprojects", "nothing", "project")
 
 
 def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
@@ -50,7 +50,7 @@ def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
     populate(tmp_path / "data")
     app = start_app(
         context=context(
-            tmp_path, tmp_path / "data", "Bob" if state == "nogroups" else "Alice"
+            tmp_path, tmp_path / "data", "Bob" if state == "noprojects" else "Alice"
         )
     )
     if state == "nothing":
@@ -60,9 +60,9 @@ def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
             lambda: app.find("startScreen").property("nothingFound") is True,
             "nothing found",
         )
-    elif state == "group":
+    elif state == "project":
         app.key(Key.Key_Return)
-        wait_group(app, "Curves")
+        wait_project(app, "Curves")
         app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     return app
 
@@ -86,7 +86,7 @@ def open_overlay(app: ShownApp, name: str) -> None:
     Key, _ = keys()
     if name == "newUserDialog":
         ctrl(app, Key.Key_U)
-    elif name == "newGroupDialog":
+    elif name == "newProjectDialog":
         ctrl(app, Key.Key_N)
     elif name == "settingsSheet":
         ctrl(app, Key.Key_Comma)
@@ -94,7 +94,7 @@ def open_overlay(app: ShownApp, name: str) -> None:
         ctrl(app, Key.Key_K)
     elif name == "menu":
         app.key(Key.Key_Menu)
-    elif name == "removeGroupDialog":
+    elif name == "removeProjectDialog":
         app.key(Key.Key_Delete)
     elif name == "removeUserDialog":
         app.key(Key.Key_Left)
@@ -111,9 +111,9 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     if label == "new user":
         ctrl(app, Key.Key_U)
         app.wait_until(lambda: open_state(app, "newUserDialog"), label)
-    elif label == "new group":
+    elif label == "new project":
         ctrl(app, Key.Key_N)
-        app.wait_until(lambda: open_state(app, "newGroupDialog"), label)
+        app.wait_until(lambda: open_state(app, "newProjectDialog"), label)
     elif label == "add instrument":
         ctrl(app, Key.Key_I)
         app.wait_until(lambda: app.opened("addInstrumentSheet"), label)
@@ -125,32 +125,32 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "find":
         ctrl(app, Key.Key_K)
         app.wait_until(lambda: open_state(app, "finder"), label)
-    elif label == "groups":
+    elif label == "projects":
         app.key(Key.Key_Escape)
-        app.wait_until(lambda: app.bridges.shell.group == "", label)
+        app.wait_until(lambda: app.bridges.shell.project == "", label)
     elif label == "clear the filter":
         app.key(Key.Key_Escape)
         app.wait_until(
             lambda: app.find("startScreen").property("nothingFound") is False, label
         )
     elif label == "move":
-        before = app.find("groupGrid").property("currentIndex")
+        before = app.find("projectGrid").property("currentIndex")
         app.key(Key.Key_Right)
-        assert app.find("groupGrid").property("currentIndex") == before + 1
+        assert app.find("projectGrid").property("currentIndex") == before + 1
         app.key(Key.Key_Left)
     elif label == "move to trash":
         app.key(Key.Key_Delete)
-        app.wait_until(lambda: open_state(app, "removeGroupDialog"), label)
+        app.wait_until(lambda: open_state(app, "removeProjectDialog"), label)
     elif label == "open":
         app.key(Key.Key_Return)
-        wait_group(app, "Curves")
+        wait_project(app, "Curves")
     else:
         pytest.fail(f"a hint nobody tests: {label!r}")
     if opened(app):
         close_all(app)
     elif state == "start" and app.focus_name() == "findInput":
         app.key(Key.Key_Escape)
-        app.wait_until(lambda: app.focus_name() == "groupGrid", "back on the cards")
+        app.wait_until(lambda: app.focus_name() == "projectGrid", "back on the cards")
 
 
 @pytest.mark.parametrize("state", STATES)
@@ -161,7 +161,7 @@ def test_every_hinted_key_does_what_its_hint_says(
     hints = app.find("statusLine").property("hints").toVariant()
     labels = [hint["label"] for hint in hints]
     assert labels, state
-    # Opening a group changes the state, so it goes last.
+    # Opening a project changes the state, so it goes last.
     for label in sorted(labels, key=lambda text: text == "open"):
         press_hint(app, state, label)
     assert app.warnings == []
@@ -195,7 +195,7 @@ def test_no_hinted_key_acts_behind_an_overlay(
         app.key(key, keys()[1].ControlModifier if modifier else None)
         others = [name for name in opened(app) if name != overlay]
         assert others == [], f"{overlay}: {key} opened {others}"
-        assert app.bridges.shell.group == "" and app.bridges.shell.user == "Alice"
+        assert app.bridges.shell.project == "" and app.bridges.shell.user == "Alice"
     close_all(app)
     assert (
         sorted(path.relative_to(tmp_path) for path in (tmp_path / "data").rglob("*"))
@@ -208,7 +208,7 @@ def test_no_hinted_key_acts_behind_an_overlay(
 
 
 @pytest.mark.parametrize(
-    "field", ["findInput", "newGroupNameInput", "newUserNameInput"]
+    "field", ["findInput", "newProjectNameInput", "newUserNameInput"]
 )
 def test_a_text_field_never_triggers_a_shortcut_meant_for_the_lists(
     start_app: Start, tmp_path: Path, field: str
@@ -219,7 +219,8 @@ def test_a_text_field_never_triggers_a_shortcut_meant_for_the_lists(
         app.key(Key.Key_Slash)
     else:
         open_overlay(
-            app, "newGroupDialog" if field == "newGroupNameInput" else "newUserDialog"
+            app,
+            "newProjectDialog" if field == "newProjectNameInput" else "newUserDialog",
         )
     app.wait_until(lambda: app.focus_name() == field, field)
     app.type("abc")
@@ -233,9 +234,11 @@ def test_a_text_field_never_triggers_a_shortcut_meant_for_the_lists(
         "abc" + "n/d"[:2],
         "abc",
     ), field
-    assert app.bridges.shell.group == ""
+    assert app.bridges.shell.project == ""
     assert [
-        name for name in opened(app) if name not in ("newGroupDialog", "newUserDialog")
+        name
+        for name in opened(app)
+        if name not in ("newProjectDialog", "newUserDialog")
     ] == []
     if field == "findInput":
         assert opened(app) == []
@@ -258,9 +261,8 @@ def child_named(item: Any, name: str) -> Any:
 
 
 def ask_menu(app: ShownApp, kind: str, how: str) -> None:
-    """Open the menu of the first user row or group card by `how`: button, right click or key."""
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    """Open the menu of the first user row or project card by `how`: button, right click or key."""
+    from PySide6.QtCore import Qt
 
     Key, _ = keys()
 
@@ -273,13 +275,7 @@ def ask_menu(app: ShownApp, kind: str, how: str) -> None:
         app.click(child_named(first(), "moreButton"))
     elif how == "right click":
         item = first()
-        point = item.mapToScene(QPointF(item.width() / 3, item.height() / 2)).toPoint()
-        QTest.mouseClick(
-            app.window,
-            Qt.MouseButton.RightButton,
-            Qt.KeyboardModifier.NoModifier,
-            point,
-        )
+        app.click_at(item, Qt.MouseButton.RightButton, across=1 / 3)
     else:
         if kind == "user":
             app.key(Key.Key_Left)
@@ -303,13 +299,13 @@ def choose(app: ShownApp, entry: str) -> None:
 
 
 ENTRIES = [("user", "show"), ("user", "trash")] + [
-    ("group", entry) for entry in ("open", "inside", "show", "trash")
+    ("project", entry) for entry in ("open", "show", "trash")
 ]
 
 
 @pytest.mark.parametrize("how", ["button", "right click", "key"])
 @pytest.mark.parametrize(("kind", "entry"), ENTRIES)
-def test_the_menu_of_a_user_and_of_a_group_by_button_right_click_and_key(
+def test_the_menu_of_a_user_and_of_a_project_by_button_right_click_and_key(
     start_app: Start,
     tmp_path: Path,
     folder_opened: list[Path],
@@ -327,14 +323,11 @@ def test_the_menu_of_a_user_and_of_a_group_by_button_right_click_and_key(
             "" if kind == "user" else "Alice"
         )
     elif entry == "trash":
-        dialog = "removeUserDialog" if kind == "user" else "removeGroupDialog"
+        dialog = "removeUserDialog" if kind == "user" else "removeProjectDialog"
         app.wait_until(lambda: open_state(app, dialog), dialog)
-    elif entry == "inside":
-        app.wait_until(lambda: open_state(app, "newGroupDialog"), "new group inside")
-        assert app.find("newGroupDialog").property("inside") != ""
     else:
-        wait_group(app, app.bridges.shell.group or "Curves")
-        assert app.bridges.shell.group != ""
+        wait_project(app, app.bridges.shell.project or "Curves")
+        assert app.bridges.shell.project != ""
     app.wait_until(lambda: app.focus_item() is not None, "a focus")
     assert app.warnings == []
 
@@ -346,12 +339,18 @@ CASES = [
     *[("start", name) for name in OVERLAYS],
     *[("welcome", name) for name in (None, "newUserDialog", "settingsSheet", "finder")],
     *[
-        ("nogroups", name)
-        for name in (None, "newGroupDialog", "newUserDialog", "settingsSheet", "finder")
+        ("noprojects", name)
+        for name in (
+            None,
+            "newProjectDialog",
+            "newUserDialog",
+            "settingsSheet",
+            "finder",
+        )
     ],
     ("nothing", None),
     ("nothing", "settingsSheet"),
-    *[("group", name) for name in (None, "settingsSheet", "finder")],
+    *[("project", name) for name in (None, "settingsSheet", "finder")],
 ]
 
 
@@ -388,7 +387,7 @@ def test_tab_reaches_every_item_which_is_28_high_and_nothing_paints_outside(
     if wide and state != "welcome":
         user = app.bridges.users.create("N" * 60)
         assert user != ""
-        app.bridges.groups.createIn("", "G" * 60)
+        app.bridges.projects.create("G" * 60)
         app.settle()
     if overlay:
         open_overlay(app, overlay)
@@ -422,7 +421,7 @@ def test_tab_reaches_every_item_which_is_28_high_and_nothing_paints_outside(
             item.objectName()
             in (
                 "userRow",
-                "groupCard",
+                "projectCard",
                 "startHeader",
                 "statusLine",
                 "sidebar",
@@ -459,16 +458,16 @@ def test_scheme_and_language_switch_live_in_every_state_and_overlay(
     app = reach(start_app, tmp_path, state)
     if overlay:
         open_overlay(app, overlay)
-    index = app.find("groupGrid").property("currentIndex")
-    group, user = app.bridges.shell.group, app.bridges.shell.user
+    index = app.find("projectGrid").property("currentIndex")
+    project, user = app.bridges.shell.project, app.bridges.shell.user
     assert app.bridges.shell.setScheme("dark") or app.bridges.shell.scheme == "dark"
     assert app.bridges.language.setLanguage("it")
     app.settle()
     assert app.bridges.language.setLanguage("en")
     app.bridges.shell.setScheme("light")
     app.settle()
-    assert (app.bridges.shell.group, app.bridges.shell.user) == (group, user)
-    assert app.find("groupGrid").property("currentIndex") == index
+    assert (app.bridges.shell.project, app.bridges.shell.user) == (project, user)
+    assert app.find("projectGrid").property("currentIndex") == index
     if overlay:
         assert open_state(app, overlay), "the switch closed the overlay"
     assert app.focus_item() is not None and app.focus_item().isVisible()
@@ -496,6 +495,11 @@ def test_the_status_text_is_flush_right_at_the_content_padding(
     resized(app, width)
     line = app.find("statusLine")
     text = line.property("stateText")
+    if (
+        state != "project"
+    ):  # before a project is open it says nothing about instruments (U19)
+        assert text == ""
+        return
     labels = [
         item
         for item in walk(line, "the status line")
@@ -514,10 +518,10 @@ def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     for number in range(30):
-        assert app.bridges.groups.createIn("", f"Extra {number:02d}") != ""
+        assert app.bridges.projects.create(f"Extra {number:02d}") != ""
     app.settle()
     resized(app, width, 1440 if width > 1600 else 720)
-    columns = app.find("groupGrid").property("columns")
+    columns = app.find("projectGrid").property("columns")
     assert 2 <= columns <= 4, columns
     if width >= 1600:
         assert columns == 4
@@ -526,13 +530,13 @@ def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
     tops = {box(card)[1] for card in cards(app)[:columns]}
     assert len(tops) == 1
     last = max(cards(app)[:columns], key=lambda card: box(card)[0])
-    grid = box(app.find("groupGrid"))
+    grid = box(app.find("projectGrid"))
     assert abs((box(last)[0] + box(last)[2]) - (grid[0] + grid[2])) <= 8 + 3 + 2 + 8
     assert box(first)[2] >= 280
     assert box(app.find("startHeader"))[2] <= 1280
-    assert box(app.find("groupGrid"))[2] <= 1280 + 2 * 8
+    assert box(app.find("projectGrid"))[2] <= 1280 + 2 * 8
     app.key(keys()[0].Key_Return)
-    wait_group(app, app.bridges.shell.group or "Curves")
+    wait_project(app, app.bridges.shell.project or "Curves")
     app.settle()
     assert box(app.find("benchHeader"))[2] <= 1280
     assert app.warnings == []

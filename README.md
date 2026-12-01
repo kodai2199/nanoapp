@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kodai2199/nanoapp/actions/workflows/ci.yml/badge.svg)](https://github.com/kodai2199/nanoapp/actions/workflows/ci.yml)
 
-A desktop app for physics-lab measurements: it drives instruments, runs experiments and keeps the data.
+A desktop app for physics-lab experiments: it drives instruments, runs experiments and keeps the data.
 Instruments, experiments and analyses are plugins written in plain Python, each in its own environment.
 
 NanoApp is being rewritten from an older Tkinter app and is not ready for the lab yet. The design is
@@ -46,8 +46,8 @@ nor an assignment to a member that does not exist.
 
 ## Try it
 
-The window is one frame: a side bar (the users, or inside a group its session card and rows, then Settings, the language
-and the colour scheme), a header with one title and one action, the cards of the experiment groups, and a status line
+The window is one frame: a side bar (the users, or inside a project its card and rows, then Settings, the language
+and the colour scheme), a header with one title and one action, the cards of the projects, and a status line
 with the keys that work now. It speaks English or Italian; each user keeps their own choice. The look (colours, sizes,
 fonts, the reference picture) is specified in `specs/m4_1_look.html`; the sizes and colours live in one place,
 `Theme.qml`. The font is Inter, or the system font (Settings, Font; Inter's licence is in `src/nanoapp/fonts/`).
@@ -58,17 +58,17 @@ uv run nanoapp
 ```
 
 
-Keys, all shown in the status line when they apply: Enter opens the chosen group, the arrows move between the side bar
-and the cards, Ctrl+K (or just typing) finds a group, a user or a command, `/` goes to the find field, Ctrl+N makes a
-group, Ctrl+U a user, Delete moves the chosen group or user to the trash (after asking; nothing is deleted), the Menu key
+Keys, all shown in the status line when they apply: Enter opens the chosen project, the arrows move between the side bar
+and the cards, Ctrl+K (or just typing) finds a project, a user or a command, `/` goes to the find field, Ctrl+N makes a
+project, Ctrl+U a user, Delete moves the chosen project or user to the trash (after asking; nothing is deleted), the Menu key
 (or a right click, or the three dots) opens the menu of a card or a user, Esc goes back one step and Ctrl+, opens the
 settings. Single keys never act while you type in a text field.
-Inside a group the window shows the bench, specified in `specs/m5_bench.html`. Its header says whether the
+Inside a project the window shows the bench, specified in `specs/m5_bench.html`. Its header says whether the
 bench is ready (or what it waits for) and offers the one next step: add an instrument, choose channels or connect.
 The body has two parts: the instruments known to this PC (name, address, state, channels; the menu connects,
-renames, re-addresses or removes one) and, for each role of the group, a card where you choose the channel, set
+renames, re-addresses or removes one) and, for each role of the project, a card where you choose the channel, set
 its safety limits, read it and set its value ("Set to"). A channel without limits can be used only after the
-warning of ten seconds. Esc leaves the group: the outputs are first brought to zero, and if one cannot be, you
+warning of ten seconds. Esc leaves the project: the outputs are first brought to zero, and if one cannot be, you
 choose between trying again and leaving anyway. Keys that work there, all shown in the status line: Ctrl+I adds
 an instrument (it searches for the connected ones), Enter connects the chosen instrument or opens its menu,
 Delete removes it (after asking), Tab walks the channel cards, Enter applies a limit or a value and Esc undoes
@@ -99,10 +99,10 @@ uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml
 ```
 
 With `--data`, the run is saved as a folder of its own (`run.json`, `points.parquet`, `log.jsonl`) under
-`<data>/<user>/<group>/`, and a CSV and a PNG are written to its `exports/`:
+`<data>/<user>/<project>/`, and a CSV and a PNG are written to its `exports/`:
 
 ```bash
-uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml --data runs --user Giulio --group FETs
+uv run python -m nanoapp_core run transfer-curve --bench bench.example.toml --data runs --user Giulio --project FETs
 ```
 
 ```bash
@@ -110,21 +110,21 @@ uv run python -m nanoapp_core runs --data runs
 ```
 
 The same bench as the window uses, instead of one `--bench` file, is composed from this PC's instruments and the
-group's channels and limits. `run … --data DIR --user U --group G [--settings DIR]` runs an experiment on it, and
-`bench --data DIR --user U --group G [--settings DIR]` connects it and shows it:
+project's channels and limits. `run … --data DIR --user U --project G [--settings DIR]` runs an experiment on it, and
+`bench --data DIR --user U --project G [--settings DIR]` connects it and shows it:
 
 
 ```bash
-uv run python -m nanoapp_core run transfer-curve --data runs --user Giulio --group FETs --settings ~/nanoapp-settings
+uv run python -m nanoapp_core run transfer-curve --data runs --user Giulio --project FETs --settings ~/nanoapp-settings
 ```
 
 ```bash
-uv run python -m nanoapp_core bench --data runs --user Giulio --group FETs
+uv run python -m nanoapp_core bench --data runs --user Giulio --project FETs
 ```
 
 
 The window keeps `instruments.toml` in the settings folder (beside `settings.json`, the system's folder for
-NanoApp, which `--settings` replaces) and each group's `bench.toml` in the group's folder, `<data>/<user>/<group>/`.
+NanoApp, which `--settings` replaces) and each project's `bench.toml` in the project's folder, `<data>/<user>/<project>/`.
 The window looks for plugins in `plugins/` of the checkout and in `plugins/` of the settings folder; the command
 line looks only in `./plugins` (the current folder) unless `--plugins DIR` names others (repeatable), so a plugin
 kept in the settings folder is found by the window and not by the command line unless you pass that folder.

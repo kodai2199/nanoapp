@@ -3,15 +3,31 @@ Main 1.0 Main.qml
 Navigation 1.0 Navigation.qml
 StartScreen 1.0 StartScreen.qml
 BenchScreen 1.0 BenchScreen.qml
+ExperimentsScreen 1.0 ExperimentsScreen.qml
+ExperimentPage 1.0 ExperimentPage.qml
+RunsScreen 1.0 RunsScreen.qml
+RunView 1.0 RunView.qml
+RunParametersCard 1.0 RunParametersCard.qml
+RunDetailsCard 1.0 RunDetailsCard.qml
+RunInstrumentsCard 1.0 RunInstrumentsCard.qml
+RunPlotCard 1.0 RunPlotCard.qml
+RunLogCard 1.0 RunLogCard.qml
+QueueCard 1.0 QueueCard.qml
+SeriesDialog 1.0 SeriesDialog.qml
 NewUserDialog 1.0 NewUserDialog.qml
-NewGroupDialog 1.0 NewGroupDialog.qml
+NewProjectDialog 1.0 NewProjectDialog.qml
 SettingsSheet 1.0 SettingsSheet.qml
+HelpSheet 1.0 HelpSheet.qml
+RunBar 1.0 RunBar.qml
 AddInstrumentSheet 1.0 AddInstrumentSheet.qml
 InstrumentDialogs 1.0 InstrumentDialogs.qml
 InstrumentFieldDialog 1.0 InstrumentFieldDialog.qml
 NoLimitsDialog 1.0 NoLimitsDialog.qml
 ZeroingSheet 1.0 ZeroingSheet.qml
+LeavingSheet 1.0 LeavingSheet.qml
 BenchChannelCard 1.0 BenchChannelCard.qml
 BenchLimitField 1.0 BenchLimitField.qml
 singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
+singleton RunWords 1.0 RunWords.qml
+singleton ExperimentWords 1.0 ExperimentWords.qml

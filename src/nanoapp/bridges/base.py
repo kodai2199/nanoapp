@@ -6,7 +6,7 @@ import functools
 from collections.abc import Callable
 from typing import Any
 
-from nanoapp_core.workspace import ProfileDamaged
+from nanoapp_core.datafolder import SettingsDamaged
 from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges.context import AppContext
@@ -21,7 +21,7 @@ CODES = (
     "invalid",
     "separator",
     "os-error",
-    "damaged-profile",
+    "damaged-user-settings",
 )
 
 
@@ -34,7 +34,7 @@ def guarded(nothing: Any = None) -> Callable:
     """Wrap a slot so no exception leaves it: it fails once and returns ``nothing``.
 
     A ``ValueError`` (a NUL in a path, say) is ``invalid``; the detail is the first text
-    argument. An OSError is ``not-writable`` or ``os-error``; a damaged profile is that.
+    argument. An OSError is ``not-writable`` or ``os-error``; a damaged settings is that.
     """
 
     def wrap(slot: Callable) -> Callable:
@@ -42,8 +42,8 @@ def guarded(nothing: Any = None) -> Callable:
         def run(self: Bridge, *args: Any) -> Any:
             try:
                 return slot(self, *args)
-            except ProfileDamaged as error:
-                self._fail("damaged-profile", str(error.path))
+            except SettingsDamaged as error:
+                self._fail("damaged-user-settings", str(error.path))
             except OSError as error:
                 self._os_failed(error)
             except ValueError:

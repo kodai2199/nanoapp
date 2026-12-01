@@ -29,17 +29,17 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
 <div class="overflow-x-auto"><table class="table api">
   <thead><tr><th>No.</th><th>Step</th><th>Tests first</th><th>Serves</th><th>Needs</th></tr></thead>
   <tbody>
-    <tr id="s1"><th>1</th><td><strong>Two dependencies.</strong> <code class="p">pyarrow</code> and <code class="p">matplotlib</code> join <code class="p">nanoapp-core</code> (Q1). The boundary test allows them only in the table and export modules.</td><td class="opacity-85">Boundary cases: pyarrow in the table module passes, in the session fails; Qt and plugins still fail</td><td>Q1, F15</td><td></td></tr>
+    <tr id="s1"><th>1</th><td><strong>Two dependencies.</strong> <code class="p">pyarrow</code> and <code class="p">matplotlib</code> join <code class="p">nanoapp-core</code> (Q1). The boundary test allows them only in the table and export modules.</td><td class="opacity-85">Boundary cases: pyarrow in the table module passes, in the runner fails; Qt and plugins still fail</td><td>Q1, F15</td><td></td></tr>
     <tr id="s2"><th>2</th><td><strong>SDK 0.3.0.</strong> Every emitted point carries <code class="p">elapsed</code>, seconds since the run began (pauses included). <code class="p">@experiment(..., in_name=(...))</code> lists the parameters for the folder name and goes into the manifest. A declared column called <code class="p">elapsed</code> is refused. The transfer curve lists <code class="p">vds</code>; lock files refreshed.</td><td class="opacity-85">Dev mode and worker points carry an increasing <code class="p">elapsed</code>; an unknown name in <code class="p">in_name</code> and a column <code class="p">elapsed</code> are refused with the author's line; the manifest holds <code class="p">in_name</code>; <code class="p">check</code> catches a stale one</td><td>Q2, Q3, F3</td><td></td></tr>
     <tr id="s3"><th>3</th><td><strong>Names and system folders.</strong> A typed name to a folder name valid on all three systems; a unique folder beside others; the per-user settings and log folders of each system.</td><td class="opacity-85"><code class="p">CON</code>, <code class="p">a/b</code>, <code class="p">Élodie</code>, trailing dots and spaces, 300 characters, two names in one second; the folders for each system from a faked environment</td><td>F10, F11</td><td></td></tr>
     <tr id="s4"><th>4</th><td><strong>Settings and the app log.</strong> The app's settings file (data folder, last user) with defaults on a missing or damaged file; a JSON-lines app log, rotated.</td><td class="opacity-85">Damaged and missing files fall back with a log line; the log rotates at its size; nothing is written outside the folders given</td><td>F12</td><td>3</td></tr>
     <tr id="s5"><th>5</th><td><strong>The record writer.</strong> Standard library only. Makes the run folder, writes <code class="p">run.json</code> atomically, appends points to the journal and lines to <code class="p">log.jsonl</code>, flushes at least every half second, and writes the ending. Any write error is raised once, as one exception naming the file.</td><td class="opacity-85">Records written and read back; a killed writer process leaves a journal readable to its last whole line; a removed folder raises the one exception</td><td>F1, F2, F4, F7</td><td></td></tr>
     <tr id="s6"><th>6</th><td><strong>The points table and reopening.</strong> The journal becomes <code class="p">points.parquet</code> with units and the record inside; types from the values (numbers, text, true or false; a mixed column becomes text, logged). Opening a run gives its record, table and log; an interrupted one is completed from its journal and says so; a newer format is refused.</td><td class="opacity-85">Round trips with NaN and infinity, text, booleans, a mixed column, no points at all; a journal with a torn last line; a folder moved elsewhere; a format 99 record</td><td>F3, F5, F6</td><td>1, 5</td></tr>
-    <tr id="s7"><th>7</th><td><strong>Users, groups and the run list.</strong> The data folder's users, a profile created on first use, groups at any depth, the run folder's name (date, time, experiment, run name, the <code class="p">in_name</code> parameters), and the list of runs from their records, exportable.</td><td class="opacity-85">A folder made by hand becomes a user; runs are never taken for groups; a thousand made-up records list in under a second; the list's CSV and Feather read back</td><td>F10, F11, F16</td><td>3, 6</td></tr>
+    <tr id="s7"><th>7</th><td><strong>Users, projects and the run list.</strong> The data folder's users, settings created on first use, projects at any depth, the run folder's name (date, time, experiment, run name, the <code class="p">in_name</code> parameters), and the list of runs from their records, exportable.</td><td class="opacity-85">A folder made by hand becomes a user; runs are never taken for projects; a thousand made-up records list in under a second; the list's CSV and Feather read back</td><td>F10, F11, F16</td><td>3, 6</td></tr>
     <tr id="s8"><th>8</th><td><strong>Exporters.</strong> One small interface; CSV, Feather and PNG built in. Into <code class="p">exports/</code> or a chosen folder, never overwriting.</td><td class="opacity-85">Each export read back with units; PNG one per declared plot at 300 dpi; an existing file gets a new name; an interrupted run exports</td><td>F9</td><td>6</td></tr>
-    <tr id="s9"><th>9</th><td><strong>The session saves.</strong> <code class="p">Session.start</code> takes where to save and the run name, sample and notes. The record is made before the first instrument command and holds everything the session knows: parameters, roles, instruments and their identities, limits, versions, the no-limits acknowledgement. Every event of the run reaches the writer. A failed write stops the run safely with the spec's message (F8).</td><td class="opacity-85">The M2 scenarios again, each now asserting its record, table and log: done, Stop, error, crash, not safe, paused and resumed; a read-only data folder refuses before any voltage; a folder removed mid-run stops safe</td><td>F1, F2, F3, F5, F7, F8</td><td>2, 5, 6</td></tr>
-    <tr id="s10"><th>10</th><td><strong>The command line.</strong> <code class="p">run</code> saves (<code class="p">--data</code>, <code class="p">--user</code>, <code class="p">--group</code>, <code class="p">--name</code>, <code class="p">--sample</code>, <code class="p">--notes</code>) and then exports as the user's profile says (Q4); <code class="p">runs</code>, <code class="p">show</code>, <code class="p">export</code>. A failed export is a line in the run log and never changes how the run ended.</td><td class="opacity-85">The roadmap's done-when as a test: run the transfer curve, reopen it, export it, find <code class="p">vds</code> in the CSV and no ramp step in the table</td><td>F13, Q4</td><td>4, 7, 8, 9</td></tr>
-    <tr id="s11"><th>11</th><td><strong>The app killed mid-run.</strong> The process that holds the session is killed; the run opens as interrupted with its points, and the instruments still went to their safe state (M2).</td><td class="opacity-85">The kill test of M2, now opening the run afterwards; at most a second of points lost</td><td>F4, F5</td><td>9</td></tr>
+    <tr id="s9"><th>9</th><td><strong>The runner saves.</strong> <code class="p">Runner.start</code> takes where to save and the run name, sample and notes. The record is made before the first instrument command and holds everything the runner knows: parameters, roles, instruments and their identities, limits, versions, the no-limits acknowledgement. Every event of the run reaches the writer. A failed write stops the run safely with the spec's message (F8).</td><td class="opacity-85">The M2 scenarios again, each now asserting its record, table and log: done, Stop, error, crash, not safe, paused and resumed; a read-only data folder refuses before any voltage; a folder removed mid-run stops safe</td><td>F1, F2, F3, F5, F7, F8</td><td>2, 5, 6</td></tr>
+    <tr id="s10"><th>10</th><td><strong>The command line.</strong> <code class="p">run</code> saves (<code class="p">--data</code>, <code class="p">--user</code>, <code class="p">--project</code>, <code class="p">--name</code>, <code class="p">--sample</code>, <code class="p">--notes</code>) and then exports as the user's settings say (Q4); <code class="p">runs</code>, <code class="p">show</code>, <code class="p">export</code>. A failed export is a line in the run log and never changes how the run ended.</td><td class="opacity-85">The roadmap's done-when as a test: run the transfer curve, reopen it, export it, find <code class="p">vds</code> in the CSV and no ramp step in the table</td><td>F13, Q4</td><td>4, 7, 8, 9</td></tr>
+    <tr id="s11"><th>11</th><td><strong>The app killed mid-run.</strong> The process that holds the runner is killed; the run opens as interrupted with its points, and the instruments still went to their safe state (M2).</td><td class="opacity-85">The kill test of M2, now opening the run afterwards; at most a second of points lost</td><td>F4, F5</td><td>9</td></tr>
     <tr id="s12"><th>12</th><td><strong>Home stays untouched, CI, documents.</strong> The test set-up points home and the system folders at a temporary directory and fails a test that writes anywhere else. README's "Try it" gains saving and export. CI needs no new job; the M2 job names stay.</td><td class="opacity-85">A test that writes to the real home folder is caught</td><td>F14, F15</td><td>10</td></tr>
     <tr id="s13"><th>13</th><td><strong>Push and pull request,</strong> on your word in the chat. CLAUDE.md changes only on your yes.</td><td class="opacity-85">CI green on Windows, Linux and macOS</td><td>F15</td><td>all</td></tr>
   </tbody>
@@ -56,9 +56,9 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
     <tr><th>settings</th><td>App settings and the app log</td><td>standard library</td></tr>
     <tr><th>record</th><td>The record writer, the journal, the formats below</td><td>standard library</td></tr>
     <tr><th>table</th><td>Journal to Parquet, reading a run back, interrupted runs</td><td>pyarrow</td></tr>
-    <tr><th>workspace</th><td>Users, profiles, groups, run folder names, the run list</td><td>standard library, table</td></tr>
+    <tr><th>data folder</th><td>Users, settings, projects, run folder names, the run list</td><td>standard library, table</td></tr>
     <tr><th>export</th><td>The exporter interface; CSV, Feather, PNG</td><td>pyarrow, matplotlib (only when a PNG is drawn)</td></tr>
-    <tr><th>session, cli</th><td>As in M2, grown by saving and the new commands</td><td>as in M2, plus the above</td></tr>
+    <tr><th>runner, cli</th><td>As in M2, grown by saving and the new commands</td><td>as in M2, plus the above</td></tr>
   </tbody>
 </table></div>
 </section>
@@ -69,12 +69,12 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
 {
   "format": 1, "run": "&lt;run id&gt;",
   "name": "S12", "sample": "", "notes": "",
-  "user": {"folder": "Giulio", "name": "Giulio"}, "group": "Graphene FETs",
+  "user": {"folder": "Giulio", "name": "Giulio"}, "project": "Graphene FETs",
   "experiment": {"plugin": "transfer-curve", "version": "0.1.0", "entry": "transfer_curve:transfer_curve",
                  "name": "Transfer curve", "sdk": "0.3.0"},
   "parameters": [{"name": "vds", "value": 0.1, "unit": "V"}, ...],
-  "roles": [{"name": "gate", "role": "SourceMeter", "instrument": "smu1", "channel": "a"}, ...],
-  "instruments": [{"name": "smu1", "driver": "sim-source-meter", "version": "0.1.0", "sdk": "0.3.0",
+  "roles": [{"name": "gate", "kind": "SourceMeter", "instrument": "smu1", "channel": "a"}, ...],
+  "instruments": [{"name": "smu1", "plugin": "sim-source-meter", "version": "0.1.0", "sdk": "0.3.0",
                    "address": "sim://1", "identity": "...", "limits": {"gate": {...}}}],   limits per role
   "columns": [{"name": "vg", "unit": "V"}, ..., {"name": "elapsed", "unit": "s"}],
   "plots": [["vg", "ids"]],
@@ -92,8 +92,8 @@ log.jsonl
 {"time": "2026-11-28T13:02:13.530+00:00", "level": "info", "source": "experiment", "message": "...", "where": "transfer_curve.py:24"}
    level: debug | info | warning | error      source: experiment | driver:&lt;instrument&gt; | core
 
-profile.json
-{"format": 1, "name": "Giulio", "language": "en", "theme": "dark", "last_group": "Graphene FETs",
+settings.json
+{"format": 1, "name": "Giulio", "language": "en", "theme": "dark", "last_project": "Graphene FETs",
  "export_after_run": ["csv", "png"]}</pre>
 <p class="opacity-80 max-w-3xl">A run whose <code class="p">run.json</code> says <code class="p">running</code> while no run is active is the interrupted one. Its first opening converts the journal, sets <code class="p">interrupted</code> and the time of the last point as its end, and writes a log line saying so.</p>
 </section>
@@ -113,7 +113,8 @@ profile.json
 
 </main>
 <script type="application/json" data-lavish-revisions>
-[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T14:37:00Z", "summary": "Go-ahead given: Start" }]
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T14:37:00Z", "summary": "Go-ahead given: Start" },
+ { "id": "r2", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

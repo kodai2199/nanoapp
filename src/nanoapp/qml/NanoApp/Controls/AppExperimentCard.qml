@@ -1,0 +1,175 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+
+// The card of one experiment of the list, a delegate of AppCardGrid: name and tag, the roles it
+// needs (the plugin and its version are in a tooltip), and at the foot the one line that says whether it can
+// start with the way out of what stops it. A plugin that could not be read has a problem sentence instead
+// (`problem` not empty), and under "Details" what the plugin said and its file: a red border. Shows what it is given; decides nothing.
+RowControl {
+    id: root
+
+    property string name
+    // The plugin and its version: in a tooltip, not on the card.
+    property string details
+    property string rolesText
+    // A plugin that cannot be read: `problem` is the sentence, `fault` what the plugin said, `file` where.
+    property string problem
+    property string fault
+    property bool faultShown: false
+    property string file
+    property string tag
+    // AppTag tone of `tag`.
+    property string tagTone: "accent"
+    // AppStateDot status of the foot line.
+    property string status: "idle"
+    property string statusText
+    // The way out, on a link at the foot: its words and the keys that do it too.
+    property string actionText
+    property var actionKeys: []
+    readonly property bool unreadable: problem !== ""
+    readonly property alias actionButton: action
+
+    signal actionClicked
+
+    implicitHeight: Theme.instrumentCardHeight + Theme.space5
+    implicitWidth: Theme.cardMinWidth
+    moreAtTop: true
+    accessibleTitle: name
+    Accessible.description: [details, rolesText, problem, statusText].filter(s => s !== "").join(", ")
+    leftPadding: Theme.space5 - Theme.space1
+    rightPadding: Theme.space4
+    topPadding: Theme.space4
+    bottomPadding: Theme.space3 + Theme.space1 / 2
+
+    background: Rectangle {
+        radius: Theme.radiusLarge
+        color: root.selected ? Theme.accentSoft
+            : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.surfaceCard
+        border.width: Theme.borderWidth
+        border.color: root.selected || root.focusShown ? Theme.accent
+            : root.unreadable ? Theme.danger : root.hot ? Theme.dividerStrong : Theme.divider
+
+        Rectangle {
+            objectName: "selectionRing"
+            visible: root.focusShown
+            anchors.fill: parent
+            anchors.margins: -Theme.selectionRingWidth
+            radius: parent.radius + Theme.selectionRingWidth
+            color: Theme.clear
+            border.width: Theme.selectionRingWidth
+            border.color: Theme.accentRing
+            z: -1
+        }
+    }
+
+    AppToolTip {
+        objectName: "experimentTip"
+        text: root.details
+        visible: root.hot && root.details !== ""
+    }
+
+    contentItem: ColumnLayout {
+        // Above the card's mouse area, so the link gets its clicks.
+        z: 1
+        spacing: Theme.space1 / 2
+
+        RowLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.controlHeightSmall
+
+            Icon {
+                visible: root.unreadable
+                name: "circle-alert"
+                size: Theme.iconSmall
+                color: Theme.danger
+                Layout.alignment: Qt.AlignVCenter
+            }
+            AppLabel {
+                objectName: "experimentName"
+                text: root.name
+                role: "card"
+                color: Theme.text
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+            }
+            AppTag {
+                objectName: "experimentTag"
+                visible: root.tag !== ""
+                text: root.tag
+                tone: root.tagTone
+                Layout.alignment: Qt.AlignVCenter
+            }
+        }
+        AppLabel {
+            objectName: "experimentRoles"
+            visible: !root.unreadable
+            text: root.rolesText
+            wrap: true
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.space1
+        }
+        AppLabel {
+            objectName: "experimentProblem"
+            visible: root.unreadable && !root.faultShown
+            text: root.problem
+            wrap: true
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+        AppLabel {
+            objectName: "experimentFault"
+            visible: root.unreadable && root.faultShown
+            text: root.fault
+            wrap: true
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+        AppLabel {
+            objectName: "experimentFile"
+            visible: root.unreadable && root.faultShown
+            text: root.file
+            role: "detail"
+            elide: Text.ElideLeft
+            Layout.fillWidth: true
+        }
+        Item {
+            Layout.fillHeight: true
+        }
+        RowLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.minimumHeight: Theme.controlHeightSmall
+
+            AppStateDot {
+                objectName: "experimentStatus"
+                tooltip: false
+                status: root.status
+                text: root.statusText
+                Layout.fillWidth: true
+                Layout.leftMargin: -Theme.stateDotHalo
+                Layout.alignment: Qt.AlignVCenter
+            }
+            AppButton {
+                id: action
+                objectName: "experimentAction"
+                visible: root.actionText !== ""
+                text: root.actionText
+                keys: root.actionKeys
+                variant: "quiet"
+                small: true
+                focusPolicy: Qt.NoFocus
+                // It keeps its text; the state line gives way (and wraps).
+                Layout.minimumWidth: Math.min(implicitWidth, Math.floor(root.availableWidth / 2))
+                Layout.alignment: Qt.AlignVCenter
+                onClicked: root.actionClicked()
+            }
+        }
+    }
+}

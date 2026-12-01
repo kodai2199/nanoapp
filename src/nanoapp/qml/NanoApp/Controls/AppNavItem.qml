@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// A row of the side bar: an icon or a person's badge, a title, a line under it, a trailing text and key caps.
+// A row of the side bar: an icon or a user's badge, a title, a line under it, a trailing text and key caps.
 RowControl {
     id: root
 
@@ -11,6 +11,8 @@ RowControl {
     property string iconName
     property string initials
     property string trailingText
+    // A run goes: a dot beside the title says so.
+    property bool running: false
     property var keys: []
     // 34 high instead of 44, for the quiet actions ("New user", "Settings").
     property bool small: false
@@ -89,6 +91,15 @@ RowControl {
             // The "more" button sits over this text while it is shown.
             opacity: root.menuVisible ? 0 : 1
             Layout.maximumWidth: root.width * 0.3
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Rectangle {
+            objectName: "runningDot"
+            visible: root.running
+            implicitWidth: Theme.stateDotSize
+            implicitHeight: Theme.stateDotSize
+            radius: width / 2
+            color: Theme.accent
             Layout.alignment: Qt.AlignVCenter
         }
         AppKeys {

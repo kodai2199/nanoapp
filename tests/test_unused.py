@@ -19,7 +19,43 @@ CONTROLS = QML / "Controls"
 COMPONENTS: dict[str, str] = {}
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
-MEMBERS: dict[str, str] = {}
+MEMBERS: dict[str, str] = {
+    "PlotFeed.count": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.drawn": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.pending": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.worstMs": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.dropped": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.xRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.yRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.xTitle": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.yTitle": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.xTicks": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.yTicks": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.marks": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.xName": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.xUnit": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.yName": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.yUnit": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.logY": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.clear": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.autoXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.flush": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.append": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.attach": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.setWidth": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.setXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.reading": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+}
+
+MEMBERS["Shell.dataFolder"] = (
+    "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
+)
+
+for _member in ("unavailable runTitle noLimits simulated ended useValues").split():
+    MEMBERS[f"Run.{_member}"] = (
+        "the experiment page and the leaving question use it (step 9)"
+    )
 
 
 def words(text: str) -> set[str]:
@@ -45,7 +81,7 @@ def app_python() -> dict[Path, str]:
 
 def qmldir_components() -> list[str]:
     names = []
-    for line in (CONTROLS / "qmldir").read_text().splitlines():
+    for line in (CONTROLS / "qmldir").read_text(encoding="utf-8").splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[0] != "module":
             names.append(
@@ -88,7 +124,7 @@ def test_every_component_file_is_in_the_qmldir() -> None:
 def theme_tokens() -> dict[str, str]:
     """token name -> the line that defines it."""
     found = {}
-    for line in (QML / "Theme" / "Theme.qml").read_text().splitlines():
+    for line in (QML / "Theme" / "Theme.qml").read_text(encoding="utf-8").splitlines():
         match = re.match(r"\s*(?:readonly )?property \w+ (\w+):", line)
         if match:
             found[match.group(1)] = line
@@ -130,7 +166,7 @@ def test_every_icon_file_is_named_by_some_qml_or_python() -> None:
 
 def bridge_members() -> list[tuple[str, str, str]]:
     """(singleton, kind, name) of every exported bridge, from the generated types; base members are on each."""
-    text = (QML / "Bridge" / "bridge.qmltypes").read_text()
+    text = (QML / "Bridge" / "bridge.qmltypes").read_text(encoding="utf-8")
     blocks = re.split(r"(?m)^\s*Component \{$", text)[1:]
     parsed = {}
     for block in blocks:

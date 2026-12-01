@@ -29,6 +29,23 @@ def require_exposed(exposed: bool) -> None:
     pytest.skip(message)
 
 
+@pytest.fixture(autouse=True)
+def _collect_between_tests() -> Iterator[None]:
+    """No automatic collection during a test, one on the main thread after it, as the app does
+    (`app.py`): an automatic one can free Qt objects while a bridge's thread still uses them, and the
+    test process dies of a segmentation fault."""
+    import gc
+
+    was = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.collect()
+        if was:
+            gc.enable()
+
+
 @pytest.fixture(scope="session")
 def qapp() -> Any:
     """The one QGuiApplication of the test process (an existing one is reused)."""
@@ -75,13 +92,19 @@ def keep_app_font(qapp: Any) -> Iterator[None]:
 def qml_engine(qapp: Any) -> Iterator[Any]:
     """A QQmlEngine that finds the app's QML modules, deleted after the test."""
     import shiboken6
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlEngine
 
     from nanoapp.app import QML_DIR
+    from nanoapp.plot import register_type
 
+    register_type()  # the gallery makes plot feeds in QML
     engine = QQmlEngine()
     engine.addImportPath(str(QML_DIR))
     yield engine
+    # Items a view released wait for a deferred delete: run it while the engine is still alive.
+    QGuiApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     shiboken6.delete(engine)
 
 
@@ -297,17 +320,56 @@ class ShownWindow:
         return names[0] if names else ""
 
     def click(self, item: Any) -> None:
+        """Click the middle of `item`, once its layout is polished."""
+        self.click_at(item)
+
+    def click_at(
+        self,
+        item: Any,
+        button: Any = None,
+        across: float = 0.5,
+        double: bool = False,
+    ) -> None:
+        """Click `item` at `across` of its width, middle of its height.
+
+        `button` is the left one unless given; `double` sends a double click."""
         from PySide6.QtCore import QPointF, Qt
         from PySide6.QtTest import QTest
 
-        centre = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
-        QTest.mouseClick(
+        # The layout is polished on the next frame, not by the event loop: a click
+        # that works out its point before then hits where the item was (a card
+        # still 0 wide), and nothing. So draw a frame first.
+        self.window.grabWindow()
+        self.scroll_into_view(item)
+        point = item.mapToScene(
+            QPointF(item.width() * across, item.height() / 2)
+        ).toPoint()
+        send = QTest.mouseDClick if double else QTest.mouseClick
+        send(
             self.window,
-            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton if button is None else button,
             Qt.KeyboardModifier.NoModifier,
-            centre,
+            point,
         )
         self.settle()
+
+    def scroll_into_view(self, item: Any) -> None:
+        """Scroll the nearest scrolling area above `item` so that it is on screen, as a person would."""
+        from PySide6.QtCore import QPointF
+
+        area = item.parentItem()
+        while area is not None and area.property("contentY") is None:
+            area = area.parentItem()
+        if area is None:
+            return
+        top = item.mapToItem(area.property("contentItem"), QPointF(0, 0)).y()
+        bottom = top + item.height()
+        at = area.property("contentY")
+        if top < at:
+            area.setProperty("contentY", max(0.0, top - 8))
+        elif bottom > at + area.height():
+            area.setProperty("contentY", bottom - area.height() + 8)
+        self.window.grabWindow()
 
     @staticmethod
     def ring_visible(item: Any) -> bool:

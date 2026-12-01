@@ -15,7 +15,7 @@ AppBusy 1.0 AppBusy.qml
 AppToolTip 1.0 AppToolTip.qml
 AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
-internal AppScrollBar AppScrollBar.qml
+AppScrollBar 1.0 AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
 AppMark 1.0 AppMark.qml
 AppAvatar 1.0 AppAvatar.qml
@@ -25,10 +25,11 @@ AppTag 1.0 AppTag.qml
 AppSidebar 1.0 AppSidebar.qml
 AppNavItem 1.0 AppNavItem.qml
 AppNavLabel 1.0 AppNavLabel.qml
-AppSessionCard 1.0 AppSessionCard.qml
+AppUserProjectCard 1.0 AppUserProjectCard.qml
 AppContentHeader 1.0 AppContentHeader.qml
 AppStatusLine 1.0 AppStatusLine.qml
 AppSelectCard 1.0 AppSelectCard.qml
+AppExperimentCard 1.0 AppExperimentCard.qml
 AppDashedCard 1.0 AppDashedCard.qml
 AppCardGrid 1.0 AppCardGrid.qml
 AppMenu 1.0 AppMenu.qml
@@ -43,3 +44,12 @@ AppNumberField 1.0 AppNumberField.qml
 AppReading 1.0 AppReading.qml
 AppInstrumentCard 1.0 AppInstrumentCard.qml
 AppChannelCard 1.0 AppChannelCard.qml
+AppPlot 1.0 AppPlot.qml
+AppProgress 1.0 AppProgress.qml
+AppLogView 1.0 AppLogView.qml
+AppResultLine 1.0 AppResultLine.qml
+AppBanner 1.0 AppBanner.qml
+AppSwitch 1.0 AppSwitch.qml
+AppTextArea 1.0 AppTextArea.qml
+AppRunRow 1.0 AppRunRow.qml
+AppQueueRow 1.0 AppQueueRow.qml

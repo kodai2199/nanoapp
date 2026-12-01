@@ -28,8 +28,8 @@ entries = ["sim_source_meter:SimSourceMeter"]
 [[tool.nanoapp.declared]]
 entry = "sim_source_meter:SimSourceMeter"
 kind = "driver"
-name = "Simulated source meter"
-roles = ["SourceMeter", "Raw"]
+name = { en = "Simulated source meter", it = "Source meter simulato" }
+kinds = ["SourceMeter", "Raw"]
 channels = ["a", "b"]
 simulated = true
 discover = true

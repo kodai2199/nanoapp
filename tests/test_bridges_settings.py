@@ -9,7 +9,7 @@ from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.settings import load_settings
 
-from tests.bridges_support import Set, collect, make_group
+from tests.bridges_support import Set, collect, make_project
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -22,9 +22,9 @@ def test_the_defaults(bridges: Set) -> None:
 def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None:
     bridges.users.create("old")
     bridges.shell.chooseUser("old")
-    make_group(bridges, "g")
-    assert bridges.shell.chooseGroup("g")
-    old_workspace = bridges.context.workspace
+    make_project(bridges, "g")
+    assert bridges.shell.chooseProject("g")
+    old_data_folder = bridges.context.data_folder
     target = tmp_path / "new data" / "deeper"
     (target.parent).mkdir()
     (target / "found").mkdir(parents=True)
@@ -39,14 +39,14 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
     assert bridges.settings.dataFolder == str(target)
     assert bridges.shell.dataFolder == str(target)
     assert not bridges.settings.isDefault
-    assert bridges.context.workspace is not old_workspace
-    assert bridges.context.workspace.data_folder == target
-    assert bridges.shell.user == "" and bridges.shell.group == ""
+    assert bridges.context.data_folder is not old_data_folder
+    assert bridges.context.data_folder.path == target
+    assert bridges.shell.user == "" and bridges.shell.project == ""
     assert [u["folder"] for u in bridges.users.users] == ["found"]
-    assert bridges.groups.groups == []
+    assert bridges.projects.projects == []
     saved = load_settings(bridges.context.folders.settings)
     assert saved.data_folder == target
-    assert AppContext.load(bridges.context.folders).data_folder == target
+    assert AppContext.load(bridges.context.folders).data_folder.path == target
 
 
 def test_a_changed_data_folder_clears_the_last_user(
@@ -102,7 +102,7 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
 ) -> None:
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
-    before = (bridges.context.data_folder, bridges.shell.dataFolder)
+    before = (bridges.context.data_folder.path, bridges.shell.dataFolder)
     afile = tmp_path / "afile"
     afile.write_text("x", encoding="utf-8")
     failures = collect(bridges.settings)
@@ -111,7 +111,7 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
     assert [code for code, _ in failures] == ["not-writable", "not-writable"]
     assert all(detail for _, detail in failures)
     assert afile.read_text(encoding="utf-8") == "x"
-    assert (bridges.context.data_folder, bridges.shell.dataFolder) == before
+    assert (bridges.context.data_folder.path, bridges.shell.dataFolder) == before
     assert bridges.shell.user == "a"
     assert bridges.context.settings.data_folder is None
 
@@ -216,7 +216,7 @@ def test_open_data_folder_goes_through_the_module_function(
     )
     failures = collect(bridges.settings)
     bridges.settings.openDataFolder()
-    assert opened == [bridges.context.data_folder] and not failures
+    assert opened == [bridges.context.data_folder.path] and not failures
 
 
 def test_open_data_folder_reports_a_desktop_that_refuses(
@@ -225,7 +225,7 @@ def test_open_data_folder_reports_a_desktop_that_refuses(
     monkeypatch.setattr(settings_module, "open_folder", lambda path: False)
     failures = collect(bridges.settings)
     bridges.settings.openDataFolder()
-    assert failures == [("os-error", str(bridges.context.data_folder))]
+    assert failures == [("os-error", str(bridges.context.data_folder.path))]
 
 
 @pytest.mark.parametrize("path", ["/tmp/a\0b", "\0", "/" + "x" * 5000])

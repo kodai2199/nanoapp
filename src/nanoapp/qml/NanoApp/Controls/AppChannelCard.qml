@@ -14,6 +14,10 @@ Control {
     property string tag
     // The tone of the tag, as AppTag takes it (any word it does not know, and empty, is neutral).
     property string tagTone
+    // A second, quiet tag beside the first (a card that is locked says so); empty: none.
+    property string badge
+    // Its objectName, so a screen's tests can find it.
+    property string badgeName: "cardBadge" // lint-ok: an object name, not shown
     default property alias content: slot.data
     // True while the active focus is on the card or on something inside it.
     readonly property bool within: Window.window !== null && holds(Window.window.activeFocusItem)
@@ -71,6 +75,13 @@ Control {
                 visible: root.tag !== ""
                 text: root.tag
                 tone: root.tagTone
+                Layout.alignment: Qt.AlignVCenter
+            }
+            AppTag {
+                objectName: root.badgeName
+                visible: root.badge !== ""
+                text: root.badge
+                tone: "neutral"
                 Layout.alignment: Qt.AlignVCenter
             }
         }

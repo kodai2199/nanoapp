@@ -63,12 +63,12 @@ COMPONENTS: dict[str, str] = {
     ),
     "AppNavItem": 'AppNavItem { title: "Anna"; subtitle: "3 runs"; initials: "AR"; width: 232; hasMenu: true }',
     "AppNavLabel": 'AppNavLabel { text: "Users"; actionLabel: "New user"; width: 232 }',
-    "AppSessionCard": (
-        'AppSessionCard { caption: "Session"; initials: "AR"; userName: "Anna"; groupName: "Transfer";'
+    "AppUserProjectCard": (
+        'AppUserProjectCard { initials: "AR"; userName: "Anna"; projectName: "Transfer";'
         " width: 232 }"
     ),
     "AppContentHeader": (
-        'AppContentHeader { initials: "AR"; crumbs: ["Anna"]; title: "Groups"; subtitle: "4 groups";'
+        'AppContentHeader { initials: "AR"; crumbs: ["Anna"]; title: "Projects"; subtitle: "4 projects";'
         ' width: 600; AppButton { text: "Open"; variant: "accent"; keys: ["\u21b5"] } }'
     ),
     "AppStatusLine": (
@@ -78,7 +78,7 @@ COMPONENTS: dict[str, str] = {
         'AppSelectCard { title: "Transfer"; subtitle: "in Graphene"; iconName: "folder"; tag: "Last used";'
         ' leftText: "9 runs"; rightText: "21 May"; hasMenu: true; width: 300 }'
     ),
-    "AppDashedCard": 'AppDashedCard { text: "New group"; keys: ["N"]; width: 300 }',
+    "AppDashedCard": 'AppDashedCard { text: "New project"; keys: ["N"]; width: 300 }',
     "AppCardGrid": (
         'AppCardGrid { width: 600; height: 300; model: [{ n: "a" }, { n: "b" }]\n'
         "  delegate: AppSelectCard { required property var modelData; title: modelData.n }\n"
@@ -96,6 +96,32 @@ COMPONENTS: dict[str, str] = {
     "AppSettingRow": 'AppSettingRow { title: "Font"; note: "Inter"; width: 400; AppButton { text: "On" } }',
     "AppFinder": 'AppFinder { placeholderText: "Find"; results: [{ title: "Anna", initials: "AR" }] }',
     "AppToolTip": 'AppToolTip { text: "Tip"; visible: true }',
+    "AppProgress": (
+        'AppProgress { width: 400; leftText: "47 of 81 points"; middleText: "00:38 elapsed"; value: 0.5 }'
+    ),
+    "AppSwitch": 'AppSwitch { label: "Hold after this run"; checked: true }',
+    "AppTextArea": 'AppTextArea { label: "Notes"; optionalText: "optional"; width: 300 }',
+    "AppBanner": 'AppBanner { width: 600; text: "NOT safe"; actionLabel: "All outputs 0 V" }',
+    "AppResultLine": 'AppResultLine { width: 400; tone: "done"; text: "Done"; detail: "81 points" }',
+    "AppLogView": (
+        "AppLogView { width: 400; height: 160\n"
+        '  ListModel { id: lines; Component.onCompleted: { append({ time: "14:02:50", level: "info", source: "", text: "Point 1" }); log.model = lines } }\n'
+        "  id: log }"
+    ),
+    "AppRunRow": (
+        'AppRunRow { width: 672; when: "2026-11-29 14:02"; experiment: "Transfer curve"; runName: "S12"; sample: "A-07"; '
+        'parameters: "vds=0.1V"; points: "81"; duration: "01:04"; ending: "done"; endingText: "Done" }'
+    ),
+    "AppQueueRow": 'AppQueueRow { width: 360; position: 1; experiment: "Transfer curve"; parameters: "vds = 0.2 V"; tagText: "next" }',
+    "AppExperimentCard": (
+        'AppExperimentCard { width: 320; name: "Transfer curve"; details: "transfer-curve 0.3.1"; '
+        'rolesText: "Needs gate, drain: source meters"; statusText: "Ready"; status: "ready" }'
+    ),
+    "AppPlot": 'AppPlot { width: 400; height: 300; emptyText: "No points" }',
+    "AppScrollBar": (
+        "Flickable { width: 200; height: 100; contentHeight: 400\n"
+        "    ScrollBar.vertical: AppScrollBar { } }"
+    ),
     "AppScroller": (
         "AppScroller { width: 200; height: 100; contentHeight: 400\n"
         '    Rectangle { width: 200; height: 400; color: "transparent" } }'
@@ -463,7 +489,7 @@ CONFIRM = """
     AppConfirmDialog {
         id: confirm
         objectName: "confirm"
-        title: "Remove this group?"
+        title: "Remove this project?"
         message: "It holds 12 runs."
         confirmText: "Remove"
         cancelText: "Keep"

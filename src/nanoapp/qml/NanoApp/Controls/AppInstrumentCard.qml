@@ -14,6 +14,8 @@ RowControl {
     property string name
     property string status: "idle"
     property string tag
+    // A second, quiet tag beside the first (a card that is locked says so); empty: none.
+    property string badge
     property string description
     property string address
     property string statusText
@@ -78,6 +80,13 @@ RowControl {
             AppTag {
                 visible: root.tag !== ""
                 text: root.tag
+                tone: "neutral"
+                Layout.alignment: Qt.AlignVCenter
+            }
+            AppTag {
+                objectName: "inRunTag"
+                visible: root.badge !== ""
+                text: root.badge
                 tone: "neutral"
                 Layout.alignment: Qt.AlignVCenter
             }

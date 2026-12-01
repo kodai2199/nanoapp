@@ -1,0 +1,21 @@
+"""An author's text in the app's language: what the bridges give QML in place of a plugin's text."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+DEFAULT_LANGUAGE = "en"
+
+
+def in_language(value: object, language: str) -> str:
+    """``value`` as the text of ``language``: a text as it is; a mapping its ``language`` text,
+    else its English one (none: an empty text)."""
+    if isinstance(value, Mapping):
+        text = value.get(language) or value.get(DEFAULT_LANGUAGE) or ""
+        return str(text)
+    return "" if value is None else str(value)
+
+
+def column_label(labels: Mapping[str, object], name: str, language: str) -> str:
+    """The label of column ``name`` in ``language``, or the column's id when the plugin gives none."""
+    return in_language(labels.get(name), language) or name

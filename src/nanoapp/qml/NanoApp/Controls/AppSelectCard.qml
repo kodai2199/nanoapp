@@ -69,6 +69,7 @@ RowControl {
             }
         }
         RowLayout {
+            visible: root.subtitle !== ""
             spacing: Theme.space2 - Theme.space1 / 2
             Layout.fillWidth: true
 

@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from nanoapp_core.workspace import Workspace
+from nanoapp_core.datafolder import DataFolder
 from tests.conftest import ShownApp
 from tests.item_walk import checked, walk
 from tests.test_screens import (
@@ -51,9 +51,9 @@ def test_the_side_bar_scrolls_to_the_focused_row_and_the_foot_stays(
     start_app: Start, tmp_path: Path
 ) -> None:
     Key, _ = keys()
-    workspace = Workspace(tmp_path / "data")
+    data_folder = DataFolder(tmp_path / "data")
     for number in range(12):
-        workspace.create_user(f"User {number:02d}")
+        data_folder.create_user(f"User {number:02d}")
     app = start_app(context=context(tmp_path, tmp_path / "data", "User 00"))
     foot = box(app.find("settingsRow"))
     first = rows(app, "userRow")[0]
@@ -80,7 +80,7 @@ def test_the_side_bar_scrolls_to_the_focused_row_and_the_foot_stays(
 # --- one name per action ---------------------------------------------------------------------------
 
 FORBIDDEN = {
-    "en": ("Remove", "Delete", "Last used", "Trash it"),
+    "en": ("Remove", "Delete", "Last used", "Trash it", "Show in file manager"),
     "it": ("Rimuovi", "Rimuovere", "Elimina", "Eliminare", "Ultimo usato", "Cancella"),
 }
 # An instrument is "removed from this PC" (no data goes to the trash): its own action, its own name.
@@ -91,8 +91,9 @@ EXPECTED = {
         "Move %1 to the trash?",
         "Last opened",
         "New user",
-        "New group",
+        "New project",
         "Settings",
+        "Show in the file manager",
         "Appearance: Light",
         "Appearance: Dark",
         "Appearance: Follow the system",
@@ -116,9 +117,11 @@ def visible_strings() -> dict[str, set[str]]:
     for path in sorted(QML.rglob("*.qml")):
         if "Dev" in path.relative_to(QML).parts:
             continue
-        english |= set(re.findall(r'qsTr\("((?:[^"\\]|\\.)*)"', path.read_text()))
+        english |= set(
+            re.findall(r'qsTr\("((?:[^"\\]|\\.)*)"', path.read_text(encoding="utf-8"))
+        )
     italian = set()
-    ts = (I18N / "app_it.ts").read_text()
+    ts = (I18N / "app_it.ts").read_text(encoding="utf-8")
     for message in re.findall(r"<message.*?</message>", ts, re.S):
         source = re.search(r"<source>(.*?)</source>", message, re.S).group(1)
         if source in english:
@@ -154,18 +157,20 @@ def test_the_finder_commands_and_the_dialogs_carry_the_one_name(
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     assert app.bridges.language.setLanguage(code)
     app.settle()
-    titles = set()
-    for entry in app.bridges.finder.find("a"):
-        if entry["kind"] == "command":
-            titles.add(entry["title"])
     appearance = "Appearance" if code == "en" else "Aspetto"
     language = "Language" if code == "en" else "Lingua"
+    titles = set()
+    # One query for each word: the finder lists eight, and the Help command also starts with "a".
+    for query in ("a", appearance, language):
+        for entry in app.bridges.finder.find(query):
+            if entry["kind"] == "command":
+                titles.add(entry["title"])
     assert any(title.startswith(f"{appearance}: ") for title in titles)
     assert any(title.startswith(f"{language}: ") for title in titles)
     Key, _ = keys()
     app.key(Key.Key_Delete)
-    app.wait_until(lambda: open_state(app, "removeGroupDialog"), "the confirmation")
-    dialog = app.find("removeGroupDialog")
+    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
+    dialog = app.find("removeProjectDialog")
     trash = "trash" if code == "en" else "cestino"
     assert "Curves" in dialog.property("title") and trash in dialog.property("title")
     assert dialog.property("confirmText") == (
@@ -202,12 +207,12 @@ def test_an_unusable_folder_makes_settings_the_main_button_and_disables_the_make
     assert app.warnings == []
 
 
-def test_the_new_group_card_is_disabled_with_its_reason_when_the_folder_is_unusable(
+def test_the_new_project_card_is_disabled_with_its_reason_when_the_folder_is_unusable(
     start_app: Start, tmp_path: Path
 ) -> None:
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    card = app.find("newGroupCard")
+    card = app.find("newProjectCard")
     assert card.isEnabled() and card.property("disabledReason") != ""
     # The folder turns unusable while the app runs: the warning, the button and the card follow.
     shutil.rmtree(tmp_path / "data")
@@ -219,7 +224,7 @@ def test_the_new_group_card_is_disabled_with_its_reason_when_the_folder_is_unusa
     assert not card.isEnabled()
     Key, _ = keys()
     ctrl(app, Key.Key_N)
-    assert not open_state(app, "newGroupDialog")
+    assert not open_state(app, "newProjectDialog")
 
 
 def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
@@ -244,28 +249,28 @@ def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
     assert detail.property("color") != sentence[0].property("color")
 
 
-# --- F7: a slash in a group name is refused, never renamed ----------------------------------------
+# --- F7: a slash in a project name is refused, never renamed ----------------------------------------
 
 
 @pytest.mark.parametrize("name", ["a/b", "a\\b"])
-def test_a_slash_in_the_new_group_dialog_is_refused_with_a_sentence(
+def test_a_slash_in_the_new_project_dialog_is_refused_with_a_sentence(
     start_app: Start, tmp_path: Path, name: str
 ) -> None:
     Key, _ = keys()
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     ctrl(app, Key.Key_N)
-    app.wait_until(lambda: open_state(app, "newGroupDialog"), "the dialog")
+    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the dialog")
     app.type(name)
     app.key(Key.Key_Return)
-    field = app.find("newGroupName")
+    field = app.find("newProjectName")
     app.wait_until(lambda: field.property("errorText") != "", "the sentence")
     text = field.property("errorText")
-    assert "slash" in text and "Inside" in text
-    assert open_state(app, "newGroupDialog")
-    assert sorted(g["path"] for g in app.bridges.groups.groups) == [
+    assert "slash" in text and "Inside" not in text
+    assert open_state(app, "newProjectDialog")
+    assert sorted(g["path"] for g in app.bridges.projects.projects) == [
         "Curves",
-        "Curves/Device A",
+        "Device A",
         "Noise",
     ]
     assert app.warnings == []
@@ -284,7 +289,7 @@ def test_the_content_is_centred_right_of_the_side_bar_on_a_wide_window(
     app.settle()
     side = box(app.find("sidebar"))
     area_left, area_right = side[0] + side[2], 2560
-    for name in ("startHeader", "groupGrid"):
+    for name in ("startHeader", "projectGrid"):
         x, _, width, _ = box(app.find(name))
         assert abs((x - area_left) - (area_right - (x + width))) <= 2 * 8 + 2, name
     header = box(app.find("startHeader"))
@@ -297,7 +302,7 @@ def test_the_content_is_centred_right_of_the_side_bar_on_a_wide_window(
 # --- the live step: the first start's current step is itself the action -----------------------------
 
 
-@pytest.mark.parametrize("state", ["welcome", "nogroups"])
+@pytest.mark.parametrize("state", ["welcome", "noprojects"])
 @pytest.mark.parametrize("how", ["enter", "click"])
 def test_the_current_step_does_what_the_main_button_does(
     start_app: Start, tmp_path: Path, state: str, how: str
@@ -309,7 +314,7 @@ def test_the_current_step_does_what_the_main_button_does(
     else:
         populate(tmp_path / "data")
         app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
-        dialog = "newGroupDialog"
+        dialog = "newProjectDialog"
     steps = app.find("startSteps")
     live = steps.property("liveItem")
     assert live is not None and live.isEnabled() and live.isVisible()
@@ -321,7 +326,12 @@ def test_the_current_step_does_what_the_main_button_does(
     if how == "click":
         app.click(live)
     else:
-        app.key(Key.Key_Tab)  # the header button, then the step
+        for _ in range(
+            3
+        ):  # the header button, then the steps that can be done, in order
+            app.key(Key.Key_Tab)
+            if app.focus_item() == live:
+                break
         assert app.focus_item() == live
         assert app.ring_visible(live)
         app.key(Key.Key_Return)
@@ -340,7 +350,71 @@ def test_only_the_current_step_is_a_button(start_app: Start) -> None:
     assert len(buttons) == 1
 
 
-# --- the choices of a switch are radio buttons in a group -------------------------------------------
+def step_items(app: ShownApp) -> list:
+    return [
+        child
+        for child in map(checked, app.find("startSteps").childItems())
+        if child.property("stepState") is not None
+    ]
+
+
+def test_the_steps_tick_when_done_and_each_that_can_be_done_is_a_button(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = start_app()
+    assert [s.property("stepState") for s in step_items(app)] == [
+        "current",
+        "todo",
+        "todo",
+    ]
+    # With nobody yet only "Add yourself" can be done.
+    assert [s.property("isButton") for s in step_items(app)] == [True, False, False]
+
+
+@pytest.mark.parametrize("how", ["click", "keys"])
+def test_a_done_step_shows_its_tick_and_every_step_that_can_be_done_does_it(
+    start_app: Start, tmp_path: Path, how: str
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
+    first, second, third = step_items(app)
+    assert [s.property("stepState") for s in (first, second, third)] == [
+        "done",
+        "current",
+        "todo",
+    ]
+    tick = [i for i in descend(first, "stepTick") if i.isVisible()]
+    assert tick and not [i for i in descend(second, "stepTick") if i.isVisible()]
+    assert [s.property("isButton") for s in (first, second, third)] == [
+        True,
+        True,
+        False,
+    ]
+    for step, dialog in ((first, "newUserDialog"), (second, "newProjectDialog")):
+        if how == "click":
+            app.click(step)
+        else:
+            app.find("mainButton").forceActiveFocus()
+            while app.focus_item() != step:
+                app.key(Key.Key_Tab)
+            assert app.ring_visible(step)
+            app.key(Key.Key_Return)
+        app.wait_until(lambda: open_state(app, dialog), dialog)
+        app.key(Key.Key_Escape)
+        app.wait_until(
+            lambda: not app.find(dialog).property("visible"), f"{dialog} gone"
+        )
+    # The third cannot be done before a project exists: disabled, so a click does nothing.
+    assert not third.isEnabled()
+    app.click(third)
+    app.settle()
+    assert not open_state(app, "newUserDialog")
+    assert not open_state(app, "newProjectDialog")
+    assert app.warnings == []
+
+
+# --- the choices of a switch are radio buttons in a project -------------------------------------------
 
 
 def test_a_segmented_switch_is_a_group_of_radio_buttons(

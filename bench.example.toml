@@ -3,7 +3,7 @@
 
 # One table per instrument; its name (smu1) is yours to choose.
 [instruments.smu1]
-driver = "sim-source-meter"  # the plugin that talks to it (see: python -m nanoapp_core plugins)
+plugin = "sim-source-meter"  # the plugin that talks to it (see: python -m nanoapp_core plugins)
 address = "SIM::1"           # where to reach it: a VISA resource name for a real instrument
 
 # Limits are enforced by the driver's process, whatever the experiment asks for.

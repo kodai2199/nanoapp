@@ -32,7 +32,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 
 
@@ -102,7 +102,7 @@ def set_times(calls):
 def test_the_maximum_voltage_itself_is_allowed_and_a_little_beyond_it_is_not(
     make_rig, tmp_path
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", limits(top=2.0))))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", limits(top=2.0))))
     assert refused(rig.live.set, "gate", "2.0001") == ("beyond-limit", 2.0)
     assert refused(rig.live.set, "gate", "-2.0001") == ("beyond-limit", 2.0)
     rig.live.set("gate", "2")
@@ -117,10 +117,10 @@ def test_the_maximum_voltage_itself_is_allowed_and_a_little_beyond_it_is_not(
 def test_the_step_delay_bound_is_exactly_sixty_seconds(
     make_rig, tmp_path, text, allowed
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", limits())))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", limits())))
     if allowed:
         rig.live.set_limit("gate", "step_delay", text)
-        saved = bench.load_group(rig.bench_path).roles["gate"].limits
+        saved = bench.load_project(rig.bench_path).roles["gate"].limits
         assert saved["step_delay"] == 60.0
     else:
         assert refused(rig.live.set_limit, "gate", "step_delay", text) == (
@@ -132,7 +132,7 @@ def test_the_step_delay_bound_is_exactly_sixty_seconds(
 def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
     make_rig, tmp_path
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", {"max_voltage": 5.0})))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", {"max_voltage": 5.0})))
     assert rig.role("gate").limits_state == "incomplete"
     assert refused(rig.live.set, "gate", "1") == ("no-limits", "gate")
     assert not rig.role("gate").can_set
@@ -152,7 +152,7 @@ def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
 def test_a_step_never_exceeds_max_step_when_it_does_not_divide_the_change(
     make_rig, tmp_path
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", limits(step=0.3))))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", limits(step=0.3))))
     rig.live.set("gate", "1")
     finished(rig)
     sent = volts(rig)
@@ -163,7 +163,7 @@ def test_a_step_never_exceeds_max_step_when_it_does_not_divide_the_change(
 def test_a_walk_goes_on_from_the_last_voltage_it_set_and_does_not_measure_again(
     make_rig, tmp_path
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", limits())))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", limits())))
     rig.live.set("gate", "1")
     finished(rig)
     # the only way to tell a walk asked the instrument: now the instrument cannot answer
@@ -177,7 +177,7 @@ def test_a_walk_goes_on_from_the_last_voltage_it_set_and_does_not_measure_again(
 def test_the_final_safe_of_a_zero_waits_for_the_step_delay(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", limits(delay=4.0))))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", limits(delay=4.0))))
     rig.live.set("gate", "1")
     finished(rig)
     calls = spy(rig, monkeypatch)
@@ -189,7 +189,7 @@ def test_the_final_safe_of_a_zero_waits_for_the_step_delay(
     assert safe_at - max(set_times(calls)) >= 4.0 - 1e-9
 
 
-# what a person typed is never saved
+# what a user typed is never saved
 
 
 def snapshot(root):
@@ -213,7 +213,7 @@ def accepts(node, folder):
 
 
 def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
-    rig = connected(make_rig, tmp_path, group(gate="m1:a", drain=("m1:b", FULL)))
+    rig = connected(make_rig, tmp_path, project(gate="m1:a", drain=("m1:b", FULL)))
     before = snapshot(tmp_path)
     rig.live.warn("gate")
     rig.now = 10.0
@@ -244,7 +244,7 @@ def test_disconnect_remove_and_a_new_address_are_refused_busy_during_a_walk(
     rig = connected(
         make_rig,
         tmp_path,
-        group(gate=("m1:a", limits(delay=4.0)), drain=("m1:b", FULL)),
+        project(gate=("m1:a", limits(delay=4.0)), drain=("m1:b", FULL)),
     )
     rig.live.set("gate", "0.5")
     finished(rig)
@@ -276,7 +276,7 @@ def test_a_zero_walks_every_bound_channel_of_one_instrument(
     make_rig, tmp_path, monkeypatch
 ):
     rig = connected(
-        make_rig, tmp_path, group(gate=("m1:a", FULL), drain=("m1:b", FULL))
+        make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.set("gate", "1")
     rig.live.set("drain", "2")
@@ -294,7 +294,7 @@ def test_a_zero_walks_every_bound_channel_of_one_instrument(
 def failing_zero(make_rig, tmp_path, monkeypatch):
     """Gate and drain at 1 V; in the zero, the step of gate from 0.5 to 0 V raises."""
     rig = connected(
-        make_rig, tmp_path, group(gate=("m1:a", FULL), drain=("m1:b", FULL))
+        make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.set("gate", "1")
     rig.live.set("drain", "1")
@@ -345,7 +345,7 @@ def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
     make_rig, tmp_path, monkeypatch
 ):
     rig = connected(
-        make_rig, tmp_path, group(gate=("m1:a", FULL), drain=("m1:b", FULL))
+        make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.set("gate", "1")
     finished(rig)
@@ -363,7 +363,7 @@ def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
 def test_a_zero_ended_early_reports_a_channel_left_up_as_lost(
     make_rig, tmp_path, monkeypatch
 ):
-    rig = connected(make_rig, tmp_path, group(gate=("m1:a", FULL)))
+    rig = connected(make_rig, tmp_path, project(gate=("m1:a", FULL)))
     rig.live.set("gate", "1")
     finished(rig)
     # the agent may meet the lost instrument before the status notice has been taken:
@@ -385,7 +385,7 @@ def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
     make_rig, tmp_path, monkeypatch
 ):
     rig = connected(
-        make_rig, tmp_path, group(gate=("m1:a", FULL), drain=("m1:b", FULL))
+        make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
     )
     rig.live.disconnect("m1")
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")

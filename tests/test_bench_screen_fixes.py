@@ -221,8 +221,8 @@ def test_only_enter_on_an_item_of_the_open_list_binds(bench_screen: Make) -> Non
 # --- the three limit labels never elide at the default window width --------------------------
 
 LABELS = {
-    "en": ["Maximum voltage", "Largest step", "Step delay"],
-    "it": ["Tensione massima", "Passo massimo", "Ritardo tra passi"],
+    "en": ["Maximum voltage", "Largest jump", "Wait between steps"],
+    "it": ["Tensione massima", "Salto massimo", "Attesa tra i passi"],
 }
 LONG_FORM = {"en": "Delay between steps", "it": "Ritardo tra i passi"}
 
@@ -240,7 +240,10 @@ def _texts(handle: Handle) -> list[Text]:
     return [
         Text(
             t.property("text"),
-            fits(t) if t.property("implicitWidth") is not None else True,
+            fits(t)
+            if t.property("implicitWidth") is not None
+            and not t.property("wrap")  # a wrapped text is never cut
+            else True,
             t.property("contentWidth") is not None,
         )
         for t in walk(handle.item(), "the texts of a card")
@@ -285,15 +288,15 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
             what=f"stop from {kind}",
         )
         assert screen.live.called("stop")[-1] == ("gate",)
-        assert screen.shown.bridges.shell.group != ""
-    # a card that is not walking: Esc does not stop anything, it leaves the group as usual
+        assert screen.shown.bridges.shell.project != ""
+    # a card that is not walking: Esc does not stop anything, it leaves the project as usual
     drain = screen.card("drain")
     field = drain.named_below("limitField")
     screen.focus_on(screen.field(field))
     stops = len(screen.live.called("stop"))
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
+        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
         what="Esc leaves",
     )
     assert len(screen.live.called("stop")) == stops

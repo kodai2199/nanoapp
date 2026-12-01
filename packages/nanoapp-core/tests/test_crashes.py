@@ -15,7 +15,7 @@ import pytest
 from nanoapp_core.instruments import State
 from nanoapp_core.record import JOURNAL
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import Refused
+from nanoapp_core.runner import Refused
 from nanoapp_core.table import open_run
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +29,7 @@ def load(name, path):
     return module
 
 
-helpers = load("test_session_helpers", HERE / "test_session.py")
+helpers = load("test_runner_helpers", HERE / "test_runner.py")
 filemeter = helpers.filemeter
 alive = helpers.alive
 steps_within = helpers.steps_within
@@ -67,7 +67,7 @@ def bench(tmp_path, roles=None, second=False, **instrument):
     extra = {}
     if second:
         extra["n"] = {
-            "driver": "file-source-meter",
+            "plugin": "file-source-meter",
             "address": str(tmp_path / "n"),
             "connect_timeout": 5,
             "check_every": 0,
@@ -87,7 +87,7 @@ def driver_pid(rig, name="m"):
 
 
 def start_slow(rig, params=LONG):
-    run = rig.session.start(exp("sweep"), params)
+    run = rig.runner.start(exp("sweep"), params)
     rig.wait_for(lambda events: rig.count_points() >= 1)
     return run
 
@@ -111,7 +111,7 @@ def test_a_killed_driver_is_started_again_and_made_safe(make, tmp_path):
     rig = make(bench(tmp_path))
     directory = tmp_path / "m"
     start_slow(rig)
-    pids = rig.session.worker_pids()
+    pids = rig.runner.worker_pids()
     (pid,) = set(pids) - set(rig.experiment_pids())
     os.kill(pid, signal.SIGKILL)
     result = rig.finish()
@@ -122,7 +122,7 @@ def test_a_killed_driver_is_started_again_and_made_safe(make, tmp_path):
     assert filemeter.connects(directory) == 2
     assert filemeter.last(directory) == ZERO
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
-    assert rig.session.instruments()["m"].state is State.CONNECTED
+    assert rig.runner.instruments()["m"].state is State.CONNECTED
     assert_safe_story(rig)
     again = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
     assert again.state is RunState.DONE and again.run != result.run
@@ -145,7 +145,7 @@ def test_a_hung_driver_is_killed_started_again_and_made_safe(make, tmp_path):
     wait_gone([old])
     assert filemeter.connects(directory) == 2
     assert filemeter.last(directory) == ZERO
-    assert rig.session.instruments()["m"].state is State.CONNECTED
+    assert rig.runner.instruments()["m"].state is State.CONNECTED
     assert_safe_story(rig)
 
 
@@ -169,11 +169,11 @@ def test_a_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path
     assert final.data["safe"] is False and final.data["not_safe"] == [entry]
     assert entry in core_logs(rig)
     assert filemeter.connects(directory) == 1
-    assert rig.session.instruments()["m"].state is State.NOT_REACHABLE
-    # the session and the other instrument go on
+    assert rig.runner.instruments()["m"].state is State.NOT_REACHABLE
+    # the runner and the other instrument go on
     other = rig.run(exp("asks"))
     assert other.state is RunState.DONE and other.safe
-    assert rig.session.instruments()["n"].state is State.CONNECTED
+    assert rig.runner.instruments()["n"].state is State.CONNECTED
 
 
 def test_a_hung_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path):
@@ -189,7 +189,7 @@ def test_a_hung_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp
     assert result.state is RunState.FAILED and result.safe is False
     assert len(result.not_safe) == 1
     assert "connect told to fail" in result.not_safe[0]
-    assert rig.session.instruments()["m"].state is State.NOT_REACHABLE
+    assert rig.runner.instruments()["m"].state is State.NOT_REACHABLE
 
 
 # D. two instruments, one lost for good
@@ -210,7 +210,7 @@ def test_the_other_instrument_is_made_safe_when_one_is_lost(make, tmp_path):
     assert filemeter.voltages(other), "the drain was never set"
     assert filemeter.last(other) == ZERO
     assert steps_within(filemeter.voltages(other), SLOW["max_step"])
-    assert rig.session.instruments()["n"].state is State.CONNECTED
+    assert rig.runner.instruments()["n"].state is State.CONNECTED
 
 
 # E. lost during safe itself
@@ -239,28 +239,28 @@ HOST = """
 import json, sys, threading, time
 from pathlib import Path
 from nanoapp_core import bench
-from nanoapp_core.session import SaveTo, Session, Settings
+from nanoapp_core.runner import SaveTo, Runner, Settings
 
-data, folders, params, mode, group = (json.loads(a) for a in sys.argv[1:6])
+data, folders, params, mode, project = (json.loads(a) for a in sys.argv[1:6])
 first = threading.Event()
-session = Session(
+runner = Runner(
     [Path(p) for p in folders],
     bench.parse(data),
     on_event=lambda e: first.set() if e.kind == "points" else None,
     settings=Settings(env={"offline": True, "python": sys.executable}),
 )
-save = SaveTo(Path(group), {"folder": "u", "name": "U"}, "g") if group else None
-session.start("scenarios:scenarios:sweep", params, save=save)
+save = SaveTo(Path(project), {"folder": "u", "name": "U"}, "g") if project else None
+runner.start("scenarios:scenarios:sweep", params, save=save)
 if mode == "finished":
-    session.wait(60)
+    runner.wait(60)
 else:
     first.wait(60)
-print(json.dumps(session.worker_pids()), flush=True)
+print(json.dumps(runner.worker_pids()), flush=True)
 time.sleep(300)
 """
 
 
-def start_host(tmp_path, params, mode, group=None):
+def start_host(tmp_path, params, mode, project=None):
     host = subprocess.Popen(
         [
             sys.executable,
@@ -270,7 +270,7 @@ def start_host(tmp_path, params, mode, group=None):
             json.dumps([str(PLUGINS)]),
             json.dumps(params),
             json.dumps(mode),
-            json.dumps(str(group) if group else None),
+            json.dumps(str(project) if project else None),
         ],
         stdout=subprocess.PIPE,
         text=True,
@@ -321,11 +321,11 @@ def test_a_run_saved_by_the_killed_app_opens_as_interrupted_with_its_points(
     host_pids, tmp_path
 ):
     hosts, leftovers = host_pids
-    group = tmp_path / "data" / "u" / "g"
-    host, pids = start_host(tmp_path, {"stop": 200, "step": 1}, "running", group)
+    project = tmp_path / "data" / "u" / "g"
+    host, pids = start_host(tmp_path, {"stop": 200, "step": 1}, "running", project)
     hosts.append(host)
     leftovers.extend(pids)
-    (folder,) = [p for p in group.iterdir() if (p / "run.json").is_file()]
+    (folder,) = [p for p in project.iterdir() if (p / "run.json").is_file()]
     deadline = time.monotonic() + WAIT
     while (
         not (folder / JOURNAL).is_file() or not (folder / JOURNAL).stat().st_size
@@ -367,26 +367,26 @@ def test_a_role_the_driver_does_not_play_is_refused_before_anything_starts(
     roles = {"stage": "m:a"}
     rig = make(bench(tmp_path, roles=roles))
     with pytest.raises(Refused) as caught:
-        rig.session.start(exp("needs_stage"))
+        rig.runner.start(exp("needs_stage"))
     assert "stage" in str(caught.value) and "Thermometer" in str(caught.value)
     assert "file-source-meter" in str(caught.value)
-    assert rig.session.worker_pids() == []
+    assert rig.runner.worker_pids() == []
     assert filemeter.connects(tmp_path / "m") == 0
-    assert rig.session.wait(0.1) is None
+    assert rig.runner.wait(0.1) is None
 
 
-# H. the workers of the session
+# H. the workers of the runner
 
 
 def test_worker_pids_follow_the_workers(make, tmp_path):
     rig = make(bench(tmp_path))
-    assert rig.session.worker_pids() == []
+    assert rig.runner.worker_pids() == []
     start_slow(rig)
-    during = rig.session.worker_pids()
+    during = rig.runner.worker_pids()
     assert len(during) == 2 and len(set(during)) == 2
     assert set(rig.experiment_pids()) <= set(during)
-    rig.session.stop()
+    rig.runner.stop()
     rig.finish()
-    assert rig.session.worker_pids() == [driver_pid(rig)]
-    rig.session.close()
-    assert rig.session.worker_pids() == []
+    assert rig.runner.worker_pids() == [driver_pid(rig)]
+    rig.runner.close()
+    assert rig.runner.worker_pids() == []

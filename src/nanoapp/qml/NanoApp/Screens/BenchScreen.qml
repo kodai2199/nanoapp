@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // The bench: the header with its state and main action, then the instruments of this PC and the channels
-// of this group. It shows what `Bench` says and passes what is typed or clicked back; it decides nothing.
+// of this project. It shows what `Bench` says and passes what is typed or clicked back; it decides nothing.
 FocusScope {
     id: root
     objectName: "benchScreen"
@@ -18,12 +18,16 @@ FocusScope {
     readonly property alias body: body
     readonly property bool overlayOpen: addSheet.opened || dialogs.opened || warning.opened || zeroing.opened
     readonly property bool leaving: zeroing.opened
+    // A run has the instruments (the core's `lent`): what it would refuse "in-run" is shown disabled, in one place.
+    readonly property bool inRun: Bench.lent
+    // The last control of the cards that had the focus: when a run disables it the focus goes to the main item.
+    property Item heldFocus
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // Where the focus is: "overlay", "grid", "card" or "other"; the status line follows it.
     readonly property string section: overlayOpen ? "overlay"  // lint-ok: a code or a format, not shown
         : holds(grid, focused) ? "grid" : holds(cards, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
-    readonly property Item firstItem: zeroButton.visible && zeroButton.enabled ? zeroButton
-        : mainButton.visible ? mainButton : grid.visible ? grid : null
+    readonly property Item firstItem: header.firstLink ?? (zeroButton.visible && zeroButton.enabled ? zeroButton
+        : mainButton.visible ? mainButton : grid.visible ? grid : null)
     property Item lastItem
     readonly property int instrumentCount: Bench.instruments.length
     readonly property var current: Bench.instruments[grid.currentIndex]
@@ -51,7 +55,7 @@ FocusScope {
     }
     readonly property var hints: {
         const find = { keys: [KeyLabels.ctrlK], label: qsTr("find") }
-        const groups = { keys: [KeyLabels.esc], label: qsTr("groups") }
+        const projects = { keys: [KeyLabels.esc], label: qsTr("projects") }
         const add = { keys: [KeyLabels.ctrlI], label: qsTr("add instrument") }
         const tab = { keys: [KeyLabels.tab], label: qsTr("next field") }
         const pick = [{ keys: KeyLabels.vertical, label: qsTr("move") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
@@ -80,13 +84,13 @@ FocusScope {
                           add]
             if (picked)
                 keys.push({ keys: [KeyLabels.del], label: qsTr("remove") })
-            return keys.concat([find, groups])
+            return keys.concat([find, projects])
         }
         if (section === "card") {
             const what = enterLabel(focusKind)
-            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what }]).concat([add, find, groups])
+            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what }]).concat([add, find, projects])
         }
-        return Bench.active ? [add, find, groups] : [find, groups]
+        return Bench.active ? [add, find, projects] : [find, projects]
     }
     // The bridge's clock (`Bench.now()`): "Preparing the driver" counts from `since` on it. It ticks only while
     // some instrument is preparing and the screen is shown.
@@ -202,7 +206,7 @@ FocusScope {
     }
 
     function openAdd() {
-        if (Bench.active && !root.overlayOpen)
+        if (Bench.active && !root.overlayOpen && !root.inRun)
             addSheet.open()
     }
 
@@ -241,6 +245,16 @@ FocusScope {
         return true
     }
 
+    // The checklist's step: the focus goes where it is done.
+    function goToStep(step) {
+        if (step === "instruments")
+            root.focusMain()
+        else if (step === "roles")
+            root.chooseChannels()
+        else if (!root.limitsOf(Bench.todo.code === "set-limits" ? Bench.todo.name : (Bench.roles[0]?.name ?? "")))
+            root.focusMain()
+    }
+
     function chooseChannels() {
         const index = roleModel.count > 0 ? Bench.roles.findIndex(entry => entry.channel === "") : -1
         if (!root.focusCard(index >= 0 ? index : 0))
@@ -250,12 +264,16 @@ FocusScope {
     function limitsOf(role) {
         const index = Bench.roles.findIndex(entry => entry.name === role)
         const card = index >= 0 ? cardRepeater.itemAt(index) as BenchChannelCard : null
-        if (card && card.firstLimit)
-            card.firstLimit.field.forceActiveFocus(Qt.TabFocusReason)
+        if (!card || !card.firstLimit)
+            return false
+        card.firstLimit.field.forceActiveFocus(Qt.TabFocusReason)
+        return true
     }
 
     function activate(index) {
         const item = Bench.instruments[index]
+        if (root.inRun)
+            return
         if (!item)
             root.openAdd()
         else if (item.status === "ok")
@@ -265,12 +283,17 @@ FocusScope {
     }
 
     function mainAction() {
-        if (Bench.nextStep === "add-instrument")
+        const code = Bench.todo.code
+        if (code === "experiments")
+            Shell.setSection("experiments") // lint-ok: a code, not shown
+        else if (code === "add-instrument")
             root.openAdd()
-        else if (Bench.nextStep === "choose-channels")
+        else if (code === "choose-channel")
             root.chooseChannels()
-        else if (Bench.nextStep === "connect")
+        else if (code === "connect")
             Bench.connectAll()
+        else if (code === "set-limits")
+            root.limitsOf(Bench.todo.name)
     }
 
     function usable(item) {
@@ -302,7 +325,22 @@ FocusScope {
             body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
     }
 
+    onInRunChanged: Qt.callLater(root.settleLock)
+
+    function settleLock() {
+        const held = root.heldFocus
+        // A control that disables gives the focus up to the item around the cards (or to none).
+        if (root.inRun && held && !root.usable(held) && (!root.focused || root.holds(root.focused, cards))) {
+            root.heldFocus = null
+            root.focusMain()
+        }
+    }
+
     onFocusedChanged: {
+        if (root.holds(cards, root.focused))
+            root.heldFocus = root.focused
+        else if (root.focused && !root.holds(root.focused, cards))
+            root.heldFocus = null
         root.lastItem = root.findLast()
         root.reveal(root.focused)
     }
@@ -405,25 +443,32 @@ FocusScope {
         height: root.height - Theme.contentPadding
 
         AppContentHeader {
+            id: header
             objectName: "benchHeader"
+            wrapTexts: true
+            prevItem: root.prevItem
+            nextItem: zeroButton.visible && zeroButton.enabled ? zeroButton : mainButton.visible ? mainButton : grid.visible ? grid : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-            crumbs: [Shell.userName, Shell.group.split("/").join(" / ")]
+            crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            linkedCrumbs: [0]
+            onCrumbPicked: Bench.leave()
             title: qsTr("Bench")
+            subtitle: BenchWords.nextText(Bench.todo)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 
             detail: AppStateDot {
                 objectName: "benchStatus"
                 maxLines: 1
-                status: Bench.opening ? "busy" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
+                status: Bench.opening ? "busy" : root.inRun ? "accent" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
                 text: {
                     if (Bench.opening)
                         return qsTr("Opening the bench…")
-                    if (Bench.ready) {
+                    if (Bench.ready || root.inRun) {
                         const bound = Bench.roles.filter(entry => entry.channel !== "")
                             .map(entry => qsTr("%1 %2").arg(entry.name).arg(BenchWords.channelName(entry.channel))).join(", ")
                         // Never a plain "Ready" while a channel is away from zero: the voltage comes first.
-                        const parts = [qsTr("Ready")]
+                        const parts = [BenchWords.readyWord(root.inRun)]
                         if (root.away.length > 0)
                             parts.push(root.away.join(", "))
                         if (bound !== "") {
@@ -444,23 +489,56 @@ FocusScope {
                 id: zeroButton
                 objectName: "zeroButton"
                 text: Bench.zeroing && Bench.zeroRemaining > 0
-                    ? qsTr("Outputs to zero · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("Outputs to zero")
+                    ? qsTr("All outputs to 0 V · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("All outputs to 0 V")
                 large: true
-                enabled: Bench.canZero && !Bench.zeroing
+                enabled: Bench.canZero && !Bench.zeroing && !root.inRun
                 busy: Bench.zeroing
-                KeyNavigation.backtab: root.prevItem
+                HoverHandler {
+                    id: zeroHover
+                }
+                AppToolTip {
+                    objectName: "zeroReason"
+                    text: BenchWords.zeroReason(root.inRun)
+                    visible: zeroHover.hovered && !zeroButton.enabled && !Bench.zeroing
+                }
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
                 onClicked: Bench.zero()
             }
             AppButton {
                 id: mainButton
                 objectName: "mainButton"
-                visible: Bench.nextStep !== ""
-                text: Bench.nextStep === "add-instrument" ? qsTr("Add instrument")
-                    : Bench.nextStep === "choose-channels" ? qsTr("Choose channels") : qsTr("Connect")
+                visible: Bench.todo.code !== ""
+                text: BenchWords.nextVerb(Bench.todo.code)
                 variant: "accent"
                 large: true
-                keys: Bench.nextStep === "add-instrument" ? [KeyLabels.ctrlI] : Bench.nextStep === "connect" ? [KeyLabels.enter] : []
+                keys: Bench.todo.code === "experiments" || Bench.todo.code === "connect" ? [KeyLabels.enter] : Bench.todo.code === "add-instrument" ? [KeyLabels.ctrlI] : []
                 onClicked: root.mainAction()
+            }
+        }
+
+        RowLayout {
+            id: checklist
+            objectName: "benchChecklist"
+            // On an empty bench the numbered first-use steps below say the same three steps.
+            visible: Bench.instruments.length > 0 && Bench.steps.some(item => !item.done)
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
+
+            Repeater {
+                model: Bench.steps
+
+                AppButton {
+                    required property int index
+                    required property var modelData
+
+                    objectName: BenchWords.stepName(modelData.name)
+                    text: qsTr("%1 %2").arg(index + 1).arg(BenchWords.stepTitle(modelData.name))
+                    readonly property string tick: modelData.done ? "check" : "" // lint-ok: an icon name, not shown
+                    iconName: tick
+                    enabled: !root.inRun
+                    onClicked: root.goToStep(modelData.name)
+                }
             }
         }
 
@@ -506,7 +584,7 @@ FocusScope {
                     visible: root.notSafe.length > 0
                     tone: "error"
                     text: root.notSafeBanner.text
-                    actionLabel: root.notSafeBanner.back ? qsTr("Outputs to zero") : qsTr("Try again")
+                    actionLabel: root.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
                     actionButton.objectName: "notSafeAction"
                     onAction: Bench.zero()
                     Layout.fillWidth: true
@@ -525,15 +603,15 @@ FocusScope {
                     objectName: "noDriver"
                     visible: root.noDriver
                     iconName: "info"
-                    title: qsTr("No driver to choose from")
-                    text: qsTr("A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.")
+                    title: qsTr("No instrument models to choose from")
+                    text: qsTr("Instrument models come in plugins. NanoApp looks for plugins in %1.")
                         .arg(Bench.pluginFolders.join(", "))
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight + Theme.space6
 
                     AppButton {
-                        objectName: "lookAgain"
-                        text: qsTr("Look again")
+                        objectName: "refreshButton"
+                        text: qsTr("Refresh")
                         onClicked: Bench.reload()
                     }
                     AppButton {
@@ -551,7 +629,7 @@ FocusScope {
                     Layout.maximumWidth: Theme.finderWidth
                     steps: [
                         { title: qsTr("Add an instrument"), text: qsTr("Find one, or give its address."), state: "current" },
-                        { title: qsTr("Choose channels"), text: qsTr("Say which channel each role of the group uses."), state: "todo" },
+                        { title: qsTr("Choose channels"), text: qsTr("Say which channel each role of the project uses."), state: "todo" },
                         { title: qsTr("Set limits"), text: qsTr("The most each channel may be asked for."), state: "todo" }
                     ]
                 }
@@ -579,8 +657,13 @@ FocusScope {
                     Layout.bottomMargin: -margin
                     KeyNavigation.tab: null
                     onActivated: index => root.activate(index)
-                    onRemoveRequested: index => dialogs.askRemove(Bench.instruments[index])
+                    onRemoveRequested: index => {
+                        if (!root.inRun)
+                            dialogs.askRemove(Bench.instruments[index])
+                    }
                     onMenuRequested: (index, where) => {
+                        if (root.inRun)
+                            return
                         grid.currentIndex = index
                         grid.forceActiveFocus(Qt.MouseFocusReason)
                         dialogs.openMenu(Bench.instruments[index], grid.cardAt(index), where)
@@ -595,6 +678,7 @@ FocusScope {
                         objectName: "instrumentCard"
                         name: modelData.name
                         tag: modelData.simulated ? qsTr("Simulated") : ""
+                badge: BenchWords.inRunTag(root.inRun)
                         description: BenchWords.instrumentDescription(modelData)
                         address: modelData.address
                         status: modelData.status
@@ -603,7 +687,8 @@ FocusScope {
                             ? BenchWords.needsText(modelData.needs) : ""
                         channels: modelData.state === "connected" ? modelData.channels.map(item => item.split(":").pop()) : []
                         actionText: modelData.state === "not reachable" || modelData.state === "not responding" ? qsTr("Try again") : ""
-                        hasMenu: true
+                        hasMenu: !root.inRun
+                        enabled: !root.inRun
                         menuLabel: qsTr("Instrument menu")
                         onActionClicked: Bench.connectInstrument(modelData.name)
                     }
@@ -611,6 +696,7 @@ FocusScope {
                         objectName: "addInstrumentCard"
                         text: qsTr("Add instrument")
                         keys: [KeyLabels.ctrlI]
+                        enabled: !root.inRun
                         implicitHeight: Theme.instrumentCardHeight
                         onClicked: root.openAdd()
                     }
@@ -618,10 +704,18 @@ FocusScope {
 
                 AppLabel {
                     visible: Bench.roles.length > 0
-                    text: qsTr("Channels · this group")
+                    text: qsTr("Roles · this project")
                     role: "caps"
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.space4
+                }
+                AppLabel {
+                    objectName: "rolesNeed"
+                    visible: text !== ""
+                    text: BenchWords.rolesNeed(Bench.roles)
+                    role: "detail"
+                    wrap: true
+                    Layout.fillWidth: true
                 }
                 GridLayout {
                     id: cards
@@ -641,6 +735,7 @@ FocusScope {
                             required property var model
 
                             entry: model.entry
+                            locked: root.inRun
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.alignment: Qt.AlignTop

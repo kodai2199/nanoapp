@@ -1,0 +1,240 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// The way out of a project (or the window's close button) while a run goes or entries wait:
+// asks first (`Run.leaving` "asking"), then shows the run being stopped ("stopping", with a
+// "Leave anyway" once `Run.leaveCanForce`), and a run that would not end ("stuck"). When the run
+// has ended the sheet goes away and the outputs-to-zero sheet (ZeroingSheet) takes over. After
+// a forced way out it says what was left behind. It cannot be dismissed by a click outside.
+AppDialog {
+    id: root
+    objectName: "leavingSheet"
+
+    // What is shown: the last state of `Run.leaving` (kept while the sheet fades out), or "left".
+    property string mode: ""
+    // The question as it was last asked (`Run.leaveFacts` is empty again once it is answered).
+    property var facts: ({})
+    // What the forced way out left behind: `{title, workers, instruments, notSafe}`.
+    property var behind: ({})
+    property bool behindOpen: false
+    readonly property bool asking: root.mode === "asking"
+    readonly property bool stopping: root.mode === "stopping"
+    readonly property bool stuck: root.mode === "stuck"
+    readonly property bool left: root.mode === "left"
+    readonly property bool running: root.facts.running === true
+    readonly property int waiting: root.facts.waiting ?? 0
+    readonly property bool needed: Run.leaving !== "" || root.behindOpen
+    // The roles the run uses that hold a channel, with the readings going down.
+    readonly property var used: Run.usedRoles.map(name => Bench.roles.find(item => item.name === name)).filter(item => item !== undefined && item.channel !== "")
+
+    function reading(entry): string {
+        return (entry.readings ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")
+    }
+
+    function show() {
+        if (!root.opened)
+            root.open()
+    }
+
+    title: root.left ? qsTr("The project was closed")
+        : root.stuck ? qsTr("The run would not end")
+        : root.stopping ? qsTr("Stopping the run…")
+        : qsTr("Leave now?")
+    closePolicy: root.asking || root.left ? Popup.CloseOnEscape : Popup.NoAutoClose
+    // Never on "Leave anyway" (the danger button): where it is offered the focus starts on the sheet itself
+    // and the user Tabs to it; Enter on the sheet does nothing.
+    initialFocus: root.left ? closeButton : root.asking ? stayButton : root.contentItem
+    width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
+    onNeededChanged: {
+        // `visible`, not `opened`: a close asked while the sheet still fades in must not be lost.
+        if (needed)
+            show()
+        else if (visible)
+            close()
+    }
+    Component.onCompleted: if (needed) show()
+
+    Connections {
+        target: Run
+        function onLeavingChanged() {
+            if (Run.leaving !== "") {
+                root.mode = Run.leaving
+                root.behindOpen = false
+                root.focusFirst()
+            }
+        }
+        function onLeaveFactsChanged() {
+            if (Run.leaving !== "")
+                root.facts = Run.leaveFacts
+        }
+        function onRefused(action, code, detail) {
+            if (action !== "leaveAnyway" || code !== "abandoned")
+                return
+            root.behind = detail
+            root.mode = "left"  // lint-ok: a code of the sheet's mode, not shown
+            root.behindOpen = true
+            root.show()
+            root.focusFirst()
+        }
+    }
+    // Esc closes the sheet while it asks: that is Stay.
+    Connections {
+        target: root
+        function onAboutToHide() {
+            if (Run.leaving === "asking")
+                Run.leaveStay()
+        }
+        function onClosed() {
+            root.behindOpen = false
+        }
+    }
+
+    // A button that goes away or comes takes the focus it had to the one the new state wants.
+    function focusFirst() {
+        Qt.callLater(() => {
+            if (!root.opened)
+                return
+            const target = root.left ? closeButton : root.asking ? stayButton : root.contentItem
+            if (target && target.visible)
+                target.forceActiveFocus(Qt.TabFocusReason)
+        })
+    }
+
+    AppLabel {
+        objectName: "leavingRun"
+        visible: root.asking && root.running
+        text: ExperimentWords.leaveRun(root.facts.title ?? "")
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leavingQueue"
+        visible: root.asking && root.waiting > 0
+        text: ExperimentWords.leaveQueue(root.waiting)
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leavingQueueOn"
+        visible: root.asking && !root.running && root.facts.queueOn === true
+        text: ExperimentWords.leaveQueueOn()
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leavingState"
+        visible: root.stopping
+        text: RunWords.going(Run.state)
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leavingReason"
+        visible: root.stuck
+        text: ExperimentWords.leaveReason(Run.leaveReason)
+        color: Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+    }
+    Repeater {
+        model: root.stopping || root.stuck ? root.used : []
+        RowLayout {
+            id: row
+            objectName: "leavingRow"
+            required property var modelData
+            spacing: Theme.space3
+            Layout.fillWidth: true
+            AppStateDot {
+                status: "idle"
+                text: row.modelData.name
+                Layout.fillWidth: true
+            }
+            AppLabel {
+                objectName: "leavingReading"
+                text: root.reading(row.modelData)
+                color: Theme.textMuted
+                font.features: Theme.tabularDigits
+            }
+        }
+    }
+    AppLabel {
+        objectName: "leavingForceNote"
+        visible: forceButton.visible
+        text: ExperimentWords.leaveForce(root.stuck)
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    // After a forced way out.
+    AppLabel {
+        objectName: "leftRun"
+        visible: root.left
+        text: ExperimentWords.leftRun(root.behind.title ?? "")
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leftWorkers"
+        visible: root.left && (root.behind.workers ?? []).length > 0
+        text: ExperimentWords.leftWorkers((root.behind.workers ?? []).length)
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leftInstruments"
+        visible: root.left && (root.behind.instruments ?? []).length > 0
+        text: ExperimentWords.leftInstruments(root.behind.instruments ?? [])
+        wrap: true
+        color: Theme.textSecondary
+        Layout.fillWidth: true
+    }
+    Repeater {
+        model: root.left ? (root.behind.notSafe ?? []) : []
+        AppLabel {
+            required property string modelData
+            objectName: "leftNotSafe"
+            text: modelData
+            wrap: true
+            color: Theme.danger
+            Layout.fillWidth: true
+        }
+    }
+
+    buttons: [
+        AppButton {
+            id: stayButton
+            objectName: "leavingStay"
+            visible: root.asking
+            text: qsTr("Stay")
+            onClicked: Run.leaveStay()
+        },
+        AppButton {
+            objectName: "leavingConfirm"
+            visible: root.asking
+            text: ExperimentWords.leaveConfirm(root.running)
+            variant: "accent"
+            onClicked: Run.leaveConfirm()
+        },
+        AppButton {
+            id: forceButton
+            objectName: "leavingForce"
+            visible: (root.stopping && Run.leaveCanForce) || root.stuck
+            text: qsTr("Leave anyway")
+            variant: "danger"
+            onClicked: Run.leaveAnyway()
+        },
+        AppButton {
+            id: closeButton
+            objectName: "leavingClose"
+            visible: root.left
+            text: qsTr("Close")
+            onClicked: root.close()
+        }
+    ]
+}

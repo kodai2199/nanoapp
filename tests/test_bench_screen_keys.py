@@ -13,6 +13,7 @@ from nanoapp import _bench_fake as bench_fake
 from tests.bench_screen_support import Make, Screen, accessible, ready
 from tests.bridges_support import until
 from tests.item_walk import address_of, checked, walk
+from tests.key_support import ctrl_cap
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
@@ -176,8 +177,8 @@ def press_hint(screen: Screen, label: str, section: str) -> None:
         until(lambda: "choose" in hints(screen), what="the list open")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: "choose" not in hints(screen), what="the list closed")
-    elif label == "groups":
-        return  # leaves the group: pressed last by the caller
+    elif label == "projects":
+        return  # leaves the project: pressed last by the caller
     else:
         pytest.fail(f"a hint nobody tests: {label!r}")
     if opened(screen):
@@ -187,10 +188,12 @@ def press_hint(screen: Screen, label: str, section: str) -> None:
 def leave_by_hint(screen: Screen) -> None:
     screen.key(Qt.Key.Key_Escape)
     if (
-        screen.shown.bridges.shell.group != ""
+        screen.shown.bridges.shell.project != ""
     ):  # a field with unsaved text took the first Esc
         screen.key(Qt.Key.Key_Escape)
-    until(lambda: screen.shown.bridges.shell.group == "", what="Esc leaves the group")
+    until(
+        lambda: screen.shown.bridges.shell.project == "", what="Esc leaves the project"
+    )
 
 
 STATES = {
@@ -216,7 +219,7 @@ def test_every_hinted_key_does_what_its_hint_says(
     screen.shown.settle()
     labels = hints(screen)
     assert labels, state
-    assert "groups" in labels and "find" in labels
+    assert "projects" in labels and "find" in labels
     for label in labels:
         press_hint(screen, label, section)
         assert usable(screen), label
@@ -232,15 +235,15 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
         "add instrument",
         "remove",
         "find",
-        "groups",
+        "projects",
     ]
-    assert hint_keys(screen)["add instrument"] == ["Ctrl I"]
+    assert hint_keys(screen)["add instrument"] == [ctrl_cap("I")]
     grid = screen.find("instrumentGrid")
     grid.setProperty("currentIndex", 1)
     screen.shown.settle()
     assert hints(screen)[1] == "connect"
     screen.focus_on(screen.field(screen.items("channelChoice")[0]))
-    assert hints(screen) == ["next field", "open", "add instrument", "find", "groups"]
+    assert hints(screen) == ["next field", "open", "add instrument", "find", "projects"]
     screen.ctrl(Qt.Key.Key_I)
     screen.open_sheet("addInstrumentSheet")
     assert hints(screen)[-1] == "close"
@@ -294,7 +297,7 @@ def test_with_an_overlay_open_no_key_acts_behind_it(
     screen = ready(bench_screen, bench_fake.warning_view())
     open_overlay(screen, overlay)
     before = calls(screen)
-    group = screen.shown.bridges.shell.group
+    project = screen.shown.bridges.shell.project
     for key, modifier in (
         (Qt.Key.Key_I, Qt.KeyboardModifier.ControlModifier),
         (Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier),
@@ -311,7 +314,7 @@ def test_with_an_overlay_open_no_key_acts_behind_it(
         screen.key(key, modifier)
         others = [n for n in opened(screen) if n != overlay]
         assert others == [], f"{overlay}: {key} opened {others}"
-        assert screen.shown.bridges.shell.group == group
+        assert screen.shown.bridges.shell.project == project
         assert not screen.bench.closing
     new = [c for c in calls(screen) if c not in before]
     assert not [
@@ -329,7 +332,7 @@ def test_esc_closes_what_is_open_and_only_that(
     open_overlay(screen, overlay)
     screen.key(Qt.Key.Key_Escape)
     until(lambda: not screen.find(overlay).property("visible"), what="closing")
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     until(lambda: usable(screen), what="a usable focus")
 
 
@@ -440,7 +443,7 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
     assert screen.shown.focus_item() == inner
     assert not screen.find("finder").property("opened")
     assert not screen.find("removeInstrumentDialog").property("opened")
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     new = [c for c in calls(screen) if c not in before]
     assert not [
         c for c in new if c[0] in ("remove_instrument", "connect", "disconnect")
@@ -463,7 +466,7 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
 
 # --- the hints are true for the item that has the focus (card and add sheet) -------------------
 
-TAIL = ["add instrument", "find", "groups"]
+TAIL = ["add instrument", "find", "projects"]
 
 
 def focus_card_item(screen: Screen, kind: str) -> None:
@@ -507,7 +510,7 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
         until(lambda: hints(screen) == ["move", "choose", "close"], what="list hints")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: hints(screen) == CARD_HINTS["box"], what="closed again")
-        assert screen.shown.bridges.shell.group != ""
+        assert screen.shown.bridges.shell.project != ""
         assert [c for c in calls(screen) if c not in before] == []
     elif kind in ("limit", "set field"):
         gate = screen.card("gate")
@@ -605,3 +608,17 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         )
         assert sent() == []
     assert screen.shown.warnings == []
+
+
+def test_ctrl_and_a_digit_change_the_section_from_a_limit_field(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen)
+    field = screen.field(screen.card("gate").named_below("limitField"))
+    screen.focus_on(field)
+    screen.key(Qt.Key.Key_2)  # plain: the digit is text
+    assert screen.shown.bridges.shell.section == "bench"
+    screen.key(Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
+    until(
+        lambda: screen.shown.bridges.shell.section == "experiments", what="Experiments"
+    )

@@ -17,10 +17,53 @@ QtObject {
         }
     }
 
-    // "Source meter · Transfer curve": the kind in words and the experiments that need the role.
+    // "gate and drain", "a, b and c": names in one phrase.
+    function list(items) {
+        if (items.length < 2)
+            return items.join("")
+        return qsTr("%1 and %2").arg(items.slice(0, -1).join(", ")).arg(items[items.length - 1])
+    }
+
+    // "Used by Transfer curve": the experiments that need the role (the kind in words when none does).
     function subtitle(entry) {
-        const needed = entry.neededBy.join(", ")
-        return needed !== "" ? qsTr("%1 · %2").arg(kind(entry.kind)).arg(needed) : kind(entry.kind)
+        return entry.neededBy.length > 0 ? qsTr("Used by %1").arg(list(entry.neededBy)) : kind(entry.kind)
+    }
+
+    // "Transfer curve needs gate and drain: choose the channel for each.": from the roles' own facts.
+    function rolesNeed(roles) {
+        const experiments = []
+        for (const role of roles) {
+            for (const name of role.neededBy) {
+                if (!experiments.includes(name))
+                    experiments.push(name)
+            }
+        }
+        if (experiments.length === 0)
+            return ""
+        const names = roles.filter(role => role.neededBy.length > 0).map(role => role.name)
+        return experiments.length === 1
+            ? qsTr("%1 needs %2: choose the channel for each.").arg(experiments[0]).arg(list(names))
+            : qsTr("%1 need %2: choose the channel for each.").arg(list(experiments)).arg(list(names))
+    }
+
+    // Beside the address field: an address as the instrument's own standard writes it.
+    readonly property string addressExample: "GPIB0::24::INSTR" // lint-ok: an address format, not shown as words
+
+    // What a reading is, in a word: the value the channel is set to, or what it measures.
+    function readingLabel(reading, index) {
+        const set = reading ? reading.set : index === 0
+        return set ? qsTr("set") : qsTr("measured")
+    }
+
+    // A role's readings on one line: "set 0.000 V · measured 1.24 pA" (the same words as the bench's cards).
+    function readingsLine(readings) {
+        return readings.map((item, index) => qsTr("%1 %2").arg(readingLabel(item, index))
+                            .arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ")
+    }
+
+    // Why "All outputs to 0 V" is off.
+    function zeroReason(inRun) {
+        return inRun ? qsTr("In a run") : qsTr("No instrument connected")
     }
 
     // The long form of a limit's label: the field's accessible description (the label itself is short, so it never elides).
@@ -33,12 +76,19 @@ QtObject {
         case "max_voltage":
             return qsTr("Maximum voltage")
         case "max_step":
-            return qsTr("Largest step")
+            return qsTr("Largest jump")
         case "step_delay":
-            return qsTr("Step delay")
+            return qsTr("Wait between steps")
         default:
             return name
         }
+    }
+
+    // "Maximum voltage 10 V · Largest jump 0.5 V": a role's limits (`{name, text, unit}` each), as the bench and the
+    // instruments cards word them; a limit with no value is left out.
+    function limitsLine(items) {
+        return items.filter(item => item.text !== "")
+            .map(item => qsTr("%1 %2").arg(limitLabel(item.name)).arg(item.unit !== "" ? item.text + " " + item.unit : item.text)).join(" · ")
     }
 
     // The tag of a channel card: its tone is the second part.
@@ -52,6 +102,14 @@ QtObject {
         return entry.limitsState === "none" ? qsTr("No limits") : qsTr("Limits incomplete")
     }
 
+    // The tag a locked card wears in its header (the instruments are on loan to a run); "" when not.
+    function inRunTag(locked) {
+        return locked ? qsTr("In a run") : ""
+    }
+    // First word of the header's status line: the bench is ready, or a run has the instruments.
+    function readyWord(inRun) {
+        return inRun ? qsTr("In a run") : qsTr("Ready")
+    }
     function limitsTone(entry) {
         return entry.limitsState === "set" && !entry.accepted ? "success" : entry.limitsState === "not-needed" ? "" : "warning"  // lint-ok: success and warning are tone names, not shown
     }
@@ -94,6 +152,53 @@ QtObject {
         }
     }
 
+    // The line under the bench's title: what to do next (the bridge's `todo`: a code and the name it is about).
+    function nextText(todo) {
+        switch (todo.code) {
+        case "add-instrument":
+            return qsTr("Next: add an instrument.")
+        case "connect":
+            return qsTr("Next: connect %1.").arg(todo.name)
+        case "choose-channel":
+            return todo.name !== "" ? qsTr("Next: choose the channel for %1.").arg(todo.name) : qsTr("Next: choose a channel for each role.")
+        case "set-limits":
+            return qsTr("Next: set the safety limits for %1.").arg(todo.name)
+        case "experiments":
+            return qsTr("Bench ready. Next: choose an experiment.")
+        }
+        return ""
+    }
+
+    // The header's main button: the verb of the same step.
+    function nextVerb(code) {
+        switch (code) {
+        case "add-instrument":
+            return qsTr("Add instrument")
+        case "connect":
+            return qsTr("Connect")
+        case "choose-channel":
+            return qsTr("Choose channel")
+        case "set-limits":
+            return qsTr("Set limits")
+        }
+        return qsTr("Choose experiment")
+    }
+
+    // The checklist: a step's title and the name of its button.
+    function stepTitle(step) {
+        switch (step) {
+        case "instruments":
+            return qsTr("Instruments")
+        case "roles":
+            return qsTr("Roles")
+        }
+        return qsTr("Safety limits")
+    }
+
+    function stepName(step) {
+        return "check" + step.charAt(0).toUpperCase() + step.slice(1) // lint-ok: an item's name, not shown
+    }
+
     // "0:42": whole seconds as minutes and seconds.
     function elapsed(seconds) {
         const whole = Math.max(0, Math.floor(seconds))
@@ -107,7 +212,7 @@ QtObject {
             return item.problem
         switch (item.state) {
         case "preparing":
-            return qsTr("Preparing the driver (first time only) · %1").arg(elapsed(now - item.since))
+            return qsTr("Preparing (first time only) · %1").arg(elapsed(now - item.since))
         case "connecting":
             return qsTr("Connecting")
         case "connected":
@@ -181,6 +286,9 @@ QtObject {
             case "paused":
                 parts.push(qsTr("paused for a run"))
                 break
+            case "in-run":
+                parts.push(qsTr("a run goes"))
+                break
             default:
                 parts.push(reason.code)
             }
@@ -230,7 +338,7 @@ QtObject {
         case "damaged-instruments":
             return qsTr("The list of instruments could not be read. A copy is kept in %1.").arg(item.detail[0])
         case "damaged-bench":
-            return qsTr("The bench file of this group could not be read. A copy is kept in %1.").arg(item.detail[0])
+            return qsTr("The bench file of this project could not be read. A copy is kept in %1.").arg(item.detail[0])
         case "role-kind-conflict":
             return qsTr("%1 is declared as two different kinds: %2.").arg(item.detail[0]).arg(item.detail.slice(1).join(", "))
         case "open-failed":
@@ -264,7 +372,7 @@ QtObject {
     }
 
     // The right side of the status line: the instruments in use, then the roles that work without limits.
-    function statusTexts(items, roles) {
+    function statusTexts(items, roles, notSafe) {
         const found = items.map(item => {
             let text
             switch (item.state) {
@@ -290,15 +398,19 @@ QtObject {
             if (role.accepted)
                 found.push({ text: qsTr("%1: no limits, accepted").arg(role.name), status: "warn" })
         }
-        for (const text of awayTexts(roles))
-            found.push({ text: text, status: "warn" })
+        // a role the core says could not be made safe is red, one only away from zero is amber
+        const unsafe = (notSafe ?? []).map(item => item.role)
+        for (const role of roles.filter(role => role.channel !== "" && role.away))
+            found.push({ text: awayText(role), status: unsafe.includes(role.name) ? "bad" : "warn" })
         return found
     }
 
     // "gate at 2.000 V": each channel the bench set away from zero (and has not been told is lost).
     function awayTexts(roles) {
-        return roles.filter(role => role.channel !== "" && role.away)
-            .map(role => qsTr("%1 at %2 %3").arg(role.name).arg(role.output.value).arg(role.output.unit))
+        return roles.filter(role => role.channel !== "" && role.away).map(role => awayText(role))
+    }
+    function awayText(role) {
+        return qsTr("%1 at %2 %3").arg(role.name).arg(role.output.value).arg(role.output.unit)
     }
 
     // "about 12 s": how long a zero or a walk still takes, at most.
@@ -341,7 +453,7 @@ QtObject {
         case "nothing":
             return qsTr("%1: nothing found").arg(item.driverName)
         case "cannot-search":
-            return qsTr("%1: cannot search; add it by address").arg(item.driverName)
+            return qsTr("GPIB and USB instruments cannot be searched: type the address")
         default:
             return item.detail !== "" ? qsTr("%1: %2").arg(item.driverName).arg(item.detail) : qsTr("%1: could not search").arg(item.driverName)
         }

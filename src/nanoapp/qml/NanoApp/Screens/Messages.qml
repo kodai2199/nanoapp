@@ -16,7 +16,7 @@ QtObject {
         return qsTr("NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.")
     }
 
-    // Why New user and New group are disabled while the data folder cannot be used.
+    // Why New user and New project are disabled while the data folder cannot be used.
     function blocked() {
         return qsTr("The data folder cannot be used. Choose another one in Settings first.")
     }
@@ -33,13 +33,15 @@ QtObject {
         case "not-found":
             return qsTr("“%1” is not there any more.").arg(detail)
         case "unknown-driver":
-            return qsTr("Choose a driver first.")
+            return qsTr("Choose a model first.")
         case "empty-address":
             return qsTr("Type an address first.")
         case "busy":
             return detail === "zeroing" ? qsTr("Outputs are going to zero. Try again in a moment.")
                 : detail === "paused" ? qsTr("The bench is paused for a run.")
                 : qsTr("Wait for the channel to arrive.")
+        case "in-run":
+            return detail !== "" ? qsTr("A run is using %1: wait for it to end.").arg(detail) : qsTr("A run goes: wait for it to end.")
         case "address-in-use":
             return qsTr("%1 is already at this address.").arg(detail)
         case "close-failed":
@@ -105,15 +107,15 @@ QtObject {
         case "count-changed":
             return qsTr("The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.").arg(detail)
         case "separator":
-            return qsTr("A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.")
+            return qsTr("A name cannot contain a slash or a backslash.")
         case "invalid":
             return qsTr("“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.").arg(detail)
         case "os-error":
             return qsTr("The system reported a problem: %1. Nothing was changed. Try again, or check the folder.").arg(detail)
         case "damaged-settings":
             return qsTr("The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.").arg(detail)
-        case "damaged-profile":
-            return qsTr("The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.").arg(detail)
+        case "damaged-user-settings":
+            return qsTr("The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.").arg(detail)
         default:
             return detail !== ""
                 ? qsTr("Something went wrong: %1").arg(detail)

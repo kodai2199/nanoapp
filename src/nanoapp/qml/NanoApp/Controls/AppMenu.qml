@@ -72,6 +72,19 @@ Popup {
         currentIndex = first()
     }
     onOpened: list.forceActiveFocus(Qt.PopupFocusReason)
+    // A popup that closed a moment ago gives its focus back late (when its fade ends): that must not
+    // take the focus from a menu that opened meanwhile, the keys would miss the menu.
+    Connections {
+        target: root.parent ? root.parent.Window.window : null
+        function onActiveFocusItemChanged() {
+            if (root.opened)
+                Qt.callLater(root.keepFocus)
+        }
+    }
+    function keepFocus(): void {
+        if (root.opened && !list.activeFocus)
+            list.forceActiveFocus(Qt.PopupFocusReason)
+    }
     onClosed: {
         if (previousFocus)
             // The ring comes back if the keyboard opened the menu or was the last thing used.

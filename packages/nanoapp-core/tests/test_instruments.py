@@ -68,7 +68,7 @@ class Rig:
         self.tmp_path = tmp_path
         data = {
             name: {
-                "driver": "file-source-meter",
+                "plugin": "file-source-meter",
                 "address": str(tmp_path / name),
                 **DEFAULTS,
                 **extra,
@@ -106,7 +106,7 @@ class Rig:
     def instrument(self, name, **extra):
         """An instrument of the same kind as the rig's, not yet in it."""
         spec = {
-            "driver": "file-source-meter",
+            "plugin": "file-source-meter",
             "address": str(self.directory(name)),
             **DEFAULTS,
             **extra,
@@ -207,7 +207,7 @@ def test_a_relative_plugins_folder_connects_an_instrument(tmp_path, monkeypatch)
     # the current folder.
     monkeypatch.chdir(HERE)
     spec = {
-        "driver": "file-source-meter",
+        "plugin": "file-source-meter",
         "address": str(tmp_path / "m"),
         **DEFAULTS,
     }
@@ -247,7 +247,7 @@ def test_connecting_a_connected_instrument_does_nothing(make):
 
 
 def test_the_entry_of_a_driver(make):
-    rig = make({"m": {}, "x": {"driver": "no-such-driver"}})
+    rig = make({"m": {}, "x": {"plugin": "no-such-driver"}})
     assert rig.instruments.entry("m").kind == "driver"
     with pytest.raises(plugins.PluginNotFound, match="no-such-driver"):
         rig.instruments.entry("x")
@@ -274,7 +274,7 @@ def test_a_driver_whose_connect_fails_is_not_reachable(make):
 
 
 def test_a_missing_driver_plugin_is_not_reachable(make):
-    rig = make({"m": {"driver": "no-such-driver"}})
+    rig = make({"m": {"plugin": "no-such-driver"}})
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
     assert "no-such-driver" in status.reason
@@ -507,7 +507,7 @@ def test_callbacks_that_raise_change_nothing(make, tmp_path):
 
     data = {
         "instruments": {
-            "m": {"driver": "file-source-meter", "address": str(tmp_path / "m")}
+            "m": {"plugin": "file-source-meter", "address": str(tmp_path / "m")}
         }
     }
     rig = make()  # records the pids and closes at the end
@@ -613,7 +613,7 @@ def test_replace_with_new_timeouts_disconnects(make, change):
 def test_replace_with_another_driver_disconnects(make):
     rig = make({"a": {}})
     rig.connected("a")
-    status = rig.instruments.replace("a", rig.instrument("a", driver="no-such-driver"))
+    status = rig.instruments.replace("a", rig.instrument("a", plugin="no-such-driver"))
     assert status.state is State.NOT_CONNECTED
     assert status.driver == "no-such-driver"
     assert rig.instruments.connect("a").state is State.NOT_REACHABLE

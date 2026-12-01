@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.names import (
+    plain_text,
     SystemFolders,
     folder_name,
     run_folder_name,
@@ -223,3 +224,9 @@ def test_run_folder_name_values_and_unsafe_text():
 def test_run_folder_name_stays_short():
     name = run_folder_name(WHEN, "Sweep", "x" * 300)
     assert len(name) <= 120 and name.startswith("2026-11-28_140213_sweep_x")
+
+
+def test_plain_text_is_the_text_or_the_english_one():
+    assert plain_text("Gate") == "Gate"
+    assert plain_text({"en": "Gate", "it": "Porta"}) == "Gate"
+    assert plain_text({"it": "Porta"}) == "" and plain_text(None) == ""

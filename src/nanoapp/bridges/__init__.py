@@ -17,19 +17,36 @@ from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext, log
+from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
-from nanoapp.bridges.groups import Groups
+from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
+from nanoapp.bridges.queue import Queue
+from nanoapp.bridges.run import Run
+from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
+from nanoapp.plot import PlotFeed, register_type
 
-__all__ = ["AppContext", "Bench", "Bridges", "register"]
+__all__ = [
+    "AppContext",
+    "Bench",
+    "Bridges",
+    "Experiments",
+    "PlotFeed",
+    "Queue",
+    "Run",
+    "Runs",
+    "register",
+]
 
 URI = "NanoApp.Bridge"
 
-# The bridges each engine was given, by the token `register` stamps on the engine. The seven QML singleton types are
+# The bridges each engine was given, by the token `register` stamps on the engine. The QML singleton types are
 # registered once per process (see `_register_types`); their factory looks the engine up here.
+# The plot feed is no singleton: a plain creatable type, registered when this package is imported.
+register_type()
 _by_engine: dict[int, dict[str, QObject]] = {}
 _tokens = count(1)
 TOKEN = "nanoappBridgesToken"
@@ -41,19 +58,31 @@ _factories: list[Callable[[Any], Any]] = []
 
 @dataclass
 class Bridges:
-    """The seven bridges, kept alive together."""
+    """The bridges, kept alive together."""
 
     shell: Shell
     users: Users
-    groups: Groups
+    projects: Projects
     settings: Settings
     language: Language
     finder: Finder
     bench: Bench
+    runs: Runs
+    experiments: Experiments
+    run: Run
+    queue: Queue
 
-    def close(self) -> None:
-        """Close the live bench and wait for it: no worker process outlives the app."""
-        self.bench.shutdown()
+    def close(self, run_wait: float | None = None) -> None:
+        """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
+        live bench and wait for it: no worker process outlives the app."""
+        self.runs.shutdown()
+        if run_wait is None:
+            self.bench.shutdown()
+        else:
+            self.bench.shutdown(run_wait)
+        self.experiments.shutdown()
+        self.run.shutdown()
+        self.queue.shutdown()
 
 
 def _factory(name: str) -> Callable[[Any], Any]:
@@ -75,7 +104,7 @@ def _factory(name: str) -> Callable[[Any], Any]:
 
 
 def _register_types() -> None:
-    """Register the seven singleton types, once per process.
+    """Register the singleton types, once per process.
 
     Never use `qmlRegisterSingletonInstance` or the typed `qmlRegisterSingletonType` here: PySide
     registers those under the metatype of `QObject*`, and once any QQmlEngine exists that makes
@@ -92,7 +121,19 @@ def _register_types() -> None:
     _types_registered = True
 
 
-_NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder", "Bench")
+_NAMES = (
+    "Shell",
+    "Users",
+    "Projects",
+    "Settings",
+    "Language",
+    "Finder",
+    "Bench",
+    "Runs",
+    "Experiments",
+    "Run",
+    "Queue",
+)
 
 
 def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges:
@@ -110,17 +151,51 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         )
     shell = Shell(context)
     users = Users(context, shell)
-    groups = Groups(context, shell)
+    projects = Projects(context, shell)
     settings = Settings(context, shell, users)
     language = Language(context, shell, Path(i18n_dir))
-    finder = Finder(context, shell, users, groups)
+    finder = Finder(context, shell, users, projects)
     bench = Bench(context, shell, settings)
+    runs = Runs(context, shell)
+    experiments = Experiments(context, shell, bench)
+    runs.declared_from(experiments)
+    run = Run(context, shell, bench, experiments, runs)
+    queue = Queue(context, shell, bench, experiments, run)
     language.engine = engine
-    made = Bridges(shell, users, groups, settings, language, finder, bench)
+    for shown in (bench, runs, experiments, run, queue):  # the author texts they show
+        language.languageChanged.connect(shown.relabel)
+    made = Bridges(
+        shell,
+        users,
+        projects,
+        settings,
+        language,
+        finder,
+        bench,
+        runs,
+        experiments,
+        run,
+        queue,
+    )
     if engine is not None:
         _register_types()
         bridges = dict(
-            zip(_NAMES, (shell, users, groups, settings, language, finder, bench))
+            zip(
+                _NAMES,
+                (
+                    shell,
+                    users,
+                    projects,
+                    settings,
+                    language,
+                    finder,
+                    bench,
+                    runs,
+                    experiments,
+                    run,
+                    queue,
+                ),
+            )
         )
         for bridge in bridges.values():
             QQmlEngine.setObjectOwnership(

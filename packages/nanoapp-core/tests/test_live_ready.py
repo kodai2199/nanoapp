@@ -28,7 +28,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 
 BOTH = {"gate": ("m1:a", FULL), "drain": ("m1:b", FULL)}
@@ -59,7 +59,7 @@ def test_no_instrument(make_rig):
 
 
 def test_instruments_but_no_channel_chosen(make_rig, tmp_path):
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group()).open()
+    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project()).open()
     view = rig.view()
     assert view.next == "choose-channels" and not view.ready
     assert codes(view) == [("no-channel", "")]
@@ -77,7 +77,9 @@ def test_connecting_then_ready(make_rig, tmp_path, monkeypatch):
 
     monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
     monkeypatch.setattr(environments, "ensure", slow)
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group(**BOTH)).open()
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")], roles=project(**BOTH)
+    ).open()
     view = rig.wait_until(lambda v: v.instruments[0].state == "preparing")
     assert seen.wait(support.WAIT)
     assert view.next == "" and not view.ready
@@ -90,7 +92,9 @@ def test_connecting_then_ready(make_rig, tmp_path, monkeypatch):
 def test_an_instrument_that_cannot_be_reached_asks_for_connect(make_rig, tmp_path):
     (tmp_path / "m1").mkdir()
     support.filemeter.set_flags(tmp_path / "m1", fail_connect_from=1)
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group(**BOTH)).open()
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")], roles=project(**BOTH)
+    ).open()
     view = rig.wait_until(lambda v: v.instruments[0].state == "not reachable")
     assert view.next == "connect" and not view.ready
     assert codes(view) == [("not-connected", "m1")]
@@ -99,7 +103,9 @@ def test_an_instrument_that_cannot_be_reached_asks_for_connect(make_rig, tmp_pat
 def test_a_worker_that_dies_is_not_responding_and_connect_brings_it_back(
     make_rig, tmp_path
 ):
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group(**BOTH)).open()
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")], roles=project(**BOTH)
+    ).open()
     assert rig.connected("m1").ready
     (pid,) = rig.live.pids()
     support.kill(pid)
@@ -113,7 +119,7 @@ def test_a_worker_that_dies_is_not_responding_and_connect_brings_it_back(
 def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate="m1:a", drain=("m1:b", FULL)),
+        roles=project(gate="m1:a", drain=("m1:b", FULL)),
     ).open()
     view = rig.connected("m1")
     assert not view.ready and view.next == ""
@@ -127,14 +133,14 @@ def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):
 
 def test_a_role_that_needs_no_limits_does_not_wait_for_them(make_rig, tmp_path):
     rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=group(inst="m1")
+        instruments=[instrument(tmp_path, "m1")], roles=project(inst="m1")
     ).open()
     assert rig.connected("m1").ready
 
 
 def test_an_instrument_this_pc_lacks_leaves_nothing_bound(make_rig, tmp_path):
     rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")], roles=group(gate="smu9:a")
+        instruments=[instrument(tmp_path, "m1")], roles=project(gate="smu9:a")
     ).open()
     view = rig.view()
     assert view.next == "choose-channels" and not view.ready
@@ -153,7 +159,7 @@ def test_a_plugin_with_a_problem_shows_on_its_instrument_and_blocks_nothing_else
     ]
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(**BOTH),
+        roles=project(**BOTH),
         plugins_=plugins,
     ).open()
     view = rig.wait_until(lambda v: v.instruments[0].state == "not reachable")
@@ -168,7 +174,7 @@ def test_a_plugin_with_a_problem_shows_on_its_instrument_and_blocks_nothing_else
 def two_roles(make_rig, tmp_path, **kwargs):
     return make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate="m1:a", drain=("m1:b", FULL)),
+        roles=project(gate="m1:a", drain=("m1:b", FULL)),
         **kwargs,
     ).open()
 
@@ -237,7 +243,7 @@ def test_acceptance_ends_when_the_role_changes_channel(make_rig, tmp_path):
 def test_acceptance_ends_when_every_limit_becomes_set(make_rig, tmp_path):
     rig = accepted_rig(make_rig, tmp_path)
     rig.live.set_limit("gate", "max_voltage", "5")
-    assert rig.role("gate").accepted  # still incomplete: the person said so
+    assert rig.role("gate").accepted  # still incomplete: the user said so
     rig.live.set_limit("gate", "max_step", "1")
     rig.live.set_limit("gate", "step_delay", "0")
     assert rig.role("gate").limits_state == "set" and not rig.role("gate").accepted

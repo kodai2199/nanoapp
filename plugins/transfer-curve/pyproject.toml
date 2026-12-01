@@ -26,23 +26,23 @@ entries = ["transfer_curve:transfer_curve"]
 [[tool.nanoapp.declared]]
 entry = "transfer_curve:transfer_curve"
 kind = "experiment"
-name = "Transfer curve"
+name = { en = "Transfer curve", it = "Curva di trasferimento" }
 roles = [
-  { name = "gate", role = "SourceMeter" },
-  { name = "drain", role = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter" },
+  { name = "drain", kind = "SourceMeter" },
 ]
 columns = [
-  { name = "vg", unit = "V" },
-  { name = "vds", unit = "V" },
-  { name = "ids", unit = "A" },
+  { name = "vg", unit = "V", label = { en = "Vg", it = "Vg" } },
+  { name = "vds", unit = "V", label = { en = "Vds", it = "Vds" } },
+  { name = "ids", unit = "A", label = { en = "Ids", it = "Ids" } },
 ]
 plots = [["vg", "ids"]]
 in_name = ["vds"]
 parameters = [
-  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },
-  { name = "vg_start", type = "float", unit = "V", default = -20.0 },
-  { name = "vg_stop", type = "float", unit = "V", default = 20.0 },
-  { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001 },
-  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0 },
+  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0, label = { en = "Drain voltage Vds", it = "Tensione di drain Vds" } },
+  { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" } },
+  { name = "vg_stop", type = "float", unit = "V", default = 20.0, label = { en = "Gate to", it = "Gate a" } },
+  { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001, label = { en = "Gate step", it = "Passo del gate" } },
+  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" } },
 ]
 # <<< nanoapp

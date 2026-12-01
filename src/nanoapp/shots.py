@@ -13,7 +13,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -38,7 +38,7 @@ class View:
 class AppView:
     """The whole app on a sample data folder, driven by `steps` (see `_step`) like a person.
 
-    `sample` is "full" (three users, nested groups, records) or "empty". `dialog` names the
+    `sample` is "full" (three users, projects, records) or "empty". `dialog` names the
     dialog that must be open before the picture is taken.
     """
 
@@ -47,7 +47,11 @@ class AppView:
     dialog: str = ""
     width: int = 1120
     height: int = 720
-    bench: str = ""  # a fake live bench (`bench_fake`) the group opens with
+    bench: str = ""  # a fake live bench (`bench_fake`) the project opens with
+    runs: str = ""  # fake runs (`_runs_fake`) written in the project the person opens
+    run: str = (
+        ""  # a state of `_run_fake` (its bench goes with it unless `bench` is given)
+    )
     simulated: bool = True  # the setting "show simulated instruments"
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
@@ -60,19 +64,23 @@ VIEWS: dict[str, View | AppView] = {
     "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
     "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
     "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
+    "parts-plot": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "plot"'),
+    "parts-run": View("NanoApp.Dev", "Gallery", 1120, 1100, 'showPart: "run"'),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
-    "start-nogroups": AppView("nogroups"),
+    "start-noprojects": AppView("noprojects"),
     "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
-    "group": AppView("full", ("enter",)),
+    "project": AppView("full", ("enter",)),
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
-    "new-group": AppView(
-        "full", ("ctrl+n", "set:newGroupNameInput=Hall bars"), "newGroupDialog"
+    "help": AppView("full", ("f1",), "helpSheet"),
+    "help-project": AppView("full", ("enter", "f1"), "helpSheet", bench="ready"),
+    "new-project": AppView(
+        "full", ("ctrl+n", "set:newProjectNameInput=Hall bars"), "newProjectDialog"
     ),
-    "remove-group": AppView("full", ("delete",), "removeGroupDialog"),
+    "remove-project": AppView("full", ("delete",), "removeProjectDialog"),
     "new-user": AppView(
         "full", ("ctrl+u", "set:newUserNameInput=Dana Moretti"), "newUserDialog"
     ),
@@ -90,7 +98,11 @@ VIEWS: dict[str, View | AppView] = {
     ),
     "bench-menu": AppView("full", ("enter", "enter"), "instrumentMenu", bench="ready"),
     "bench-warning": AppView(
-        "full", ("enter", "click:warnButton"), "noLimitsDialog", bench="warning"
+        "full",
+        ("enter", "click:warnButton"),
+        "noLimitsDialog",
+        bench="warning",
+        height=800,
     ),
     "bench-accepted": AppView("full", ("enter",), bench="accepted"),
     "bench-walking": AppView("full", ("enter",), bench="walking"),
@@ -114,7 +126,94 @@ VIEWS: dict[str, View | AppView] = {
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="needs"
     ),
     "bench-sim-off": AppView("full", ("enter",), bench="sim-off", simulated=False),
+    "runs": AppView("full", ("enter", "3"), runs="list"),
+    "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
+    "runs-loading": AppView("full", ("enter", "3"), runs="loading"),
+    "runs-filter-none": AppView(
+        "full", ("enter", "3", "slash", "type:zzz"), runs="list"
+    ),
+    "runs-menu": AppView(
+        "full", ("enter", "3", "row:2", "menu"), "runMenu", runs="list"
+    ),
+    "runs-trash": AppView(
+        "full", ("enter", "3", "row:3", "delete"), "trashRunDialog", runs="list"
+    ),
+    "runs-refused": AppView(
+        "full", ("enter", "3", "row:3", "delete", "tab", "enter"), runs="refused"
+    ),
+    "run-open": AppView("full", ("enter", "3", "open"), runs="list", height=800),
+    "run-open-failed": AppView(
+        "full",
+        ("enter", "3", "row:3", "open", "focus:detailsButton", "space"),
+        runs="list",
+        height=800,
+    ),
+    "run-open-notsafe": AppView(
+        "full", ("enter", "3", "row:4", "open"), runs="list", height=800
+    ),
+    "run-open-interrupted": AppView(
+        "full", ("enter", "3", "row:5", "open"), runs="list", height=800
+    ),
+    "sections": AppView("full", ("enter", "3", "left"), runs="list"),
 }
+
+
+def _run_views() -> dict[str, AppView]:
+    """The Experiments section and the experiment's page, one view per state of
+    `_run_fake` (and the series dialog open on the form): `run-<state>` for the page, the state's
+    own name for the queue and leaving ones, `experiments*` for the list."""
+    from nanoapp import _run_fake
+
+    def view(
+        state: str, *steps: str, dialog: str = "", ready: str = "opened"
+    ) -> AppView:
+        page = ("page",) if _run_fake.STATES[state]().opened else ()
+        return AppView(
+            "full",
+            ("enter", "2", *page, *steps),
+            dialog,
+            width=1280,
+            height=1200
+            if state.startswith("queue")
+            else 800,  # the queue is under the form
+            run=state,
+            ready=ready,
+        )
+
+    named = {
+        "list": "experiments",
+        "none": "experiments-none",
+        "preparing": "experiments-preparing",
+    }
+    views: dict[str, AppView] = {}
+    for state in _run_fake.STATES:
+        if state in named:
+            name = named[state]
+        elif state.startswith(("queue", "leaving")):
+            name = state
+        else:
+            name = f"run-{state}"
+        if state.startswith("leaving"):
+            views[name] = view(state, "leave", dialog="leavingSheet")
+        elif state == "failed":  # Details open
+            views[name] = view(state, "click:detailsButton")
+        else:
+            views[name] = view(state)
+    views["series"] = view(
+        "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
+    )
+    return views
+
+
+VIEWS.update(_run_views())
+# The run bar: the run goes and the person is on the Bench section, not on the run's page.
+VIEWS["run-bar"] = AppView(
+    "full", ("enter", "2", "page", "ctrl+1"), width=1120, height=720, run="running"
+)
+# The bench during a run: its controls are off and it says "In a run" (the run fake's `running` state).
+VIEWS["bench-inrun"] = AppView(
+    "full", ("enter",), run="running", bench="inrun", height=800
+)
 
 _WRAPPER = """
 import QtQuick
@@ -157,42 +256,48 @@ def _languages(i18n_dir: Path) -> list[str]:
     return ["en", *codes]
 
 
-# People, their groups and what each group holds: (runs, month, day of the last run).
+# People, their projects and what each project holds: (runs, month, day of the last run).
 _SAMPLE = {
     "Anna Rossi": {
-        "Graphene FETs/Transfer curves": (9, 5, 21),
-        "Graphene FETs/Output curves": (3, 5, 17),
+        "Graphene FETs · transfer": (9, 5, 21),
+        "Graphene FETs · output": (3, 5, 17),
         "MoS₂ pilot": (2, 4, 3),
     },
     "Bruno Verdi": {"Hall bars": (3, 5, 17)},
     "Chiara Neri": {},
 }
-# The group each person used last.
-_LAST_GROUP = {
-    "Anna Rossi": "Graphene FETs/Transfer curves",
+# The project each person used last.
+_LAST_PROJECT = {
+    "Anna Rossi": "Graphene FETs · transfer",
     "Bruno Verdi": "Hall bars",
 }
 
 
-def _build_sample(data: Path, scheme: str, language: str) -> None:
-    """Make the sample folder: users with profiles, groups and runs (records `run.json`)."""
+def _build_sample(
+    data: Path, scheme: str, language: str, fake_runs: bool = False
+) -> None:
+    """Make the sample folder: users with settings, projects and runs (records `run.json`).
+
+    `fake_runs`: the last project of each person gets no runs here (`_runs_fake` writes its own)."""
     from dataclasses import replace
 
     from nanoapp_core.record import write_json
-    from nanoapp_core.workspace import Workspace
+    from nanoapp_core.datafolder import DataFolder
 
-    workspace = Workspace(data)
-    for name, groups in _SAMPLE.items():
-        user = workspace.create_user(name)
-        profile = replace(
-            user.profile,
+    data_folder = DataFolder(data)
+    for name, projects in _SAMPLE.items():
+        user = data_folder.create_user(name)
+        settings = replace(
+            user.settings,
             theme=scheme,
             language=language,
-            last_group=_LAST_GROUP.get(name),
+            last_project=_LAST_PROJECT.get(name),
         )
-        workspace.save_profile(user, profile)
-        for group, (runs, month, day) in groups.items():
-            folder = workspace.group_folder(user, group)
+        data_folder.save_settings(user, settings)
+        for project, (runs, month, day) in projects.items():
+            if fake_runs and project == _LAST_PROJECT.get(name):
+                runs = 0
+            folder = data_folder.project_folder(user, project)
             for number in range(runs):
                 started = f"2026-{month:02d}-{max(1, day - number):02d}T10:{number:02d}:00+02:00"
                 run = folder / f"run-{number + 1}"
@@ -209,7 +314,17 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    if step.startswith("click:"):
+    if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
+        return
+    if step.startswith(
+        "press:"
+    ):  # focus an item and press Enter (it may be off the screen)
+        item = _find(window, step[6:], visible=True)
+        if item is None:
+            raise ShotTimeout(f"step {step!r}: no visible item of that name")
+        item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+        QTest.keyClick(window, Qt.Key.Key_Return)
+    elif step.startswith("click:"):
         from PySide6.QtCore import QPointF
 
         item = _find(window, step[6:], visible=True)
@@ -251,6 +366,10 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             raise ShotTimeout("step 'late': there is no zeroing sheet")
         sheet.setProperty("lateAfter", 1)
         _wait(lambda: sheet.property("late"), "the zeroing sheet did not turn late")
+    elif step.startswith("row:"):  # the list's row `n`: Home, then Down n times
+        QTest.keyClick(window, Qt.Key.Key_Home)
+        for _ in range(int(step[4:])):
+            QTest.keyClick(window, Qt.Key.Key_Down)
     elif step.startswith("set:"):
         name, _, text = step[4:].partition("=")
         target = window.findChild(QObject, name)
@@ -275,6 +394,13 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             "delete": Qt.Key.Key_Delete,
             "i": Qt.Key.Key_I,
             "escape": Qt.Key.Key_Escape,
+            "f1": Qt.Key.Key_F1,
+            "tab": Qt.Key.Key_Tab,
+            "space": Qt.Key.Key_Space,
+            "1": Qt.Key.Key_1,
+            "2": Qt.Key.Key_2,
+            "3": Qt.Key.Key_3,
+            "open": Qt.Key.Key_Return,
         }
         QTest.keyClick(window, keys[step], modifier)
     QGuiApplication.processEvents()
@@ -283,15 +409,18 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
 def _fake_bench(name: str) -> tuple[Any, list[Any]]:
     """A live factory showing the fake bench `name`, and the list that will hold its benches.
 
-    The names are those of `bench_fake.STATES`, and four more that act on a state: "opening"
-    (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s)
-    and "stuck" (a zero that cannot finish).
+    The names are those of `bench_fake.STATES`, and five more that act on a state: "opening"
+    (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s),
+    "stuck" (a zero that cannot finish) and "inrun" (the ready bench lent to a run).
     """
     from nanoapp import _bench_fake as bench_fake
 
-    state = {"opening": "ready", "zeroing": "away", "zeroing-long": "away"}.get(
-        name, name
-    )
+    state = {
+        "opening": "ready",
+        "inrun": "ready",
+        "zeroing": "away",
+        "zeroing-long": "away",
+    }.get(name, name)
     made: list[Any] = []
     stopped = threading.Event()
 
@@ -303,6 +432,8 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
             live.zero_gate = threading.Event()
         if name == "zeroing-long":
             live.zero_seconds = 12.0
+        if name == "inrun":
+            live.current = replace(live.current, lent=True)
         if name == "stuck":
             live.zero_not_safe = bench_fake.stuck_notes()
         made.append(live)
@@ -392,6 +523,7 @@ def _draw_app(
     work: Path,
     problems: list[str],
     label: str = "",
+    inspect: Callable[[Any, Any, Callable[[], int]], None] | None = None,
 ):  # noqa: ANN202
     """Start the app on a sample folder, drive it through the steps and grab it.
 
@@ -401,7 +533,7 @@ def _draw_app(
     before = len(problems)
     image = None
     try:
-        image = _draw_steps(view, scheme, language, work, problems)
+        image = _draw_steps(view, scheme, language, work, problems, inspect)
     except ShotTimeout as timeout:
         problems.append(f"{name}: {timeout}")
     except Exception as failure:  # whatever breaks, the tool says which view it was
@@ -413,12 +545,18 @@ def _draw_app(
 
 
 def _draw_steps(
-    view: AppView, scheme: str, language: str, work: Path, problems: list[str]
+    view: AppView,
+    scheme: str,
+    language: str,
+    work: Path,
+    problems: list[str],
+    inspect: Callable[[Any, Any, Callable[[], int]], None] | None = None,
 ):  # noqa: ANN202
     from PySide6.QtCore import QObject
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
+    from nanoapp import _run_fake, _runs_fake
     from nanoapp.app import I18N_DIR, create
     from nanoapp.bridges import AppContext
     from nanoapp_core.names import SystemFolders
@@ -431,29 +569,43 @@ def _draw_steps(
         write_json(work / "file", {})  # a file where the data folder should be
         data = work / "file" / "data"
     elif view.sample != "empty":
-        _build_sample(data, scheme, language)
+        _build_sample(data, scheme, language, fake_runs=bool(view.runs))
+    if view.runs:
+        _runs_fake.write(_runs_project(data), view.runs)
     settings = AppSettings(
         data_folder=data,
-        last_user={"full": "Anna Rossi", "nogroups": "Chiara Neri"}.get(view.sample),
+        last_user={"full": "Anna Rossi", "noprojects": "Chiara Neri"}.get(view.sample),
         window=(view.width, view.height),
         language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
+    if view.run:  # the experiments are looked for in a folder that exists, as in use
+        (work / "cfg" / "plugins").mkdir(parents=True, exist_ok=True)
     context = AppContext(folders, settings, app_root=None)
+    seams = _run_fake.seams(view.run) if view.run else None
+    if seams is not None:  # the control and the queue show the state; so does the bench
+        context.control_factory = seams.control_factory
+        context.queue_factory = seams.queue_factory
+    bench_name = view.bench or (seams.bench if seams is not None else "")
     benches: list[Any] = []
     running_bench: list[Any] = []  # the Bench bridge, once there is one
-    if view.bench:
-        settings.simulated = view.simulated and view.bench != "nodriver"
-        context.live_factory, benches = _fake_bench(view.bench)
-        if view.bench == "preparing":
+    if bench_name:
+        settings.simulated = view.simulated and bench_name != "nodriver"
+        context.live_factory, benches = _fake_bench(bench_name)
+        if bench_name == "preparing":
             # The time of the picture is fixed: the driver has been preparing for 42 seconds. The
             # bridge stamps an instrument with the time it first saw it (`_since`); the clock moves on
             # once it has, whatever order the bridge fills its other properties in.
             context.clock = lambda: (
                 1000.0 + (42.0 if running_bench and running_bench[0]._since else 0.0)
             )
-    running = create(context, i18n_dir=I18N_DIR)
+    # NANOAPP_QML_DIR points the picture at another QML folder. Only tests use it.
+    qml_dir = (
+        Path(os.environ["NANOAPP_QML_DIR"]) if "NANOAPP_QML_DIR" in os.environ else None
+    )
+    running = create(context, qml_dir=qml_dir, i18n_dir=I18N_DIR)
     running_bench.append(running.bridges.bench)
+    undo_runs = _runs_fake.install(view.runs) if view.runs else None
     try:
         window = running.window
         if window is None:
@@ -469,9 +621,13 @@ def _draw_steps(
         entered = False
         for step in view.steps:
             _step(window, step, work)
-            if view.bench and step == "enter" and not entered:  # the group opens
+            if view.runs:
+                _after_runs_step(window, running, view, step)
+            if seams is not None:
+                _after_run_step(window, running, view, seams, step)
+            if bench_name and step == "enter" and not entered:  # the project opens
                 entered = True
-                if view.bench == "opening":
+                if bench_name == "opening":
                     _wait(lambda: bench.opening, "the bench did not start opening")
                 else:
                     _wait(lambda: bench.active, "the bench did not open")
@@ -485,16 +641,29 @@ def _draw_steps(
                 lambda: dialog.property("opened") and dialog.property(view.ready),
                 f"the dialog {view.dialog} did not become {view.ready}",
             )
-        if view.bench == "preparing":
+        if bench_name == "preparing":
             _wait(
                 lambda: _preparing_shown(window),
                 "the elapsed time of the preparing driver did not show",
             )
+        if view.runs == "refused":
+            _wait(
+                lambda: _find(window, "runsMessage", visible=True) is not None,
+                "the refusal did not show",
+            )
+            dialog = window.findChild(QObject, "trashRunDialog")
+            _wait(
+                lambda: not dialog.property("visible"), "the trash dialog did not close"
+            )
         for _ in range(3):
             QGuiApplication.processEvents()
         problems.extend(running.warnings)
+        if inspect is not None:  # for the tests that use the live window
+            inspect(window, running, lambda: _recorded(benches, seams))
         return window.grabWindow()
     finally:
+        if undo_runs is not None:
+            undo_runs()
         if (
             context.live_factory is not None
         ):  # a bench made from now on is not held either
@@ -504,6 +673,128 @@ def _draw_steps(
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()
+
+
+def _recorded(benches: list[Any], seams: Any) -> int:
+    """How many calls the fakes have recorded so far: the benches', the controls' and the queues'."""
+    fakes = [*benches]
+    if seams is not None:
+        fakes += [*seams.controls, *seams.queues]
+    return sum(len(getattr(fake, "calls", ())) for fake in fakes)
+
+
+def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
+    """Wait for what a step of a run view starts: the section and its offers, the page (the
+    experiment open and the fake's run, points, log and queue told), the leaving question,
+    the series dialog and its preview."""
+    from PySide6.QtCore import QObject
+
+    bridges = running.bridges
+    run, scene = bridges.run, seams.scene
+    if step == "2":
+        experiments = bridges.experiments
+        _wait(lambda: bridges.shell.section == "experiments", "no Experiments section")
+        _wait(
+            lambda: (
+                not experiments.loading and len(experiments.offers) == len(scene.offers)
+            ),
+            "the experiments did not arrive",
+        )
+        if not scene.opened:
+            _wait(
+                lambda: _find(window, "experimentsScreen", visible=True) is not None,
+                "no Experiments screen",
+            )
+    elif step == "page":
+        bridges.experiments.open(scene.opened)
+        _wait(
+            lambda: run.experiment.get("ref") == scene.opened, "the page did not open"
+        )
+        _wait(lambda: run.folderName != "", "the first check did not come")
+        _wait(
+            lambda: _find(window, "experimentPage", visible=True) is not None,
+            "no experiment page",
+        )
+        seams.replay()
+        _wait(lambda: run.state == scene.view.state, "the run did not show its state")
+        _wait(lambda: run.log.rowCount() == len(scene.log), "the log did not arrive")
+        _wait(
+            lambda: all(p["feed"].count == scene.view.points for p in run.plots),
+            "the points did not arrive",
+        )
+        _wait(
+            lambda: bridges.queue.waiting == len(scene.queue.entries),
+            "the queue did not arrive",
+        )
+    elif step == "leave":
+        _wait(lambda: run.busy == scene.view.busy, "the run was not read")
+        seams.drive(run)
+        _wait(lambda: seams.driven(run), f"the way out did not become {scene.leaving}")
+    elif step == "click:detailsButton":
+        _wait(lambda: _find(window, "detailsBlock", visible=True), "no details")
+    elif step == "press:addSeriesButton":
+        dialog = window.findChild(QObject, "seriesDialog")
+        _wait(lambda: dialog.property("opened"), "the series dialog did not open")
+        _wait(lambda: _in_runs(window, "seriesValuesInput"), "no focus in the values")
+    elif step.startswith("type:") and view.dialog == "seriesDialog":
+        add = window.findChild(QObject, "seriesAdd")
+        _wait(lambda: add.property("enabled"), "the series was not good")
+
+
+def _runs_project(data: Path) -> Path:
+    """The folder of the project the first person opens (their last one)."""
+    from nanoapp_core.datafolder import DataFolder
+
+    data_folder = DataFolder(data)
+    user = data_folder.users()[0]
+    return data_folder.project_folder(user, _LAST_PROJECT[user.settings.name])
+
+
+def _after_runs_step(window, running, view: AppView, step: str) -> None:  # noqa: ANN001
+    """Wait for what a step of a Runs picture starts: the project, the list, a run, its details."""
+    from PySide6.QtCore import QObject
+
+    bridges = running.bridges
+    if step == "enter":
+        _wait(lambda: bridges.shell.project != "", "the project did not open")
+    elif step == "3":
+        _wait(lambda: bridges.shell.section == "runs", "the Runs section did not open")
+        if view.runs == "loading":
+            _wait(lambda: bridges.runs.loading, "the list did not start loading")
+        elif view.runs == "empty":
+            _wait(lambda: _find(window, "noRuns", visible=True), "no empty list")
+        else:
+            _wait(
+                lambda: not bridges.runs.loading and len(bridges.runs.rows) > 0,
+                "the list did not arrive",
+            )
+        if view.runs != "loading":
+            _wait(lambda: _in_runs(window), "the focus did not reach the Runs screen")
+    elif step == "open":
+        _wait(lambda: bridges.runs.opened.get("folder"), "the run did not open")
+        _wait(lambda: _find(window, "runResult", visible=True), "no result line")
+        _wait(lambda: _in_runs(window, "runView"), "the focus did not reach the run")
+        _wait(lambda: not bridges.runs.opened.get("loading", False), "still reading")
+    elif step == "type:zzz":
+        _wait(lambda: _find(window, "nothingFound", visible=True), "nothing found")
+    elif step == "delete":
+        dialog = window.findChild(QObject, "trashRunDialog")
+        _wait(
+            lambda: dialog is not None and dialog.property("opened"),
+            "the trash dialog did not open",
+        )
+    elif step == "space":
+        _wait(lambda: _find(window, "detailsBlock", visible=True), "no details")
+
+
+def _in_runs(window, name: str = "runsScreen") -> bool:  # noqa: ANN001
+    """The keyboard focus is inside the item called `name` (the Runs screen, or the opened run)."""
+    item = window.activeFocusItem()
+    while item is not None:
+        if item.objectName() == name:
+            return True
+        item = item.parentItem() if hasattr(item, "parentItem") else None
+    return False
 
 
 def _preparing_shown(window) -> bool:  # noqa: ANN001
@@ -631,10 +922,12 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
 
     from nanoapp.app import I18N_DIR, QML_DIR
     from nanoapp.icons import IconProvider
+    from nanoapp.plot import register_type
 
     from nanoapp import fonts
 
     QStandardPaths.setTestModeEnabled(True)
+    register_type()  # the gallery makes plot feeds in QML
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-shots"])
     fonts.load()  # the shipped Inter, as the app does before it draws anything

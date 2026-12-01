@@ -56,7 +56,9 @@ def _parameters(cls: type, method) -> list[tuple[str, str]]:
     return list(zip(names, types))
 
 
-def _component(cls: type, base: type | None, exported: bool) -> list[str]:
+def _component(
+    cls: type, base: type | None, exported: bool, singleton: bool = True
+) -> list[str]:
     from PySide6.QtCore import QMetaMethod
 
     properties, methods = _own_members(cls)
@@ -66,8 +68,9 @@ def _component(cls: type, base: type | None, exported: bool) -> list[str]:
     lines.append(f'        prototype: "{base.__name__ if base else "QObject"}"')
     if exported:
         lines.append(f'        exports: ["{URI}/{name} {VERSION[0]}.{VERSION[1]}"]')
-        lines.append("        isCreatable: false")
-        lines.append("        isSingleton: true")
+        if singleton:
+            lines.append("        isCreatable: false")
+            lines.append("        isSingleton: true")
         lines.append(
             f"        exportMetaObjectRevisions: [{VERSION[0] * 256 + VERSION[1]}]"
         )
@@ -107,7 +110,20 @@ def _component(cls: type, base: type | None, exported: bool) -> list[str]:
 
 def build() -> dict[str, str]:
     """The text of each file of the module, by file name."""
-    from nanoapp.bridges import Bench, Finder, Groups, Language, Settings, Shell, Users
+    from nanoapp.bridges import (
+        Bench,
+        Experiments,
+        Finder,
+        Projects,
+        Language,
+        PlotFeed,
+        Queue,
+        Run,
+        Runs,
+        Settings,
+        Shell,
+        Users,
+    )
     from nanoapp.bridges.base import Bridge
 
     lines = [
@@ -117,8 +133,23 @@ def build() -> dict[str, str]:
         "Module {",
     ]
     lines += _component(Bridge, None, False)
-    for cls in (Shell, Users, Groups, Settings, Language, Finder, Bench):
+    for cls in (
+        Shell,
+        Users,
+        Projects,
+        Settings,
+        Language,
+        Finder,
+        Bench,
+        Runs,
+        Experiments,
+        Run,
+        Queue,
+    ):
         lines += _component(cls, Bridge, True)
+    lines += _component(
+        PlotFeed, None, True, singleton=False
+    )  # created by QML, not a singleton
     lines.append("}")
     return {"qmldir": QMLDIR, "bridge.qmltypes": "\n".join(lines) + "\n"}
 

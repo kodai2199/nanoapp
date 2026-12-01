@@ -28,31 +28,31 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
 <header class="space-y-5">
   <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M4</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-28</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M4 · Shell and design system</h1>
-  <p class="text-xl opacity-90 max-w-3xl">The window itself: one look made of design tokens, light and dark, a small library of components every screen is built from, navigation that works from the keyboard, and English and Italian throughout. The first two screens of your example flow are rebuilt on it, on top of the users and groups of M3. Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
+  <p class="text-xl opacity-90 max-w-3xl">The window itself: one look made of design tokens, light and dark, a small library of components every screen is built from, navigation that works from the keyboard, and English and Italian throughout. The first two screens of your example flow are rebuilt on it, on top of the users and projects of M3. Rule numbers refer to the <a class="link" href="constitution.html">constitution</a>.</p>
   <div class="grid md:grid-cols-3 gap-4">
     <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Why now</h3><p class="opacity-80">The engine is done to M3. The bench screen (M5) and the run screen (M6) need a window to live in and components to be built from.</p></div>
-    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">Steps 1 and 2 of the example flow, in the new look, in English and Italian (roadmap): choose a user and the language, then an experiment group.</p></div>
-    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M4</h3><p class="opacity-80">The bench, limits and channels (M5), the run screen and plots (M6), the installer and desktop icon (M7). The screen after the group is a placeholder that says what comes there.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">Steps 1 and 2 of the example flow, in the new look, in English and Italian (roadmap): choose a user and the language, then a project.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M4</h3><p class="opacity-80">The bench, limits and channels (M5), the run screen and plots (M6), the installer and desktop icon (M7). The screen after the project is a placeholder that says what comes there.</p></div>
   </div>
   <p class="opacity-80 max-w-3xl" data-lavish-revision="r1">Your <a class="link" href="#open">five answers</a> are on record. The steps are in <a class="link" href="m4_plan.html">m4_plan.html</a>.</p>
 </header>
 
 <section class="space-y-4" id="picture">
   <h2 class="text-2xl font-bold">The picture</h2>
-  <p class="max-w-3xl">The window holds no logic. Every screen talks to a few small Python objects, the <em>bridges</em>, which call the core: users, groups and settings come from the M3 modules, so the window and the command line always agree. The stub's managers, which mixed Qt with folder handling and deleted folders outright, go.</p>
+  <p class="max-w-3xl">The window holds no logic. Every screen talks to a few small Python objects, the <em>bridges</em>, which call the core: users, projects and settings come from the M3 modules, so the window and the command line always agree. The stub's managers, which mixed Qt with folder handling and deleted folders outright, go.</p>
 <pre data-code>QML (src/nanoapp/qml/)                           Python (src/nanoapp/)                 core (M3)
   NanoApp.Theme     tokens, light and dark     ┐
-  NanoApp.Controls  buttons, fields, lists …    ├── bridges: Shell, Users, Groups,  ──→  workspace, settings,
-  NanoApp.Screens   Users, Groups, Settings,    ┘   Settings, Language                    names
+  NanoApp.Controls  buttons, fields, lists …    ├── bridges: Shell, Users, Projects,  ──→  data folder, settings,
+  NanoApp.Screens   Users, Projects, Settings,    ┘   Settings, Language                    names
                     Bench (placeholder)</pre>
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th>Part</th><th>What it is</th></tr></thead>
     <tbody>
     <tr><th>Design tokens</th><td>One QML singleton, <code class="p">Theme</code>: colour roles (surface, raised surface, text, muted text, accent, text on accent, outline, focus ring, success, warning, danger), each in a light and a dark value; a spacing scale; corner radii; a type scale on the system font; motion durations. Nothing else in QML may name a colour or a pixel size for spacing.</td></tr>
-    <tr><th>Light and dark</th><td>Follows the system scheme by default, live, as the system changes. Each user's profile can say system, light or dark (the M3 profile gains "system" as its default).</td></tr>
-    <tr><th>Components</th><td>Button (accent, plain, quiet, danger), icon button, text field with its label and error, choice box, switch, list with keyboard selection, list row, card, page header with the path (user › group), dialog, confirmation dialog, inline message (info, warning, error), empty state, busy indicator, tooltip. Each with a visible focus ring and the token colours only, on the Basic style of Qt Quick Controls.</td></tr>
-    <tr><th>Navigation</th><td>One stack of screens under a top bar that shows where you are: <em>user › group</em>. Back with Esc or Alt+Left, Settings with Ctrl+, from anywhere, Enter opens the selected row, typing filters a list. The window keeps its size between screens and remembers it between sessions.</td></tr>
-    <tr><th>Translations</th><td>Qt Linguist files for English and Italian; every visible string goes through <code class="p">qsTr</code>. The language switches at once, without a restart. Each user has a language in the profile; the first screen uses the last one chosen.</td></tr>
+    <tr><th>Light and dark</th><td>Follows the system scheme by default, live, as the system changes. Each user's settings can say system, light or dark (the M3 settings gain "system" as its default).</td></tr>
+    <tr><th>Components</th><td>Button (accent, plain, quiet, danger), icon button, text field with its label and error, choice box, switch, list with keyboard selection, list row, card, page header with the path (user › project), dialog, confirmation dialog, inline message (info, warning, error), empty state, busy indicator, tooltip. Each with a visible focus ring and the token colours only, on the Basic style of Qt Quick Controls.</td></tr>
+    <tr><th>Navigation</th><td>One stack of screens under a top bar that shows where you are: <em>user › project</em>. Back with Esc or Alt+Left, Settings with Ctrl+, from anywhere, Enter opens the selected row, typing filters a list. The window keeps its size between screens and remembers it between sessions.</td></tr>
+    <tr><th>Translations</th><td>Qt Linguist files for English and Italian; every visible string goes through <code class="p">qsTr</code>. The language switches at once, without a restart. Each user has a language in their settings; the first screen uses the last one chosen.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -63,9 +63,9 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
     <thead><tr><th>Screen</th><th>Shows and does</th></tr></thead>
     <tbody>
     <tr><th>1 · Users</th><td>The users of the data folder, searchable, the last one used first and selected. New user (a name; the folder is made safe as in M3). The language switch is on this screen, as in your flow. Each row shows the number of runs and the date of the last one. Removing a user: Q3. An empty data folder shows a short welcome with "New user".</td></tr>
-    <tr><th>2 · Groups</th><td>The user's experiment groups, nested ones shown with their path, most recent first, with their number of runs. New group, also inside another. Opening a group leads to the bench screen, a placeholder in M4. Removing a group: Q3.</td></tr>
+    <tr><th>2 · Projects</th><td>The user's projects, nested ones shown with their path (one level since <a class="link" href="m6_words.html">M6 words</a>, Q11), most recent first, with their number of runs. New project, also inside another. Opening a project leads to the bench screen, a placeholder in M4. Removing a project: Q3.</td></tr>
     <tr><th>Settings</th><td>Language, light or dark or system, the data folder (with a folder picker and "open in the file manager"). Changes apply at once; the data folder is checked before it is used and a folder that cannot be written is refused with the reason.</td></tr>
-    <tr><th>Bench (placeholder)</th><td>Says that the bench comes in M5, and shows the user and group chosen, so the flow can be walked to its end.</td></tr>
+    <tr><th>Bench (placeholder)</th><td>Says that the bench comes in M5, and shows the user and project chosen, so the flow can be walked to its end.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -102,10 +102,10 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
     <thead><tr><th>No.</th><th>Requirement</th><th>Checked by</th><th>Rule</th></tr></thead>
     <tbody>
     <tr id="f1"><th>F1</th><td>Colours, spacing, radii and type come from the theme only; the colour check finds nothing outside it.</td><td>The colour check</td><td>A13</td></tr>
-    <tr id="f2"><th>F2</th><td>The window follows the system's light or dark scheme, live; a profile can fix it to light or dark.</td><td>Bridge tests; the screens test (Q1)</td><td>A13</td></tr>
+    <tr id="f2"><th>F2</th><td>The window follows the system's light or dark scheme, live; a user's settings can fix it to light or dark.</td><td>Bridge tests; the screens test (Q1)</td><td>A13</td></tr>
     <tr id="f3"><th>F3</th><td>Every visible string is translatable; English and Italian are complete; the language switches without a restart and is kept per user.</td><td>The two text checks; bridge tests</td><td>A13</td></tr>
     <tr id="f4"><th>F4</th><td>Every screen is usable from the keyboard alone: Tab order, a visible focus ring, Enter, Esc, Ctrl+, and type-to-filter.</td><td>The screens test (Q1), and your own walk-through</td><td>A13</td></tr>
-    <tr id="f5"><th>F5</th><td>Users and groups are those of the M3 workspace: a user made in the window is a user for the command line, and the reverse. A new name gives a safe folder on all three systems.</td><td>Bridge tests on a temporary data folder</td><td>A9, A11</td></tr>
+    <tr id="f5"><th>F5</th><td>Users and projects are those of the M3 data folder: a user made in the window is a user for the command line, and the reverse. A new name gives a safe folder on all three systems.</td><td>Bridge tests on a temporary data folder</td><td>A9, A11</td></tr>
     <tr id="f6"><th>F6</th><td>Settings: the data folder is checked before use, and one that cannot be written is refused with the reason; settings are the M3 settings file.</td><td>Bridge tests</td><td>A10</td></tr>
     <tr id="f7"><th>F7</th><td>The window holds no logic: bridges call the core, and the core still imports no Qt.</td><td>The boundary test; review</td><td>A7</td></tr>
     <tr id="f8"><th>F8</th><td>Nothing is deleted outright from the window (Q3).</td><td>Bridge tests</td><td>A9</td></tr>
@@ -134,7 +134,7 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
 <section class="space-y-4" id="risks">
   <h2 class="text-2xl font-bold">What could still go wrong</h2>
   <ul class="list-disc pl-6 space-y-2 max-w-3xl">
-    <li><b>The system scheme on Linux.</b> Qt reads it through the desktop portal; some desktops do not say. Then the window starts light, and the profile can fix it.</li>
+    <li><b>The system scheme on Linux.</b> Qt reads it through the desktop portal; some desktops do not say. Then the window starts light, and the settings can fix it.</li>
     <li><b>The Basic style's corners.</b> Each component draws its own background from the tokens, so no system style can leak in; the cost is more QML per component.</li>
     <li><b>Off-screen drawing on Windows and macOS CI</b> (if Q1 is yes). Untested until the first run; a screen test that cannot draw there is marked, not silently passed.</li>
   </ul>
@@ -155,7 +155,8 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
 
 </main>
 <script type="application/json" data-lavish-revisions>
-[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T15:38:00Z", "summary": "Answers recorded; screenshots while building (F11); approved" }]
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T15:38:00Z", "summary": "Answers recorded; screenshots while building (F11); approved" },
+ { "id": "r2", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

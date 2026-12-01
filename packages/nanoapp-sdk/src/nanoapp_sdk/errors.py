@@ -29,9 +29,9 @@ class LimitError(Exception):
 
     Example:
 
-        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> from nanoapp_sdk import experiment, kinds, testing
         >>> @experiment(name="Too high", columns={"v": "V"})
-        ... def too_high(run, out: roles.SourceMeter):
+        ... def too_high(run, out: kinds.SourceMeter):
         ...     out.set_voltage(30.0)
         >>> result = testing.run(too_high, limits={"max_voltage": 20.0})
         >>> result.state, result.error.type

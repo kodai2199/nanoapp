@@ -11,7 +11,7 @@ from nanoapp_core.settings import instruments_path
 from tests.bridges_support import (
     Set,
     core_support,
-    enter_group,
+    enter_project,
     real_factory,
     settle,
     until,
@@ -36,7 +36,7 @@ def reading(bridge: Any, name: str, which: str = "voltage") -> dict[str, str]:
 def simulated_bench(bridges: Set) -> Any:
     bridges.context.settings.simulated = True
     bridges.context.live_factory = real_factory()
-    enter_group(bridges)
+    enter_project(bridges)
     bridge = bridges.bench
     until(lambda: bridge.active, what="the bench")
     return bridge
@@ -59,17 +59,20 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     bridge = simulated_bench(bench_set)
     left: list[int] = []
     bridge.left.connect(lambda: left.append(1))
-    assert bridge.nextStep == "add-instrument" and not bridge.ready
+    assert bridge.todo["code"] == "add-instrument" and not bridge.ready
     assert any(d["driver"] == "sim-source-meter" for d in bridge.drivers)
     name = bridge.suggestName("sim-source-meter")
     assert name == "smu1"
     bridge.addInstrument(name, "sim-source-meter", "SIM::1")
-    until(lambda: bridge.nextStep == "choose-channels", what="the next step")
+    until(lambda: bridge.todo["code"] == "choose-channel", what="the next step")
     assert bridge.instruments[0]["simulated"] is True
     bridge.bind("gate", "smu1:a")
     bridge.bind("drain", "smu1:b")
     until(
-        lambda: bridge.instruments[0]["state"] == "connected" and bridge.nextStep == "",
+        lambda: (
+            bridge.instruments[0]["state"] == "connected"
+            and bridge.todo == {"code": "choose-channel", "name": "inst"}
+        ),
         what="the connection",
     )
     assert not bridge.ready and {w["code"] for w in bridge.waiting} == {"no-limits"}
@@ -98,7 +101,7 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     assert pids  # a worker is running for the simulated meter
     bridge.leave()
     until(lambda: left, what="left")
-    assert bench_set.shell.group == "" and not bridge.active
+    assert bench_set.shell.project == "" and not bridge.active
     assert gone(pids)
 
 
@@ -111,7 +114,7 @@ def file_bench(bridges: Set, tmp_path: Path) -> tuple[Any, Path]:
         {"m1": support.instrument(tmp_path, "m1")},
     )
     bridges.context.live_factory = real_factory()
-    enter_group(bridges)
+    enter_project(bridges)
     bridge = bridges.bench
     until(lambda: bridge.active, what="the bench")
     bridge.bind("gate", "m1:a")
@@ -142,21 +145,28 @@ def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
     from nanoapp import app
-    from nanoapp.bridges import Bridges
+    from nanoapp.bridges import Bridges, Experiments, Queue, Run, Runs
 
     bridge, folder = file_bench(bench_set, tmp_path)
     until(lambda: role(bridge, "gate")["canSet"], what="can set")
     bridge.setValue("gate", "2")
     until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
     assert core_support().filemeter.last(folder)["a"] == 2.0
+    runs = Runs(bench_set.context, bench_set.shell)
+    experiments = Experiments(bench_set.context, bench_set.shell, bridge)
+    run = Run(bench_set.context, bench_set.shell, bridge, experiments, runs)
     made = Bridges(
         bench_set.shell,
         bench_set.users,
-        bench_set.groups,
+        bench_set.projects,
         bench_set.settings,
         bench_set.language,
         bench_set.finder,
         bridge,
+        runs,
+        experiments,
+        run,
+        Queue(bench_set.context, bench_set.shell, bridge, experiments, run),
     )
     running = app.Running(None, _Engine(), made, None)
     pids = live_pids(bench_set)
@@ -185,7 +195,7 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     support.filemeter.set_flags(folder, fail=["set_voltage"])
     bridge.leave()
     until(lambda: stuck, what="stuck")
-    assert bench_set.shell.group == "g" and bridge.active and bridge.stuck
+    assert bench_set.shell.project == "g" and bridge.active and bridge.stuck
     assert [e["role"] for e in bridge.notSafe] == ["gate"]
     assert "told to fail" in bridge.notSafe[0]["reason"]
     assert support.filemeter.last(folder)["a"] == 2.0
@@ -195,7 +205,7 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     bridge.leave()  # Try again: a new zero, on the same bench
     until(lambda: left, what="left")
     assert support.filemeter.last(folder)["a"] == 0.0
-    assert len(stuck) == 1 and bench_set.shell.group == ""
+    assert len(stuck) == 1 and bench_set.shell.project == ""
     assert gone(pids)
 
 
@@ -219,7 +229,7 @@ def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
     until(lambda: stuck, what="stuck")
     bridge.leaveAnyway()
     until(lambda: left, what="left")
-    assert bench_set.shell.group == "" and gone(pids)
+    assert bench_set.shell.project == "" and gone(pids)
     until(lambda: told, what="the message about the close")
     assert told[0][:2] == ("leave", "close-failed")
     assert "gate" in told[0][2]
@@ -230,17 +240,17 @@ class _Engine:
         pass
 
 
-def test_ten_groups_opened_and_left_leave_nothing_behind(
+def test_ten_projects_opened_and_left_leave_nothing_behind(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
     bridge, _ = file_bench(
         bench_set, tmp_path
-    )  # the first group binds m1; the next are seeded
+    )  # the first project binds m1; the next are seeded
     before = threading.active_count()
     pids: list[int] = []
     for number in range(10):
         if number:
-            enter_group(bench_set, f"g{number}")
+            enter_project(bench_set, f"g{number}")
             until(lambda: bridge.active and bridge.roles, what="open")
             until(
                 lambda: (
@@ -299,14 +309,14 @@ def test_leaving_during_the_open_leaves_no_worker(
     slow = _SlowOpen(gate).cls
     bench_set.context.live_factory.make = slow
     try:
-        enter_group(
+        enter_project(
             bench_set, "g"
         )  # its bench binds m1: a worker starts while it opens
         until(lambda: slow.seen, what="the worker of the opening bench")
         assert bridge.opening
         bridge.leave()
         assert (
-            bench_set.shell.group == "" and not bridge.opening
+            bench_set.shell.project == "" and not bridge.opening
         )  # no wait for the open
         gate.set()
         assert slow.closed.wait(30)
@@ -315,43 +325,43 @@ def test_leaving_during_the_open_leaves_no_worker(
         gate.set()
 
 
-def test_entering_a_group_writes_only_the_seeded_bench(
+def test_entering_a_project_writes_only_the_seeded_bench(
     bench_set: Set, tmp_path: Path
 ) -> None:
-    """With nothing to seed from nothing is written; with a parent's bench, a copy of it."""
+    """With nothing to seed from nothing is written; with the bench of the user's last project, a copy of it."""
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
-    user = bench_set.context.workspace.user(
+    user = bench_set.context.data_folder.user(
         bench_set.users.create("u")
         if not bench_set.shell.user
         else bench_set.shell.user
     )
     assert bench_set.shell.chooseUser(user.folder.name)
     before = {p for p in tmp_path.rglob("*") if p.is_file()}
-    enter_group(bench_set, "a")
+    enter_project(bench_set, "a")
     until(lambda: bridge.active, what="open")
     settle()
     fresh = {p for p in tmp_path.rglob("*") if p.is_file()} - before
     names = {p.name for p in fresh if not p.name.endswith(".log")}
-    assert names <= {"profile.json", "settings.json"}, (
-        names
-    )  # the user's, not the bench's
-    assert bench_set.context.workspace.bench_path(user, "a").exists() is False
-    parent = bench_set.context.workspace.bench_path(user, "a")
-    bench.save_group(parent, bench.GroupBench({"gate": bench.GroupRole("m1:a", {})}))
-    enter_group(bench_set, "a/b")
+    assert names <= {"settings.json"}, names  # the user's, not the bench's
+    assert bench_set.context.data_folder.bench_path(user, "a").exists() is False
+    last = bench_set.context.data_folder.bench_path(user, "a")
+    bench.save_project(
+        last, bench.ProjectBench({"gate": bench.ProjectRole("m1:a", {})})
+    )
+    enter_project(bench_set, "b")
     until(lambda: bridge.opening is False and bridge.active, what="open again")
-    child = bench_set.context.workspace.bench_path(user, "a/b")
+    child = bench_set.context.data_folder.bench_path(user, "b")
     until(lambda: child.exists(), what="the seeded bench")
-    assert bench.load_group(child).roles["gate"].channel == "m1:a"
+    assert bench.load_project(child).roles["gate"].channel == "m1:a"
 
 
 def test_the_cli_still_sees_what_the_bridge_saved(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
     bridge, _ = file_bench(bench_set, tmp_path)
-    user = bench_set.context.workspace.user(bench_set.shell.user)
-    saved = bench.load_group(bench_set.context.workspace.bench_path(user, "g"))
+    user = bench_set.context.data_folder.user(bench_set.shell.user)
+    saved = bench.load_project(bench_set.context.data_folder.bench_path(user, "g"))
     assert saved.roles["gate"].limits == {
         "max_voltage": 10.0,
         "max_step": 0.5,

@@ -88,6 +88,59 @@ def test_write_json_failure_leaves_the_old_file(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
 
 
+class _Only:
+    """A stand-in for a module (``os``, ``time``) in ``record`` alone: ``changes`` apply on the calling thread only.
+
+    Patching the real module's attributes would reach every thread of the process, the test runner's own among them
+    (a ``time.sleep`` that returns at once makes any polling loop of theirs spin).
+    """
+
+    def __init__(self, real, **changes) -> None:
+        self._real, self._changes, self._owner = real, changes, threading.get_ident()
+
+    def __getattr__(self, name):
+        if name in self._changes and threading.get_ident() == self._owner:
+            return self._changes[name]
+        return getattr(self._real, name)
+
+
+def _flaky_replace(monkeypatch, failures):
+    """Make ``os.replace`` raise PermissionError ``failures`` times, then work; return the call log."""
+    real, calls, pauses = os.replace, [], []
+
+    def replace(src, dst):
+        calls.append(dst)
+        if len(calls) <= failures:
+            raise PermissionError(13, "in use")
+        real(src, dst)
+
+    monkeypatch.setattr(record_module, "os", _Only(os, replace=replace))
+    monkeypatch.setattr(record_module, "time", _Only(time, sleep=pauses.append))
+    return calls, pauses
+
+
+def test_write_json_tries_again_when_the_file_is_in_use(tmp_path, monkeypatch):
+    path = tmp_path / "x.json"
+    calls, pauses = _flaky_replace(monkeypatch, 2)
+    write_json(path, {"a": 1})
+    assert read_json(path) == {"a": 1}
+    assert len(calls) == 3
+    assert pauses == [0.05, 0.05]
+    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
+
+
+def test_write_json_gives_up_after_five_retries(tmp_path, monkeypatch):
+    path = tmp_path / "x.json"
+    write_json(path, {"a": 0})
+    calls, pauses = _flaky_replace(monkeypatch, 99)
+    with pytest.raises(PermissionError):
+        write_json(path, {"a": 1})
+    assert len(calls) == 6
+    assert pauses == [0.05] * 5
+    assert read_json(path) == {"a": 0}
+    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
+
+
 def test_writer_writes_run_json_at_once(tmp_path):
     w = RecordWriter(tmp_path, BASE)
     data = read_json(tmp_path / RUN_FILE)
@@ -406,4 +459,7 @@ def test_threads_write_whole_lines(tmp_path):
     for n in range(8):
         assert [p["i"] for p in points if p["t"] == n] == list(range(per_thread))
     assert len(read_log(tmp_path / LOG)) == 8 * per_thread
-    assert json.loads((tmp_path / RUN_FILE).read_text())["points"] == 8 * per_thread
+    assert (
+        json.loads((tmp_path / RUN_FILE).read_text(encoding="utf-8"))["points"]
+        == 8 * per_thread
+    )

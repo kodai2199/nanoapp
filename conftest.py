@@ -17,7 +17,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-_REAL_HOME = Path.home()
+# A process started by a test run (a pytest-xdist worker, a nested pytest) inherits HOME already
+# pointed at the first run's fake folder: the real one is what that run recorded.
+_REAL_HOME = Path(os.environ.get("NANOAPP_TEST_REAL_HOME") or Path.home())
 _ROOT = Path(__file__).resolve().parent
 _FAKE = Path(tempfile.mkdtemp(prefix="nanoapp-home-")).resolve()
 atexit.register(shutil.rmtree, _FAKE, ignore_errors=True)
@@ -123,3 +125,52 @@ def _guard(event: str, args: tuple) -> None:
 
 
 sys.addaudithook(_guard)
+
+
+def pytest_configure(config) -> None:
+    """Build the plugin environments the tests start workers in, once, before any test runs.
+
+    On a fresh runner the first tests that need one would build it: pytest-xdist workers would
+    build the same environment at once, each waiting on uv's lock, and the real-process tests
+    would time out (their waits are seconds) or end with a worker still starting. Only the main
+    process does it (a pytest-xdist worker has `workerinput`); a failure here is left for the
+    tests that need the environment to report. The arguments are those of the core's test helpers
+    (`live_support.ENV`), so the stamp is the one the tests find.
+    """
+    if hasattr(config, "workerinput"):
+        return
+    try:
+        from nanoapp_core import environments
+    except ImportError:  # the SDK's own run on an older Python has no core
+        return
+    folders = [*(_ROOT / "plugins").glob("*")]
+    folders += (_ROOT / "packages" / "nanoapp-core" / "tests" / "plugins").glob("*")
+    for folder in sorted(folders):
+        if not (folder / "uv.lock").is_file():
+            continue
+        try:
+            environments.ensure(
+                folder.name, folder, python=sys.executable, offline=True
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    """``NANOAPP_TEST_SHARD=k/n`` keeps the k-th of n shares of the tests (CI runs the shares on
+    separate machines); a share is chosen from each test's id, so it never depends on the order."""
+    import zlib
+
+    shard = os.environ.get("NANOAPP_TEST_SHARD", "")
+    if not shard:
+        return
+    k, n = (int(part) for part in shard.split("/"))
+    if not 1 <= k <= n:
+        raise ValueError(f"NANOAPP_TEST_SHARD={shard!r}: k must be 1 to n")
+    kept, left = [], []
+    for item in items:
+        share = zlib.crc32(item.nodeid.encode()) % n + 1
+        (kept if share == k else left).append(item)
+    if left:
+        config.hook.pytest_deselected(items=left)
+    items[:] = kept

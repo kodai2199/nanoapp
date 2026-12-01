@@ -1,0 +1,433 @@
+"""The run hub: the one run control of the open project, and what the bridges hop threads with.
+
+`RunHub` is plain Python. It owns the `RunControl` (and, for the queue, a `RunQueue`) of the open
+project: made right after the Bench bridge opened its live bench, closed BEFORE that bench is
+closed (the core demands that order). The Bench bridge tells it `opened(live)` and `closing()`;
+the bridges ask it for the present `control` (None when no project is open) and `subscribe` to hear
+it come and go.
+
+`Feed` is the QObject a bridge keeps to hear what happens on other threads (the control's
+callbacks, the jobs' ends); `Pipe` and `Notice` are what those threads hold: the feeds, weakly,
+never a bridge, so a thread never drops the last reference to a QObject.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import weakref
+from collections.abc import Callable, Collection
+from pathlib import Path
+from typing import Any
+
+from nanoapp_core.runcontrol import RunControl
+from nanoapp_core.runqueue import RunQueue
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.settings import plugin_folders
+from PySide6.QtCore import QObject, Qt, Signal, Slot
+
+from nanoapp.bridges.context import AnyFolder, AppContext
+
+log = logging.getLogger("nanoapp.run")
+
+LEAVE_WAIT = (
+    75.0  # longest a closing bench waits for a run to end (the core's own bound is 70)
+)
+ABANDON_REASON = "The run did not end in time and was abandoned."
+OVER_GRACE = (
+    10.0  # what `RunControl.close` and `abandon` may add to the wait they are given
+)
+
+
+def _sentence(error: BaseException) -> str:
+    """What the core said, or the name of what went wrong."""
+    return (
+        str(error).strip().splitlines()[0]
+        if str(error).strip()
+        else type(error).__name__
+    )
+
+
+def _through(gate: threading.Event, call: Callable[..., None]) -> Callable[..., None]:
+    """`call`, while `gate` is open: a control's threads may call back long after the project
+    moved on, and what they say must reach nothing then (the pipe is shared by the next one)."""
+
+    def gated(*args: Any) -> None:
+        if gate.is_set():
+            call(*args)
+
+    return gated
+
+
+def _nothing(*args: Any) -> None:
+    """What a feed holds once released: no closure, no bridge."""
+
+
+class Feed(QObject):
+    """Carries what happens on other threads to the GUI thread (queued signals).
+
+    `changed` (the run view changed), `points(run, [point])`, `lines(run, line)` (the control's
+    callbacks) and `job(job)` (a job ended, handed to `on_job`).
+    """
+
+    changed = Signal()
+    points = Signal(str, object)
+    lines = Signal(str, object)
+    job = Signal(object)
+    queue = Signal()
+
+    def __init__(self, on_job: Callable[[Any], None], parent: QObject) -> None:
+        super().__init__(parent)
+        self.on_job = on_job
+        self.job.connect(self._job, Qt.ConnectionType.QueuedConnection)
+
+    @Slot(object)
+    def _job(self, job: Any) -> None:
+        self.on_job(job)
+
+
+class Pipe:
+    """What the control's threads hold: the feeds, weakly. Callbacks on any thread."""
+
+    def __init__(self) -> None:
+        self._feeds: list[weakref.ReferenceType[Feed]] = []
+        self._lock = threading.Lock()
+
+    def add(self, feed: Feed) -> None:
+        with self._lock:
+            self._feeds.append(weakref.ref(feed))
+
+    def _each(self) -> list[Feed]:
+        with self._lock:
+            alive = [
+                feed for feed in (ref() for ref in self._feeds) if feed is not None
+            ]
+            self._feeds = [weakref.ref(feed) for feed in alive]
+        return alive
+
+    def changed(self) -> None:
+        for feed in self._each():
+            try:
+                feed.changed.emit()
+            except RuntimeError:  # the bridge is gone
+                pass
+
+    def queue_changed(self) -> None:
+        for feed in self._each():
+            try:
+                feed.queue.emit()
+            except RuntimeError:  # bridge gone
+                pass
+
+    def points(self, run: str | None, points: list) -> None:
+        for feed in self._each():
+            try:
+                feed.points.emit(run or "", points)
+            except RuntimeError:
+                pass
+
+    def log(self, run: str | None, line: dict) -> None:
+        for feed in self._each():
+            try:
+                feed.lines.emit(run or "", line)
+            except RuntimeError:
+                pass
+
+
+class Job:
+    """One thing a bridge does off the GUI thread; its result is plain data."""
+
+    def __init__(self, kind: str, key: object, work: Callable[[], Any]) -> None:
+        self.kind = kind
+        self.key = key
+        self.work: Callable[[], Any] = work
+        self.outcome: Any = None
+        self.error: BaseException | None = None
+        self.on_done: Callable[[Job], None] = _nothing
+        self.thread = threading.Thread(
+            target=self.run, name=f"nanoapp-run-{kind}", daemon=True
+        )
+
+    def run(self) -> None:
+        try:
+            self.outcome = self.work()
+        except BaseException as error:  # reported on the GUI thread
+            self.error = error
+        finally:
+            self.work = (
+                _nothing  # the thread must not keep what the work captured alive
+            )
+            on_done, self.on_done = self.on_done, _nothing
+            on_done(self)
+
+
+class Notice:
+    """What a job holds to say it ended: the feed, weakly."""
+
+    def __init__(self, feed: Feed) -> None:
+        self._feed = weakref.ref(feed)
+
+    def finished(self, job: Job) -> None:
+        feed = self._feed()
+        if feed is None:
+            return
+        try:
+            feed.job.emit(job)
+        except RuntimeError:  # the bridge is gone
+            pass
+
+
+def launch(feed: Feed, kind: str, key: object, work: Callable[[], Any]) -> Job:
+    """Start `work` on a thread of its own; the feed's `on_job` gets the job on the GUI thread."""
+    job = Job(kind, key, work)
+    job.on_done = Notice(feed).finished
+    job.thread.start()
+    return job
+
+
+def release_feed(feed: Feed) -> None:
+    """Cut what the feed calls back, so the bridge it served dies by reference counting."""
+    feed.on_job = _nothing
+
+
+class RunHub:
+    """The run control of the open project, and when it lives.
+
+    `control` is None when no project is open (or the bench is closing). `opened(live)` is called
+    by the Bench bridge on the GUI thread, right after the live bench opened; `closing()` right
+    before it closes, and returns the step to run on the thread that closes the bench (it ends
+    the going run first); `shutdown(timeout)` ends everything when the app quits and blocks the
+    calling thread for about `timeout` seconds. `subscribe(listener)`: `listener(now, before)`
+    is called on the GUI thread whenever the control appears or goes (`before` is the one that
+    went, so a bridge can read its last view). `queue` is the project's `RunQueue`: made right after the control, closed right before it.
+    """
+
+    def __init__(self, context: AppContext, shell: Any) -> None:
+        self._context = context
+        self._shell: Any = shell
+        self.pipe = Pipe()
+        self.queue: Any = None
+        self._control: Any = None
+        self.unavailable = ""  # why there is no control or queue, when the core said
+        self._abandoned: Any = None
+        self._ending: list[Any] = []  # let go of, but maybe still ending a run
+        self._live: Any = None
+        self._gate = (
+            threading.Event()
+        )  # set while the control made last is the one in view
+        self._listeners: list[Callable[[Any, Any], None]] = []
+        self._shut = False
+
+    @property
+    def control(self) -> Any:
+        return self._control
+
+    def subscribe(self, listener: Callable[[Any, Any], None]) -> None:
+        self._listeners.append(listener)
+
+    def release(self) -> None:
+        """Cut what the hub keeps to itself: the listeners and the shell (see `Bench.release`)."""
+        self._listeners.clear()
+        self._shell = None
+
+    def _set(self, control: Any) -> None:
+        before, self._control = self._control, control
+        if before is control:
+            return
+        self._announce(control, before)
+
+    def _announce(self, now: Any, before: Any) -> None:
+        for listener in list(self._listeners):
+            try:
+                listener(now, before)
+            except Exception:
+                log.exception("A run hub listener failed")
+
+    def _unavailable(self, sentence: str) -> None:
+        """Say why a control or a queue is missing (`""`: nothing is); listeners hear it."""
+        if sentence != self.unavailable:
+            self.unavailable = sentence
+            if self._control is None:
+                self._announce(None, None)
+
+    def opened(self, live: Any) -> None:
+        """The live bench just opened: make its control (none when no project or user is open)."""
+        self._live = live
+        self._build(live)
+
+    def renew(self) -> None:
+        """The bench stays open (a cancel at the outputs-to-zero sheet) after the run bridge
+        abandoned the control: that one is closed for good, so, with the queue first, it is
+        closed and another control and queue are made on the same live bench (never two at
+        once). Nothing happens for a control that was not abandoned."""
+        before = self._control
+        if before is None or before is not self._abandoned or self._live is None:
+            return
+        self._close_queue()
+        self._gate.clear()
+        self._control = None
+        self._ending.append(before)
+        try:
+            before.begin_close()
+        except Exception:
+            log.exception("The abandoned run control did not close")
+        self._build(self._live)
+        if self._control is None and not self.unavailable:
+            self._announce(None, before)
+
+    def _build(self, live: Any) -> None:
+        if self._shut:
+            return
+        self._abandoned = None
+        shell = self._shell
+        if shell is None:
+            return
+        user = shell.current_user()
+        project = shell.project
+        if user is None or not project:
+            return
+        self.unavailable = ""
+        folders = plugin_folders(self._context.folders.settings, self._context.app_root)
+        project_folder = user.folder / project
+        who = {"folder": user.folder.name, "name": user.settings.name}
+
+        def save(request: Any) -> SaveTo:
+            return SaveTo(
+                project_folder,
+                who,
+                project,
+                request.name,
+                request.sample,
+                request.notes,
+            )
+
+        weak = weakref.ref(shell)  # the control's threads must not own a QObject
+
+        def exports() -> tuple[str, ...]:
+            owner = weak()
+            current = owner.current_user() if owner is not None else None
+            return (
+                tuple(current.settings.export_after_run) if current else ("csv", "png")
+            )
+
+        factory = self._context.control_factory or RunControl
+        self._gate.clear()  # whatever the one before still says reaches nothing
+        gate = self._gate = threading.Event()  # this control's own
+        gate.set()
+        try:
+            control = factory(
+                live,
+                folders,
+                save=save,
+                exports=exports,
+                on_change=_through(gate, self.pipe.changed),
+                on_points=_through(gate, self.pipe.points),
+                on_log=_through(gate, self.pipe.log),
+            )
+        except Exception as error:
+            log.exception("The run control could not be made")
+            self._unavailable(_sentence(error))
+            return
+        self.queue = self._make_queue(control)
+        self._set(control)
+
+    def _make_queue(self, control: Any) -> Any:
+        factory = self._context.queue_factory or RunQueue
+        try:
+            return factory(
+                control, on_change=_through(self._gate, self.pipe.queue_changed)
+            )
+        except Exception as error:
+            log.exception("The run queue could not be made")
+            self.unavailable = _sentence(error)  # told with the control, by `_set`
+            return None
+
+    def _close_queue(self) -> None:
+        """The queue goes first: nothing is fed to a control that is closing."""
+        queue, self.queue = self.queue, None
+        if queue is None:
+            return
+        try:
+            queue.close()
+        except Exception:
+            log.exception("The run queue did not close")
+
+    def abandoned(self, control: Any) -> None:
+        """The run bridge abandoned `control` (an explicit "Leave anyway"): whatever closes it
+        later waits for nothing."""
+        self._abandoned = control
+
+    def closing(self) -> Callable[[], None]:
+        """The bench is about to close (GUI thread): nothing sees the control from here on, a
+        going run is asked to stop. The step returned ends it and waits (off the GUI thread);
+        a run that will not end is abandoned, for the bench is going and its drivers with it.
+        The step holds the control and nothing of the hub."""
+        control = self._control
+        if control is None:
+            self._unavailable("")
+            return _nothing
+        self.unavailable = ""
+        self._close_queue()
+        self._gate.clear()
+        self._ending.append(control)  # its run is active until it ended
+        self._set(None)
+        control.begin_close()
+        gone = control is self._abandoned
+
+        def finish() -> None:
+            RunHub._end(control, LEAVE_WAIT, gone)
+
+        return finish
+
+    @staticmethod
+    def _end(control: Any, timeout: float, gone: bool = False) -> bool:
+        """End `control` within about `timeout` s; one already abandoned (`gone`) is only
+        closed, with no wait. A run that does not end is abandoned by force: nothing can follow
+        but the bench's close, which stops the driver workers."""
+        try:
+            if control.close(0.0 if gone else timeout):
+                return True
+            if not gone:
+                log.error("A run did not end in %s seconds: abandoned", timeout)
+                control.abandon(ABANDON_REASON, force=True)
+        except Exception:
+            log.exception("A run control did not close")
+        return False
+
+    def shutdown(self, timeout: float) -> bool:
+        """The app is quitting: end the going run, giving it `timeout` seconds. The window's own
+        close went through the gate (asking, stopping), so by now nothing is normally going; this
+        is the forced path (`--check`, a signal, tests). A run that does not end in `timeout` is
+        abandoned by force (a few seconds more, bounded by the core); one that ended may take up
+        to `OVER_GRACE` more for its exports. False when it had to be abandoned."""
+        self._shut = True
+        control = self._control
+        if control is None:
+            return True
+        self._close_queue()
+        self._gate.clear()
+        self._ending.append(control)
+        self._set(None)
+        return self._end(control, timeout, control is self._abandoned)
+
+    def active_runs(self) -> Collection[Path]:
+        """The folders of the runs that are going or ending: from the moment the folder exists
+        until the control's `busy` is false, the control's closing included (it is let go of
+        then, but its run still writes). A run whose folder is not known yet makes every folder
+        active (`AnyFolder`): nothing may complete or rewrite one meanwhile."""
+        folders: list[Path] = []
+        for control in [self._control, *self._ending]:
+            if control is None:
+                continue
+            try:
+                view = control.view()
+            except Exception:
+                continue
+            if not view.busy:
+                if control is not self._control:
+                    self._ending.remove(control)
+                continue
+            if view.folder is None:
+                return AnyFolder()
+            folders.append(Path(view.folder))
+        return folders

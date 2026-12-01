@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // A state shown with colour and words. `status`: "idle" (grey), "busy" (a small spinner instead of the
-// dot), "ok", "warn" or "bad". The text wraps to two lines, then elides. The gap between the dot (or the
+// dot), "ok", "accent" (a run going), "warn" or "bad". The text wraps to two lines, then elides. The gap between the dot (or the
 // spinner) and the text is one token, whatever the state; the halo of the dot is drawn in the room the
 // component keeps at its left. `quiet`: muted detail text and a smaller dot without halo, for a line
 // of small print under a reading.
@@ -13,6 +13,8 @@ RowLayout {
     property string text
     property string status: "idle"
     property bool quiet: false
+    // A quiet one whose status is "bad" has its words in the danger colour too, not only its dot.
+    property bool dangerText: false
     property int maxLines: 2
     // The whole text in a tooltip while it is cut (a card with a tooltip of its own turns this off).
     property bool tooltip: true
@@ -20,6 +22,7 @@ RowLayout {
     // Which end of a text that does not fit is cut (Text.ElideRight, or Text.ElideLeft: the end of the text stays).
     property int elide: Text.ElideRight
     readonly property color tint: status === "ok" ? Theme.success
+        : status === "accent" ? Theme.accent
         : status === "warn" ? Theme.warning
         : status === "bad" ? Theme.danger : Theme.textFaint
     readonly property bool busy: status === "busy"
@@ -46,7 +49,7 @@ RowLayout {
 
         Rectangle {
             objectName: "halo"
-            visible: !root.quiet && (root.status === "ok" || root.status === "warn" || root.status === "bad")
+            visible: !root.quiet && (root.status === "ok" || root.status === "accent" || root.status === "warn" || root.status === "bad")
             anchors.centerIn: parent
             width: root.dotSize + root.halo * 2
             height: width
@@ -93,7 +96,7 @@ RowLayout {
         maximumLineCount: root.maxLines
         font.pixelSize: root.quiet || root.status === "bad" ? Theme.textDetail : Theme.textBody
         font.weight: root.quiet ? Theme.weightRegular : Theme.weightMedium
-        color: root.quiet ? Theme.textMuted : root.status === "bad" ? Theme.danger : Theme.textSecondary
+        color: root.status === "bad" && root.dangerText ? Theme.danger : root.quiet ? Theme.textMuted : root.status === "bad" ? Theme.danger : Theme.textSecondary
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignTop
     }

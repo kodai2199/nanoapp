@@ -138,7 +138,9 @@ def sources() -> list[Path]:
 
 
 def test_no_test_uses_an_item_wrapper_after_the_event_loop_ran() -> None:
-    found = [v for p in sources() for v in violations(p.read_text(), p.name)]
+    found = [
+        v for p in sources() for v in violations(p.read_text(encoding="utf-8"), p.name)
+    ]
     assert found == [], "\n".join(found)
 
 

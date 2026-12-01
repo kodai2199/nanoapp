@@ -16,15 +16,15 @@ import pytest
 
 from nanoapp_core import cli
 from nanoapp_core.bench import (
-    GroupBench,
-    GroupRole,
+    ProjectBench,
+    ProjectRole,
     Instrument,
-    save_group,
+    save_project,
     save_instruments,
 )
 from nanoapp_core.record import RUN_FILE, read_json
 from nanoapp_core.runstate import RunState
-from nanoapp_core.session import RunResult
+from nanoapp_core.runner import RunResult
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -44,21 +44,12 @@ def load(name, path):
 filemeter = load("filemeter_cli", HERE / "filemeter.py")
 
 
+support = load("live_support_cli", HERE / "live_support.py")
+
+
 def _processes_with(token):
-    """The pids whose environment holds ``token``; None where /proc is not there."""
-    if not Path("/proc/self/environ").exists():
-        return None
-    needle = token.encode()
-    found = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            if needle in (entry / "environ").read_bytes():
-                found.append(int(entry.name))
-        except OSError:
-            continue
-    return found
+    """The pids whose environment holds ``token`` (see ``live_support.processes_with``)."""
+    return support.processes_with(token)
 
 
 @pytest.fixture
@@ -126,7 +117,7 @@ def instrument(tmp_path, name, limits=LIMITS, **keys):
     keys = {"check_every": 0, "connect_timeout": 5, **keys}
     lines = [
         f"[instruments.{name}]",
-        'driver = "file-source-meter"',
+        'plugin = "file-source-meter"',
         f"address = {toml_text(str(address))}",
         *(f"{key} = {value}" for key, value in keys.items()),
         f"[instruments.{name}.limits]",
@@ -388,7 +379,7 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
     finally:
         timer.cancel()
         try:
-            os.killpg(proc.pid, signal.SIGKILL)  # nothing of the group is left behind
+            os.killpg(proc.pid, signal.SIGKILL)  # nothing of the project is left behind
         except ProcessLookupError:
             pass
     assert proc.returncode == 130, err
@@ -402,7 +393,7 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
 
 
 # Ctrl+C is a handler's business, not an exception's: the command counts the presses, a
-# watcher asks the session to stop, and only the third press gives up. The child below sends
+# watcher asks the runner to stop, and only the third press gives up. The child below sends
 # SIGINT to itself from inside the start, at an exact moment. "ensure": the instruments
 # began, the experiment's process is not there yet. "started": the experiment is running
 # and setting voltages. "checks": the start is still connecting, before anything began.
@@ -410,7 +401,7 @@ def test_a_ctrl_c_of_the_terminal_reaches_the_workers_and_changes_nothing(
 EARLY_CTRL_C = """
 import json, os, signal, sys, threading, time
 from pathlib import Path
-from nanoapp_core import cli, environments, session
+from nanoapp_core import cli, environments, runner
 from nanoapp_core.runstate import RunMachine
 
 where = os.environ["EARLY_CTRL_C"]
@@ -448,21 +439,21 @@ def ensure(name, *args, **kwargs):
     return real_ensure(name, *args, **kwargs)
 environments.ensure = ensure
 
-real_connect = session.Session._connect_used
+real_connect = runner.Runner._connect_used
 def connect(self, used):
     if where == "checks":
         press(lambda: self._stop_early)
     return real_connect(self, used)
-session.Session._connect_used = connect
+runner.Runner._connect_used = connect
 
-real_claim = session.Session._claim
+real_claim = runner.Runner._claim
 claims = []
 def claim(self, *args, **kwargs):
     if where == "twice" and not claims:
         claims.append(1)
         press(lambda: any("still bringing" in text for text in said))
     return real_claim(self, *args, **kwargs)
-session.Session._claim = claim
+runner.Runner._claim = claim
 
 real_started = RunMachine.started
 def started(machine):
@@ -606,15 +597,15 @@ def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
 # A start that fails after an instrument began says how the instruments ended.
 FAILED_START = """
 import os, sys
-from nanoapp_core import cli, environments, session
+from nanoapp_core import cli, environments, runner
 from nanoapp_sdk._protocol import RemoteError
 
 def ensure(name, *args, **kwargs):
-    raise session.Refused("the environment could not be built")
+    raise runner.Refused("the environment could not be built")
 if os.environ["EARLY_CTRL_C"] == "unsafe":
     def ask(self, run, name):
         raise RemoteError("Broken", "the output cannot be set to zero")
-    session.Session._ask_safe = ask
+    runner.Runner._ask_safe = ask
 real = environments.ensure
 environments.ensure = lambda name, *a, **k: ensure(name) if name == "scenarios" else real(name, *a, **k)
 sys.exit(cli.main())
@@ -652,6 +643,23 @@ def test_run_without_limits_needs_the_flag(env, tmp_path):
     )
     assert code == 0, err
     assert len(rows(out)[1]) == 5
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="systemd-inhibit is Linux's")
+def test_a_refused_run_never_asks_to_keep_the_pc_awake(env, tmp_path):
+    # As on a CI runner: the system refuses to hold the PC awake. A run refused before
+    # it starts must not ask, so its one line is the error.
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    inhibit = fake / "systemd-inhibit"
+    inhibit.write_text("#!/bin/sh\necho refused >&2\nexit 1\n")
+    inhibit.chmod(0o755)
+    env = {**env, "PATH": f"{fake}{os.pathsep}{env.get('PATH', '')}"}
+    path = write_bench(tmp_path, limits={})
+    code, out, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
+    assert code == 1
+    assert err.startswith("error: "), err
+    assert "awake" not in err
 
 
 @pytest.mark.parametrize(
@@ -769,7 +777,7 @@ SWEEP = "scenarios:scenarios:sweep"
 
 
 def save_args(tmp_path, *more):
-    return ("--data", tmp_path / "data", "--user", "Giulio", "--group", "FETs", *more)
+    return ("--data", tmp_path / "data", "--user", "Giulio", "--project", "FETs", *more)
 
 
 def saved_run(env, tmp_path, *more):
@@ -802,7 +810,7 @@ def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
         data,
         "--user",
         "Giulio",
-        "--group",
+        "--project",
         "FETs",
         "--set",
         "step=2",
@@ -816,7 +824,7 @@ def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
     assert "vds" in folder.name  # the experiment lists vds for the name
     assert str(folder) in out
     exported = sorted(p.suffix for p in (folder / "exports").iterdir())
-    assert exported == [".csv", ".png"]  # the profile's default
+    assert exported == [".csv", ".png"]  # the settings's default
     assert all(str(p) in out for p in (folder / "exports").iterdir())
 
     code, out, err = cli_run(env, "show", folder)
@@ -845,8 +853,8 @@ def test_run_with_data_saves_the_run_and_prints_its_folder_and_exports(env, tmp_
     record = read_json(folder / RUN_FILE)
     assert record["state"] == "done" and record["points"] == 5
     assert record["name"] == "S12" and record["sample"] == "A1"
-    assert record["user"]["name"] == "Giulio" and record["group"] == "FETs"
-    assert (tmp_path / "data" / "Giulio" / "profile.json").is_file()
+    assert record["user"]["name"] == "Giulio" and record["project"] == "FETs"
+    assert (tmp_path / "data" / "Giulio" / "settings.json").is_file()
     assert f"run folder: {folder}" in out.splitlines()
     exports = sorted((folder / "exports").iterdir())
     assert [p.suffix for p in exports] == [".csv"]  # the sweep declares no plot
@@ -862,9 +870,9 @@ def test_run_without_data_saves_nothing_and_prints_no_folder(env, tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-def test_run_with_data_needs_a_user_and_a_group(env, tmp_path):
+def test_run_with_data_needs_a_user_and_a_project(env, tmp_path):
     path = write_bench(tmp_path)
-    for missing in ("--user", "--group"):
+    for missing in ("--user", "--project"):
         args = list(save_args(tmp_path))
         at = args.index(missing)
         del args[at : at + 2]
@@ -877,7 +885,7 @@ def test_run_with_data_needs_a_user_and_a_group(env, tmp_path):
 
 
 def write_files(tmp_path, limits=LIMITS, roles=None, instruments=None):
-    """This PC's ``instruments.toml`` (in ``cfg``) and the group's ``bench.toml``."""
+    """This PC's ``instruments.toml`` (in ``cfg``) and the project's ``bench.toml``."""
     cfg = tmp_path / "cfg"
     meters = instruments or {
         "m": Instrument(
@@ -893,10 +901,10 @@ def write_files(tmp_path, limits=LIMITS, roles=None, instruments=None):
     save_instruments(cfg / "instruments.toml", meters)
     folder = tmp_path / "data" / "Giulio" / "FETs"
     roles = roles or {
-        "gate": GroupRole("m:a", limits),
-        "drain": GroupRole("m:b", limits),
+        "gate": ProjectRole("m:a", limits),
+        "drain": ProjectRole("m:b", limits),
     }
-    save_group(folder / "bench.toml", GroupBench(roles))
+    save_project(folder / "bench.toml", ProjectBench(roles))
     return cfg
 
 
@@ -904,7 +912,7 @@ def composed_args(tmp_path, cfg, *more):
     return (*save_args(tmp_path), "--settings", cfg, "--plugins", PLUGINS, *more)
 
 
-def test_run_with_data_composes_the_bench_of_this_pc_and_the_group(env, tmp_path):
+def test_run_with_data_composes_the_bench_of_this_pc_and_the_project(env, tmp_path):
     cfg = write_files(tmp_path)
     code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
     assert code == 0, err
@@ -916,7 +924,9 @@ def test_run_with_data_composes_the_bench_of_this_pc_and_the_group(env, tmp_path
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
 
 
-def test_run_with_data_refuses_a_value_beyond_the_limit_the_group_saved(env, tmp_path):
+def test_run_with_data_refuses_a_value_beyond_the_limit_the_project_saved(
+    env, tmp_path
+):
     cfg = write_files(tmp_path)
     code, out, err = cli_run(
         env, "run", SWEEP, *composed_args(tmp_path, cfg), "--set", "stop=20"
@@ -940,8 +950,8 @@ def test_run_with_data_says_which_instrument_this_pc_lacks(env, tmp_path):
     cfg = write_files(
         tmp_path,
         roles={
-            "gate": GroupRole("smu1:a", LIMITS),
-            "drain": GroupRole("m:b", LIMITS),
+            "gate": ProjectRole("smu1:a", LIMITS),
+            "drain": ProjectRole("m:b", LIMITS),
         },
     )
     code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
@@ -968,7 +978,10 @@ def test_run_with_data_follows_an_instrument_renamed_through_its_alias(env, tmp_
                 aliases=("old",),
             )
         },
-        roles={"gate": GroupRole("old:a", LIMITS), "drain": GroupRole("old:b", LIMITS)},
+        roles={
+            "gate": ProjectRole("old:a", LIMITS),
+            "drain": ProjectRole("old:b", LIMITS),
+        },
     )
     code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
     assert code == 0, err
@@ -1012,7 +1025,7 @@ def test_bench_with_data_connects_the_instruments_of_this_pc(env, tmp_path):
         tmp_path / "data",
         "--user",
         "Giulio",
-        "--group",
+        "--project",
         "FETs",
         "--settings",
         cfg,
@@ -1045,10 +1058,13 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
         {"smu1": Instrument("smu1", "sim-source-meter", "SIM::1", {}, {})},
     )
     limits = {"max_voltage": 25.0, "max_step": 1.0, "step_delay": 0.01}
-    save_group(
+    save_project(
         tmp_path / "data" / "Giulio" / "FETs" / "bench.toml",
-        GroupBench(
-            {"gate": GroupRole("smu1:a", limits), "drain": GroupRole("smu1:b", limits)}
+        ProjectBench(
+            {
+                "gate": ProjectRole("smu1:a", limits),
+                "drain": ProjectRole("smu1:b", limits),
+            }
         ),
     )
     args = ("--settings", cfg, *save_args(tmp_path))
@@ -1073,11 +1089,13 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
 
 
 def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp_path):
-    from nanoapp_core.workspace import Profile, Workspace
+    from nanoapp_core.datafolder import Settings, DataFolder
 
-    workspace = Workspace(tmp_path / "data")
-    user = workspace.create_user("Giulio")
-    workspace.save_profile(user, Profile("Giulio", export_after_run=("bogus", "csv")))
+    datafolder = DataFolder(tmp_path / "data")
+    user = datafolder.create_user("Giulio")
+    datafolder.save_settings(
+        user, Settings("Giulio", export_after_run=("bogus", "csv"))
+    )
     folder, out, err = saved_run(env, tmp_path)
     assert "Export to bogus failed" in err
     assert [p.name for p in (folder / "exports").iterdir()] == ["points.csv"]
@@ -1108,7 +1126,7 @@ def test_runs_lists_the_newest_first_one_line_each_and_exports_the_list(env, tmp
     assert all("done" in line and "Sweep" in line for line in lines)
     assert first.relative_to(data).as_posix() in lines[1]
 
-    code, out, err = cli_run(env, "runs", "--data", data, "--group", "Nowhere")
+    code, out, err = cli_run(env, "runs", "--data", data, "--project", "Nowhere")
     assert (code, out.strip()) == (0, "No runs.")
     code, out, err = cli_run(env, "runs", "--data", data, "--user", "Giulio")
     assert len(out.splitlines()) == 2

@@ -111,7 +111,7 @@ def problems(screen: Screen) -> list[str]:
 def test_the_smallest_window_and_long_names_paint_nothing_outside(
     bench_screen: Make, state: str
 ) -> None:
-    screen = ready(bench_screen, VIEWS[state](), group="G" * 60, person="U" * 60)
+    screen = ready(bench_screen, VIEWS[state](), project="G" * 60, person="U" * 60)
     window = screen.shown.window
     window.resize(960, 600)
     screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
@@ -125,7 +125,7 @@ def test_a_widened_font_paints_nothing_outside(
     bench_screen: Make, widen_font: Callable[[int], None], state: str
 ) -> None:
     widen_font(130)
-    screen = ready(bench_screen, VIEWS[state](), group="G" * 60)
+    screen = ready(bench_screen, VIEWS[state](), project="G" * 60)
     window = screen.shown.window
     window.resize(960, 600)
     screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
@@ -192,7 +192,7 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
     until(lambda: shown.bridges.language.language == "it", what="Italian")
     shown.settle()
     assert shown.focus_item() == target, (state, "it")
-    assert screen.prop("zeroButton", "text") == "Uscite a zero"
+    assert screen.prop("zeroButton", "text") == "Tutte le uscite a 0 V"
     assert not screen.prop("benchStatus", "text").startswith(
         ("Ready", "Not ready", "Opening")
     )

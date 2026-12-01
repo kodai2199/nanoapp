@@ -11,7 +11,7 @@ import collections
 import enum
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from nanoapp_sdk._protocol import RemoteError
@@ -152,6 +152,17 @@ class _Slot:
         self.attempt: _Attempt | None = None  # the connect in progress, if any
 
 
+class _Listener:
+    """One more set of callbacks beside the constructor's; `live` False once removed."""
+
+    def __init__(self, on_change, on_notice, on_log, on_request=None):
+        self.on_change = on_change
+        self.on_notice = on_notice
+        self.on_log = on_log
+        self.on_request = on_request
+        self.live = True
+
+
 class Instruments:
     """Owns the driver workers of a bench and tells, per instrument, if it is there."""
 
@@ -170,6 +181,7 @@ class Instruments:
         self._on_change = on_change
         self._on_notice = on_notice
         self._on_log = on_log
+        self._listeners: list[_Listener] = []
         self._hello_timeout = hello_timeout
         self._env = dict(env or {})
         self._slots = {
@@ -594,6 +606,7 @@ class Instruments:
         with `quiet` alone there is no total limit (a long call that keeps talking lives).
         """
         slot = self._slot(name)
+        self._asked(name, method)
         with slot.op:
             conn = self._connected(slot)
             if conn is None:
@@ -819,6 +832,41 @@ class Instruments:
 
     # telling
 
+    def listen(
+        self,
+        *,
+        on_change: Callable[[Status], None] | None = None,
+        on_notice: Callable[[str, str, dict], None] | None = None,
+        on_log: Callable[[str, str], None] | None = None,
+        on_request: Callable[[str, str], None] | None = None,
+    ) -> Callable[[], None]:
+        """Also tell these callbacks, after the ones given at construction; returns the
+        function that stops telling them (safe to call twice, or while being told: a
+        callback removed is never called again, though one call already begun may end).
+        `on_request(name, method)` is told of every request just before it is sent."""
+        listener = _Listener(on_change, on_notice, on_log, on_request)
+        with self._lock:
+            self._listeners.append(listener)
+
+        def remove() -> None:
+            with self._lock:
+                listener.live = False
+                if listener in self._listeners:
+                    self._listeners.remove(listener)
+
+        return remove
+
+    def _callbacks(self, first: Callable | None, which: str) -> Iterator[Callable]:
+        """The constructor's callback, then each listener's still there, one at a time."""
+        if first is not None:
+            yield first
+        with self._lock:
+            listeners = list(self._listeners)
+        for listener in listeners:
+            call = getattr(listener, which)
+            if call is not None and listener.live:
+                yield call
+
     def _change(
         self,
         slot: _Slot,
@@ -846,22 +894,31 @@ class Instruments:
                     self._delivering = False
                     return
                 status = self._pending.popleft()
-            if self._on_change is not None:
+            for call in self._callbacks(self._on_change, "on_change"):
                 try:
-                    self._on_change(status)
+                    call(status)
                 except Exception:
                     pass
 
     def _noticed(self, name: str, method: str, params: dict) -> None:
-        if self._on_notice is not None:
+        for call in self._callbacks(self._on_notice, "on_notice"):
             try:
-                self._on_notice(name, method, params)
+                call(name, method, params)
+            except Exception:
+                pass
+
+    def _asked(self, name: str, method: str) -> None:
+        """Tell the listeners that `method` is about to be sent to `name`: before the
+        request goes, so a notice the call brings is told after it."""
+        for call in self._callbacks(None, "on_request"):
+            try:
+                call(name, method)
             except Exception:
                 pass
 
     def _logged(self, name: str, line: str) -> None:
-        if self._on_log is not None:
+        for call in self._callbacks(self._on_log, "on_log"):
             try:
-                self._on_log(name, line)
+                call(name, line)
             except Exception:
                 pass

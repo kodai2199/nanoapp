@@ -1,0 +1,281 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// One run opened, read-only, on the page of a run: what it was asked (parameters, name, sample, notes, instruments),
+// how it ended (the result line, the plot) and what it said (the log). Reads `Runs`; the cards take plain properties
+// (step 9 uses them on the page where a run is started). Notes are the one thing that can be written.
+FocusScope {
+    id: root
+    objectName: "runView"
+
+    readonly property var run: Runs.opened
+    readonly property bool failed: run.ending === "failed"
+    readonly property bool notSafe: (run.tags ?? []).includes("not-safe")
+    // Notes were saved: said quietly until they change again.
+    property bool saved: false
+    property Item prevItem
+    property Item nextItem
+    readonly property Item firstItem: header.firstLink ?? backButton
+    readonly property Item lastItem: logCard.lastItem
+    readonly property bool overlayOpen: exportMenu.opened
+    readonly property alias body: body
+    readonly property alias details: detailsCard
+    readonly property alias plotCard: plotCard
+    readonly property alias logCard: logCard
+    readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
+    readonly property int pad: Theme.space2
+    // the parameters take a third of the width, never less than a card: the plot gets the rest
+    readonly property real leftWidth: Math.max(Theme.cardMinWidth, Math.round((column.width - Theme.gridGap) / 3))
+    signal back
+    signal enterSidebar
+    signal exportRequested(string kind)
+    signal copied(string text)
+
+    function focusMain(reason) {
+        useButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
+        return true
+    }
+
+    // The notes field keeps what was typed when it is left; the page closing says so first.
+    function commit() {
+        detailsCard.commit()
+    }
+
+    function holds(ancestor, item) {
+        for (let found = item; found; found = found.parent) {
+            if (found === ancestor)
+                return true
+        }
+        return false
+    }
+
+    // The body shows the focused control: the page scrolls to it.
+    function reveal(item) {
+        if (!item || !holds(column, item))
+            return
+        const top = item.mapToItem(column, 0, 0).y + column.y
+        const bottom = top + item.height
+        if (top - Theme.space3 < body.contentY)
+            body.contentY = Math.max(0, top - Theme.space3)
+        else if (bottom + Theme.space3 > body.contentY + body.height)
+            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
+    }
+
+    // The experiment of the run, when it is still found: its declared labels name the parameters.
+    readonly property var offer: Experiments.offers.find(item => item.ref === (root.run.ref ?? "")) ?? null
+    readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
+        { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.name }))
+    // The roles with their limits worded as the bench words them (never the record's keys).
+    readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { limits: BenchWords.limitsLine(item.limitItems ?? []) }))
+    // What the result line says: how it ended, and the points, the time and whether it was safe.
+    readonly property string resultText: failed ? qsTr("Failed: %1").arg(run.error ?? "") : RunWords.ending(run.ending)
+    readonly property string resultDetail: {
+        const parts = [RunWords.pointsText(run.points ?? 0)]
+        if ((run.duration ?? "") !== "")
+            parts.push(run.duration)
+        parts.push(RunWords.safeText(run.safe ?? null))
+        return parts.join(" · ")
+    }
+
+    onFocusedChanged: root.reveal(root.focused)
+    Connections {
+        target: Runs
+        function onOpenedChanged() { root.saved = false }
+        function onDone(action) { if (action === "setNotes") root.saved = true }
+    }
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
+            exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
+            event.accepted = true
+        }
+    }
+    Keys.onTabPressed: event => {
+        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
+        if (root.nextItem && next && !root.holds(root, next)) {
+            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
+            event.accepted = true
+        }
+    }
+    Keys.onBacktabPressed: event => {
+        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
+        if (root.prevItem && before && !root.holds(root, before)) {
+            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
+            event.accepted = true
+        }
+    }
+
+    TextEdit {
+        id: clipboard
+        visible: false
+        font.family: Theme.fontFamily
+    }
+    function copyText(text) {
+        clipboard.text = text
+        clipboard.selectAll()
+        clipboard.copy()
+        root.copied(text)
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        AppBanner {
+            objectName: "runNotSafe"
+            visible: root.notSafe
+            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.join("; ")) : qsTr("NOT safe")
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space4
+        }
+        AppContentHeader {
+            id: header
+            objectName: "runHeader"
+            prevItem: root.prevItem
+            nextItem: backButton
+            linkedCrumbs: [0]
+            onCrumbPicked: root.back()
+            crumbs: [qsTr("Runs"), (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")]
+            title: root.run.title ?? ""
+            subtitle: (root.run.name ?? "") !== "" ? qsTr("Run %1 · %2").arg(root.run.name).arg(RunWords.longWhen(root.run.when ?? ""))
+                : RunWords.longWhen(root.run.when ?? "")
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space5
+            detail: Flow {
+                spacing: Theme.space2
+                width: parent ? parent.width : 0
+
+                AppTag {
+                    objectName: "endingTag"
+                    text: RunWords.ending(root.run.ending ?? "")
+                    tone: RunWords.endingTone(root.run.ending ?? "")
+                }
+                Repeater {
+                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], ending: "" })
+
+                    AppTag {
+                        required property var modelData
+
+                        objectName: "runTag"
+                        text: modelData.text
+                        tone: modelData.tone
+                    }
+                }
+            }
+
+            AppButton {
+                id: backButton
+                objectName: "backButton"
+                text: qsTr("All runs")
+                iconName: "arrow-left"
+                large: true
+                keys: [KeyLabels.esc]
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
+                onClicked: root.back()
+            }
+            AppButton {
+                id: useButton
+                objectName: "useButton"
+                text: qsTr("Use these values")
+                variant: "accent"
+                large: true
+                onClicked: Runs.useValues(root.run.folder)
+            }
+        }
+        AppScroller {
+            id: body
+            objectName: "runBody"
+            contentHeight: column.height + column.y * 2
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: -root.pad
+            Layout.rightMargin: -root.pad
+
+            RowLayout {
+                id: column
+                x: root.pad
+                y: root.pad
+                width: body.width - root.pad * 2
+                spacing: Theme.gridGap
+
+                ColumnLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: root.leftWidth
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignTop
+
+                    RunParametersCard {
+                        cornerText: qsTr("as they ran")
+                        parameters: root.parameters
+                    }
+                    RunDetailsCard {
+                        id: detailsCard
+                        name: root.run.name ?? ""
+                        sample: root.run.sample ?? ""
+                        notes: root.run.notes ?? ""
+                        folderName: root.run.folderName ?? ""
+                        saved: root.saved
+                        onNotesCommitted: text => Runs.setNotes(text)
+                    }
+                    RunInstrumentsCard {
+                        roles: root.roles
+                    }
+                }
+                ColumnLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: column.width - Theme.gridGap - root.leftWidth
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignTop
+
+                    RunPlotCard {
+                        id: plotCard
+                        plots: Runs.plots
+                        resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.ending ?? "")  // lint-ok: a code or a format, not shown
+                        resultText: root.resultText
+                        resultDetail: root.resultDetail
+                        details: root.failed ? (root.run.errorDetail ?? "") : ""
+                        onCopyDetails: root.copyText(root.run.errorDetail ?? "")
+
+                        AppButton {
+                            id: exportButton
+                            objectName: "exportButton"
+                            text: qsTr("Export…")
+                            iconName: "external-link"
+                            small: true
+                            keys: [KeyLabels.ctrlE]
+                            onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
+                        }
+                        AppButton {
+                            objectName: "showButton"
+                            text: qsTr("Show in the file manager")
+                            iconName: "folder"
+                            small: true
+                            onClicked: Runs.show("")
+                        }
+                    }
+                    RunLogCard {
+                        id: logCard
+                        tabTarget: root.nextItem
+                        lines: Runs.log.map(line => Object.assign({}, line, { time: RunWords.clock(line.time) }))
+                        onCopied: text => root.copyText(text)
+                    }
+                }
+            }
+        }
+    }
+    AppMenu {
+        id: exportMenu
+        objectName: "runExportMenu"
+        items: [
+            { id: "csv", text: qsTr("Export as CSV"), iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
+            { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
+            { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" }  // lint-ok: the id png of a menu entry, not shown
+        ]
+        onTriggered: itemId => Runs.export(itemId)
+    }
+}

@@ -1,0 +1,253 @@
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+
+// One row of the Runs list: when, experiment, name, sample, the parameters (tabular digits), points, duration and
+// how it ended. The words are the caller's. `ending` is "done", "stopped", "failed", "interrupted" or "notsafe"
+// (`endingText` its word); `tags` are `{text, tone}` more tags after it ("Simulated", "No limits"). The
+// fixed columns keep their width, so rows line up with a header; the experiment and the parameters share the
+// rest and elide, the tags never do: the ending column is as wide as its tags need (up to a share of the row)
+// and a tag that does not fit beside the others wraps under them, the row growing.
+RowControl {
+    id: root
+
+    property string when
+    property string experiment
+    property string runName
+    property string sample
+    property string parameters
+    property string points
+    property string duration
+    property string ending
+    property string endingText
+    property var tags: []
+
+    // Widths of the fixed columns: a header uses the same.
+    readonly property int whenWidth: 128
+    readonly property int nameBase: 40
+    property int nameWidth: nameBase
+    readonly property int sampleBase: 52
+    property int sampleWidth: sampleBase
+    readonly property int pointsBase: 44
+    property int pointsWidth: pointsBase
+    readonly property int durationBase: 48
+    property int durationWidth: durationBase
+    // Space between the columns (the header's too).
+    readonly property int columnGap: Theme.space2
+    // What the ending and the experiment columns want: the screen sets the widest of its rows (so all
+    // rows line up with the header); alone, a row asks for its own. `endingSingle` is the widest single
+    // tag: the column is never narrower, a tag is never cut.
+    property real endingNeed: cell.need
+    property real endingSingle: cell.widest
+    property real experimentNeed: experimentLabel.implicitWidth
+    // The parameters keep at least their header word, and a little more so that they never vanish.
+    readonly property real parametersFloor: Math.max(parametersMinWidth, Theme.space7 * 2)
+    // What is left for the two once the fixed columns, the gaps and the parameters' least are paid.
+    readonly property real room: Math.max(0, width - leftPadding - rightPadding - whenWidth - nameWidth - sampleWidth
+        - pointsWidth - durationWidth - columnGap * 7 - parametersFloor)
+    // The ending takes what its tags need up to a share of that room (the rest wraps under); the
+    // experiment takes its name in full up to what is left, so it is the last to elide, after the
+    // parameters (which only get the rest) and the sample (a narrow column of its own).
+    readonly property real endingColumn: Math.ceil(Math.max(endingSingle, Math.min(endingNeed, room * endingShare)))
+    readonly property real endingShare: 0.5
+    readonly property real experimentColumn: Math.ceil(Math.max(experimentMinWidth, Math.min(experimentNeed, room - endingColumn)))
+    // Least width of the two columns that share the rest: the header sets them to its words.
+    property int experimentMinWidth: 0
+    property int parametersMinWidth: 0
+    readonly property var wordsOf: [when, experiment, runName, sample, parameters, points, duration, endingText]
+        .concat(tags.map(tag => tag.text)).filter(word => word !== "")
+
+    implicitHeight: Math.max(Theme.controlHeightLarge, cell.implicitHeight + Theme.space2 * 2)
+    implicitWidth: Theme.windowMinWidth - Theme.sidebarWidth - Theme.contentPadding * 2
+    leftPadding: Theme.space4
+    rightPadding: Theme.space4
+    accessibleTitle: wordsOf.join(", ")
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+
+    background: Rectangle {
+        color: root.selected ? Theme.surfaceSelected : root.down ? Theme.surfacePressed
+            : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
+
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Theme.borderWidth
+            color: Theme.divider
+        }
+        FocusRing {
+            visible: root.focusShown
+            outside: false
+            controlRadius: 0
+        }
+    }
+
+    contentItem: RowLayout {
+        spacing: root.columnGap
+
+        AppLabel {
+            objectName: "when"
+            text: root.when
+            color: Theme.textSecondary
+            font.features: Theme.tabularDigits
+            Layout.preferredWidth: root.whenWidth
+            Layout.maximumWidth: root.whenWidth
+        }
+        AppLabel {
+            id: experimentLabel
+
+            objectName: "experiment"
+            text: root.experiment
+            Layout.preferredWidth: root.experimentColumn
+            Layout.maximumWidth: root.experimentColumn
+        }
+        AppLabel {
+            objectName: "runName"
+            text: root.runName
+            font.weight: Theme.weightBold
+            Layout.preferredWidth: root.nameWidth
+            Layout.maximumWidth: root.nameWidth
+        }
+        AppLabel {
+            objectName: "sample"
+            text: root.sample
+            color: Theme.textSecondary
+            Layout.preferredWidth: root.sampleWidth
+            Layout.maximumWidth: root.sampleWidth
+        }
+        Text {
+            id: parametersText
+            objectName: "parameters"
+            text: root.parameters
+            elide: Text.ElideRight
+            color: Theme.textSecondary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.textDetail
+            font.features: Theme.tabularDigits
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.minimumWidth: root.parametersMinWidth
+            HoverHandler {
+                id: parametersHover
+                objectName: "parametersHover"
+            }
+            // The whole of it, when the column cannot hold it.
+            AppToolTip {
+                objectName: "parametersTip"
+                text: root.parameters
+                visible: parametersHover.hovered && parametersText.truncated
+            }
+        }
+        AppLabel {
+            objectName: "points"
+            text: root.points
+            horizontalAlignment: Text.AlignRight
+            font.features: Theme.tabularDigits
+            Layout.preferredWidth: root.pointsWidth
+            Layout.maximumWidth: root.pointsWidth
+        }
+        AppLabel {
+            objectName: "duration"
+            text: root.duration
+            horizontalAlignment: Text.AlignRight
+            color: Theme.textSecondary
+            font.features: Theme.tabularDigits
+            Layout.preferredWidth: root.durationWidth
+            Layout.maximumWidth: root.durationWidth
+        }
+        Item {
+            id: cell
+
+            objectName: "ending"
+            readonly property real need: tagsFlow.need
+            readonly property real widest: tagsFlow.widest
+            implicitHeight: Math.max(Theme.tagHeight, tagsFlow.implicitHeight)
+            Layout.preferredWidth: root.endingColumn
+            Layout.maximumWidth: root.endingColumn
+            Layout.alignment: Qt.AlignVCenter
+
+            // The tags in a line; those that do not fit wrap under (a tag is never cut).
+            Ending {
+                id: tagsFlow
+
+                width: parent.width
+                ending: root.ending
+                endingText: root.endingText
+                tags: root.tags
+            }
+        }
+    }
+
+    // The ending and the tags after it. `need` is their width in one line; a `probe` is one the screen
+    // measures (not a row's own: no object name).
+    component Ending: Flow {
+        id: line
+
+        property string ending
+        property string endingText
+        property var tags: []
+        property bool probe: false
+        readonly property real need: {
+            let sum = 0
+            let count = 0
+            for (let i = 0; i < children.length; i++) {
+                const child = children[i]
+                if (child.visible && child.implicitWidth > 0) {
+                    sum += child.implicitWidth
+                    count++
+                }
+            }
+            return sum + Math.max(0, count - 1) * spacing
+        }
+
+        // in a layout it asks for the width of its tags in one line
+        Layout.preferredWidth: need
+        readonly property real widest: {
+            let widest = 0
+            for (let i = 0; i < children.length; i++) {
+                if (children[i].visible)
+                    widest = Math.max(widest, children[i].implicitWidth)
+            }
+            return widest
+        }
+
+        spacing: Theme.space2
+
+        Row {
+            visible: line.ending === "done"
+            spacing: Theme.space1
+            height: Theme.tagHeight
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "check"
+                size: Theme.iconSmall
+                color: Theme.success
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: line.endingText
+                color: Theme.success
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textBody
+                font.weight: Theme.weightBold
+            }
+        }
+        AppTag {
+            objectName: line.probe ? "" : "endingTag"
+            visible: line.ending !== "done" && line.ending !== ""
+            text: line.endingText
+            tone: line.ending === "stopped" || line.ending === "interrupted" ? "warning" : "danger"
+        }
+        Repeater {
+            model: line.tags
+
+            AppTag {
+                required property var modelData
+
+                text: modelData.text
+                tone: modelData.tone
+            }
+        }
+    }
+}

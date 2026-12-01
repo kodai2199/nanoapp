@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+<header class="space-y-5">
+<div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6 plan</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-11-29</span></div>
+<h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6 · Plan</h1>
+<p class="text-xl opacity-90 max-w-3xl" data-lavish-revision="r2">How the run screen of <a class="link" href="m6_run.html">m6_run.html</a> (version 1.0) gets built: ten steps, tests first, at most four agents at a time.</p>
+</header>
+<section class="space-y-4" id="summary">
+<h2 class="text-2xl font-bold">In one paragraph</h2>
+<p class="max-w-3xl">The core learns three things first, each tested with no window: a run that borrows the bench’s connected instruments, the small services a run screen needs (which experiments can start, keeping the PC awake, notes, exports), and a queue. Meanwhile the plot and the other new components are built and pictured on their own. Then the bridges join the two, then the screens, then the whole flow by keyboard on the simulated source meter. Every step ends with its own review; the branch ends with reviews of the whole, an exploratory test and a mutation check of the safety rules, as M5 did.</p>
+</section>
+<section class="space-y-4" id="who">
+<h2 class="text-2xl font-bold">Who does what</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Who</th><th>Does</th></tr></thead>
+<tbody>
+<tr><th>Main session (Fable)</th><td>Contracts per step, decisions when a contract meets reality, settling review findings, commits (as Giulio, no AI attribution)</td></tr>
+<tr><th>Sonnet implementers</th><td>Tests first, then code, until the step’s commands pass; they do not commit</td></tr>
+<tr><th>Sonnet reviewers</th><td>One per step, read-only, a written report; the last ones read the whole branch</td></tr>
+<tr><th>Giulio</th><td>Approves this plan; says when to push; opens the real window at the end</td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="space-y-4" id="order">
+<h2 class="text-2xl font-bold">The order</h2>
+<figure><svg class="fig" viewBox="0 0 806 276" width="100%" role="img" aria-labelledby="ot"><title id="ot">Three lanes side by side, at most four agents at once: lane A steps 1 then 5, lane B step 2, lane C steps 3 then 7; then in a row steps 4, 6, 8, 9 and 10</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" fill-opacity=".7"/></marker></defs><rect class="box" style="fill:none" x="8" y="8" width="254" height="170" rx="12" stroke-dasharray="6 5"/><text class="lbl" x="22" y="30" font-size="14" font-weight="700">Lane A</text><rect class="box" style="fill:none" x="276" y="8" width="254" height="170" rx="12" stroke-dasharray="6 5"/><text class="lbl" x="290" y="30" font-size="14" font-weight="700">Lane B</text><rect class="box" style="fill:none" x="544" y="8" width="254" height="170" rx="12" stroke-dasharray="6 5"/><text class="lbl" x="558" y="30" font-size="14" font-weight="700">Lane C</text><path class="thin" d="M135 88 L135 108" marker-end="url(#ah)"/><path class="thin" d="M671 88 L671 108" marker-end="url(#ah)"/><path class="thin" d="M150 222 L170 222" marker-end="url(#ah)"/><path class="thin" d="M310 222 L330 222" marker-end="url(#ah)"/><path class="thin" d="M470 222 L490 222" marker-end="url(#ah)"/><path class="thin" d="M630 222 L650 222" marker-end="url(#ah)"/><text class="muted" x="8" y="198" font-size="12">Then, in a row</text><g><title>Step 1: SDK</title><rect class="box" x="25" y="42" width="220" height="46" rx="8"/><text class="lbl" x="135.0" y="62" font-size="13" font-weight="700" text-anchor="middle">1</text><text class="muted" x="135.0" y="79" font-size="11.5" text-anchor="middle">SDK</text></g><g><title>Step 5: Components and the plot</title><rect class="box" x="25" y="110" width="220" height="46" rx="8"/><text class="lbl" x="135.0" y="130" font-size="13" font-weight="700" text-anchor="middle">5</text><text class="muted" x="135.0" y="147" font-size="11.5" text-anchor="middle">Components and the plot</text></g><g><title>Step 2: Lending</title><rect class="box" x="293" y="42" width="220" height="46" rx="8"/><text class="lbl" x="403.0" y="62" font-size="13" font-weight="700" text-anchor="middle">2</text><text class="muted" x="403.0" y="79" font-size="11.5" text-anchor="middle">Lending</text></g><g><title>Step 3: Run services</title><rect class="box" x="561" y="42" width="220" height="46" rx="8"/><text class="lbl" x="671.0" y="62" font-size="13" font-weight="700" text-anchor="middle">3</text><text class="muted" x="671.0" y="79" font-size="11.5" text-anchor="middle">Run services</text></g><g><title>Step 7: The Runs bridge and screen</title><rect class="box" x="561" y="110" width="220" height="46" rx="8"/><text class="lbl" x="671.0" y="130" font-size="13" font-weight="700" text-anchor="middle">7</text><text class="muted" x="671.0" y="147" font-size="11.5" text-anchor="middle">The Runs bridge and screen</text></g><g><title>Step 4: One run, controlled</title><rect class="box" x="8" y="200" width="142" height="46" rx="8"/><text class="lbl" x="79.0" y="220" font-size="13" font-weight="700" text-anchor="middle">4</text><text class="muted" x="79.0" y="237" font-size="11.5" text-anchor="middle">One run, controlled</text></g><g><title>Step 6: The queue</title><rect class="box" x="170" y="200" width="140" height="46" rx="8"/><text class="lbl" x="240.0" y="220" font-size="13" font-weight="700" text-anchor="middle">6</text><text class="muted" x="240.0" y="237" font-size="11.5" text-anchor="middle">The queue</text></g><g><title>Step 8: The bridges of a run</title><rect class="box" x="330" y="200" width="140" height="46" rx="8"/><text class="lbl" x="400.0" y="220" font-size="13" font-weight="700" text-anchor="middle">8</text><text class="muted" x="400.0" y="237" font-size="11.5" text-anchor="middle">The bridges of a run</text></g><g><title>Step 9: The run screens</title><rect class="box" x="490" y="200" width="140" height="46" rx="8"/><text class="lbl" x="560.0" y="220" font-size="13" font-weight="700" text-anchor="middle">9</text><text class="muted" x="560.0" y="237" font-size="11.5" text-anchor="middle">The run screens</text></g><g><title>Step 10: The whole</title><rect class="box" x="650" y="200" width="140" height="46" rx="8"/><text class="lbl" x="720.0" y="220" font-size="13" font-weight="700" text-anchor="middle">10</text><text class="muted" x="720.0" y="237" font-size="11.5" text-anchor="middle">The whole</text></g></svg></figure>
+<p class="max-w-3xl">Steps 1, 2 and 3 start together. 5 starts when 1 is done; 7 when 3 is done; 4 needs 2 and 3; 8 needs 4, 5 and 6.</p>
+</section>
+<section class="space-y-4" id="decisions">
+<h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Topic</th><th>Decision</th><th>Why</th></tr></thead>
+<tbody>
+<tr><th>Lending</th><td>The live bench stops its own readings, waits until no bench run is open on any driver, and hands a “loan” to the run: the same connected workers, the bench composed for this project (roles, channels, limits) and which roles were accepted without limits. The run never connects, disconnects or closes a borrowed instrument. When the run has ended safe the loan is given back and the bench reads again; a run that ended NOT safe gives the bench its not-safe list, so M5’s banner and “All outputs 0 V” handle it</td><td>M5 plan, spec F7; one owner of the connections, so no reconnect and no second path to the hardware</td></tr>
+<tr><th>Who listens to a driver</th><td><code class="p">Instruments</code> gets listeners that can be added and removed (today: fixed at construction), so the run hears its notices while the bench keeps hearing state changes</td><td>The scout found the callbacks fixed; without this the run would need its own workers</td></tr>
+<tr><th>Readings during a run</th><td>The driver’s worker (SDK) notes what each role method last set and read and sends it as a notice at most four times a second per channel, latest wins, last one at the end of the run. The live bench shows them in the same view the window already reads. An older SDK sends none: the panel then says “in a run” without numbers</td><td>Spec: no extra traffic to the instrument; nothing new for a driver’s author</td></tr>
+<tr><th>Acceptance without limits</th><td>A run takes the set of roles accepted on the bench (today: one yes/no for all). The record names them</td><td>A8; the 10-second warning is per channel</td></tr>
+<tr><th>One object the window talks to</th><td><code class="p">RunControl</code> in the core: start (through a loan), pause, resume, stop, the result, keep-awake, the exports after a run, the sleep check. The queue sits on top of it. The command line’s <code class="p">run</code> uses the same object, so both get the same behaviour</td><td>One safe path, tested once</td></tr>
+<tr><th>The plot</th><td>Qt Graphs draws the curve only. The axes are ours: ticks, SI labels, the log scale (log10 of the absolute value, our labels), the grid and the nearest-point reading are a QML layer over the plot area, with the app’s tokens. What is drawn is thinned in Python to the smallest and largest value per pixel column (about 2,000 points at most), line width 1; what is saved is never thinned</td><td>A spike today (<code class="p">/tmp/nanoapp-m6/spike-plot/report.md</code>): Qt Graphs renders off-screen and appends 100,000 points in milliseconds, but has no log axis, cannot format tick labels (µ comes out garbled) and draws no themed grid; a wide or unthinned noisy line costs seconds</td></tr>
+<tr><th>If Qt Graphs falls short later</th><td>The component <code class="p">AppPlot</code> is the one place that knows it; a painted item is the fallback (spiked: same speed limits, full control)</td><td>Tech stack: “the one place to swap”</td></tr>
+<tr><th>Keeping awake</th><td>A core module with one function per system behind one interface: Windows <code class="p">SetThreadExecutionState</code> (ctypes), macOS a <code class="p">caffeinate</code> child, Linux a <code class="p">systemd-inhibit</code> child; each failure is a reason in words. A sleep that happened is seen by comparing the wall clock with the monotonic clock once a second</td><td>Standard library only (A7); testable with fakes</td></tr>
+<tr><th>The queue</th><td>In the core, in memory, belonging to the open project’s live bench; entries are checked with the same function that checks Start</td><td>Spec F26 to F28; tested without a window</td></tr>
+<tr><th>Where the form’s values come from</th><td>The newest record of this experiment in this project (M3’s run list); no new file</td><td>Q3; the smallest thing that works</td></tr>
+<tr><th>Runs screen</th><td>Reads the records through M3’s functions, in a background job for a long list; the trash and the file manager go through the same wrappers as projects (tests replace them)</td><td>M3 F16; never the real trash in tests</td></tr>
+<tr><th>Pictures and fakes</th><td>A private fake of the run and the queue (as <code class="p">_bench_fake</code>) feeds the picture tool with every state of the spec; the real flow is tested on the simulated source meter</td><td>M5’s method</td></tr>
+<tr><th>Test time</th><td>The Tests job has a 30-minute limit and takes about 13 today. If M6 brings it past 20, the job is split in two (core and SDK; app) in the same workflow</td><td>CI must stay a quick answer</td></tr>
+<tr><th>M6.1</th><td>The roadmap gets “M6.1 · Tidy runs”: rename and move runs and projects, search across projects; needs M6</td><td>Q1</td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="space-y-4" id="steps">
+<h2 class="text-2xl font-bold">The steps</h2>
+<p class="max-w-3xl">Each step is a contract for one implementer, with a review after it.</p>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>#</th><th>Step</th><th>What is built</th><th>Done when</th></tr></thead>
+<tbody>
+<tr id="s1"><th>1</th><td class="font-semibold">SDK 0.5.0 (parallel)</td><td><code class="p">Plot(x, y, log_x=False, log_y=False)</code> beside the pairs, in the manifest only when used; the driver worker’s readings notice; the docstring of <code class="p">@experiment</code> with one complete example; the two first-party plugins synced</td><td>SDK tests on Python 3.11 to 3.14; an older manifest still reads; plugin tests in their own environments</td></tr>
+<tr id="s2"><th>2</th><td class="font-semibold">Lending (parallel)</td><td>Listeners on <code class="p">Instruments</code>; <code class="p">LiveBench.lend()</code> and giving back; <code class="p">Runner</code> on borrowed instruments; per-role acceptance; the bench’s actions refused “in a run” for lent instruments; readings from the run in the bench’s view; the suspected gap in pausing (a bench run beginning after the pause was declared) closed with a test that would catch it</td><td>Core tests on fake drivers: no connect and no read by the bench during a loan (counted), every refusal, every ending gives the loan back, NOT safe reaches the bench</td></tr>
+<tr id="s3"><th>3</th><td class="font-semibold">Run services (parallel)</td><td>The experiments of a bench with the reasons each cannot start, as codes; <code class="p">awake</code>; exports after a run as one function for the window and the command line; a run’s notes after its end; the last values of an experiment in a project; “simulated” and the accepted roles in the record and the run list</td><td>Core tests, one per reason and per system’s keep-awake (fakes); a real keep-awake call per system in CI that only checks it does not fail</td></tr>
+<tr id="s4"><th>4</th><td class="font-semibold">One run, controlled</td><td><code class="p">RunControl</code>: a run through a loan from Start to the loan given back, with keep-awake, the sleep check, exports and one stream of events; the command line’s <code class="p">run</code> moved onto it</td><td>Core tests of every ending on the simulated source meter; the command line’s tests unchanged and green</td></tr>
+<tr id="s5"><th>5</th><td class="font-semibold">Components and the plot (after 1)</td><td><code class="p">AppPlot</code> with its data model (thinning, log, nearest point), and the other new parts: progress line, log view, result line, switch, text area, table rows for runs and for the queue; all in the gallery, light and dark</td><td>Component tests and pictures; the timed test of F11 (100,000 points, no update over 50 ms)</td></tr>
+<tr id="s6"><th>6</th><td class="font-semibold">The queue (after 4)</td><td><code class="p">RunQueue</code> in the core: add, series (list or from:to:step), order, remove, edit, run, hold and its reasons, continue, clear</td><td>Core tests: one per way of holding; nothing starts while not safe</td></tr>
+<tr id="s7"><th>7</th><td class="font-semibold">The Runs bridge and screen (after 3)</td><td>The list with its tags and filter, a run opened read-only (plot, log, notes), export, “Use these values”, show in the file manager, trash, export of the list; its picture states</td><td>Bridge and screen tests; a thousand runs under a second</td></tr>
+<tr id="s8"><th>8</th><td class="font-semibold">The bridges of a run (after 4, 5, 6)</td><td>Experiments, Run and Queue bridges; the ways out of a project gated for a run and for a waiting queue; the side bar’s three entries and their keys; the settings for exports; the private fake for pictures</td><td>Bridge tests on fakes and on the simulated source meter; the bridge types regenerated</td></tr>
+<tr id="s9"><th>9</th><td class="font-semibold">The run screens (after 8)</td><td>The list of experiments; an experiment’s page in every state of the spec; the queue card and the series dialog; the banner on every screen; the finder’s commands; Italian</td><td>Screen tests by keyboard, focus, language and geometry; a picture of every state</td></tr>
+<tr id="s10"><th>10</th><td class="font-semibold">The whole</td><td>The example flow by keys from choosing a user to an exported CSV (F24); the author’s test (F25); reviews of the whole branch (against the spec; safety of lending and the queue; the three systems), an exploratory test with pictures, a mutation check of the lending and queue rules; the spec brought to “as built”</td><td>Everything green three times on an idle machine; the pictures sent to you</td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="space-y-4" id="end">
+<h2 class="text-2xl font-bold">What you get at the end</h2>
+<ul class="list-disc pl-6 space-y-1 max-w-3xl">
+<li>The branch <code class="p">m6-run</code> with one commit per step and the fixes after each review, not pushed until you say so.</li>
+<li>The spec at “as built”, with what the reviews tightened, as for M5.</li>
+<li>Pictures of every state, and the six that matter most sent to you.</li>
+<li>A list of what could not be checked here: Windows and macOS (CI), the real window on screen, a real instrument, a real GPU for the plot.</li>
+</ul>
+</section>
+<section class="space-y-4" id="risks">
+<h2 class="text-2xl font-bold">Risks</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Risk</th><th>What we do</th></tr></thead>
+<tbody>
+<tr><th>Lending touches the safety path of M2 and M5</th><td>Its own step with its own review; every ending tested with two instruments; the mutation check at the end covers it</td></tr>
+<tr><th>The plot’s cost on a real screen is unknown (the spike could only measure the software renderer)</th><td>Thinning keeps the drawn line small whatever the renderer; the timed test runs where CI runs; you see it on screen at the end</td></tr>
+<tr><th>Qt Graphs cannot label axes as we need</th><td>Our own axis layer from the start (decided above), so nothing depends on it</td></tr>
+<tr><th>Keeping awake differs on every system and cannot be seen in a test</th><td>Fakes for the logic, one real call per system in CI, and the status line says when it failed; the sleep check tells the truth afterwards</td></tr>
+<tr><th>The biggest milestone so far; agents stop after about fifty turns</th><td>Ten small contracts, each with a status file; a fresh agent takes over a long one</td></tr>
+<tr><th>Four agents in one checkout</th><td>Each is given its files and runs only its own tests; the main session runs everything before each commit</td></tr>
+<tr><th>PR 7 (M5) may still need fixes while M6 is built</th><td>They are made on <code class="p">m5-bench</code> and merged into <code class="p">m6-run</code>; M6 is opened as a pull request only after M5 is in <code class="p">master</code></td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="space-y-4" id="approval">
+<h2 class="text-2xl font-bold">Approval</h2>
+<p>Started by Giulio in review, 29 Nov 2026.</p>
+</section>
+</main>
+<script type="application/json" data-lavish-revisions>
+[
+ {
+  "id": "r1",
+  "label": "Version 0.1",
+  "timestamp": "2026-11-29T23:40:00Z",
+  "summary": "First draft, for approval"
+ },
+  { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-30T00:00:00Z", "summary": "Approved: Start" },
+ { "id": "r3", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

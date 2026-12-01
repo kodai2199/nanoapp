@@ -1,4 +1,4 @@
-"""The application context: folders, settings and the workspace of the data folder."""
+"""The application context: folders, settings and the `DataFolder` of the data folder."""
 
 import logging
 from pathlib import Path
@@ -14,15 +14,15 @@ pytest_plugins = ("tests.bridges_support",)
 def test_load_uses_the_system_folders_by_default() -> None:
     context = AppContext.load()
     assert context.settings == AppSettings()
-    assert context.data_folder == context.folders.data
+    assert context.data_folder.path == context.folders.data
 
 
 def test_the_data_folder_is_the_setting_or_the_default(
     context: AppContext, tmp_path: Path
 ) -> None:
-    assert context.data_folder == context.folders.data
+    assert context.data_folder.path == context.folders.data
     context.settings.data_folder = tmp_path / "elsewhere"
-    assert context.data_folder == tmp_path / "elsewhere"
+    assert context.data_folder.path == tmp_path / "elsewhere"
 
 
 def test_load_reads_the_saved_settings(
@@ -34,16 +34,16 @@ def test_load_reads_the_saved_settings(
     assert load_settings(folders.settings).last_user == "elodie"
 
 
-def test_the_workspace_follows_the_data_folder(
+def test_the_data_folder_follows_the_setting(
     context: AppContext, tmp_path: Path
 ) -> None:
-    first = context.workspace
-    assert first.data_folder == context.folders.data
-    assert context.workspace is first
+    first = context.data_folder
+    assert first.path == context.folders.data
+    assert context.data_folder is first
     context.settings.data_folder = tmp_path / "other"
-    second = context.workspace
+    second = context.data_folder
     assert second is not first
-    assert second.data_folder == tmp_path / "other"
+    assert second.path == tmp_path / "other"
 
 
 def test_a_save_that_fails_is_logged_not_raised(

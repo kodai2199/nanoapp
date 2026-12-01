@@ -125,9 +125,7 @@ def test_a_preparing_driver_shows_the_elapsed_time_and_the_timer_runs_only_then(
     card = screen.instrument("smu1")
     timer = screen.find("preparingTimer")
     assert timer.property("running") is True
-    assert (
-        card.property("statusText") == "Preparing the driver (first time only) · 0:00"
-    )
+    assert card.property("statusText") == "Preparing (first time only) · 0:00"
     now[0] = 1042.0
     screen.shown.wait_until(
         lambda: card.property("statusText").endswith("· 0:42"), "the elapsed time", 8000
@@ -137,9 +135,7 @@ def test_a_preparing_driver_shows_the_elapsed_time_and_the_timer_runs_only_then(
         lambda: card.property("statusText").endswith("· 2:05"), "two minutes", 8000
     )
     language(screen, "it")
-    assert card.property("statusText").startswith(
-        "Preparazione del driver (solo la prima volta)"
-    )
+    assert card.property("statusText").startswith("Preparazione (solo la prima volta)")
     screen.show(bench_fake.view())  # connected: nothing counts any more
     assert timer.property("running") is False
     assert screen.instrument("smu1").property("statusText") == "Connesso"
@@ -180,22 +176,22 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
     assert len(screen.fake.made) == 1
     first = screen.live
-    screen.shown.click(screen.one("lookAgain"))
+    screen.shown.click(screen.one("refreshButton"))
     until(
         lambda: len(screen.fake.made) == 2 and screen.bench.active, what="a new bench"
     )
     assert first.closed.is_set() and screen.live is not first
-    assert screen.shown.bridges.shell.group != ""  # the group was not left
+    assert screen.shown.bridges.shell.project != ""  # the project was not left
     assert screen.shown.warnings == []
 
 
 def test_look_again_is_there_only_when_there_is_no_driver(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert screen.items("lookAgain") == []
+    assert screen.items("refreshButton") == []
     screen.show(bench_fake.nodriver_view())
-    assert len(screen.items("lookAgain")) == 1
+    assert len(screen.items("refreshButton")) == 1
     language(screen, "it")
-    assert screen.prop("lookAgain", "text") == "Cerca di nuovo"
+    assert screen.prop("refreshButton", "text") == "Aggiorna"
 
 
 COMMANDS = [
@@ -203,7 +199,7 @@ COMMANDS = [
     ("Search for instruments", "bench-search"),
     ("Connect all", "bench-connect"),
     ("Disconnect all", "bench-disconnect"),
-    ("Outputs to zero", "bench-zero"),
+    ("All outputs to 0 V", "bench-zero"),
 ]
 
 
@@ -221,7 +217,7 @@ def run_command(screen: Screen, title: str) -> None:
     [
         ("Connect all", ("connect", None)),
         ("Disconnect all", ("disconnect", None)),
-        ("Outputs to zero", ("zero",)),
+        ("All outputs to 0 V", ("zero",)),
     ],
 )
 def test_the_finder_commands_that_act_on_the_instruments_reach_the_bench(

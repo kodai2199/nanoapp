@@ -23,3 +23,12 @@ def test_stop_leaves_both_outputs_at_zero():
 
 def test_the_manifest_matches_the_code():
     testing.check_plugin()
+
+
+def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
+    spec = transfer_curve.__nanoapp__
+    assert spec.name == {"en": "Transfer curve", "it": "Curva di trasferimento"}
+    labels = {p["name"]: p["label"] for p in spec.parameters}
+    assert labels["vg_start"] == {"en": "Gate from", "it": "Gate da"}
+    assert labels["settle"]["it"] == "Tempo di assestamento"
+    assert set(spec.column_labels) == {"vg", "vds", "ids"}

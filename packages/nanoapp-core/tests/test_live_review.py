@@ -30,7 +30,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 SLOW = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 1.0}
 
@@ -48,7 +48,7 @@ def volts(rig, name="m1", channel="a"):
 def one_meter(make_rig, tmp_path, roles=None, **kwargs):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=roles or group(gate=("m1:a", FULL), drain=("m1:b", FULL)),
+        roles=roles or project(gate=("m1:a", FULL), drain=("m1:b", FULL)),
         **kwargs,
     ).open()
     rig.connected("m1")
@@ -97,7 +97,7 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
     rig = one_meter(
         make_rig,
         tmp_path,
-        roles=group(gate=("m1:a", SLOW), drain=("m1:b", FULL)),
+        roles=project(gate=("m1:a", SLOW), drain=("m1:b", FULL)),
     )
     calls = record_sets(rig)
     for i in range(120):
@@ -110,7 +110,10 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
             pass  # drain is walking: refused, as it should be
         rig.live.set("drain", "1")
         time.sleep(0.002)
-    rig.live.set("gate", "1")
+    # How far the flood's own walks got depends on when the worker thread runs (on a slow system
+    # each is replaced before its first step): a last walk of 10 or more steps, from wherever the
+    # output stands, makes sure enough steps were sent for the delay between them to mean something.
+    rig.live.set("gate", "5")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the walk to end")
     sent = [at for at, name, _ in calls if name == "gate"]
     assert len(sent) > 5
@@ -121,7 +124,7 @@ def test_a_flood_of_set_stop_and_wakes_never_shortens_the_step_delay(
 
 
 def test_the_delay_holds_for_stop_zero_and_close_walks_too(make_rig, tmp_path):
-    rig = one_meter(make_rig, tmp_path, roles=group(gate=("m1:a", SLOW)))
+    rig = one_meter(make_rig, tmp_path, roles=project(gate=("m1:a", SLOW)))
     calls = record_sets(rig)
     rig.live.set("gate", "2")
     finished(rig)
@@ -201,7 +204,7 @@ def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
         "output-not-zero",
         ("gate", 6.0),
     )
-    saved = bench.load_group(rig.bench_path).roles["gate"].limits
+    saved = bench.load_project(rig.bench_path).roles["gate"].limits
     assert saved == FULL
     rig.live.set_limit("gate", "max_voltage", "6")  # equal is fine
     rig.live.set_limit("gate", "max_voltage", "8")
@@ -218,7 +221,7 @@ def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
 def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
     ).open()
     rig.connected("m1", "m2")
     rig.live.set("gate", "2")
@@ -239,6 +242,7 @@ def test_nothing_detaches_an_output_that_is_not_at_zero(make_rig, tmp_path):
     assert sorted(rig.live.pids()) == pids and rig.role("gate").output == 2.0
     assert support.filemeter.last(tmp_path / "m1")["a"] == 2.0
     rig.live.disconnect("m2")  # the other one is not touched by the rule
+    rig.wait_until(lambda v: rig.instrument_view("m2").state == "not connected")
     rig.live.rename_instrument("m1", "smu1")  # a rename keeps the connection
     rig.live.zero()
     rig.wait_until(lambda v: v.zero.state == "idle" and rig.role("gate").output == 0.0)
@@ -270,7 +274,7 @@ def test_close_still_brings_an_output_to_zero_by_itself(make_rig, tmp_path):
 def test_an_acceptance_does_not_survive_a_remove_and_an_add_of_the_name(
     make_rig, tmp_path
 ):
-    rig = one_meter(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = one_meter(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.live.warn("gate")
     rig.now = 10.0
     rig.live.accept("gate")
@@ -287,7 +291,7 @@ def test_an_acceptance_does_not_survive_a_remove_and_an_add_of_the_name(
 
 
 def test_warn_after_accept_changes_nothing(make_rig, tmp_path):
-    rig = one_meter(make_rig, tmp_path, roles=group(gate="m1:a"))
+    rig = one_meter(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.live.warn("gate")
     rig.now = 10.0
     rig.live.accept("gate")
@@ -316,7 +320,7 @@ def test_stop_without_a_walk_brings_a_channel_away_from_zero_back(make_rig, tmp_
 
 
 def test_a_zero_ends_when_the_instrument_is_lost_in_the_middle(make_rig, tmp_path):
-    rig = one_meter(make_rig, tmp_path, roles=group(gate=("m1:a", FULL)))
+    rig = one_meter(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
     rig.live.set("gate", "3")
     finished(rig)
     rig.waits.hold(rig.waits.steps + 2)
@@ -357,7 +361,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
 ):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", FULL)),
+        roles=project(gate=("m1:a", FULL)),
     )
     real = live_module.LiveBench._rebind
     calls = []
@@ -397,7 +401,7 @@ def test_readings_are_cleared_when_a_role_moves_to_another_channel(make_rig, tmp
     for channel, volts_ in (("a", 1.0), ("b", 2.0)):
         with open(tmp_path / "m1" / "voltages.jsonl", "a", encoding="utf-8") as file:
             file.write(f'{{"channel": "{channel}", "volts": {volts_}}}\n')
-    rig = one_meter(make_rig, tmp_path, roles=group(gate=("m1:a", FULL)))
+    rig = one_meter(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
     rig.wait_until(lambda v: rig.role("gate").readings[0].value == 1.0)
     rig.live.bind("gate", "m1:b")
     assert rig.role("gate").readings[0].value is None
@@ -448,7 +452,7 @@ def test_close_from_inside_on_change_does_not_deadlock(make_rig, tmp_path):
 
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=group(gate=("m1:a", FULL)),
+        roles=project(gate=("m1:a", FULL)),
         on_change=on_change,
     )
     holder.append(rig)
@@ -541,7 +545,7 @@ def test_close_during_open_waits_for_it_and_open_after_close_is_refused(
         return real(*args, **kwargs)
 
     monkeypatch.setattr(live_module.search_module, "drivers", slow)
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=group())
+    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project())
     opener = threading.Thread(target=rig.live.open)
     opener.start()
     assert entered.wait(support.WAIT)
@@ -569,7 +573,7 @@ def test_close_that_was_never_opened_and_open_after_close(make_rig):
 def test_close_ends_within_its_timeout_even_when_a_driver_hangs(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1", call_timeout=60.0)],
-        roles=group(gate=("m1:a", FULL)),
+        roles=project(gate=("m1:a", FULL)),
         waits=support.Waits(ticks="none"),
     ).open()
     rig.connected("m1")

@@ -1,0 +1,258 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// The queue under the form: what waits, in order, and how many. Reads `Queue` (the bridge
+// owns the entries); it is there only while something waits or the queue is on. The list
+// scrolls inside the card (the page never grows with it) and keeps the focus on a sensible
+// entry when the entries change.
+Rectangle {
+    id: root
+    objectName: "queueCard"
+
+    property var entries: Queue.entries
+    // The entry whose row has the focus (kept for the next list), and the one that gets it
+    // when the rows are made again.
+    property int focusedId: -1
+    property int focusedIndex: -1
+    property int wantId: -1
+    property int tabIndex: 0
+    property bool inside: false
+    readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
+    readonly property alias list: scroller
+    readonly property bool held: Queue.held.code !== undefined
+    // The open experiment's declared parameters, for the words of a hold.
+    property var parameters: []
+
+    // The last entry went while the focus was on a row.
+    signal emptied
+
+    function within(outer, inner) {
+        for (let found = inner; found; found = found.parent) {
+            if (found === outer)
+                return true
+        }
+        return false
+    }
+
+    // "Clear the queue": asks first when more than one entry waits.
+    function askClear() {
+        if (Queue.waiting > 1)
+            clearDialog.open()
+        else
+            Queue.clear()
+    }
+
+    // Focus on row `index` of the list, if it is made.
+    function focusRow(index) {
+        const row = repeater.itemAt(index)
+        if (row)
+            row.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // The list shows row `row`: it scrolls just enough.
+    function reveal(row) {
+        const top = row.y
+        const bottom = top + row.height
+        if (top < scroller.contentY)
+            scroller.contentY = top
+        else if (bottom > scroller.contentY + scroller.height)
+            scroller.contentY = Math.min(Math.max(0, scroller.contentHeight - scroller.height), bottom - scroller.height)
+    }
+
+    // Focus moved by the arrows (without Alt): to the row before or after.
+    function step(by) {
+        const next = root.focusedIndex + by
+        if (next < 0 || next >= root.entries.length)
+            return false
+        root.focusRow(next)
+        return true
+    }
+
+    onFocusedChanged: {
+        const item = root.focused
+        if (item === null)
+            return
+        if (root.within(rows, item))
+            root.inside = true
+        else if (!root.within(item, rows))
+            root.inside = false
+    }
+
+    // The rows are made again with the entries: the row that had the focus (or the one now in
+    // its place) takes it back.
+    onEntriesChanged: {
+        if (!root.inside)
+            return
+        if (root.entries.length === 0) {
+            root.emptied()
+            return
+        }
+        const ids =root.entries.map(item => item.id)
+        root.wantId = ids.includes(root.focusedId) ? root.focusedId
+            : root.entries.length > 0 ? root.entries[Math.min(Math.max(root.focusedIndex, 0), root.entries.length - 1)].id : -1
+    }
+
+    visible: Queue.waiting > 0 || Queue.on
+    implicitHeight: column.implicitHeight + Theme.space4 * 2
+    implicitWidth: Theme.cardMinWidth
+    radius: Theme.radiusLarge
+    color: Theme.surfaceCard
+    border.width: Theme.borderWidth
+    border.color: Theme.divider
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    Layout.alignment: Qt.AlignTop
+    Accessible.role: Accessible.Grouping
+    Accessible.name: qsTr("Queue")
+
+    ColumnLayout {
+        id: column
+        x: Theme.space4
+        y: Theme.space4
+        width: parent.width - Theme.space4 * 2
+        spacing: Theme.space3
+
+        RowLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+
+            AppLabel {
+                text: qsTr("Queue")
+                role: "name"
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppTag {
+                objectName: "queueCount"
+                text: qsTr("%n waiting", "", Queue.waiting)
+                tone: "neutral"
+            }
+        }
+
+        // Why the queue waits, in amber, and the two ways on.
+        ColumnLayout {
+            objectName: "queueHeld"
+            visible: root.held
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+
+            AppLabel {
+                objectName: "queueHeldText"
+                text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters) : ""
+                color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
+                wrap: true
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            Flow {
+                spacing: Theme.space2
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                AppButton {
+                    objectName: "continueButton"
+                    text: qsTr("Continue")
+                    variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
+                    onClicked: Queue.proceed()
+                }
+                AppButton {
+                    id: clearButton
+                    objectName: "clearQueueButton"
+                    text: qsTr("Clear the queue")
+                    onClicked: root.askClear()
+                }
+            }
+        }
+
+        AppScroller {
+            id: scroller
+            objectName: "queueList"
+            visible: root.entries.length > 0
+            contentHeight: rows.implicitHeight
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredHeight: Math.min(rows.implicitHeight, Theme.cardHeight * 2)
+
+            ColumnLayout {
+                id: rows
+                width: scroller.width
+                spacing: Theme.space1
+
+                // A row's arrows (without Alt) go to its neighbours.
+                Keys.onUpPressed: event => event.accepted = root.step(-1)
+                Keys.onDownPressed: event => event.accepted = root.step(1)
+
+                Repeater {
+                    id: repeater
+                    model: root.entries
+
+                    delegate: AppQueueRow {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        objectName: "queueRow"
+                        onMoveRequested: by => Queue.move(row.modelData.id, by)
+                        onRemoveRequested: Queue.remove(row.modelData.id)
+                        onEditRequested: Queue.edit(row.modelData.id)
+                        position: row.index + 1
+                        experiment: row.modelData.title
+                        parameters: ExperimentWords.differs(row.modelData.differs)
+                        tagText: row.modelData.next ? qsTr("next") : ""
+                        // one Tab stop for the whole list: the row it is at
+                        activeFocusOnTab: row.index === root.tabIndex
+
+                        onActiveFocusChanged: {
+                            if (!row.activeFocus)
+                                return
+                            root.focusedId = row.modelData.id
+                            root.focusedIndex = row.index
+                            root.tabIndex = row.index
+                            root.reveal(row)
+                        }
+                        Component.onCompleted: {
+                            if (root.wantId === row.modelData.id) {
+                                root.wantId = -1
+                                Qt.callLater(() => row.forceActiveFocus(Qt.TabFocusReason))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        AppSwitch {
+            objectName: "holdAfterSwitch"
+            label: qsTr("Hold after this run")
+            checked: Queue.holdAfter
+            onToggled: {
+                Queue.setHoldAfter(checked)
+                checked = Qt.binding(() => Queue.holdAfter)
+            }
+        }
+        AppButton {
+            objectName: "runQueueButton"
+            visible: !Queue.on && !Run.busy && Queue.waiting > 0
+            text: qsTr("Run the queue")
+            variant: "accent"
+            keys: [KeyLabels.enter]
+            Layout.alignment: Qt.AlignLeft
+            onClicked: Queue.run()
+        }
+    }
+
+    AppConfirmDialog {
+        id: clearDialog
+        objectName: "clearQueueDialog"
+        title: qsTr("Clear the queue?")
+        message: qsTr("%n run(s) waiting will be dropped.", "", Queue.waiting)
+        confirmText: qsTr("Clear the queue")
+        cancelText: qsTr("Keep it")
+        danger: true
+        onConfirmed: Queue.clear()
+    }
+}

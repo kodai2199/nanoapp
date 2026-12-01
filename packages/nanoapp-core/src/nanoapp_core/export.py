@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import logging
 import math
-from collections.abc import Mapping, Sequence
+import os
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
@@ -13,8 +15,8 @@ from typing import Protocol
 import pyarrow as pa
 import pyarrow.feather as feather
 
-from nanoapp_core.names import folder_name
-from nanoapp_core.table import StoredRun
+from nanoapp_core.names import folder_name, plain_text
+from nanoapp_core.table import StoredRun, append_log, open_run
 
 log = logging.getLogger("nanoapp.core.export")
 
@@ -71,10 +73,23 @@ def _cell(value: object) -> str:
     return str(value)
 
 
+@contextlib.contextmanager
+def _whole(path: Path) -> Iterator[Path]:
+    """The path to write instead of ``path``: the file takes its name once it is complete, so
+    nobody reading the folder meets it empty or cut short (a failed write leaves nothing)."""
+    part = path.with_name(f".{path.name}.part")
+    try:
+        yield part
+        os.replace(part, path)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+
+
 def _write_csv(
     path: Path, header: Sequence[str], rows: Sequence[Sequence[object]]
 ) -> None:
-    with open(path, "w", encoding=_ENCODING, newline="") as f:
+    with _whole(path) as part, open(part, "w", encoding=_ENCODING, newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(header)
         writer.writerows([_cell(value) for value in row] for row in rows)
@@ -103,7 +118,8 @@ class _Feather:
     def export(self, run: StoredRun, out: Path) -> list[Path]:
         """``points.feather``: the table as it is, with the units and the record inside."""
         path = free_path(out, "points.feather")
-        feather.write_feather(run.table(), path)
+        with _whole(path) as part:
+            feather.write_feather(run.table(), part)
         return [path]
 
 
@@ -117,14 +133,30 @@ def _numbers(table: pa.Table, name: str) -> list[float] | None:
     return [math.nan if v is None else float(v) for v in column.to_pylist()]
 
 
-def _label(name: str, units: Mapping[str, str]) -> str:
-    return f"{name} [{units[name]}]" if units.get(name) else name
+def _label(name: str, units: Mapping[str, str], absolute: bool = False) -> str:
+    shown = f"|{name}|" if absolute else name
+    return f"{shown} [{units[name]}]" if units.get(name) else shown
+
+
+def _for_log(
+    xs: list[float], ys: list[float], log_x: bool, log_y: bool
+) -> tuple[list[float], list[float], int]:
+    """The points with absolute values on the log axes, and how many had to go (zero)."""
+    kept_x: list[float] = []
+    kept_y: list[float] = []
+    for x, y in zip(xs, ys):
+        x, y = (abs(x) if log_x else x), (abs(y) if log_y else y)
+        if (log_x and x == 0) or (log_y and y == 0):
+            continue
+        kept_x.append(x)
+        kept_y.append(y)
+    return kept_x, kept_y, len(xs) - len(kept_x)
 
 
 def _title(record: Mapping) -> str:
     experiment = record.get("experiment")
     if isinstance(experiment, Mapping):
-        experiment = experiment.get("name")
+        experiment = plain_text(experiment.get("name"))
     started = record.get("started")
     date = ""
     if isinstance(started, str):
@@ -133,7 +165,33 @@ def _title(record: Mapping) -> str:
         except ValueError:
             date = started[:10]
     parts = [experiment, record.get("name"), date]
-    return " · ".join(str(part) for part in parts if part)
+    text = " · ".join(str(part) for part in parts if part)
+    if _simulated(record):
+        text += " (simulated)"
+    return text
+
+
+def _simulated(record: Mapping) -> bool:
+    """Whether any instrument of the record only pretended (older records say nothing)."""
+    instruments = record.get("instruments")
+    return isinstance(instruments, list) and any(
+        isinstance(item, Mapping) and item.get("simulated") is True
+        for item in instruments
+    )
+
+
+def _plot_spec(plot: object) -> tuple[str, str, bool, bool] | None:
+    """A declared plot as (x, y, log x, log y): a pair or a mapping; None if neither."""
+    if isinstance(plot, Mapping):
+        x, y = plot.get("x"), plot.get("y")
+        log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
+    elif isinstance(plot, (list, tuple)) and len(plot) == 2:
+        (x, y), log_x, log_y = plot, False, False
+    else:
+        return None
+    if not isinstance(x, str) or not isinstance(y, str):
+        return None
+    return x, y, log_x, log_y
 
 
 class _Png:
@@ -148,7 +206,12 @@ class _Png:
         units = run.units
         title = _title(run.record)
         written = []
-        for x, y in run.record.get("plots") or []:
+        for plot in run.record.get("plots") or []:
+            spec = _plot_spec(plot)
+            if spec is None:
+                log.warning("Plot %r is not a pair of columns or a mapping.", plot)
+                continue
+            x, y, log_x, log_y = spec
             figure = Figure(figsize=_FIGURE_SIZE, layout="tight")
             FigureCanvasAgg(figure)
             axes = figure.subplots()
@@ -162,13 +225,29 @@ class _Png:
                     bad,
                 )
             elif xs:
+                dropped = 0
+                if log_x or log_y:  # absolute values; zero has no place on a log axis
+                    xs, ys, dropped = _for_log(xs, ys, log_x, log_y)
+                    if log_x:
+                        axes.set_xscale("log")
+                    if log_y:
+                        axes.set_yscale("log")
+                if dropped:
+                    axes.text(
+                        0.02,
+                        0.02,
+                        f"{dropped} point(s) not shown: zero on a log axis",
+                        transform=axes.transAxes,
+                        fontsize=8,
+                    )
                 axes.plot(xs, ys, marker="o", markersize=3, linewidth=1)
             axes.grid(True)
-            axes.set_xlabel(_label(x, units))
-            axes.set_ylabel(_label(y, units))
+            axes.set_xlabel(_label(x, units, log_x))
+            axes.set_ylabel(_label(y, units, log_y))
             axes.set_title(title)
             path = free_path(out, folder_name(f"{x}-{y}", fallback="plot") + ".png")
-            figure.savefig(path, dpi=_DPI, format="png")
+            with _whole(path) as part:
+                figure.savefig(part, dpi=_DPI, format="png")
             written.append(path)
         return written
 
@@ -194,6 +273,28 @@ def export(run: StoredRun, kinds: Sequence[str], out: Path | None = None) -> lis
     out = Path(out) if out is not None else run.folder / "exports"
     out.mkdir(parents=True, exist_ok=True)
     return [path for kind in kinds for path in EXPORTERS[kind].export(run, out)]
+
+
+def after_run(folder: Path, kinds: Sequence[str]) -> tuple[list[Path], list[str]]:
+    """Export a finished run into its `exports/` folder, one kind at a time.
+
+    Returns the files written and one sentence for every kind that failed. A failure is
+    also a line in the run's log; it never raises and never changes how the run ended.
+    """
+    written: list[Path] = []
+    problems: list[str] = []
+    for kind in kinds:
+        try:
+            written.extend(export(open_run(folder), [kind]))
+        except Exception as error:
+            reason = str(error).replace("\r", " ").replace("\n", " ")
+            text = f"Export to {kind} failed: {reason}"
+            problems.append(text)
+            try:
+                append_log(folder, [text])
+            except OSError:
+                pass
+    return written, problems
 
 
 def _column(values: list[object]) -> pa.Array:
@@ -228,5 +329,6 @@ def export_run_list(
         table = pa.Table.from_arrays(
             [_column(values) for values in columns], names=keys
         )
-        feather.write_feather(table, path)
+        with _whole(path) as part:
+            feather.write_feather(table, part)
     return path

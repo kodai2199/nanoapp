@@ -13,6 +13,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+from nanoapp_sdk.experiment import Plot
+
 __all__ = [
     "BEGIN",
     "END",
@@ -80,6 +82,9 @@ def read(folder) -> dict:
     The result has ``name`` and ``version`` (from ``[project]``), ``entries``, ``systems``
     (all three when left out), ``requires`` (a list of dicts with ``name`` and optionally
     ``why`` and ``url``) and ``declared`` (a list, empty before the first sync).
+    In each experiment block of ``declared``, ``plots`` holds a list ``[x, y]`` for a
+    plain pair and a dict ``{"x", "y", "log_x"?, "log_y"?}`` for a plot with options
+    (only the true ones): read as written, so a manifest of SDK 0.4.0 has pairs only.
 
     ``ManifestError`` naming the key: no file, no ``[tool.nanoapp]``, ``entries`` missing,
     empty or not ``"module:object"`` text, an unknown system, a ``requires`` item without
@@ -196,11 +201,12 @@ def read(folder) -> dict:
 def describe(entry: str, obj) -> dict:
     """Return the ``declared`` block of one entry, from its ``__nanoapp__``.
 
-    An experiment: ``entry``, ``kind``, ``name``, ``roles`` (``[{"name", "role"}]``, the
-    role being the role class's name), ``columns`` (``[{"name", "unit"}]``), ``plots``
-    (``[[x, y]]``), ``in_name`` (a list of parameter names, left out when empty),
+    An experiment: ``entry``, ``kind``, ``name``, ``roles`` (``[{"name", "kind"}]``, the
+    kind being the kind class's name), ``columns`` (``[{"name", "unit", "label"?}]``, the label only for a column that gave one), ``plots``
+    (``[x, y]`` for a plain pair, ``{"x", "y", "log_x"?, "log_y"?}`` with only the true
+    options for a ``Plot`` that has some), ``in_name`` (a list of parameter names, left out when empty),
     ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
-    list of role class names) and ``channels``, then ``simulated`` and ``discover`` (each
+    list of kind class names) and ``channels``, then ``simulated`` and ``discover`` (each
     ``true``, and left out when not: a driver that says neither keeps the block it
     always had). Keys in that order.
 
@@ -222,9 +228,9 @@ def describe(entry: str, obj) -> dict:
             "entry": entry,
             "kind": "experiment",
             "name": spec.name,
-            "roles": [{"name": n, "role": role.__name__} for n, role in spec.roles],
-            "columns": [{"name": n, "unit": unit} for n, unit in spec.columns.items()],
-            "plots": [[x, y] for x, y in spec.plots],
+            "roles": [{"name": n, "kind": kind.__name__} for n, kind in spec.roles],
+            "columns": [_column(spec, n, unit) for n, unit in spec.columns.items()],
+            "plots": [_plot(plot) for plot in spec.plots],
         }
         if spec.in_name:
             block["in_name"] = list(spec.in_name)
@@ -234,7 +240,7 @@ def describe(entry: str, obj) -> dict:
         "entry": entry,
         "kind": "driver",
         "name": spec.name,
-        "roles": [role.__name__ for role in spec.roles],
+        "kinds": [kind.__name__ for kind in spec.kinds],
         "channels": [str(channel) for channel in spec.channels],
     }
     if spec.simulated:
@@ -242,6 +248,26 @@ def describe(entry: str, obj) -> dict:
     if callable(getattr(spec.cls, "discover", None)):
         block["discover"] = True
     return block
+
+
+def _column(spec, name: str, unit: str) -> dict:
+    """A column written: name and unit, then its label when it has one."""
+    block = {"name": name, "unit": unit}
+    if name in spec.column_labels:
+        block["label"] = copy.deepcopy(spec.column_labels[name])
+    return block
+
+
+def _plot(plot) -> list | dict:
+    """A plot as written: the pair ``[x, y]``, or a table of its true options."""
+    if isinstance(plot, Plot):
+        block = {"x": plot.x, "y": plot.y}
+        if plot.log_x:
+            block["log_x"] = True
+        if plot.log_y:
+            block["log_y"] = True
+        return block
+    return [plot[0], plot[1]]
 
 
 def declared_from_code(folder) -> list:

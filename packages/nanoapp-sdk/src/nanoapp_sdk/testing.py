@@ -6,7 +6,7 @@ import math
 import random
 import threading
 
-from nanoapp_sdk import roles as _roles
+from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _run_error, bind, execute
 from nanoapp_sdk.driver import driver
@@ -29,7 +29,7 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     ``params`` changes parameters by name. ``roles`` binds instruments:
     ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter
     arguments share one new ``SimSourceMeter``, channel by channel in argument order, and
-    a ``roles.Raw`` argument gets that same instrument; any other role, or a third source
+    a ``kinds.Raw`` argument gets that same instrument; any other kind, or a third source
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points.
 
@@ -43,9 +43,9 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     Testing a driver under limits: a walk in steps, a refused voltage, and the safe
     state (0 V) at the end, on the ready-made simulator in place of your driver:
 
-        >>> from nanoapp_sdk import experiment, roles, testing
+        >>> from nanoapp_sdk import experiment, kinds, testing
         >>> @experiment(name="Up", columns={"v": "V"})
-        ... def up(run, out: roles.SourceMeter):
+        ... def up(run, out: kinds.SourceMeter):
         ...     out.set_voltage(2.0)
         ...     out.set_voltage(99.0)
         >>> meter = testing.SimSourceMeter(noise=0)
@@ -168,14 +168,14 @@ def _with_defaults(spec, roles):
     """``roles`` with every argument left out bound to a new ``SimSourceMeter``, if it can be."""
     roles = dict(roles or {})
     missing = [
-        (argument, role) for argument, role in spec.roles if argument not in roles
+        (argument, kind) for argument, kind in spec.roles if argument not in roles
     ]
     if not missing:
         return roles
     sim = None
     taken = 0
-    for argument, role in missing:
-        if issubclass(role, _roles.SourceMeter):
+    for argument, kind in missing:
+        if issubclass(kind, _kinds.SourceMeter):
             if sim is None:
                 sim = SimSourceMeter()
             channels = SimSourceMeter.__nanoapp__.channels
@@ -186,20 +186,20 @@ def _with_defaults(spec, roles):
                 )
             roles[argument] = (sim, channels[taken])
             taken += 1
-        elif issubclass(role, _roles.Raw):
+        elif issubclass(kind, _kinds.Raw):
             if sim is None:
                 sim = SimSourceMeter()
             roles[argument] = sim
         else:
             raise ParameterError(
-                f"'{argument}': no simulated {role.__name__} exists; "
+                f"'{argument}': no simulated {kind.__name__} exists; "
                 f"give roles={{'{argument}': (driver, channel)}}"
             )
     return roles
 
 
 @driver(name="Simulated source meter", channels=("a", "b"))
-class SimSourceMeter(_roles.SourceMeter):
+class SimSourceMeter(_kinds.SourceMeter):
     """A two-channel source meter with a made-up transistor: gate on ``a``, drain on ``b``.
 
     ``SimSourceMeter(seed=0, noise=1e-9)``: the noise on a current reading is repeatable

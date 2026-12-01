@@ -42,9 +42,22 @@ def all_plugins():
 
 
 def processes_with(token):
-    """The pids whose environment holds `token`; None where /proc is not there."""
-    if not Path("/proc/self/environ").exists():
-        return None
+    """The pids of the processes this one started that still hold `token`; None if unknown.
+
+    Linux reads each `/proc/<pid>/environ`. macOS lists every process with its environment
+    (`ps -E`) and looks for the token. Windows shows no environment to a plain Python, so
+    it gives the live processes descended from this one (the token is inherited, so the
+    same set, and a process whose parent already ended is still counted by the parent id
+    Windows keeps for it).
+    """
+    if Path("/proc/self/environ").exists():
+        return _proc_with(token)
+    if sys.platform == "win32":
+        return _descendants()
+    return _ps_with(token)
+
+
+def _proc_with(token):
     needle = token.encode()
     found = []
     for entry in Path("/proc").iterdir():
@@ -56,6 +69,115 @@ def processes_with(token):
         except OSError:
             continue
     return found
+
+
+def _ps_with(token):
+    import subprocess
+
+    try:
+        ps = subprocess.Popen(
+            ["ps", "-axwwE", "-o", "pid=,command="],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+        )
+        out, _ = ps.communicate(timeout=30)
+    except OSError, subprocess.SubprocessError:
+        return None
+    if ps.returncode != 0:
+        return None
+    # `ps` itself holds the token in its environment, and so does this process
+    return ps_with(out, token, {os.getpid(), ps.pid})
+
+
+def ps_with(listing, token, skip=()):
+    """The pids in a `ps -o pid=,command=` listing whose line holds `token`, but not `skip`."""
+    found = []
+    for line in listing.splitlines():
+        fields = line.split(None, 1)
+        if len(fields) < 2 or not fields[0].isdigit():
+            continue
+        if token in fields[1] and int(fields[0]) not in skip:
+            found.append(int(fields[0]))
+    return found
+
+
+def _descendants():
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_wchar * 260),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    for name in ("Process32FirstW", "Process32NextW"):
+        function = getattr(kernel, name)
+        function.restype = wintypes.BOOL
+        function.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    snapshot = kernel.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot in (None, ctypes.c_void_p(-1).value):
+        return None
+    parents = {}
+    try:
+        entry = Entry()
+        entry.dwSize = ctypes.sizeof(Entry)
+        more = kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            parents[entry.th32ProcessID] = entry.th32ParentProcessID
+            more = kernel.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    # Windows reuses process ids: an old process whose parent ended long ago still names that
+    # parent's id, which may be ours now (the system's services name a session manager that
+    # ended at boot). A child is made after its parent, so only a later process is ours.
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [
+        ctypes.POINTER(wintypes.FILETIME)
+    ] * 4
+    born = {}
+
+    def created(pid):
+        if pid not in born:
+            born[pid] = None
+            handle = kernel.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+            if handle:
+                try:
+                    times = [wintypes.FILETIME() for _ in range(4)]
+                    if kernel.GetProcessTimes(handle, *map(ctypes.byref, times)):
+                        made = times[0]
+                        born[pid] = (made.dwHighDateTime << 32) | made.dwLowDateTime
+                finally:
+                    kernel.CloseHandle(handle)
+        return born[pid]
+
+    mine, grew = {os.getpid()}, True
+    while grew:
+        grew = False
+        for pid, parent in parents.items():
+            if parent in mine and pid not in mine:
+                child, father = created(pid), created(parent)
+                if child is None or father is None or child < father:
+                    continue  # not readable, or older than the id it names: not ours
+                mine.add(pid)
+                grew = True
+    mine.discard(os.getpid())
+    return sorted(pid for pid in mine if alive(pid))
 
 
 def alive(pid):
@@ -104,7 +226,7 @@ class Waits:
     A pause of `READ` seconds is the reading tick: "manual" waits for `tick()`, "real"
     waits for real, "none" does not wait. Any other pause is a step delay, as in real
     life: it returns True at once when the event is set, and otherwise lets the fake
-    clock of the rig move on by the pause and returns False. Step delays are counted;
+    clock of the rig move on by the pause and returns False. The step delays are counted;
     while `hold_at` is a number, the step delay with that number or a later one blocks
     until `release()`.
     """
@@ -119,6 +241,7 @@ class Waits:
         self.seen = {}
         self.released = threading.Event()
         self.stepped = threading.Condition()
+        self.rounds = 0  # tick pauses begun: one more each time an agent goes round
 
     def tick(self):
         with self.cond:
@@ -141,7 +264,20 @@ class Waits:
                 assert left > 0, f"only {self.steps} step delays, wanted {count}"
                 self.stepped.wait(left)
 
+    def wait_for_rounds(self, count, timeout=WAIT):
+        """Block until `count` tick pauses were begun (an agent went round its loop)."""
+        deadline = time.monotonic() + timeout
+        with self.stepped:
+            while self.rounds < count:
+                left = deadline - time.monotonic()
+                assert left > 0, f"only {self.rounds} rounds, wanted {count}"
+                self.stepped.wait(left)
+
     def __call__(self, event, seconds):
+        if seconds == READ:
+            with self.stepped:
+                self.rounds += 1
+                self.stepped.notify_all()
         if seconds != READ:
             with self.stepped:
                 self.steps += 1
@@ -211,13 +347,13 @@ def instrument(tmp_path, name, **keys):
     )
 
 
-def group(**roles):
-    """A GroupBench from `role="inst:channel"` or `role=(channel, {limits})`."""
+def project(**roles):
+    """A ProjectBench from `role="inst:channel"` or `role=(channel, {limits})`."""
     built = {}
     for role, value in roles.items():
         channel, limits = value if isinstance(value, tuple) else (value, {})
-        built[role] = bench.GroupRole(channel, dict(limits))
-    return bench.GroupBench(built)
+        built[role] = bench.ProjectRole(channel, dict(limits))
+    return bench.ProjectBench(built)
 
 
 FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
@@ -241,7 +377,7 @@ class Rig:
     ):
         self.tmp_path = tmp_path
         self.instruments_path = tmp_path / "settings" / "instruments.toml"
-        self.bench_path = tmp_path / "group" / "bench.toml"
+        self.bench_path = tmp_path / "project" / "bench.toml"
         self.now = 0.0
         self.clock_lock = threading.Lock()
         self.waits = waits or Waits()
@@ -252,7 +388,7 @@ class Rig:
                 self.instruments_path, {i.name: i for i in instruments}
             )
         if write and roles is not None:
-            bench.save_group(self.bench_path, roles)
+            bench.save_project(self.bench_path, roles)
         options = {
             "instruments_path": self.instruments_path,
             "bench_path": self.bench_path,

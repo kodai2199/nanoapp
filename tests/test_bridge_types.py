@@ -48,7 +48,7 @@ def test_every_bridge_is_described_with_its_members() -> None:
     text = (QML_DIR / "NanoApp" / "Bridge" / "bridge.qmltypes").read_text(
         encoding="utf-8"
     )
-    for name in ("Shell", "Users", "Groups", "Settings", "Language", "Finder"):
+    for name in ("Shell", "Users", "Projects", "Settings", "Language", "Finder"):
         assert f'exports: ["NanoApp.Bridge/{name} 1.0"]' in text
     assert 'name: "chooseUser"' in text
     assert 'name: "languages"; type: "QVariantList"' in text
@@ -59,7 +59,7 @@ def test_every_bridge_is_described_with_its_members() -> None:
         'name: "restore"',
     ):
         assert member in text
-    assert text.count('name: "openFolder"') == 2  # Users and Groups
+    assert text.count('name: "openFolder"') == 2  # Users and Projects
     assert 'name: "failed"' in text  # the signal every bridge has from its base
     assert (
         (QML_DIR / "NanoApp" / "Bridge" / "qmldir")
@@ -74,7 +74,7 @@ def test_every_bridge_is_described_with_its_members() -> None:
         'Users.creat("x")',
         "Shell.usr",
         "Language.langauge",
-        "Groups.remov()",
+        "Projects.remov()",
         'Finder.fnd("x")',
         "Shell.startSate",
     ],
@@ -100,10 +100,10 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
         "    Component.onCompleted: {\n"
         '        Users.create("x")\n'
         '        Language.setLanguage("it")\n'
-        '        Groups.createIn("a", "b")\n'
+        '        Projects.create("a")\n'
         "        Settings.openDataFolder()\n"
         '        Users.openFolder("x")\n'
-        '        Groups.openFolder("x")\n'
+        '        Projects.openFolder("x")\n'
         '        Finder.setCommands([{"id": "a", "title": "b"}])\n'
         '        Finder.find("x")\n'
         '        Finder.go({"kind": "user"})\n'

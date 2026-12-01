@@ -13,8 +13,10 @@ notices it understands are the keys of ``_handlers`` and ``_notices`` of each cl
 from __future__ import annotations
 
 import builtins
+import collections
 import dataclasses
 import importlib
+import math
 import os
 import queue
 import signal
@@ -24,7 +26,7 @@ import time
 import traceback
 import types
 
-from nanoapp_sdk import __version__, roles
+from nanoapp_sdk import __version__, kinds
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import (
     _SDK_FOLDER,
@@ -37,6 +39,7 @@ from nanoapp_sdk._engine import (
     bind,
     play,
 )
+from nanoapp_sdk._text import plain
 from nanoapp_sdk._protocol import (
     PROTOCOL,
     Channel,
@@ -51,6 +54,7 @@ from nanoapp_sdk.params import check_values
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
 _HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
 _POINTS_EVERY = 0.05  # how often waiting points are sent
+READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
 _QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
 _LAST_RESORT = 30  # seconds after which the end of input leaves whatever is stuck
 
@@ -398,14 +402,197 @@ class _LogSink:
         self._notify("run.log", run=self._run, text=text)
 
 
+class _Readings:
+    """``run.readings``: what each binding of a run last set and read, and when.
+
+    Fed by ``_NotingLink`` from the calls the run makes anyway: it never asks the driver
+    for anything. A notice carries the bindings that changed since the last one, at most
+    one per ``READINGS_EVERY``: a call inside the interval leaves its values here (the
+    latest win) and a timer sends them when it is over. ``close`` sends what waits, once
+    more, whatever the interval, and ends the bookkeeping. A failure here is printed to
+    stderr once and never reaches the driver's call.
+
+    What is noted is recorded under ``_lock``; a notice is written to the pipe outside it,
+    so a reader that is slow holds up no other ``note``. ``_outbox`` keeps the notices in
+    the order they were made, and one sender at a time (``_send_lock``) writes them.
+
+    Notice: ``run.readings`` ``{"run", "readings": [{"kind", "channel", "set", "read",
+    "age"}]}``; ``set`` is ``{quantity: value}`` (or ``{}``), ``read`` the same for what
+    was read, ``age`` the seconds since the binding was last set or read.
+    """
+
+    def __init__(
+        self,
+        notify,
+        run,
+        clock=time.monotonic,
+        every=READINGS_EVERY,
+        timer=threading.Timer,
+    ):
+        self._notify = notify
+        self._run = run
+        self._clock = clock
+        self._every = every
+        self._make_timer = timer  # a seam: tests drive the timer by hand
+        self._lock = threading.Lock()
+        self._send_lock = (
+            threading.Lock()
+        )  # one writer at a time; never taken under _lock
+        self._outbox: collections.deque = collections.deque()  # notices not yet written
+        self._state: dict = {}  # binding name -> its entry and when it was touched
+        self._dirty: list = []  # names changed since the last notice, in order
+        self._sent = float("-inf")
+        self._timer = None
+        self._closed = False
+        self._failed = False
+
+    def note(self, binding, quantity, kind, value) -> None:
+        """``binding`` set (``kind`` "set") or read ("read") ``quantity`` to ``value``."""
+        try:
+            value = _real(value)
+            if value is None:
+                return
+            now = self._clock()
+            with self._lock:
+                if self._closed:
+                    return
+                entry = self._state.setdefault(
+                    binding.argument,
+                    {
+                        "kind": binding.kind.__name__,
+                        "channel": binding.channel,
+                        "set": {},
+                        "read": {},
+                        "at": now,
+                    },
+                )
+                entry[kind][quantity] = value
+                entry["at"] = now
+                if binding.argument not in self._dirty:
+                    self._dirty.append(binding.argument)
+                due = self._sent + self._every - now
+                if due > 0:
+                    if self._timer is None:
+                        self._timer = self._make_timer(due, self._fire)
+                        self._timer.daemon = True
+                        self._timer.start()
+                    return
+                self._queue(now)
+            self._send(wait=False)  # another sender, if there is one, takes it on
+        except Exception:
+            self._fail()
+
+    def close(self) -> None:
+        """Send what waits, whatever the interval, and send nothing after it."""
+        try:
+            self.flush()
+        except Exception:
+            self._fail()
+        with self._lock:
+            self._closed = True
+            timer, self._timer = self._timer, None
+        if timer is not None:
+            timer.cancel()
+
+    def _fire(self) -> None:
+        try:
+            with self._lock:
+                self._timer = None
+            self.flush()
+        except Exception:
+            self._fail()
+
+    def flush_quietly(self) -> None:
+        """``flush``, but a failure is only printed (once): for a caller that must go on."""
+        try:
+            self.flush()
+        except Exception:
+            self._fail()
+
+    def flush(self) -> None:
+        """Send what waits now, whatever the interval; it is written when this returns."""
+        with self._lock:
+            if self._closed or not self._dirty:
+                return
+            self._queue(self._clock())
+        self._send(wait=True)
+
+    def _queue(self, now) -> None:
+        """Make the notice of what waits and put it in the outbox (``_lock`` is held)."""
+        readings = [
+            {
+                "kind": entry["kind"],
+                "channel": entry["channel"],
+                "set": dict(entry["set"]),
+                "read": dict(entry["read"]),
+                "age": max(0.0, now - entry["at"]),
+            }
+            for entry in (self._state[name] for name in self._dirty)
+        ]
+        self._dirty = []
+        self._sent = now
+        timer, self._timer = self._timer, None
+        if timer is not None:
+            timer.cancel()
+        self._outbox.append(readings)
+
+    def _send(self, wait) -> None:
+        """Write the outbox in order. ``wait``: be sure it is written when this returns.
+
+        Without ``wait`` a call that finds another sender busy leaves its notices to it:
+        the sender looks at the outbox again after letting go, so none is left behind.
+        """
+        while True:
+            if not self._send_lock.acquire(blocking=wait):
+                return
+            try:
+                while True:
+                    with self._lock:
+                        if not self._outbox:
+                            break
+                        readings = self._outbox.popleft()
+                    self._notify("run.readings", run=self._run, readings=readings)
+            finally:
+                self._send_lock.release()
+            with self._lock:
+                if wait or not self._outbox:
+                    return
+
+    def _fail(self) -> None:
+        if not self._failed:
+            self._failed = True
+            print("run.readings: not sent, the run goes on", file=sys.stderr)
+            traceback.print_exc()
+
+
+class _NotingLink(Link):
+    """A ``Link`` that tells ``_Readings`` of each call that sets or reads a quantity."""
+
+    def __init__(self, binding, control, sink, readings):
+        super().__init__(binding, control, sink)
+        self._readings = readings
+
+    def send(self, method, *args):
+        value = super().send(method, *args)
+        kind = self._binding.kind
+        setting = kind.setting
+        if setting and method == setting[2] and args:
+            self._readings.note(self._binding, setting[0], "set", args[0])
+        for quantity, _unit, reader in kind.readings:
+            if method == reader:
+                self._readings.note(self._binding, quantity, "read", value)
+        return value
+
+
 class _DriverRun:
     """One run seen by a driver worker: its control and one link for each binding."""
 
-    def __init__(self, run, control, watcher):
+    def __init__(self, run, control, watcher, readings):
         self.id = run
+        self.readings = readings
         self.control = control
         self.watcher = watcher
-        self.links: dict = {}  # name -> (role class, Link)
+        self.links: dict = {}  # name -> (kind class, Link)
 
 
 class _DriverWorker(_Worker):
@@ -473,7 +660,7 @@ class _DriverWorker(_Worker):
             if self._active is not None:
                 raise Busy(f"run {self._active.id!r} has not ended; search after it")
             if not self._has("discover"):
-                name = type(self._driver).__nanoapp__.name
+                name = plain(type(self._driver).__nanoapp__.name)
                 raise NotSupported(
                     f"driver '{name}' cannot search; add the instrument by its address"
                 )
@@ -508,41 +695,41 @@ class _DriverWorker(_Worker):
         if not isinstance(given, list):
             raise ParameterError("'bindings' must be a list")
         info = type(self._driver).__nanoapp__
-        played = list(info.roles)
-        if roles.Raw not in played and _plays(self._driver, roles.Raw):
-            played.append(roles.Raw)
+        played = list(info.kinds)
+        if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
+            played.append(kinds.Raw)
         pairs, chosen, limits = [], {}, {}
         for item in given:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 raise ParameterError(
-                    'each binding must be {"name", "channel", "role", "limits"}'
+                    'each binding must be {"name", "channel", "kind", "limits"}'
                 )
             name = item["name"]
             if name in chosen:
                 raise ParameterError(f"'{name}' is bound twice")
-            role = self._role(name, item.get("role"), info, played)
+            kind = self._kind(name, item.get("kind"), info, played)
             own = item.get("limits") or {}
             if not isinstance(own, dict):
                 raise ParameterError(f"'{name}': limits must be an object")
-            pairs.append((name, role))
+            pairs.append((name, kind))
             chosen[name] = (self._driver, item.get("channel"))
             limits[name] = own
         shim = types.SimpleNamespace(roles=pairs)
         return bind(shim, chosen, limits)
 
     @staticmethod
-    def _role(name, role_name, info, played):
-        for role in played:
-            if role.__name__ == role_name:
-                return role
-        plays = ", ".join(role.__name__ for role in played)
-        if role_name in _role_names():
+    def _kind(name, kind_name, info, played):
+        for kind in played:
+            if kind.__name__ == kind_name:
+                return kind
+        plays = ", ".join(kind.__name__ for kind in played)
+        if kind_name in _kind_names():
             raise ParameterError(
-                f"'{name}': driver '{info.name}' does not play {role_name}; "
+                f"'{name}': driver '{plain(info.name)}' does not play {kind_name}; "
                 f"it plays: {plays}"
             )
         raise ParameterError(
-            f"'{name}': no role named {role_name!r}; driver '{info.name}' plays: {plays}"
+            f"'{name}': no kind named {kind_name!r}; driver '{plain(info.name)}' plays: {plays}"
         )
 
     def _begin(self, params):
@@ -559,13 +746,14 @@ class _DriverWorker(_Worker):
                 lambda held: self.notify("run.held", run=run, held=held),
                 alive,
             )
-            active = _DriverRun(run, control, watcher)
+            readings = _Readings(self.notify, run)
+            active = _DriverRun(run, control, watcher, readings)
             sink = _LogSink(self.notify, run)
             beat = _Beat(control, alive)
             for binding in bindings:
                 active.links[binding.argument] = (
-                    binding.role,
-                    Link(binding, beat, sink),
+                    binding.kind,
+                    _NotingLink(binding, beat, sink, readings),
                 )
             watcher.start()
             with self._state:
@@ -591,17 +779,17 @@ class _DriverWorker(_Worker):
                     f"run {active.id!r} has no instrument '{name}'; "
                     f"its instruments are: {', '.join(active.links) or 'none'}"
                 )
-            role, link = active.links[name]
+            kind, link = active.links[name]
             method = _need(params, "method")
             args = params.get("args", [])
             if not isinstance(args, list):
                 raise ParameterError("'args' must be a list")
-            if method not in role.methods:
+            if method not in kind.methods:
                 raise AttributeError(
-                    f"{role.__name__} has no method '{method}'; "
-                    f"its methods are: {', '.join(role.methods)}"
+                    f"{kind.__name__} has no method '{method}'; "
+                    f"its methods are: {', '.join(kind.methods)}"
                 )
-            return {"value": role.call(link, method, *args)}
+            return {"value": kind.call(link, method, *args)}
 
     def _safe(self, params):
         with self._busy:
@@ -609,15 +797,16 @@ class _DriverWorker(_Worker):
             active = self._the_run(params)
             active.control.disarm()
             results = {}
-            for name, (role, link) in active.links.items():
+            for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
                     continue
                 try:
-                    role.make_safe(link)
+                    kind.make_safe(link)
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
+            active.readings.flush_quietly()  # the true last state: after the walk, 0 V
             return {"results": results}
 
     def _end(self, params):
@@ -626,6 +815,7 @@ class _DriverWorker(_Worker):
             with self._state:
                 self._active, self._last = None, active
             active.watcher.end()
+            active.readings.close()  # what waits, if the run was not made safe first
         return {}
 
     def _control_of(self, params, action) -> None:
@@ -650,20 +840,42 @@ class _DriverWorker(_Worker):
         try:
             if run is not None and self._connected:
                 run.control.disarm()
-                for name, (role, link) in run.links.items():
+                for name, (kind, link) in run.links.items():
                     try:
-                        role.make_safe(link)
+                        kind.make_safe(link)
                     except BaseException:
                         print(f"safe state failed: {name}", file=sys.stderr)
                         traceback.print_exc()
+            if run is not None:
+                run.readings.close()  # the pipe may be dead: nothing is left running
             self._release()
         finally:
             if got:
                 self._busy.release()
 
 
-def _role_names() -> set:
-    names, todo = set(), [roles.Role]
+def _real(value):
+    """``value`` as a number to send, or ``None``: a real, finite number that is no bool.
+
+    Anything with a ``__float__`` counts (a numpy float32, a ``Decimal``), without
+    importing what defines it; text is not a number here.
+    """
+    if isinstance(value, (bool, str, bytes, bytearray)):
+        return None
+    number = value
+    if not isinstance(value, (int, float)):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+    try:
+        return number if math.isfinite(number) else None
+    except OverflowError:  # an int too big for a float
+        return None
+
+
+def _kind_names() -> set:
+    names, todo = set(), [kinds.Kind]
     while todo:
         for sub in todo.pop().__subclasses__():
             names.add(sub.__name__)
@@ -813,12 +1025,12 @@ class _ExperimentWorker(_Worker):
         try:
             ports = {
                 argument: Port(
-                    role,
+                    kind,
                     _Named(argument),
                     control,
                     self._carrier(run, argument, control),
                 )
-                for argument, role in spec.roles
+                for argument, kind in spec.roles
             }
             play(spec, values, ports, control, sink, result)
         except BaseException as exc:  # a fault of the SDK itself, not of the author
@@ -832,7 +1044,7 @@ class _ExperimentWorker(_Worker):
         def carry(method, args):
             try:
                 reply = self._channel.request(
-                    "role.call", run=run, name=argument, method=method, args=list(args)
+                    "kind.call", run=run, name=argument, method=method, args=list(args)
                 )
             except RemoteError as error:
                 _raise_again(error, control)

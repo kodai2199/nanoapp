@@ -13,7 +13,19 @@ from nanoapp_core.names import SystemFolders
 pytest_plugins = ("tests.bridges_support",)
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "nanoapp"
-NAMES = ("Shell", "Users", "Groups", "Settings", "Language", "Finder", "Bench")
+NAMES = (
+    "Shell",
+    "Users",
+    "Projects",
+    "Settings",
+    "Language",
+    "Finder",
+    "Bench",
+    "Runs",
+    "Experiments",
+    "Run",
+    "Queue",
+)
 
 
 def test_register_builds_and_wires_the_six(
@@ -24,7 +36,7 @@ def test_register_builds_and_wires_the_six(
     assert made.language.languages == [{"code": "en", "name": "English"}]
     made.users.create("a")
     assert made.shell.chooseUser("a")
-    assert made.groups.createIn("", "g") == "g"
+    assert made.projects.create("g") == "g"
     assert made.language.engine is None
 
 
@@ -49,7 +61,7 @@ def test_the_singletons_are_found_from_qml(
             property string scheme: Shell.scheme
             property int users: Users.users.length
             property string lang: Language.language
-            property int groups: Groups.groups.length
+            property int projects: Projects.projects.length
             property bool isDefault: Settings.isDefault
         }
         """
@@ -57,8 +69,59 @@ def test_the_singletons_are_found_from_qml(
     assert root.property("scheme") == "system"
     assert root.property("users") == 1
     assert root.property("lang") == "en"
-    assert root.property("groups") == 0
+    assert root.property("projects") == 0
     assert root.property("isDefault") is True
+
+
+def test_the_queue_singleton_is_found_from_qml(
+    qapp, load_qml, qml_engine, context: AppContext, tmp_path: Path
+) -> None:
+    made = register(context, tmp_path / "i18n", qml_engine)
+    root = load_qml(
+        """
+import QtQml
+import NanoApp.Bridge
+QtObject {
+    property int waiting: Queue.waiting
+    property bool on: Queue.on
+    property int total: Queue.total
+    property var held: Queue.held
+    property var entries: Queue.entries
+    property bool after: Queue.holdAfter
+}
+"""
+    )
+    assert root.property("waiting") == 0 and not root.property("on")
+    assert root.property("total") == 0 and root.property("held") == {}
+    assert root.property("entries") == [] and not root.property("after")
+    assert made.queue.waiting == 0
+
+
+def test_the_experiments_and_run_singletons_are_found_from_qml(
+    qapp, load_qml, qml_engine, context: AppContext, tmp_path: Path
+) -> None:
+    register(context, tmp_path / "i18n", qml_engine)
+    root = load_qml(
+        """
+import QtQml
+import NanoApp.Bridge
+QtObject {
+    property int offers: Experiments.offers.length
+    property bool loading: Experiments.loading
+    property string last: Experiments.lastUsed
+    property string state: Run.state
+    property bool locked: Run.locked
+    property int rows: Run.log.rowCount()
+    property var experiment: Run.experiment
+    property bool csv: Settings.exportCsv
+    property bool png: Settings.exportPng
+}
+"""
+    )
+    assert root.property("offers") == 0 and root.property("last") == ""
+    assert root.property("state") == "idle" and not root.property("locked")
+    assert root.property("rows") == 0 and root.property("experiment") == {}
+    assert root.property("csv") is True and root.property("png") is True
 
 
 CONNECTIONS = "import QtQuick\nItem { Connections { } }"
@@ -397,6 +460,8 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # The writability probe makes a file with its own unique name inside the data folder and removes
     # only that file.
     ("bridges/settings.py", "_prove_writable"): {"unlink", "open-write"},
+    # QLineSeries.replace(points) swaps the points of a plot line: no file, a false match for Path.replace.
+    ("plot.py", "flush"): {"Path.replace"},
 }
 # shots.py needs no allowance: it saves pictures with QImage.save and the sample data with the core's
 # `write_json`, neither of which is flagged. A flagged call there would be reported.
@@ -467,7 +532,7 @@ def test_the_source_check_sees_each_forbidden_call(line: str) -> None:
 @pytest.mark.parametrize(
     "line",
     [
-        "x.replace('a', 'b')\nreplace(profile, a=1)",
+        "x.replace('a', 'b')\nreplace(plan, a=1)",
         "items.remove(3)",
         "open(p)",
         "open(p, 'r')",

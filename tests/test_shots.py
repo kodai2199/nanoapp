@@ -1,5 +1,6 @@
 """`python -m nanoapp.shots` draws named views off-screen to PNG files (M4 spec, F11)."""
 
+import json
 import os
 import subprocess
 import sys
@@ -103,15 +104,15 @@ def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
 APP_VIEWS = (
     "start",
     "start-empty",
-    "start-nogroups",
+    "start-noprojects",
     "start-filter-none",
-    "group",
+    "project",
     "finder",
     "card-menu",
     "user-menu",
     "settings",
-    "new-group",
-    "remove-group",
+    "new-project",
+    "remove-project",
     "warning",
     "new-user",
     "remove-user",
@@ -150,25 +151,25 @@ def test_every_app_view_is_drawn_in_light_and_dark(
         assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
 
 
-def test_the_sample_folder_has_users_with_different_runs_and_nested_groups(
+def test_the_sample_folder_has_users_with_different_runs_and_projects(
     qapp: object, tmp_path: Path
 ) -> None:
     from nanoapp.shots import _build_sample
-    from nanoapp_core.workspace import Workspace
+    from nanoapp_core.datafolder import DataFolder
 
     _build_sample(tmp_path, "dark", "en")
-    workspace = Workspace(tmp_path)
-    users = workspace.users()
-    assert [u.profile.name for u in users] == [
+    data_folder = DataFolder(tmp_path)
+    users = data_folder.users()
+    assert [u.settings.name for u in users] == [
         "Anna Rossi",
         "Bruno Verdi",
         "Chiara Neri",
     ]
-    assert {u.profile.theme for u in users} == {"dark"}
-    counts = [workspace.stats(u.folder).count for u in users]
+    assert {u.settings.theme for u in users} == {"dark"}
+    counts = [data_folder.stats(u.folder).count for u in users]
     assert len(set(counts)) == 3 and counts[2] == 0
-    groups = workspace.groups(users[0])
-    assert "Graphene FETs/Transfer curves" in groups and "MoS₂ pilot" in groups
+    projects = data_folder.projects(users[0])
+    assert "Graphene FETs · transfer" in projects and "MoS₂ pilot" in projects
     assert counts[0] == 14
 
 
@@ -237,8 +238,21 @@ BENCH_VIEWS = (
     "bench-back",
     "bench-needs",
     "bench-sim-off",
+    "bench-inrun",
     "settings",
 )
+
+
+def test_the_bench_in_a_run_has_a_picture_of_the_run_fakes_running_state() -> None:
+    from nanoapp import shots
+
+    view = shots.VIEWS["bench-inrun"]
+    assert isinstance(view, shots.AppView)
+    assert view.run == "running" and view.steps == ("enter",)  # the Bench section
+    assert view.bench == "inrun"  # the ready bench, lent to the run
+    # the run's own view of the state stays the first one, as the run views test wants
+    names = [n for n, v in shots.VIEWS.items() if getattr(v, "run", "") == "running"]
+    assert names[0] == "run-running"
 
 
 def test_every_state_of_the_bench_screen_has_a_picture() -> None:
@@ -307,3 +321,201 @@ def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
     for step in ("click:noSuchItem", "focus:noSuchItem"):
         with pytest.raises(shots.ShotTimeout, match=step):
             shots._step(Empty(), step)
+
+
+RUN_PART_VIEWS = ("parts-plot", "parts-run")
+
+
+def test_the_plot_and_run_parts_are_drawn_in_each_scheme_and_language(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    from nanoapp import shots
+
+    assert set(RUN_PART_VIEWS) <= set(shots.VIEWS)
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *RUN_PART_VIEWS, tmp_path=tmp_path, timeout=600)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in RUN_PART_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    for view in RUN_PART_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert not shots._is_flat(image), f"{view}-{scheme}: blank picture"
+            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
+                f"{view}-{scheme}: not translated"
+            )
+        assert QImage(str(out / f"{view}-light-en.png")) != QImage(
+            str(out / f"{view}-dark-en.png")
+        )
+
+
+RUNS_VIEWS = (
+    "runs",
+    "runs-empty",
+    "runs-loading",
+    "runs-filter-none",
+    "runs-menu",
+    "runs-trash",
+    "runs-refused",
+    "run-open",
+    "run-open-failed",
+    "run-open-notsafe",
+    "run-open-interrupted",
+    "sections",
+)
+
+
+def test_the_runs_views_say_what_they_show() -> None:
+    from nanoapp import shots
+
+    for name in RUNS_VIEWS:
+        view = shots.VIEWS[name]
+        assert isinstance(view, shots.AppView) and view.runs, name
+        assert view.steps[:2] == ("enter", "3"), name
+    assert shots.VIEWS["runs-empty"].runs == "empty"
+    assert shots.VIEWS["runs-loading"].runs == "loading"
+    assert shots.VIEWS["runs-refused"].runs == "refused"
+    assert shots.VIEWS["runs-menu"].dialog == "runMenu"
+    assert shots.VIEWS["runs-trash"].dialog == "trashRunDialog"
+    assert "focus:detailsButton" in shots.VIEWS["run-open-failed"].steps
+    assert shots.VIEWS["sections"].steps[-1] == "left"
+
+
+def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
+    tmp_path: Path,
+) -> None:
+    from nanoapp import _runs_fake
+    from nanoapp.bridges import runs as runs_module, trash
+
+    project = tmp_path / "g"
+    project.mkdir()
+    _runs_fake.write(project, "list")
+    records = [
+        json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        for folder in sorted(project.glob("run-*"))
+    ]
+    assert len(records) == 8
+    assert {r["state"] for r in records} == {"done", "aborted", "failed", "running"}
+    assert any(r["safe"] is False for r in records)
+    assert any(r["instruments"][0]["simulated"] for r in records)
+    with pytest.raises(FileExistsError):  # nothing is removed to make room
+        _runs_fake.write(project, "list")
+    assert len(list(project.glob("run-*"))) == 8
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    _runs_fake.write(fresh, "empty")
+    assert list(fresh.glob("run-*")) == []
+    real_read, real_trash = runs_module._read_list, trash.move_to_trash
+    for kind in ("loading", "refused"):
+        undo = _runs_fake.install(kind)
+        assert (runs_module._read_list, trash.move_to_trash) != (real_read, real_trash)
+        undo()
+        assert (runs_module._read_list, trash.move_to_trash) == (real_read, real_trash)
+
+
+def test_every_runs_view_is_drawn_in_each_scheme_and_language(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    from nanoapp import shots
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *RUNS_VIEWS, tmp_path=tmp_path, timeout=2400)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in RUNS_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    images = {}
+    for view in RUNS_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert not shots._is_flat(image), f"{view}-{scheme}: blank picture"
+            images[view, scheme] = image
+            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
+                f"{view} not translated"
+            )
+        assert images[view, "light"] != images[view, "dark"]
+    for scheme in ("light", "dark"):
+        shown = [images[view, scheme] for view in RUNS_VIEWS]
+        assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+RUN_VIEWS = (
+    "experiments experiments-none experiments-preparing "
+    "run-form run-form-wrong run-form-blocked run-form-away run-starting run-running "
+    "run-running-noprogress run-paused run-stopping run-making-safe run-done run-stopped "
+    "run-failed run-notsafe run-lost run-awake run-nosave "
+    "queue queue-idle queue-held-stopped queue-held-failed queue-held-refused "
+    "queue-held-notsafe queue-held-asked series "
+    "leaving-run leaving-queue leaving-stopping leaving-stuck"
+).split()
+
+
+def test_every_state_of_the_run_fake_has_a_picture() -> None:
+    from nanoapp import _run_fake, shots
+
+    for state in _run_fake.STATES:
+        views = [n for n, v in shots.VIEWS.items() if getattr(v, "run", "") == state]
+        assert views, state
+        assert views[0] in RUN_VIEWS, (state, views)
+    assert set(RUN_VIEWS) <= set(shots.VIEWS)
+    assert len(RUN_VIEWS) == len(set(RUN_VIEWS)) == len(_run_fake.STATES) + 1
+
+
+def test_the_run_views_say_what_they_show() -> None:
+    from nanoapp import shots
+
+    for name in RUN_VIEWS:
+        view = shots.VIEWS[name]
+        assert isinstance(view, shots.AppView) and view.run, name
+        assert view.steps[:2] == ("enter", "2"), name
+    assert shots.VIEWS["experiments"].run == "list"
+    assert shots.VIEWS["run-form"].steps[-1] == "page"
+    assert "click:detailsButton" in shots.VIEWS["run-failed"].steps
+    assert shots.VIEWS["series"].dialog == "seriesDialog"
+    assert shots.VIEWS["series"].run == "form"
+    assert shots.VIEWS["queue-held-refused"].run == "queue-held-refused"
+    for name in ("leaving-run", "leaving-queue", "leaving-stopping", "leaving-stuck"):
+        view = shots.VIEWS[name]
+        assert view.dialog == "leavingSheet" and view.steps[-1] == "leave", name
+
+
+def test_every_run_view_is_drawn_in_each_scheme_and_language(
+    qapp: object, tmp_path: Path
+) -> None:
+    from PySide6.QtGui import QImage
+
+    from nanoapp import shots
+
+    out = tmp_path / "pictures"
+    done = run(str(out), "--only", *RUN_VIEWS, tmp_path=tmp_path, timeout=3000)
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"{view}-{scheme}-{language}.png"
+        for view in RUN_VIEWS
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    images = {}
+    for view in RUN_VIEWS:
+        for scheme in ("light", "dark"):
+            image = QImage(str(out / f"{view}-{scheme}-en.png"))
+            assert not shots._is_flat(image), f"{view}-{scheme}: blank picture"
+            images[view, scheme] = image
+            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
+                f"{view} not translated"
+            )
+        assert images[view, "light"] != images[view, "dark"]
+    for scheme in ("light", "dark"):
+        shown = [images[view, scheme] for view in RUN_VIEWS]
+        assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])

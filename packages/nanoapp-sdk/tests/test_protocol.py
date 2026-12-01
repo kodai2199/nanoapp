@@ -154,8 +154,8 @@ def test_a_request_may_carry_a_parameter_called_method(pair):
 def test_a_notice_may_carry_a_parameter_called_method(pair):
     notices = queue.Queue()
     a, _ = pair.wire(b={"on_notice": lambda m, p: notices.put((m, p))})
-    a.notify("role.call", method="set_voltage")
-    assert notices.get(timeout=WAIT) == ("role.call", {"method": "set_voltage"})
+    a.notify("kind.call", method="set_voltage")
+    assert notices.get(timeout=WAIT) == ("kind.call", {"method": "set_voltage"})
 
 
 def test_the_other_direction_works_too(pair):

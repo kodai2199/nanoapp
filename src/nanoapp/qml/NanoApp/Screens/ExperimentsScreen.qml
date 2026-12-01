@@ -1,0 +1,379 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// The experiments of a project: one card for each experiment the plugins offer, with the one line that
+// says whether it can start and the way out of what stops it; a plugin that cannot be read has its own
+// card and cannot be opened. Shows what `Experiments` says and passes keys and clicks back; the words
+// are in `ExperimentWords`. The page of an experiment is shown by the section in place of this list.
+FocusScope {
+    id: root
+    objectName: "experimentsScreen"
+
+    // Tab order across the frame: Tab goes on from the last stop, Shift+Tab from the first.
+    property Item prevItem
+    property Item nextItem
+    readonly property alias grid: grid
+    readonly property var offers: Experiments.offers
+    readonly property bool loading: Experiments.loading && root.offers.length === 0
+    readonly property bool none: !Experiments.loading && root.offers.length === 0
+    readonly property bool showList: root.offers.length > 0
+    readonly property var current: root.offers[grid.currentIndex]
+    readonly property bool overlayOpen: false
+    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.none ? emptyRefreshButton : null)
+    readonly property Item lastItem: root.showList ? refreshButton : root.none ? emptyRefreshButton : null
+    readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
+    readonly property var hints: root.showList
+        ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
+           { keys: [KeyLabels.enter], label: qsTr("open") },
+           { keys: ["1", "2", "3"], label: qsTr("sections") }].concat(
+               root.current && root.current.problem !== "" ? [{ keys: ["D"], label: qsTr("details") }] : [])
+        : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
+    // The last refusal, as a sentence.
+    property string message
+    // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
+    property real now: Date.now() / 1000
+    // True once the user moved the selection: the first one is the last used experiment.
+    property bool chosen: false
+    property bool picking: false
+    // The refs of the damaged plugins whose details are open.
+    property var faultsOpen: ({})
+
+    signal enterSidebar
+    // A section is wanted: "bench" (the way out of most blockers).
+    signal goTo(string section)
+
+    function lastIndex() {
+        return root.offers.findIndex(offer => offer.ref === Experiments.lastUsed)
+    }
+
+    function pickLast() {
+        if (root.chosen || root.offers.length === 0)
+            return
+        const index = root.lastIndex()
+        root.picking = true
+        grid.currentIndex = index >= 0 ? index : 0
+        root.picking = false
+    }
+
+    function notPrepared(offer) {
+        return !offer.preparing && offer.blockers.some(blocker => blocker.code === "preparing")
+    }
+
+    // Enter on an experiment: its page opens (even when something stops it: the page says what); a plugin
+    // not prepared yet is prepared first; one that cannot be read cannot be opened.
+    function enter(offer) {
+        if (!offer)
+            return
+        root.message = ""
+        if (offer.problem !== "")
+            root.message = ExperimentWords.refusal("open", "unreadable", "") // lint-ok: codes, not shown
+        else if (root.notPrepared(offer))
+            Experiments.prepare(offer.ref)
+        else if (!offer.preparing)
+            Experiments.open(offer.ref)
+    }
+
+    // A way out on a card.
+    function toggleFault(offer) {
+        const open = Object.assign({}, root.faultsOpen)
+        if (open[offer.ref])
+            delete open[offer.ref]
+        else
+            open[offer.ref] = true
+        root.faultsOpen = open
+    }
+
+    function act(offer, action) {
+        root.message = ""
+        if (action === "details") {
+            root.toggleFault(offer)
+        } else if (action === "bench") {
+            root.goTo("bench") // lint-ok: a code, not shown
+        } else if (action === "run") {
+            const name = offer.blocker.detail[0]
+            const going = root.offers.find(item => item.name === name)?.ref ?? Run.experiment.ref ?? offer.ref
+            Experiments.open(going)
+        } else if (action === "prepare") {
+            Experiments.prepare(offer.ref)
+        } else if (action === "cancel") {
+            Experiments.cancelPrepare(offer.ref)
+        }
+    }
+
+    // The folder links join the Tab order between the cards and Refresh.
+    function linkFolders() {
+        const n = folderLinks.count
+        for (let i = 0; i < n; i++) {
+            const link = folderLinks.itemAt(i)
+            link.KeyNavigation.backtab = i > 0 ? folderLinks.itemAt(i - 1) : grid
+            link.KeyNavigation.tab = i < n - 1 ? folderLinks.itemAt(i + 1) : refreshButton
+        }
+        grid.KeyNavigation.tab = n > 0 ? folderLinks.itemAt(0) : refreshButton
+        refreshButton.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : grid
+    }
+
+    function focusMain(reason) {
+        if (root.showList) {
+            grid.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
+        if (root.none) {
+            emptyRefreshButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
+        return false
+    }
+
+    // A list that arrives while nothing of this screen holds the focus: the screen takes it.
+    function keepFocus() {
+        const item = Window.window ? Window.window.activeFocusItem : null
+        // A focus on something no longer shown (the empty state's button once cards arrive) is lost.
+        for (let found = item; found && item.visible; found = found.parent) {
+            if (found === root)
+                return
+        }
+        if (root.visible)
+            root.focusMain()
+    }
+
+    // D opens the details of a damaged plugin's card.
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_D && event.modifiers === Qt.NoModifier && root.showList && grid.activeFocus
+                && root.current && root.current.problem !== "") {
+            root.toggleFault(root.current)
+            event.accepted = true
+        }
+    }
+
+    onShowListChanged: Qt.callLater(root.keepFocus)
+    onNoneChanged: Qt.callLater(root.keepFocus)
+    onOffersChanged: Qt.callLater(root.pickLast)
+    Component.onCompleted: root.pickLast()
+
+    Connections {
+        target: Experiments
+        function onLastUsedChanged() { Qt.callLater(root.pickLast) }
+        function onRefused(action, code, detail) {
+            root.message = ExperimentWords.refusal(action, code, detail)
+        }
+    }
+
+    Timer {
+        objectName: "experimentsTimer"
+        interval: 1000
+        repeat: true
+        running: root.preparingAny && root.visible
+        triggeredOnStart: true
+        onTriggered: root.now = Date.now() / 1000
+    }
+
+    // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
+    ColumnLayout {
+        spacing: 0
+        x: Math.max(Theme.space6, (root.width - width) / 2)
+        y: Theme.contentPadding
+        width: Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth)
+        height: root.height - Theme.contentPadding
+
+        AppContentHeader {
+            id: header
+            objectName: "experimentsHeader"
+            prevItem: root.prevItem
+            nextItem: root.showList ? mainButton : root.none ? emptyRefreshButton : null
+            initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
+            crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            linkedCrumbs: [0, 1]
+            onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
+            title: qsTr("Experiments")
+            subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : ExperimentWords.count(root.offers)
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space5
+
+            AppButton {
+                id: mainButton
+                objectName: "mainButton"
+                visible: root.showList
+                text: !root.current ? qsTr("Open")
+                    : root.notPrepared(root.current) ? qsTr("Prepare %1").arg(root.current.name)
+                    : root.current.preparing ? qsTr("Preparing %1…").arg(root.current.name) : qsTr("Open %1").arg(root.current.name)
+                enabled: root.current !== undefined && root.current.problem === "" && !root.current.preparing
+                variant: "accent"
+                large: true
+                keys: [KeyLabels.enter]
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
+                KeyNavigation.tab: grid
+                onClicked: root.enter(root.current)
+            }
+        }
+
+        AppMessage {
+            objectName: "experimentsMessage"
+            visible: root.message !== ""
+            tone: "error"
+            text: root.message
+            closeLabel: qsTr("Close")
+            onClosed: root.message = ""
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
+        }
+
+        AppStateDot {
+            objectName: "experimentsLoading"
+            visible: root.loading
+            quiet: true
+            status: "busy"
+            text: qsTr("Reading experiments…")
+            Layout.fillWidth: true
+        }
+
+        AppEmptyState {
+            objectName: "experimentsEmpty"
+            visible: root.none
+            iconName: "flask-conical"
+            title: qsTr("No experiments installed yet")
+            text: ExperimentWords.emptyText(Experiments.pluginFolders)
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            AppButton {
+                id: emptyFolder
+                objectName: "emptyOpenFolder"
+                visible: Experiments.pluginFolders.length > 0
+                text: qsTr("Open folder")
+                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.tab: emptyRefreshButton
+                onClicked: Experiments.showPluginFolder(Experiments.pluginFolders[0])
+            }
+            AppButton {
+                id: emptyRefreshButton
+                objectName: "emptyRefresh"
+                text: qsTr("Refresh")
+                variant: "accent"
+                keys: [KeyLabels.enter]
+                KeyNavigation.backtab: emptyFolder.visible ? emptyFolder : root.prevItem
+                KeyNavigation.tab: root.nextItem
+                onClicked: Experiments.reload()
+            }
+        }
+
+        AppCardGrid {
+            id: grid
+            objectName: "experimentGrid"
+            clickOpens: true
+            visible: root.showList
+            label: qsTr("Experiments")
+            model: root.offers
+            keyRole: "ref" // lint-ok: a field of the offer, not shown
+            minCardWidth: Theme.cardMinWidth
+            // As tall as its cards while they fit, scrolling when they do not.
+            readonly property real wanted: (grid.contentItem as Flickable).contentHeight
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: grid.wanted
+            Layout.maximumHeight: grid.wanted
+            Layout.leftMargin: -margin
+            Layout.rightMargin: -margin
+            Layout.topMargin: -margin
+            KeyNavigation.backtab: mainButton
+            KeyNavigation.tab: refreshButton
+            onCurrentIndexChanged: if (grid.activeFocus && !root.picking) root.chosen = true
+            onActivated: index => root.enter(root.offers[index])
+            onLeftEdge: root.enterSidebar()
+
+            delegate: AppExperimentCard {
+                id: card
+
+                required property var modelData
+                readonly property var line: ExperimentWords.status(card.modelData, root.now)
+                readonly property bool damaged: card.modelData.problem !== ""
+
+                objectName: "experimentCard"
+                name: card.modelData.name
+                details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
+                rolesText: ExperimentWords.needs(card.modelData.roles)
+                problem: card.damaged ? ExperimentWords.damaged() : ""
+                fault: card.modelData.problem
+                faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
+                file: card.modelData.file
+                tag: card.damaged ? qsTr("Cannot be opened")
+                    : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastOpened() : ""
+                tagTone: card.modelData.problem !== "" ? "danger" : "accent"
+                status: card.line.tone
+                statusText: card.line.text
+                actionText: card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
+                    : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
+                actionKeys: card.damaged ? ["D"] : card.line.action === "bench" ? ["1"]
+                    : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
+                onClicked: root.chosen = true
+                onActionClicked: root.act(card.modelData, card.damaged ? "details" : card.line.action) // lint-ok: an action code, not shown
+                onActivated: root.chosen = true
+            }
+        }
+
+        RowLayout {
+            objectName: "pluginsLine"
+            visible: root.showList
+            spacing: Theme.space3
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.space3
+
+            // The folders plugins are looked for in, each a link that shows it in the file manager; none known:
+            // no line (the button stays).
+            Flow {
+                objectName: "pluginFolders"
+                id: folderLine
+                visible: Experiments.pluginFolders.length > 0
+                spacing: Theme.space2
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+
+                AppLabel {
+                    objectName: "pluginFoldersText"
+                    text: ExperimentWords.lookedFor(Experiments.pluginFolders)
+                    role: "muted"
+                    height: Theme.controlHeightSmall
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Repeater {
+                    id: folderLinks
+                    model: Experiments.pluginFolders
+                    onItemAdded: Qt.callLater(root.linkFolders)
+                    onItemRemoved: Qt.callLater(root.linkFolders)
+
+                    AppButton {
+                        required property string modelData
+                        objectName: "pluginFolderLink"
+                        text: modelData
+                        variant: "quiet"
+                        small: true
+                        width: Math.min(implicitWidth, folderLine.width)
+                        onClicked: Experiments.showPluginFolder(modelData)
+                    }
+                }
+            }
+            Item {
+                visible: Experiments.pluginFolders.length === 0
+                Layout.fillWidth: true
+            }
+            AppButton {
+                id: refreshButton
+                objectName: "refreshButton"
+                text: qsTr("Refresh")
+                variant: "quiet"
+                small: true
+                KeyNavigation.backtab: grid
+                KeyNavigation.tab: root.nextItem
+                onClicked: Experiments.reload()
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+    }
+}

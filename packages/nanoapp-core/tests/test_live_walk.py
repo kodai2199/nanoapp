@@ -25,7 +25,7 @@ support = _load()
 make_rig = support.make_rig
 token = support.token
 instrument = support.instrument
-group = support.group
+project = support.project
 FULL = support.FULL
 STEP = support.STEP
 
@@ -43,7 +43,7 @@ def volts(rig, name="m1", channel="a"):
 def bench_on_m1(make_rig, tmp_path, **kwargs):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
-        roles=kwargs.pop("roles", group(gate=("m1:a", FULL), drain=("m1:b", FULL))),
+        roles=kwargs.pop("roles", project(gate=("m1:a", FULL), drain=("m1:b", FULL))),
         **kwargs,
     ).open()
     rig.connected("m1")
@@ -140,7 +140,7 @@ def test_without_limits_it_is_refused_and_acceptance_allows_one_jump(
     make_rig, tmp_path
 ):
     rig = bench_on_m1(
-        make_rig, tmp_path, roles=group(gate="m1:a"), warning_seconds=10.0
+        make_rig, tmp_path, roles=project(gate="m1:a"), warning_seconds=10.0
     )
     role = rig.role("gate")
     assert not role.can_set and role.cannot_set_why == "no-limits"
@@ -160,7 +160,7 @@ def test_an_accepted_role_with_only_a_maximum_still_cannot_go_beyond_it(
     make_rig, tmp_path
 ):
     rig = bench_on_m1(
-        make_rig, tmp_path, roles=group(gate=("m1:a", {"max_voltage": 1.0}))
+        make_rig, tmp_path, roles=project(gate=("m1:a", {"max_voltage": 1.0}))
     )
     rig.live.warn("gate")
     rig.now = 10.0
@@ -170,7 +170,7 @@ def test_an_accepted_role_with_only_a_maximum_still_cannot_go_beyond_it(
 
 
 def test_set_says_why_it_cannot(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, roles=group(gate=("m1:a", FULL), inst="m1"))
+    rig = bench_on_m1(make_rig, tmp_path, roles=project(gate=("m1:a", FULL), inst="m1"))
     assert refused(rig.live.set, "drain", "1") == ("not-bound", "drain")
     assert refused(rig.live.set, "inst", "1")[0] == "no-setting"
     assert refused(rig.live.set, "nothing", "1")[0] == "not-found"
@@ -229,7 +229,7 @@ def test_zero_with_everything_at_zero_and_with_nothing_connected_is_quiet(
 ):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate=("m1:a", FULL)),
+        roles=project(gate=("m1:a", FULL)),
     ).open()
     rig.live.zero()
     rig.wait_until(lambda v: v.zero.state == "idle" and v.zero.not_safe == ())
@@ -244,7 +244,7 @@ def test_a_channel_that_cannot_be_made_safe_is_reported_and_the_others_still_go_
 ):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=group(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
     ).open()
     rig.connected("m1", "m2")
     rig.live.set("gate", "1")

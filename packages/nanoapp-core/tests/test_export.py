@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pyarrow.feather as feather
 import pytest
+from nanoapp_core import export as export_module
 from nanoapp_core.export import (
     EXPORTERS,
     export,
@@ -121,6 +122,40 @@ def test_feather(tmp_path: Path) -> None:
     assert json.loads(table.schema.metadata[b"nanoapp.run"])["run"] == "r1"
 
 
+def test_a_file_takes_its_name_only_when_complete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nobody listing `exports/` meets a file empty or cut short, and a failed write leaves none."""
+    run = make(tmp_path / "run")
+    out = run.folder / "exports"
+    seen: list[list[str]] = []
+    real = feather.write_feather
+
+    def watching(table, path, *args, **kwargs):
+        real(table, path, *args, **kwargs)
+        seen.append(sorted(p.name for p in out.iterdir() if not p.name.startswith(".")))
+        raise OSError("disk full")
+
+    monkeypatch.setattr(feather, "write_feather", watching)
+    with pytest.raises(OSError):
+        export(run, ["feather"])
+    assert seen == [[]]  # written in full, still not under its name
+    assert list(out.iterdir()) == []
+
+    monkeypatch.setattr(feather, "write_feather", real)
+    seen_csv: list[list[str]] = []
+    real_cell = export_module._cell
+
+    def cell(value: object) -> str:
+        seen_csv.append(sorted(p.name for p in out.iterdir() if p.suffix == ".csv"))
+        return real_cell(value)
+
+    monkeypatch.setattr(export_module, "_cell", cell)
+    export(run, ["csv"])
+    assert seen_csv and all(names == [] for names in seen_csv)
+    assert [p.name for p in out.iterdir()] == ["points.csv"]
+
+
 def test_png_size_and_resolution(tmp_path: Path) -> None:
     run = make(tmp_path / "run")
     (path,) = export(run, ["png"])
@@ -182,9 +217,9 @@ def test_existing_file_is_never_overwritten(tmp_path: Path) -> None:
 
 def test_free_path(tmp_path: Path) -> None:
     assert free_path(tmp_path, "points.csv") == tmp_path / "points.csv"
-    (tmp_path / "Points.CSV").write_text("x")
+    (tmp_path / "Points.CSV").write_text("x", encoding="utf-8")
     assert free_path(tmp_path, "points.csv") == tmp_path / "points (2).csv"
-    (tmp_path / "points (2).csv").write_text("x")
+    (tmp_path / "points (2).csv").write_text("x", encoding="utf-8")
     assert free_path(tmp_path, "points.csv") == tmp_path / "points (3).csv"
     assert free_path(tmp_path / "missing", "a.png") == tmp_path / "missing" / "a.png"
 
@@ -235,10 +270,10 @@ def test_run_list_csv(tmp_path: Path) -> None:
 
 
 def test_run_list_feather_and_free_name(tmp_path: Path) -> None:
-    (tmp_path / "runs.feather").write_text("taken")
+    (tmp_path / "runs.feather").write_text("taken", encoding="utf-8")
     path = export_run_list(ROWS, tmp_path / "runs.feather", "feather")
     assert path == tmp_path / "runs (2).feather"
-    assert (tmp_path / "runs.feather").read_text() == "taken"
+    assert (tmp_path / "runs.feather").read_text(encoding="utf-8") == "taken"
     table = feather.read_table(path)
     assert table.schema.names == ["run", "ids", "ok", "sample", "n"]
     assert table.column("run").to_pylist() == ["a", "b", "c"]

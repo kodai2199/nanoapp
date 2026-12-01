@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Controls
 import NanoApp.Theme
 
@@ -11,7 +12,7 @@ Item {
     // "dialog", "confirm" or "both" opens a dialog (or two, side by side), "menu" a card's menu and
     // "finder" the finder, once the page is shown (used by the pictures).
     property string openDialog
-    // "bench" scrolls the page to the bench parts (used by the pictures).
+    // "bench", "plot" or "run" scrolls the page to those parts (used by the pictures).
     property string showPart
     // False while what openDialog asks for is still opening.
     readonly property bool ready: (openDialog !== "dialog" && openDialog !== "both" || plainDialog.opened)
@@ -25,12 +26,46 @@ Item {
         { name: qsTr("Bruno Verdi"), initials: qsTr("BV"), info: qsTr("3 runs"), when: "" },
         { name: qsTr("Chiara Neri"), initials: qsTr("CN"), info: qsTr("No runs yet"), when: "" }
     ]
-    readonly property var groups: [
-        { name: qsTr("Transfer curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("9 runs"), when: qsTr("21 May 2026") },
-        { name: qsTr("Output curves"), parent: qsTr("in Graphene FETs"), runs: qsTr("3 runs"), when: qsTr("17 May 2026") },
-        { name: qsTr("Graphene FETs"), parent: qsTr("Top level · 2 groups inside"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
-        { name: qsTr("MoS₂ pilot"), parent: qsTr("Top level"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
+    readonly property var projects: [
+        { name: qsTr("Transfer curves"), runs: qsTr("9 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("Output curves"), runs: qsTr("3 runs"), when: qsTr("17 May 2026") },
+        { name: qsTr("Graphene FETs"), runs: qsTr("12 runs"), when: qsTr("21 May 2026") },
+        { name: qsTr("MoS₂ pilot"), runs: qsTr("2 runs"), when: qsTr("3 Apr 2026") }
     ]
+
+    // A transfer curve as the run screens show it: Ids (in A) against Vg from -20 V in 0.5 V steps.
+    function transfer(count: int): var {
+        const xs = []
+        const ys = []
+        for (let i = 0; i < count; i++) {
+            const vg = -20 + 0.5 * i
+            xs.push(vg)
+            ys.push(1e-6 * (0.4 + 24 / (1 + Math.exp((vg + 4) / 7))))
+        }
+        return { xs: xs, ys: ys }
+    }
+
+    component SampleCard: Rectangle {
+        default property alias content: column.data
+
+        implicitHeight: column.implicitHeight + Theme.space4 * 2
+        radius: Theme.radiusLarge
+        color: Theme.surfaceCard
+        border.width: Theme.borderWidth
+        border.color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.alignment: Qt.AlignTop
+
+        ColumnLayout {
+            id: column
+
+            x: Theme.space4
+            y: Theme.space4
+            width: parent.width - Theme.space4 * 2
+            spacing: Theme.space3
+        }
+    }
 
     implicitWidth: Theme.windowMinWidth
     implicitHeight: page.implicitHeight
@@ -77,7 +112,7 @@ Item {
                     Layout.preferredWidth: Theme.sidebarWidth
 
                     AppNavLabel {
-                        text: qsTr("Users")
+                        text: qsTr("Who is measuring?")
                         actionLabel: qsTr("New user")
                     }
                     Repeater {
@@ -105,11 +140,10 @@ Item {
                     Item {
                         Layout.fillHeight: true
                     }
-                    AppSessionCard {
-                        caption: qsTr("Session")
+                    AppUserProjectCard {
                         initials: qsTr("AR")
                         userName: qsTr("Anna Rossi")
-                        groupName: qsTr("Transfer curves")
+                        projectName: qsTr("Transfer curves")
                         Layout.fillWidth: true
                     }
 
@@ -156,8 +190,8 @@ Item {
                         AppContentHeader {
                             initials: qsTr("AR")
                             crumbs: [qsTr("Anna Rossi")]
-                            title: qsTr("Groups")
-                            subtitle: qsTr("4 groups · last opened Transfer curves, 21 May 2026")
+                            title: qsTr("Projects")
+                            subtitle: qsTr("4 projects · last opened Transfer curves, 21 May 2026")
                             Layout.fillWidth: true
                             Layout.bottomMargin: Theme.space5
 
@@ -174,7 +208,7 @@ Item {
                             Layout.bottomMargin: Theme.space4
 
                             AppSearchField {
-                                placeholderText: qsTr("Find a group")
+                                placeholderText: qsTr("Find a project")
                                 clearLabel: qsTr("Clear")
                                 keys: ["/"]
                                 Layout.fillWidth: false
@@ -192,8 +226,8 @@ Item {
                             id: frameGrid
                             objectName: "frameGrid"
 
-                            label: qsTr("Groups")
-                            model: root.groups
+                            label: qsTr("Projects")
+                            model: root.projects
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.leftMargin: -margin
@@ -203,16 +237,14 @@ Item {
                                 required property var modelData
 
                                 title: modelData.name
-                                subtitle: modelData.parent
-                                iconName: "folder"
                                 tag: index === 0 ? qsTr("Last used") : ""
                                 leftText: modelData.runs
                                 rightText: modelData.when
                                 hasMenu: true
-                                menuLabel: qsTr("Group menu")
+                                menuLabel: qsTr("Project menu")
                             }
                             trailing: AppDashedCard {
-                                text: qsTr("New group")
+                                text: qsTr("New project")
                                 keys: [qsTr("Ctrl N")]
                             }
                         }
@@ -222,7 +254,7 @@ Item {
                         hints: [
                             { keys: ["←", "→", "↑", "↓"], label: qsTr("move") },
                             { keys: ["↵"], label: qsTr("open") },
-                            { keys: [qsTr("Ctrl N")], label: qsTr("new group") },
+                            { keys: [qsTr("Ctrl N")], label: qsTr("new project") },
                             { keys: ["/"], label: qsTr("find") },
                             { keys: ["Del"], label: qsTr("move to trash") }
                         ]
@@ -344,29 +376,25 @@ Item {
 
                             AppSelectCard {
                                 title: qsTr("Selected")
-                                subtitle: qsTr("in Graphene FETs")
-                                iconName: "folder"
                                 tag: qsTr("Last used")
                                 leftText: qsTr("9 runs")
                                 rightText: qsTr("21 May 2026")
                                 selected: true
                                 hasMenu: true
-                                menuLabel: qsTr("Group menu")
+                                menuLabel: qsTr("Project menu")
                                 Layout.fillWidth: true
                             }
                             AppSelectCard {
-                                title: qsTr("A group with a name too long to fit on one line of a card")
-                                subtitle: qsTr("Top level")
-                                iconName: "folder"
+                                title: qsTr("A project with a name too long to fit on one line of a card")
                                 leftText: qsTr("2 runs")
                                 rightText: qsTr("3 Apr 2026")
                                 hasMenu: true
-                                menuLabel: qsTr("Group menu")
+                                menuLabel: qsTr("Project menu")
                                 Layout.fillWidth: true
                             }
                         }
                         AppDashedCard {
-                            text: qsTr("New group")
+                            text: qsTr("New project")
                             keys: [qsTr("Ctrl N")]
                             Layout.fillWidth: true
                         }
@@ -463,8 +491,8 @@ Item {
                         AppSteps {
                             Layout.fillWidth: true
                             steps: [
-                                { title: qsTr("Add yourself"), text: qsTr("Your measurements are kept in a folder of your own."), state: "done" },
-                                { title: qsTr("Make a group"), text: qsTr("One per sample, device or study."), state: "current" },
+                                { title: qsTr("Add yourself"), text: qsTr("Your runs are kept in a folder of your own."), state: "done" },
+                                { title: qsTr("Make a project"), text: qsTr("One for each line of work."), state: "current" },
                                 { title: qsTr("Set up the bench"), text: qsTr("Instruments and safety limits."), state: "todo" }
                             ]
                         }
@@ -523,7 +551,7 @@ Item {
                         }
                         AppMessage {
                             tone: "success"
-                            text: qsTr("The group was created.")
+                            text: qsTr("The project was created.")
                             closeLabel: qsTr("Close")
                             Layout.fillWidth: true
                         }
@@ -684,7 +712,7 @@ Item {
                                 Layout.preferredWidth: 1
                             }
                             AppNumberField {
-                                label: qsTr("Largest step")
+                                label: qsTr("Largest jump")
                                 text: qsTr("1")
                                 unit: qsTr("V")
                                 Layout.fillWidth: true
@@ -772,7 +800,7 @@ Item {
                                 Layout.preferredWidth: 1
                             }
                             AppNumberField {
-                                label: qsTr("Largest step")
+                                label: qsTr("Largest jump")
                                 placeholderText: qsTr("–")
                                 unit: qsTr("V")
                                 warn: true
@@ -858,6 +886,315 @@ Item {
                         Layout.fillWidth: true
                     }
                 }
+                AppLabel {
+                    id: plotTitle
+
+                    text: qsTr("Plot")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                PlotFeed {
+                    id: runningFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                    Component.onCompleted: {
+                        const c = root.transfer(47)
+                        append(c.xs, c.ys)
+                        flush()
+                        runningPlot.pinned = true  // the reading of the newest point, as the picture of a run shows
+                        runningPlot.show(46)
+                    }
+                }
+                PlotFeed {
+                    id: doneFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                    Component.onCompleted: {
+                        const c = root.transfer(81)
+                        append(c.xs, c.ys)
+                        flush()
+                    }
+                }
+                PlotFeed {
+                    id: logFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                    logY: true
+                    Component.onCompleted: {
+                        const c = root.transfer(81)
+                        append(c.xs, c.ys)
+                        flush()
+                    }
+                }
+                PlotFeed {
+                    id: emptyFeed
+
+                    xName: qsTr("Vg")
+                    xUnit: "V"
+                    yName: qsTr("Ids")
+                    yUnit: "A"
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    SampleCard {
+                        AppProgress {
+                            leftText: qsTr("47 of 81 points")
+                            middleText: qsTr("00:38 elapsed")
+                            rightText: qsTr("about 00:26 left")
+                            value: 47 / 81
+                            Layout.fillWidth: true
+                        }
+                        AppPlot {
+                            id: runningPlot
+
+                            objectName: "galleryRunningPlot"
+                            feed: runningFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                    SampleCard {
+                        AppResultLine {
+                            tone: "done"
+                            text: qsTr("Done")
+                            detail: qsTr("81 points · 01:04 · safe")
+                            Layout.fillWidth: true
+                        }
+                        AppPlot {
+                            feed: doneFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    SampleCard {
+                        AppProgress {
+                            leftText: qsTr("81 points")
+                            value: -1
+                            Layout.fillWidth: true
+                        }
+                        AppPlot {
+                            feed: logFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                    SampleCard {
+                        AppPlot {
+                            feed: emptyFeed
+                            emptyText: qsTr("The plot appears when the run starts")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 2
+                        }
+                    }
+                }
+                AppLabel {
+                    id: runTitle
+
+                    text: qsTr("Run: banner, results, log, runs and queue")
+                    role: "caps"
+                    Layout.fillWidth: true
+                }
+                AppBanner {
+                    text: qsTr("NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.")
+                    actionLabel: qsTr("All outputs 0 V")
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    spacing: Theme.gridGap
+                    Layout.fillWidth: true
+
+                    SampleCard {
+                        AppResultLine {
+                            tone: "done"
+                            text: qsTr("Done")
+                            detail: qsTr("81 points · 01:04 · safe · Exported: CSV, PNG")
+                            actionsBelow: true
+                            Layout.fillWidth: true
+
+                            AppButton {
+                                text: qsTr("Export…")
+                                iconName: "external-link"
+                                small: true
+                            }
+                            AppButton {
+                                text: qsTr("Show in the file manager")
+                                iconName: "folder"
+                                small: true
+                            }
+                            AppButton {
+                                text: qsTr("Open in Runs")
+                                small: true
+                            }
+                        }
+                        AppResultLine {
+                            tone: "stopped"
+                            text: qsTr("Stopped")
+                            detail: qsTr("47 points kept · outputs at zero, safe")
+                            Layout.fillWidth: true
+                        }
+                        AppResultLine {
+                            tone: "failed"
+                            text: qsTr("Failed: smu1 stopped answering")
+                            Layout.fillWidth: true
+
+                            AppButton {
+                                text: qsTr("Details")
+                                small: true
+                            }
+                            AppButton {
+                                text: qsTr("Copy details")
+                                small: true
+                            }
+                        }
+                        AppResultLine {
+                            tone: "notsafe"
+                            text: qsTr("NOT safe")
+                            detail: qsTr("smu1 did not answer while gate was at 3.000 V")
+                            Layout.fillWidth: true
+                        }
+                    }
+                    SampleCard {
+                        ListModel {
+                            id: logLines
+
+                            Component.onCompleted: {
+                                append({ time: "14:02:50", level: "info", source: "", text: qsTr("Point 46 of 81 · Vg 2.5 V · Ids 6.2 µA") })
+                                append({ time: "14:02:51", level: "info", source: "", text: qsTr("Point 47 of 81 · Vg 3.0 V · Ids 6.0 µA") })
+                                append({ time: "14:02:51", level: "info", source: "", text: qsTr("State: running") })
+                                append({ time: "14:02:52", level: "warning", source: "smu1", text: qsTr("slow answer, trying again") })
+                                append({ time: "14:02:52", level: "error", source: "smu1", text: qsTr("no answer after 3 tries (set gate to 3.000 V)") })
+                                logView.model = logLines
+                            }
+                        }
+                        AppLogView {
+                            id: logView
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.cardHeight * 1.5
+                        }
+                        AppSwitch {
+                            label: qsTr("Auto-save")
+                            checked: true
+                        }
+                        AppSwitch {
+                            label: qsTr("Hold after this run")
+                        }
+                        AppTextArea {
+                            label: qsTr("Notes")
+                            optionalText: qsTr("optional")
+                            placeholderText: qsTr("What is special about this run")
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
+                SampleCard {
+                    Layout.preferredWidth: -1
+
+                    AppRunRow {
+                        when: "2026-11-29 14:02"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S12")
+                        sample: qsTr("A-07")
+                        parameters: qsTr("vds=0.1V")
+                        points: "81"
+                        duration: "01:04"
+                        ending: "done"
+                        endingText: qsTr("Done")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" }]
+                    }
+                    AppRunRow {
+                        selected: true
+                        when: "2026-11-29 13:41"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S11")
+                        sample: qsTr("A-07")
+                        parameters: qsTr("vds=0.1V")
+                        points: "47"
+                        duration: "00:38"
+                        ending: "stopped"
+                        endingText: qsTr("Stopped")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" }]
+                    }
+                    AppRunRow {
+                        when: "2026-11-29 11:20"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S10")
+                        sample: qsTr("A-06")
+                        parameters: qsTr("vds=0.1V")
+                        points: "23"
+                        duration: "00:19"
+                        ending: "failed"
+                        endingText: qsTr("Failed")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" }]
+                    }
+                    AppRunRow {
+                        when: "2026-11-28 15:12"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S07")
+                        sample: qsTr("A-05")
+                        parameters: qsTr("vds=0.05V")
+                        points: "36"
+                        duration: "00:29"
+                        ending: "interrupted"
+                        endingText: qsTr("Interrupted")
+                    }
+                    AppRunRow {
+                        when: "2026-11-27 10:15"
+                        experiment: qsTr("Transfer curve")
+                        runName: qsTr("S05")
+                        sample: qsTr("A-05")
+                        parameters: qsTr("vds=0.1V")
+                        points: "12"
+                        duration: "00:10"
+                        ending: "notsafe"
+                        endingText: qsTr("NOT safe")
+                        tags: [{ text: qsTr("Simulated"), tone: "neutral" },
+                               { text: qsTr("No limits"), tone: "warning" }]
+                    }
+                }
+                SampleCard {
+                    Layout.preferredWidth: -1
+                    Layout.maximumWidth: Theme.cardMinWidth * 1.5
+
+                    AppQueueRow {
+                        position: 1
+                        experiment: qsTr("Transfer curve")
+                        parameters: qsTr("vds = 0.2 V")
+                        tagText: qsTr("next")
+                    }
+                    AppQueueRow {
+                        id: focusedQueueRow
+
+                        position: 2
+                        experiment: qsTr("Transfer curve")
+                        parameters: qsTr("vds = 0.5 V")
+                        Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
+                    }
+                    AppQueueRow {
+                        position: 3
+                        experiment: qsTr("Transfer curve")
+                        parameters: qsTr("vds = 1 V")
+                    }
+                }
             }
         }
     }
@@ -865,8 +1202,11 @@ Item {
     Binding {
         target: flick
         property: "contentY"
-        value: Math.max(0, Math.min(loose.y + benchTitle.y - Theme.space4, flick.contentHeight - flick.height))
-        when: root.showPart === "bench"
+        value: {
+            const title = root.showPart === "plot" ? plotTitle : root.showPart === "run" ? runTitle : benchTitle
+            return Math.max(0, Math.min(loose.y + title.y - Theme.space4, flick.contentHeight - flick.height))
+        }
+        when: root.showPart !== ""
     }
 
     // The picture of a card's menu waits until the second card has its place.
@@ -886,7 +1226,7 @@ Item {
         anchors.centerIn: root.side ? null : parent
         x: Theme.space6
         y: Theme.space7 * 2
-        title: qsTr("New group")
+        title: qsTr("New project")
         buttons: [
             AppButton {
                 text: qsTr("Cancel")
@@ -911,7 +1251,7 @@ Item {
         anchors.centerIn: root.side ? null : parent
         x: root.width - width - Theme.space6
         y: Theme.space7 * 3
-        title: qsTr("Remove group?")
+        title: qsTr("Remove project?")
         message: qsTr("It holds 12 runs. The folder goes to the trash.")
         confirmText: qsTr("Move to trash")
         cancelText: qsTr("Cancel")
@@ -937,8 +1277,7 @@ Item {
 
         items: [
             { id: "open", text: qsTr("Open"), keys: ["↵"], iconName: "folder-open" },  // lint-ok: the id of a menu entry, not shown
-            { id: "inside", text: qsTr("New group inside"), iconName: "folder-plus" },  // lint-ok: the id of a menu entry, not shown
-            { id: "show", text: qsTr("Show in file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
+            { id: "show", text: qsTr("Show in the file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: ["Del"], danger: true, iconName: "trash-2" },  // lint-ok: the id of a menu entry, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
@@ -947,11 +1286,11 @@ Item {
     AppFinder {
         id: finder
 
-        placeholderText: qsTr("Find a user, a group or a command")
+        placeholderText: qsTr("Find a user, a project or a command")
         emptyText: qsTr("Nothing found")
         results: [
-            { kind: "group", title: qsTr("Transfer curves"), subtitle: qsTr("Anna Rossi, Graphene FETs"), trailing: qsTr("group"), iconName: "folder" },
-            { kind: "group", title: qsTr("Transport, cold"), subtitle: qsTr("Bruno Verdi"), trailing: qsTr("group"), iconName: "folder" },
+            { kind: "project", title: qsTr("Transfer curves"), subtitle: qsTr("Anna Rossi, Graphene FETs"), trailing: qsTr("project"), iconName: "folder" },
+            { kind: "project", title: qsTr("Transport, cold"), subtitle: qsTr("Bruno Verdi"), trailing: qsTr("project"), iconName: "folder" },
             { kind: "user", title: qsTr("Anna Rossi"), subtitle: qsTr("14 runs"), trailing: qsTr("user"), initials: qsTr("AR") },
             { kind: "command", title: qsTr("Move Transfer curves to the trash"), trailing: qsTr("command"), iconName: "trash-2" }
         ]

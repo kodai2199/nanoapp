@@ -1,13 +1,13 @@
 import pytest
-from nanoapp_sdk import Param, experiment, manifest, roles, testing
+from nanoapp_sdk import Param, experiment, manifest, kinds, testing
 from sim_source_meter import SimSourceMeter
 
 
 @experiment(name="Sweep", columns={"vg": "V", "ids": "A"})
 def sweep(
     run,
-    gate: roles.SourceMeter,
-    drain: roles.SourceMeter,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
     step: float = Param(1.0, unit="V", min=0.001),
 ):
     drain.set_voltage(0.1)
@@ -73,3 +73,10 @@ def test_any_other_address_finds_nothing(address):
     meter = SimSourceMeter()
     with pytest.raises(ConnectionError, match=f"nothing answers at {address}"):
         meter.connect(address)
+
+
+def test_the_name_is_given_in_english_and_italian():
+    assert SimSourceMeter.__nanoapp__.name == {
+        "en": "Simulated source meter",
+        "it": "Source meter simulato",
+    }

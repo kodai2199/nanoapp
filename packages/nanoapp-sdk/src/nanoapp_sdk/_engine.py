@@ -11,6 +11,7 @@ import traceback
 from dataclasses import dataclass, field
 
 from ._run import Run
+from ._text import plain
 from .driver import DriverSpec
 from .errors import Aborted, ParameterError
 from .params import check_values
@@ -49,14 +50,14 @@ class Binding:
     """One role argument of an experiment, tied to a driver and a channel."""
 
     argument: str
-    role: type
+    kind: type
     driver: object
-    channel: str | None  # None for a whole-instrument role
+    channel: str | None  # None for a whole-instrument kind
     limits: dict
 
 
 class Link:
-    """The SDK's line to one bound channel; what a ``Role`` receives (see ``roles.Role``)."""
+    """The SDK's line to one bound channel; what a ``Kind`` receives (see ``kinds.Kind``)."""
 
     def __init__(self, binding, control, sink):
         self._binding = binding
@@ -68,7 +69,7 @@ class Link:
 
     def send(self, method, *args):
         driver = getattr(self._binding.driver, method)
-        if self._binding.role.whole_instrument:
+        if self._binding.kind.whole_instrument:
             return driver(*args)
         return driver(self._binding.channel, *args)
 
@@ -83,20 +84,20 @@ class Link:
 
 
 class Port:
-    """What an experiment gets for a role argument: the role's methods, positional only."""
+    """What an experiment gets for a role argument: the kind's methods, positional only."""
 
-    def __init__(self, role, link, control, carry=None):
-        self._role = role
+    def __init__(self, kind, link, control, carry=None):
+        self._kind = kind
         self._link = link
         self._control = control
-        self._carry = carry  # how a call is carried out; None: ``role.call`` here
+        self._carry = carry  # how a call is carried out; None: ``kind.call`` here
 
     def __getattr__(self, method):
-        role = self._role
-        if method.startswith("_") or method not in role.methods:
+        kind = self._kind
+        if method.startswith("_") or method not in kind.methods:
             raise AttributeError(
-                f"{role.__name__} has no method '{method}'; "
-                f"its methods are: {', '.join(role.methods)}"
+                f"{kind.__name__} has no method '{method}'; "
+                f"its methods are: {', '.join(kind.methods)}"
             )
 
         def call(*args, **kwargs):
@@ -108,7 +109,7 @@ class Port:
             self._control.checkpoint()
             if self._carry is not None:
                 return self._carry(method, args)
-            return role.call(self._link, method, *args)
+            return kind.call(self._link, method, *args)
 
         return call
 
@@ -139,11 +140,11 @@ class _Sink:
             self._on_event(kind, payload)
 
 
-def _plays(obj, role) -> bool:
-    if isinstance(obj, role):
+def _plays(obj, kind) -> bool:
+    if isinstance(obj, kind):
         return True
-    return role.by_methods and all(
-        callable(getattr(obj, method, None)) for method in role.methods
+    return kind.by_methods and all(
+        callable(getattr(obj, method, None)) for method in kind.methods
     )
 
 
@@ -171,13 +172,13 @@ def bind(spec, roles: dict, limits: dict | None):
     """Check the bindings and limits of a run before it starts; return what ``execute`` needs.
 
     ``roles`` maps each role argument of the experiment to ``(driver instance, channel)``,
-    or to the driver instance alone for a whole-instrument role or a one-channel driver.
+    or to the driver instance alone for a whole-instrument kind or a one-channel driver.
     Refused with ``ParameterError``, naming the argument: a role argument left out, a name
     that is no role argument, an object that is not a ``@driver`` instance, a driver that
-    does not play the role, an unknown channel (listing the real ones).
+    does not play the kind, an unknown channel (listing the real ones).
 
     ``limits`` is either one dict for every binding (``{"max_step": 1.0}``) or a dict of
-    such dicts keyed by role argument. A limit name that no bound role understands, a
+    such dicts keyed by role argument. A limit name that no bound kind understands, a
     value that is not a finite number, a negative value or a ``max_step`` of zero is
     refused with ``ParameterError``.
 
@@ -192,10 +193,10 @@ def bind(spec, roles: dict, limits: dict | None):
                 f"'{key}' is not an instrument of this experiment; its instruments are: {listed}"
             )
     bindings = []
-    for argument, role in spec.roles:
+    for argument, kind in spec.roles:
         if argument not in roles:
             raise ParameterError(
-                f"instrument '{argument}' ({role.__name__}) is not bound; "
+                f"instrument '{argument}' ({kind.__name__}) is not bound; "
                 f"give roles={{'{argument}': (driver, channel)}}"
             )
         given = roles[argument]
@@ -208,26 +209,26 @@ def bind(spec, roles: dict, limits: dict | None):
                 f"'{argument}': {obj!r} is not a driver; use an object of a class "
                 "marked with @driver"
             )
-        if not _plays(obj, role):
+        if not _plays(obj, kind):
             raise ParameterError(
-                f"'{argument}': driver '{info.name}' does not play {role.__name__}"
+                f"'{argument}': driver '{plain(info.name)}' does not play {kind.__name__}"
             )
         real = ", ".join(info.channels)
         if channel is not None and channel not in info.channels:
             raise ParameterError(
-                f"'{argument}': driver '{info.name}' has no channel {channel!r}; "
+                f"'{argument}': driver '{plain(info.name)}' has no channel {channel!r}; "
                 f"its channels are: {real}"
             )
-        if role.whole_instrument:
+        if kind.whole_instrument:
             channel = None
         elif channel is None:
             if len(info.channels) != 1:
                 raise ParameterError(
-                    f"'{argument}': driver '{info.name}' has several channels ({real}); "
+                    f"'{argument}': driver '{plain(info.name)}' has several channels ({real}); "
                     f"say which: roles={{'{argument}': (driver, '{info.channels[0]}')}}"
                 )
             channel = info.channels[0]
-        bindings.append(Binding(argument, role, obj, channel, {}))
+        bindings.append(Binding(argument, kind, obj, channel, {}))
 
     limits = limits or {}
     by_argument = bool(limits) and all(isinstance(v, dict) for v in limits.values())
@@ -241,15 +242,15 @@ def bind(spec, roles: dict, limits: dict | None):
     for binding in bindings:
         own = limits.get(binding.argument, {}) if by_argument else limits
         for name, value in own.items():
-            if name in binding.role.limits:
+            if name in binding.kind.limits:
                 binding.limits[name] = _check_limit(binding.argument, name, value)
             elif by_argument:
                 raise ParameterError(
                     f"limit '{name}' for '{binding.argument}' is not understood by "
-                    f"{binding.role.__name__}; it knows: {', '.join(binding.role.limits)}"
+                    f"{binding.kind.__name__}; it knows: {', '.join(binding.kind.limits)}"
                 )
     if not by_argument:
-        known = {name for binding in bindings for name in binding.role.limits}
+        known = {name for binding in bindings for name in binding.kind.limits}
         for name in limits:
             if name not in known:
                 raise ParameterError(
@@ -284,7 +285,8 @@ def play(spec, values, ports, control, sink, result, stop_after=None) -> None:
     """
     error = None
     try:
-        spec.func(Run(control, spec.columns, sink, stop_after), **ports, **values)
+        run = Run(control, spec.columns, sink, stop_after, spec.log_columns)
+        spec.func(run, **ports, **values)
     except Aborted:
         pass
     except Exception as exc:
@@ -310,13 +312,13 @@ def execute(
     is raised to the caller and nothing has been sent to any instrument.
 
     The run: the function receives the ``Run`` and, by name, one port per role argument
-    and one value per parameter. A port accepts the role's methods with positional
-    arguments only; each call is a checkpoint and then goes through ``Role.call``. An
-    unknown method is an ``AttributeError`` naming the role and listing its methods.
+    and one value per parameter. A port accepts the kind's methods with positional
+    arguments only; each call is a checkpoint and then goes through ``Kind.call``. An
+    unknown method is an ``AttributeError`` naming the kind and listing its methods.
 
     The ending: "aborted" if Stop was requested before the function ended (however it
     ended), "failed" with a ``RunError`` if it raised, else "done". Then the control is
-    disarmed and ``Role.make_safe`` is called for every binding, each on its own: a
+    disarmed and ``Kind.make_safe`` is called for every binding, each on its own: a
     failure there adds the log line ``safe state failed: <argument>: <message>`` and does
     not stop the others; a run that was "done" becomes "failed" with that error.
 
@@ -330,7 +332,7 @@ def execute(
     try:
         links = [Link(binding, control, sink) for binding in bindings]
         ports = {
-            binding.argument: Port(binding.role, link, control)
+            binding.argument: Port(binding.kind, link, control)
             for binding, link in zip(bindings, links)
         }
         play(spec, values, ports, control, sink, result, stop_after)
@@ -338,7 +340,7 @@ def execute(
         control.disarm()
         for binding, link in zip(bindings, links):
             try:
-                binding.role.make_safe(link)
+                binding.kind.make_safe(link)
             except Exception as exc:
                 sink.log(f"safe state failed: {binding.argument}: {exc}")
                 if result.state == "done":

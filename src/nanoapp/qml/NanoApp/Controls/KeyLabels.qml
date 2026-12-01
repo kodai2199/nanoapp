@@ -4,16 +4,30 @@ import QtQuick
 // The label of each key, in one place: the menus, the status line and the cards show the same
 // caps in every language. Arrows, Enter and the slash are glyphs and stay as they are.
 QtObject {
+    // The system the labels are for; a test sets it to pretend another one. The app's Ctrl is the
+    // Command key on macOS (Qt swaps the two there), so the caps say so.
+    property string system: Qt.platform.os
+    readonly property string ctrl: system === "osx" ? "⌘" : qsTr("Ctrl")
     readonly property string enter: "↵"
     readonly property string slash: "/"
+    readonly property string l: qsTr("L")
     readonly property string esc: qsTr("Esc")
     readonly property string del: qsTr("Del")
-    readonly property string ctrlK: qsTr("Ctrl K")
-    readonly property string ctrlI: qsTr("Ctrl I")
+    readonly property string alt: qsTr("Alt")
+    readonly property string ctrlK: ctrl + " K"  // lint-ok: a key cap, not words
+    readonly property string ctrlI: ctrl + " I"  // lint-ok: a key cap, not words
+    readonly property string ctrlE: ctrl + " E"  // lint-ok: a key cap, not words
+    readonly property string ctrlEnter: ctrl + " ↵"
+    readonly property string ctrlShiftEnter: ctrl + " Shift ↵"  // lint-ok: a key cap, not words
+    readonly property string space: qsTr("Space")
+    readonly property string ctrlPeriod: ctrl + " ."
     readonly property string tab: qsTr("Tab")
-    readonly property string ctrlN: qsTr("Ctrl N")
-    readonly property string ctrlU: qsTr("Ctrl U")
-    readonly property string ctrlComma: qsTr("Ctrl ,")
+    readonly property string ctrlN: ctrl + " N"  // lint-ok: a key cap, not words
+    readonly property string ctrlU: ctrl + " U"  // lint-ok: a key cap, not words
+    readonly property string ctrl1: ctrl + " 1"
+    readonly property string ctrl2: ctrl + " 2"
+    readonly property string ctrl3: ctrl + " 3"
+    readonly property string ctrlComma: ctrl + " ,"
     readonly property var arrows: ["←", "→", "↑", "↓"]
     readonly property var vertical: ["↑", "↓"]
 }

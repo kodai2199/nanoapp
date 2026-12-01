@@ -13,10 +13,11 @@ class Run:
     with ``point(dict)``, ``progress(done, total)`` and ``log(text)``.
     """
 
-    def __init__(self, control, columns, sink, stop_after=None):
+    def __init__(self, control, columns, sink, stop_after=None, log_columns=()):
         self._control = control
         self._columns = dict(columns)
         self._sink = sink
+        self._log_columns = frozenset(log_columns)
         self._stop_after = stop_after
         self._count = 0
         self._began = time.monotonic()
@@ -61,6 +62,12 @@ class Run:
                 raise TypeError(
                     f"column '{column}' must be a number, text, True or False; "
                     f"got {type(value).__name__}"
+                )
+        for column in self._log_columns:
+            if isinstance(values[column], (str, bool)):
+                raise TypeError(
+                    f"column '{column}' is drawn on a log axis, so it must be a number; "
+                    f"got {values[column]!r}"
                 )
         self._sink.point(
             {column: values[column] for column in self._columns},

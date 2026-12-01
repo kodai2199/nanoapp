@@ -38,7 +38,7 @@
     <tr id="l-readme"><th class="align-top"><code class="p">README.md</code></th><td class="align-top">Empty today. Gets one screen: what NanoApp is, three commands to set up and test, the CI badge, a pointer to the specs.</td><td class="align-top opacity-85"></td><td class="align-top"><span class="badge badge-info badge-soft whitespace-nowrap">changed</span></td></tr>
   </tbody></table></div>
   <div class="grid md:grid-cols-2 gap-4">
-    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Plugins are not workspace members</h3><p>The roadmap says &ldquo;app, SDK and first-party plugins as one uv workspace&rdquo;. A workspace shares one lock file, and rule A6 gives every plugin its own environment, so the two cannot both hold. First-party plugins will live in <code class="p">plugins/</code> in this repository as standalone projects, each with its own lock file, exactly like a plugin in someone else&#x27;s repository. The folder arrives with the first plugin, in M1.</p></div></div>
+    <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Plugins are not workspace members</h3><p>The roadmap says &ldquo;app, SDK and first-party plugins as one uv workspace&rdquo;. A workspace shares one lock file, and rule A6 gives every plugin its own environment, so the two cannot both hold. First-party plugins will live in <code class="p">plugins/</code> in this repository as standalone plugin folders, each with its own lock file, exactly like a plugin in someone else&#x27;s repository. The folder arrives with the first plugin, in M1.</p></div></div>
     <div class="card card-border bg-base-200"><div class="card-body"><h3 class="card-title">Why two empty packages</h3><p>They make the boundaries real from the first day: the boundary tests and the CI matrix have something to guard, and M1 and M2 start by writing a failing test instead of arguing about folders.</p></div></div>
   </div>
 </section>
@@ -107,7 +107,8 @@
 </main>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Draft 0.2", "timestamp": "2026-11-28T11:00:00Z", "summary": "Q1 to Q5 recorded; F9 widened; F11 added; approval form" },
- { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T11:30:00Z", "summary": "Approved" }]
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T11:30:00Z", "summary": "Approved" },
+ { "id": "r3", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

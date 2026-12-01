@@ -7,7 +7,7 @@ from nanoapp_core.bench import Bench, BenchError, Instrument, load, parse
 
 EXAMPLE = """
 [instruments.smu1]
-driver  = "sim-source-meter"
+plugin  = "sim-source-meter"
 address = "SIM::1"
 check_every     = 2
 call_timeout    = 20.5
@@ -21,7 +21,7 @@ max_step    = 1.0
 max_step = 0.5
 
 [instruments.dmm]
-driver  = "sim-dmm"
+plugin  = "sim-dmm"
 address = "SIM::2"
 
 [roles]
@@ -38,7 +38,7 @@ def example() -> dict:
 def bench_of(**instrument) -> dict:
     """A one-instrument bench data, with the given keys added to the instrument."""
     return {
-        "instruments": {"smu1": {"driver": "d", "address": "x", **instrument}},
+        "instruments": {"smu1": {"plugin": "d", "address": "x", **instrument}},
     }
 
 
@@ -125,8 +125,8 @@ def test_without_limits():
 def test_without_limits_lists_channel_texts_sorted_without_duplicates():
     data = {
         "instruments": {
-            "smu1": {"driver": "d", "address": "x", "limits": {"a": {"max_step": 1}}},
-            "smu2": {"driver": "d", "address": "y"},
+            "smu1": {"plugin": "d", "address": "x", "limits": {"a": {"max_step": 1}}},
+            "smu2": {"plugin": "d", "address": "y"},
         },
         "roles": {
             "r1": "smu2:b",
@@ -148,15 +148,15 @@ def test_without_limits_lists_channel_texts_sorted_without_duplicates():
 def test_non_ascii_address(tmp_path: Path):
     path = tmp_path / "bench.toml"
     path.write_text(
-        '[instruments.k]\ndriver = "d"\naddress = "GPIB::Ω-µ::é"\n', encoding="utf-8"
+        '[instruments.k]\nplugin = "d"\naddress = "GPIB::Ω-µ::é"\n', encoding="utf-8"
     )
     assert load(path).instruments["k"].address == "GPIB::Ω-µ::é"
 
 
 def test_names_keep_file_order():
     text = (
-        '[instruments.zed]\ndriver = "d"\naddress = "1"\n'
-        '[instruments.alpha]\ndriver = "d"\naddress = "2"\n'
+        '[instruments.zed]\nplugin = "d"\naddress = "1"\n'
+        '[instruments.alpha]\nplugin = "d"\naddress = "2"\n'
         '[roles]\nz = "zed"\na = "alpha"\n'
     )
     bench = parse(tomllib.loads(text))
@@ -181,7 +181,7 @@ def test_load_invalid_toml(tmp_path: Path):
 
 def test_load_not_utf8(tmp_path: Path):
     path = tmp_path / "bench.toml"
-    path.write_bytes(b'[instruments.k]\ndriver = "\xff"\n')
+    path.write_bytes(b'[instruments.k]\nplugin = "\xff"\n')
     with pytest.raises(BenchError) as info:
         load(path)
     assert str(info.value).startswith(str(path))
@@ -213,19 +213,19 @@ def drop_instrument_key(key):
 
 
 def test_error_starts_with_source():
-    refused(set_instrument(driver=""), "smu1", "driver", source="/lab/bench.toml")
+    refused(set_instrument(plugin=""), "smu1", "plugin", source="/lab/bench.toml")
 
 
 def test_error_is_a_value_error():
     assert issubclass(BenchError, ValueError)
 
 
-@pytest.mark.parametrize("key", ["driver", "address"])
+@pytest.mark.parametrize("key", ["plugin", "address"])
 def test_required_text_missing(key):
     refused(drop_instrument_key(key), "smu1", key)
 
 
-@pytest.mark.parametrize("key", ["driver", "address"])
+@pytest.mark.parametrize("key", ["plugin", "address"])
 @pytest.mark.parametrize("value", ["", "  ", 5, True, None, ["a"]])
 def test_required_text_bad(key, value):
     refused(set_instrument(**{key: value}), "smu1", key)
@@ -235,7 +235,7 @@ def test_required_text_bad(key, value):
     "mutate, words",
     [
         (lambda d: d.update(extra=1), ("extra", "instruments", "roles")),
-        (set_instrument(color="red"), ("smu1", "color", "driver", "limits")),
+        (set_instrument(color="red"), ("smu1", "color", "plugin", "limits")),
     ],
 )
 def test_unknown_keys(mutate, words):

@@ -30,7 +30,7 @@ Column {
     AppSelectCard { objectName: "card"; title: "Transfer"; width: 300
         property int clicks: 0; property int activations: 0
         onClicked: clicks++; onActivated: activations++ }
-    AppDashedCard { objectName: "dashed"; text: "New group"; width: 300
+    AppDashedCard { objectName: "dashed"; text: "New project"; width: 300
         property int clicks: 0; onClicked: clicks++ }
     AppSegmented { objectName: "seg"; label: "Language"; currentValue: "en"; width: 160
         model: [{ value: "en", text: "EN" }, { value: "it", text: "IT" }] }
@@ -128,8 +128,7 @@ Column {
 def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
     show_window: Callable[..., Any], scheme: str, name: str
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
 
     shown = show_window(MENUS, scheme=scheme)
     item = shown.find(name)
@@ -140,11 +139,7 @@ def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
     assert more.property("height") >= TARGET_HEIGHT
     shown.click(more)
     assert item.property("asked") == 1
-    point = item.mapToScene(QPointF(item.width() / 3, item.height() / 2)).toPoint()
-    QTest.mouseClick(
-        shown.window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
+    shown.click_at(item, Qt.MouseButton.RightButton, across=1 / 3)
     assert item.property("asked") == 2
     item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
     shown.key(Qt.Key.Key_Menu)
@@ -155,7 +150,7 @@ def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
 
 GRID = """
 AppCardGrid {{
-    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Groups"
+    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Projects"
     model: [{{ n: "a" }}, {{ n: "b" }}, {{ n: "c" }}, {{ n: "d" }}, {{ n: "e" }}, {{ n: "f" }}, {{ n: "g" }}]
     delegate: AppSelectCard {{ required property var modelData; title: modelData.n }}
     trailing: AppDashedCard {{ objectName: "trailingCard"; text: "New" }}
@@ -286,8 +281,6 @@ def test_the_grid_scrolls_the_current_card_into_view(
 def test_clicking_a_card_selects_it_and_a_double_click_activates_it(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
 
     shown = show_grid(show_window, scheme, 2)
     grid = shown.find("grid")
@@ -295,11 +288,7 @@ def test_clicking_a_card_selects_it_and_a_double_click_activates_it(
     shown.click(card)
     assert grid.property("currentIndex") == 3
     assert card.property("selected") is True
-    point = card.mapToScene(QPointF(card.width() / 2, card.height() / 2)).toPoint()
-    QTest.mouseDClick(
-        shown.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point
-    )
-    shown.settle()
+    shown.click_at(card, double=True)
     assert grid.property("activated_index") == 3
 
 
@@ -315,7 +304,7 @@ Item {
     AppMenu {
         id: menu; objectName: "menu"
         items: [{ id: "open", text: "Open", iconName: "folder-open", keys: ["\\u21b5"] },
-                { id: "new", text: "New group inside", iconName: "folder-plus" },
+                { id: "new", text: "New project inside", iconName: "folder-plus" },
                 { separator: true },
                 { id: "trash", text: "Move to trash", iconName: "trash-2", danger: true, keys: ["Del"] },
                 { note: true, text: "Goes to the trash." }]
@@ -465,7 +454,7 @@ Item {
     AppFinder {
         id: finder; objectName: "finder"; placeholderText: "Find anything"
         results: [{ kind: "user", title: "Anna Rossi", initials: "AR", trailing: "user" },
-                  { kind: "group", title: "Transfer curves", subtitle: "Anna Rossi", iconName: "folder" },
+                  { kind: "project", title: "Transfer curves", subtitle: "Anna Rossi", iconName: "folder" },
                   { kind: "command", title: "Settings", iconName: "settings" }]
         hints: [{ keys: ["\\u2191", "\\u2193"], label: "choose" }, { keys: ["\\u21b5"], label: "go" }]
         onQueryChanged: text => stage.queries = stage.queries.concat([text])
@@ -626,7 +615,7 @@ def test_no_qml_file_uses_a_shader_effect() -> None:
 LONGS = {
     "AppNavItem": f'AppNavItem {{ width: 232; title: "{LONG}"; subtitle: "{LONG}"; trailingText: "{LONG}"; initials: "AR"; hasMenu: true }}',
     "AppSelectCard": f'AppSelectCard {{ width: 300; title: "{LONG}"; subtitle: "{LONG}"; iconName: "folder"; tag: "Last used"; leftText: "{LONG}"; rightText: "{LONG}"; hasMenu: true }}',
-    "AppSessionCard": f'AppSessionCard {{ width: 232; caption: "{LONG}"; initials: "AR"; userName: "{LONG}"; groupName: "{LONG}" }}',
+    "AppUserProjectCard": f'AppUserProjectCard {{ width: 232; initials: "AR"; userName: "{LONG}"; projectName: "{LONG}" }}',
     "AppContentHeader": f'AppContentHeader {{ width: {MIN_WIDTH}; initials: "AR"; crumbs: ["{LONG}", "{LONG}"]; title: "{LONG}"; subtitle: "{LONG}"; AppButton {{ text: "{LONG}"; variant: "accent"; keys: ["\\u21b5"] }} }}',
     "AppStatusLine": f'AppStatusLine {{ width: {MIN_WIDTH}; stateText: "{LONG}"; hints: [{{ keys: ["Ctrl N"], label: "{LONG}" }}, {{ keys: ["Del"], label: "{LONG}" }}] }}',
     "AppDashedCard": f'AppDashedCard {{ width: 300; text: "{LONG}"; keys: ["Ctrl N"] }}',
@@ -793,7 +782,7 @@ Column {
     AppNavItem { objectName: "nav"; title: "Anna"; subtitle: "3 runs"; initials: "AR"; width: 232 }
     AppNavItem { objectName: "small"; title: "New user"; iconName: "plus"; small: true; width: 232 }
     AppSelectCard { objectName: "card"; title: "Transfer"; width: 300 }
-    AppLabel { objectName: "title"; text: "Groups"; role: "title" }
+    AppLabel { objectName: "title"; text: "Projects"; role: "title" }
     AppLabel { objectName: "cardTitle"; text: "Transfer"; role: "card" }
 }
 """
@@ -871,7 +860,8 @@ def test_the_find_field_has_the_reference_width_in_the_gallery(
     field = next(
         i
         for i in walk(shown.window.contentItem())
-        if i.property("placeholderText") == "Find a group" and i.property("clearLabel")
+        if i.property("placeholderText") == "Find a project"
+        and i.property("clearLabel")
     )
     assert field.property("width") == 320
 
@@ -880,7 +870,7 @@ def test_the_find_field_has_the_reference_width_in_the_gallery(
 LETTERS = "abcdefghij"
 MUTABLE_GRID = """
 AppCardGrid {{
-    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Groups"; keyRole: "{key}"
+    objectName: "grid"; x: 0; y: 0; width: {width}; height: {height}; label: "Projects"; keyRole: "{key}"
     model: "{letters}".split("").map(n => ({{ n: n, k: n }}))
     delegate: AppSelectCard {{ required property var modelData; title: modelData.n }}
     trailing: AppDashedCard {{ objectName: "trailingCard"; text: "New" }}
@@ -1140,11 +1130,11 @@ Column {
     AppNavItem { objectName: "navOff"; title: "Anna Rossi"; subtitle: "3 runs"; initials: "AR"; width: 232; enabled: false }
     AppSelectCard { objectName: "card"; title: "Transfer"; width: 300 }
     AppSelectCard { objectName: "cardOff"; title: "Transfer"; width: 300; enabled: false }
-    AppDashedCard { objectName: "dashed"; text: "New group"; width: 300 }
-    AppDashedCard { objectName: "dashedOff"; text: "New group"; width: 300; enabled: false }
+    AppDashedCard { objectName: "dashed"; text: "New project"; width: 300 }
+    AppDashedCard { objectName: "dashedOff"; text: "New project"; width: 300; enabled: false }
 }
 """
-TITLES = {"nav": "Anna Rossi", "card": "Transfer", "dashed": "New group"}
+TITLES = {"nav": "Anna Rossi", "card": "Transfer", "dashed": "New project"}
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -1223,8 +1213,8 @@ PAIRS = {
     ),
     "AppSelectCard": (
         300,
-        'title: "A long enough group name"; subtitle: "Top level, 2 groups inside"; tag: "Last used"; leftText: "12 runs"; rightText: "21 May 2026"',
-        ["A long enough group name", "Top level, 2 groups inside"],
+        'title: "A long enough project name"; subtitle: "Top level, 2 projects inside"; tag: "Last used"; leftText: "12 runs"; rightText: "21 May 2026"',
+        ["A long enough project name", "Top level, 2 projects inside"],
     ),
 }
 
@@ -1256,7 +1246,7 @@ def test_the_more_button_reserves_no_room_and_hides_the_trailing_text_while_show
     assert shown.warnings == []
 
 
-# The group name in the session card has 148 px beside the badge: the Italian "Curve di trasferimento" is
+# The project name in the session card has 148 px beside the badge: the Italian "Curve di trasferimento" is
 # about 160 px wide, and any realistic name can be longer, so it elides (its full text is the accessible name).
 MEANT_TO_ELIDE = ["Curve di trasferimento"]
 

@@ -144,7 +144,7 @@ class Running:
     _gate: Any = field(default=None, repr=False)
     _collector: Any = field(default=None, repr=False)
 
-    def close(self, *, resume_gc: bool = True) -> None:
+    def close(self, *, resume_gc: bool = True, run_wait: float | None = None) -> None:
         """Close the window, remove the translator and let the engine go.
 
         Safe to call twice and after a failed load. Whatever fails on the way, the collector is dealt with.
@@ -162,7 +162,13 @@ class Running:
                 collector.pause()
             try:
                 if self.bridges is not None:
-                    self.bridges.close()  # the live bench: outputs to zero, workers ended, threads joined
+                    self.bridges.close() if run_wait is None else self.bridges.close(
+                        run_wait
+                    )
+                    # The window's own close went through the gate (asking, stopping, the
+                    # sheets): nothing is going by now. A run still going (`--check`, a signal,
+                    # tests) gets `run_wait` s (RUN_WAIT, 10 s), is then abandoned by force, and
+                    # the live bench closes after it: outputs to zero, workers ended, threads joined.
             finally:  # a bench that would not close does not keep the window and the engine alive
                 self._delete_window_and_engine()
         finally:
@@ -202,6 +208,10 @@ def _release_bridges(bridges: Any) -> None:
     """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
     counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
     bridges.bench.release()
+    bridges.runs.release()
+    bridges.experiments.release()
+    bridges.run.release()
+    bridges.queue.release()
     bridges.shell.gate = None
     bridges.settings.report = None
     bridges.language.engine = None
@@ -240,30 +250,59 @@ def _make_gate_class() -> Any:
         from PySide6.QtCore import QEvent, QObject
 
         class Gate(QObject):
-            def __init__(self, window: Any, bench: Any) -> None:
+            def __init__(self, window: Any, gate: Any) -> None:
                 super().__init__(window)
                 self._later = functools.partial(_close_later, weakref.ref(window))
-                self._bench = bench
+                self._ask = gate
 
             def eventFilter(self, watched: Any, event: Any) -> bool:
-                if event.type() == QEvent.Type.Close and self._bench.request(
+                if self._back_button(watched, event):
+                    return True
+                if event.type() == QEvent.Type.Close and self._ask(
                     self._later, hold=True
                 ):
                     event.ignore()
                     return True
                 return False
 
+            def _back_button(self, window: Any, event: Any) -> bool:
+                """The mouse's back button is Esc, through the same gates: QML never sees
+                it under a modal overlay, so it is turned into the key here. Forward does
+                nothing."""
+                from PySide6.QtCore import QCoreApplication, Qt
+                from PySide6.QtGui import QKeyEvent
+
+                kind = event.type()
+                if (
+                    kind
+                    not in (
+                        QEvent.Type.MouseButtonPress,
+                        QEvent.Type.MouseButtonRelease,
+                    )
+                    or event.button() != Qt.MouseButton.BackButton
+                ):
+                    return False
+                if kind == QEvent.Type.MouseButtonPress:
+                    for key_kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                        key = QKeyEvent(
+                            key_kind, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier
+                        )
+                        QCoreApplication.sendEvent(window, key)
+                return True
+
         _gate_class = Gate
     return _gate_class
 
 
-def _close_gate(window: Any, bench: Any) -> Any:
+def _close_gate(window: Any, ask: Any) -> Any:
     """Hold a close request of `window` while a live bench is open, until it has closed safely.
 
-    The request is the bench's pending change, so asking again is the same request; a close that
-    leaves channels not safe keeps the window open (`leaveStuck`) until `leaveAnyway()`.
+    `ask` is the Run bridge's gate: a run going or entries waiting are asked about first
+    (`Run.leaving`), then the request is the bench's pending change, so asking again is the same
+    request; a close that leaves channels not safe keeps the window open (`leaveStuck`) until
+    `leaveAnyway()`.
     """
-    gate = _make_gate_class()(window, bench)
+    gate = _make_gate_class()(window, ask)
     window.installEventFilter(gate)
     return gate
 
@@ -313,7 +352,7 @@ def _create(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
     if running.window is not None:
-        running._gate = _close_gate(running.window, bridges.bench)
+        running._gate = _close_gate(running.window, bridges.run.gate)
     return running
 
 

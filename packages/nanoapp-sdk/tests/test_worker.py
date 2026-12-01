@@ -17,10 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from nanoapp_sdk import __version__, driver, manifest, roles, testing
+from nanoapp_sdk import __version__, driver, manifest, kinds, testing
 from nanoapp_sdk._engine import Result
 from nanoapp_sdk._protocol import PROTOCOL, Channel, RemoteError, decode
-from nanoapp_sdk._worker import _StreamSink
+from nanoapp_sdk._worker import READINGS_EVERY, _StreamSink
 
 WAIT = 5  # seconds: far more than anything here needs
 
@@ -29,7 +29,7 @@ import json
 import os
 import time
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 
 def flags():
@@ -41,7 +41,7 @@ def flags():
 
 
 @driver(name="File meter", channels=("a", "b"))
-class FileMeter(roles.SourceMeter):
+class FileMeter(kinds.SourceMeter):
     """Appends every set_voltage to the file given as the address."""
 
     def __init__(self):
@@ -91,7 +91,7 @@ class FileMeter(roles.SourceMeter):
 FINDER = '''
 import json
 
-from nanoapp_sdk import driver, roles
+from nanoapp_sdk import driver, kinds
 
 
 def flags():
@@ -103,7 +103,7 @@ def flags():
 
 
 @driver(name="Finder", channels=("a",), simulated=True)
-class Finder(roles.SourceMeter):
+class Finder(kinds.SourceMeter):
     """Says what flags.json says it finds."""
 
     def __init__(self):
@@ -134,24 +134,24 @@ class Finder(roles.SourceMeter):
 '''
 
 EXPERIMENTS = """
-from nanoapp_sdk import LimitError, Param, experiment, roles
+from nanoapp_sdk import LimitError, Param, experiment, kinds
 
 
 @experiment(name="Sweep", columns={"x": "V", "y": "V"}, plots=[("x", "y")])
-def sweep(run, out: roles.SourceMeter, top: float = Param(1.0, unit="V", min=0.1)):
+def sweep(run, out: kinds.SourceMeter, top: float = Param(1.0, unit="V", min=0.1)):
     for x in run.sweep(0, top, top / 20):
         out.set_voltage(x)
         run.emit(x=x, y=out.measure_voltage())
 
 
 @experiment(name="Spin", columns={"n": ""})
-def spin(run, out: roles.SourceMeter):
+def spin(run, out: kinds.SourceMeter):
     while True:
         out.measure_voltage()
 
 
 @experiment(name="Careful", columns={"n": ""})
-def careful(run, out: roles.SourceMeter):
+def careful(run, out: kinds.SourceMeter):
     try:
         out.set_voltage(99.0)
     except LimitError:
@@ -160,7 +160,7 @@ def careful(run, out: roles.SourceMeter):
 
 
 @experiment(name="Reckless", columns={"n": ""})
-def reckless(run, out: roles.SourceMeter):
+def reckless(run, out: kinds.SourceMeter):
     out.set_voltage(99.0)  # MARK reckless
     run.emit(n=1)
 
@@ -171,17 +171,17 @@ def broken(run):
 
 
 @experiment(name="Clumsy", columns={"n": ""})
-def clumsy(run, out: roles.SourceMeter):
+def clumsy(run, out: kinds.SourceMeter):
     out.set_voltage(volts=1.0)
 
 
 @experiment(name="Lost", columns={"n": ""})
-def lost(run, out: roles.SourceMeter):
+def lost(run, out: kinds.SourceMeter):
     out.explode()
 
 
 @experiment(name="Talker", columns={"n": ""})
-def talker(run, out: roles.SourceMeter):
+def talker(run, out: kinds.SourceMeter):
     print("hello from the experiment")
     out.measure_voltage()
     run.emit(n=1)
@@ -204,10 +204,10 @@ def load(path):
 
 @pytest.fixture
 def folder(tmp_path):
-    (tmp_path / "file_meter.py").write_text(DRIVER)
-    (tmp_path / "exps.py").write_text(EXPERIMENTS)
-    (tmp_path / "bad.py").write_text(BROKEN_IMPORT)
-    (tmp_path / "finder.py").write_text(FINDER)
+    (tmp_path / "file_meter.py").write_text(DRIVER, encoding="utf-8")
+    (tmp_path / "exps.py").write_text(EXPERIMENTS, encoding="utf-8")
+    (tmp_path / "bad.py").write_text(BROKEN_IMPORT, encoding="utf-8")
+    (tmp_path / "finder.py").write_text(FINDER, encoding="utf-8")
     return tmp_path
 
 
@@ -243,7 +243,7 @@ class Core:
         )
         self.notices = []
         self.cond = threading.Condition()
-        self.on_call = None  # handles the worker's role.call requests
+        self.on_call = None  # handles the worker's kind.call requests
         self.err = bytearray()
         threading.Thread(target=self._drain, daemon=True).start()
         self.spy = Spy(self.proc.stdout)
@@ -270,7 +270,7 @@ class Core:
             self.cond.notify_all()
 
     def _request(self, method, params):
-        if method == "role.call" and self.on_call is not None:
+        if method == "kind.call" and self.on_call is not None:
             return self.on_call(params)
         raise LookupError(method)
 
@@ -346,7 +346,7 @@ def start(folder):
 
 def volts(path, channel=None):
     """The voltages the fake driver was asked for, in order, optionally one channel."""
-    lines = path.read_text().splitlines() if path.exists() else []
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     found = [json.loads(line) for line in lines]
     return [
         line["v"] for line in found if "v" in line and channel in (None, line["ch"])
@@ -361,8 +361,8 @@ def steps_of(sequence, start=0.0):
     return steps
 
 
-def binding(name, channel="a", role="SourceMeter", **limits):
-    return {"name": name, "channel": channel, "role": role, "limits": limits}
+def binding(name, channel="a", kind="SourceMeter", **limits):
+    return {"name": name, "channel": channel, "kind": kind, "limits": limits}
 
 
 @pytest.fixture
@@ -469,7 +469,9 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
 def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
-    (folder / "flags.json").write_text(json.dumps({"fail": {"connect:": "no cable"}}))
+    (folder / "flags.json").write_text(
+        json.dumps({"fail": {"connect:": "no cable"}}), encoding="utf-8"
+    )
     with pytest.raises(RemoteError) as caught:
         core.request("connect", address=str(folder / "v.jsonl"))
     assert caught.value.type == "RuntimeError" and caught.value.message == "no cable"
@@ -492,8 +494,8 @@ def test_things_that_do_not_exist_are_refused_by_name(meter):
     core, path = meter
     cases = [
         ([binding("out", channel="zz")], "zz"),
-        ([binding("out", role="Frobnicator")], "Frobnicator"),
-        ([binding("out", role="Raw")], "Raw"),
+        ([binding("out", kind="Frobnicator")], "Frobnicator"),
+        ([binding("out", kind="Raw")], "Raw"),
         ([binding("out", max_voltage=-1)], "max_voltage"),
         ([binding("out", colour=1)], "colour"),
         ([binding("out"), binding("out")], "out"),
@@ -523,22 +525,23 @@ def test_things_that_do_not_exist_are_refused_by_name(meter):
     assert core.count("hello") == 1
 
 
-def test_a_raw_role_is_played_when_the_driver_has_the_methods(start, folder):
+def test_a_raw_kind_is_played_when_the_driver_has_the_methods(start, folder):
     (folder / "raw_meter.py").write_text(
-        "from nanoapp_sdk import driver, roles\n"
+        "from nanoapp_sdk import driver, kinds\n"
         "@driver(name='Raw', channels=('a',))\n"
-        "class RawMeter(roles.SourceMeter):\n"
+        "class RawMeter(kinds.SourceMeter):\n"
         "    def connect(self, address): pass\n"
         "    def set_voltage(self, channel, volts): pass\n"
         "    def measure_voltage(self, channel): return 0.0\n"
         "    def measure_current(self, channel): return 0.0\n"
         "    def write(self, command): self.last = command\n"
-        "    def query(self, command): return command.upper()\n"
+        "    def query(self, command): return command.upper()\n",
+        encoding="utf-8",
     )
     core = start("raw_meter:RawMeter")
     core.hello()
     core.request("connect", address="x")
-    begin(core, {"name": "inst", "channel": None, "role": "Raw", "limits": {}})
+    begin(core, {"name": "inst", "channel": None, "kind": "Raw", "limits": {}})
     reply = core.request("call", run=1, name="inst", method="query", args=["*idn?"])
     assert reply == {"value": "*IDN?"}
     log = core.wait_notice("run.log")
@@ -607,14 +610,16 @@ def test_a_sign_of_life_in_a_long_ramp_but_none_from_a_hung_driver(meter, folder
     core.request("safe", run=1)
     core.request("run.end", run=1)
     # a driver method that never returns: the core hears nothing
-    (folder / "flags.json").write_text(json.dumps({"hang": "set_voltage:b"}))
+    (folder / "flags.json").write_text(
+        json.dumps({"hang": "set_voltage:b"}), encoding="utf-8"
+    )
     begin(core, binding("out", "b"), run=2)
     mark = core.mark()
     future = core.later("call", run=2, name="out", method="set_voltage", args=[1.0])
     time.sleep(0.5)
     assert core.count("run.alive", mark) == 0
     assert not future.done()
-    (folder / "flags.json").write_text("{}")
+    (folder / "flags.json").write_text("{}", encoding="utf-8")
     assert future.result(WAIT) == {"value": None}
 
 
@@ -625,7 +630,7 @@ def test_safe_reports_each_channel_on_its_own(meter, folder):
     for name in ("ga", "gb"):
         core.request("call", run=1, name=name, method="set_voltage", args=[0.5])
     (folder / "flags.json").write_text(
-        json.dumps({"fail": {"set_voltage:a": "channel a is stuck"}})
+        json.dumps({"fail": {"set_voltage:a": "channel a is stuck"}}), encoding="utf-8"
     )
     reply = core.request("safe", run=1)
     assert reply == {"results": {"ga": "channel a is stuck", "gb": None}}
@@ -644,7 +649,9 @@ def test_the_end_of_input_makes_the_instrument_safe(meter):
     for channel in "ab":
         assert volts(path, channel)[-1] == 0.0
         assert max(steps_of(volts(path, channel))) <= 0.25 + 1e-9
-    assert json.loads(path.read_text().splitlines()[-1]) == {"event": "disconnect"}
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1]) == {
+        "event": "disconnect"
+    }
 
 
 def test_the_end_of_input_in_a_ramp_stops_it_then_makes_safe(meter):
@@ -680,12 +687,16 @@ def test_shutdown_replies_disconnects_and_exits(meter):
     core, path = meter
     assert core.request("shutdown") == {}
     assert core.exit_code() == 0
-    assert json.loads(path.read_text().splitlines()[-1]) == {"event": "disconnect"}
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1]) == {
+        "event": "disconnect"
+    }
 
 
 def test_what_a_driver_prints_goes_to_stderr(meter, folder):
     core, path = meter
-    (folder / "flags.json").write_text(json.dumps({"print": "hello from the driver"}))
+    (folder / "flags.json").write_text(
+        json.dumps({"print": "hello from the driver"}), encoding="utf-8"
+    )
     begin(core, binding("out"))
     core.request("call", run=1, name="out", method="set_voltage", args=[0.5])
     core.request("shutdown")
@@ -717,7 +728,7 @@ def reference(folder, params=None):
     module = load(folder / "exps.py")
 
     @driver(name="Fake", channels=("a",))
-    class Fake(roles.SourceMeter):
+    class Fake(kinds.SourceMeter):
         def __init__(self):
             self.v = 0.0
 
@@ -872,7 +883,7 @@ def test_an_uncaught_limit_error_fails_the_run_at_the_authors_line(start, folder
     error = state["error"]
     assert error["type"] == "LimitError" and "beyond limit" in error["message"]
     assert error["file"].endswith("exps.py")
-    source = (folder / "exps.py").read_text().splitlines()
+    source = (folder / "exps.py").read_text(encoding="utf-8").splitlines()
     assert error["line"] == 1 + next(
         i for i, t in enumerate(source) if "MARK reckless" in t
     )
@@ -930,7 +941,7 @@ def test_a_division_by_zero_fails_at_the_authors_line(start, folder):
     error = state["error"]
     assert error["type"] == "ZeroDivisionError"
     assert error["file"].endswith("exps.py")
-    source = (folder / "exps.py").read_text().splitlines()
+    source = (folder / "exps.py").read_text(encoding="utf-8").splitlines()
     assert error["line"] == 1 + next(
         i for i, t in enumerate(source) if "MARK broken" in t
     )
@@ -982,7 +993,7 @@ def test_the_port_refuses_keywords_and_unknown_methods_as_in_one_process(start):
 
 
 def finds(folder, **flags):
-    (folder / "flags.json").write_text(json.dumps(flags))
+    (folder / "flags.json").write_text(json.dumps(flags), encoding="utf-8")
 
 
 def test_describe_reports_discover_and_simulated_as_the_manifest_does(start, folder):
@@ -1123,3 +1134,98 @@ def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
         core.request("discover")
     assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
     assert caught.value.where and "finder.py" in caught.value.where
+
+
+# --- the readings a driver's worker sends during a run -----------------------------
+
+
+def last_state(core):
+    """Fold every ``run.readings`` notice so far into ``{channel: (set, read)}``."""
+    state = {}
+    with core.cond:
+        notices = list(core.notices)
+    for method, params in notices:
+        if method == "run.readings":
+            for entry in params["readings"]:
+                set_, read = state.get(entry["channel"], ({}, {}))
+                state[entry["channel"]] = (
+                    {**set_, **entry["set"]},
+                    {**read, **entry["read"]},
+                )
+    return state
+
+
+def test_a_worker_sends_the_last_state_before_run_end_answers(meter):
+    core, path = meter
+    begin(core, binding("gate", "a"))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.request("call", run=1, name="gate", method="measure_current", args=[])
+    core.request("safe", run=1)
+    core.request("run.end", run=1)
+    # the notices are written before the reply to run.end: all there, no wait needed
+    state = last_state(core)
+    assert state["a"][0] == {"voltage": 0.0}  # after the safe walk: 0 V
+    assert "current" in state["a"][1]
+    notice = core.wait_notice("run.readings")
+    assert set(notice) == {"run", "readings"} and notice["run"] == 1
+    (entry,) = notice["readings"]
+    assert set(entry) == {"kind", "channel", "set", "read", "age"}
+    assert entry["kind"] == "SourceMeter" and entry["channel"] == "a"
+    assert core.stderr == ""
+
+
+def test_a_worker_sends_nothing_outside_a_run_and_at_most_four_a_second(meter):
+    core, path = meter
+    core.request("identify")
+    assert core.count("run.readings") == 0
+    begin(core, binding("gate", "a"))
+    started = time.monotonic()
+    for i in range(60):
+        core.request("call", run=1, name="gate", method="set_voltage", args=[i / 100])
+    elapsed = time.monotonic() - started
+    core.request("safe", run=1)
+    core.request("run.end", run=1)
+    sent = core.count("run.readings")
+    # one at once, then at most one per READINGS_EVERY, and the last one at the end
+    assert 2 <= sent <= int(elapsed / READINGS_EVERY) + 3
+    assert last_state(core)["a"][0] == {"voltage": 0.0}
+
+
+def test_nothing_is_sent_after_the_run_has_ended(meter):
+    core, path = meter
+    begin(core, binding("gate", "a"))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.1])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.2])
+    core.request("safe", run=1)
+    core.request("run.end", run=1)
+    count = core.count("run.readings")
+    time.sleep(2.5 * READINGS_EVERY)  # the assertion is that nothing more arrives
+    assert core.count("run.readings") == count
+
+
+def test_the_last_notice_comes_after_the_safe_walk_and_before_run_end_answers(meter):
+    core, path = meter
+    begin(core, binding("gate", "a"))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.4])
+    before = core.mark()
+    core.request("safe", run=1)
+    after_safe = core.mark()
+    core.request("run.end", run=1)
+    after_end = core.mark()
+    methods = [method for method, _ in core.notices]
+    last = max(i for i, method in enumerate(methods) if method == "run.readings")
+    assert before <= last < after_safe  # written before the reply to safe
+    assert core.notices[last][1]["readings"][-1]["set"] == {"voltage": 0.0}
+    assert "run.readings" not in methods[after_safe:after_end]  # nothing waited at end
+
+
+def test_the_end_of_input_with_a_notice_waiting_makes_safe_and_leaves_quietly(meter):
+    core, path = meter
+    begin(core, binding("gate", "a", max_step=0.25))
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.25])
+    core.request("call", run=1, name="gate", method="set_voltage", args=[0.5])
+    core.close_input()  # the owner dies; the last notice is held back by the interval
+    assert core.exit_code() == 0
+    assert volts(path)[-1] == 0.0
+    assert core.stderr == ""

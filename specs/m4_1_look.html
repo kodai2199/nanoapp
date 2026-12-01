@@ -81,10 +81,10 @@
 <header class="space-y-5">
   <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M4.1</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Direction chosen: Frame</span><span class="badge badge-outline">2026-11-28</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M4.1 · The look</h1>
-  <p class="text-xl opacity-90 max-w-3xl">The window, designed as one thing: a frame that every screen of the app will live in, from choosing who you are to watching a measurement run. It builds on your three choices in <a class="link" href="m4_look.html">m4_look.html</a>, and replaces the screens of M4 without touching what is under them.</p>
+  <p class="text-xl opacity-90 max-w-3xl">The window, designed as one thing: a frame that every screen of the app will live in, from choosing who you are to watching a run. It builds on your three choices in <a class="link" href="m4_look.html">m4_look.html</a>, and replaces the screens of M4 without touching what is under them.</p>
   <div class="grid md:grid-cols-3 gap-4">
     <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Why now</h3><p class="opacity-80">M5 and M6 add the bench and the run screen. Whatever frame exists then is the frame they are built in; changing it later costs every screen.</p></div>
-    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">Starting the app, one Enter opens the bench of the group you used last. Every state below exists, in both languages and both schemes, and reads as one product.</p></div>
+    <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Done when</h3><p class="opacity-80">Starting the app, one Enter opens the bench of the project you used last. Every state below exists, in both languages and both schemes, and reads as one product.</p></div>
     <div class="rounded-box bg-base-200 p-4"><h3 class="font-semibold">Not in M4.1</h3><p class="opacity-80">The bench itself (M5), experiments and runs (M6). The frame leaves their places ready; nothing is shown for them yet.</p></div>
   </div>
 </header>
@@ -96,14 +96,14 @@
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th>Taken from the reference</th><th>Decision</th></tr></thead>
     <tbody>
-    <tr><th>The main action</th><td>At the top right, the one accent button continues: "Open Transfer curves ↵". New group is the dashed card and Ctrl+N, not the main button.</td></tr>
-    <tr><th>The header</th><td>The user's badge and name, the title, and one line under it ("4 groups · last opened Transfer curves, 21 May 2026") instead of separate number tiles.</td></tr>
-    <tr><th>Finding</th><td>A field under the title ("Find a group", key /) filters the cards; Ctrl+K opens the finder for anything by name.</td></tr>
-    <tr><th>Cards</th><td>Two to four columns by width, never narrower than 280. The group used last carries a "Last used" tag and is selected at start.</td></tr>
+    <tr><th>The main action</th><td>At the top right, the one accent button continues: "Open Transfer curves ↵". New project is the dashed card and Ctrl+N, not the main button.</td></tr>
+    <tr><th>The header</th><td>The user's badge and name, the title, and one line under it ("4 projects · last opened Transfer curves, 21 May 2026") instead of separate number tiles.</td></tr>
+    <tr><th>Finding</th><td>A field under the title ("Find a project", key /) filters the cards; Ctrl+K opens the finder for anything by name.</td></tr>
+    <tr><th>Cards</th><td>Two to four columns by width, never narrower than 280. The project used last carries a "Last used" tag and is selected at start.</td></tr>
     <tr><th>The side bar's foot</th><td>Settings with its key, then two small switches: EN / IT and light / dark.</td></tr>
     <tr><th>The mark</th><td>The reference's mark: a white V-shaped transfer curve, as graphene gives, on the accent square.</td></tr>
-    <tr><th>Badges and sizes</th><td>Where this page said otherwise before, the reference wins: badges are neutral with the chosen user's in the accent (not a colour per person), and sizes are the reference's.</td></tr>
-    <tr><th>Not taken</th><td>"Rename" and "Move into another group" in the card's menu: renaming and moving folders that hold measurements is its own piece of work, planned with the run list in M6. The menu has Open, New group inside, Show in the file manager, Move to the trash. The side bar's label stays "Users".</td></tr>
+    <tr><th>Badges and sizes</th><td>Where this page said otherwise before, the reference wins: badges are neutral with the chosen user's in the accent (not a colour per user), and sizes are the reference's.</td></tr>
+    <tr><th>Not taken</th><td>"Rename" and "Move into another project" in the card's menu: renaming and moving folders that hold runs is its own piece of work, planned with the run list in M6. The menu has Open, New project inside, Show in the file manager, Move to the trash. The side bar's label stays "Users".</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -125,16 +125,16 @@
 <section class="space-y-5" id="frame">
   <h2 class="text-2xl font-bold">The frame</h2>
   <p class="max-w-3xl">Three parts, the same on every screen. The <b>side bar</b> answers "where can I go from here"; the <b>header</b> answers "where am I, and what is the main thing to do"; the <b>status line</b> shows the keys that work now and, from M5, the state of the instruments and of the run.</p>
-  <div class="frame"><div data-mk='{"side":"users","content":"groups"}'></div></div>
-  <p class="cap2">Start. The last user is chosen and the last group is selected: Enter opens its bench, and the selected card says so. The bin has left the rows; a card shows its menu button on hover and on focus.</p>
-  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"groups"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","content":"projects"}'></div></div>
+  <p class="cap2">Start. The last user is chosen and the last project is selected: Enter opens its bench, and the selected card says so. The bin has left the rows; a card shows its menu button on hover and on focus.</p>
+  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"projects"}'></div></div>
   <p class="cap2">The same, dark and in Italian.</p>
 </section>
 
 <section class="space-y-5" id="inside">
-  <h2 class="text-2xl font-bold">Inside a group</h2>
-  <p class="max-w-3xl">Opening a group steps <em>into</em> it. The side bar keeps its three zones but its middle now lists what the group holds: today the bench, later experiments and past runs. The card at its top says whose session this is and in which group, which matters on a shared PC. Esc, or "Groups", steps back out.</p>
-  <div class="frame"><div data-mk='{"side":"group","content":"bench"}'></div></div>
+  <h2 class="text-2xl font-bold">Inside a project</h2>
+  <p class="max-w-3xl">Opening a project steps <em>into</em> it. The side bar keeps its three zones but its middle now lists what the project holds: today the bench, later experiments and past runs. The card at its top says whose work this is and in which project, which matters on a shared PC. Esc, or "Projects", steps back out.</p>
+  <div class="frame"><div data-mk='{"side":"project","content":"bench"}'></div></div>
   <p class="cap2">The bench placeholder in the frame. Experiments and Runs are dimmed here only to show where M6 puts them; M4.1 ships the Bench entry alone.</p>
 </section>
 
@@ -142,15 +142,15 @@
   <h2 class="text-2xl font-bold">Every state</h2>
   <div class="frame"><div data-mk='{"side":"none","content":"first"}'></div></div>
   <p class="cap2">First start, empty data folder. The three steps of your example flow; the live one is ringed. The header's crumb shows where the data will go.</p>
-  <div class="frame"><div data-mk='{"side":"users","sel":2,"content":"nogroups"}'></div></div>
-  <p class="cap2">A user with no group yet: step 1 is done, step 2 is live.</p>
-  <div class="frame"><div data-mk='{"side":"users","content":"groups","over":"palette"}'></div></div>
-  <p class="cap2">Ctrl+K, or just start typing: users, groups and a few commands by name. Enter goes there. Later it also finds experiments and runs.</p>
-  <div class="frame"><div data-mk='{"dark":1,"side":"users","content":"groups","over":"menu"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","sel":2,"content":"noprojects"}'></div></div>
+  <p class="cap2">A user with no project yet: step 1 is done, step 2 is live.</p>
+  <div class="frame"><div data-mk='{"side":"users","content":"projects","over":"palette"}'></div></div>
+  <p class="cap2">Ctrl+K, or just start typing: users, projects and a few commands by name. Enter goes there. Later it also finds experiments and runs.</p>
+  <div class="frame"><div data-mk='{"dark":1,"side":"users","content":"projects","over":"menu"}'></div></div>
   <p class="cap2">The menu of a card: the button on the card, a right click, or the Menu key. The same menu exists on a user. The red line is the only red on screen.</p>
-  <div class="frame"><div data-mk='{"side":"users","content":"groups","over":"settings"}'></div></div>
+  <div class="frame"><div data-mk='{"side":"users","content":"projects","over":"settings"}'></div></div>
   <p class="cap2">Settings is a sheet over the frame, not a screen. Choices are visible switches, not drop-downs, and apply at once. "Font" is your addition to L2.</p>
-  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"groups","over":"remove"}'></div></div>
+  <div class="frame"><div data-mk='{"dark":1,"it":1,"side":"users","content":"projects","over":"remove"}'></div></div>
   <p class="cap2">Removing: unchanged in what it does (trash, after the count), new in look. Focus starts on Cancel.</p>
 </section>
 
@@ -159,12 +159,12 @@
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th>Key</th><th>Does</th></tr></thead>
     <tbody>
-    <tr><th>Enter</th><td>On a user: choose and move to their groups. On a group: open its bench. At start, focus is already on the last group.</td></tr>
+    <tr><th>Enter</th><td>On a user: choose and move to their projects. On a project: open its bench. At start, focus is already on the last project.</td></tr>
     <tr><th>Arrows</th><td>Move inside the side bar or the grid. Left from the grid's first column goes to the side bar; Right from the side bar goes to the grid. Tab also walks the regions: side bar, header, grid, foot.</td></tr>
     <tr><th>Ctrl+K, or typing</th><td>Opens the finder with what was typed.</td></tr>
-    <tr><th>Ctrl+N · Ctrl+U</th><td>New group for the chosen user · new user.</td></tr>
-    <tr><th>Delete · Menu key, Shift+F10</th><td>Move the focused user or group to the trash (after the confirmation) · open its menu.</td></tr>
-    <tr><th>Esc · Alt+Left</th><td>Close what is open; otherwise step out of the group.</td></tr>
+    <tr><th>Ctrl+N · Ctrl+U</th><td>New project for the chosen user · new user.</td></tr>
+    <tr><th>Delete · Menu key, Shift+F10</th><td>Move the focused user or project to the trash (after the confirmation) · open its menu.</td></tr>
+    <tr><th>Esc · Alt+Left</th><td>Close what is open; otherwise step out of the project.</td></tr>
     <tr><th>Ctrl+,</th><td>Settings.</td></tr>
     </tbody>
   </table></div>
@@ -176,7 +176,7 @@
     <thead><tr><th>Part</th><th>Decision</th></tr></thead>
     <tbody>
     <tr><th>Typeface</th><td>Inter, shipped with the app (four weights, SIL OFL licence kept with the files), with digits of equal width so counts and dates line up. Settings can switch to the system's font; everything follows at once. Sizes, as in the reference: 28 bold for the page title, 16 for a card's title, 14 for names, 13 for text, 12 for details, 11 capitals for section labels.</td></tr>
-    <tr><th>Colour</th><td>Lab blue stays the only accent. Four surfaces: side bar, canvas, card, overlay. Three text levels. A soft accent for selection rings and tags. People's badges are neutral, and the chosen user's is the accent, as in the reference. Every pair that carries text is tested for contrast in both schemes, as now.</td></tr>
+    <tr><th>Colour</th><td>Lab blue stays the only accent. Four surfaces: side bar, canvas, card, overlay. Three text levels. A soft accent for selection rings and tags. Users' badges are neutral, and the chosen user's is the accent, as in the reference. Every pair that carries text is tested for contrast in both schemes, as now.</td></tr>
     <tr><th>Shape</th><td>Radius 6 for tags and keys, 10 for buttons, fields and rows, 14 for cards and overlays. Controls are 34 high, the header's main button 40, a user's row in the side bar 52. A 4-pixel grid; 28 around the content, 14 between cards.</td></tr>
     <tr><th>Selection and focus</th><td>Selected: an accent border with a soft 3-pixel ring. Keyboard focus: a solid 2-pixel accent ring with a gap, on anything, and never on a mouse click. The two never look alike.</td></tr>
     <tr><th>Depth</th><td>Cards are flat with a hairline. Only things that float (finder, menus, sheets, dialogs) cast a shadow, over a dimmed frame. Shadows are drawn from plain shapes, so the off-screen tests and any graphics card show the same thing.</td></tr>
@@ -192,11 +192,11 @@
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th></th><th>What</th></tr></thead>
     <tbody>
-    <tr><th>New components</th><td>The frame (side bar, header, status line), side-bar row, person badge, selectable card and its keyboard grid, tag, key cap, number with label, steps, menu, segmented switch, finder, shadow.</td></tr>
+    <tr><th>New components</th><td>The frame (side bar, header, status line), side-bar row, user badge, selectable card and its keyboard grid, tag, key cap, number with label, steps, menu, segmented switch, finder, shadow.</td></tr>
     <tr><th>Restyled</th><td>Button, text field, dialog, confirmation, message, tooltip, busy indicator: new radii, heights and type; same behaviour and the same tests.</td></tr>
-    <tr><th>New in the bridges</th><td>Initials and a badge colour for each user; a finder that ranks users and groups by name; "show in the file manager" for a user and a group; the font setting. Generated types and both languages follow.</td></tr>
+    <tr><th>New in the bridges</th><td>Initials and a badge colour for each user; a finder that ranks users and projects by name; "show in the file manager" for a user and a project; the font setting. Generated types and both languages follow.</td></tr>
     <tr><th>Kept as it is</th><td>The theme as the only place for colours and sizes, the lint checks, the rule that nothing is deleted, the confirmations with their counts, the warnings for an unusable data folder and damaged settings, the picture tool, the tests' way of driving the window.</td></tr>
-    <tr><th>Removed</th><td>The Users, Groups and Settings screens of M4 and the components only they used (list, list row, page header, combo box if nothing else needs it), with their tests. No dead code stays.</td></tr>
+    <tr><th>Removed</th><td>The Users, Projects and Settings screens of M4 and the components only they used (list, list row, page header, combo box if nothing else needs it), with their tests. No dead code stays.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -207,11 +207,11 @@
     <thead><tr><th>No.</th><th>Requirement</th><th>Checked by</th></tr></thead>
     <tbody>
     <tr><th>L1</th><td>One frame: the side bar, header and status line have the same place and size on every screen and in every state.</td><td>A test comparing their geometry across all states</td></tr>
-    <tr><th>L2</th><td>The app opens with the last user chosen and the last group focused; one Enter opens that bench. With no history, the first user and no group; with no user, the welcome.</td><td>Screen tests from each starting point</td></tr>
-    <tr><th>L3</th><td>The side bar lists users at start and the group's contents inside a group, with the session card; Esc steps out.</td><td>Screen tests</td></tr>
+    <tr><th>L2</th><td>The app opens with the last user chosen and the last project focused; one Enter opens that bench. With no history, the first user and no project; with no user, the welcome.</td><td>Screen tests from each starting point</td></tr>
+    <tr><th>L3</th><td>The side bar lists users at start and the project's contents inside a project, with the side bar card; Esc steps out.</td><td>Screen tests</td></tr>
     <tr><th>L4</th><td>Every action has a key (the table above), focus is always visible and never lost, and the status line shows exactly the keys that work in the current state.</td><td>Screen tests walking each state by keyboard; a test that each hinted key does what it says</td></tr>
-    <tr><th>L5</th><td>The finder opens on Ctrl+K or on typing, finds users, groups and commands by name, best match first, and Enter goes there.</td><td>Bridge tests for ranking; screen tests</td></tr>
-    <tr><th>L6</th><td>Each user and group has a menu, reachable by button, right click and Menu key, with the same entries as its keys.</td><td>Screen tests</td></tr>
+    <tr><th>L5</th><td>The finder opens on Ctrl+K or on typing, finds users, projects and commands by name, best match first, and Enter goes there.</td><td>Bridge tests for ranking; screen tests</td></tr>
+    <tr><th>L6</th><td>Each user and project has a menu, reachable by button, right click and Menu key, with the same entries as its keys.</td><td>Screen tests</td></tr>
     <tr><th>L7</th><td>Settings: language, appearance, font and data folder, on one sheet, applied at once and kept. The sheet opens from anywhere and returns focus where it was.</td><td>Screen and bridge tests</td></tr>
     <tr><th>L8</th><td>Inter ships with its licence and is used on all three systems; the font setting switches the whole window; digits are of equal width.</td><td>A test that the family resolves and weights differ; a width test on digits</td></tr>
     <tr><th>L9</th><td>Every colour, size, radius and duration is a token; the contrast tests cover the new pairs, badges included; no shader is used.</td><td>The lint and theme tests, extended</td></tr>
@@ -229,7 +229,7 @@
     <thead><tr><th>Question</th><th>Answer</th></tr></thead>
     <tbody>
     <tr><th>The direction</th><td>"Let's go for the Frame look." (chat, 2026-11-28), after seeing seven directions.</td></tr>
-    <tr><th>Q1 · The side bar inside a group</th><td>The group's contents under the session card, as Frame draws it.</td></tr>
+    <tr><th>Q1 · The side bar inside a project</th><td>The project's contents under the side bar card, as Frame draws it.</td></tr>
     <tr><th>Q2 · The mark</th><td>The V-shaped transfer curve of the reference.</td></tr>
     <tr><th>From <a class="link" href="m4_look.html">m4_look.html</a></th><td>One start screen; Inter shipped, with a setting to use the system font; built as its own step after M4.</td></tr>
     </tbody>
@@ -255,7 +255,8 @@
 
 </main>
 <script type="application/json" data-lavish-revisions>
-[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T18:36:00Z", "summary": "Frame chosen after seven directions; reference added" }]
+[{ "id": "r1", "label": "Version 1.0", "timestamp": "2026-11-28T18:36:00Z", "summary": "Frame chosen after seven directions; reference added" },
+ { "id": "r2", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
 (function () {
@@ -268,10 +269,10 @@
     const runs = (n) => (n === 0 ? T("No runs yet", "Ancora nessuna misura") : n + " " + (o.it ? (n === 1 ? "misura" : "misure") : n === 1 ? "run" : "runs"));
     const foot = '<div class="foot"><span class="chip">' + T("EN", "IT") + ' ▾</span><span class="chip">' + (o.dark ? "☾" : "☀") + '</span><span class="chip" style="margin-left:auto">⚙ ' + T("Settings", "Impostazioni") + "</span></div>";
     let side = '<div class="brand">' + MARK + "NanoApp</div>";
-    if (o.side === "group") {
-      side += '<div class="it sm" style="color:var(--muted)"><span class="ic">‹</span>' + T("Groups", "Gruppi") + '<span class="tr"><kbd>Esc</kbd></span></div>' +
+    if (o.side === "project") {
+      side += '<div class="it sm" style="color:var(--muted)"><span class="ic">‹</span>' + T("Projects", "Progetti") + '<span class="tr"><kbd>Esc</kbd></span></div>' +
         '<div class="ctx"><span class="av" style="background:' + P[0][3] + '">AR</span><div><small>Anna Rossi</small><b>Transfer curves</b></div></div>' +
-        '<div class="lbl">' + T("In this group", "In questo gruppo") + "</div>" +
+        '<div class="lbl">' + T("In this project", "In questo progetto") + "</div>" +
         '<div class="it sm on"><span class="ic">⚗</span><b>' + T("Bench", "Banco") + "</b></div>" +
         '<div class="it sm dim"><span class="ic">▷</span><b>' + T("Experiments", "Esperimenti") + "</b></div>" +
         '<div class="it sm dim"><span class="ic">≡</span><b>' + T("Runs", "Misure") + '</b><span class="tr">9</span></div>';
@@ -283,39 +284,39 @@
     const search = '<div class="sr">⌕ ' + T("Find", "Cerca") + "<kbd>Ctrl K</kbd></div>";
     const hints = (a) => '<div class="st">' + a.map((h) => "<span><kbd>" + h[0] + "</kbd>" + h[1] + "</span>").join("") + '<span class="r">' + (o.content === "bench" ? '<span style="color:var(--faint)">' + T("No instruments yet", "Ancora nessuno strumento") + "</span>" : "") + "</span></div>";
     let ct = "";
-    if (o.content === "groups") {
-      ct = '<div class="hd"><div><div class="crumb">' + P[sel][1] + "</div><h4>" + T("Experiment groups", "Gruppi di esperimenti") + "</h4></div>" + search + '<div class="bt">+ ' + T("New group", "Nuovo gruppo") + "</div></div>" +
-        '<div class="bd"><div class="stats"><div><b>14</b>' + T("runs", "misure") + "</div><div><b>4</b>" + T("groups", "gruppi") + "</div><div><b>" + date(21, 4) + "</b>" + T("last run", "ultima misura") + '</div></div><div class="grid">' +
+    if (o.content === "projects") {
+      ct = '<div class="hd"><div><div class="crumb">' + P[sel][1] + "</div><h4>" + T("Projects", "Progetti") + "</h4></div>" + search + '<div class="bt">+ ' + T("New project", "Nuovo progetto") + "</div></div>" +
+        '<div class="bd"><div class="stats"><div><b>14</b>' + T("runs", "misure") + "</div><div><b>4</b>" + T("projects", "progetti") + "</div><div><b>" + date(21, 4) + "</b>" + T("last run", "ultima misura") + '</div></div><div class="grid">' +
         G.map((g, i) => '<div class="g' + (i === 0 ? " on" : "") + '">' + (i === 0 || (o.over === "menu" && i === 1) ? '<span class="dots">⋯</span>' : "") + "<b>" + g[0] + "</b><small>" + (g[1] ? T("in ", "in ") + g[1] : T("Top level", "Primo livello")) + '</small><div class="row"><span class="tag">' + runs(g[2]) + "</span>" + date(g[3], g[4]) + (i === 0 ? '<span class="go">' + T("Open", "Apri") + " <kbd>↵</kbd></span>" : "") + "</div></div>").join("") +
-        '<div class="g new">+ ' + T("New group", "Nuovo gruppo") + "</div></div></div>" +
-        hints([["↑↓←→", T("move", "sposta")], ["↵", T("open", "apri")], ["Ctrl N", T("new group", "nuovo gruppo")], ["Del", T("to the trash", "nel cestino")]]);
-    } else if (o.content === "first" || o.content === "nogroups") {
+        '<div class="g new">+ ' + T("New project", "Nuovo progetto") + "</div></div></div>" +
+        hints([["↑↓←→", T("move", "sposta")], ["↵", T("open", "apri")], ["Ctrl N", T("new project", "nuovo progetto")], ["Del", T("to the trash", "nel cestino")]]);
+    } else if (o.content === "first" || o.content === "noprojects") {
       const first = o.content === "first";
-      ct = '<div class="hd"><div><div class="crumb">' + (first ? "Documents <i>›</i> NanoApp" : P[sel][1]) + "</div><h4>" + (first ? T("Welcome to NanoApp", "Benvenuti in NanoApp") : T("Experiment groups", "Gruppi di esperimenti")) + "</h4></div>" + (first ? "" : search) + '<div class="bt" style="' + (first ? "margin-left:auto" : "") + '">+ ' + (first ? T("New user", "Nuovo utente") : T("New group", "Nuovo gruppo")) + "</div></div>" +
-        '<div class="bd"><div style="color:var(--muted);max-width:520px">' + (first ? T("Three steps to the first measurement. Everything you make is kept in the data folder above; nothing is ever deleted from here.", "") : T("Chiara has no experiment group yet. A group holds the runs of one sample, device or study.", "")) + '</div><div class="steps">' +
-        '<div class="step' + (first ? " on" : "") + '"><i class="' + (first ? "" : "ok") + '">' + (first ? "1" : "✓") + "</i><b>" + T("Add yourself", "") + "</b><span>" + T("Your measurements are kept in a folder of your own.", "") + "</span></div>" +
-        '<div class="step' + (first ? " dim" : " on") + '"><i>2</i><b>' + T("Make an experiment group", "") + "</b><span>" + T("One per sample, device or study.", "") + "</span></div>" +
+      ct = '<div class="hd"><div><div class="crumb">' + (first ? "Documents <i>›</i> NanoApp" : P[sel][1]) + "</div><h4>" + (first ? T("Welcome to NanoApp", "Benvenuti in NanoApp") : T("Projects", "Progetti")) + "</h4></div>" + (first ? "" : search) + '<div class="bt" style="' + (first ? "margin-left:auto" : "") + '">+ ' + (first ? T("New user", "Nuovo utente") : T("New project", "Nuovo progetto")) + "</div></div>" +
+        '<div class="bd"><div style="color:var(--muted);max-width:520px">' + (first ? T("Three steps to the first run. Everything you make is kept in the data folder above; nothing is ever deleted from here.", "") : T("Chiara has no project yet. A project holds the runs of one sample, device or study.", "")) + '</div><div class="steps">' +
+        '<div class="step' + (first ? " on" : "") + '"><i class="' + (first ? "" : "ok") + '">' + (first ? "1" : "✓") + "</i><b>" + T("Add yourself", "") + "</b><span>" + T("Your runs are kept in a folder of your own.", "") + "</span></div>" +
+        '<div class="step' + (first ? " dim" : " on") + '"><i>2</i><b>' + T("Make a project", "") + "</b><span>" + T("One per sample, device or study.", "") + "</span></div>" +
         '<div class="step dim"><i>3</i><b>' + T("Set up the bench", "") + "</b><span>" + T("Instruments, channels and safety limits.", "") + "</span></div></div></div>" +
-        hints(first ? [["↵", T("new user", "")], ["Ctrl ,", T("settings", "")]] : [["Ctrl N", T("new group", "")], ["←", T("users", "")]]);
+        hints(first ? [["↵", T("new user", "")], ["Ctrl ,", T("settings", "")]] : [["Ctrl N", T("new project", "")], ["←", T("users", "")]]);
     } else if (o.content === "bench") {
       ct = '<div class="hd"><div><div class="crumb">Anna Rossi <i>›</i> Transfer curves</div><h4>' + T("Bench", "Banco") + "</h4></div>" + search + "</div>" +
         '<div class="bd"><div style="color:var(--muted);max-width:520px">' + T("The bench comes with the next milestone: instruments, channels and safety limits will be set up here.", "") + '</div><div class="steps">' +
-        '<div class="step"><i class="ok">✓</i><b>Anna Rossi</b><span>' + T("User", "") + '</span></div><div class="step"><i class="ok">✓</i><b>Transfer curves</b><span>' + T("Experiment group, 9 runs", "") + '</span></div><div class="step on"><i>3</i><b>' + T("Set up the bench", "") + "</b><span>" + T("Coming next.", "") + "</span></div></div></div>" +
-        hints([["Esc", T("groups", "")], ["Ctrl K", T("find", "")]]);
+        '<div class="step"><i class="ok">✓</i><b>Anna Rossi</b><span>' + T("User", "") + '</span></div><div class="step"><i class="ok">✓</i><b>Transfer curves</b><span>' + T("Project, 9 runs", "") + '</span></div><div class="step on"><i>3</i><b>' + T("Set up the bench", "") + "</b><span>" + T("Coming next.", "") + "</span></div></div></div>" +
+        hints([["Esc", T("projects", "")], ["Ctrl K", T("find", "")]]);
     }
     let ov = "";
     if (o.over === "palette") ov = '<div class="ov"><div class="pop pal"><div class="in">⌕ <span>tra</span><span style="color:var(--faint)">|</span></div>' +
-      '<div class="r on"><span class="ic">▦</span><div><b>Transfer curves</b> <small>· Anna Rossi › Graphene FETs</small></div><span class="tr">' + T("group", "") + '</span></div>' +
-      '<div class="r"><span class="ic">▦</span><div><b>Transport, cold</b> <small>· Bruno Verdi</small></div><span class="tr">' + T("group", "") + '</span></div>' +
+      '<div class="r on"><span class="ic">▦</span><div><b>Transfer curves</b> <small>· Anna Rossi › Graphene FETs</small></div><span class="tr">' + T("project", "") + '</span></div>' +
+      '<div class="r"><span class="ic">▦</span><div><b>Transport, cold</b> <small>· Bruno Verdi</small></div><span class="tr">' + T("project", "") + '</span></div>' +
       '<div class="r"><span class="ic">🗑</span><div>' + T("Move “Transfer curves” to the trash", "") + '</div><span class="tr">' + T("command", "") + '</span></div>' +
       '<div class="ft"><span><kbd>↑↓</kbd>' + T("choose", "") + "</span><span><kbd>↵</kbd>" + T("go", "") + "</span><span><kbd>Esc</kbd>" + T("close", "") + "</span></div></div></div>";
-    if (o.over === "menu") ov = '<div class="pop menu"><div class="on">' + T("Open bench", "") + "<kbd>↵</kbd></div><div>" + T("New group inside", "") + "</div><div>" + T("Show in the file manager", "") + '</div><hr><div class="dg">' + T("Move to the trash", "") + "<kbd>Del</kbd></div></div>";
+    if (o.over === "menu") ov = '<div class="pop menu"><div class="on">' + T("Open bench", "") + "<kbd>↵</kbd></div><div>" + T("New project inside", "") + "</div><div>" + T("Show in the file manager", "") + '</div><hr><div class="dg">' + T("Move to the trash", "") + "<kbd>Del</kbd></div></div>";
     if (o.over === "settings") ov = '<div class="ov c"><div class="pop set"><h5>' + T("Settings", "") + "</h5>" +
       '<div class="rw"><div><b>' + T("Language", "") + '</b></div><div class="seg"><span class="on">English</span><span>Italiano</span></div></div>' +
       '<div class="rw"><div><b>' + T("Appearance", "") + "</b><small>" + T("Kept for each user.", "") + '</small></div><div class="seg"><span>' + T("System", "") + '</span><span class="on">☀ ' + T("Light", "") + "</span><span>☾ " + T("Dark", "") + "</span></div></div>" +
       '<div class="rw"><div><b>' + T("Font", "") + "</b><small>" + T("Inter looks the same on every computer.", "") + '</small></div><div class="seg"><span class="on">Inter</span><span>' + T("System", "") + "</span></div></div>" +
       '<div class="rw"><div><b>' + T("Data folder", "") + "</b><small>/home/lab/Documents/NanoApp</small></div><span class=\"bt pl\">" + T("Change…", "") + '</span><span class="bt pl">' + T("Open", "") + "</span></div></div></div>";
-    if (o.over === "remove") ov = '<div class="ov c"><div class="pop dlg"><h5>' + T("Remove the group", "Rimuovi il gruppo") + "</h5><p>" + T("", "Rimuovere Transfer curves? La cartella, con 9 misure, va nel cestino. Niente viene eliminato in modo definitivo.") + '</p><div class="bs"><span class="bt pl ring">' + T("Cancel", "Annulla") + '</span><span class="bt dg">' + T("Move to the trash", "Sposta nel cestino") + "</span></div></div></div>";
+    if (o.over === "remove") ov = '<div class="ov c"><div class="pop dlg"><h5>' + T("Remove the project", "Rimuovi il progetto") + "</h5><p>" + T("", "Rimuovere Transfer curves? La cartella, con 9 misure, va nel cestino. Niente viene eliminato in modo definitivo.") + '</p><div class="bs"><span class="bt pl ring">' + T("Cancel", "Annulla") + '</span><span class="bt dg">' + T("Move to the trash", "Sposta nel cestino") + "</span></div></div></div>";
     return '<div class="mk' + (o.dark ? " dark" : "") + '"><aside class="sb">' + side + foot + '</aside><section class="ct">' + ct + "</section>" + ov + "</div>";
   }
   document.querySelectorAll("[data-mk]").forEach((el) => { el.innerHTML = mk(JSON.parse(el.dataset.mk)); });

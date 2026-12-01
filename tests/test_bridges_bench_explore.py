@@ -16,7 +16,7 @@ from tests.bridges_support import (
     FakeLive,
     Set,
     blank_view,
-    enter_group,
+    enter_project,
     settle,
     until,
 )
@@ -56,7 +56,7 @@ def started(
             setattr(live, name, value)
 
     fake_live.setup = setup
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.active, what="the bench open")
     return fake_live.live
 
@@ -331,18 +331,20 @@ def test_cancel_leave_goes_back_to_the_bench_and_the_zero_goes_on(
     assert not bench.closing and bench.active and not bench.stuck
     assert not bench._close_timer.isActive()
     assert bench.zeroing and bench.zeroRemaining == 8  # the zero goes on in the core
-    assert len(closing) == 2 and left == [] and bench_set.shell.group == "g"
+    assert len(closing) == 2 and left == [] and bench_set.shell.project == "g"
     gate.set()
     live.fire()
     until(lambda: not bench.zeroing, what="the zero to end")
     settle()
     # The change is dropped: the end of the zero does not leave, nor close.
-    assert live.called("close") == [] and bench_set.shell.group == "g" and bench.active
+    assert (
+        live.called("close") == [] and bench_set.shell.project == "g" and bench.active
+    )
     assert len(fake_live.made) == 1 and left == []
     # A later way out starts again, and works.
     bench.leave()
     until(lambda: left, what="the later leave")
-    assert live.called("close") == [()] and bench_set.shell.group == ""
+    assert live.called("close") == [()] and bench_set.shell.project == ""
 
 
 def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
@@ -355,7 +357,7 @@ def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
     bench.leaveAnyway()
     until(lambda: left, what="the leave")
     settle()
-    assert live.called("close") == [()] and bench_set.shell.group == ""
+    assert live.called("close") == [()] and bench_set.shell.project == ""
     assert not bench.closing and not bench.active and not bench.stuck
     assert bench.notSafe == [] and len(fake_live.made) == 1
     assert not bench._close_timer.isActive()
@@ -393,7 +395,7 @@ def test_a_zero_that_ends_while_the_person_cancels_loses_to_the_cancel(
     assert not bench.closing and bench.active
     settle()
     settle()
-    assert live.called("close") == [] and left == [] and bench_set.shell.group == "g"
+    assert live.called("close") == [] and left == [] and bench_set.shell.project == "g"
     assert not bench.closing and not bench.stuck and len(fake_live.made) == 1
 
 
@@ -410,7 +412,7 @@ def test_a_zero_that_ends_while_the_person_leaves_anyway_closes_once(
     bench.leaveAnyway()
     until(lambda: left, what="the leave")
     settle()
-    assert live.called("close") == [()] and bench_set.shell.group == ""
+    assert live.called("close") == [()] and bench_set.shell.project == ""
     assert len(left) == 1 and not bench.closing
 
 
@@ -459,7 +461,7 @@ def test_two_calls_do_one_thing(bench_set: Set, fake_live: FakeFactory) -> None:
     assert len(closing) == 2 and not bench.closing
     bench.leaveAnyway()  # after a cancel: no way out is on its way, nothing happens
     settle()
-    assert not bench.closing and left == [] and bench_set.shell.group == "g"
+    assert not bench.closing and left == [] and bench_set.shell.project == "g"
     assert live.called("zero") == [()] and live.called("close") == []
     leaving(bench_set, live)
     bench.leaveAnyway()
@@ -468,7 +470,7 @@ def test_two_calls_do_one_thing(bench_set: Set, fake_live: FakeFactory) -> None:
     until(lambda: left, what="the leave")
     settle()
     assert live.called("close") == [()] and len(left) == 1
-    assert bench_set.shell.group == ""
+    assert bench_set.shell.project == ""
 
 
 def test_cancel_leave_during_the_close_changes_nothing(
@@ -484,7 +486,7 @@ def test_cancel_leave_during_the_close_changes_nothing(
     assert bench.closing
     close_gate.set()
     until(lambda: left, what="the leave")
-    assert bench_set.shell.group == "" and not bench.active
+    assert bench_set.shell.project == "" and not bench.active
 
 
 def test_cancel_and_leave_anyway_with_nothing_to_leave_do_nothing(
@@ -495,7 +497,7 @@ def test_cancel_and_leave_anyway_with_nothing_to_leave_do_nothing(
     bench.cancelLeave()
     bench.leaveAnyway()
     settle()
-    assert bench.active and not bench.closing and bench_set.shell.group == "g"
+    assert bench.active and not bench.closing and bench_set.shell.project == "g"
     assert live.called("zero") == [] and live.called("close") == []
 
 
@@ -578,7 +580,7 @@ def test_a_close_that_says_a_reason_is_told_once_with_it(
     until(lambda: told, what="the message")
     settle()
     assert told == [("leave", "close-failed", reason)]
-    assert bench_set.shell.group == "" and live.called("close") == [()]
+    assert bench_set.shell.project == "" and live.called("close") == [()]
 
 
 @pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])

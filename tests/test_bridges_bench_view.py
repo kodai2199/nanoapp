@@ -24,7 +24,7 @@ from nanoapp_core.live import (
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
 
-from tests.bridges_support import FakeFactory, Set, blank_view, enter_group, until
+from tests.bridges_support import FakeFactory, Set, blank_view, enter_project, until
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -244,8 +244,8 @@ def test_the_roles() -> None:
         "accepted": False,
         "warningRemaining": -1,
         "readings": [
-            {"name": "voltage", "value": "0.100", "unit": "V"},
-            {"name": "current", "value": "48.3", "unit": "nA"},
+            {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
+            {"name": "current", "value": "48.3", "unit": "nA", "set": False},
         ],
         "readAt": stamp,
         "canSet": True,
@@ -282,7 +282,9 @@ def test_a_role_with_nothing_bound_or_missing() -> None:
         "smu9",
     )
     assert (shown["canSet"], shown["cannotSetWhy"]) == (False, "not-bound")
-    assert shown["readings"] == [{"name": "voltage", "value": DASH, "unit": "V"}]
+    assert shown["readings"] == [
+        {"name": "voltage", "value": DASH, "unit": "V", "set": False}
+    ]
     assert shown["limits"] == [] and shown["accepted"] is True
     assert shown["output"] == {"value": DASH, "unit": "V"}  # nothing set by hand yet
 
@@ -348,7 +350,10 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         ),
     )
     shown = convert(view, {}, {})
-    assert shown["ready"] is True and shown["nextStep"] == "connect"
+    assert shown["ready"] is True and shown["todo"] == {
+        "code": "choose-channel",
+        "name": "gate",
+    }
     assert shown["waiting"] == [
         {"code": "no-instrument", "role": "", "instrument": ""},
         {"code": "no-channel", "role": "", "instrument": ""},
@@ -458,7 +463,7 @@ def shown_bench(bench_set: Set, fake_live: FakeFactory) -> Any:
         waiting=(),
     )
     fake_live.setup = lambda live: setattr(live, "current", view)
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: bench_set.bench.active and bench_set.bench.roles, what="the view")
     return fake_live.live
 
@@ -468,7 +473,7 @@ def test_the_properties_show_the_view_once_open(
 ) -> None:
     shown_bench(bench_set, fake_live)
     bench = bench_set.bench
-    assert bench.ready is True and bench.nextStep == ""
+    assert bench.ready is True and bench.todo == {"code": "set-limits", "name": "gate"}
     assert [i["name"] for i in bench.instruments] == ["smu1"]
     assert [r["name"] for r in bench.roles] == ["gate"]
     assert [s["name"] for s in bench.statusItems] == ["smu1"]
@@ -511,18 +516,16 @@ def test_an_instrument_change_says_instruments_and_status_items(
         "canZeroChanged",
         "instrumentsChanged",
         "statusItemsChanged",
+        "stepsChanged",
+        "todoChanged",
     ]
     assert bench_set.bench.statusItems[0]["status"] == "bad"
 
 
-def test_ready_and_next_step_and_waiting_each_alone(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
+def test_ready_and_waiting_each_alone(bench_set: Set, fake_live: FakeFactory) -> None:
     live = shown_bench(bench_set, fake_live)
     fired = spy(bench_set.bench)
-    live.current = replace(
-        live.current, ready=False, next="connect", waiting=(Reason("zeroing"),)
-    )
+    live.current = replace(live.current, ready=False, waiting=(Reason("zeroing"),))
     threading.Thread(target=live.fire, args=("ready",)).start()
-    until(lambda: len(fired) >= 3, what="the change")
-    assert sorted(fired) == ["nextStepChanged", "readyChanged", "waitingChanged"]
+    until(lambda: len(fired) >= 2, what="the change")
+    assert sorted(fired) == ["readyChanged", "waitingChanged"]

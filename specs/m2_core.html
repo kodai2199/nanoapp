@@ -83,7 +83,7 @@ pre[data-code] { background: var(--color-base-200, #171618); border-radius: .5re
   <h2 class="text-2xl font-bold">The bench: which instrument plays which role</h2>
   <p class="max-w-3xl">The core must be told which instruments exist, their limits, and which channel plays each role of the experiment. The window for this is M5. In M2 it is a small file, used by the command line and by the tests. Its format is provisional and M5 may change it.</p>
 <pre data-code><code>[instruments.smu1]
-driver  = "sim-source-meter"        # a plugin found above
+plugin  = "sim-source-meter"        # a plugin found above
 address = "SIM::1"
 
 [instruments.smu1.limits]           # per instrument, or per channel
@@ -122,7 +122,7 @@ smu1   sim-source-meter   SIM::1     connected       Simulated source meter
 smu2   keithley-2612      GPIB0::26  not reachable   no answer within 10 s
 </code></pre>
   </div>
-  <div class="rounded-box bg-base-200 p-4 max-w-3xl"><h3 class="font-semibold">An instrument with no limits</h3><p class="opacity-85">The core refuses to start a run on it unless the caller states that the operator accepted (rule A8). The 10-second warning screen is M5. On the M2 command line the acceptance is a flag that has to be typed in full: <code class="p">--accept-no-limits</code>.</p></div>
+  <div class="rounded-box bg-base-200 p-4 max-w-3xl"><h3 class="font-semibold">An instrument with no limits</h3><p class="opacity-85">The core refuses to start a run on it unless the caller states that the user accepted (rule A8). The 10-second warning screen is M5. On the M2 command line the acceptance is a flag that has to be typed in full: <code class="p">--accept-no-limits</code>.</p></div>
 </section>
 
 <section class="space-y-4" id="run">
@@ -217,7 +217,7 @@ smu2   keithley-2612      GPIB0::26  not reachable   no answer within 10 s
     <tr id="f14"><th>F14</th><td>An experiment that ignores Stop is killed after the grace time, and the run still ends safe.</td><td>A test with an experiment stuck in a loop with no checkpoint</td><td>A8</td></tr>
     <tr id="f15"><th>F15</th><td>When the app is killed, no worker outlives it, and every instrument is brought to its safe state by its own driver worker.</td><td>The M0 orphan test, moved to the core and extended to read the voltages</td><td>A8</td></tr>
     <tr id="f16"><th>F16</th><td>Only the transitions in the picture happen. Every change of state is an event. A start that needs a busy instrument is refused with a message. Stop works in every state.</td><td>Tests of the state machine, with no process involved</td><td>A8</td></tr>
-    <tr id="f17"><th>F17</th><td>A run on an instrument with no limits is refused unless the caller states the operator accepted.</td><td>A test of both cases</td><td>A8</td></tr>
+    <tr id="f17"><th>F17</th><td>A run on an instrument with no limits is refused unless the caller states the user accepted.</td><td>A test of both cases</td><td>A8</td></tr>
     <tr id="f18" data-lavish-revision="r1"><th>F18</th><td><code class="p">python -m nanoapp_core</code> offers <code class="p">plugins</code>, <code class="p">bench</code> and <code class="p">run</code>. A run prints progress and points; Ctrl+C is Stop; the exit code tells done, aborted and failed apart.</td><td>Tests that start the command on the repository's two plugins</td><td>A1, A10</td></tr>
     <tr id="f19"><th>F19</th><td>A plugin not declared for this operating system gives a warning, and the run carries on.</td><td>A test with a manifest listing another system</td><td>A12</td></tr>
     <tr id="f20"><th>F20</th><td>The core has no Qt and no instrument name in it. Its tests need no display, no instrument and no network, and write only in temporary folders. They pass on Linux, Windows and macOS.</td><td>The boundary test; CI on the three systems</td><td>A5, A7, A12</td></tr>
@@ -275,7 +275,8 @@ smu2   keithley-2612      GPIB0::26  not reachable   no answer within 10 s
 </main>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Draft 0.2", "timestamp": "2026-11-28T08:23:00Z", "summary": "Instrument states: reachable and responding, shown by a bench command (F22, F23)" },
- { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T08:40:00Z", "summary": "Q1 to Q3 recorded; approved" }]
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-11-28T08:40:00Z", "summary": "Q1 to Q3 recorded; approved" },
+ { "id": "r3", "label": "Words", "timestamp": "2026-11-30T23:50:00Z", "summary": "Words: one name per concept (m6_words)" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

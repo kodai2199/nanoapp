@@ -5,17 +5,19 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// The side bar of the frame. At start it lists the users; inside a group it shows the session and what the
-// group holds. The foot (Settings, language, appearance) is the same in every state.
+// The side bar of the frame. At start it lists the users; inside a project it shows the session and what the
+// project holds. The foot (Settings, language, appearance) is the same in every state.
 AppSidebar {
     id: root
     objectName: "sidebar"
 
     name: qsTr("NanoApp")
-    property bool inGroup: false
+    property bool inProject: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
+    // The focus is on a user's row: Enter shows that user's projects.
+    readonly property bool onUser: Window.window?.activeFocusItem?.objectName === "userRow"
 
     // The user's row was activated: Enter or double click.
     signal userOpened(string folder)
@@ -25,15 +27,25 @@ AppSidebar {
     signal removeUser(var row)
     signal userMenu(var row, Item anchor, point where)
     signal settings
+    signal help
+    // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.section).
+    signal sectionChosen(string name)
     signal back
+    // The user and project card was activated: its menu opens at `where` of `anchor`.
+    signal cardMenu(Item anchor, point where)
     // Right leaves the side bar for the content.
     signal enterContent
     // Tab order across the frame: the item Tab goes to from the last row of the top part (the start's first
-    // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a group.
+    // item) and the item Shift+Tab goes to from the foot (the start's last one); none inside a project.
     property Item afterTop
     property Item beforeFoot
-    readonly property Item lastTop: root.inGroup ? benchRow : newUserRow
-    readonly property Item firstFoot: root.inGroup ? backRow : settingsRow
+    // The run bar, when it shows: it comes first in the Tab order, before the first row of the top.
+    property RunBar runBar
+    readonly property bool barShown: root.runBar !== null && root.runBar.visible
+    readonly property Item firstStop: root.inProject ? card : usersLabel.plus
+    readonly property Item lastTop: root.inProject ? runsRow : newUserRow
+    readonly property Item firstFoot: settingsRow
+    readonly property Item lastFoot: schemeSwitch
 
     function dateOf(text, format) {
         return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
@@ -61,8 +73,8 @@ AppSidebar {
         return found.sort((a, b) => a.mapToItem(root, 0, 0).y - b.mapToItem(root, 0, 0).y)
     }
 
-    readonly property var topNames: ["userRow", "newUserRow", "benchRow"]  // lint-ok: a code or a format, not shown
-    readonly property var footNames: ["backRow", "settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
+    readonly property var topNames: ["userRow", "newUserRow", "userProjectCard", "backRow", "benchRow", "experimentsRow", "runsRow"]  // lint-ok: a code or a format, not shown
+    readonly property var footNames: ["settingsRow", "languageSwitch", "schemeSwitch"]  // lint-ok: a code or a format, not shown
 
     function focusRow(index) {
         const rows = root.zone(root.topNames)
@@ -86,9 +98,18 @@ AppSidebar {
             rows[0].forceActiveFocus(reason ?? Qt.TabFocusReason)
     }
 
+    // The row of the section that is shown.
+    function focusSection(reason) {
+        const rows = root.zone(["benchRow", "experimentsRow", "runsRow"])  // lint-ok: a name or a tone code, not shown
+        const row = rows.find(item => item.selected) ?? rows[0]
+        if (row)
+            row.forceActiveFocus(reason ?? Qt.TabFocusReason)
+    }
+
     // Move the focus up or down the rows of the zone it is in.
     function step(by) {
-        const current = Window.window.activeFocusItem
+        const focused = Window.window.activeFocusItem
+        const current = focused?.objectName === "helpRow" ? settingsRow : focused
         for (const names of [root.topNames, root.footNames]) {
             const items = root.zone(names)
             const at = items.indexOf(current)
@@ -103,7 +124,9 @@ AppSidebar {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
             return
         const user = Window.window.activeFocusItem
-        if (event.key === Qt.Key_Up) {
+        if (event.key === Qt.Key_Backtab && root.barShown && user === root.firstStop) {
+            root.runBar.lastItem.forceActiveFocus(Qt.BacktabFocusReason)
+        } else if (event.key === Qt.Key_Up) {
             root.step(-1)
         } else if (event.key === Qt.Key_Down) {
             root.step(1)
@@ -118,8 +141,8 @@ AppSidebar {
 
     AppNavLabel {
         id: usersLabel
-        visible: !root.inGroup
-        text: qsTr("Users")
+        visible: !root.inProject
+        text: qsTr("Who is measuring?")
         actionLabel: qsTr("New user")
         actionEnabled: root.blockedReason === ""
         actionReason: root.blockedReason
@@ -129,7 +152,7 @@ AppSidebar {
         Component.onCompleted: plus.objectName = "newUserPlus"
     }
     Repeater {
-        model: root.inGroup ? [] : Users.users
+        model: root.inProject ? [] : Users.users
 
         AppNavItem {
             id: row
@@ -152,7 +175,7 @@ AppSidebar {
     AppNavItem {
         id: newUserRow
         objectName: "newUserRow"
-        visible: !root.inGroup
+        visible: !root.inProject
         small: true
         title: qsTr("New user")
         iconName: "user-plus"
@@ -164,56 +187,101 @@ AppSidebar {
         onActivated: root.newUser()
     }
 
-    AppSessionCard {
-        visible: root.inGroup
-        caption: qsTr("Session")
+    // The user and the project: a click or Enter opens its menu (All projects, Change user).
+    AppUserProjectCard {
+        id: card
+        objectName: "userProjectCard"
+        visible: root.inProject
         initials: root.chosen?.initials ?? ""
         userName: Shell.userName
-        groupName: Shell.group.split("/").pop()
+        projectName: Shell.project.split("/").pop()
         Layout.fillWidth: true
+        onClicked: root.cardMenu(card, Qt.point(0, card.height))
+        onActivated: root.cardMenu(card, Qt.point(0, card.height))
+    }
+    // The way out of the project, right under the card.
+    AppNavItem {
+        id: backRow
+        objectName: "backRow"
+        visible: root.inProject
+        small: true
+        title: qsTr("All projects")
+        iconName: "arrow-left"
+        keys: [KeyLabels.esc]
+        onClicked: root.back()
+        onActivated: root.back()
     }
     AppNavLabel {
-        visible: root.inGroup
-        text: qsTr("In this group")
+        objectName: "sectionsLabel"
+        visible: root.inProject
+        text: qsTr("In this project")
         Layout.topMargin: Theme.space3
     }
     AppNavItem {
         id: benchRow
         objectName: "benchRow"
-        visible: root.inGroup
+        visible: root.inProject
         title: qsTr("Bench")
+        iconName: "cable"
+        small: true
+        keys: ["1"]
+        selected: Shell.section === "bench"
+        onClicked: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
+    }
+    AppNavItem {
+        id: experimentsRow
+        objectName: "experimentsRow"
+        visible: root.inProject
+        title: qsTr("Experiments")
         iconName: "flask-conical"
-        selected: true
+        small: true
+        keys: ["2"]
+        selected: Shell.section === "experiments"
+        running: Run.busy
+        onClicked: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
+    }
+    AppNavItem {
+        id: runsRow
+        objectName: "runsRow"
+        visible: root.inProject
+        title: qsTr("Runs")
+        iconName: "list"
+        small: true
+        keys: ["3"]
+        selected: Shell.section === "runs"
         KeyNavigation.tab: root.afterTop
+        onClicked: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
+        onActivated: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
     }
     Item {
-        visible: root.inGroup
+        visible: root.inProject
         Layout.fillHeight: true
     }
 
     foot: [
-        AppNavItem {
-            id: backRow
-            objectName: "backRow"
-            visible: root.inGroup
-            small: true
-            title: qsTr("All groups")
-            iconName: "arrow-left"
-            keys: [KeyLabels.esc]
-            KeyNavigation.backtab: root.beforeFoot
-            onClicked: root.back()
-            onActivated: root.back()
-        },
-        AppNavItem {
-            id: settingsRow
-            objectName: "settingsRow"
-            KeyNavigation.backtab: root.beforeFoot
-            small: true
-            title: qsTr("Settings")
-            iconName: "settings"
-            keys: [KeyLabels.ctrlComma]
-            onClicked: root.settings()
-            onActivated: root.settings()
+        RowLayout {
+            spacing: Theme.space1
+
+            AppNavItem {
+                id: settingsRow
+                objectName: "settingsRow"
+                KeyNavigation.backtab: root.beforeFoot
+                small: true
+                title: qsTr("Settings")
+                iconName: "settings"
+                onClicked: root.settings()
+                onActivated: root.settings()
+                Layout.fillWidth: true
+            }
+            // Beside Settings (whose key cap gave way: the Italian title would be cut): the Help sheet (F1). Down and Up treat it as the Settings row.
+            AppIconButton {
+                objectName: "helpRow"
+                label: qsTr("Help")
+                iconName: "circle-question-mark"
+                onClicked: root.help()
+            }
         },
         RowLayout {
             spacing: Theme.space2
@@ -227,9 +295,12 @@ AppSidebar {
                 Layout.fillWidth: true
             }
             AppSegmented {
+                id: schemeSwitch
                 objectName: "schemeSwitch"
                 Keys.onTabPressed: event => {
-                    if (usersLabel.visible)
+                    if (root.barShown)
+                        root.runBar.firstItem.forceActiveFocus(Qt.TabFocusReason)
+                    else if (usersLabel.visible)
                         usersLabel.plus.forceActiveFocus(Qt.TabFocusReason)
                     else
                         root.focusRow(0)

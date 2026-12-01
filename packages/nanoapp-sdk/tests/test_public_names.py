@@ -16,7 +16,7 @@ MODULES = [
     "nanoapp_sdk",
     "nanoapp_sdk.manifest",
     "nanoapp_sdk.params",
-    "nanoapp_sdk.roles",
+    "nanoapp_sdk.kinds",
     "nanoapp_sdk.testing",
 ]
 NAMES_FILE = Path(__file__).resolve().parent.parent / "public_names.txt"

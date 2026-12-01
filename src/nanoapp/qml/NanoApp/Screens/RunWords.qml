@@ -1,0 +1,315 @@
+pragma Singleton
+import QtQuick
+import NanoApp.Bridge
+
+// The words of the runs: what the Runs bridge says in codes (an ending, a tag, a refusal), as the words people
+// read. One word per state, wherever it is shown.
+QtObject {
+    function ending(code) {
+        switch (code) {
+        case "done":
+            return qsTr("Done")
+        case "stopped":
+            return qsTr("Stopped")
+        case "failed":
+            return qsTr("Failed")
+        case "interrupted":
+            return qsTr("Interrupted")
+        case "running":
+            return qsTr("Running")
+        default:
+            return ""
+        }
+    }
+
+    // The tag of a run that ended with an output still live: "Failed · NOT safe".
+    function endingNotSafe(code) {
+        return qsTr("%1 · NOT safe").arg(ending(code))
+    }
+
+    // A run that goes, in one word: what the header's tag and the status line say (the bridge's `state`).
+    function going(code) {
+        switch (code) {
+        case "starting":
+            return qsTr("Starting")
+        case "running":
+            return qsTr("Running")
+        case "paused":
+            return qsTr("Paused")
+        case "stopping":
+            return qsTr("Stopping")
+        case "making safe":
+            return qsTr("Bringing instruments safe")
+        default:
+            return ""
+        }
+    }
+
+    // The ending a run's last `state` says (the core's "aborted" is "stopped"): what `ending` takes.
+    function outcome(state) {
+        return state === "done" ? "done" : state === "aborted" ? "stopped" : state === "failed" ? "failed" : ""  // lint-ok: codes, not shown
+    }
+
+    // What the status line says of a run that goes, on every section ("" when nothing goes).
+    function statusText(state, elapsed) {
+        switch (state) {
+        case "starting":
+            return qsTr("Starting…")
+        case "running":
+            return qsTr("Running %1").arg(duration(elapsed))
+        case "paused":
+            return qsTr("Paused")
+        case "stopping":
+            return qsTr("Stopping…")
+        case "making safe":
+            return qsTr("Bringing instruments safe…")
+        default:
+            return ""
+        }
+    }
+
+    // "CSV, PNG": the formats a run was exported as (`exported`: {kind, name, path} each).
+    function exportedKinds(exported) {
+        const word = kind => kind === "csv" ? "CSV" : kind === "png" ? "PNG" : kind === "feather" ? "Feather" : kind  // lint-ok: file kinds
+        return exported.map(item => word(item.kind)).filter((kind, index, all) => all.indexOf(kind) === index).join(", ")
+    }
+
+    // "CSV and PNG": the formats a run was saved as, for "saved as CSV and PNG".
+    function savedAs(exported) {
+        const kinds = exportedKinds(exported).split(", ").filter(kind => kind !== "")
+        if (kinds.length === 0)
+            return ""
+        const text = kinds.length < 2 ? kinds[0] : qsTr("%1 and %2").arg(kinds.slice(0, -1).join(", ")).arg(kinds[kinds.length - 1])
+        return qsTr("saved as %1").arg(text)
+    }
+
+    // What an ending says of the outputs: they are at zero, are not, or nobody wrote it down.
+    function outputsText(safe) {
+        return safe === true ? qsTr("outputs at zero") : safe === false ? qsTr("NOT safe") : qsTr("safety not recorded")
+    }
+
+    function pointsSaved(count) {
+        return qsTr("%n point(s) saved", "", count)
+    }
+
+    // A held run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
+    function pausedText(rows) {
+        return qsTr("Paused · %1").arg(rows.map(row => qsTr("%1 at %2 %3").arg(row.role).arg(row.value).arg(row.unit)).join(", "))
+    }
+    function goingTone(code) {
+        return code === "running" || code === "starting" ? "accent" : "warning"  // lint-ok: a name or a tone code, not shown
+    }
+
+    // The tone of the tag that carries an ending (AppRunRow and AppResultLine pick their own from the code).
+    function endingTone(code) {
+        return code === "done" ? "success" : code === "stopped" || code === "interrupted" ? "warning"  // lint-ok: a name or a tone code, not shown
+            : code === "running" ? "accent" : "danger"  // lint-ok: a name or a tone code, not shown
+    }
+
+    // The tone AppResultLine draws an ending in.
+    function resultTone(code) {
+        return code === "done" ? "done" : code === "failed" ? "failed" : "stopped"  // lint-ok: a name or a tone code, not shown
+    }
+
+    function tag(code) {
+        switch (code) {
+        case "not-safe":
+            return qsTr("NOT safe")
+        case "simulated":
+            return qsTr("Simulated")
+        case "no-limits":
+            return qsTr("No limits")
+        default:
+            return ""
+        }
+    }
+
+    function tagTone(code) {
+        return code === "not-safe" ? "danger" : code === "no-limits" ? "warning" : "neutral"  // lint-ok: a name or a tone code, not shown
+    }
+
+    // The tags of a row or of an opened run, as AppRunRow takes them: NOT safe first, a run that is going
+    // as a tag of its own (its ending has no word yet).
+    function tags(item) {
+        const found = []
+        for (const code of item.tags)
+            found.push({ text: tag(code), tone: tagTone(code) })
+        if (item.ending === "running")
+            found.push({ text: ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
+        return found
+    }
+
+    // Seconds as "00:38" (minutes and seconds; "1:05:00" from an hour on).
+    function duration(seconds) {
+        const whole = Math.max(0, Math.floor(seconds))
+        const two = value => (value < 10 ? "0" : "") + value
+        return whole >= 3600 ? Math.floor(whole / 3600) + ":" + two(Math.floor(whole / 60) % 60) + ":" + two(whole % 60)
+            : two(Math.floor(whole / 60)) + ":" + two(whole % 60)
+    }
+
+    // "Ids against Vg": a plot named by the column it draws and the one it is drawn against.
+    function plotTitle(y, x) {
+        return qsTr("%1 against %2").arg(y).arg(x)
+    }
+
+    function pointsText(count) {
+        return qsTr("%n point(s)", "", count)
+    }
+
+    function runsText(count) {
+        return qsTr("%n run(s)", "", count)
+    }
+
+    function safeText(safe) {
+        return safe === true ? qsTr("safe") : safe === false ? qsTr("NOT safe") : qsTr("safety not recorded")
+    }
+
+    // A refusal names what was refused and why, in one sentence.
+    function verb(action) {
+        switch (action) {
+        case "open":
+            return qsTr("open the run")
+        case "reload":
+            return qsTr("read the runs")
+        case "setNotes":
+            return qsTr("save the notes")
+        case "export":
+            return qsTr("export the run")
+        case "exportList":
+            return qsTr("export the list")
+        case "show":
+            return qsTr("show it in the file manager")
+        case "trash":
+            return qsTr("move the run to the trash")
+        case "useValues":
+            return qsTr("use the values of the run")
+        case "showFolder":
+            return qsTr("show it in the file manager")
+        case "copyDetails":
+            return qsTr("copy the details")
+        default:
+            return qsTr("do that")
+        }
+    }
+
+    function reason(code, detail) {
+        switch (code) {
+        case "not-found":
+            return qsTr("it is not in this project any more")
+        case "unreadable":
+            return qsTr("its record cannot be read")
+        case "newer-format":
+            return qsTr("it was written by a newer NanoApp")
+        case "in-run":
+            return qsTr("it is still being measured")
+        case "no-run":
+            return qsTr("there is no run to do it for")
+        case "no-trash":
+            return detail !== "" ? qsTr("this computer has no trash (%1)").arg(detail) : qsTr("this computer has no trash")
+        case "not-writable":
+            return qsTr("the folder cannot be written to")
+        case "os-error":
+            return detail !== "" ? qsTr("the system said: %1").arg(detail) : qsTr("the system refused")
+        case "invalid":
+            return qsTr("that format is not known")
+        default:
+            return qsTr("something went wrong inside NanoApp")
+        }
+    }
+
+    function refusal(action, code, detail) {
+        return qsTr("Could not %1: %2.").arg(verb(action)).arg(reason(code, detail))
+    }
+
+    // The label of one fact of a failure (`Run.result.errorFacts`); a code nobody named shows as it is.
+    function factLabel(code) {
+        switch (code) {
+        case "type": return qsTr("Error")
+        case "message": return qsTr("Message")
+        case "file": return qsTr("File")
+        case "line": return qsTr("Line")
+        case "time": return qsTr("Time")
+        case "exit_code": return qsTr("Exit code")
+        default: return code
+        }
+    }
+    // A time is shown as the log card shows times, not as ISO text.
+    function factValue(code, value) {
+        return code === "time" && !isNaN(new Date(value).getTime()) ? clock(value) : value
+    }
+    function fileName(path) {
+        return path.split("/").pop().split("\\").pop()
+    }
+
+    // What a finished action says (nothing for the ones that show themselves).
+    function done(action, detail) {
+        return action === "export" || action === "exportList" ? qsTr("Exported: %1").arg(fileName(detail)) : ""
+    }
+
+    // "2026-11-29 14:02": a stamp as the lists show it, in local time.
+    function when(stamp) {
+        return new Date(stamp).toLocaleString(Qt.locale(Language.language), "yyyy-MM-dd HH:mm")
+    }
+
+    function longWhen(stamp) {
+        return new Date(stamp).toLocaleString(Qt.locale(Language.language), "d MMM yyyy HH:mm")
+    }
+
+    // "14:03:17": a log line's time, in local time.
+    function clock(stamp) {
+        return new Date(stamp).toLocaleTimeString(Qt.locale(Language.language), "HH:mm:ss")
+    }
+
+    // A number as it reads: a true minus sign.
+    function number(text) {
+        return text.startsWith("-") ? "−" + text.slice(1) : text
+    }
+
+    // The Runs list's Parameters column: every value of a run, compact: "Vds 0.1 V · Vg −20…20 V, step 0.5".
+    // `values` are the row's `{name, value, unit}`; the label of each is the experiment's declared one in
+    // the app's language (`offers` are what `Experiments.offers` gives; the experiment is found by its
+    // name), else the name. A start, stop and step with one stem ("vg_start", "vg_stop", "step") read as
+    // one sweep, labelled by the stem.
+    function parameterSummary(values, offers, experiment) {
+        if (!values || values.length === 0)
+            return ""
+        const offer = (offers ?? []).find(item => item.name === experiment)
+        const labels = {}
+        for (const declared of offer?.parameters ?? [])
+            labels[declared.name] = declared.label
+        const by = {}
+        for (const item of values)
+            by[item.name] = item
+        const ends = [["_start", "_stop"], ["_from", "_to"], ["_start", "_end"], ["start", "stop"]] // lint-ok: parameter name endings, not shown
+        const used = {}
+        const parts = []
+        const unit = item => item.unit === "" ? "" : " " + item.unit
+        for (const item of values) {
+            if (used[item.name])
+                continue
+            let sweep = null
+            for (const [first, last] of ends) {
+                if (!item.name.endsWith(first))
+                    continue
+                const stem = item.name.slice(0, item.name.length - first.length)
+                const stop = by[stem + last]
+                const step = by[stem + "_step"] ?? by["step"] // lint-ok: parameter name, not shown
+                if (stop && step && !used[stop.name] && !used[step.name]) {
+                    sweep = { stem, stop, step }
+                    break
+                }
+            }
+            used[item.name] = true
+            if (sweep) {
+                used[sweep.stop.name] = true
+                used[sweep.step.name] = true
+                const stem = sweep.stem === "" ? qsTr("Sweep") : sweep.stem.charAt(0).toUpperCase() + sweep.stem.slice(1)
+                parts.push(qsTr("%1 %2…%3%4, step %5").arg(stem).arg(number(item.value)).arg(number(sweep.stop.value))
+                    .arg(unit(item)).arg(number(sweep.step.value)))
+            } else {
+                parts.push((item.label || labels[item.name] || item.name) + " " + number(item.value) + unit(item))
+            }
+        }
+        return parts.join(" · ")
+    }
+}

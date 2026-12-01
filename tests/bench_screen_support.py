@@ -37,17 +37,17 @@ def make_context(
 
 
 def enter(shown: ShownApp, name: str = "g", person: str = "Anna Rossi") -> None:
-    """Create a user and a group (when there is none) and open the group."""
+    """Create a user and a project (when there is none) and open the project."""
     bridges = shown.bridges
-    workspace = shown.context.workspace
+    data_folder = shown.context.data_folder
     if not bridges.shell.user:
-        known = workspace.users()
+        known = data_folder.users()
         folder = known[0].folder.name if known else bridges.users.create(person)
         assert bridges.shell.chooseUser(folder)
-    user = workspace.user(bridges.shell.user)
-    made = workspace.group_folder(user, name)
-    bridges.groups.refresh()
-    assert bridges.shell.chooseGroup(made.relative_to(user.folder).as_posix())
+    user = data_folder.user(bridges.shell.user)
+    made = data_folder.project_folder(user, name)
+    bridges.projects.refresh()
+    assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(lambda: bridges.bench.active or bridges.bench.opening, what="the bench")
     shown.settle()
 
@@ -88,7 +88,7 @@ def accessible(item: Any, what: str) -> str:
 
 
 class Screen:
-    """The app in a group, on a fake live bench; `live` is the bench the screen shows."""
+    """The app in a project, on a fake live bench; `live` is the bench the screen shows."""
 
     def __init__(self, shown: ShownApp, fake: FakeFactory) -> None:
         self.shown = shown
@@ -261,7 +261,7 @@ def bench_screen(
         view: Any = None,
         simulated: bool = True,
         setup: Any = None,
-        group: str = "g",
+        project: str = "g",
         person: str = "Anna Rossi",
         clock: Any = None,
     ) -> Screen:
@@ -275,7 +275,7 @@ def bench_screen(
 
         fake.setup = prepare
         shown = start_app(context=make_context(tmp_path, fake, simulated, clock))
-        enter(shown, group, person)
+        enter(shown, project, person)
         screen = Screen(shown, fake)
         shown.wait_until(
             lambda: shown.find("benchScreen").property("visible"), "the bench screen"

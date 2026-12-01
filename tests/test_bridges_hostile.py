@@ -8,7 +8,7 @@ import pytest
 from nanoapp.bridges import settings as settings_module
 from PySide6.QtCore import QMetaMethod
 
-from tests.bridges_support import Set, collect, make_group, make_run
+from tests.bridges_support import Set, collect, make_project, make_run
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -39,7 +39,7 @@ def test_every_slot_is_covered(bridges: Set) -> None:
     assert {"create", "remove", "runCount", "refresh"} <= names["Users"]
     assert {"setDataFolder", "pathFromUrl", "openDataFolder"} <= names["Settings"]
     assert {"setLanguage"} <= names["Language"]
-    assert {"openFolder"} <= names["Users"] & names["Groups"]
+    assert {"openFolder"} <= names["Users"] & names["Projects"]
     assert {"find", "go", "setCommands", "refresh"} <= names["Finder"]
     assert {"restore"} <= names["Shell"]
 
@@ -89,9 +89,9 @@ def test_no_slot_raises_and_none_fails_more_than_once(
         {"kind": 5, "user": 3},
         {"kind": "user", "user": "\0"},
         {"kind": "user", "user": "../.."},
-        {"kind": "group", "user": "x", "group": "../.."},
-        {"kind": "group", "user": "a\0", "group": "a\0"},
-        {"kind": "group", "user": 1, "group": 2},
+        {"kind": "project", "user": "x", "project": "../.."},
+        {"kind": "project", "user": "a\0", "project": "a\0"},
+        {"kind": "project", "user": 1, "project": 2},
         {"kind": "command", "command": "x"},
     ]
     pool_of = {
@@ -100,12 +100,12 @@ def test_no_slot_raises_and_none_fails_more_than_once(
         "QVariantMap": hostile_map,
     }
 
-    # A user, a group and a run to give the slots something real to work on.
+    # A user, a project and a run to give the slots something real to work on.
     folder = bridges.users.create("Anna")
     assert bridges.shell.chooseUser(folder)
-    make_group(bridges, "g")
-    make_run(bridges.context.data_folder / folder / "g" / "r1")
-    bridges.shell.chooseGroup("g")
+    make_project(bridges, "g")
+    make_run(bridges.context.data_folder.path / folder / "g" / "r1")
+    bridges.shell.chooseProject("g")
     all_bridges = [b for b in vars(bridges).values() if hasattr(b, "metaObject")]
     seen: list[tuple[str, str]] = []
     for bridge in all_bridges:
@@ -124,14 +124,16 @@ def test_no_slot_raises_and_none_fails_more_than_once(
                 assert len(seen) <= 1, (type(bridge).__name__, name, args, seen)
     assert calls > 100
 
-    # remove is given hostile names; the right user and group are put back each time.
-    for bridge, name in ((bridges.users, "remove"), (bridges.groups, "remove")):
+    # remove is given hostile names; the right user and project are put back each time.
+    for bridge, name in ((bridges.users, "remove"), (bridges.projects, "remove")):
         for text, count in itertools.product(hostile_text, hostile_int):
             seen.clear()
             assert getattr(bridge, name)(text, count) is False
             assert len(seen) == 1 and seen[0][0] in ("not-found", "invalid")
     assert trashed == []
-    assert (bridges.context.data_folder / folder / "g" / "r1" / "run.json").is_file()
+    assert (
+        bridges.context.data_folder.path / folder / "g" / "r1" / "run.json"
+    ).is_file()
 
 
 def test_a_nul_in_a_name_is_invalid_not_an_exception(bridges: Set) -> None:

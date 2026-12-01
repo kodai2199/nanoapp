@@ -1,4 +1,4 @@
-"""The gate of the group: every way out closes the bench first, and is made only when it closed safely."""
+"""The gate of the project: every way out closes the bench first, and is made only when it closed safely."""
 
 import subprocess
 import sys
@@ -17,8 +17,8 @@ from nanoapp_core.settings import instruments_path
 from tests.bridges_support import (
     FakeFactory,
     Set,
-    enter_group,
-    make_group,
+    enter_project,
+    make_project,
     settle,
     until,
 )
@@ -33,25 +33,25 @@ def seen(signal: Any) -> list[tuple[Any, ...]]:
 
 
 def opened(bridges: Set, factory: FakeFactory) -> Any:
-    enter_group(bridges, "g")
+    enter_project(bridges, "g")
     until(lambda: bridges.bench.active, what="the bench to open")
     return factory.live
 
 
 class Way:
-    """A way out of the group: what asks for it, and what shows it was made."""
+    """A way out of the project: what asks for it, and what shows it was made."""
 
     def __init__(
         self,
         name: str,
         ask: Callable[[Set, Path], Any],
         made: Callable[[Set, Path], bool],
-        group: bool = True,
+        project: bool = True,
     ) -> None:
         self.name = name
         self.ask = ask
         self.made = made
-        self.group = group
+        self.project = project
 
     def __repr__(self) -> str:
         return self.name
@@ -64,16 +64,16 @@ def other_user(bridges: Set) -> str:
 
 
 WAYS = [
-    Way("leave", lambda b, tmp: b.bench.leave(), lambda b, tmp: b.shell.group == ""),
+    Way("leave", lambda b, tmp: b.bench.leave(), lambda b, tmp: b.shell.project == ""),
     Way(
-        "leaveGroup",
-        lambda b, tmp: b.shell.leaveGroup(),
-        lambda b, tmp: b.shell.group == "",
+        "leaveProject",
+        lambda b, tmp: b.shell.leaveProject(),
+        lambda b, tmp: b.shell.project == "",
     ),
     Way(
-        "chooseGroup",
-        lambda b, tmp: b.shell.chooseGroup("h"),
-        lambda b, tmp: b.shell.group == "h",
+        "chooseProject",
+        lambda b, tmp: b.shell.chooseProject("h"),
+        lambda b, tmp: b.shell.project == "h",
     ),
     Way(
         "chooseUser",
@@ -86,16 +86,16 @@ WAYS = [
         lambda b, tmp: b.shell.user == "",
     ),
     Way(
-        "finder-group",
+        "finder-project",
         lambda b, tmp: b.finder.go(
-            {"kind": "group", "user": b.shell.user, "group": "h"}
+            {"kind": "project", "user": b.shell.user, "project": "h"}
         ),
-        lambda b, tmp: b.shell.group == "h",
+        lambda b, tmp: b.shell.project == "h",
     ),
     Way(
         "finder-user",
         lambda b, tmp: b.finder.go({"kind": "user", "user": other_user(b)}),
-        lambda b, tmp: b.shell.user == other_user_of(b) and b.shell.group == "",
+        lambda b, tmp: b.shell.user == other_user_of(b) and b.shell.project == "",
     ),
     Way(
         "remove-user",
@@ -103,9 +103,9 @@ WAYS = [
         lambda b, tmp: b.shell.user == "",
     ),
     Way(
-        "remove-group",
-        lambda b, tmp: b.groups.remove("g", 0),
-        lambda b, tmp: b.shell.group == "",
+        "remove-project",
+        lambda b, tmp: b.projects.remove("g", 0),
+        lambda b, tmp: b.shell.project == "",
     ),
     Way(
         "data-folder",
@@ -116,7 +116,7 @@ WAYS = [
         "simulated",
         lambda b, tmp: b.settings.setShowSimulated(True),
         lambda b, tmp: b.settings.showSimulated is True,
-        group=False,
+        project=False,
     ),
 ]
 OTHER = {}
@@ -127,12 +127,12 @@ def other_user_of(bridges: Set) -> str:
 
 
 def prepared(bench_set: Set, fake_live: FakeFactory, trashed: Any = None) -> Any:
-    """A user in group `g` with a second group and a second user, the bench open."""
+    """A user in project `g` with a second project and a second user, the bench open."""
     first = bench_set.users.create("first")
     OTHER["user"] = bench_set.users.create("second")
     assert bench_set.shell.chooseUser(first)
-    make_group(bench_set, "h")
-    enter_group(bench_set, "g")
+    make_project(bench_set, "h")
+    enter_project(bench_set, "g")
     until(lambda: bench_set.bench.active, what="the bench to open")
     return fake_live.live
 
@@ -144,10 +144,10 @@ def test_a_way_out_waits_for_the_close_and_is_made_after_it(
     gate = threading.Event()
     fake_live.setup = lambda live: setattr(live, "close_gate", gate)
     live = prepared(bench_set, fake_live)
-    where = (bench_set.shell.user, bench_set.shell.group)
+    where = (bench_set.shell.user, bench_set.shell.project)
     way.ask(bench_set, tmp_path)
     until(lambda: live.closing.is_set(), what="the close to start")
-    assert (bench_set.shell.user, bench_set.shell.group) == where  # nothing yet
+    assert (bench_set.shell.user, bench_set.shell.project) == where  # nothing yet
     assert bench_set.bench.closing and not way.made(bench_set, tmp_path)
     gate.set()
     until(lambda: way.made(bench_set, tmp_path), what="the way out")
@@ -155,7 +155,7 @@ def test_a_way_out_waits_for_the_close_and_is_made_after_it(
 
 
 def gone_for_good(bench_set: Set, fake_live: FakeFactory, live: Any) -> None:
-    """The bench is closed once, after its zero, and no other one is opened for the group."""
+    """The bench is closed once, after its zero, and no other one is opened for the project."""
     assert live.called("close") == [()]
     assert live.calls.index(("zero",)) < live.calls.index(("close",))
 
@@ -185,13 +185,13 @@ def test_a_stuck_zero_keeps_the_bench_open_and_the_change_pending(
 ) -> None:
     live = prepared(bench_set, fake_live)
     live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
-    where = (bench_set.shell.user, bench_set.shell.group)
+    where = (bench_set.shell.user, bench_set.shell.project)
     bench_ = bench_set.bench
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
     way.ask(bench_set, tmp_path)
     until(lambda: stuck, what="leaveStuck")
     settle()
-    assert (bench_set.shell.user, bench_set.shell.group) == where
+    assert (bench_set.shell.user, bench_set.shell.project) == where
     assert not way.made(bench_set, tmp_path) and not left
     assert [e["reason"] for e in bench_.notSafe] == ["lost"]
     assert bench_.notSafe[0]["value"] == "2.000"
@@ -203,9 +203,9 @@ def test_a_stuck_zero_keeps_the_bench_open_and_the_change_pending(
     until(lambda: way.made(bench_set, tmp_path), what="the way out")
     gone_for_good(bench_set, fake_live, live)
     assert bench_.notSafe == [] and not bench_.stuck
-    if way.group:
+    if way.project:
         until(lambda: left, what="left")
-    else:  # the group stays and the bench opens with the new setting
+    else:  # the project stays and the bench opens with the new setting
         until(lambda: len(fake_live.made) == 2 and bench_.active)
         assert fake_live.made[1].kwargs["simulated"] is True
 
@@ -241,27 +241,27 @@ def test_try_again_really_zeroes_again_and_leaves_when_it_works(
     bench_.leave()  # the same action: the zero is tried again, still stuck
     until(lambda: len(stuck) == 2)
     assert live.called("zero") == [(), ()] and live.called("close") == []
-    assert bench_set.shell.group == "g" and bench_.active and bench_.stuck
+    assert bench_set.shell.project == "g" and bench_.active and bench_.stuck
     live.zero_not_safe = ()  # the channel can be made safe now
     bench_.leave()
     until(lambda: left, what="left")
     assert live.called("zero") == [(), (), ()] and live.called("close") == [()]
-    assert bench_.notSafe == [] and len(stuck) == 2 and bench_set.shell.group == ""
+    assert bench_.notSafe == [] and len(stuck) == 2 and bench_set.shell.project == ""
 
 
 def test_asking_for_another_way_while_stuck_tries_the_zero_with_that_change(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    make_group(bench_set, "h")
+    make_project(bench_set, "h")
     live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
     bench_ = bench_set.bench
     stuck = seen(bench_.leaveStuck)
-    bench_set.shell.leaveGroup()
+    bench_set.shell.leaveProject()
     until(lambda: stuck)
     live.zero_not_safe = ()
-    bench_set.shell.chooseGroup("h")  # replaces "leave": zeroed again, then this
-    until(lambda: bench_set.shell.group == "h", what="the other group")
+    bench_set.shell.chooseProject("h")  # replaces "leave": zeroed again, then this
+    until(lambda: bench_set.shell.project == "h", what="the other project")
     assert live.called("zero") == [(), ()] and live.called("close") == [()]
 
 
@@ -269,15 +269,15 @@ def test_leave_while_stuck_tries_again_for_the_change_that_is_pending(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    make_group(bench_set, "h")
+    make_project(bench_set, "h")
     live.zero_not_safe = (NotSafe("gate", "smu1:a", "did not answer"),)
     bench_ = bench_set.bench
     stuck = seen(bench_.leaveStuck)
-    bench_set.shell.chooseGroup("h")
+    bench_set.shell.chooseProject("h")
     until(lambda: stuck)
     live.zero_not_safe = ()
     bench_.leave()  # "Try again" on the sheet: the change asked for is still the one made
-    until(lambda: bench_set.shell.group == "h", what="the other group")
+    until(lambda: bench_set.shell.project == "h", what="the other project")
     assert live.called("zero") == [(), ()] and live.called("close") == [()]
 
 
@@ -296,13 +296,13 @@ def test_stay_drops_the_change_and_goes_back_to_the_open_bench(
     # The same bench, connected: not reopened, not closed, nothing lost.
     assert [e["reason"] for e in bench_.notSafe] == ["lost"]  # the bench's own truth
     assert bench_.active and not bench_.stuck and not bench_.closing
-    assert bench_set.shell.group == "g" and not left and not changes
+    assert bench_set.shell.project == "g" and not left and not changes
     assert len(fake_live.made) == 1 and live.called("close") == []
     assert live.called("open") == [()]
     # No change is pending any more: it is not made behind the user's back.
     live.fire("roles")
     settle()
-    assert bench_set.shell.group == "g"
+    assert bench_set.shell.project == "g"
     # The user can try again later; this time it works.
     live.zero_not_safe = ()
     bench_.leave()
@@ -326,7 +326,7 @@ def test_a_close_that_fails_after_a_clean_zero_is_said_once_after_the_change(
     bench_.leave()
     until(lambda: told, what="the message")
     settle()
-    assert bench_set.shell.group == "" and len(left) == 1  # carried out anyway
+    assert bench_set.shell.project == "" and len(left) == 1  # carried out anyway
     assert told == [("leave", "close-failed", "gate smu1:a, drain smu1:b")]
     assert order == ["left", "refused"] and not bench_.stuck and not bench_.active
     assert bench_.notSafe == [] and len(fake_live.made) == 1
@@ -342,7 +342,7 @@ def test_a_close_that_raises_is_said_once_after_the_change(
     bench_.leave()
     until(lambda: told, what="the message")
     settle()
-    assert bench_set.shell.group == ""
+    assert bench_set.shell.project == ""
     assert told == [("leave", "close-failed", "RuntimeError: the driver died")]
 
 
@@ -378,7 +378,7 @@ def test_leave_anyway_with_a_close_that_fails_says_it_once(
     bench_.leaveAnyway()
     until(lambda: told, what="the message")
     settle()
-    assert bench_set.shell.group == "" and len(told) == 1
+    assert bench_set.shell.project == "" and len(told) == 1
     assert told[0] == ("leave", "close-failed", "gate smu1:a")
 
 
@@ -388,12 +388,14 @@ def test_the_last_request_wins_and_there_is_one_close(
     zero_gate = threading.Event()
     fake_live.setup = lambda live: setattr(live, "zero_gate", zero_gate)
     live = prepared(bench_set, fake_live)
-    make_group(bench_set, "h")
-    bench_set.shell.leaveGroup()
+    make_project(bench_set, "h")
+    bench_set.shell.leaveProject()
     until(lambda: live.called("zero"))
-    bench_set.shell.chooseGroup("h")  # replaces leave; no second zero, no second close
+    bench_set.shell.chooseProject(
+        "h"
+    )  # replaces leave; no second zero, no second close
     zero_gate.set()
-    until(lambda: bench_set.shell.group == "h", what="the last request")
+    until(lambda: bench_set.shell.project == "h", what="the last request")
     settle()
     assert live.called("zero") == [()] and live.called("close") == [()]
 
@@ -411,7 +413,7 @@ def test_a_zero_that_never_ends_is_stuck_after_the_wait_and_can_be_tried_again(
     until(lambda: stuck, what="the wait to end")
     assert bench_.notSafe[0]["reason"] == "zero-failed"
     assert bench_.notSafe[0]["detail"] == "did not finish in time"
-    assert bench_set.shell.group == "g" and bench_.active and not bench_.closing
+    assert bench_set.shell.project == "g" and bench_.active and not bench_.closing
     assert live.called("close") == []
     gate.set()  # the zero ends meanwhile
     bench_.leave()
@@ -431,11 +433,11 @@ def test_a_close_that_never_ends_leaves_after_the_wait_and_says_so(
     bench_.leave()
     until(lambda: told, what="the wait to end")
     assert told == [("leave", "close-failed", "did not finish in time")]
-    assert bench_set.shell.group == "" and left and not bench_.closing
+    assert bench_set.shell.project == "" and left and not bench_.closing
     gate.set()  # the thread's close ends; nothing comes of it
     until(lambda: live.closed.is_set())
     settle()
-    assert bench_.notSafe == [] and bench_set.shell.group == "" and len(told) == 1
+    assert bench_.notSafe == [] and bench_set.shell.project == "" and len(told) == 1
 
 
 # Leaving while the bench opens.
@@ -446,13 +448,13 @@ def test_leaving_during_the_open_goes_at_once_and_the_bench_closes_behind(
 ) -> None:
     gate = threading.Event()
     fake_live.setup = lambda live: setattr(live, "open_gate", gate)
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: fake_live.made and fake_live.live.opened.is_set())
     live = fake_live.live
     bench_ = bench_set.bench
     left = seen(bench_.left)
     bench_.leave()
-    assert bench_set.shell.group == "" and left == [()]  # no wait for the open
+    assert bench_set.shell.project == "" and left == [()]  # no wait for the open
     assert not bench_.opening and not bench_.active and not bench_.closing
     assert live.called("close") == []  # the open has not returned yet
     gate.set()
@@ -472,7 +474,7 @@ def test_leaving_during_an_open_that_fails_shows_nothing(
         live.open_error = RuntimeError("boom")
 
     fake_live.setup = setup
-    enter_group(bench_set)
+    enter_project(bench_set)
     until(lambda: fake_live.made and fake_live.live.opened.is_set())
     bench_set.bench.leave()
     gate.set()
@@ -481,17 +483,17 @@ def test_leaving_during_an_open_that_fails_shows_nothing(
     assert bench_set.bench.problems == []
 
 
-def test_another_group_during_the_open_opens_that_one_and_closes_the_first(
+def test_another_project_during_the_open_opens_that_one_and_closes_the_first(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     gate = threading.Event()
     fake_live.setup = lambda live: setattr(live, "open_gate", gate)
-    make_group(bench_set, "x") if bench_set.shell.user else None
-    enter_group(bench_set, "g")
+    make_project(bench_set, "x") if bench_set.shell.user else None
+    enter_project(bench_set, "g")
     until(lambda: fake_live.made and fake_live.live.opened.is_set())
     first = fake_live.live
-    make_group(bench_set, "h")
-    bench_set.shell.chooseGroup("h")
+    make_project(bench_set, "h")
+    bench_set.shell.chooseProject("h")
     until(lambda: len(fake_live.made) == 2, what="the second bench")
     gate.set()
     until(lambda: first.closed.is_set() and bench_set.bench.active)
@@ -511,8 +513,8 @@ def test_a_late_callback_of_the_first_bench_does_not_touch_the_second(
     first = opened(bench_set, fake_live)
     bench_ = bench_set.bench
     bench_.leave()
-    until(lambda: not bench_.active and bench_set.shell.group == "")
-    enter_group(bench_set, "g")
+    until(lambda: not bench_.active and bench_set.shell.project == "")
+    enter_project(bench_set, "g")
     until(lambda: bench_.active and len(fake_live.made) == 2)
     second = fake_live.live
     second.current = replace(second.current, instruments=(instrument(),))
@@ -649,7 +651,7 @@ def test_quitting_ends_the_workers_by_pid_when_a_job_does_not_end(
 
     fake_live.setup = setup
     try:
-        enter_group(bench_set)
+        enter_project(bench_set)
         until(lambda: fake_live.made and fake_live.live.opened.is_set())
         bench_set.bench.shutdown()  # the open is stuck: the worker is ended by its pid
         assert sleeper.wait(10) != 0  # ended by a signal (our child: reaped by wait)

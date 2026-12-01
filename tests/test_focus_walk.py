@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nanoapp_core.workspace import Workspace
+import pytest
+
+from nanoapp_core.datafolder import DataFolder
+from tests.bridges_support import settle
 from tests.conftest import ShownApp
 from tests.item_walk import within
 from tests.test_screens import (
@@ -19,20 +22,26 @@ from tests.test_screens import (
     populate,
     rows,
     titles,
-    wait_group,
+    wait_project,
 )
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 OVERLAYS = (
     "newUserDialog",
-    "newGroupDialog",
+    "newProjectDialog",
     "removeUserDialog",
-    "removeGroupDialog",
+    "removeProjectDialog",
     "settingsSheet",
     "finder",
     "menu",
 )
+
+
+def faded(app: ShownApp, name: str) -> bool:
+    """The overlay is closed and its fade is over: `opened` goes false as the fade begins, and a
+    popup gives the focus back only when the fade ends, on a busy machine well after the next key."""
+    return not app.find(name).property("visible")
 
 
 def usable(app: ShownApp) -> bool:
@@ -49,7 +58,17 @@ def usable(app: ShownApp) -> bool:
 
 
 def check(app: ShownApp, what: str, ring: bool = True) -> None:
-    app.wait_until(lambda: usable(app), f"a usable focus after: {what}")
+    # What the action queued for the next turn of the loop (a deferred focus move) runs first: the
+    # next key of the walk comes after it, as it does from a person.
+    settle()
+    try:
+        app.wait_until(lambda: usable(app), f"a usable focus after: {what}")
+    except pytest.fail.Exception:
+        opened = [n for n in OVERLAYS if open_state(app, n)]
+        pytest.fail(
+            f"no usable focus after: {what} (on {app.focus_names()}, "
+            f"item {app.focus_item()}, overlays open: {opened})"
+        )
     if ring:
         # The state changed by the keyboard: the ring is on.
         app.wait_until(
@@ -62,10 +81,37 @@ def check(app: ShownApp, what: str, ring: bool = True) -> None:
 def settled(app: ShownApp, what: str) -> None:
     """No overlay is open any more (a closing one fades out first), and the focus is usable."""
     app.wait_until(
-        lambda: not any(open_state(app, name) for name in OVERLAYS),
+        lambda: all(faded(app, name) for name in OVERLAYS),
         f"the overlay closed after: {what}",
     )
     check(app, what)
+
+
+def bench_main(app: ShownApp) -> str:
+    """The item an open bench puts the focus on: its grid when it shows one, else its main action, else the Bench row."""
+    bench = app.bridges.bench
+    if app.find("instrumentGrid").isVisible():
+        return "instrumentGrid"
+    return "mainButton" if bench.todo["code"] != "" or bench.ready else "benchRow"
+
+
+def in_the_project(app: ShownApp, what: str) -> None:
+    """A project was opened: once its bench has finished opening, the focus is on the bench's main item.
+
+    The bench opens on a thread, so before that the focus is on the Bench row and after it on the main
+    action (when the bench has one): both orders end on the same item, which is what this waits for.
+    """
+    bench = app.bridges.bench
+    app.wait_until(
+        lambda: (
+            bench.active
+            and not bench.opening
+            and not bench.closing
+            and app.focus_name() == bench_main(app)
+        ),
+        f"the focus on {bench_main(app)} once the bench opened, after: {what} "
+        f"(on {app.focus_names()})",
+    )
 
 
 def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
@@ -87,95 +133,95 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
 
     def cancel(name: str) -> None:
         app.key(Key.Key_Escape)
-        app.wait_until(lambda: not open_state(app, name), f"{name} closed")
+        app.wait_until(lambda: faded(app, name), f"{name} closed")
         check(app, f"{name} cancelled")
 
     def confirm_removal(name: str) -> None:
         app.tab()  # Cancel has focus, the danger button is next
         app.key(Key.Key_Return)
-        app.wait_until(lambda: not open_state(app, name), f"{name} closed")
+        app.wait_until(lambda: faded(app, name), f"{name} closed")
         check(app, f"{name} confirmed")
 
     def leave() -> None:
-        if shell.group != "":
+        if shell.project != "":
             app.key(Key.Key_Escape)
-            app.wait_until(lambda: shell.group == "", "out of the group")
+            app.wait_until(lambda: shell.project == "", "out of the project")
         check(app, "stepped out")
-        assert app.focus_name() == "groupGrid"
+        assert app.focus_name() == "projectGrid"
 
-    def enter_group(what: str) -> None:
+    def enter_project(what: str) -> None:
         app.key(Key.Key_Return)
-        wait_group(
-            app, shell.group or app.find("groupGrid").property("model")[0]["path"]
+        wait_project(
+            app, shell.project or app.find("projectGrid").property("model")[0]["path"]
         )
         check(app, what)
-        assert app.focus_name() == "benchRow", f"focus on the Bench row after: {what}"
+        in_the_project(app, what)
 
     check(app, "the start")
-    app.find("groupGrid").setProperty("currentIndex", 0)
-    assert app.focus_name() == "groupGrid"
+    app.find("projectGrid").setProperty("currentIndex", 0)
+    assert app.focus_name() == "projectGrid"
 
-    # Open a group, step out, open it again.
-    enter_group("open a group")
+    # Open a project, step out, open it again.
+    enter_project("open a project")
     leave()
-    enter_group("open it again")
+    enter_project("open it again")
     leave()
     # The header button.
     app.find("mainButton").forceActiveFocus()
-    enter_group("the header button")
+    enter_project("the header button")
     leave()
     # Esc in the grid with nothing to clear does nothing harmful.
     press(Key.Key_Left, "left to the side bar")
     press(Key.Key_Right, "right to the cards")
-    # The finder: by key, to a group, by typing, closed.
+    # The finder: by key, to a project, by typing, closed.
     ctrl(Key.Key_K, "Ctrl+K")
     opened("finder", "the finder opens")
     app.type("Noise")
     app.key(Key.Key_Return)
-    app.wait_until(lambda: shell.group == "Noise", "the finder goes to the group")
-    settled(app, "the finder went to a group")
-    assert app.focus_name() == "benchRow"
+    app.wait_until(lambda: shell.project == "Noise", "the finder goes to the project")
+    settled(app, "the finder went to a project")
+    in_the_project(app, "the finder went to a project")
     leave()
     app.type("n")
     opened("finder", "typing opens the finder")
     cancel("finder")
-    # The finder runs a command (a new group dialog), then cancel.
+    # The finder runs a command (a new project dialog), then cancel.
     ctrl(Key.Key_K, "Ctrl+K again")
     opened("finder", "the finder opens again")
-    app.type("new group")
+    app.type("new project")
     app.key(Key.Key_Return)
-    opened("newGroupDialog", "the finder ran New group")
-    cancel("newGroupDialog")
+    opened("newProjectDialog", "the finder ran New project")
+    cancel("newProjectDialog")
     # The find field of the start.
     press(Key.Key_Slash, "the find field")
     app.type("zzz")
     check(app, "nothing found")
     press(Key.Key_Escape, "clear the filter")
-    app.wait_until(lambda: app.focus_name() == "groupGrid", "focus on the cards")
-    # Each menu entry of a group.
-    for entry, downs in (("open", 0), ("inside", 1), ("show", 2), ("trash", 3)):
-        press(Key.Key_Menu, f"the group menu for {entry}")
-        opened("menu", f"the group menu opens for {entry}")
+    # Esc in the field clears it and the focus stays there; Down goes on to the cards.
+    app.wait_until(lambda: app.focus_name() == "findInput", "focus in the find field")
+    press(Key.Key_Down, "down to the cards")
+    app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
+    # Each menu entry of a project.
+    for entry, downs in (("open", 0), ("show", 1), ("trash", 2)):
+        press(Key.Key_Menu, f"the project menu for {entry}")
+        opened("menu", f"the project menu opens for {entry}")
         for _ in range(downs):
             app.key(Key.Key_Down)
         before = len(folder_opened)
         app.key(Key.Key_Return)
         if entry == "open":
-            app.wait_until(lambda: shell.group != "", "the menu opened the group")
+            app.wait_until(lambda: shell.project != "", "the menu opened the project")
             settled(app, "menu: open")
-            assert app.focus_name() == "benchRow"
+            in_the_project(app, "menu: open")
             leave()
-        elif entry == "inside":
-            opened("newGroupDialog", "menu: new group inside")
-            cancel("newGroupDialog")
         elif entry == "show":
             app.wait_until(lambda: len(folder_opened) > before, "menu: show")
             settled(app, "menu: show")
-            assert app.focus_name() == "groupGrid"
+            assert app.focus_name() == "projectGrid"
         else:
-            opened("removeGroupDialog", "menu: trash")
-            cancel("removeGroupDialog")
-            assert app.focus_name() == "groupGrid"
+            opened("removeProjectDialog", "menu: trash")
+            cancel("removeProjectDialog")
+            assert app.focus_name() == "projectGrid"
     # Each menu entry of a user.
     press(Key.Key_Left, "to the users")
     assert app.focus_name() == "userRow"
@@ -195,14 +241,14 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     press(Key.Key_Right, "back to the cards")
     # The dialogs, confirmed and cancelled.
     ctrl(Key.Key_N, "Ctrl+N")
-    opened("newGroupDialog", "new group")
-    cancel("newGroupDialog")
+    opened("newProjectDialog", "new project")
+    cancel("newProjectDialog")
     ctrl(Key.Key_N, "Ctrl+N again")
-    opened("newGroupDialog", "new group again")
+    opened("newProjectDialog", "new project again")
     app.type(f"Fresh{round_}")
     app.key(Key.Key_Return)
-    settled(app, "new group created")
-    assert app.focus_name() == "groupGrid"
+    settled(app, "new project created")
+    assert app.focus_name() == "projectGrid"
     ctrl(Key.Key_U, "Ctrl+U")
     opened("newUserDialog", "new user")
     cancel("newUserDialog")
@@ -221,7 +267,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     app.find("closeSettings").forceActiveFocus()
     app.key(Key.Key_Return)
     settled(app, "settings closed by its button")
-    # Remove the user just made, then go back to Alice and remove the group just made.
+    # Remove the user just made, then go back to Alice and remove the project just made.
     chosen = next(
         row for row in rows(app, "userRow") if row.property("title") == f"Zed{round_}"
     )
@@ -236,20 +282,20 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     app.wait_until(lambda: shell.user != f"Zed{round_}", "the user is gone")
     settled(app, "user removed")
     app.wait_until(lambda: shell.user == "Alice", "back to Alice")
-    app.wait_until(lambda: f"Fresh{round_}" in titles(app), "the group card")
-    app.find("groupGrid").forceActiveFocus(Qt.FocusReason.TabFocusReason)
-    # Select the new group card by name, remove it.
+    app.wait_until(lambda: f"Fresh{round_}" in titles(app), "the project card")
+    app.find("projectGrid").forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    # Select the new project card by name, remove it.
     index = titles(app).index(f"Fresh{round_}")
-    app.find("groupGrid").setProperty("currentIndex", index)
-    press(Key.Key_Delete, "Delete on the group")
-    opened("removeGroupDialog", "remove group")
-    cancel("removeGroupDialog")
-    press(Key.Key_Delete, "Delete on the group again")
-    opened("removeGroupDialog", "remove group again")
-    confirm_removal("removeGroupDialog")
-    app.wait_until(lambda: f"Fresh{round_}" not in titles(app), "the group is gone")
-    settled(app, "group removed")
-    assert app.focus_name() == "groupGrid"
+    app.find("projectGrid").setProperty("currentIndex", index)
+    press(Key.Key_Delete, "Delete on the project")
+    opened("removeProjectDialog", "remove project")
+    cancel("removeProjectDialog")
+    press(Key.Key_Delete, "Delete on the project again")
+    opened("removeProjectDialog", "remove project again")
+    confirm_removal("removeProjectDialog")
+    app.wait_until(lambda: f"Fresh{round_}" not in titles(app), "the project is gone")
+    settled(app, "project removed")
+    assert app.focus_name() == "projectGrid"
 
 
 def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
@@ -264,20 +310,59 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     shell = app.bridges.shell
     for round_ in (1, 2):
         walk(app, folder_opened, round_)
-    # The data folder changed from inside a group: the welcome, then back to the users.
+    # The data folder changed from inside a project: the welcome, then back to the users.
     app.key(keys()[0].Key_Return)
-    wait_group(app, shell.group or "Curves")
+    wait_project(app, shell.project or "Curves")
     empty = tmp_path / "empty"
     empty.mkdir()
     assert app.bridges.settings.setDataFolder(str(empty))
-    app.wait_until(lambda: shell.group == "" and shell.user == "", "the welcome")
+    app.wait_until(lambda: shell.project == "" and shell.user == "", "the welcome")
     check(app, "the data folder emptied")
     assert app.focus_name() == "mainButton"
     assert app.bridges.settings.setDataFolder(str(data))
     app.wait_until(lambda: shell.user != "", "a user again")
     check(app, "the data folder back")
-    assert app.focus_name() == "groupGrid"
-    assert Workspace(data).users()
+    assert app.focus_name() == "projectGrid"
+    assert DataFolder(data).users()
+
+
+def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_first(
+    bench_screen,  # noqa: ANN001
+) -> None:
+    from nanoapp import _bench_fake as bench_fake
+    from tests.bridges_support import until
+
+    screen = bench_screen(bench_fake.empty_view())
+    until(lambda: screen.bench.active, what="the bench opened")
+    screen.shown.wait_until(
+        lambda: screen.shown.focus_name() == "instrumentGrid", "the grid"
+    )
+    assert screen.shown.warnings == []
+
+
+def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_after(
+    bench_screen,  # noqa: ANN001
+) -> None:
+    """The open is held until the focus has settled on the Bench row, then it ends."""
+    import threading
+
+    from nanoapp import _bench_fake as bench_fake
+    from tests.bridges_support import until
+
+    released = threading.Event()
+    screen = bench_screen(bench_fake.empty_view(), setup=lambda live: released.wait(10))
+    try:
+        screen.shown.wait_until(
+            lambda: screen.shown.focus_name() == "benchRow", "the Bench row first"
+        )
+        assert not screen.bench.active
+    finally:
+        released.set()
+    until(lambda: screen.bench.active, what="the bench opened")
+    screen.shown.wait_until(
+        lambda: screen.shown.focus_name() == "instrumentGrid", "the grid"
+    )
+    assert screen.shown.warnings == []
 
 
 # --- the bench screen (M5 step 7) ------------------------------------------------------------------

@@ -6,7 +6,8 @@ import inspect
 import os
 from dataclasses import dataclass
 
-from . import roles as _roles
+from . import kinds as _kinds
+from ._text import check_text
 from .errors import DeclarationError
 
 
@@ -14,9 +15,9 @@ from .errors import DeclarationError
 class DriverSpec:
     """What ``@driver`` learned from a class. Stored as ``cls.__nanoapp__``."""
 
-    name: str
+    name: str | dict  # a text, or one text per language
     cls: type
-    roles: tuple  # the role classes it plays, Raw included when it has write and query
+    kinds: tuple  # the kind classes it plays, Raw included when it has write and query
     channels: tuple  # channel names, as text
     kind: str = "driver"
     simulated: bool = False  # the driver only pretends: the window tags it as such
@@ -25,8 +26,8 @@ class DriverSpec:
 def driver(*, name: str, channels, simulated: bool = False):
     """Mark a class as a driver and return it unchanged, with ``__nanoapp__`` set.
 
-    The class builds on at least one role class and has ``connect(address)`` and every
-    method of the roles it builds on. ``disconnect()`` and ``identify()`` are optional.
+    The class builds on at least one kind class and has ``connect(address)`` and every
+    method of the kinds it builds on. ``disconnect()`` and ``identify()`` are optional.
     ``channels`` is a non-empty list of distinct names (text). ``simulated=True`` says
     that the driver only pretends to be an instrument, so that NanoApp tags it as such
     (a plain ``True`` or ``False``; anything else is refused).
@@ -48,19 +49,19 @@ def driver(*, name: str, channels, simulated: bool = False):
       must be quick, touch nothing and not change the instrument's state.
     * ``disconnect()`` closes the link. NanoApp calls it when the instrument is
       disconnected and when the worker ends, if the instrument was connected. It only
-      lets go of the link: the role brings an output to its safe state when a run ends,
+      lets go of the link: the kind brings an output to its safe state when a run ends,
       so ``disconnect`` need not change a level.
 
     Every mistake raises ``DeclarationError`` when the file is loaded, starting with the
     file name and the class's line and naming what is missing. A class that is not
-    written as a subclass of a role but has callable ``write`` and ``query`` plays
-    ``roles.Raw`` all the same.
+    written as a subclass of a kind but has callable ``write`` and ``query`` plays
+    ``kinds.Raw`` all the same.
 
     Example:
 
-        >>> from nanoapp_sdk import driver, roles
+        >>> from nanoapp_sdk import driver, kinds
         >>> @driver(name="Toy meter", channels=("a",))
-        ... class Toy(roles.SourceMeter):
+        ... class Toy(kinds.SourceMeter):
         ...     def connect(self, address):
         ...         pass
         ...     def set_voltage(self, channel, volts):
@@ -71,7 +72,7 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...         return 0.0
         >>> Toy.__nanoapp__.channels
         ('a',)
-        >>> Toy.__nanoapp__.roles == (roles.SourceMeter,)
+        >>> Toy.__nanoapp__.kinds == (kinds.SourceMeter,)
         True
         >>> Toy.__nanoapp__.simulated
         False
@@ -92,10 +93,10 @@ def driver(*, name: str, channels, simulated: bool = False):
         >>> Finder.__nanoapp__.simulated
         True
 
-    What ``connect`` may do. NanoApp connects an instrument as soon as a group opens,
+    What ``connect`` may do. NanoApp connects an instrument as soon as a project opens,
     before anyone has chosen a voltage. So ``connect`` must only open the link and
     identify the instrument. It must never switch an output on, reset the instrument or
-    change a level; leave that to ``set_voltage`` and the other role methods::
+    change a level; leave that to ``set_voltage`` and the other kind methods::
 
         def connect(self, address):      # right: open the link, ask who is there
             self.link = open_link(address); self.idn = self.link.query("*IDN?")
@@ -127,7 +128,7 @@ def driver(*, name: str, channels, simulated: bool = False):
         ...     def write(self, text):
         ...         self.volts = float(text.split()[1])
         >>> @driver(name="ACME P100", channels=("main",))
-        ... class P100(roles.SourceMeter):
+        ... class P100(kinds.SourceMeter):
         ...     def discover(self):
         ...         return [("PRETEND::1", "ACME P100")]
         ...     def connect(self, address):
@@ -165,8 +166,12 @@ def driver(*, name: str, channels, simulated: bool = False):
         def refuse(message):
             raise DeclarationError(f"{where} {message}")
 
-        if not isinstance(name, str) or not name.strip():
-            refuse('the driver needs a name, for example name="Keithley 2636B"')
+        try:
+            text = check_text(
+                name, "the driver's name", '"Keithley 2636B"', blank_ok=False
+            )
+        except DeclarationError as error:
+            refuse(str(error))
         if not isinstance(simulated, bool):
             refuse(
                 f"{cls.__name__}: simulated must be True or False, "
@@ -188,28 +193,28 @@ def driver(*, name: str, channels, simulated: bool = False):
         if len(set(channels)) != len(channels):
             refuse(f"channels must be distinct; got {tuple(channels)!r}")
 
-        played = _roles_of(cls)
+        played = _kinds_of(cls)
         if not played:
             refuse(
-                f"{cls.__name__} plays no role: write 'class {cls.__name__}(roles.SourceMeter)' "
-                "or another role from nanoapp_sdk.roles"
+                f"{cls.__name__} plays no kind: write 'class {cls.__name__}(kinds.SourceMeter)' "
+                "or another kind from nanoapp_sdk.kinds"
             )
         if not callable(getattr(cls, "connect", None)):
             refuse(
                 f"{cls.__name__} has no connect(address): add 'def connect(self, address)'"
             )
-        for role in played:
-            for method in role.methods:
+        for kind in played:
+            for method in kind.methods:
                 if not callable(getattr(cls, method, None)):
                     refuse(
-                        f"{cls.__name__} is missing '{method}', which {role.__name__} needs: "
+                        f"{cls.__name__} is missing '{method}', which {kind.__name__} needs: "
                         f"add 'def {method}(self, ...)'"
                     )
 
         cls.__nanoapp__ = DriverSpec(
-            name=name,
+            name=text,
             cls=cls,
-            roles=played,
+            kinds=played,
             channels=tuple(channels),
             simulated=simulated,
         )
@@ -218,22 +223,22 @@ def driver(*, name: str, channels, simulated: bool = False):
     return decorate
 
 
-def _roles_of(cls) -> tuple:
-    """The roles a class builds on, in MRO order, then Raw if it has write and query."""
+def _kinds_of(cls) -> tuple:
+    """The kinds a class builds on, in MRO order, then Raw if it has write and query."""
     found = []
     for base in cls.__mro__[1:]:
         if (
-            issubclass(base, _roles.Role)
+            issubclass(base, _kinds.Kind)
             and base.__dict__.get("methods")
             and "__nanoapp__" not in base.__dict__
         ):
             found.append(base)
     if (
-        _roles.Raw not in found
+        _kinds.Raw not in found
         and callable(getattr(cls, "write", None))
         and callable(getattr(cls, "query", None))
     ):
-        found.append(_roles.Raw)
+        found.append(_kinds.Raw)
     return tuple(found)
 
 

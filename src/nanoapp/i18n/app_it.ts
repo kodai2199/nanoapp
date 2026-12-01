@@ -32,8 +32,8 @@
         <translation>Per indirizzo</translation>
     </message>
     <message>
-        <source>Driver</source>
-        <translation>Driver</translation>
+        <source>Model</source>
+        <translation>Modello</translation>
     </message>
     <message>
         <source>%1 · Simulated</source>
@@ -61,14 +61,66 @@
     </message>
 </context>
 <context>
+    <name>AppLogView</name>
+    <message>
+        <source>Log</source>
+        <translation>Registro</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new line(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;nuova riga</numerusform>
+            <numerusform>%n&#xa0;nuove righe</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Only warnings and errors</source>
+        <translation>Solo avvisi ed errori</translation>
+    </message>
+</context>
+<context>
+    <name>AppPlot</name>
+    <message>
+        <source>%1 against %2</source>
+        <translation>%1 in funzione di %2</translation>
+    </message>
+    <message>
+        <source>%1 points</source>
+        <translation>%1 punti</translation>
+    </message>
+</context>
+<context>
+    <name>AppQueueRow</name>
+    <message>
+        <source>move</source>
+        <translation>sposta</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>rimuovi</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Modifica</translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
         <translation>Nessuno</translation>
     </message>
     <message>
+        <source>Channel</source>
+        <translation>Canale</translation>
+    </message>
+    <message>
         <source>Channel of %1</source>
         <translation>Canale di %1</translation>
+    </message>
+    <message>
+        <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
+        <translation>Limiti di sicurezza: NanoApp rifiuta un esperimento che ne chiede di più.</translation>
     </message>
     <message>
         <source>Work without limits…</source>
@@ -108,10 +160,6 @@
     <message>
         <source>find</source>
         <translation>cerca</translation>
-    </message>
-    <message>
-        <source>groups</source>
-        <translation>gruppi</translation>
     </message>
     <message>
         <source>add instrument</source>
@@ -163,23 +211,23 @@
     </message>
     <message>
         <source>Bench</source>
-        <translation>Banco</translation>
+        <translation>Banco di misura</translation>
     </message>
     <message>
         <source>Opening the bench…</source>
-        <translation>Apertura del banco…</translation>
+        <translation>Apertura del banco di misura…</translation>
     </message>
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <source>Ready</source>
-        <translation>Pronto</translation>
-    </message>
-    <message>
         <source>open</source>
         <translation>apri</translation>
+    </message>
+    <message>
+        <source>projects</source>
+        <translation>progetti</translation>
     </message>
     <message>
         <source>stop</source>
@@ -214,12 +262,8 @@
         <translation>Non pronto</translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation>Uscite a zero</translation>
-    </message>
-    <message>
-        <source>Outputs to zero · %1</source>
-        <translation>Uscite a zero · %1</translation>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
     </message>
     <message>
         <source>Add instrument</source>
@@ -230,28 +274,12 @@
         <translation>Scegli i canali</translation>
     </message>
     <message>
-        <source>Connect</source>
-        <translation>Connetti</translation>
-    </message>
-    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
         <source>Try again</source>
         <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>No driver to choose from</source>
-        <translation>Nessun driver tra cui scegliere</translation>
-    </message>
-    <message>
-        <source>A driver is a plugin that knows how to talk to one kind of instrument. NanoApp looks for plugins in %1.</source>
-        <translation>Un driver è un plugin che sa parlare con un tipo di strumento. NanoApp cerca i plugin in %1.</translation>
-    </message>
-    <message>
-        <source>Look again</source>
-        <translation>Cerca di nuovo</translation>
     </message>
     <message>
         <source>Show simulated instruments</source>
@@ -266,12 +294,32 @@
         <translation>Cercalo, oppure indica il suo indirizzo.</translation>
     </message>
     <message>
-        <source>Say which channel each role of the group uses.</source>
-        <translation>Indica quale canale usa ogni ruolo del gruppo.</translation>
+        <source>Say which channel each role of the project uses.</source>
+        <translation>Indica quale canale usa ogni ruolo del progetto.</translation>
+    </message>
+    <message>
+        <source>Roles · this project</source>
+        <translation>Ruoli · questo progetto</translation>
     </message>
     <message>
         <source>Set limits</source>
         <translation>Imposta limiti</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation>Tutte le uscite a 0 V · %1</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation>Nessun modello di strumento tra cui scegliere</translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
     </message>
     <message>
         <source>The most each channel may be asked for.</source>
@@ -293,10 +341,6 @@
         <source>Instrument menu</source>
         <translation>Menu dello strumento</translation>
     </message>
-    <message>
-        <source>Channels · this group</source>
-        <translation>Canali · questo gruppo</translation>
-    </message>
 </context>
 <context>
     <name>BenchWords</name>
@@ -309,24 +353,12 @@
         <translation>Comandi diretti</translation>
     </message>
     <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
         <source>Maximum voltage</source>
         <translation>Tensione massima</translation>
     </message>
     <message>
-        <source>Largest step</source>
-        <translation>Passo massimo</translation>
-    </message>
-    <message>
         <source>Delay between steps</source>
         <translation>Ritardo tra i passi</translation>
-    </message>
-    <message>
-        <source>Step delay</source>
-        <translation>Ritardo tra passi</translation>
     </message>
     <message>
         <source>No limits, accepted</source>
@@ -409,16 +441,124 @@
         <translation>%1 non ha limiti</translation>
     </message>
     <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>In a run</source>
+        <translation>In una misura</translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>Used by %1</source>
+        <translation>Usato da %1</translation>
+    </message>
+    <message>
+        <source>%1 needs %2: choose the channel for each.</source>
+        <translation>%1 richiede %2: scegli il canale per ciascuno.</translation>
+    </message>
+    <message>
+        <source>%1 need %2: choose the channel for each.</source>
+        <translation>%1 richiedono %2: scegli il canale per ciascuno.</translation>
+    </message>
+    <message>
+        <source>set</source>
+        <translation>impostato</translation>
+    </message>
+    <message>
+        <source>measured</source>
+        <translation>misurato</translation>
+    </message>
+    <message>
+        <source>No instrument connected</source>
+        <translation>Nessuno strumento connesso</translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation>Salto massimo</translation>
+    </message>
+    <message>
+        <source>Wait between steps</source>
+        <translation>Attesa tra i passi</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Pronto</translation>
+    </message>
+    <message>
         <source>%1 has nothing to set</source>
         <translation>%1 non ha nulla da impostare</translation>
     </message>
     <message>
         <source>wait for the bench to finish</source>
-        <translation>aspetta che il banco finisca</translation>
+        <translation>aspetta che il banco di misura finisca</translation>
     </message>
     <message>
         <source>%1 is not connected</source>
         <translation>%1 non è connesso</translation>
+    </message>
+    <message>
+        <source>Next: add an instrument.</source>
+        <translation>Prossimo passo: aggiungi uno strumento.</translation>
+    </message>
+    <message>
+        <source>Next: connect %1.</source>
+        <translation>Prossimo passo: connetti %1.</translation>
+    </message>
+    <message>
+        <source>Next: choose the channel for %1.</source>
+        <translation>Prossimo passo: scegli il canale per %1.</translation>
+    </message>
+    <message>
+        <source>Next: choose a channel for each role.</source>
+        <translation>Prossimo passo: scegli il canale per ogni ruolo.</translation>
+    </message>
+    <message>
+        <source>Next: set the safety limits for %1.</source>
+        <translation>Prossimo passo: imposta i limiti di sicurezza di %1.</translation>
+    </message>
+    <message>
+        <source>Bench ready. Next: choose an experiment.</source>
+        <translation>Banco pronto. Prossimo passo: scegli un esperimento.</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connetti</translation>
+    </message>
+    <message>
+        <source>Choose channel</source>
+        <translation>Scegli il canale</translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation>Imposta i limiti</translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation>Scegli un esperimento</translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Roles</source>
+        <translation>Ruoli</translation>
+    </message>
+    <message>
+        <source>Safety limits</source>
+        <translation>Limiti di sicurezza</translation>
+    </message>
+    <message>
+        <source>Preparing (first time only) · %1</source>
+        <translation>Preparazione (solo la prima volta) · %1</translation>
     </message>
     <message>
         <source>%1: limits incomplete</source>
@@ -435,6 +575,10 @@
     <message>
         <source>paused for a run</source>
         <translation>in pausa per una misura</translation>
+    </message>
+    <message>
+        <source>a run goes</source>
+        <translation>una misura è in corso</translation>
     </message>
     <message numerus="yes">
         <source>%n instrument(s) not responding</source>
@@ -491,16 +635,12 @@
         <translation>Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1.</translation>
     </message>
     <message>
-        <source>The bench file of this group could not be read. A copy is kept in %1.</source>
-        <translation>Non è stato possibile leggere il file del banco di questo gruppo. Una copia è conservata in %1.</translation>
-    </message>
-    <message>
         <source>%1 is declared as two different kinds: %2.</source>
         <translation>%1 è dichiarato con due tipi diversi: %2.</translation>
     </message>
     <message>
         <source>The bench could not be opened: %1</source>
-        <translation>Non è stato possibile aprire il banco: %1</translation>
+        <translation>Non è stato possibile aprire il banco di misura: %1</translation>
     </message>
     <message>
         <source>%1 refused to start: %2</source>
@@ -524,19 +664,19 @@
     </message>
     <message>
         <source>The bench was still closing</source>
-        <translation>Il banco si stava ancora chiudendo</translation>
+        <translation>Il banco di misura si stava ancora chiudendo</translation>
     </message>
     <message>
         <source>The bench did not close: %1</source>
-        <translation>Il banco non si è chiuso: %1</translation>
+        <translation>Il banco di misura non si è chiuso: %1</translation>
     </message>
     <message>
         <source>The bench did not close</source>
-        <translation>Il banco non si è chiuso</translation>
+        <translation>Il banco di misura non si è chiuso</translation>
     </message>
     <message>
         <source>The bench did not close cleanly: check the instruments</source>
-        <translation>Il banco non si è chiuso bene: controlla gli strumenti</translation>
+        <translation>Il banco di misura non si è chiuso bene: controlla gli strumenti</translation>
     </message>
     <message>
         <source>The outputs could not be brought to zero: %1</source>
@@ -575,10 +715,6 @@
         <translation>%1: nessun risultato</translation>
     </message>
     <message>
-        <source>%1: cannot search; add it by address</source>
-        <translation>%1: non può cercare; aggiungilo per indirizzo</translation>
-    </message>
-    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
@@ -587,8 +723,8 @@
         <translation>%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
     </message>
     <message>
-        <source>Preparing the driver (first time only) · %1</source>
-        <translation>Preparazione del driver (solo la prima volta) · %1</translation>
+        <source>The bench file of this project could not be read. A copy is kept in %1.</source>
+        <translation>Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in %1.</translation>
     </message>
     <message>
         <source>%1 not responding</source>
@@ -615,8 +751,717 @@
         <translation>Porta le uscite a zero per toglierlo.</translation>
     </message>
     <message>
+        <source>GPIB and USB instruments cannot be searched: type the address</source>
+        <translation>Gli strumenti GPIB e USB non si possono cercare: scrivi l’indirizzo</translation>
+    </message>
+    <message>
         <source>%1: could not search</source>
         <translation>%1: ricerca non riuscita</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentPage</name>
+    <message>
+        <source>resume</source>
+        <translation>riprendi</translation>
+    </message>
+    <message>
+        <source>pause</source>
+        <translation>pausa</translation>
+    </message>
+    <message>
+        <source>stop</source>
+        <translation>ferma</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
+    </message>
+    <message>
+        <source>export</source>
+        <translation>esporta</translation>
+    </message>
+    <message>
+        <source>all experiments</source>
+        <translation>tutti gli esperimenti</translation>
+    </message>
+    <message>
+        <source>start</source>
+        <translation>avvia</translation>
+    </message>
+    <message>
+        <source>add to queue</source>
+        <translation>aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>no channel chosen</source>
+        <translation>nessun canale scelto</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Stopped by an error</source>
+        <translation>Fermata da un errore</translation>
+    </message>
+    <message>
+        <source>Exporting…</source>
+        <translation>Esportazione…</translation>
+    </message>
+    <message>
+        <source>Ready to configure</source>
+        <translation>Pronto da configurare</translation>
+    </message>
+    <message>
+        <source>Run %1 · %2 · %3</source>
+        <translation>Misura %1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Avvia</translation>
+    </message>
+    <message>
+        <source>The queue is running: add to it</source>
+        <translation>La coda è in corso: aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Stop: outputs go to zero</source>
+        <translation>Ferma: le uscite vanno a zero</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Locked while measuring</source>
+        <translation>Bloccato durante la misura</translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation>Più di una misura?</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Esporta come…</translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation>Le note restano modificabili</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Run several, one after the other</source>
+        <translation>Ne fa partire diverse, una dopo l&apos;altra</translation>
+    </message>
+    <message>
+        <source>Add a series…</source>
+        <translation>Aggiungi una serie…</translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation>Una misura per ogni valore di un parametro</translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation>Dettagli (facoltativi)</translation>
+    </message>
+    <message>
+        <source>in this project, named with your values</source>
+        <translation>in questo progetto, col nome fatto dai tuoi valori</translation>
+    </message>
+    <message>
+        <source>%1 of %2 points</source>
+        <translation>%1 di %2 punti</translation>
+    </message>
+    <message>
+        <source>%1 elapsed</source>
+        <translation>%1 trascorsi</translation>
+    </message>
+    <message>
+        <source>about %1 left</source>
+        <translation>mancano circa %1</translation>
+    </message>
+    <message>
+        <source>Not started</source>
+        <translation>Non avviata</translation>
+    </message>
+    <message>
+        <source>No points saved</source>
+        <translation>Nessun punto salvato</translation>
+    </message>
+    <message>
+        <source>The plot appears when the run starts</source>
+        <translation>Il grafico compare quando parte la misura</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Open in Runs</source>
+        <translation>Apri in Misure</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentWords</name>
+    <message>
+        <source>source meter</source>
+        <translation>source meter</translation>
+    </message>
+    <message>
+        <source>source meters</source>
+        <translation>source meter</translation>
+    </message>
+    <message>
+        <source>direct commands</source>
+        <translation>comandi diretti</translation>
+    </message>
+    <message>
+        <source>Needs no instrument</source>
+        <translation>Non serve nessuno strumento</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Needs %1</source>
+        <translation>Serve %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n experiment(s) found</source>
+        <translation>
+            <numerusform>%n&#xa0;esperimento trovato</numerusform>
+            <numerusform>%n&#xa0;esperimenti trovati</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin(s) cannot be read</source>
+        <translation>
+            <numerusform>%n&#xa0;plugin non si può leggere</numerusform>
+            <numerusform>%n&#xa0;plugin non si possono leggere</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins, and no plugins folder exists yet.</source>
+        <translation>Gli esperimenti arrivano con i plugin, e non esiste ancora una cartella dei plugin.</translation>
+    </message>
+    <message>
+        <source>No plugins folder exists yet</source>
+        <translation>La cartella dei plugin non esiste ancora</translation>
+    </message>
+    <message>
+        <source>A run is going: %1</source>
+        <translation>Una misura è in corso: %1</translation>
+    </message>
+    <message>
+        <source>NOT safe: %1 may still be live</source>
+        <translation>NON in sicurezza: %1 potrebbe essere ancora sotto tensione</translation>
+    </message>
+    <message>
+        <source>Plugin not prepared yet (first time only)</source>
+        <translation>Plugin non ancora preparato (solo la prima volta)</translation>
+    </message>
+    <message>
+        <source>Needs %1: no channel chosen</source>
+        <translation>Serve %1: nessun canale scelto</translation>
+    </message>
+    <message>
+        <source>%1 needs this kind of instrument: %2 (not %3)</source>
+        <translation>%1 richiede questo tipo di strumento: %2 (non %3)</translation>
+    </message>
+    <message>
+        <source>%1 is not connected</source>
+        <translation>%1 non è connesso</translation>
+    </message>
+    <message>
+        <source>%1 has incomplete limits</source>
+        <translation>%1 ha limiti incompleti</translation>
+    </message>
+    <message>
+        <source>%1 has no limits</source>
+        <translation>%1 non ha limiti</translation>
+    </message>
+    <message>
+        <source>%1 is at %2 V: bring outputs to zero first</source>
+        <translation>%1 è a %2 V: porta prima le uscite a zero</translation>
+    </message>
+    <message>
+        <source>The bench is busy</source>
+        <translation>Il banco di misura è occupato</translation>
+    </message>
+    <message>
+        <source>This experiment is not there any more</source>
+        <translation>Questo esperimento non c’è più</translation>
+    </message>
+    <message>
+        <source>The project is closing</source>
+        <translation>Il progetto si sta chiudendo</translation>
+    </message>
+    <message>
+        <source>Runs are not available</source>
+        <translation>Le misure non sono disponibili</translation>
+    </message>
+    <message>
+        <source>Cannot start</source>
+        <translation>Non si può avviare</translation>
+    </message>
+    <message>
+        <source>Last opened</source>
+        <translation>Ultimo aperto</translation>
+    </message>
+    <message>
+        <source>Go to the bench</source>
+        <translation>Vai al banco di misura</translation>
+    </message>
+    <message>
+        <source>Go to the run</source>
+        <translation>Vai alla misura</translation>
+    </message>
+    <message>
+        <source>Prepare</source>
+        <translation>Prepara</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Not listed as an experiment</source>
+        <translation>Non elencato come esperimento</translation>
+    </message>
+    <message>
+        <source>Preparing plugin (first time only) · %1</source>
+        <translation>Preparazione del plugin (solo la prima volta) · %1</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Pronto</translation>
+    </message>
+    <message>
+        <source>The plugin cannot be prepared: uv is not installed</source>
+        <translation>Il plugin non si può preparare: uv non è installato</translation>
+    </message>
+    <message>
+        <source>The plugin cannot be prepared: its lock file is out of date</source>
+        <translation>Il plugin non si può preparare: il suo lock file non è aggiornato</translation>
+    </message>
+    <message>
+        <source>The plugin cannot be prepared: it has no lock file</source>
+        <translation>Il plugin non si può preparare: non ha un lock file</translation>
+    </message>
+    <message>
+        <source>The plugin could not be prepared: %1</source>
+        <translation>Non è stato possibile preparare il plugin: %1</translation>
+    </message>
+    <message>
+        <source>The plugin could not be prepared</source>
+        <translation>Non è stato possibile preparare il plugin</translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1</source>
+        <translation>Qualcosa è andato storto: %1</translation>
+    </message>
+    <message>
+        <source>Something went wrong</source>
+        <translation>Qualcosa è andato storto</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>enter a value</source>
+        <translation>inserisci un valore</translation>
+    </message>
+    <message>
+        <source>not a number</source>
+        <translation>non è un numero</translation>
+    </message>
+    <message>
+        <source>a whole number</source>
+        <translation>un numero intero</translation>
+    </message>
+    <message>
+        <source>at least %1</source>
+        <translation>almeno %1</translation>
+    </message>
+    <message>
+        <source>at most %1</source>
+        <translation>al massimo %1</translation>
+    </message>
+    <message>
+        <source>choose one of the list</source>
+        <translation>scegli uno della lista</translation>
+    </message>
+    <message>
+        <source>not a parameter of this experiment</source>
+        <translation>non è un parametro di questo esperimento</translation>
+    </message>
+    <message>
+        <source>not a valid value</source>
+        <translation>non è un valore valido</translation>
+    </message>
+    <message>
+        <source>%1 is not valid</source>
+        <translation>%1 non è valido</translation>
+    </message>
+    <message>
+        <source>No experiment is open</source>
+        <translation>Nessun esperimento è aperto</translation>
+    </message>
+    <message>
+        <source>The bench is not open</source>
+        <translation>Il banco di misura non è aperto</translation>
+    </message>
+    <message>
+        <source>Could not start: a run is going</source>
+        <translation>Non è stato possibile avviare: una misura è in corso</translation>
+    </message>
+    <message>
+        <source>Could not start: something went wrong inside NanoApp</source>
+        <translation>Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>Could not start: %1</source>
+        <translation>Non è stato possibile avviare: %1</translation>
+    </message>
+    <message>
+        <source>The form cannot be changed while a run goes</source>
+        <translation>Il modulo non si può cambiare mentre una misura è in corso</translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp</source>
+        <translation>Qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation>%1 = %2</translation>
+    </message>
+    <message>
+        <source>Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)</source>
+        <translation>Scrivi un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)</translation>
+    </message>
+    <message>
+        <source>“%1” is not a number</source>
+        <translation>“%1” non è un numero</translation>
+    </message>
+    <message>
+        <source>A range is three numbers, from:to:step, for example 0.1:0.5:0.1</source>
+        <translation>Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1</translation>
+    </message>
+    <message>
+        <source>The step cannot be zero</source>
+        <translation>Il passo non può essere zero</translation>
+    </message>
+    <message>
+        <source>The step goes away from the end of the range</source>
+        <translation>Il passo si allontana dalla fine dell’intervallo</translation>
+    </message>
+    <message>
+        <source>That makes %1 runs: too many for one series</source>
+        <translation>Sono %1 misure: troppe per una sola serie</translation>
+    </message>
+    <message>
+        <source>%1 is not a whole number</source>
+        <translation>%1 non è un numero intero</translation>
+    </message>
+    <message>
+        <source>%1 is below the lowest value, %2</source>
+        <translation>%1 è sotto il valore minimo, %2</translation>
+    </message>
+    <message>
+        <source>%1 is above the highest value, %2</source>
+        <translation>%1 è sopra il valore massimo, %2</translation>
+    </message>
+    <message>
+        <source>%1 is not one of: %2</source>
+        <translation>%1 non è tra: %2</translation>
+    </message>
+    <message>
+        <source>%1 is not a number parameter</source>
+        <translation>%1 non è un parametro numerico</translation>
+    </message>
+    <message>
+        <source>%1 is not a parameter of this experiment</source>
+        <translation>%1 non è un parametro di questo esperimento</translation>
+    </message>
+    <message>
+        <source>Not a valid series</source>
+        <translation>Serie non valida</translation>
+    </message>
+    <message>
+        <source>%1, …</source>
+        <translation>%1, …</translation>
+    </message>
+    <message>
+        <source>That makes one run: %1</source>
+        <translation>Fa una misura: %1</translation>
+    </message>
+    <message>
+        <source>That makes %1 runs: %2</source>
+        <translation>Fanno %1 misure: %2</translation>
+    </message>
+    <message>
+        <source>Could not add the series: %1</source>
+        <translation>Non è stato possibile aggiungere la serie: %1</translation>
+    </message>
+    <message>
+        <source>Could not add to the queue: the project is being left</source>
+        <translation>Non è stato possibile aggiungere alla coda: si sta lasciando il progetto</translation>
+    </message>
+    <message>
+        <source>The project is being left: the queue cannot change</source>
+        <translation>Si sta lasciando il progetto: la coda non può cambiare</translation>
+    </message>
+    <message>
+        <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
+        <translation>Esci comunque chiude il progetto senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
+    </message>
+    <message>
+        <source>The project was closed and the run %1 was abandoned.</source>
+        <translation>Il progetto è stato chiuso e la misura %1 è stata abbandonata.</translation>
+    </message>
+    <message>
+        <source>Could not add to the queue: something went wrong inside NanoApp</source>
+        <translation>Non è stato possibile aggiungere alla coda: qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>a %1</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Experiments come in plugins: put them in %1.</source>
+        <translation>Gli esperimenti arrivano con i plugin: mettili in %1.</translation>
+    </message>
+    <message>
+        <source>Plugins are looked for in</source>
+        <translation>I plugin si cercano in</translation>
+    </message>
+    <message>
+        <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>That experiment is not there any more: refresh</source>
+        <translation>Quell&apos;esperimento non c&apos;è più: aggiorna</translation>
+    </message>
+    <message>
+        <source>Could not add to the queue: %1</source>
+        <translation>Non è stato possibile aggiungere alla coda: %1</translation>
+    </message>
+    <message>
+        <source>That entry is not in the queue any more</source>
+        <translation>Quella voce non è più nella coda</translation>
+    </message>
+    <message>
+        <source>Cannot edit while a run goes: the form is locked</source>
+        <translation>Non si può modificare durante una misura: il modulo è bloccato</translation>
+    </message>
+    <message>
+        <source>The entry could not be put back into the queue and is lost</source>
+        <translation>La voce non si è potuta rimettere nella coda ed è andata persa</translation>
+    </message>
+    <message>
+        <source>Could not run the queue: %1</source>
+        <translation>Non è stato possibile eseguire la coda: %1</translation>
+    </message>
+    <message>
+        <source>Could not continue: %1</source>
+        <translation>Non è stato possibile continuare: %1</translation>
+    </message>
+    <message>
+        <source>Run %1 of %2</source>
+        <translation>Misura %1 di %2</translation>
+    </message>
+    <message>
+        <source>Stopped by you</source>
+        <translation>Fermata da te</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Fallita: %1</translation>
+    </message>
+    <message>
+        <source>Cannot start: %1</source>
+        <translation>Non si può avviare: %1</translation>
+    </message>
+    <message>
+        <source>Held after this run, as you asked</source>
+        <translation>In attesa dopo questa misura, come hai chiesto</translation>
+    </message>
+    <message>
+        <source>A run is going: %1. Stop it and leave?</source>
+        <translation>Una misura è in corso: %1. Fermarla e uscire?</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) are waiting in the queue and will be dropped.</source>
+        <translation>
+            <numerusform>%n&#xa0;misura è in attesa nella coda e verrà scartata.</numerusform>
+            <numerusform>%n&#xa0;misure sono in attesa nella coda e verranno scartate.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The queue is on; leaving switches it off.</source>
+        <translation>La coda è attiva; uscendo viene disattivata.</translation>
+    </message>
+    <message>
+        <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
+        <translation>Esci comunque termina il programma della misura; gli strumenti possono restare come sono.</translation>
+    </message>
+    <message>
+        <source>Stop and leave</source>
+        <translation>Ferma ed esci</translation>
+    </message>
+    <message>
+        <source>Leave</source>
+        <translation>Esci</translation>
+    </message>
+    <message>
+        <source>The run&apos;s program would not end.</source>
+        <translation>Il programma della misura non si è fermato.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n program(s) of the run may still be alive.</source>
+        <translation>
+            <numerusform>%n&#xa0;programma della misura potrebbe essere ancora attivo.</numerusform>
+            <numerusform>%n&#xa0;programmi della misura potrebbero essere ancora attivi.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Instruments lent to the run and not given back: %1.</source>
+        <translation>Strumenti prestati alla misura e non restituiti: %1.</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentsScreen</name>
+    <message>
+        <source>move</source>
+        <translation>muovi</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
+    </message>
+    <message>
+        <source>details</source>
+        <translation>dettagli</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Reading experiments…</source>
+        <translation>Lettura degli esperimenti…</translation>
+    </message>
+    <message>
+        <source>No experiments installed yet</source>
+        <translation>Nessun esperimento installato</translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Apri la cartella</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Cannot be opened</source>
+        <translation>Non si può aprire</translation>
+    </message>
+    <message>
+        <source>Hide details</source>
+        <translation>Nascondi i dettagli</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Prepare %1</source>
+        <translation>Prepara %1</translation>
+    </message>
+    <message>
+        <source>Preparing %1…</source>
+        <translation>Preparazione di %1…</translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation>Apri %1</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
     </message>
 </context>
 <context>
@@ -646,10 +1491,6 @@
         <translation>Curve di trasferimento</translation>
     </message>
     <message>
-        <source>in Graphene FETs</source>
-        <translation>in FET di grafene</translation>
-    </message>
-    <message>
         <source>9 runs</source>
         <translation>9 misure</translation>
     </message>
@@ -674,10 +1515,6 @@
         <translation>FET di grafene</translation>
     </message>
     <message>
-        <source>Top level</source>
-        <translation>Livello principale</translation>
-    </message>
-    <message>
         <source>2 runs</source>
         <translation>2 misure</translation>
     </message>
@@ -694,16 +1531,16 @@
         <translation>NanoApp</translation>
     </message>
     <message>
+        <source>Who is measuring?</source>
+        <translation>Chi sta misurando?</translation>
+    </message>
+    <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
     </message>
     <message>
         <source>User menu</source>
         <translation>Menu utente</translation>
-    </message>
-    <message>
-        <source>Session</source>
-        <translation>Sessione</translation>
     </message>
     <message>
         <source>EN</source>
@@ -726,10 +1563,6 @@
         <translation>Apri Curve di trasferimento</translation>
     </message>
     <message>
-        <source>Find a group</source>
-        <translation>Cerca un gruppo</translation>
-    </message>
-    <message>
         <source>Sorted by last opened</source>
         <translation>Ordinati per ultimo aperto</translation>
     </message>
@@ -738,16 +1571,8 @@
         <translation>Ultimo aperto</translation>
     </message>
     <message>
-        <source>Group menu</source>
-        <translation>Menu del gruppo</translation>
-    </message>
-    <message>
         <source>14 runs · 21 May</source>
         <translation>14 misure · 21 mag</translation>
-    </message>
-    <message>
-        <source>Top level · 2 groups inside</source>
-        <translation>Livello principale · 2 gruppi all’interno</translation>
     </message>
     <message>
         <source>MoS₂ pilot</source>
@@ -760,10 +1585,6 @@
     <message>
         <source>Ctrl ,</source>
         <translation>Ctrl ,</translation>
-    </message>
-    <message>
-        <source>4 groups · last opened Transfer curves, 21 May 2026</source>
-        <translation>4 gruppi · ultimo aperto Curve di trasferimento, 21 mag 2026</translation>
     </message>
     <message>
         <source>Ctrl N</source>
@@ -780,10 +1601,6 @@
     <message>
         <source>open</source>
         <translation>apri</translation>
-    </message>
-    <message>
-        <source>new group</source>
-        <translation>nuovo gruppo</translation>
     </message>
     <message>
         <source>find</source>
@@ -826,8 +1643,28 @@
         <translation>DB</translation>
     </message>
     <message>
+        <source>A project with a name too long to fit on one line of a card</source>
+        <translation>Un progetto con un nome troppo lungo per stare su una riga della scheda</translation>
+    </message>
+    <message>
+        <source>Your runs are kept in a folder of your own.</source>
+        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
+    </message>
+    <message>
+        <source>Make a project</source>
+        <translation>Crea un progetto</translation>
+    </message>
+    <message>
+        <source>One for each line of work.</source>
+        <translation>Uno per ogni linea di lavoro.</translation>
+    </message>
+    <message>
+        <source>The project was created.</source>
+        <translation>Il progetto è stato creato.</translation>
+    </message>
+    <message>
         <source>Bench: instruments and channels</source>
-        <translation>Banco: strumenti e canali</translation>
+        <translation>Banco di misura: strumenti e canali</translation>
     </message>
     <message>
         <source>smu1</source>
@@ -938,10 +1775,6 @@
         <translation>V</translation>
     </message>
     <message>
-        <source>Largest step</source>
-        <translation>Passo massimo</translation>
-    </message>
-    <message>
         <source>1</source>
         <translation>1</translation>
     </message>
@@ -1022,12 +1855,224 @@
         <translation>non connesso</translation>
     </message>
     <message>
-        <source>Remove group?</source>
-        <translation>Rimuovere il gruppo?</translation>
+        <source>Plot</source>
+        <translation>Grafico</translation>
+    </message>
+    <message>
+        <source>Vg</source>
+        <translation>Vg</translation>
+    </message>
+    <message>
+        <source>Ids</source>
+        <translation>Ids</translation>
+    </message>
+    <message>
+        <source>47 of 81 points</source>
+        <translation>47 punti su 81</translation>
+    </message>
+    <message>
+        <source>00:38 elapsed</source>
+        <translation>00:38 trascorsi</translation>
+    </message>
+    <message>
+        <source>about 00:26 left</source>
+        <translation>mancano circa 00:26</translation>
+    </message>
+    <message>
+        <source>The plot appears when the run starts</source>
+        <translation>Il grafico compare quando parte la misura</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Completata</translation>
+    </message>
+    <message>
+        <source>81 points · 01:04 · safe</source>
+        <translation>81 punti · 01:04 · in sicurezza</translation>
+    </message>
+    <message>
+        <source>81 points</source>
+        <translation>81 punti</translation>
+    </message>
+    <message>
+        <source>Run: banner, results, log, runs and queue</source>
+        <translation>Misura: banda, esiti, registro, misure e coda</translation>
+    </message>
+    <message>
+        <source>NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.</source>
+        <translation>NON in sicurezza · smu1 non ha risposto mentre il gate era a 3.000 V. Controlla lo strumento.</translation>
+    </message>
+    <message>
+        <source>81 points · 01:04 · safe · Exported: CSV, PNG</source>
+        <translation>81 punti · 01:04 · in sicurezza · Esportato: CSV, PNG</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Esporta…</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Open in Runs</source>
+        <translation>Apri in Misure</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Fermata</translation>
+    </message>
+    <message>
+        <source>47 points kept · outputs at zero, safe</source>
+        <translation>47 punti conservati · uscite a zero, in sicurezza</translation>
+    </message>
+    <message>
+        <source>Failed: smu1 stopped answering</source>
+        <translation>Fallita: smu1 ha smesso di rispondere</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Copy details</source>
+        <translation>Copia i dettagli</translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation>NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>smu1 did not answer while gate was at 3.000 V</source>
+        <translation>smu1 non ha risposto mentre il gate era a 3.000 V</translation>
+    </message>
+    <message>
+        <source>Point 46 of 81 · Vg 2.5 V · Ids 6.2 µA</source>
+        <translation>Punto 46 di 81 · Vg 2.5 V · Ids 6.2 µA</translation>
+    </message>
+    <message>
+        <source>Point 47 of 81 · Vg 3.0 V · Ids 6.0 µA</source>
+        <translation>Punto 47 di 81 · Vg 3.0 V · Ids 6.0 µA</translation>
+    </message>
+    <message>
+        <source>State: running</source>
+        <translation>Stato: in corso</translation>
+    </message>
+    <message>
+        <source>slow answer, trying again</source>
+        <translation>risposta lenta, riprovo</translation>
+    </message>
+    <message>
+        <source>no answer after 3 tries (set gate to 3.000 V)</source>
+        <translation>nessuna risposta dopo 3 tentativi (gate a 3.000 V)</translation>
+    </message>
+    <message>
+        <source>Auto-save</source>
+        <translation>Salvataggio automatico</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Fermati dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>optional</source>
+        <translation>facoltativo</translation>
+    </message>
+    <message>
+        <source>What is special about this run</source>
+        <translation>Cosa ha di particolare questa misura</translation>
+    </message>
+    <message>
+        <source>Transfer curve</source>
+        <translation>Curva di trasferimento</translation>
+    </message>
+    <message>
+        <source>S12</source>
+        <translation>S12</translation>
+    </message>
+    <message>
+        <source>A-07</source>
+        <translation>A-07</translation>
+    </message>
+    <message>
+        <source>vds=0.1V</source>
+        <translation>vds=0.1V</translation>
+    </message>
+    <message>
+        <source>S11</source>
+        <translation>S11</translation>
+    </message>
+    <message>
+        <source>S10</source>
+        <translation>S10</translation>
+    </message>
+    <message>
+        <source>A-06</source>
+        <translation>A-06</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Fallita</translation>
+    </message>
+    <message>
+        <source>S07</source>
+        <translation>S07</translation>
+    </message>
+    <message>
+        <source>A-05</source>
+        <translation>A-05</translation>
+    </message>
+    <message>
+        <source>vds=0.05V</source>
+        <translation>vds=0.05V</translation>
+    </message>
+    <message>
+        <source>Interrupted</source>
+        <translation>Interrotta</translation>
+    </message>
+    <message>
+        <source>S05</source>
+        <translation>S05</translation>
+    </message>
+    <message>
+        <source>vds = 0.2 V</source>
+        <translation>vds = 0.2 V</translation>
+    </message>
+    <message>
+        <source>next</source>
+        <translation>prossima</translation>
+    </message>
+    <message>
+        <source>vds = 0.5 V</source>
+        <translation>vds = 0.5 V</translation>
+    </message>
+    <message>
+        <source>vds = 1 V</source>
+        <translation>vds = 1 V</translation>
+    </message>
+    <message>
+        <source>Find a user, a project or a command</source>
+        <translation>Cerca un utente, un progetto o un comando</translation>
+    </message>
+    <message>
+        <source>project</source>
+        <translation>progetto</translation>
     </message>
     <message>
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Largest jump</source>
+        <translation>Salto massimo</translation>
+    </message>
+    <message>
+        <source>All outputs 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
     </message>
     <message>
         <source>Work without limits?</source>
@@ -1046,20 +2091,8 @@
         <translation>Imposta limiti</translation>
     </message>
     <message>
-        <source>New group inside</source>
-        <translation>Nuovo gruppo dentro</translation>
-    </message>
-    <message>
-        <source>Show in file manager</source>
-        <translation>Mostra nel gestore file</translation>
-    </message>
-    <message>
         <source>Goes to the system trash. Nothing is deleted.</source>
         <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
-    </message>
-    <message>
-        <source>Find a user, a group or a command</source>
-        <translation>Cerca un utente, un gruppo o un comando</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1068,10 +2101,6 @@
     <message>
         <source>Anna Rossi, Graphene FETs</source>
         <translation>Anna Rossi, FET di grafene</translation>
-    </message>
-    <message>
-        <source>group</source>
-        <translation>gruppo</translation>
     </message>
     <message>
         <source>Transport, cold</source>
@@ -1116,10 +2145,6 @@
     <message>
         <source>Chiara Neri</source>
         <translation>Chiara Neri</translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation>Gruppi</translation>
     </message>
     <message>
         <source>Dark appearance</source>
@@ -1170,10 +2195,6 @@
         <translation>Parti precedenti</translation>
     </message>
     <message>
-        <source>New group</source>
-        <translation>Nuovo gruppo</translation>
-    </message>
-    <message>
         <source>Plain</source>
         <translation>Normale</translation>
     </message>
@@ -1188,10 +2209,6 @@
     <message>
         <source>Quiet action</source>
         <translation>Azione discreta</translation>
-    </message>
-    <message>
-        <source>A group with a name too long to fit on one line of a card</source>
-        <translation>Un gruppo con un nome troppo lungo per stare su una riga della scheda</translation>
     </message>
     <message>
         <source>Buttons and fields</source>
@@ -1238,6 +2255,30 @@
         <translation>Lingua</translation>
     </message>
     <message>
+        <source>Projects</source>
+        <translation>Progetti</translation>
+    </message>
+    <message>
+        <source>4 projects · last opened Transfer curves, 21 May 2026</source>
+        <translation>4 progetti · ultimo aperto Curve di trasferimento, 21 mag 2026</translation>
+    </message>
+    <message>
+        <source>Find a project</source>
+        <translation>Cerca un progetto</translation>
+    </message>
+    <message>
+        <source>Project menu</source>
+        <translation>Menu del progetto</translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation>Nuovo progetto</translation>
+    </message>
+    <message>
+        <source>new project</source>
+        <translation>nuovo progetto</translation>
+    </message>
+    <message>
         <source>Busy</source>
         <translation>Occupato</translation>
     </message>
@@ -1274,20 +2315,8 @@
         <translation>Aggiungiti</translation>
     </message>
     <message>
-        <source>Your measurements are kept in a folder of your own.</source>
-        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
-    </message>
-    <message>
-        <source>Make a group</source>
-        <translation>Crea un gruppo di esperimenti</translation>
-    </message>
-    <message>
-        <source>One per sample, device or study.</source>
-        <translation>Uno per campione, dispositivo o studio.</translation>
-    </message>
-    <message>
         <source>Set up the bench</source>
-        <translation>Prepara il banco</translation>
+        <translation>Prepara il banco di misura</translation>
     </message>
     <message>
         <source>Instruments and safety limits.</source>
@@ -1306,10 +2335,6 @@
         <translation>Italiano</translation>
     </message>
     <message>
-        <source>Users</source>
-        <translation>Utenti</translation>
-    </message>
-    <message>
         <source>No users yet</source>
         <translation>Ancora nessun utente</translation>
     </message>
@@ -1320,10 +2345,6 @@
     <message>
         <source>Close</source>
         <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>The group was created.</source>
-        <translation>Il gruppo è stato creato.</translation>
     </message>
     <message>
         <source>The folder could not be moved to the trash.</source>
@@ -1346,8 +2367,79 @@
         <translation>Crea</translation>
     </message>
     <message>
+        <source>Remove project?</source>
+        <translation>Rimuovere il progetto?</translation>
+    </message>
+    <message>
         <source>It holds 12 runs. The folder goes to the trash.</source>
         <translation>Contiene 12 misure. La cartella va nel cestino.</translation>
+    </message>
+</context>
+<context>
+    <name>HelpSheet</name>
+    <message>
+        <source>User</source>
+        <translation>Utente</translation>
+    </message>
+    <message>
+        <source>Who is measuring. Each user has their own projects and settings.</source>
+        <translation>Chi sta misurando. Ogni utente ha i propri progetti e le proprie impostazioni.</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Progetto</translation>
+    </message>
+    <message>
+        <source>One line of work: its bench and every run made in it, kept together in one folder.</source>
+        <translation>Una linea di lavoro: il suo banco e ogni misura fatta al suo interno, riuniti in una sola cartella.</translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation>Banco</translation>
+    </message>
+    <message>
+        <source>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</source>
+        <translation>Gli strumenti connessi a questo PC e quale canale fa cosa in questo progetto, ciascuno con i suoi limiti di sicurezza.</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
+        <translation>Un tipo di misura offerto da un plugin: un modulo di valori e un grafico.</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Misura</translation>
+    </message>
+    <message>
+        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
+        <translation>Una misura: un esperimento avviato una volta, con i suoi valori, i dati, il grafico e il registro, salvata nella sua cartella.</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
+    </message>
+    <message>
+        <source>How it fits together</source>
+        <translation>Come stanno insieme le cose</translation>
+    </message>
+    <message>
+        <source>User → Project → Bench + Experiments → Runs</source>
+        <translation>Utente → Progetto → Banco + Esperimenti → Misure</translation>
+    </message>
+    <message>
+        <source>Keys here</source>
+        <translation>Tasti qui</translation>
+    </message>
+    <message>
+        <source>Open guide</source>
+        <translation>Apri la guida</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>
@@ -1405,8 +2497,8 @@
         <translation>Rimuovere %1 da questo PC?</translation>
     </message>
     <message>
-        <source>Groups that use %1 will ask for a channel again. No data is deleted.</source>
-        <translation>I gruppi che usano %1 chiederanno di nuovo un canale. Nessun dato viene eliminato.</translation>
+        <source>Projects that use %1 will ask for a channel again. No data is deleted.</source>
+        <translation>I progetti che usano %1 chiederanno di nuovo un canale. Nessun dato viene eliminato.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1423,6 +2515,14 @@
 <context>
     <name>KeyLabels</name>
     <message>
+        <source>Ctrl</source>
+        <translation>Ctrl</translation>
+    </message>
+    <message>
+        <source>L</source>
+        <translation>L</translation>
+    </message>
+    <message>
         <source>Esc</source>
         <translation>Esc</translation>
     </message>
@@ -1431,36 +2531,51 @@
         <translation>Canc</translation>
     </message>
     <message>
-        <source>Ctrl K</source>
-        <translation>Ctrl K</translation>
+        <source>Alt</source>
+        <translation>Alt</translation>
     </message>
     <message>
-        <source>Ctrl I</source>
-        <translation>Ctrl I</translation>
+        <source>Space</source>
+        <translation>Spazio</translation>
     </message>
     <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
+</context>
+<context>
+    <name>LeavingSheet</name>
     <message>
-        <source>Ctrl N</source>
-        <translation>Ctrl N</translation>
+        <source>The project was closed</source>
+        <translation>Il progetto è stato chiuso</translation>
     </message>
     <message>
-        <source>Ctrl U</source>
-        <translation>Ctrl U</translation>
+        <source>The run would not end</source>
+        <translation>La misura non si ferma</translation>
     </message>
     <message>
-        <source>Ctrl ,</source>
-        <translation>Ctrl ,</translation>
+        <source>Stopping the run…</source>
+        <translation>Fermo la misura…</translation>
+    </message>
+    <message>
+        <source>Leave now?</source>
+        <translation>Uscire adesso?</translation>
+    </message>
+    <message>
+        <source>Stay</source>
+        <translation>Resta</translation>
+    </message>
+    <message>
+        <source>Leave anyway</source>
+        <translation>Esci comunque</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>
     <name>Main</name>
-    <message>
-        <source>Show in file manager</source>
-        <translation>Mostra nel gestore file</translation>
-    </message>
     <message>
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
@@ -1474,16 +2589,60 @@
         <translation>Apri</translation>
     </message>
     <message>
-        <source>New group inside</source>
-        <translation>Nuovo gruppo all’interno</translation>
+        <source>All projects</source>
+        <translation>Tutti i progetti</translation>
     </message>
     <message>
-        <source>New group</source>
-        <translation>Nuovo gruppo</translation>
+        <source>Change user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
+        <source>Start %1</source>
+        <translation>Avvia %1</translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation>Apri %1</translation>
+    </message>
+    <message>
+        <source>Stop the run</source>
+        <translation>Ferma la misura</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Run the queue</source>
+        <translation>Esegui la coda</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
     </message>
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
     </message>
     <message>
         <source>Appearance: Light</source>
@@ -1514,12 +2673,20 @@
         <translation>Disconnetti tutti</translation>
     </message>
     <message>
-        <source>Outputs to zero</source>
-        <translation>Uscite a zero</translation>
-    </message>
-    <message>
         <source>Language: %1</source>
         <translation>Lingua: %1</translation>
+    </message>
+    <message>
+        <source>Go to the bench</source>
+        <translation>Vai al banco di misura</translation>
+    </message>
+    <message>
+        <source>Go to experiments</source>
+        <translation>Vai agli esperimenti</translation>
+    </message>
+    <message>
+        <source>Go to runs</source>
+        <translation>Vai alle misure</translation>
     </message>
     <message>
         <source>NanoApp - %1</source>
@@ -1530,24 +2697,51 @@
         <translation>NanoApp</translation>
     </message>
     <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
         <source>No instruments in use</source>
         <translation>Nessuno strumento in uso</translation>
+    </message>
+    <message>
+        <source>show projects</source>
+        <translation>mostra i progetti</translation>
     </message>
     <message>
         <source>find</source>
         <translation>cerca</translation>
     </message>
     <message>
+        <source>new project</source>
+        <translation>nuovo progetto</translation>
+    </message>
+    <message numerus="yes">
+        <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>Il progetto e la sua %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>Il progetto e le sue %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Find a user, a project or a command</source>
+        <translation>Cerca un utente, un progetto o un comando</translation>
+    </message>
+    <message>
+        <source>project</source>
+        <translation>progetto</translation>
+    </message>
+    <message>
         <source>settings</source>
         <translation>impostazioni</translation>
     </message>
     <message>
-        <source>new user</source>
-        <translation>nuovo utente</translation>
+        <source>New project</source>
+        <translation>Nuovo progetto</translation>
     </message>
     <message>
-        <source>new group</source>
-        <translation>nuovo gruppo</translation>
+        <source>new user</source>
+        <translation>nuovo utente</translation>
     </message>
     <message>
         <source>clear the filter</source>
@@ -1566,6 +2760,14 @@
         <translation>cestino</translation>
     </message>
     <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
         <source>Move %1 to the trash?</source>
         <translation>Spostare %1 nel cestino?</translation>
     </message>
@@ -1576,20 +2778,9 @@
             <numerusform>La cartella, con %n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>The group, its subgroups and %n run(s) move to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>Il gruppo, i suoi sottogruppi e %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-            <numerusform>Il gruppo, i suoi sottogruppi e %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Find a user, a group or a command</source>
-        <translation>Cerca un utente, un gruppo o un comando</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1598,10 +2789,6 @@
     <message>
         <source>user</source>
         <translation>utente</translation>
-    </message>
-    <message>
-        <source>group</source>
-        <translation>gruppo</translation>
     </message>
     <message>
         <source>command</source>
@@ -1643,10 +2830,6 @@
         <translation>“%1” non c’è più.</translation>
     </message>
     <message>
-        <source>Choose a driver first.</source>
-        <translation>Scegli prima un driver.</translation>
-    </message>
-    <message>
         <source>Type an address first.</source>
         <translation>Scrivi prima un indirizzo.</translation>
     </message>
@@ -1656,11 +2839,19 @@
     </message>
     <message>
         <source>The bench is paused for a run.</source>
-        <translation>Il banco è in pausa per una misura.</translation>
+        <translation>Il banco di misura è in pausa per una misura.</translation>
     </message>
     <message>
         <source>Wait for the channel to arrive.</source>
         <translation>Aspetta che il canale raggiunga il valore.</translation>
+    </message>
+    <message>
+        <source>A run is using %1: wait for it to end.</source>
+        <translation>Una misura sta usando %1: aspetta che finisca.</translation>
+    </message>
+    <message>
+        <source>A run goes: wait for it to end.</source>
+        <translation>Una misura è in corso: aspetta che finisca.</translation>
     </message>
     <message>
         <source>%1 is already at this address.</source>
@@ -1668,11 +2859,11 @@
     </message>
     <message>
         <source>The bench was still closing. Check the instruments.</source>
-        <translation>Il banco si stava ancora chiudendo. Controlla gli strumenti.</translation>
+        <translation>Il banco di misura si stava ancora chiudendo. Controlla gli strumenti.</translation>
     </message>
     <message>
         <source>The bench did not close cleanly: check the instruments.</source>
-        <translation>Il banco non si è chiuso bene: controlla gli strumenti.</translation>
+        <translation>Il banco di misura non si è chiuso bene: controlla gli strumenti.</translation>
     </message>
     <message>
         <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
@@ -1740,7 +2931,7 @@
     </message>
     <message>
         <source>The bench is not open.</source>
-        <translation>Il banco non è aperto.</translation>
+        <translation>Il banco di misura non è aperto.</translation>
     </message>
     <message>
         <source>The system reported a problem: %1. Nothing was changed.</source>
@@ -1763,8 +2954,12 @@
         <translation>NanoApp non può scrivere lì (%1). Scegli un’altra cartella o cambia i permessi di quella cartella.</translation>
     </message>
     <message>
-        <source>A name cannot contain a slash or a backslash. To put a group inside another, choose it under “Inside”.</source>
-        <translation>Un nome non può contenere una barra o una barra rovesciata. Per mettere un gruppo dentro un altro, sceglilo sotto “Dentro”.</translation>
+        <source>A name cannot contain a slash or a backslash.</source>
+        <translation>Un nome non può contenere una barra o una barra rovesciata.</translation>
+    </message>
+    <message>
+        <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
+        <translation>Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Ripara o rimuovi quel file.</translation>
     </message>
     <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
@@ -1787,16 +2982,16 @@
         <translation>La cartella dei dati non è utilizzabile. Scegline prima un’altra nelle Impostazioni.</translation>
     </message>
     <message>
+        <source>Choose a model first.</source>
+        <translation>Scegli prima un modello.</translation>
+    </message>
+    <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
         <translation>Il numero di misure è cambiato mentre decidevi (ora %1). Non è stato rimosso nulla: controlla di nuovo e conferma ancora.</translation>
     </message>
     <message>
         <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
         <translation>“%1” non può essere usato qui. Un nome richiede almeno una lettera o una cifra e una cartella va indicata con il percorso completo.</translation>
-    </message>
-    <message>
-        <source>The profile file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
-        <translation>Il file del profilo %1 non si può leggere, quindi la scelta non è stata salvata. Ripara o rimuovi quel file.</translation>
     </message>
     <message>
         <source>Something went wrong: %1</source>
@@ -1832,10 +3027,6 @@
         </translation>
     </message>
     <message>
-        <source>Users</source>
-        <translation>Utenti</translation>
-    </message>
-    <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
     </message>
@@ -1844,24 +3035,36 @@
         <translation>Menu utente</translation>
     </message>
     <message>
-        <source>In this group</source>
-        <translation>In questo gruppo</translation>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
     </message>
     <message>
-        <source>All groups</source>
-        <translation>Tutti i gruppi</translation>
+        <source>Runs</source>
+        <translation>Misure</translation>
     </message>
     <message>
-        <source>Session</source>
-        <translation>Sessione</translation>
+        <source>Who is measuring?</source>
+        <translation>Chi sta misurando?</translation>
+    </message>
+    <message>
+        <source>In this project</source>
+        <translation>In questo progetto</translation>
     </message>
     <message>
         <source>Bench</source>
-        <translation>Banco</translation>
+        <translation>Banco di misura</translation>
+    </message>
+    <message>
+        <source>All projects</source>
+        <translation>Tutti i progetti</translation>
     </message>
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
     </message>
     <message>
         <source>Language</source>
@@ -1881,14 +3084,10 @@
     </message>
 </context>
 <context>
-    <name>NewGroupDialog</name>
+    <name>NewProjectDialog</name>
     <message>
-        <source>Top level</source>
-        <translation>Livello principale</translation>
-    </message>
-    <message>
-        <source>New group</source>
-        <translation>Nuovo gruppo</translation>
+        <source>New project</source>
+        <translation>Nuovo progetto</translation>
     </message>
     <message>
         <source>Name</source>
@@ -1897,10 +3096,6 @@
     <message>
         <source>For example Transfer curves</source>
         <translation>Per esempio Curve di trasferimento</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation>Dentro</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1957,12 +3152,706 @@
         <translation>Imposta limiti</translation>
     </message>
     <message>
-        <source>Work without limits (%1)</source>
-        <translation>Lavora senza limiti (%1)</translation>
+        <source>Available in %1 s</source>
+        <translation>Disponibile tra %1 s</translation>
     </message>
     <message>
         <source>Work without limits</source>
         <translation>Lavora senza limiti</translation>
+    </message>
+</context>
+<context>
+    <name>QueueCard</name>
+    <message>
+        <source>Queue</source>
+        <translation>Coda</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n waiting</source>
+        <translation>
+            <numerusform>%n&#xa0;in attesa</numerusform>
+            <numerusform>%n&#xa0;in attesa</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continua</translation>
+    </message>
+    <message>
+        <source>Clear the queue</source>
+        <translation>Svuota la coda</translation>
+    </message>
+    <message>
+        <source>next</source>
+        <translation>prossima</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Fermati dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Run the queue</source>
+        <translation>Esegui la coda</translation>
+    </message>
+    <message>
+        <source>Clear the queue?</source>
+        <translation>Svuotare la coda?</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) waiting will be dropped.</source>
+        <translation>
+            <numerusform>%n&#xa0;misura in attesa verrà scartata.</numerusform>
+            <numerusform>%n&#xa0;misure in attesa verranno scartate.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Keep it</source>
+        <translation>Tienila</translation>
+    </message>
+</context>
+<context>
+    <name>RunBar</name>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Run going</source>
+        <translation>Misura in corso</translation>
+    </message>
+    <message>
+        <source>Running %1</source>
+        <translation>In corso: %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2 points</source>
+        <translation>%1 di %2 punti</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+</context>
+<context>
+    <name>RunDetailsCard</name>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>No name</source>
+        <translation>Senza nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Nessun campione</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>Salvato</translation>
+    </message>
+    <message>
+        <source>Saved as</source>
+        <translation>Salvata come</translation>
+    </message>
+</context>
+<context>
+    <name>RunInstrumentsCard</name>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>in a run</source>
+        <translation>durante una misura</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>No instrument was used</source>
+        <translation>Non è stato usato nessuno strumento</translation>
+    </message>
+    <message>
+        <source>%1 · channel %2</source>
+        <translation>%1 · canale %2</translation>
+    </message>
+    <message>
+        <source>Go to the bench</source>
+        <translation>Vai al banco di misura</translation>
+    </message>
+    <message>
+        <source>No limits, accepted</source>
+        <translation>Senza limiti, accettato</translation>
+    </message>
+</context>
+<context>
+    <name>RunLogCard</name>
+    <message>
+        <source>Log</source>
+        <translation>Registro</translation>
+    </message>
+    <message>
+        <source>The log is empty</source>
+        <translation>Il registro è vuoto</translation>
+    </message>
+</context>
+<context>
+    <name>RunParametersCard</name>
+    <message>
+        <source>Parameters</source>
+        <translation>Parametri</translation>
+    </message>
+    <message>
+        <source>Defaults</source>
+        <translation>Predefiniti</translation>
+    </message>
+</context>
+<context>
+    <name>RunPlotCard</name>
+    <message>
+        <source>No points were saved</source>
+        <translation>Non è stato salvato nessun punto</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>Grafico</translation>
+    </message>
+    <message>
+        <source>Logarithmic scale</source>
+        <translation>Scala logaritmica</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Copy details</source>
+        <translation>Copia i dettagli</translation>
+    </message>
+</context>
+<context>
+    <name>RunView</name>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Fallita: %1</translation>
+    </message>
+    <message>
+        <source>NOT safe · %1</source>
+        <translation>NON in sicurezza · %1</translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation>NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Run %1 · %2</source>
+        <translation>Misura %1 · %2</translation>
+    </message>
+    <message>
+        <source>All runs</source>
+        <translation>Tutte le misure</translation>
+    </message>
+    <message>
+        <source>Use these values</source>
+        <translation>Usa questi valori</translation>
+    </message>
+    <message>
+        <source>as they ran</source>
+        <translation>come nella misura</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Esporta…</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+</context>
+<context>
+    <name>RunWords</name>
+    <message>
+        <source>Done</source>
+        <translation>Completata</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Fermata</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Fallita</translation>
+    </message>
+    <message>
+        <source>Interrupted</source>
+        <translation>Interrotta</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>%1 · NOT safe</source>
+        <translation>%1 · NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>Starting</source>
+        <translation>Avvio</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>In pausa</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>Arresto</translation>
+    </message>
+    <message>
+        <source>Bringing instruments safe</source>
+        <translation>Messa in sicurezza degli strumenti</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Avvio…</translation>
+    </message>
+    <message>
+        <source>Running %1</source>
+        <translation>In corso: %1</translation>
+    </message>
+    <message>
+        <source>Stopping…</source>
+        <translation>Arresto…</translation>
+    </message>
+    <message>
+        <source>Bringing instruments safe…</source>
+        <translation>Messa in sicurezza degli strumenti…</translation>
+    </message>
+    <message>
+        <source>Paused · %1</source>
+        <translation>In pausa · %1</translation>
+    </message>
+    <message>
+        <source>%1 at %2 %3</source>
+        <translation>%1 a %2 %3</translation>
+    </message>
+    <message>
+        <source>NOT safe</source>
+        <translation>NON in sicurezza</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>No limits</source>
+        <translation>Senza limiti</translation>
+    </message>
+    <message>
+        <source>%1 against %2</source>
+        <translation>%1 in funzione di %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;punto</numerusform>
+            <numerusform>%n&#xa0;punti</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>safe</source>
+        <translation>in sicurezza</translation>
+    </message>
+    <message>
+        <source>safety not recorded</source>
+        <translation>sicurezza non registrata</translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>saved as %1</source>
+        <translation>salvata come %1</translation>
+    </message>
+    <message>
+        <source>outputs at zero</source>
+        <translation>uscite a zero</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s) saved</source>
+        <translation>
+            <numerusform>%n punto salvato</numerusform>
+            <numerusform>%n punti salvati</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>open the run</source>
+        <translation>aprire la misura</translation>
+    </message>
+    <message>
+        <source>read the runs</source>
+        <translation>leggere le misure</translation>
+    </message>
+    <message>
+        <source>save the notes</source>
+        <translation>salvare le note</translation>
+    </message>
+    <message>
+        <source>export the run</source>
+        <translation>esportare la misura</translation>
+    </message>
+    <message>
+        <source>export the list</source>
+        <translation>esportare l&apos;elenco</translation>
+    </message>
+    <message>
+        <source>show it in the file manager</source>
+        <translation>mostrarla nel gestore file</translation>
+    </message>
+    <message>
+        <source>move the run to the trash</source>
+        <translation>spostare la misura nel cestino</translation>
+    </message>
+    <message>
+        <source>use the values of the run</source>
+        <translation>usare i valori della misura</translation>
+    </message>
+    <message>
+        <source>copy the details</source>
+        <translation>copiare i dettagli</translation>
+    </message>
+    <message>
+        <source>do that</source>
+        <translation>farlo</translation>
+    </message>
+    <message>
+        <source>it is not in this project any more</source>
+        <translation>non è più in questo progetto</translation>
+    </message>
+    <message>
+        <source>its record cannot be read</source>
+        <translation>i suoi dati non si possono leggere</translation>
+    </message>
+    <message>
+        <source>it was written by a newer NanoApp</source>
+        <translation>è stata scritta da una versione più recente di NanoApp</translation>
+    </message>
+    <message>
+        <source>it is still being measured</source>
+        <translation>è ancora in corso</translation>
+    </message>
+    <message>
+        <source>there is no run to do it for</source>
+        <translation>non c’è nessuna misura su cui farlo</translation>
+    </message>
+    <message>
+        <source>this computer has no trash (%1)</source>
+        <translation>questo computer non ha un cestino (%1)</translation>
+    </message>
+    <message>
+        <source>this computer has no trash</source>
+        <translation>questo computer non ha un cestino</translation>
+    </message>
+    <message>
+        <source>the folder cannot be written to</source>
+        <translation>nella cartella non si può scrivere</translation>
+    </message>
+    <message>
+        <source>the system said: %1</source>
+        <translation>il sistema ha risposto: %1</translation>
+    </message>
+    <message>
+        <source>the system refused</source>
+        <translation>il sistema ha rifiutato</translation>
+    </message>
+    <message>
+        <source>that format is not known</source>
+        <translation>formato non riconosciuto</translation>
+    </message>
+    <message>
+        <source>something went wrong inside NanoApp</source>
+        <translation>qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>Could not %1: %2.</source>
+        <translation>Non è stato possibile %1: %2.</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Errore</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Messaggio</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Riga</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Ora</translation>
+    </message>
+    <message>
+        <source>Exit code</source>
+        <translation>Codice di uscita</translation>
+    </message>
+    <message>
+        <source>Exported: %1</source>
+        <translation>Esportato: %1</translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <translation>Scansione</translation>
+    </message>
+    <message>
+        <source>%1 %2…%3%4, step %5</source>
+        <translation>%1 %2…%3%4, passo %5</translation>
+    </message>
+</context>
+<context>
+    <name>RunsScreen</name>
+    <message>
+        <source>back</source>
+        <translation>indietro</translation>
+    </message>
+    <message>
+        <source>export</source>
+        <translation>esporta</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+    <message>
+        <source>filter</source>
+        <translation>filtra</translation>
+    </message>
+    <message>
+        <source>move to trash</source>
+        <translation>sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Reading the runs…</source>
+        <translation>Lettura delle misure…</translation>
+    </message>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n run(s)</source>
+        <translation>
+            <numerusform>%1 su %n&#xa0;misura</numerusform>
+            <numerusform>%1 su %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · last %1</source>
+        <translation>
+            <numerusform>%n&#xa0;misura · ultima: %1</numerusform>
+            <numerusform>%n&#xa0;misure · ultima: %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Export the list</source>
+        <translation>Esporta l&apos;elenco</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Filter runs</source>
+        <translation>Filtra le misure</translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
+    </message>
+    <message>
+        <source>Del moves the focused run to the trash</source>
+        <translation>Canc sposta nel cestino la misura selezionata</translation>
+    </message>
+    <message>
+        <source>The runs made in this project will be listed here.</source>
+        <translation>Le misure fatte in questo progetto compariranno qui.</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>No run matches</source>
+        <translation>Nessuna misura corrisponde</translation>
+    </message>
+    <message>
+        <source>No run matches “%1”.</source>
+        <translation>Nessuna misura corrisponde a “%1”.</translation>
+    </message>
+    <message>
+        <source>When</source>
+        <translation>Quando</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parametri</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punti</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Durata</translation>
+    </message>
+    <message>
+        <source>Ending</source>
+        <translation>Esito</translation>
+    </message>
+    <message>
+        <source>Run menu</source>
+        <translation>Menu della misura</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Use these values</source>
+        <translation>Usa questi valori</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+    </message>
+    <message>
+        <source>Move %1 to the trash?</source>
+        <translation>Spostare %1 nel cestino?</translation>
+    </message>
+    <message>
+        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
+        <translation>La cartella della misura va nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>SeriesDialog</name>
+    <message>
+        <source>Add a series</source>
+        <translation>Aggiungi una serie</translation>
+    </message>
+    <message>
+        <source>Parameter</source>
+        <translation>Parametro</translation>
+    </message>
+    <message>
+        <source>Values</source>
+        <translation>Valori</translation>
+    </message>
+    <message>
+        <source>0.1, 0.2, 0.5 or 0.1:0.5:0.1</source>
+        <translation>0.1, 0.2, 0.5 oppure 0.1:0.5:0.1</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
     </message>
 </context>
 <context>
@@ -2028,6 +3917,18 @@
         <translation>Attivo</translation>
     </message>
     <message>
+        <source>After each run also write</source>
+        <translation>Dopo ogni misura scrivi anche</translation>
+    </message>
+    <message>
+        <source>CSV</source>
+        <translation>CSV</translation>
+    </message>
+    <message>
+        <source>PNG</source>
+        <translation>PNG</translation>
+    </message>
+    <message>
         <source>Data folder</source>
         <translation>Cartella dei dati</translation>
     </message>
@@ -2040,8 +3941,8 @@
         <translation>Predefinita</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Apri</translation>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
     </message>
     <message>
         <source>Choose the data folder</source>
@@ -2061,72 +3962,50 @@
             <numerusform>%n&#xa0;misure</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>Top level · %n group(s) inside</source>
-        <translation>
-            <numerusform>Livello principale · %n&#xa0;gruppo all’interno</numerusform>
-            <numerusform>Livello principale · %n&#xa0;gruppi all’interno</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Top level</source>
-        <translation>Livello principale</translation>
-    </message>
-    <message numerus="yes">
-        <source>in %1 · %n group(s) inside</source>
-        <translation>
-            <numerusform>in %1 · %n&#xa0;gruppo all’interno</numerusform>
-            <numerusform>in %1 · %n&#xa0;gruppi all’interno</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>in %1</source>
-        <translation>in %1</translation>
-    </message>
-    <message>
-        <source>Three steps to your first measurement.</source>
-        <translation>Tre passi verso la tua prima misura.</translation>
-    </message>
-    <message>
-        <source>No groups yet</source>
-        <translation>Ancora nessun gruppo</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n group(s)</source>
-        <translation>
-            <numerusform>%n&#xa0;gruppo</numerusform>
-            <numerusform>%n&#xa0;gruppi</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n group(s) · last opened %1, %2</source>
-        <translation>
-            <numerusform>%n&#xa0;gruppo · ultimo aperto: %1, %2</numerusform>
-            <numerusform>%n&#xa0;gruppi · ultimo aperto: %1, %2</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n group(s) · last opened %1</source>
-        <translation>
-            <numerusform>%n&#xa0;gruppo · ultimo aperto: %1</numerusform>
-            <numerusform>%n&#xa0;gruppi · ultimo aperto: %1</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Welcome to NanoApp</source>
         <translation>Benvenuto in NanoApp</translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation>Gruppi</translation>
     </message>
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
     </message>
     <message>
-        <source>New group</source>
-        <translation>Nuovo gruppo</translation>
+        <source>Three steps to your first run.</source>
+        <translation>Tre passi verso la tua prima misura.</translation>
+    </message>
+    <message>
+        <source>No projects yet</source>
+        <translation>Ancora nessun progetto</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n project(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;progetto</numerusform>
+            <numerusform>%n&#xa0;progetti</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n project(s) · last opened %1, %2</source>
+        <translation>
+            <numerusform>%n&#xa0;progetto · ultimo aperto: %1, %2</numerusform>
+            <numerusform>%n&#xa0;progetti · ultimo aperto: %1, %2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n project(s) · last opened %1</source>
+        <translation>
+            <numerusform>%n&#xa0;progetto · ultimo aperto: %1</numerusform>
+            <numerusform>%n&#xa0;progetti · ultimo aperto: %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation>Progetti</translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation>Nuovo progetto</translation>
     </message>
     <message>
         <source>Open %1</source>
@@ -2137,16 +4016,36 @@
         <translation>Chiudi</translation>
     </message>
     <message>
+        <source>Find a project</source>
+        <translation>Cerca un progetto</translation>
+    </message>
+    <message>
+        <source>Your runs are kept in a folder of your own.</source>
+        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
+    </message>
+    <message>
+        <source>Make a project</source>
+        <translation>Crea un progetto</translation>
+    </message>
+    <message>
+        <source>One for each line of work.</source>
+        <translation>Uno per ogni linea di lavoro.</translation>
+    </message>
+    <message>
+        <source>No project matches “%1”.</source>
+        <translation>Nessun progetto corrisponde a “%1”.</translation>
+    </message>
+    <message>
         <source>Last opened</source>
         <translation>Ultimo aperto</translation>
     </message>
     <message>
-        <source>Settings</source>
-        <translation>Impostazioni</translation>
+        <source>Project menu</source>
+        <translation>Menu del progetto</translation>
     </message>
     <message>
-        <source>Find a group</source>
-        <translation>Cerca un gruppo</translation>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
     </message>
     <message>
         <source>Clear the filter</source>
@@ -2161,20 +4060,8 @@
         <translation>Aggiungiti</translation>
     </message>
     <message>
-        <source>Your measurements are kept in a folder of your own.</source>
-        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
-    </message>
-    <message>
-        <source>Make an experiment group</source>
-        <translation>Crea un gruppo di esperimenti</translation>
-    </message>
-    <message>
-        <source>One for each sample, device or study.</source>
-        <translation>Uno per ogni campione, dispositivo o studio.</translation>
-    </message>
-    <message>
         <source>Set up the bench</source>
-        <translation>Prepara il banco</translation>
+        <translation>Prepara il banco di misura</translation>
     </message>
     <message>
         <source>Instruments, channels and safety limits.</source>
@@ -2183,14 +4070,6 @@
     <message>
         <source>Nothing found</source>
         <translation>Nessun risultato</translation>
-    </message>
-    <message>
-        <source>No group matches “%1”.</source>
-        <translation>Nessun gruppo corrisponde a “%1”.</translation>
-    </message>
-    <message>
-        <source>Group menu</source>
-        <translation>Menu del gruppo</translation>
     </message>
 </context>
 <context>
@@ -2213,15 +4092,15 @@
     </message>
     <message>
         <source>It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>
-        <translation>Ci vuole tempo. “Resta” torna al banco, dove le uscite continuano ad andare a zero; “Esci comunque” lascia andare gli strumenti: ognuno fa un ultimo tentativo di andare a zero.</translation>
+        <translation>Ci vuole tempo. “Resta” torna al banco di misura, dove le uscite continuano ad andare a zero; “Esci comunque” lascia andare gli strumenti: ognuno fa un ultimo tentativo di andare a zero.</translation>
     </message>
     <message>
         <source>“Stay” goes back to the bench: the outputs keep going to zero there.</source>
-        <translation>“Resta” torna al banco: le uscite continuano ad andare a zero lì.</translation>
+        <translation>“Resta” torna al banco di misura: le uscite continuano ad andare a zero lì.</translation>
     </message>
     <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the bench, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
-        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna al banco e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
+        <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna al banco di misura e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
     </message>
     <message>
         <source>Stay</source>

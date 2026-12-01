@@ -14,7 +14,7 @@ from nanoapp_sdk import (
     _control,
     driver,
     experiment,
-    roles,
+    kinds,
     testing,
 )
 from nanoapp_sdk._control import Control
@@ -23,7 +23,7 @@ LONG = 20  # seconds: far more than any step here needs, never waited in full
 
 
 @driver(name="Gate", channels=("a", "b"))
-class Gate(roles.SourceMeter):
+class Gate(kinds.SourceMeter):
     """Remembers what it is sent, and stops inside ``set_voltage(3.0)`` until the test lets it go."""
 
     def __init__(self, blocking=True):
@@ -54,7 +54,7 @@ class Gate(roles.SourceMeter):
 
 
 @experiment(name="Staircase", columns={"n": "", "v": "V"})
-def staircase(run, out: roles.SourceMeter):
+def staircase(run, out: kinds.SourceMeter):
     for n in range(1, 7):
         out.set_voltage(float(n))
         run.emit(n=n, v=out.measure_voltage())
@@ -168,7 +168,7 @@ def test_stop_cuts_a_wait_short():
 
 def test_stop_acts_in_the_middle_of_a_walk():
     @experiment(name="Far", columns={"v": "V"})
-    def far(run, out: roles.SourceMeter):
+    def far(run, out: kinds.SourceMeter):
         out.set_voltage(50.0)
 
     meter = Gate()

@@ -78,12 +78,12 @@ def test_esc_in_a_field_with_unsaved_text_restores_it_and_a_second_esc_leaves(
     assert fields[0].property("text") == "99"
     screen.key(Qt.Key.Key_Escape)
     assert fields[0].property("text") == "25"
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     assert screen.live.called("set_limit") == []
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
-        what="Esc leaves the group",
+        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
+        what="Esc leaves the project",
     )
 
 
@@ -105,7 +105,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.items("setField")[0]
+    gate_set = screen.card("gate").named_below("setField")
     screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
@@ -126,7 +126,7 @@ def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.items("setField")[0]
+    gate_set = screen.card("gate").named_below("setField")
     screen.type_into(gate_set, "5")
     screen.key(Qt.Key.Key_Return)
     until(lambda: ("set", "gate", "5") in screen.live.calls, what="the set call")
@@ -136,11 +136,11 @@ def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_
     assert gate_set.property("text") == "7"
     screen.key(Qt.Key.Key_Escape)
     assert gate_set.property("text") == ""
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
     assert not [c for c in screen.live.calls if c[:3] == ("set", "gate", "7")]
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: screen.shown.bridges.shell.group == "" or screen.bench.closing,
+        lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
         what="the second Esc",
     )
 
@@ -149,7 +149,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.items("setField")[0]
+    gate_set = screen.card("gate").named_below("setField")
     screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
@@ -159,12 +159,12 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
     until(lambda: gate_set.property("errorText") == "", what="the refusal gone")
     assert gate_set.property("text") == ""
     assert len(screen.live.called("set")) == sets
-    assert screen.shown.bridges.shell.group != ""
+    assert screen.shown.bridges.shell.project != ""
 
 
 def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.items("setField")[0]
+    gate_set = screen.card("gate").named_below("setField")
     screen.type_into(gate_set, "1.5")
     screen.shown.click(screen.items("setButton")[0])
     until(lambda: ("set", "gate", "1.5") in screen.live.calls, what="the set call")
@@ -174,15 +174,17 @@ def test_set_to_is_off_with_its_reason_in_words_when_the_channel_cannot_be_set(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
-    drain_set = screen.items("setField")[1]
+    drain_set = screen.card("drain").named_below("setField")
     assert drain_set.property("enabled") is False
-    assert screen.items("setButton")[1].property("enabled") is False
+    assert screen.card("drain").named_below("setButton").property("enabled") is False
     why = "smu2 is not connected"
 
     assert why in accessible(drain_set, "Description")
-    assert why in accessible(screen.items("setButton")[1], "Description")
+    assert why in accessible(
+        screen.card("drain").named_below("setButton"), "Description"
+    )
     # gate is connected but has no limits: off too, for its own reason
-    gate_set = screen.items("setField")[0]
+    gate_set = screen.card("gate").named_below("setField")
     assert gate_set.property("enabled") is False
     assert "gate has no limits" in accessible(gate_set, "Description")
 
@@ -265,7 +267,7 @@ def test_the_warning_asks_in_words_with_cancel_focused(bench_screen: Make) -> No
     assert "smu1·a" in dialog.property("message")
     assert screen.shown.focus_item().property("text") == "Cancel"
     confirm = screen.one("confirmButton")
-    assert confirm.property("text") == "Work without limits (7)"
+    assert confirm.property("text") == "Available in 7 s"
     assert confirm.property("enabled") is False
 
 
@@ -300,7 +302,7 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
     screen, clock = warned(bench_screen)
     open_warning(screen)
     tick(screen, clock, 2.0)
-    assert screen.one("confirmButton").property("text") == "Work without limits (2)"
+    assert screen.one("confirmButton").property("text") == "Available in 2 s"
     tick(screen, clock, 0.0)
     confirm = screen.one("confirmButton")
     assert confirm.property("enabled") is True

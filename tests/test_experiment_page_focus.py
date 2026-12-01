@@ -1,0 +1,189 @@
+"""Where the focus goes when a run ends (M6 step 9): the decision is taken once, when the
+run ends, while Pause and Stop are still there. On the fake's states; the form's check is
+held shut (`gate`) to say "Start is not possible yet" without a sleep."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from PySide6.QtCore import QMetaObject
+
+from nanoapp.bridges import run as run_module
+from tests.bridges_support import until
+from tests.experiment_page_support import PageScreen, go, open_run
+from tests.experiments_screen_support import Make
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.bench_screen_support",
+    "tests.experiments_screen_support",
+)
+
+PARK = "exportButton"  # the first result action: where the focus waits
+
+
+@pytest.fixture
+def gate(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
+    """The form's check waits for this event (open at first; `end_without_start` shuts it):
+    shut, `canStart` stays false after an ending."""
+    opened = threading.Event()
+    opened.set()
+    real = run_module._check_form
+
+    def check(*args: Any) -> Any:
+        opened.wait(20)
+        return real(*args)
+
+    monkeypatch.setattr(run_module, "_check_form", check)
+    yield opened
+    opened.set()
+
+
+def where(page: PageScreen) -> str:
+    return page.screen.shown.focus_names()[0]
+
+
+def end_without_start(
+    page: PageScreen, gate: threading.Event, state: str = "done"
+) -> None:
+    """The run ends while Start is still off (the check is out)."""
+    page.run._form_ok = False
+    gate.clear()
+    go(page, state)
+    assert not page.run.canStart
+
+
+def allow(page: PageScreen, gate: threading.Event) -> None:
+    gate.set()
+    until(lambda: page.run.canStart, what="Start possible again")
+    page.screen.shown.settle()
+
+
+def focus(page: PageScreen, name: str) -> None:
+    page.screen.focus_on(page.screen.one(name))
+    assert where(page) == name
+
+
+@pytest.mark.parametrize("button", ["stopButton", "pauseButton"])
+def test_focus_on_a_run_button_goes_to_start_at_once(
+    experiments_screen: Make, button: str
+) -> None:
+    page = open_run(
+        experiments_screen, "paused" if button == "pauseButton" else "running"
+    )
+    focus(page, button)
+    go(page, "done")
+    # Start is possible once the form's check is back; before that the focus may wait on Export.
+    until(lambda: page.run.canStart, what="Start possible")
+    page.screen.shown.settle()
+    assert where(page) == "startButton"
+
+
+@pytest.mark.parametrize("button", ["stopButton", "pauseButton"])
+def test_focus_waits_on_the_first_action_until_start_is_possible(
+    experiments_screen: Make, gate: threading.Event, button: str
+) -> None:
+    page = open_run(
+        experiments_screen, "paused" if button == "pauseButton" else "running"
+    )
+    focus(page, button)
+    end_without_start(page, gate)
+    assert where(page) == PARK
+    page.screen.shown.tab()
+    assert where(page) != PARK  # Tab moves on from it: it is a usable item
+    focus(page, PARK)
+    allow(page, gate)
+    assert where(page) == "startButton"
+
+
+def test_a_person_who_tabs_away_while_waiting_keeps_the_place(
+    experiments_screen: Make, gate: threading.Event
+) -> None:
+    page = open_run(experiments_screen, "running")
+    focus(page, "stopButton")
+    end_without_start(page, gate)
+    assert where(page) == PARK
+    page.screen.shown.tab()
+    elsewhere = where(page)
+    assert elsewhere not in (PARK, "startButton")
+    allow(page, gate)
+    assert where(page) == elsewhere
+
+
+def test_the_notes_keep_the_focus_through_the_ending(
+    experiments_screen: Make, gate: threading.Event
+) -> None:
+    page = open_run(experiments_screen, "running")
+    focus(page, "runNotesInput")
+    end_without_start(page, gate)
+    assert where(page) == "runNotesInput"
+    allow(page, gate)
+    assert where(page) == "runNotesInput"
+
+
+def test_the_side_bar_keeps_the_focus_through_the_ending(
+    experiments_screen: Make, gate: threading.Event
+) -> None:
+    page = open_run(experiments_screen, "running")
+    focus(page, "experimentsRow")
+    end_without_start(page, gate)
+    assert where(page) == "experimentsRow"
+    allow(page, gate)
+    assert where(page) == "experimentsRow"
+
+
+def test_when_it_is_not_safe_the_focus_stays_on_the_first_action_and_tab_walks_on(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    focus(page, "stopButton")
+    go(page, "notsafe")
+    assert not page.run.canStart
+    assert where(page) == PARK
+    page.screen.shown.settle()
+    assert where(page) == PARK
+    seen = {PARK}
+    for _ in range(6):
+        page.screen.shown.tab()
+        seen.add(where(page))
+    assert len(seen) > 3 and "startButton" not in seen
+
+
+def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    assert page.screen.shown.bridges.queue.on
+    focus(page, "stopButton")
+    go(page, "done")
+    assert page.screen.items("startButton") == [] or not page.screen.one(
+        "startButton"
+    ).property("visible")
+    assert where(page) == PARK
+    go(page, "running")
+    assert where(page) == "stopButton"
+
+
+def test_the_window_settling_again_never_moves_the_focus_to_a_field(
+    experiments_screen: Make, gate: threading.Event
+) -> None:
+    page = open_run(experiments_screen, "running")
+    focus(page, "stopButton")
+    end_without_start(page, gate)
+    shown = page.screen.shown
+
+    def settle() -> None:
+        QMetaObject.invokeMethod(shown.window, "settle")
+        shown.settle()
+
+    for _ in range(50):
+        settle()
+        assert where(page) == PARK
+    allow(page, gate)
+    assert where(page) == "startButton"
+    for _ in range(50):
+        settle()
+        assert where(page) == "startButton"

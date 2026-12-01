@@ -486,6 +486,11 @@ Module {
             Parameter { name: "folder"; type: "QString" }
         }
         Method {
+            name: "useBlocked"
+            type: "bool"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
             name: "editDetails"
             Parameter { name: "folder"; type: "QString" }
             Parameter { name: "name"; type: "QString" }

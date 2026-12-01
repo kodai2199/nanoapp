@@ -258,7 +258,8 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert not old.exists() and "New name" in new.name
     (row,) = [row for row in project.runs.rows if row["folder"] == str(new)]
     assert row["name"] == "New name" and row["sample"] == "chip 9"
-    assert row["notes"] == "fresh" and project.runs.total == 2 and other.exists()
+    assert row["notes"] == "fresh" and row["notesAll"] == "fresh\nnotes"
+    assert project.runs.total == 2 and other.exists()
     assert project.runs.selection == [str(new)]
     opened = project.runs.opened
     assert opened["folder"] == str(new) and opened["folderName"] == new.name
@@ -552,7 +553,11 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert wanted == []
     project.runs.useValues(str(here))  # in this project: as always
     assert [item[0] for item in wanted] == [REF] and wanted[0][2] == "chip 1"
+    assert project.runs.useBlocked(str(there)) is True
+    assert project.runs.useBlocked(str(here)) is False
+    assert project.runs.useBlocked(str(there) + "-nope") is False
     offers.offers = [{"name": "Transfer curve", "ref": REF, "parameters": []}]
+    assert project.runs.useBlocked(str(there)) is False
     project.runs.useValues(str(there))
     assert [item[2] for item in wanted] == ["chip 1", "chip 7"]
     assert len(refused) == 1

@@ -39,8 +39,6 @@ FocusScope {
 readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property var projectKinds: distinct(Runs.rows, row => row.project)
     readonly property int selectedCount: Runs.selection.length
-    // An edit asked from a row: the run is opened (the list holds only a line of its notes), the sheet asked, and the list shown again.
-    property bool editFromList: false
     // The columns that depend on the room: those of the probe row below, which has the width of the list
     // and the widest ending and experiment of the rows, so the header and every row agree.
     readonly property real endingColumn: probe.endingColumn
@@ -67,6 +65,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     property string messageFolder
     // An export asked from a row of the list: the run is opened, exported, and left again.
     property string pendingExport
+    readonly property string goingReason: qsTr("A run is going")
     readonly property var hints: {
         if (root.opened)
             return [{ keys: [KeyLabels.esc], label: qsTr("back") },
@@ -102,7 +101,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
 
     function open(index) {
         const row = Runs.rows[index]
-        if (row)
+        if (row && root.selectedCount < 2)
             Runs.open(row.folder)
     }
 
@@ -137,16 +136,28 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return Runs.selection.includes(row.folder) ? Runs.selection : [row.folder]
     }
 
-    function askTrash(index) {
-        const row = Runs.rows[index]
-        if (!row)
+    // The trash dialog for `folders`; a run that is going is refused before any dialog.
+    function askTrash(folders) {
+        const row = Runs.rows.find(one => one.folder === folders[0])
+        if (!row || root.refuseGoing(folders))
             return
-        trash.folders = root.targetsOf(index)
+        trash.folders = folders
         trash.label = root.rowLabel(row)
         trash.open()
     }
 
+    // Says so (as the menu's reason) and returns true when one of `folders` is going.
+    function refuseGoing(folders) {
+        if (!root.going(folders))
+            return false
+        root.message = root.goingReason
+        root.messageIsDone = false
+        return true
+    }
+
     function askMove(folders, projects) {
+        if (root.refuseGoing(folders))
+            return
         const own = projects ?? []
         if (projects === undefined) {
             for (const row of Runs.rows) {
@@ -157,19 +168,12 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         moveSheet.ask(folders, own)
     }
 
-    // The sheet of a run's details: from the opened run's page, or (`fromList`) from a row, once its run is opened.
-    function askEdit(fromList) {
-        if (!root.opened) {
-            const row = Runs.rows[list.currentIndex]
-            if (!row)
-                return
-            root.editFromList = true
-            Runs.open(row.folder)
-            return
-        }
-        if (fromList !== true)
-            root.editFromList = false
-        editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", Runs.opened.notes ?? "")
+    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page.
+    function askEdit(row) {
+        if (row)
+            editSheet.editRow(row)
+        else
+            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", Runs.opened.notes ?? "")
     }
 
     // A click on a row: one, Ctrl (⌘) adds or takes away, Shift extends from where the last one was.
@@ -192,25 +196,26 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return Runs.rows.some(row => folders.includes(row.folder) && row.ending === "running")
     }
 
-    // The entries of the menu of the row at `index`: Open and Edit details are for one run, Move and the trash for the
-    // selection; the ones that cannot are off with the reason.
-    function menuFor(index, selection, rows) {
+    // The entries of the menu of the row at `index`: what acts on one run (Open, Use these values, Edit details, the exports, Show) is off
+    // with several chosen; Move and the trash take the selection; an entry that cannot is off with the reason.
+    function menuFor(index, selection, rows, offers) {
         const row = rows[index]
         const chosen = !row ? [] : selection.includes(row.folder) ? selection : [row.folder]
         const several = chosen.length > 1
         const busy = rows.some(one => chosen.includes(one.folder) && one.ending === "running")
         const one = qsTr("Choose one run")
-        const run = qsTr("A run is going")
+        const run = root.goingReason
+        const blocked = !several && !!row && Runs.useBlocked(row.folder)  // `offers` is only here so the entries follow it
         return [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], off: several, reason: several ? one : "", iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
-            { id: "use", text: qsTr("Use these values"), iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
+            { id: "use", text: qsTr("Use these values"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
             { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
             { id: "move", text: qsTr("Move to project…"), off: busy, reason: busy ? run : "", iconName: "folder" },  // lint-ok: the id move of a menu entry, not shown
             { separator: true },
-            { id: "csv", text: qsTr("Export as CSV"), iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
-            { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
-            { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" },  // lint-ok: the id png of a menu entry, not shown
-            { id: "show", text: qsTr("Show in the file manager"), iconName: "folder" }, // lint-ok: the id of a menu entry, not shown
+            { id: "csv", text: qsTr("Export as CSV"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
+            { id: "feather", text: qsTr("Export as Feather"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
+            { id: "png", text: qsTr("Export as PNG"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id png of a menu entry, not shown
+            { id: "show", text: qsTr("Show in the file manager"), off: several, reason: several ? one : "", iconName: "folder" }, // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to the trash"), keys: [KeyLabels.del], danger: true, off: busy, reason: busy ? run : "", iconName: "trash-2" },  // lint-ok: the id trash of a menu entry, not shown
             { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
@@ -238,13 +243,13 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         } else if (id === "use") {
             Runs.useValues(row.folder)
         } else if (id === "edit") {
-            root.askEdit(false)
+            root.askEdit(row)
         } else if (id === "move") {
             root.askMove(root.targetsOf(root.menuIndex))
         } else if (id === "show") {
             Runs.show(row.folder)
         } else if (id === "trash") {
-            root.askTrash(root.menuIndex)
+            root.askTrash(root.targetsOf(root.menuIndex))
         } else {
             root.pendingExport = id
             Runs.open(row.folder)
@@ -324,17 +329,13 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         function onRefused(action, code, detail) {
             root.pendingExport = ""
             // the sheets of a change say their refusals themselves
-            if (action === "open")
-                root.editFromList = false
             if ((action === "edit" && editSheet.opened) || (action === "move" && moveSheet.opened))
                 return
             root.message = RunWords.refusal(action, code, detail)
             root.messageIsDone = false
         }
         function onDone(action, detail) {
-            if (action === "open" && root.editFromList) {
-                root.askEdit(true)
-            } else if (action === "open" && root.pendingExport !== "") {
+            if (action === "open" && root.pendingExport !== "") {
                 const kind = root.pendingExport
                 root.pendingExport = ""
                 root.exported = true
@@ -413,7 +414,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     text: qsTr("Open")
                     variant: "accent"
                     large: true
-                    enabled: root.current !== undefined
+                    enabled: root.current !== undefined && root.selectedCount < 2
                     keys: [KeyLabels.enter]
                     onClicked: root.open(list.currentIndex)
                 }
@@ -650,7 +651,9 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                                 return
                             }
                             if (event.key === Qt.Key_F2) {
-                                root.askEdit(false)
+                                const row = Runs.rows[list.currentIndex]
+                                if (row && root.selectedCount < 2 && row.ending !== "running")
+                                    root.askEdit(row)
                                 return
                             }
                             switch (event.key) {
@@ -680,7 +683,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                                 root.open(here)
                                 return
                             case Qt.Key_Delete:
-                                root.askTrash(here)
+                                root.askTrash(Runs.selection.length > 0 ? Runs.selection : root.targetsOf(here))
                                 return
                             case Qt.Key_Menu:
                                 root.menuForCurrent()
@@ -793,7 +796,7 @@ parametersOn: probe.parametersFit
             Layout.fillHeight: true
             onBack: root.back()
             onEnterSidebar: root.enterSidebar()
-            onEditRequested: root.askEdit(false)
+            onEditRequested: root.askEdit()
             onMoveRequested: root.askMove([Runs.opened.folder], [Runs.opened.project])
             onTrashRequested: {
                 trash.folders = [Runs.opened.folder]
@@ -934,7 +937,7 @@ parametersOn: probe.parametersFit
     Keys.onPressed: event => {
         if (root.opened || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
             return
-        if (event.key === Qt.Key_A) {
+        if (event.key === Qt.Key_A && !(event.modifiers & Qt.ShiftModifier)) {
             Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
             event.accepted = true
         }
@@ -960,7 +963,7 @@ parametersOn: probe.parametersFit
     AppMenu {
         id: rowMenu
         objectName: "runMenu"
-        items: root.menuFor(root.menuIndex, Runs.selection, Runs.rows)
+        items: root.menuFor(root.menuIndex, Runs.selection, Runs.rows, Experiments.offers)
         onTriggered: itemId => root.runMenu(itemId)
     }
     AppConfirmDialog {
@@ -983,15 +986,5 @@ parametersOn: probe.parametersFit
     }
     MoveRunsSheet {
         id: moveSheet
-    }
-    // An edit that came from a row of the list: the run is closed again once the sheet is gone.
-    Connections {
-        target: editSheet
-        function onClosed() {
-            if (root.editFromList) {
-                root.editFromList = false
-                Runs.close()
-            }
-        }
     }
 }

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import Q_ARG, QMetaObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from nanoapp_core.record import read_json
@@ -359,6 +359,167 @@ def menu_entries_for_one(screen: RunsScreen) -> dict[str, dict]:
     }
 
 
+def test_the_menu_entries_that_act_on_one_run_are_all_off_with_several_chosen(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(world)
+    press(screen, Qt.Key.Key_Down, SHIFT, 1)  # two runs chosen
+    open_menu(screen)
+    entries = menu_entries(screen)
+    for key in ("open", "use", "edit", "csv", "feather", "png", "show"):
+        assert entries[key].get("off") is True, key
+        assert entries[key]["reason"] == entries["open"]["reason"] != "", key
+    assert entries["move"].get("off") is not True
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: not screen.find("runMenu").property("visible"), "closed")
+    screen.key(Qt.Key.Key_Escape)  # one run again
+    open_menu(screen)
+    entries = menu_entries(screen)
+    for key in ("open", "use", "edit", "csv", "feather", "png", "show"):
+        assert entries[key].get("off") is not True, key
+
+
+def test_edit_details_from_the_row_menu_does_not_open_the_run(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(world)
+    opens: list[str] = []
+    screen.runs.openedChanged.connect(lambda: opens.append("opened"))
+    press(screen, Qt.Key.Key_Down)  # S4
+    open_menu(screen)
+    choose(screen, "edit")
+    sheet_open(screen, "editDetailsSheet")
+    assert screen.find("editNotesInput").property("text") == NOTES
+    assert not screen.is_opened() and opens == []
+    screen.key(Qt.Key.Key_Escape)
+    sheet_gone(screen, "editDetailsSheet")
+    assert not screen.is_opened() and opens == []
+
+
+def open_button(screen: RunsScreen) -> Any:
+    """The Open button of the list's header (the app has other main buttons)."""
+    return next(
+        item for item in screen.items("mainButton") if item.property("text") == "Open"
+    )
+
+
+def test_f2_enter_and_the_open_button_do_nothing_with_several_chosen(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(world)
+    opens: list[str] = []
+    screen.runs.openedChanged.connect(lambda: opens.append("opened"))
+    press(screen, Qt.Key.Key_Down, SHIFT, 1)  # two runs chosen
+    assert len(list(screen.runs.selection)) == 2
+    assert open_button(screen).property("enabled") is False
+    screen.key(Qt.Key.Key_F2)
+    screen.key(Qt.Key.Key_Return)
+    screen.shown.settle()
+    assert not screen.find("editDetailsSheet").property("visible")
+    assert not screen.is_opened() and opens == []
+    assert len(list(screen.runs.selection)) == 2
+    screen.key(Qt.Key.Key_Escape)  # one run again
+    assert open_button(screen).property("enabled") is True
+
+
+def test_del_trashes_exactly_the_selection_and_names_what_goes(
+    runs_screen: Make, trashed: list[Path]
+) -> None:
+    screen = runs_screen(world)
+    click_row(screen, 0)
+    click_row(screen, 1, CTRL)
+    click_row(screen, 2, CTRL)
+    click_row(screen, 2, CTRL)  # the cursor row leaves the selection
+    assert len(list(screen.runs.selection)) == 2
+    rows = screen.rows()
+    chosen = {rows[0]["folder"], rows[1]["folder"]}
+    assert set(screen.runs.selection) == chosen
+    screen.key(Qt.Key.Key_Delete)
+    dialog = sheet_open(screen, "trashRunDialog")
+    assert set(dialog.property("folders")) == chosen
+    assert "2" in dialog.property("title")
+    screen.key(Qt.Key.Key_Tab)  # focus starts on Cancel
+    screen.key(Qt.Key.Key_Return)
+    screen.wait(lambda: len(trashed) == 2, "the two moved")
+    assert sorted(path.name.split("-", 1)[-1] for path in trashed) == ["r3", "r4"]
+
+
+def test_use_these_values_is_off_for_a_run_of_another_project_not_offered_here(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(world)
+    go_all(screen)
+    click_row(screen, 0)  # the list holds the focus
+    here = next(i for i, row in enumerate(screen.rows()) if row["name"] == "S5")
+    there = next(i for i, row in enumerate(screen.rows()) if row["name"] == "S9")
+    screen.key(Qt.Key.Key_Home)
+    press(screen, Qt.Key.Key_Down, None, there)
+    open_menu(screen)
+    entries = menu_entries(screen)
+    assert entries["use"]["off"] is True
+    assert entries["use"]["reason"] == "Not in this project"
+    assert entries["open"].get("off") is not True
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: not screen.find("runMenu").property("visible"), "closed")
+    screen.key(Qt.Key.Key_Home)
+    press(screen, Qt.Key.Key_Down, None, here)
+    open_menu(screen)
+    assert menu_entries(screen)["use"].get("off") is not True
+
+
+def test_f2_on_a_run_that_is_going_does_nothing_and_del_and_move_are_refused_first(
+    runs_screen: Make,
+) -> None:
+    def prepare(project: Path) -> None:
+        quick_run(
+            project / "now", started=stamp(0), state="running", ended=None, name="S0"
+        )
+        quick_run(project / "old", started=stamp(5), name="S1")
+
+    screen = runs_screen(prepare)
+    going = (screen.project / "now").resolve()
+    screen.runs._context.active_runs = lambda: {going}
+    screen.runs.reload()
+    screen.settle_list()
+    screen.wait(
+        lambda: any(row["ending"] == "running" for row in screen.rows()), "going"
+    )
+    index = [row["ending"] for row in screen.rows()].index("running")
+    screen.key(Qt.Key.Key_Home)
+    press(screen, Qt.Key.Key_Down, None, index)
+    screen.key(Qt.Key.Key_F2)
+    screen.shown.settle()
+    assert not screen.find("editDetailsSheet").property("visible")
+    screen.key(Qt.Key.Key_Delete)
+    screen.shown.settle()
+    assert not screen.find("trashRunDialog").property("visible")
+    assert screen.find("runsMessage").property("text") == "A run is going"
+    folder = screen.rows()[index]["folder"]
+    QMetaObject.invokeMethod(
+        screen.find("runsScreen").item(),
+        "askMove",
+        Qt.ConnectionType.DirectConnection,
+        Q_ARG("QVariant", [folder]),
+    )
+    screen.shown.settle()
+    assert not screen.find("moveRunsSheet").property("visible")
+
+
+def test_shift_a_does_not_switch_the_scope_only_a_does(runs_screen: Make) -> None:
+    screen = runs_screen(world)
+    assert screen.runs.scope == "project"
+    click_row(screen, 0)  # the list holds the focus
+    screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
+    screen.key(Qt.Key.Key_A, SHIFT)
+    screen.shown.settle()
+    assert screen.runs.scope == "project"
+    screen.key(Qt.Key.Key_Escape)  # a capital letter is the finder's, not the scope's
+    click_row(screen, 0)
+    screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
+    screen.key(Qt.Key.Key_A)
+    screen.wait(lambda: screen.runs.scope == "all", "the scope")
+
+
 def test_a_run_that_is_going_has_edit_move_and_trash_off_with_the_reason(
     runs_screen: Make,
 ) -> None:
@@ -397,9 +558,12 @@ def test_f2_opens_the_sheet_with_every_field_and_enter_saves_and_renames_the_fol
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(world)
+    opens: list[str] = []
+    screen.runs.openedChanged.connect(lambda: opens.append("opened"))
     press(screen, Qt.Key.Key_Down)  # S4, the one with two lines of notes
     screen.key(Qt.Key.Key_F2)
     sheet_open(screen, "editDetailsSheet")
+    assert not screen.is_opened() and opens == []  # from a row: the run is not opened
     assert screen.find("editNameInput").property("text") == "S4"
     assert screen.find("editSampleInput").property("text") == "chip 4"
     assert screen.find("editNotesInput").property("text") == NOTES  # the whole of them

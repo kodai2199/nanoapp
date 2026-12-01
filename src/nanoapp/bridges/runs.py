@@ -207,6 +207,13 @@ def _declared_labels(
     }
 
 
+def _entry_ref(record: Mapping[str, Any]) -> str | None:
+    """The experiment entry a run's record names, or None."""
+    experiment = record.get("experiment")
+    ref = experiment.get("entry") if isinstance(experiment, Mapping) else None
+    return ref if isinstance(ref, str) and ref else None
+
+
 def _row(
     summary: RunSummary,
     active: Collection[Path],
@@ -252,6 +259,7 @@ def _row(
             summary.safe, summary.not_safe, summary.simulated, summary.no_limits
         ),
         "notes": _first_line(summary.notes),
+        "notesAll": summary.notes,  # whole of them, for Edit details from the list
     }
 
 
@@ -1300,9 +1308,8 @@ class Runs(Bridge):
             self.refused.emit("useValues", "not-found", folder)
             return
         record = read_json(path / RUN_FILE)
-        experiment = record.get("experiment")
-        ref = experiment.get("entry") if isinstance(experiment, Mapping) else None
-        if not isinstance(ref, str) or not ref:
+        ref = _entry_ref(record)
+        if ref is None:
             self.refused.emit("useValues", "unreadable", folder)
             return
         if path.parent != self._project_folder and not self._offered(ref):
@@ -1314,6 +1321,19 @@ class Runs(Bridge):
             if isinstance(item, Mapping) and "name" in item
         }
         self.valuesWanted.emit(ref, values, str(record.get("sample") or ""))
+
+    @Slot(str, result=bool)
+    def useBlocked(self, folder: str) -> bool:
+        """Whether `useValues` would say `not-here` for the run in `folder`: a run of
+        another project whose experiment this project does not offer."""
+        path = self._run_folder(folder)
+        if path is None or path.parent == self._project_folder:
+            return False
+        try:
+            ref = _entry_ref(read_json(path / RUN_FILE))
+        except OSError, ValueError:
+            return False
+        return ref is not None and not self._offered(ref)
 
     def _offered(self, ref: str) -> bool:
         """Whether the experiments on offer now include `ref`."""

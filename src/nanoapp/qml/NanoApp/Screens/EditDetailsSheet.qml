@@ -36,6 +36,11 @@ AppDialog {
         root.open()
     }
 
+    // From a row of the runs list (its `notesAll` is the whole of the notes): the run is not opened.
+    function editRow(row) {
+        root.edit(row.folder, row.name ?? "", row.sample ?? "", row.notesAll ?? "")
+    }
+
     function save() {
         if (!root.opened)
             return

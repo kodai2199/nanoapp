@@ -212,6 +212,9 @@ def test_the_date_of_a_run_is_in_the_language_of_the_app(found: Set) -> None:
     found.context.language = "it"
     found.finder.refresh()
     assert [r["subtitle"] for r in runs_of(found, "first")] == ["Graphene, 21 mag"]
+    found.context.language = "de"
+    found.finder.refresh()
+    assert [r["subtitle"] for r in runs_of(found, "first")] == ["Graphene, 21 Mai"]
     found.context.language = "xx"
     found.finder.refresh()
     assert [r["subtitle"] for r in runs_of(found, "first")] == ["Graphene, 21 May"]

@@ -169,7 +169,12 @@ VIEWS: dict[str, View | AppView] = {
     ),
     "runs-move": AppView(
         "full",
-        ("enter", "3", "menu", "down", "enter"),
+        (
+            "enter",
+            "3",
+            "menu",
+            "enter",
+        ),  # the menu opens on Move: the rest acts on one run
         "moveRunsSheet",
         runs="all-selected",
         height=800,
@@ -180,7 +185,6 @@ VIEWS: dict[str, View | AppView] = {
             "enter",
             "3",
             "menu",
-            "down",
             "enter",
             "wait:moveRunsSheet",
             "end",

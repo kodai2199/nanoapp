@@ -12,7 +12,7 @@ from typing import Any
 
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import User
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QDate, QLocale, QObject, Slot
 
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, guarded
@@ -41,34 +41,6 @@ _LETTERS = str.maketrans(
         "\u0131": "i",
         "\u00fe": "th",
     }
-)
-_MONTHS_IT = (
-    "gen",
-    "feb",
-    "mar",
-    "apr",
-    "mag",
-    "giu",
-    "lug",
-    "ago",
-    "set",
-    "ott",
-    "nov",
-    "dic",
-)
-_MONTHS = (
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
 )
 MAX_AGE = (
     2.0  # seconds an index may be used for the empty query before it is read again
@@ -131,8 +103,7 @@ def _day(started: str, language: str = "en") -> str:
         when = datetime.fromisoformat(started).astimezone()
     except ValueError:
         return ""
-    months = _MONTHS_IT if language == "it" else _MONTHS
-    return f"{when.day} {months[when.month - 1]}"
+    return QLocale(language).toString(QDate(when.year, when.month, when.day), "d MMM")
 
 
 def level(query: str, entry: Entry) -> int | None:

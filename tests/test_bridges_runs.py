@@ -75,6 +75,7 @@ def test_a_row_has_every_field(rig) -> None:
         "ending": "done",
         "tags": [],
         "notes": "first line",
+        "notesAll": "first line\nsecond line",
     }
 
 

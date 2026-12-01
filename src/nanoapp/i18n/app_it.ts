@@ -3988,6 +3988,10 @@
         <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
+        <source>Not in this project</source>
+        <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
         <source>The runs made in this project will be listed here.</source>
         <translation>Le misure fatte in questo progetto compariranno qui.</translation>
     </message>

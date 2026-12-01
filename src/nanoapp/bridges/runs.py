@@ -31,6 +31,7 @@ from nanoapp.bridges import trash as system_trash
 from nanoapp.bridges._text import column_label, in_language
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.context import AnyFolder, AppContext
+from nanoapp.bridges.finder import fold
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.plot import PlotFeed
@@ -80,6 +81,7 @@ class _Job:
         self.work: Callable[[], Any] = work
         self.outcome: Any = None
         self.error: BaseException | None = None
+        self.busy: frozenset[Path] = frozenset()  # run folders it reads or writes
         self.on_done: Callable[[_Job], None] = _nothing
         self.thread = threading.Thread(
             target=self.run, name=f"nanoapp-runs-{kind}", daemon=True
@@ -261,8 +263,9 @@ def _texts(value: object) -> list[str]:
 
 
 def _words(text: str) -> list[str]:
-    """The words of `text`, casefolded: split on spaces and on ``= , ; : ( ) [ ]``."""
-    return [word for word in _WORD.split(text.casefold()) if word]
+    """The words of `text`, folded (case and accents ignored, as the finder does): split
+    on white space and on ``= , ; : ( ) [ ]``."""
+    return [word for word in _WORD.split(fold(text)) if word]
 
 
 def _haystack(
@@ -643,7 +646,8 @@ class Runs(Bridge):
     a tab and the project; ``trash``: the folder, or the count after ``trashMany``).
 
     Codes: ``not-found``, ``in-run``, ``unreadable``, ``newer-format``, ``not-writable``,
-    ``os-error``, ``no-trash``, ``invalid``, ``internal``; from tidying a run or moving runs:
+    ``os-error``, ``no-trash``, ``busy`` (a run being written: an export, its notes),
+    ``invalid``, ``internal``; from tidying a run or moving runs:
     ``same-project`` (the run is already there), ``not-a-project``, ``exists`` (a project of that
     name, ignoring case), ``empty-name``, ``separator`` (a slash or backslash in a project name)
     and ``not-here`` (``useValues`` of a run of another project whose experiment this project
@@ -686,6 +690,7 @@ class Runs(Bridge):
         self._opened: dict[str, Any] = {}
         self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_folder: Path | None = None
+        self._opening: Path | None = None  # the run an open job in flight reads
         self._plots: list[dict[str, Any]] = []
         self._log: list[dict[str, str]] = []
         self._epoch = 0
@@ -722,8 +727,21 @@ class Runs(Bridge):
             return
         if scope != self._scope:
             self._scope = scope
+            # at once, not when the list comes: the selection was made on another list
+            if scope == "all":
+                self.clearSelection()
+            else:
+                self._drop_rows(self._other_projects())
             self.scopeChanged.emit()
             self.reload()
+
+    def _other_projects(self) -> list[Path]:
+        """The folders of the listed runs that are not in the open project."""
+        return [
+            summary.folder
+            for summary in self._summaries
+            if summary.folder.parent != self._project_folder
+        ]
 
     def _get_selection(self) -> list:
         return self._selection
@@ -770,11 +788,21 @@ class Runs(Bridge):
         if self._scope == "project":
             self._set_selection([])
         self._clear_opened()
+        self._place_opened()
         if folder is None:
             self._set_list([], [], [])
             self._set_loading(False)
         else:
             self._load()
+
+    def _place_opened(self) -> None:
+        """The opened run is, or is not, in the open project now."""
+        if not self._opened or self._opened_folder is None:
+            return
+        place = self._place(self._opened_folder)
+        if any(self._opened.get(key) != value for key, value in place.items()):
+            self._opened = {**self._opened, **place}
+            self.openedChanged.emit()
 
     def _section_changed(self) -> None:
         if self._shell.section == "runs":
@@ -788,10 +816,13 @@ class Runs(Bridge):
             return found
         return {_resolved(Path(one)) for one in found}
 
-    def _launch(self, kind: str, work: Callable[[], Any]) -> None:
+    def _launch(
+        self, kind: str, work: Callable[[], Any], busy: Collection[Path] = ()
+    ) -> None:
         if kind in self._tokens:
             self._tokens[kind] += 1
         job = _Job(kind, self._epoch, self._tokens.get(kind, 0), work)
+        job.busy = frozenset(busy)
         job.on_done = self._notifier.finished
         self._jobs.add(job)
         job.thread.start()
@@ -809,6 +840,19 @@ class Runs(Bridge):
             "list",
             lambda: _read_list(data_folder, folder, active, language, declared, user),
         )
+
+    def _busy(self) -> set[Path]:
+        """The run folders a job reads or writes now (an export, the notes)."""
+        return {path for job in self._jobs for path in job.busy}
+
+    def _refuse_busy(self, action: str, paths: Collection[Path]) -> bool:
+        """Refuse (``busy``) and say so when a run in `paths` is being written."""
+        busy = self._busy()
+        for path in paths:
+            if path in busy:
+                self.refused.emit(action, "busy", str(path))
+                return True
+        return False
 
     @Slot()
     def reload(self) -> None:
@@ -949,7 +993,13 @@ class Runs(Bridge):
         if folder.parent == project:
             return folder if is_run(folder) else None
         user = self._shell.current_user() if self._scope == "all" else None
-        if user is not None and folder.parent.parent == user.folder and is_run(folder):
+        if (
+            user is not None
+            and folder.parent.parent == user.folder
+            and not folder.parent.name.startswith(".")
+            and folder.parent.name in self._context.data_folder.projects(user)
+            and is_run(folder)
+        ):
             return folder
         return None
 
@@ -974,7 +1024,11 @@ class Runs(Bridge):
         if path is None:
             self.refused.emit("open", "not-found", folder)
             return
+        self._start_open(path)
+
+    def _start_open(self, path: Path) -> None:
         active = _is_active(path, self._active())
+        self._opening = path
         self._launch("open", lambda: _read_opened(path, active))
 
     def _shown_title(self) -> str:
@@ -1019,6 +1073,7 @@ class Runs(Bridge):
     def _done_open(self, job: _Job) -> None:
         if not self._current(job):
             return
+        self._opening = None
         if job.error is not None:
             self.refused.emit("open", _code_of(job.error), _one_line(job.error))
             return
@@ -1064,6 +1119,7 @@ class Runs(Bridge):
 
     def _clear_opened(self) -> None:
         self._tokens["open"] += 1
+        self._opening = None
         if not (self._opened or self._plots or self._log):
             return
         self._opened, self._opened_folder, self._log = {}, None, []
@@ -1090,7 +1146,9 @@ class Runs(Bridge):
         if _is_active(folder, active):
             self.refused.emit("setNotes", "in-run", str(folder))
             return
-        self._launch("setNotes", lambda: _write_notes(folder, text, active))
+        self._launch(
+            "setNotes", lambda: _write_notes(folder, text, active), busy=[folder]
+        )
 
     def _done_setNotes(self, job: _Job) -> None:
         if job.epoch != self._epoch:
@@ -1120,6 +1178,7 @@ class Runs(Bridge):
                 )
                 self._apply_filter(force=True)
                 break
+        self.reload()  # a list job in flight read the old notes
         self.done.emit("setNotes", str(folder))
 
     # Exports.
@@ -1138,7 +1197,7 @@ class Runs(Bridge):
         if _is_active(folder, self._active()):
             self.refused.emit("export", "in-run", str(folder))
             return
-        self._launch("export", lambda: _write_export(folder, kind))
+        self._launch("export", lambda: _write_export(folder, kind), busy=[folder])
 
     def _done_export(self, job: _Job) -> None:
         if job.error is not None:
@@ -1171,7 +1230,8 @@ class Runs(Bridge):
             for index in self._shown
         ]
         path = project / f"runs.{kind}"
-        self._launch("exportList", lambda: _write_list(rows, path, kind))
+        listed = [self._summaries[index].folder for index in self._shown]
+        self._launch("exportList", lambda: _write_list(rows, path, kind), busy=listed)
 
     def _done_exportList(self, job: _Job) -> None:
         if job.error is not None:
@@ -1210,6 +1270,8 @@ class Runs(Bridge):
             return
         if _is_active(path, self._active()):
             self.refused.emit("trash", "in-run", folder)
+            return
+        if self._refuse_busy("trash", [path]):
             return
         self._launch("trash", lambda: (path, folder, *_move_to_trash(path)))
 
@@ -1265,9 +1327,12 @@ class Runs(Bridge):
     def _refuse(self, action: str, error: tidy.Refused) -> None:
         self.refused.emit(action, _CODES.get(error.code, error.code), _one_line(error))
 
-    def _follow(self, moves: Mapping[Path, Path], **fields: str) -> None:
-        """Runs went to new folders (and `fields` of one changed): rows, selection and the
-        opened run follow."""
+    def _follow_rows(self, moves: Mapping[Path, Path], **fields: str) -> None:
+        """Runs went to new folders (and `fields` of them changed): rows, selection and
+        opened run follow, in place. An open job in flight is dropped and the run it
+        was opening is opened again, at its new folder if it moved."""
+        pending = self._opening
+        self._tokens["open"] += 1
         active, language = self._active(), self._context.language
         declared = self._declared()
         for index, summary in enumerate(self._summaries):
@@ -1295,9 +1360,17 @@ class Runs(Bridge):
             }
             self.openedChanged.emit()
         self._apply_filter(force=True)
+        if pending is not None:
+            self._start_open(moves.get(pending, pending))
 
-    def _drop(self, folders: Collection[Path]) -> None:
-        """Take the runs in `folders` out of the list (they are not in this project now)."""
+    def _follow(self, moves: Mapping[Path, Path], **fields: str) -> None:
+        """`_follow_rows`, then the list is read again: a list job already in flight
+        must not bring back what it read before the change."""
+        self._follow_rows(moves, **fields)
+        self.reload()
+
+    def _drop_rows(self, folders: Collection[Path]) -> None:
+        """Take runs in `folders` out of the list (they are not in this project now)."""
         gone = set(folders)
         keep = [
             index
@@ -1312,19 +1385,23 @@ class Runs(Bridge):
         self._apply_filter(force=True)
         self.totalChanged.emit()
 
+    def _drop(self, folders: Collection[Path]) -> None:
+        """`_drop_rows`, then the list is read again (as `_follow`)."""
+        self._drop_rows(folders)
+        self.reload()
+
     @Slot(str, str, str, str)
     @_safely("edit")
     def editDetails(self, folder: str, name: str, sample: str, notes: str) -> None:
         """Change a run's name, sample and notes (the core's `edit_run`); a new name renames
-        its folder. ``done("edit", new folder)``; a run going is `in-run`."""
+        its folder. ``done("edit", new folder)``; a run going is `in-run`, one being
+        written (an export, its notes) `busy`."""
         path = self._run_folder(folder)
         if path is None:
             self.refused.emit("edit", "not-found", folder)
             return
-        left = any(
-            summary.folder == path and summary.state == "running"
-            for summary in self._summaries
-        )
+        if self._refuse_busy("edit", [path]):
+            return
         try:
             new = tidy.edit_run(
                 path, name=name, sample=sample, notes=notes, active=self._active()
@@ -1332,9 +1409,8 @@ class Runs(Bridge):
         except tidy.Refused as error:
             self._refuse("edit", error)
             return
+        # a run left running is completed by the core: the list is read again anyway
         self._follow({path: new}, name=name.strip(), sample=sample.strip(), notes=notes)
-        if left:  # the core completed it: the row is out of date
-            self.reload()
         self.done.emit("edit", str(new))
 
     @Slot("QVariantList", str)
@@ -1349,12 +1425,15 @@ class Runs(Bridge):
         if project not in self._context.data_folder.projects(user):
             self.refused.emit("move", "not-a-project", project)
             return
-        self._move(folders, user.folder / project)
+        paths = self._movable(folders)
+        if paths is None:
+            return
+        self._move(paths, user.folder / project)
 
     @Slot("QVariantList", str)
     @_safely("move")
     def moveToNew(self, folders: list, name: str) -> None:
-        """Make the project `name` and move runs into it."""
+        """Make project `name` and move runs into it."""
         user = self._shell.current_user()
         if user is None:
             self.refused.emit("move", "not-found", name)
@@ -1379,10 +1458,11 @@ class Runs(Bridge):
         except ValueError as error:
             self.refused.emit("move", "invalid", _one_line(error))
             return
-        self._move(folders, target)  # a system failure now leaves the new project
+        self._move(paths, target)  # a system failure now leaves the new project
 
     def _movable(self, folders: list) -> list[Path] | None:
-        """The runs named in `folders`, or None after a refusal: not found, none, or one going."""
+        """The runs named in `folders`, or None after a refusal: not found, none, one
+        going or one being written."""
         paths: list[Path] = []
         for text in dict.fromkeys(str(one) for one in folders):
             path = self._run_folder(text)
@@ -1398,34 +1478,35 @@ class Runs(Bridge):
             if _is_active(path, active) or isinstance(active, AnyFolder):
                 self.refused.emit("move", "in-run", str(path))
                 return None
+        if self._refuse_busy("move", paths):
+            return None
         return paths
 
-    def _move(self, folders: list, target: Path) -> bool:
-        """Move the runs named in `folders` into the project folder `target`; whether they moved."""
-        paths = self._movable(folders)
-        if paths is None:
-            return False
+    def _move(self, paths: list[Path], target: Path) -> bool:
+        """Move the checked runs `paths` into the project folder `target`; whether moved."""
         try:
             new = tidy.move_runs(paths, target, active=self._active())
         except tidy.Refused as error:
             self._refuse("move", error)
-            if error.code == "os":  # some moved: read the list again
+            if error.code == "os":  # some moved: read again
                 opened = self._opened_folder
                 if opened is not None and not opened.exists():
                     self._clear_opened()
                 self.reload()
             return False
-        self._follow(dict(zip(paths, new)))
+        self._follow_rows(dict(zip(paths, new)))
         if self._scope == "project":
-            self._drop(new)
+            self._drop_rows(new)
+        self.reload()
         self.done.emit("move", f"{len(new)}\t{target.name}")
         return True
 
     @Slot("QVariantList")
     @_safely("trash")
     def trashMany(self, folders: list) -> None:
-        """Move the folders of these runs to the system's trash, in a job (``done("trash",
-        "<count>")`` later); none when one is a run going (`in-run`)."""
+        """Move the folders of runs to the system's trash, in a job (``done("trash",
+        "<count>")`` later); none when one run is going (`in-run`) or being written
+        (`busy`). A failure after some went says ``"<count>\\t<reason>"``."""
         paths: list[Path] = []
         for text in dict.fromkeys(str(one) for one in folders):
             path = self._run_folder(text)
@@ -1441,13 +1522,16 @@ class Runs(Bridge):
             if _is_active(path, active):
                 self.refused.emit("trash", "in-run", str(path))
                 return
+        if self._refuse_busy("trash", paths):
+            return
         self._launch("trashMany", lambda: _trash_all(paths))
 
     def _done_trashMany(self, job: _Job) -> None:
-        if job.epoch != self._epoch:
-            return
+        # No check of the epoch: the runs are trashed all the same, and the window must
+        # hear of it once (what the rows and the opened run say is checked, not assumed).
         if job.error is not None:
             self.refused.emit("trash", _write_code(job.error), _one_line(job.error))
+            self.reload()  # some may have gone
             return
         tried: list[tuple[Path, bool, str]] = job.outcome
         gone = [path for path, moved, _ in tried if moved]
@@ -1457,12 +1541,13 @@ class Runs(Bridge):
             self.reload()
         failed = [why for _, moved, why in tried if not moved]
         if failed:
-            self.refused.emit("trash", "no-trash", failed[0])
+            detail = f"{len(gone)}\t{failed[0]}" if gone else failed[0]
+            self.refused.emit("trash", "no-trash", detail)
             return
         self.done.emit("trash", str(len(gone)))
 
     def project_renamed(self, old: str, new: str) -> None:
-        """A project of the user was renamed (folder names): the rows, the selection and the
+        """A project of the user was renamed (folder names): rows, and the
         opened run under the old folder follow it; the list is read again."""
         user = self._shell.current_user()
         if user is not None and old != new:
@@ -1475,8 +1560,8 @@ class Runs(Bridge):
                 if path.parent == user.folder / old
             }
             if moves:
-                self._follow(moves)
-        self.reload()
+                self._follow_rows(moves)
+            self.reload()
 
     def shutdown(self) -> None:
         """Wait for the jobs (the app is quitting); one that does not end is left, its result unread."""

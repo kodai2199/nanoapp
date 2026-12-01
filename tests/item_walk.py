@@ -13,6 +13,7 @@ on such a wrapper, or letting `repr` or the collector touch it, is undefined beh
 
 from __future__ import annotations
 
+import gc
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -20,6 +21,8 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QMetaObject, QObject, QPointF, QRectF
 from PySide6.QtQuick import QQuickItem
+
+_WALK_TRIES = 3  # walks; between two, the garbage is collected
 
 
 def checked(item: Any, where: str = "") -> Any:
@@ -76,16 +79,43 @@ def address_of(item: Any) -> int:
     return shiboken6.getCppPointer(item)[0]
 
 
+class _Stale(Exception):
+    """A wrapper that is not a live item turned up during a walk."""
+
+
+def _live(item: Any) -> bool:
+    return shiboken6.isValid(item) and isinstance(item, QQuickItem)
+
+
+def _walk_once(root: Any, where: str, final: bool) -> list[Any]:
+    found = []
+    stack = [root]
+    while stack:
+        item = stack.pop()
+        if not _live(item):
+            if not final:
+                raise _Stale
+            checked(item, where)  # fails the test, saying what it found
+        stack.extend(item.childItems())
+        found.append(item)
+    return found
+
+
 def walk(root: Any, where: str = "") -> Iterator[Any]:
     """`root` and every item below it, each checked; depth first, last child first.
 
-    Nothing may run the event loop while the generator is being consumed.
+    A stale wrapper lingers in shiboken's table while something still refers to it, most often a
+    cycle the collector has not reached (it is off during a test, see `conftest`): when one turns
+    up, the garbage is collected here, on the main thread as the app does, and the walk starts
+    again; only a wrapper that is still stale then fails the test. Nothing may run the event loop
+    while the items are used.
     """
-    stack = [root]
-    while stack:
-        item = checked(stack.pop(), where)
-        stack.extend(item.childItems())
-        yield item
+    for attempt in range(_WALK_TRIES):
+        try:
+            return iter(_walk_once(root, where, final=attempt == _WALK_TRIES - 1))
+        except _Stale:
+            gc.collect()
+    raise AssertionError("unreachable")
 
 
 def position(item: Any) -> tuple[float, float]:

@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.1</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-01</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.1</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-01</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.1 · Tidy runs</h1>
   <p class="text-xl opacity-90 max-w-3xl">After a day in the lab the runs need tidying: a run named in a hurry, runs made in the wrong project, a project whose name no longer fits, and “where was that chip 3 run last week?”. This milestone does it from the window: <b>edit a run’s details, move runs to another project, rename a project, and search runs across all your projects</b>, and everything that points to them still opens. Needs M6. Serves A9 (data stays readable and traceable) and A10 (the window does what people did by hand in folders). Roadmap: <a class="link" href="roadmap.html">M6.1</a>.</p>
 </header>
@@ -85,14 +85,21 @@
   </table></div>
 </section>
 
-<section class="space-y-4" id="plan">
-  <h2 class="text-2xl font-bold">How it gets built</h2>
-  <ol class="list-decimal ml-6 space-y-2 max-w-3xl">
-    <li><b>Core</b> (<code class="p">datafolder.py</code>): <code class="p">edit_run</code>, <code class="p">move_runs</code>, <code class="p">rename_project</code>, the trail (Q3), record first then folder (F4), runs of a whole user for search. Tests on temporary data folders. One implementer.</li>
-    <li><b>Bridges</b>: Runs (selection, scope, filter over parameters and project, edit, move), Projects (rename), Finder (runs), Shell (last opened follows). Fakes and picture views follow. One implementer, after 1.</li>
-    <li><b>Screens</b>: the Edit details sheet, the Move sheet, Rename on the project card, the scope switch and the Project column, selection by mouse and keys. Italian, pictures. One implementer, after 2; in parallel the reviewer checks 1 and 2.</li>
-    <li><b>Checks</b>: the guard tests, three full runs, a fresh walk of “tidy last week’s runs” by mouse and keys.</li>
-  </ol>
+<section class="space-y-4" id="built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <p class="max-w-3xl">Built on <code class="p">m6-1-tidy</code> as in the <a class="link" href="m6_1_plan.html">plan</a>; what the reviews tightened:</p>
+  <ul class="list-disc pl-6 space-y-1 max-w-3xl">
+    <li><b>Core</b> (<code class="p">tidy.py</code>): a failed rename puts the record back; a move that fails part way says how many of how many moved and keeps the moved ones whole; a run listed twice moves once; a change of case of a project goes through a visible “(renaming)” name, so a project is never hidden; joiners (emoji, Persian ZWNJ) are allowed in names, line breaks and control characters are not.</li>
+    <li><b>Busy runs</b>: a run being exported or having its notes written refuses Edit, Move and Trash with “busy”, besides a run going (“in-run”).</li>
+    <li><b>Lists stay true</b>: every change reloads the list, so a read already under way never shows the old names again; an opened run follows its move and its project’s rename.</li>
+    <li><b>Several selected</b>: Open, Edit details, Use these values, the exports and Show in the file manager are off (“Choose one run”); Del, Move and Move to the trash act on exactly the selection; F2 and Enter do nothing.</li>
+    <li><b>Edit details from the list</b> fills the sheet from the row (whole notes), without opening the run.</li>
+    <li><b>Another project’s run</b>: “Use these values” is off with “Not in this project” in the list menu and on the page when this bench does not offer its experiment.</li>
+    <li><b>Finder</b>: reads the user’s runs once per index (not on a key press, and not from the Runs list as the plan said); keeps up to three places for runs when they match; dates in the app’s language through Qt’s locale.</li>
+    <li><b>Projects</b>: Rename is refused for the open project and for one holding a run going; the previous project follows a rename; Windows sees a change of case.</li>
+    <li><b>Checked by</b>: core, bridge and screen tests; <code class="p">tests/test_tidy_flow.py</code> walks “tidy last week’s runs” by keys on the simulated source meter, in CI with the other real-process tests.</li>
+    <li><b>Known limits</b>: moving runs happens on the window’s thread (seconds for hundreds of runs); a power cut between writing the record and renaming the folder leaves the trail ahead of the folder (nothing repairs it, F4).</li>
+  </ul>
 </section>
 
 <section class="space-y-4" id="decisions">
@@ -102,6 +109,7 @@
     <tbody>
     <tr><th>Review of M6, 29 Nov</th><td>Renaming and moving runs and projects, and searching across projects, become M6.1</td><td>Giulio, M6 Q1</td></tr>
     <tr><th>Draft, 1 Dec</th><td>Undo, copying runs, renaming a user and searching other users’ runs are not in M6.1</td><td>Proposed, agreed with the review</td></tr>
+    <tr><th>Plan, 1 Dec</th><td>F4: record first, then the folder; no repair on listing</td><td>Plan, approved</td></tr>
     <tr><th>Review, 1 Dec</th><td>Q1 Edit details; Q2 several runs at once; Q3 the record is what happened, with a trail; Q4 a run of another project opens here; Q5 giving a project to another user waits</td><td>Giulio, in Lavish</td></tr>
     </tbody>
   </table></div>
@@ -111,7 +119,8 @@
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-01T13:00:00Z", "summary": "First draft, for review" },
  { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-01T15:00:00Z", "summary": "Q1–Q5 answered: all as recommended; F6, F11 and the out-of-scope line say so" },
- { "id": "r3", "label": "Plan", "timestamp": "2026-12-01T16:00:00Z", "summary": "F4: record first, then the folder; no repair on listing (plan)" }]
+ { "id": "r3", "label": "Plan", "timestamp": "2026-12-01T16:00:00Z", "summary": "F4: record first, then the folder; no repair on listing (plan)" },
+ { "id": "r4", "label": "Version 1.1", "timestamp": "2026-12-01T22:00:00Z", "summary": "As built: what the reviews tightened, the known limits" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

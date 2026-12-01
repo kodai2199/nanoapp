@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6.1 Tidy runs</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.1</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-01</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.1 · Tidy runs</h1>
+  <p class="text-xl opacity-90 max-w-3xl">After a day in the lab the runs need tidying: a run named in a hurry, runs made in the wrong project, a project whose name no longer fits, and “where was that chip 3 run last week?”. This milestone does it from the window: <b>edit a run’s details, move runs to another project, rename a project, and search runs across all your projects</b>, and everything that points to them still opens. Needs M6. Serves A9 (data stays readable and traceable) and A10 (the window does what people did by hand in folders). Roadmap: <a class="link" href="roadmap.html">M6.1</a>.</p>
+</header>
+
+<section class="space-y-4" id="today">
+  <h2 class="text-2xl font-bold">Today</h2>
+  <p class="max-w-3xl">A run can be opened, reused, exported, shown in the file manager and moved to the trash; a project can be opened, shown and moved to the trash. Nothing renames or moves. M3 made it safe to do by hand: a run is its <code class="p">run.json</code>, never its folder’s name (M3 F2), so a folder moved in the file manager still opens. Search is per project and reads name, sample, experiment, notes and date.</p>
+  <div class="grid grid-cols-1 gap-8">
+    <figure class="space-y-1 min-w-0"><img src="m6_1_tidy_frame/runs-menu-light-en.png" alt="Runs menu today" style="width:100%;border-radius:8px;border:1px solid #444"><figcaption class="text-sm opacity-75">Runs, a run’s menu today: no Edit, no Move</figcaption></figure>
+    <figure class="space-y-1 min-w-0"><img src="m6_1_tidy_frame/card-menu-light-en.png" alt="Project menu today" style="width:100%;border-radius:8px;border:1px solid #444"><figcaption class="text-sm opacity-75">Projects, a project’s menu today: no Rename. (“Top level” and “New project inside” are leftovers of nested projects, being removed in M6 now.)</figcaption></figure>
+  </div>
+</section>
+
+<section class="space-y-4" id="what">
+  <h2 class="text-2xl font-bold">What changes</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold text-lg">Edit a run’s details</h3>
+      <p>Runs’ menu and the opened run’s page: <b>Edit details…</b> (F2) opens a small sheet with Name, Sample, Notes, the same three fields as the form’s Details card. Saving a new name renames the run’s folder to match (the folder is named from the name, M6), so the file manager agrees with the window.</p>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold text-lg">Move runs to another project</h3>
+      <p><b>Move to project…</b> opens a list of your other projects and “New project…”. Several runs can be selected and moved together (Ctrl+click, Shift+click, Ctrl+A); Move to the trash then acts on the selection too. The runs leave this list and appear in the other project’s.</p>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold text-lg">Rename a project</h3>
+      <p>The project’s menu on the Projects screen: <b>Rename…</b> (F2). The folder is renamed; its bench and runs go with it; the “last opened” project follows. A project is renamed from the Projects screen, so it is never the open one.</p>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold text-lg">Search runs across projects</h3>
+      <p>Runs gets a switch <b>This project · All projects</b>. With All projects the list holds every run of the user, with a Project column, and the filter searches them all. The filter also reads the parameters (labels and values, “vds 0.1”) and the project’s name. The finder (Ctrl+K) lists matching runs too.</p>
+    </div>
+  </div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>#</th><th>Requirement</th><th>Checked by</th></tr></thead>
+    <tbody>
+    <tr><th>F1</th><td>Edit details of an ended run: Name, Sample, Notes; the same rules as the form (Name and Sample one line, at most 80 characters, no character a folder name cannot hold on Windows, macOS and Linux). A new name renames the folder with M6’s naming rule; a clash adds the usual suffix. Notes alone change nothing on disk but <code class="p">run.json</code></td><td>Core test on a temporary data folder: rename, reopen, every field and every point read back; the folder name matches the rule</td></tr>
+    <tr><th>F2</th><td>Move one or several runs to another project of the same user, or to a new project made on the way. A run that is going, or is being written (exports), cannot be edited or moved: the entry is off with the reason (“A run is going”)</td><td>Core and bridge tests; the menu’s state during a run</td></tr>
+    <tr><th>F3</th><td>Rename a project that is not open: its folder, its bench, its runs go with it; <code class="p">last_project</code> in the user’s settings follows; a name in use is refused before anything moves (“There is already a project called …”)</td><td>Core test; reopen the renamed project, its bench and its runs</td></tr>
+    <tr><th>F4</th><td>On disk a change is one rename of a folder inside the data folder (atomic on one file system), then <code class="p">run.json</code> written beside and moved in (as exports are). If the second step fails the run still opens where its folder is, and the record is put right the next time it is listed</td><td>Core test that fails the second step and lists again</td></tr>
+    <tr><th>F5</th><td>Everything that points to a run or a project follows a change in the window at once: the Runs list, an opened run’s page, the finder, the Projects grid, the side bar card, “last opened”; a run’s page that is open when its run moves stays open on it</td><td>Bridge tests with the fakes</td></tr>
+    <tr><th>F6</th><td>Runs: a switch This project · All projects (key A toggles it when no field has the focus). All projects lists every run of the user with a Project column, sorted by date; Open opens the run here, without leaving the open project (Q4); its page names its project in the crumbs; “Use these values” fills this project’s form when the experiment is here, and is off with the reason otherwise; the switch is kept while the app runs</td><td>Screen test by mouse and keys; geometry at 960, 1120, 1400 in both languages</td></tr>
+    <tr><th>F7</th><td>The filter reads also the parameters (each label in the app’s language, its name, its value with the unit) and the project’s name; a word matches the start of a word (“chip” finds “chip 3”, “0.1” finds “vds 0.1 V”)</td><td>Bridge test</td></tr>
+    <tr><th>F8</th><td>The finder (Ctrl+K) lists runs of the user that match, after projects and commands, at most 5, as “S12 · Transfer curve · chip 3 · Graphene FETs, 21 May”; Enter opens it as F6</td><td>Bridge and screen test</td></tr>
+    <tr><th>F9</th><td>Selection in Runs: click selects one; Ctrl+click adds or removes; Shift+click and Shift+arrows extend; Ctrl+A selects all shown; Esc clears the selection before it goes back. The header says “3 selected”; Move and Move to the trash act on all; Open and Edit details act on one (off with several)</td><td>Screen test by mouse and keys</td></tr>
+    <tr><th>F10</th><td>Every change is said once in the status line (“Moved 3 runs to MoS₂ pilot”, with “Show” that opens that project’s Runs), and written to the app’s log with the old and new places</td><td>Bridge test reads the log</td></tr>
+    <tr><th>F11</th><td>The run record is what happened (Q3): “user” and “project” keep saying who measured and where; each change appends to a list <code class="p">changes</code> in <code class="p">run.json</code> one entry {when, what: details | moved | project renamed, from, to}. Nothing measured is overwritten; a record without <code class="p">changes</code> reads as an empty trail</td><td>Core test: edit, move, rename the project, then read the trail back in order</td></tr>
+    <tr><th>F12</th><td>English and Italian, light and dark; every new button passes <code class="p">test_every_button</code>; no retired name</td><td>The guard tests, the picture tool</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-3xl text-sm opacity-80">Not in M6.1: giving a project to another user (Q5: by hand, the folder moved into the other user’s folder still opens, M3); renaming a user; copying runs; undo (a move or a rename is undone by doing it again); runs of other users in the search; anything outside the data folder.</p>
+</section>
+
+<section class="space-y-4" id="questions">
+  <h2 class="text-2xl font-bold">Questions, answered</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>#</th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+    <tr><th>Q1</th><td>“Rename” or “Edit details”?</td><td><b>Edit details…</b>: Name, Sample, Notes in one sheet (F1)</td></tr>
+    <tr><th>Q2</th><td>Move several runs at once?</td><td><b>Yes</b>, with a selection in Runs (F9)</td></tr>
+    <tr><th>Q3</th><td>What does a run’s record say after it moves?</td><td><b>The record is what happened</b>, plus a trail <code class="p">changes</code> (F11)</td></tr>
+    <tr><th>Q4</th><td>Opening a run of another project from All projects</td><td><b>It opens here</b>, without leaving the open project (F6)</td></tr>
+    <tr><th>Q5</th><td>Moving a project to another user</td><td><b>Not now</b>; by hand it already works (M3)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="plan">
+  <h2 class="text-2xl font-bold">How it gets built</h2>
+  <ol class="list-decimal ml-6 space-y-2 max-w-3xl">
+    <li><b>Core</b> (<code class="p">datafolder.py</code>): <code class="p">edit_run</code>, <code class="p">move_runs</code>, <code class="p">rename_project</code>, the trail (Q3), the repair on listing (F4), runs of a whole user for search. Tests on temporary data folders. One implementer.</li>
+    <li><b>Bridges</b>: Runs (selection, scope, filter over parameters and project, edit, move), Projects (rename), Finder (runs), Shell (last opened follows). Fakes and picture views follow. One implementer, after 1.</li>
+    <li><b>Screens</b>: the Edit details sheet, the Move sheet, Rename on the project card, the scope switch and the Project column, selection by mouse and keys. Italian, pictures. One implementer, after 2; in parallel the reviewer checks 1 and 2.</li>
+    <li><b>Checks</b>: the guard tests, three full runs, a fresh walk of “tidy last week’s runs” by mouse and keys.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="decisions">
+  <h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>When</th><th>Decision</th><th>Source</th></tr></thead>
+    <tbody>
+    <tr><th>Review of M6, 29 Nov</th><td>Renaming and moving runs and projects, and searching across projects, become M6.1</td><td>Giulio, M6 Q1</td></tr>
+    <tr><th>Draft, 1 Dec</th><td>Undo, copying runs, renaming a user and searching other users’ runs are not in M6.1</td><td>Proposed, agreed with the review</td></tr>
+    <tr><th>Review, 1 Dec</th><td>Q1 Edit details; Q2 several runs at once; Q3 the record is what happened, with a trail; Q4 a run of another project opens here; Q5 giving a project to another user waits</td><td>Giulio, in Lavish</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-01T13:00:00Z", "summary": "First draft, for review" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-01T15:00:00Z", "summary": "Q1–Q5 answered: all as recommended; F6, F11 and the out-of-scope line say so" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

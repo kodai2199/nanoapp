@@ -516,8 +516,20 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
 
     assert tip_property("text") == text
     shown.window.resize(960, 700)
-    shown.settle()
-    shown.window.grabWindow()
+    last: list[tuple[int, int, int]] = []
+
+    def cut_and_laid_out() -> bool:
+        # the tip shows only for a cut summary: hover once the row has the new width,
+        # the cell is cut at it and has stopped moving (a slow runner lays out late)
+        shown.settle()
+        shown.window.grabWindow()  # layouts are polished by the next frame
+        found = cell(screen.items("runRow")[0].item(), "parameters")
+        where = (shown.window.width(), round(scene_x(found)), round(found.width()))
+        again = bool(last) and last[-1] == where
+        last.append(where)
+        return again and where[0] == 960 and bool(found.property("truncated"))
+
+    until(cut_and_laid_out, what="the summary cut at the new width")
     shown.hover(cell(screen.items("runRow")[0].item(), "parameters"))
     until(lambda: tip_property("visible"), what="the whole summary on hover")
 

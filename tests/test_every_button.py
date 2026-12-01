@@ -335,11 +335,22 @@ class Visit:
         todo: set[tuple[str, int]],
         outcome: dict[tuple[str, int], str],
         opened: list[str],
+        wait_bench: bool = True,
     ) -> None:
         self.todo, self.outcome, self.opened = todo, outcome, opened
+        self.wait_bench = wait_bench
         self.listed: dict[tuple[str, int], Candidate] = {}
 
     def __call__(self, window: Any, running: Any, recorded: Any) -> None:
+        if self.wait_bench:
+            # A project opens its bench on a thread: until it is open the screen shows
+            # no instrument, and buttons come and go (a slow runner lists them in one
+            # run and misses them in the next). List once the bench has settled.
+            shots._wait(
+                lambda: not running.bridges.bench.opening,
+                "the bench did not finish opening",
+            )
+            QGuiApplication.processEvents()
         effects = Effects(window, running, recorded, self.opened)
         for candidate, item in _candidates(window):
             self.listed[candidate.key] = candidate
@@ -472,7 +483,12 @@ def _visit_view(
     stalled = 0
     for number in range(MAX_PASSES):
         todo = {k for k in listed if k not in outcome} if listed else None
-        visit = Visit(todo if todo is not None else _ALL, outcome, opened)
+        visit = Visit(
+            todo if todo is not None else _ALL,
+            outcome,
+            opened,
+            wait_bench=view.bench != "opening",  # that view holds the open on purpose
+        )
         before = len(outcome)
         work = tmp_path / f"pass-{number}"
         work.mkdir()

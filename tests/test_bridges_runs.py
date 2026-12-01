@@ -60,6 +60,7 @@ def test_a_row_has_every_field(rig) -> None:
     (row,) = project.runs.rows
     assert row == {
         "folder": str(folder),
+        "project": "g",
         "when": stamp(0),
         "experiment": "Transfer curve",
         "name": "S12",
@@ -74,6 +75,7 @@ def test_a_row_has_every_field(rig) -> None:
         "ending": "done",
         "tags": [],
         "notes": "first line",
+        "notesAll": "first line\nsecond line",
     }
 
 

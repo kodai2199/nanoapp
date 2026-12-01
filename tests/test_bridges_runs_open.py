@@ -39,6 +39,8 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
     assert opened == {
         "folder": str(folder),
         "folderName": "r",
+        "project": "g",
+        "here": True,
         "title": "Transfer curve",
         "ref": "scenarios:scenarios:scenarios:tagged",
         "name": "S12",

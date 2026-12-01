@@ -299,7 +299,7 @@ def choose(app: ShownApp, entry: str) -> None:
 
 
 ENTRIES = [("user", "show"), ("user", "trash")] + [
-    ("project", entry) for entry in ("open", "show", "trash")
+    ("project", entry) for entry in ("open", "rename", "show", "trash")
 ]
 
 
@@ -325,6 +325,10 @@ def test_the_menu_of_a_user_and_of_a_project_by_button_right_click_and_key(
     elif entry == "trash":
         dialog = "removeUserDialog" if kind == "user" else "removeProjectDialog"
         app.wait_until(lambda: open_state(app, dialog), dialog)
+    elif entry == "rename":
+        app.wait_until(
+            lambda: open_state(app, "renameProjectDialog"), "the rename sheet"
+        )
     else:
         wait_project(app, app.bridges.shell.project or "Curves")
         assert app.bridges.shell.project != ""

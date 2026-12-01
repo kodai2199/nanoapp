@@ -136,6 +136,25 @@ _NAMES = (
 )
 
 
+def _follow_tidying(
+    projects: Projects, runs: Runs, finder: Finder, language: Language
+) -> None:
+    """What a change of a run or a project does to the other bridges."""
+    # The runs bridge learns of a rename of a project it shows (once it knows how).
+    renamed = getattr(runs, "project_renamed", None)
+    if renamed is not None:
+        projects.renamed.connect(renamed)
+    projects.renamed.connect(lambda *_: finder.refresh())
+
+    def done(action: str, *_: str) -> None:
+        finder.refresh()
+        if action in ("move", "trash"):  # the run counts of the projects change
+            projects.refresh()
+
+    runs.done.connect(done)
+    language.languageChanged.connect(finder.refresh)  # the runs' experiment names
+
+
 def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges:
     """Build the bridges, wire them and offer them to QML as ``NanoApp.Bridge`` 1.0 singletons.
 
@@ -161,6 +180,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     runs.declared_from(experiments)
     run = Run(context, shell, bench, experiments, runs)
     queue = Queue(context, shell, bench, experiments, run)
+    _follow_tidying(projects, runs, finder, language)
     language.engine = engine
     for shown in (bench, runs, experiments, run, queue):  # the author texts they show
         language.languageChanged.connect(shown.relabel)

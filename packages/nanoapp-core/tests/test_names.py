@@ -12,6 +12,7 @@ from nanoapp_core.names import (
     plain_text,
     SystemFolders,
     folder_name,
+    free_name,
     run_folder_name,
     system_folders,
     unique_folder,
@@ -77,6 +78,24 @@ def test_folder_name_limits_bytes_on_a_character_boundary():
 def test_folder_name_strips_again_after_the_cut():
     assert folder_name("ab. " + "c" * 10, limit=3) == "ab"
     assert folder_name(". . .", limit=2) == "unnamed"
+
+
+def test_free_name_makes_nothing_and_skips_taken_names(tmp_path):
+    assert free_name(tmp_path, "a") == "a"
+    (tmp_path / "a").mkdir()
+    (tmp_path / "A (2)").mkdir()
+    assert free_name(tmp_path, "a") == "a (3)"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["A (2)", "a"]
+
+
+def test_free_name_does_not_count_the_own_folder(tmp_path):
+    (tmp_path / "S12").mkdir()
+    assert free_name(tmp_path, "s12", own=tmp_path / "S12") == "s12"
+    assert free_name(tmp_path, "s12") == "s12 (2)"
+
+
+def test_free_name_in_a_missing_parent_is_the_name(tmp_path):
+    assert free_name(tmp_path / "missing", "x") == "x"
 
 
 def test_unique_folder_numbers_the_second(tmp_path):

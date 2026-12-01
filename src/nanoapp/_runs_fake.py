@@ -18,7 +18,11 @@ from typing import Any
 from nanoapp_core import table
 from nanoapp_core.record import RecordWriter
 
-KINDS = ("list", "empty", "loading", "refused")
+KINDS = ("list", "empty", "loading", "refused", "all", "selected", "all-selected")
+OTHER_PROJECTS = (
+    "fake-b",
+    "fake-c",
+)  # `all` spreads the runs over the project and these
 
 COLUMNS = [
     {"name": "vg", "unit": "V"},
@@ -142,6 +146,7 @@ def _write(folder: Path, points: int, log: tuple, **fields: Any) -> None:
 def write(project: Path, kind: str = "list") -> None:
     """Write the runs of `kind` into a project folder that holds none yet: newest first, `empty` none.
 
+    `all` shares the runs between the project and two others beside it (`OTHER_PROJECTS`).
     Nothing is ever removed: a project that already has runs is refused."""
     if any(project.glob("run-*")):
         raise FileExistsError(
@@ -200,19 +205,24 @@ def write(project: Path, kind: str = "list") -> None:
         },
         {"name": "S13", "sample": "chip 2", "n": 41, "log": LOG},
     )
+    homes = [project]
+    if kind in ("all", "all-selected"):
+        homes += [project.parent / name for name in OTHER_PROJECTS]
     for number, spec in enumerate(reversed(runs)):
         spec = dict(spec)
         points, log = spec.pop("n"), spec.pop("log")
         minute = 5 * number
         spec.setdefault("started", _stamp(21, minute))
         spec.setdefault("ended", _stamp(21, minute, 40))
-        _write(project / f"run-{number + 1}", points, log, **spec)
+        home = homes[number % len(homes)]
+        _write(home / f"run-{number + 1}", points, log, **spec)
 
 
 def install(kind: str) -> Callable[[], None]:
     """Make the bridge behave as `kind` asks; the returned function puts everything back.
 
-    `loading`: reading the list waits until put back. `refused`: the trash refuses."""
+    `loading`: reading the list waits until put back. `refused`: the trash refuses. `all`: the
+    list opens in scope `all`. `selected`: the first three runs listed are selected. `all-selected`: both."""
     from nanoapp.bridges import runs as runs_module
     from nanoapp.bridges import trash
 
@@ -239,4 +249,35 @@ def install(kind: str) -> Callable[[], None]:
             trash.move_to_trash = move
 
         return put_back
+    if kind in ("all", "selected", "all-selected"):
+        return _install_view(runs_module.Runs, kind)
     return lambda: None
+
+
+def _install_view(bridge: Any, kind: str) -> Callable[[], None]:
+    """Make the `Runs` bridge start in scope `all`, or select three rows once listed."""
+    load, done = bridge._load, bridge._done_list  # noqa: SLF001
+    if kind in ("all", "all-selected"):
+
+        def scoped(self: Any) -> None:
+            if self._scope != "all":  # noqa: SLF001
+                self._scope = "all"  # noqa: SLF001
+                self.scopeChanged.emit()
+            load(self)
+
+        bridge._load = scoped  # noqa: SLF001
+    if kind in ("selected", "all-selected"):
+
+        def listed(self: Any, job: Any) -> None:
+            done(self, job)
+            rows = self.rows
+            if len(rows) >= 3 and not self.selection:
+                self.select(rows[0]["folder"])
+                self.extendTo(rows[2]["folder"])
+
+        bridge._done_list = listed  # noqa: SLF001
+
+    def undo() -> None:
+        bridge._load, bridge._done_list = load, done  # noqa: SLF001
+
+    return undo

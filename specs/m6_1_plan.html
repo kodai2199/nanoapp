@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6.1 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+<header class="space-y-5">
+<div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.1 plan</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-12-01</span></div>
+<h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.1 · Plan</h1>
+<p class="text-xl opacity-90 max-w-3xl">How <a class="link" href="m6_1_tidy.html">m6_1_tidy.html</a> (version 1.0) gets built: six steps, tests first, at most four agents at a time, on the branch <code class="p">m6-1-tidy</code>.</p>
+</header>
+
+<section class="space-y-4" id="summary">
+<h2 class="text-2xl font-bold">In one paragraph</h2>
+<p class="max-w-3xl">The core learns to change a run’s details, move runs and rename a project, each a folder rename inside the data folder plus a line in each record’s trail, tested with no window. Then two bridge steps run side by side: Runs (scope, selection, the wider filter, edit, move) and the rest (Projects rename, the finder’s runs, “last opened” following). Then two screen steps side by side: the Runs screen and its two sheets; the project card and the finder. The last step walks the whole by mouse and keys and brings the spec to “as built”.</p>
+</section>
+
+<section class="space-y-4" id="who">
+<h2 class="text-2xl font-bold">Who does what</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Who</th><th>Does</th></tr></thead>
+<tbody>
+<tr><th>Main session</th><td>Contracts per step (signatures and failing tests), decisions when a contract meets reality, settling review findings, commits (as Giulio, no AI attribution)</td></tr>
+<tr><th>Sonnet implementers</th><td>Tests first, then code, until the step’s commands pass; they do not commit</td></tr>
+<tr><th>Sonnet reviewers</th><td>One per step, read-only, a written report; the last one reads the whole branch</td></tr>
+<tr><th>Giulio</th><td>Approves this plan; says when to push; opens the real window at the end</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="order">
+<h2 class="text-2xl font-bold">The order</h2>
+<p class="max-w-3xl"><b>1</b> → (<b>2</b> and <b>3</b> together) → (<b>4</b> after 2, <b>5</b> after 3; the reviewers of 2 and 3 run beside them) → <b>6</b>. At most four agents at once.</p>
+</section>
+
+<section class="space-y-4" id="decisions">
+<h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Topic</th><th>Decision</th><th>Why</th></tr></thead>
+<tbody>
+<tr><th>Where it lives</th><td>A new core module <code class="p">tidy.py</code> beside <code class="p">datafolder.py</code>: <code class="p">edit_run</code>, <code class="p">move_runs</code>, <code class="p">rename_project</code>, <code class="p">user_runs</code>. Each takes the folders of runs that are going or being written and refuses them with code <code class="p">in-run</code>, as <code class="p">set_notes</code> does</td><td>datafolder.py is already long; the same refusal rule as notes</td></tr>
+<tr><th>Order on disk (F4)</th><td>The record first, the folder second: the trail entry (and new details) are written to <code class="p">run.json</code> with M3’s atomic write, then the folder is renamed. If the rename fails, the record is written back as it was and the change is refused with the system’s reason. So no repair on listing is needed: a run is never left half changed</td><td>Tightens F4. With the folder first, a failed record write would lose the trail’s “from”, which nothing can rebuild</td></tr>
+<tr><th>Folder names</th><td>A new name uses M6’s rule (<code class="p">run_folder_name</code>, from the record’s start, experiment, the new name and the chosen parameters). A free name is picked without creating it (a new <code class="p">free_name</code> beside <code class="p">unique_folder</code>), then <code class="p">os.rename</code>; a clash found at that moment picks the next suffix. Moving keeps the folder’s name, suffixed only on a clash</td><td><code class="p">unique_folder</code> creates the folder, and renaming onto a folder fails on Windows</td></tr>
+<tr><th>Renaming a project</th><td>Every run’s trail gets “project renamed” first, then the one folder rename; a failure writes the trails back. Refused when the project is open, has a run going, or the name is taken (ignoring case). <code class="p">last_project</code> follows through <code class="p">save_settings</code></td><td>F3, Q3</td></tr>
+<tr><th>Search across projects</th><td><code class="p">user_runs(data, user)</code> reads every project’s runs with M3’s <code class="p">runs()</code>, in the Runs bridge’s background job, and caches by project. Parameters enter the filter’s haystack as label (both languages), name and value with unit; the project’s name too; words match the start of a word (F7)</td><td>No index file: a thousand runs already list under a second (M6 step 7)</td></tr>
+<tr><th>Selection</th><td>Held by the Runs bridge as folders (<code class="p">select</code>, <code class="p">toggle</code>, <code class="p">extendTo</code>, <code class="p">selectAll</code>, <code class="p">clearSelection</code>), so it is tested without a window and survives a reload; QML only maps clicks and keys to it</td><td>F9; the window stays thin</td></tr>
+<tr><th>A run of another project (Q4)</th><td><code class="p">Runs.open</code> accepts any run of the user’s projects in scope All projects; the page’s crumbs read the run’s project; “Use these values” is off with the reason “Not in this project” when the experiment is not on this bench</td><td>Q4</td></tr>
+<tr><th>The finder</th><td>The finder indexes runs of the user (name, sample, experiment, project, date), at most 5 shown after projects and commands; it reads the Runs bridge’s cache, never the disk on a key press</td><td>F8; typing stays instant</td></tr>
+<tr><th>Saying it (F10)</th><td>Every change emits <code class="p">done(action, text)</code> on its bridge for the status line and writes one line to the <code class="p">nanoapp</code> log with old and new paths</td><td>The status line already listens to <code class="p">done</code></td></tr>
+<tr><th>Pictures and fakes</th><td><code class="p">_runs_fake</code> gets an “all projects” and a “selected” kind; the sheets get picture states for each refusal</td><td>M5’s and M6’s method</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="steps">
+<h2 class="text-2xl font-bold">The steps</h2>
+<p class="max-w-3xl">Each step is a contract for one implementer, with a review after it.</p>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>#</th><th>Step</th><th>What is built</th><th>Done when</th></tr></thead>
+<tbody>
+<tr id="s1"><th>1</th><td class="font-semibold">Core</td><td><code class="p">tidy.py</code>: <code class="p">edit_run</code>, <code class="p">move_runs</code>, <code class="p">rename_project</code>, <code class="p">user_runs</code>; <code class="p">names.free_name</code>; the trail <code class="p">changes</code> in the record and in <code class="p">RunSummary</code></td><td>Core tests on temporary data folders: every field and point read back after each change; the trail in order; each refusal; a failed rename leaves the record as it was (rename patched to fail)</td></tr>
+<tr id="s2"><th>2</th><td class="font-semibold">The Runs bridge (after 1)</td><td>Scope This project · All projects with the Project column’s data; selection; the filter over parameters and project, word starts; <code class="p">editDetails</code>, <code class="p">move</code>, <code class="p">moveToNew</code>, trash of a selection; an opened run follows its move; Q4’s open and “Use these values”</td><td>Bridge tests on fakes and temporary folders; a thousand runs in five projects under a second</td></tr>
+<tr id="s3"><th>3</th><td class="font-semibold">Projects, finder, shell (after 1, beside 2)</td><td><code class="p">Projects.rename</code> with its refusals; the finder’s runs (from a cache the Runs bridge fills); <code class="p">lastProject</code> following a rename; the bridge types regenerated</td><td>Bridge tests; the finder’s order and limit</td></tr>
+<tr id="s4"><th>4</th><td class="font-semibold">The Runs screen (after 2)</td><td>The scope switch (key A), the Project column, selection by mouse and keys, “3 selected”, the Edit details sheet, the Move sheet with “New project…”, the menus’ states during a run; Italian; pictures</td><td>Screen tests by mouse and keys; geometry at 960, 1120, 1400 in both languages; <code class="p">test_every_button</code></td></tr>
+<tr id="s5"><th>5</th><td class="font-semibold">Project card and finder (after 3, beside 4)</td><td>Rename… (F2) on the project card with its sheet; runs in the finder and Enter opening them; Italian; pictures</td><td>Screen tests; the guard tests</td></tr>
+<tr id="s6"><th>6</th><td class="font-semibold">The whole</td><td>“Tidy last week’s runs” by mouse and keys on the simulated source meter: search all projects, select three, move them, rename one, rename the project, reopen; a review of the whole branch against the spec; the spec brought to “as built”</td><td>Everything green three times on an idle machine; pictures sent to you</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="end">
+<h2 class="text-2xl font-bold">What you get at the end</h2>
+<ul class="list-disc pl-6 space-y-1 max-w-3xl">
+<li>The branch <code class="p">m6-1-tidy</code>, one commit per step plus review fixes, not pushed until you say so.</li>
+<li>The spec at “as built”; pictures of the new sheets, the scope switch and the finder, in both languages.</li>
+<li>What could not be checked here: Windows and macOS (CI), the real window on screen.</li>
+</ul>
+</section>
+
+<section class="space-y-4" id="risks">
+<h2 class="text-2xl font-bold">Risks</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Risk</th><th>What we do</th></tr></thead>
+<tbody>
+<tr><th>A folder open in another program (Windows) cannot be renamed</th><td>The rename fails cleanly (record written back) and the status line gives the system’s reason; tested by patching the rename</td></tr>
+<tr><th>A run moved while its page or the finder holds the old path</th><td>One place maps old to new (the Runs bridge), and F5’s bridge tests cover each holder</td></tr>
+<tr><th>Searching every project is slower than one</th><td>Background job and per-project cache; the timed test in step 2</td></tr>
+<tr><th>Two agents on the Runs screen and Main.qml</th><td>Step 4 owns RunsScreen and its sheets; step 5 owns the project card, the finder and Main.qml; each runs only its own tests; the main session runs everything before each commit</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="approval">
+<h2 class="text-2xl font-bold">Approval</h2>
+<p>Started by Giulio in review, 1 Dec 2026.</p>
+</section>
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-01T15:30:00Z", "summary": "First draft, for approval" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-01T16:00:00Z", "summary": "Approved: Start" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

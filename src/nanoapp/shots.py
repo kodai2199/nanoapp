@@ -86,6 +86,24 @@ VIEWS: dict[str, View | AppView] = {
     ),
     "remove-user": AppView("full", ("left", "delete"), "removeUserDialog"),
     "finder-query": AppView("full", ("type:n",), "finder"),
+    "finder-runs": AppView(
+        "full", ("ctrl+k", "wait:finder", "type:S19"), "finder", runs="list"
+    ),
+    "rename-project": AppView(
+        "full",
+        ("f2", "set:renameProjectNameInput=Graphene FETs"),
+        "renameProjectDialog",
+    ),
+    "rename-project-error": AppView(
+        "full",
+        (
+            "f2",
+            "wait:renameProjectDialog",
+            "set:renameProjectNameInput=MoS₂ pilot",
+            "press:renameProjectNameInput",
+        ),
+        "renameProjectDialog",
+    ),
     "settings-message": AppView("full", ("ctrl+,", "refuse-folder"), "settingsSheet"),
     "warning": AppView("warning"),
     "bench": AppView("full", ("enter",), bench="ready"),
@@ -140,6 +158,43 @@ VIEWS: dict[str, View | AppView] = {
     ),
     "runs-refused": AppView(
         "full", ("enter", "3", "row:3", "delete", "tab", "enter"), runs="refused"
+    ),
+    "runs-all": AppView("full", ("enter", "3"), runs="all"),
+    "runs-selected": AppView("full", ("enter", "3"), runs="all-selected"),
+    "runs-selected-menu": AppView(
+        "full", ("enter", "3", "menu"), "runMenu", runs="all-selected"
+    ),
+    "runs-edit": AppView(
+        "full", ("enter", "3", "f2"), "editDetailsSheet", runs="list", height=800
+    ),
+    "runs-move": AppView(
+        "full",
+        (
+            "enter",
+            "3",
+            "menu",
+            "enter",
+        ),  # the menu opens on Move: the rest acts on one run
+        "moveRunsSheet",
+        runs="all-selected",
+        height=800,
+    ),
+    "runs-move-refused": AppView(
+        "full",
+        (
+            "enter",
+            "3",
+            "menu",
+            "enter",
+            "wait:moveRunsSheet",
+            "end",
+            "enter",
+            "type:fake-b",
+            "enter",
+        ),
+        "moveRunsSheet",
+        runs="all-selected",
+        height=800,
     ),
     "run-open": AppView("full", ("enter", "3", "open"), runs="list", height=800),
     "run-open-failed": AppView(
@@ -370,6 +425,11 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         QTest.keyClick(window, Qt.Key.Key_Home)
         for _ in range(int(step[4:])):
             QTest.keyClick(window, Qt.Key.Key_Down)
+    elif step.startswith("wait:"):  # an overlay is open: what follows reaches it
+        target = window.findChild(QObject, step[5:])
+        if target is None:
+            raise ShotTimeout(f"step {step!r}: no object {step[5:]}")
+        _wait(lambda: target.property("opened"), f"{step[5:]} did not open")
     elif step.startswith("set:"):
         name, _, text = step[4:].partition("=")
         target = window.findChild(QObject, name)
@@ -392,9 +452,11 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             "enter": Qt.Key.Key_Return,
             "down": Qt.Key.Key_Down,
             "delete": Qt.Key.Key_Delete,
+            "end": Qt.Key.Key_End,
             "i": Qt.Key.Key_I,
             "escape": Qt.Key.Key_Escape,
             "f1": Qt.Key.Key_F1,
+            "f2": Qt.Key.Key_F2,
             "tab": Qt.Key.Key_Tab,
             "space": Qt.Key.Key_Space,
             "1": Qt.Key.Key_1,

@@ -760,6 +760,33 @@
     </message>
 </context>
 <context>
+    <name>EditDetailsSheet</name>
+    <message>
+        <source>Edit details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ExperimentPage</name>
     <message>
         <source>resume</source>
@@ -2589,6 +2616,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Rename…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All projects</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2697,6 +2728,28 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Renamed %1 to %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved %n run(s) to %1</source>
+        <translation>
+            <numerusform>Moved %n run to %1</numerusform>
+            <numerusform>Moved %n runs to %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved %n run(s) to the trash</source>
+        <translation>
+            <numerusform>Moved %n run to the trash</numerusform>
+            <numerusform>Moved %n runs to the trash</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Try again</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2716,16 +2769,16 @@
         <source>new project</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
         <translation>
             <numerusform>The project and its %n run move to the trash. Nothing is deleted outright.</numerusform>
             <numerusform>The project and its %n runs move to the trash. Nothing is deleted outright.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Find a user, a project or a command</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project</source>
@@ -2783,11 +2836,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Find a user, a project, a run or a command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2954,6 +3015,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>This project is open. Leave it first, then rename it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run is writing in this project. Wait for it to end, then rename it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A name cannot contain a slash or a backslash.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2999,6 +3068,36 @@
     </message>
     <message>
         <source>Something went wrong. Nothing was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MoveRunsSheet</name>
+    <message numerus="yes">
+        <source>Move %n run(s) to a project</source>
+        <translation>
+            <numerusform>Move %n run to a project</numerusform>
+            <numerusform>Move %n runs to a project</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name of the new project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3210,6 +3309,25 @@
     </message>
 </context>
 <context>
+    <name>RenameProjectSheet</name>
+    <message>
+        <source>Rename project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>RunBar</name>
     <message>
         <source>%1 · %2</source>
@@ -3370,6 +3488,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Not in this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run is going</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All runs</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3387,6 +3513,18 @@
     </message>
     <message>
         <source>Show in the file manager</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3562,6 +3700,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>save the details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move the runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>do that</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3610,7 +3756,75 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>this project does not offer its experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>something went wrong inside NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run is not in the list any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run is going: it cannot be changed until it ends.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The record of the run cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run was written by a newer NanoApp.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folder cannot be written to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system said: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name and Sample are one line of at most 80 characters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That name cannot be used for a project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run is already in that project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That project is not there any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is already a project called “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the project a name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A project name cannot hold a slash or a backslash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This project does not offer the experiment of that run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3723,6 +3937,33 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>all projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <translation>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Choose one run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run is going</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Filter runs</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3731,7 +3972,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Runs of</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Del moves the focused run to the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not in this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Del moves the selected runs to the trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3756,6 +4017,10 @@
     </message>
     <message>
         <source>Experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3816,6 +4081,17 @@
     </message>
     <message>
         <source>Move %1 to the trash?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Move %n runs to the trash?</source>
+        <translation>
+            <numerusform>Move %n run to the trash?</numerusform>
+            <numerusform>Move %n runs to the trash?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

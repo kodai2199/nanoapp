@@ -13,6 +13,7 @@ on such a wrapper, or letting `repr` or the collector touch it, is undefined beh
 
 from __future__ import annotations
 
+import gc
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -20,6 +21,8 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QMetaObject, QObject, QPointF, QRectF
 from PySide6.QtQuick import QQuickItem
+
+_WALK_TRIES = 3  # walks; between two, the garbage is collected
 
 
 def checked(item: Any, where: str = "") -> Any:
@@ -76,16 +79,53 @@ def address_of(item: Any) -> int:
     return shiboken6.getCppPointer(item)[0]
 
 
+class _Stale(Exception):
+    """A wrapper that is not a live item turned up during a walk; `item` is that wrapper."""
+
+    def __init__(self, item: Any) -> None:
+        super().__init__()
+        self.item = item
+
+
+def _live(item: Any) -> bool:
+    return shiboken6.isValid(item) and isinstance(item, QQuickItem)
+
+
+def _walk_once(root: Any, where: str, final: bool) -> list[Any]:
+    found = []
+    stack = [root]
+    while stack:
+        item = stack.pop()
+        if not _live(item):
+            if not final:
+                raise _Stale(item)
+            checked(item, where)  # fails the test, saying what it found
+        stack.extend(item.childItems())
+        found.append(item)
+    return found
+
+
 def walk(root: Any, where: str = "") -> Iterator[Any]:
     """`root` and every item below it, each checked; depth first, last child first.
 
-    Nothing may run the event loop while the generator is being consumed.
+    A stale wrapper (a `QMetaObject` of a window that is gone, say) stays in shiboken's table, at
+    its address, while anything still refers to it, and a new item at that address comes back as
+    it. When one turns up it is cut from that address (`shiboken6.invalidate`: nothing of it is
+    called), the garbage is collected on the main thread, as the app does, and the walk starts
+    again, so the address gets a fresh wrapper; only a wrapper still stale then fails the test.
+    Nothing may run the event loop while the items are used.
     """
-    stack = [root]
-    while stack:
-        item = checked(stack.pop(), where)
-        stack.extend(item.childItems())
-        yield item
+    for attempt in range(_WALK_TRIES):
+        try:
+            return iter(_walk_once(root, where, final=attempt == _WALK_TRIES - 1))
+        except _Stale as stale:
+            try:
+                shiboken6.invalidate(stale.item)
+            except RuntimeError, TypeError:
+                pass  # not a wrapper shiboken can cut: the collection may still free it
+            del stale
+            gc.collect()
+    raise AssertionError("unreachable")
 
 
 def position(item: Any) -> tuple[float, float]:

@@ -21,6 +21,13 @@ FocusScope {
     property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: logCard.lastItem
+    // A run of another project (opened from the list of all projects): its crumbs name the project, and its values
+    // go into this project's form only when this project offers its experiment.
+    readonly property string crumbName: (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")
+    readonly property bool elsewhere: root.run.here === false
+    readonly property bool useOff: root.elsewhere && root.offer === null
+    // A run that is going is not changed (the bridge says so as well).
+    readonly property bool going: root.run.ending === "running"
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
     readonly property alias details: detailsCard
@@ -34,6 +41,9 @@ FocusScope {
     signal enterSidebar
     signal exportRequested(string kind)
     signal copied(string text)
+    signal editRequested
+    signal moveRequested
+    signal trashRequested
 
     function focusMain(reason) {
         useButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
@@ -91,6 +101,9 @@ FocusScope {
         if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
             exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
             event.accepted = true
+        } else if (event.key === Qt.Key_F2 && !root.going) {
+            root.editRequested()
+            event.accepted = true
         }
     }
     Keys.onTabPressed: event => {
@@ -138,7 +151,7 @@ FocusScope {
             nextItem: backButton
             linkedCrumbs: [0]
             onCrumbPicked: root.back()
-            crumbs: [qsTr("Runs"), (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")]
+            crumbs: root.elsewhere ? [qsTr("Runs"), root.run.project ?? "", root.crumbName] : [qsTr("Runs"), root.crumbName]
             title: root.run.title ?? ""
             subtitle: (root.run.name ?? "") !== "" ? qsTr("Run %1 · %2").arg(root.run.name).arg(RunWords.longWhen(root.run.when ?? ""))
                 : RunWords.longWhen(root.run.when ?? "")
@@ -162,8 +175,20 @@ FocusScope {
                         objectName: "runTag"
                         text: modelData.text
                         tone: modelData.tone
-                    }
-                }
+                        }
+                        }
+                        AppLabel {
+                            objectName: "useReason"
+                            visible: root.useOff
+                            text: qsTr("Not in this project")
+                            role: "detail"
+                        }
+                        AppLabel {
+                            objectName: "tidyReason"
+                            visible: root.going
+                            text: qsTr("A run is going")
+                            role: "detail"
+                        }
             }
 
             AppButton {
@@ -182,6 +207,7 @@ FocusScope {
                 text: qsTr("Use these values")
                 variant: "accent"
                 large: true
+                enabled: !root.useOff
                 onClicked: Runs.useValues(root.run.folder)
             }
         }
@@ -256,7 +282,32 @@ FocusScope {
                             iconName: "folder"
                             small: true
                             onClicked: Runs.show("")
-                        }
+                            }
+                            AppButton {
+                                objectName: "editButton"
+                                text: qsTr("Edit details…")
+                                iconName: "pencil"
+                                small: true
+                                enabled: !root.going
+                                keys: [KeyLabels.f2]
+                                onClicked: root.editRequested()
+                            }
+                            AppButton {
+                                objectName: "moveButton"
+                                text: qsTr("Move to project…")
+                                iconName: "folder"
+                                small: true
+                                enabled: !root.going
+                                onClicked: root.moveRequested()
+                            }
+                            AppButton {
+                                objectName: "trashButton"
+                                text: qsTr("Move to the trash")
+                                iconName: "trash-2"
+                                small: true
+                                enabled: !root.going
+                                onClicked: root.trashRequested()
+                            }
                     }
                     RunLogCard {
                         id: logCard

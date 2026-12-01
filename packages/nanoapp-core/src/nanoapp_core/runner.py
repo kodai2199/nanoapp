@@ -11,6 +11,7 @@ import importlib.metadata
 import platform
 import queue
 import threading
+import time
 import uuid
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -58,6 +59,7 @@ _CLOSE_WAIT = 60.0  # longest `close` waits for an active run to end
 _SETTLE_WAIT = 60.0  # longest a failed start waits for its run to be made safe
 _STDERR_LINES = 5
 _SETTLE_TRIES = 50  # most times a Ctrl+C may bring `start` back into its safe path
+_LAUNCH_WAIT = 1.0  # longest a second start of the finisher waits to see the first one
 
 
 class Refused(Exception):
@@ -163,6 +165,7 @@ class _Run:
         self.held = False  # the instruments are held for this run
         self.abandon = False  # the end was forced: kill the experiment before `safe`
         self.finisher: threading.Thread | None = None
+        self.launching = threading.Lock()  # one start of the finisher at a time
 
     def touched(self) -> list[str]:
         """Instruments that may have a run in their driver: those begun, then the one in flight."""
@@ -1198,11 +1201,20 @@ class Runner:
         thread = run.finisher
         if thread is None:
             return
-        try:
-            thread.start()
-        except RuntimeError:
-            if thread.ident is None:  # not "already started": it could not start
-                raise
+        # Stop and a Ctrl+C can both get here: one start at a time, so the second sees the
+        # first's thread (two at once may fail before the thread has an ident).
+        with run.launching:
+            if thread.ident is not None:
+                return
+            try:
+                thread.start()
+            except RuntimeError:
+                # Started by a call a Ctrl+C cut short: its ident shows within moments.
+                deadline = time.monotonic() + _LAUNCH_WAIT
+                while thread.ident is None and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                if thread.ident is None:  # it could not start
+                    raise
 
     def _release(self, run: _Run) -> None:
         """Give back the instruments the run held (once)."""

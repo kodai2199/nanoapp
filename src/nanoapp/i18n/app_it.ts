@@ -760,6 +760,33 @@
     </message>
 </context>
 <context>
+    <name>EditDetailsSheet</name>
+    <message>
+        <source>Edit details</source>
+        <translation>Modifica dettagli</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Salva</translation>
+    </message>
+</context>
+<context>
     <name>ExperimentPage</name>
     <message>
         <source>resume</source>
@@ -2589,6 +2616,10 @@
         <translation>Apri</translation>
     </message>
     <message>
+        <source>Rename…</source>
+        <translation>Rinomina…</translation>
+    </message>
+    <message>
         <source>All projects</source>
         <translation>Tutti i progetti</translation>
     </message>
@@ -2697,6 +2728,28 @@
         <translation>NanoApp</translation>
     </message>
     <message>
+        <source>Renamed %1 to %2</source>
+        <translation>%1 rinominato in %2</translation>
+    </message>
+    <message>
+        <source>Details saved</source>
+        <translation>Dettagli salvati</translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved %n run(s) to %1</source>
+        <translation>
+            <numerusform>Spostata %n&#xa0;misura in %1</numerusform>
+            <numerusform>Spostate %n&#xa0;misure in %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved %n run(s) to the trash</source>
+        <translation>
+            <numerusform>Spostata %n&#xa0;misura nel cestino</numerusform>
+            <numerusform>Spostate %n&#xa0;misure nel cestino</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Try again</source>
         <translation>Riprova</translation>
     </message>
@@ -2716,16 +2769,16 @@
         <source>new project</source>
         <translation>nuovo progetto</translation>
     </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
     <message numerus="yes">
         <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
         <translation>
             <numerusform>Il progetto e la sua %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
             <numerusform>Il progetto e le sue %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Find a user, a project or a command</source>
-        <translation>Cerca un utente, un progetto o un comando</translation>
     </message>
     <message>
         <source>project</source>
@@ -2783,12 +2836,20 @@
         <translation>Annulla</translation>
     </message>
     <message>
+        <source>Find a user, a project, a run or a command</source>
+        <translation>Cerca un utente, un progetto, una misura o un comando</translation>
+    </message>
+    <message>
         <source>Nothing found</source>
         <translation>Nessun risultato</translation>
     </message>
     <message>
         <source>user</source>
         <translation>utente</translation>
+    </message>
+    <message>
+        <source>run</source>
+        <translation>misura</translation>
     </message>
     <message>
         <source>command</source>
@@ -2954,6 +3015,14 @@
         <translation>NanoApp non può scrivere lì (%1). Scegli un’altra cartella o cambia i permessi di quella cartella.</translation>
     </message>
     <message>
+        <source>This project is open. Leave it first, then rename it.</source>
+        <translation>Questo progetto è aperto. Esci prima dal progetto, poi rinominalo.</translation>
+    </message>
+    <message>
+        <source>A run is writing in this project. Wait for it to end, then rename it.</source>
+        <translation>Una misura sta scrivendo in questo progetto. Aspetta che finisca, poi rinominalo.</translation>
+    </message>
+    <message>
         <source>A name cannot contain a slash or a backslash.</source>
         <translation>Un nome non può contenere una barra o una barra rovesciata.</translation>
     </message>
@@ -3000,6 +3069,36 @@
     <message>
         <source>Something went wrong. Nothing was changed.</source>
         <translation>Si è verificato un errore. Non è stato modificato nulla.</translation>
+    </message>
+</context>
+<context>
+    <name>MoveRunsSheet</name>
+    <message numerus="yes">
+        <source>Move %n run(s) to a project</source>
+        <translation>
+            <numerusform>Sposta %n&#xa0;misura in un progetto</numerusform>
+            <numerusform>Sposta %n&#xa0;misure in un progetto</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation>Progetti</translation>
+    </message>
+    <message>
+        <source>New project…</source>
+        <translation>Nuovo progetto…</translation>
+    </message>
+    <message>
+        <source>Name of the new project</source>
+        <translation>Nome del nuovo progetto</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Sposta</translation>
     </message>
 </context>
 <context>
@@ -3210,6 +3309,25 @@
     </message>
 </context>
 <context>
+    <name>RenameProjectSheet</name>
+    <message>
+        <source>Rename project</source>
+        <translation>Rinomina progetto</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Rinomina</translation>
+    </message>
+</context>
+<context>
     <name>RunBar</name>
     <message>
         <source>%1 · %2</source>
@@ -3370,6 +3488,14 @@
         <translation>Misura %1 · %2</translation>
     </message>
     <message>
+        <source>Not in this project</source>
+        <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
+        <source>A run is going</source>
+        <translation>Una misura è in corso</translation>
+    </message>
+    <message>
         <source>All runs</source>
         <translation>Tutte le misure</translation>
     </message>
@@ -3388,6 +3514,18 @@
     <message>
         <source>Show in the file manager</source>
         <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>Modifica dettagli…</translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation>Sposta in un progetto…</translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
+        <translation>Sposta nel cestino</translation>
     </message>
     <message>
         <source>Export as CSV</source>
@@ -3562,6 +3700,14 @@
         <translation>copiare i dettagli</translation>
     </message>
     <message>
+        <source>save the details</source>
+        <translation>salvare i dettagli</translation>
+    </message>
+    <message>
+        <source>move the runs</source>
+        <translation>spostare le misure</translation>
+    </message>
+    <message>
         <source>do that</source>
         <translation>farlo</translation>
     </message>
@@ -3610,8 +3756,76 @@
         <translation>formato non riconosciuto</translation>
     </message>
     <message>
+        <source>this project does not offer its experiment</source>
+        <translation>questo progetto non offre il suo esperimento</translation>
+    </message>
+    <message>
         <source>something went wrong inside NanoApp</source>
         <translation>qualcosa è andato storto dentro NanoApp</translation>
+    </message>
+    <message>
+        <source>The run is not in the list any more.</source>
+        <translation>La misura non è più nell’elenco.</translation>
+    </message>
+    <message>
+        <source>A run is going: it cannot be changed until it ends.</source>
+        <translation>Una misura è in corso: non si può modificare finché non termina.</translation>
+    </message>
+    <message>
+        <source>The record of the run cannot be read.</source>
+        <translation>I dati della misura non si possono leggere.</translation>
+    </message>
+    <message>
+        <source>The run was written by a newer NanoApp.</source>
+        <translation>La misura è stata scritta da una versione più recente di NanoApp.</translation>
+    </message>
+    <message>
+        <source>The folder cannot be written to.</source>
+        <translation>Nella cartella non si può scrivere.</translation>
+    </message>
+    <message>
+        <source>The system said: %1</source>
+        <translation>Il sistema ha risposto: %1</translation>
+    </message>
+    <message>
+        <source>The system refused.</source>
+        <translation>Il sistema ha rifiutato.</translation>
+    </message>
+    <message>
+        <source>Name and Sample are one line of at most 80 characters.</source>
+        <translation>Nome e Campione sono una sola riga di al massimo 80 caratteri.</translation>
+    </message>
+    <message>
+        <source>That name cannot be used for a project.</source>
+        <translation>Quel nome non si può usare per un progetto.</translation>
+    </message>
+    <message>
+        <source>The run is already in that project.</source>
+        <translation>La misura è già in quel progetto.</translation>
+    </message>
+    <message>
+        <source>That project is not there any more.</source>
+        <translation>Quel progetto non esiste più.</translation>
+    </message>
+    <message>
+        <source>There is already a project called “%1”.</source>
+        <translation>Esiste già un progetto chiamato “%1”.</translation>
+    </message>
+    <message>
+        <source>Give the project a name.</source>
+        <translation>Dai un nome al progetto.</translation>
+    </message>
+    <message>
+        <source>A project name cannot hold a slash or a backslash.</source>
+        <translation>Il nome di un progetto non può contenere barre o barre inverse.</translation>
+    </message>
+    <message>
+        <source>This project does not offer the experiment of that run.</source>
+        <translation>Questo progetto non offre l’esperimento di quella misura.</translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp.</source>
+        <translation>Qualcosa è andato storto dentro NanoApp.</translation>
     </message>
     <message>
         <source>Could not %1: %2.</source>
@@ -3723,6 +3937,33 @@
         <translation>Apri</translation>
     </message>
     <message>
+        <source>all projects</source>
+        <translation>tutti i progetti</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <translation>
+            <numerusform>%n&#xa0;selezionata</numerusform>
+            <numerusform>%n&#xa0;selezionate</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Choose one run</source>
+        <translation>Scegli una sola misura</translation>
+    </message>
+    <message>
+        <source>A run is going</source>
+        <translation>Una misura è in corso</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>Modifica dettagli…</translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation>Sposta in un progetto…</translation>
+    </message>
+    <message>
         <source>Filter runs</source>
         <translation>Filtra le misure</translation>
     </message>
@@ -3731,8 +3972,28 @@
         <translation>Svuota il filtro</translation>
     </message>
     <message>
+        <source>Runs of</source>
+        <translation>Misure di</translation>
+    </message>
+    <message>
+        <source>This project</source>
+        <translation>Questo progetto</translation>
+    </message>
+    <message>
+        <source>All projects</source>
+        <translation>Tutti i progetti</translation>
+    </message>
+    <message>
         <source>Del moves the focused run to the trash</source>
         <translation>Canc sposta nel cestino la misura selezionata</translation>
+    </message>
+    <message>
+        <source>Not in this project</source>
+        <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
+        <source>Del moves the selected runs to the trash</source>
+        <translation>Canc sposta nel cestino le misure selezionate</translation>
     </message>
     <message>
         <source>The runs made in this project will be listed here.</source>
@@ -3757,6 +4018,10 @@
     <message>
         <source>Experiment</source>
         <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Progetto</translation>
     </message>
     <message>
         <source>Name</source>
@@ -3817,6 +4082,17 @@
     <message>
         <source>Move %1 to the trash?</source>
         <translation>Spostare %1 nel cestino?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Move %n runs to the trash?</source>
+        <translation>
+            <numerusform>Spostare %n&#xa0;misura nel cestino?</numerusform>
+            <numerusform>Spostare %n&#xa0;misure nel cestino?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
+        <translation>Le cartelle delle misure vanno nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
     </message>
     <message>
         <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>

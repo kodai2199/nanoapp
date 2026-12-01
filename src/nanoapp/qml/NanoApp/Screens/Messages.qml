@@ -106,6 +106,10 @@ QtObject {
             return qsTr("This system has no trash to move it to (%1), so nothing was removed. NanoApp never deletes outright.").arg(detail)
         case "count-changed":
             return qsTr("The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.").arg(detail)
+        case "project-open":
+            return qsTr("This project is open. Leave it first, then rename it.")
+        case "in-run":
+            return qsTr("A run is writing in this project. Wait for it to end, then rename it.")
         case "separator":
             return qsTr("A name cannot contain a slash or a backslash.")
         case "invalid":

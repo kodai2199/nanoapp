@@ -523,12 +523,13 @@ def test_the_menu_of_a_card_by_key_and_by_right_click(
         for i in app.find("menu").property("items").toVariant()
         if i.get("id")
     ]
-    assert ids == ["open", "show", "trash"]
+    assert ids == ["open", "rename", "show", "trash"]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: not open_state(app, "menu"), "closed")
     card = cards(app)[1]
     app.click_at(card, Qt.MouseButton.RightButton)
     app.wait_until(lambda: open_state(app, "menu"), "right click")
+    app.key(Key.Key_Down)
     app.key(Key.Key_Down)
     app.key(Key.Key_Return)  # Show in the file manager
     app.wait_until(lambda: len(folder_opened) == 1, "the file manager")

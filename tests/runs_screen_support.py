@@ -98,8 +98,9 @@ def warm_up_parquet(scratch: Path) -> None:
 
     path = scratch / "warm-up.parquet"
     pq.write_table(pa.table({"x": [1.0]}), path)
-    pq.read_table(path)
-    path.unlink()
+    pq.read_table(
+        path
+    )  # left in the scratch folder: Windows keeps it open while the table lives
 
 
 @pytest.fixture

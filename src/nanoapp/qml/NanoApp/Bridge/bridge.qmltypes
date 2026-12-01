@@ -125,6 +125,16 @@ Module {
         exportMetaObjectRevisions: [256]
         Property { name: "projects"; type: "QVariantList"; notify: "projectsChanged"; index: 0; isReadonly: true }
         Signal { name: "projectsChanged" }
+        Signal {
+            name: "renamed"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
         Method { name: "refresh" }
         Method {
             name: "openFolder"
@@ -135,6 +145,12 @@ Module {
             name: "create"
             type: "QString"
             Parameter { name: "name"; type: "QString" }
+        }
+        Method {
+            name: "rename"
+            type: "QString"
+            Parameter { name: "path"; type: "QString" }
+            Parameter { name: "newName"; type: "QString" }
         }
         Method {
             name: "runCount"
@@ -392,13 +408,17 @@ Module {
         exportMetaObjectRevisions: [256]
         Property { name: "rows"; type: "QVariantList"; notify: "rowsChanged"; index: 0; isReadonly: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 1 }
-        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 2; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 3; isReadonly: true }
-        Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 4; isReadonly: true }
-        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 5; isReadonly: true }
-        Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 6; isReadonly: true }
+        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 2 }
+        Property { name: "selection"; type: "QVariantList"; notify: "selectionChanged"; index: 3; isReadonly: true }
+        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
+        Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 6; isReadonly: true }
+        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 7; isReadonly: true }
+        Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 8; isReadonly: true }
         Signal { name: "rowsChanged" }
         Signal { name: "filterChanged" }
+        Signal { name: "scopeChanged" }
+        Signal { name: "selectionChanged" }
         Signal { name: "totalChanged" }
         Signal { name: "loadingChanged" }
         Signal { name: "openedChanged" }
@@ -422,6 +442,20 @@ Module {
             Parameter { name: "arg3"; type: "QString" }
         }
         Method { name: "reload" }
+        Method {
+            name: "select"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "toggle"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "extendTo"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method { name: "selectAll" }
+        Method { name: "clearSelection" }
         Method {
             name: "open"
             Parameter { name: "folder"; type: "QString" }
@@ -450,6 +484,32 @@ Module {
         Method {
             name: "useValues"
             Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "useBlocked"
+            type: "bool"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "editDetails"
+            Parameter { name: "folder"; type: "QString" }
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "sample"; type: "QString" }
+            Parameter { name: "notes"; type: "QString" }
+        }
+        Method {
+            name: "move"
+            Parameter { name: "folders"; type: "QVariantList" }
+            Parameter { name: "project"; type: "QString" }
+        }
+        Method {
+            name: "moveToNew"
+            Parameter { name: "folders"; type: "QVariantList" }
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method {
+            name: "trashMany"
+            Parameter { name: "folders"; type: "QVariantList" }
         }
     }
     Component {

@@ -13,7 +13,7 @@ ApplicationWindow {
     id: win
 
     readonly property bool inProject: Shell.project !== ""
-    readonly property bool overlayOpen: newUser.opened || newProject.opened || removeUser.opened
+    readonly property bool overlayOpen: newUser.opened || newProject.opened || renameProject.opened || removeUser.opened
         || removeProject.opened || settings.opened || help.opened || finder.opened || menu.opened || bench.overlayOpen
         || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
     // A failure outside a dialog, as a sentence.
@@ -23,6 +23,10 @@ ApplicationWindow {
     property var found: []
     property var menuTarget
     property int removedAt: -1
+    // One line in the status line for a change that was made (it goes after a while), and the
+    // project its "Show" opens the Runs of ("" for none).
+    property string notice
+    property string noticeProject
 
     function fail(code, detail, own) {
         const sentence = Messages.text(code, detail)
@@ -32,6 +36,8 @@ ApplicationWindow {
             newUser.error = sentence
         else if (own === "projects" && newProject.opened)
             newProject.error = sentence
+        else if (own === "projects" && renameProject.opened)
+            renameProject.error = sentence
         else
             win.message = sentence
         // What it names is gone: show the lists as they are now.
@@ -168,6 +174,50 @@ ApplicationWindow {
         newProject.open()
     }
 
+    function say(text, project) {
+        win.notice = text
+        win.noticeProject = project ?? ""
+        noticeTimer.restart()
+    }
+
+    function leaf(path) {
+        return path.substring(path.lastIndexOf("/") + 1)
+    }
+
+    // "Show" of the notice: the runs of the project the runs went to.
+    function showNotice() {
+        const path = win.noticeProject
+        win.notice = ""
+        win.noticeProject = ""
+        if (path === "")
+            return
+        if (Shell.project !== path)
+            Shell.chooseProject(path)
+        if (Shell.project === path) {
+            Runs.scope = "project" // lint-ok: a scope code, not shown
+            Shell.setSection("runs") // lint-ok: a section code, not shown
+        }
+        win.changed()
+    }
+
+    // A run of the finder opens here, in All projects, without leaving the open project (Q4).
+    function openRun(entry) {
+        if (!win.inProject && !Shell.chooseProject(entry.project))
+            return
+        Runs.scope = "all" // lint-ok: a scope code, not shown
+        Shell.setSection("runs") // lint-ok: a section code, not shown
+        Runs.open(entry.folder)
+    }
+
+    function askRenameProject(row) {
+        if (win.inProject || win.blocked || !row)
+            return
+        win.message = ""
+        renameProject.path = row.path
+        renameProject.name = row.name
+        renameProject.open()
+    }
+
     function askRemoveUser(row) {
         win.message = ""
         const runs = Users.runCount(row.folder)
@@ -205,6 +255,7 @@ ApplicationWindow {
         win.menuTarget = { kind: "project", row: row }
         menu.items = [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], iconName: "folder-open" },  // lint-ok: open are codes or formats, not shown
+            { id: "rename", text: qsTr("Rename…"), keys: [KeyLabels.f2], iconName: "pencil" }, // lint-ok: the id rename of a menu entry, not shown
             { id: "show", text: qsTr("Show in the file manager"), iconName: "external-link" },  // lint-ok: the id of a menu entry, not shown
             { separator: true },
             { id: "trash", text: qsTr("Move to trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: trash are codes or formats, not shown
@@ -252,6 +303,8 @@ ApplicationWindow {
             target.kind === "user" ? win.askRemoveUser(target.row) : win.askRemoveProject(target.row)
         else if (id === "open")
             Shell.chooseProject(target.row.path)
+        else if (id === "rename")
+            win.askRenameProject(target.row)
     }
 
     // The user was picked in the side bar: choose and go on to the projects.
@@ -413,6 +466,8 @@ ApplicationWindow {
             return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "user")
             return ""
+        if (entry.kind === "run")
+            return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
         const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "settings": "settings", "help": "circle-question-mark", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
@@ -422,6 +477,8 @@ ApplicationWindow {
     function goTo(entry) {
         if (entry.kind === "command")
             win.runCommand(entry.command)
+        else if (entry.kind === "run")
+            win.openRun(entry)
         else
             Finder.go(entry)
         win.changed()
@@ -523,6 +580,12 @@ ApplicationWindow {
     Connections {
         target: Projects
         function onProjectsChanged() { Qt.callLater(win.settle) }
+        function onDone(action, detail) {
+            if (action === "rename") {
+                const names = detail.split("\t")
+                win.say(qsTr("Renamed %1 to %2").arg(win.leaf(names[0])).arg(win.leaf(names[1])))
+            }
+        }
         function onFailed(code, detail) { win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
     }
     Connections {
@@ -535,6 +598,17 @@ ApplicationWindow {
     Connections {
         target: Runs
         function onValuesWanted() { win.pageClosed = false }
+        // A refusal of these shows on the Runs screen, where they were asked.
+        function onDone(action, detail) {
+            if (action === "edit") {
+                win.say(qsTr("Details saved"))
+            } else if (action === "move") {
+                const parts = detail.split("\t")
+                win.say(qsTr("Moved %n run(s) to %1", "", parseInt(parts[0])).arg(parts[1]), parts[1])
+            } else if (action === "trash") {
+                win.say(qsTr("Moved %n run(s) to the trash", "", /^[0-9]+$/.test(detail) ? parseInt(detail) : 1))
+            }
+        }
     }
     Connections {
         target: Bench
@@ -603,6 +677,8 @@ ApplicationWindow {
                 settings.open()
             else if (event.key === Qt.Key_F1 && !event.isAutoRepeat)
                 win.openHelp()
+            else if (event.key === Qt.Key_F2 && !win.inProject && start.grid.activeFocus)
+                win.askRenameProject(start.current)
             else if (ctrl && event.key === Qt.Key_Period && runBar.visible) {
                 if (!event.isAutoRepeat)
                     Run.stop()
@@ -764,8 +840,9 @@ ApplicationWindow {
             id: statusLine
             objectName: "statusLine"
             readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
-            trailingShown: win.inProject && entries.length > 0
-            stateText: trailingShown || !win.inProject ? "" : qsTr("No instruments in use")
+            readonly property bool entriesShown: win.inProject && entries.length > 0
+            trailingShown: entriesShown || win.notice !== ""
+            stateText: entriesShown || !win.inProject ? "" : qsTr("No instruments in use")
             hints: {
                 if (win.inProject)
                     return win.sectionScreen.hints
@@ -836,7 +913,7 @@ ApplicationWindow {
                     naturals = found
                 }
 
-                visible: statusLine.trailingShown
+                visible: statusLine.entriesShown
                 implicitWidth: naturals.slice(0, statusLine.entries.length).reduce((sum, one) => sum + one + gap, 0) - gap
                 Layout.fillHeight: true
                 Layout.maximumWidth: Math.max(0, statusLine.width / 2)
@@ -868,6 +945,31 @@ ApplicationWindow {
                 }
             }
 
+            // A change just made, said once, with the way to see where it went.
+            RowLayout {
+                objectName: "statusNotice"
+                visible: win.notice !== ""
+                spacing: Theme.space2
+                Layout.alignment: Qt.AlignVCenter
+                Layout.maximumWidth: statusLine.width * 0.45
+                AppLabel {
+                    objectName: "statusNoticeText"
+                    text: win.notice
+                    role: "detail"
+                    color: Theme.textSecondary
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                AppButton {
+                    objectName: "statusNoticeShow"
+                    visible: win.noticeProject !== ""
+                    text: qsTr("Show")
+                    variant: "quiet"
+                    small: true
+                    onClicked: win.showNotice()
+                }
+            }
             // What a run says on every section: its state and, while it goes, how long (it is the Experiments page's too).
             AppLabel {
                 objectName: "statusRun"
@@ -906,6 +1008,29 @@ ApplicationWindow {
             close()
             Shell.chooseUser(folder)
             win.changed()
+        }
+    }
+
+    Timer {
+        id: noticeTimer
+        interval: 10000
+        onTriggered: {
+            win.notice = ""
+            win.noticeProject = ""
+        }
+    }
+
+    RenameProjectSheet {
+        id: renameProject
+        onSubmitted: (path, name) => {
+            const renamed = Projects.rename(path, name)
+            if (renamed === "")
+                return
+            close()
+            Qt.callLater(() => {
+                start.select(renamed)
+                win.focusMain()
+            })
         }
     }
 
@@ -989,7 +1114,7 @@ ApplicationWindow {
     AppFinder {
         id: finder
         objectName: "finder"
-        placeholderText: qsTr("Find a user, a project or a command")
+        placeholderText: qsTr("Find a user, a project, a run or a command")
         emptyText: qsTr("Nothing found")
         results: win.found.map(entry => ({
             kind: entry.kind,
@@ -998,6 +1123,7 @@ ApplicationWindow {
                 ? nav.runsText(Users.users.find(user => user.folder === entry.user).runs, "") : "")
                 : entry.subtitle,
             trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("project")
+                : entry.kind === "run" ? qsTr("run")
                 : win.sectionKeys[entry.command] ?? qsTr("command"),
             iconName: win.finderIcon(entry),
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""

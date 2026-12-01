@@ -32,6 +32,13 @@ FocusScope {
     readonly property int pointsColumn: Math.max(probe.pointsBase, pointsHead.wanted)
     readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted)
     readonly property int experimentMinWidth: Math.ceil(experimentHead.wanted)
+    // All projects: the Project column is its widest name or its header word, at most a share of the row.
+    readonly property bool all: Runs.scope === "all"
+    readonly property int projectMinWidth: Math.ceil(projectWord.implicitWidth)
+    readonly property int projectWant: Math.min(Math.max(Math.ceil(projectProbe.implicitWidth), root.projectMinWidth), Theme.space7 * 4)
+readonly property real projectColumn: root.all ? probe.projectColumn : 0
+    readonly property var projectKinds: distinct(Runs.rows, row => row.project)
+    readonly property int selectedCount: Runs.selection.length
     // The columns that depend on the room: those of the probe row below, which has the width of the list
     // and the widest ending and experiment of the rows, so the header and every row agree.
     readonly property real endingColumn: probe.endingColumn
@@ -40,7 +47,10 @@ FocusScope {
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
     readonly property var experimentKinds: distinct(Runs.rows, row => row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
-    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || view.overlayOpen
+    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || view.overlayOpen
+    readonly property alias editSheet: editSheet
+    readonly property alias moveSheet: moveSheet
+    readonly property alias scopeSwitch: scopeSwitch
     readonly property Item firstItem: root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
     readonly property Item lastItem: root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
     // The run the list's selection follows through changes of the list (by its folder).
@@ -55,6 +65,7 @@ FocusScope {
     property string messageFolder
     // An export asked from a row of the list: the run is opened, exported, and left again.
     property string pendingExport
+    readonly property string goingReason: qsTr("A run is going")
     readonly property var hints: {
         if (root.opened)
             return [{ keys: [KeyLabels.esc], label: qsTr("back") },
@@ -63,6 +74,7 @@ FocusScope {
         if (root.showList)
             return [{ keys: [KeyLabels.enter], label: qsTr("open") },
                     { keys: [KeyLabels.slash], label: qsTr("filter") },
+                    { keys: ["A"], label: qsTr("all projects") },
                     { keys: [KeyLabels.del], label: qsTr("move to trash") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         return [{ keys: [KeyLabels.slash], label: qsTr("filter") },
@@ -73,7 +85,9 @@ FocusScope {
     signal goTo(string section)
 
     readonly property string subtitle: {
-        if (Runs.total === 0)
+    if (root.selectedCount > 1)
+        return qsTr("%n selected", "", root.selectedCount)
+    if (Runs.total === 0)
             return Runs.loading ? qsTr("Reading the runs…") : qsTr("No runs yet")
         if (Runs.filter.trim() !== "")
             return qsTr("%1 of %n run(s)", "", Runs.total).arg(Runs.rows.length)
@@ -87,7 +101,7 @@ FocusScope {
 
     function open(index) {
         const row = Runs.rows[index]
-        if (row)
+        if (row && root.selectedCount < 2)
             Runs.open(row.folder)
     }
 
@@ -114,13 +128,98 @@ FocusScope {
             root.lastStamp = ""
     }
 
-    function askTrash(index) {
+    // The runs an action on the row at `index` acts on: the selection when the row is in it, else the row alone.
+    function targetsOf(index) {
         const row = Runs.rows[index]
         if (!row)
+            return []
+        return Runs.selection.includes(row.folder) ? Runs.selection : [row.folder]
+    }
+
+    // The trash dialog for `folders`; a run that is going is refused before any dialog.
+    function askTrash(folders) {
+        const row = Runs.rows.find(one => one.folder === folders[0])
+        if (!row || root.refuseGoing(folders))
             return
-        trash.folder = row.folder
+        trash.folders = folders
         trash.label = root.rowLabel(row)
         trash.open()
+    }
+
+    // Says so (as the menu's reason) and returns true when one of `folders` is going.
+    function refuseGoing(folders) {
+        if (!root.going(folders))
+            return false
+        root.message = root.goingReason
+        root.messageIsDone = false
+        return true
+    }
+
+    function askMove(folders, projects) {
+        if (root.refuseGoing(folders))
+            return
+        const own = projects ?? []
+        if (projects === undefined) {
+            for (const row of Runs.rows) {
+                if (folders.includes(row.folder) && !own.includes(row.project))
+                    own.push(row.project)
+            }
+        }
+        moveSheet.ask(folders, own)
+    }
+
+    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page.
+    function askEdit(row) {
+        if (row)
+            editSheet.editRow(row)
+        else
+            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", Runs.opened.notes ?? "")
+    }
+
+    // A click on a row: one, Ctrl (⌘) adds or takes away, Shift extends from where the last one was.
+    function clicked(folder, before, modifiers) {
+        if (modifiers & Qt.ShiftModifier) {
+            if (Runs.selection.length === 0 && before !== "")
+                Runs.select(before)
+            Runs.extendTo(folder)
+        } else if (modifiers & Qt.ControlModifier) {
+            if (Runs.selection.length === 0 && before !== "" && before !== folder)
+                Runs.select(before)
+            Runs.toggle(folder)
+        } else {
+            Runs.select(folder)
+        }
+    }
+
+    // Whether any of the rows named is still being measured.
+    function going(folders) {
+        return Runs.rows.some(row => folders.includes(row.folder) && row.ending === "running")
+    }
+
+    // The entries of the menu of the row at `index`: what acts on one run (Open, Use these values, Edit details, the exports, Show) is off
+    // with several chosen; Move and the trash take the selection; an entry that cannot is off with the reason.
+    function menuFor(index, selection, rows, offers) {
+        const row = rows[index]
+        const chosen = !row ? [] : selection.includes(row.folder) ? selection : [row.folder]
+        const several = chosen.length > 1
+        const busy = rows.some(one => chosen.includes(one.folder) && one.ending === "running")
+        const one = qsTr("Choose one run")
+        const run = root.goingReason
+        const blocked = !several && !!row && Runs.useBlocked(row.folder)  // `offers` is only here so the entries follow it
+        return [
+            { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], off: several, reason: several ? one : "", iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
+            { id: "use", text: qsTr("Use these values"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
+            { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
+            { id: "move", text: qsTr("Move to project…"), off: busy, reason: busy ? run : "", iconName: "folder" },  // lint-ok: the id move of a menu entry, not shown
+            { separator: true },
+            { id: "csv", text: qsTr("Export as CSV"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
+            { id: "feather", text: qsTr("Export as Feather"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
+            { id: "png", text: qsTr("Export as PNG"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id png of a menu entry, not shown
+            { id: "show", text: qsTr("Show in the file manager"), off: several, reason: several ? one : "", iconName: "folder" }, // lint-ok: the id of a menu entry, not shown
+            { separator: true },
+            { id: "trash", text: qsTr("Move to the trash"), keys: [KeyLabels.del], danger: true, off: busy, reason: busy ? run : "", iconName: "trash-2" },  // lint-ok: the id trash of a menu entry, not shown
+            { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
+        ]
     }
 
     function openMenu(index, where) {
@@ -128,6 +227,8 @@ FocusScope {
         const item = list.itemAtIndex(index)
         if (!row || !item)
             return
+        if (!Runs.selection.includes(row.folder))
+            Runs.select(row.folder)
         root.menuIndex = index
         rowMenu.openAt(item, where)
     }
@@ -141,10 +242,14 @@ FocusScope {
             Runs.open(row.folder)
         } else if (id === "use") {
             Runs.useValues(row.folder)
+        } else if (id === "edit") {
+            root.askEdit(row)
+        } else if (id === "move") {
+            root.askMove(root.targetsOf(root.menuIndex))
         } else if (id === "show") {
             Runs.show(row.folder)
         } else if (id === "trash") {
-            root.askTrash(root.menuIndex)
+            root.askTrash(root.targetsOf(root.menuIndex))
         } else {
             root.pendingExport = id
             Runs.open(row.folder)
@@ -183,6 +288,10 @@ FocusScope {
             Runs.close()
             return true
         }
+        if (root.selectedCount > 0) {
+            Runs.clearSelection()
+            return true
+        }
         if (Runs.filter !== "" || find.text !== "") {
             root.clearFilter()
             root.focusMain()
@@ -219,6 +328,9 @@ FocusScope {
         function onFilterChanged() { if (find.text !== Runs.filter) find.text = Runs.filter }
         function onRefused(action, code, detail) {
             root.pendingExport = ""
+            // the sheets of a change say their refusals themselves
+            if ((action === "edit" && editSheet.opened) || (action === "move" && moveSheet.opened))
+                return
             root.message = RunWords.refusal(action, code, detail)
             root.messageIsDone = false
         }
@@ -302,7 +414,7 @@ FocusScope {
                     text: qsTr("Open")
                     variant: "accent"
                     large: true
-                    enabled: root.current !== undefined
+                    enabled: root.current !== undefined && root.selectedCount < 2
                     keys: [KeyLabels.enter]
                     onClicked: root.open(list.currentIndex)
                 }
@@ -327,15 +439,28 @@ FocusScope {
                     onAccepted: root.focusMain()
                     Keys.onDownPressed: if (root.showList) table.forceActiveFocus(Qt.TabFocusReason)
                 }
+                AppSegmented {
+                    id: scopeSwitch
+                    objectName: "scopeSwitch"
+                    label: qsTr("Runs of")
+                    model: [
+                        { value: "project", text: scopeThis.text },  // lint-ok: the value project of a choice, not shown
+                        { value: "all", text: scopeAll.text }  // lint-ok: the value all of a choice, not shown
+                    ]
+                    currentValue: Runs.scope
+                    onActivated: value => Runs.scope = value
+                    // two equal halves, each wide enough for the longer word (never cut) and its room
+                    Layout.preferredWidth: 2 * (Math.ceil(Math.max(scopeThis.implicitWidth, scopeAll.implicitWidth)) + Theme.space4 * 2) + padding * 2
+                }
                 Item {
                     Layout.fillWidth: true
                 }
                 AppLabel {
-                    visible: root.showList
-                    text: qsTr("Del moves the focused run to the trash")
+                visible: root.showList && Math.min(root.width - Theme.space6 * 2, Theme.contentMaxWidth) - Theme.findFieldWidth - scopeSwitch.width - Theme.space4 * 3 >= implicitWidth
+                text: Runs.selection.length > 1 ? qsTr("Del moves the selected runs to the trash") : qsTr("Del moves the focused run to the trash")
                     color: Theme.textMuted
                     elide: Text.ElideLeft
-                    Layout.maximumWidth: listPage.width - Theme.findFieldWidth - Theme.space4
+                    Layout.maximumWidth: Math.max(0, listPage.width - Theme.findFieldWidth - scopeSwitch.width - Theme.space4 * 2)
                 }
             }
             AppStateDot {
@@ -436,6 +561,17 @@ FocusScope {
                             Layout.preferredWidth: root.experimentColumn
                             Layout.maximumWidth: root.experimentColumn
                         }
+                        Loader {
+                            id: projectHead
+                            active: root.all
+                            visible: root.all
+                            Layout.preferredWidth: root.projectColumn
+                            Layout.maximumWidth: root.projectColumn
+                            sourceComponent: Column {
+                                text: qsTr("Project")
+                                width: projectHead.width
+                            }
+                        }
                         Column {
                             id: nameHead
                             text: qsTr("Name")
@@ -450,10 +586,16 @@ FocusScope {
                         }
                         Column {
                             id: parametersHead
+                            visible: probe.parametersFit
                             text: qsTr("Parameters")
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
                             Layout.minimumWidth: root.parametersMinWidth
+                        }
+                        Item {
+                            visible: !probe.parametersFit
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                         }
                         Column {
                             id: pointsHead
@@ -504,6 +646,16 @@ FocusScope {
                             const here = list.currentIndex
                             let to = here
                             event.accepted = true
+                            if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
+                                Runs.selectAll()
+                                return
+                            }
+                            if (event.key === Qt.Key_F2) {
+                                const row = Runs.rows[list.currentIndex]
+                                if (row && root.selectedCount < 2 && row.ending !== "running")
+                                    root.askEdit(row)
+                                return
+                            }
                             switch (event.key) {
                             case Qt.Key_Up:
                                 to = here - 1
@@ -531,7 +683,7 @@ FocusScope {
                                 root.open(here)
                                 return
                             case Qt.Key_Delete:
-                                root.askTrash(here)
+                                root.askTrash(Runs.selection.length > 0 ? Runs.selection : root.targetsOf(here))
                                 return
                             case Qt.Key_Menu:
                                 root.menuForCurrent()
@@ -547,9 +699,18 @@ FocusScope {
                                 event.accepted = false
                                 return
                             }
+                            const from = Runs.rows[here]?.folder ?? ""
                             list.currentIndex = Math.max(0, Math.min(count - 1, to))
                             root.currentFolder = root.current?.folder ?? ""
                             root.keptIndex = list.currentIndex
+                            // Shift extends the selection to the row; any other move of the cursor takes a selection along with it.
+                            if (event.modifiers & Qt.ShiftModifier) {
+                                if (Runs.selection.length === 0 && from !== "")
+                                    Runs.select(from)
+                                Runs.extendTo(root.currentFolder)
+                            } else if (Runs.selection.length > 0) {
+                                Runs.select(root.currentFolder)
+                            }
                         }
 
                         ListView {
@@ -574,6 +735,11 @@ FocusScope {
                                 width: list.width
                                 when: RunWords.when(modelData.when)
                                 experiment: modelData.experiment
+                                showProject: root.all
+                                projectName: modelData.project
+                                projectWidth: root.projectColumn
+                                projectMinWidth: root.projectColumn
+parametersOn: probe.parametersFit
                                 runName: modelData.name
                                 sample: modelData.sample
                                 parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
@@ -592,15 +758,18 @@ FocusScope {
                                 endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
                                 tags: RunWords.tags(modelData)
                                 focusPolicy: Qt.NoFocus
-                                selected: list.currentIndex === index
+                                selected: root.selectedCount > 0 ? Runs.selection.includes(modelData.folder) : list.currentIndex === index
+                                marked: root.selectedCount > 1 && selected
                                 focusShown: table.visualFocus && list.currentIndex === index
                                 hasMenu: true
                                 menuLabel: qsTr("Run menu")
                                 onClicked: {
+                                    const before = root.currentFolder
                                     list.currentIndex = index
                                     root.currentFolder = modelData.folder
                                     root.keptIndex = index
                                     table.forceActiveFocus(Qt.MouseFocusReason)
+                                    root.clicked(modelData.folder, before, row.clickModifiers)
                                 }
                                 onActivated: root.open(index)
                                 onMenuRequested: where => {
@@ -627,6 +796,13 @@ FocusScope {
             Layout.fillHeight: true
             onBack: root.back()
             onEnterSidebar: root.enterSidebar()
+            onEditRequested: root.askEdit()
+            onMoveRequested: root.askMove([Runs.opened.folder], [Runs.opened.project])
+            onTrashRequested: {
+                trash.folders = [Runs.opened.folder]
+                trash.label = view.crumbName
+                trash.open()
+            }
         }
     }
     function menuForCurrent() {
@@ -689,6 +865,39 @@ FocusScope {
                 }
             }
         }
+        AppLabel {
+            id: scopeThis
+
+            role: "detail"
+            font.weight: Theme.weightBold
+            text: qsTr("This project")
+        }
+        AppLabel {
+            id: scopeAll
+
+            role: "detail"
+            font.weight: Theme.weightBold
+            text: qsTr("All projects")
+        }
+        AppLabel {
+            id: projectWord
+
+            role: "caps"
+            text: qsTr("Project")
+        }
+        ColumnLayout {
+            id: projectProbe
+
+            Repeater {
+                model: root.projectKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.project
+                }
+            }
+        }
         ColumnLayout {
             id: experimentProbe
 
@@ -709,6 +918,10 @@ FocusScope {
         visible: false
         width: list.width
         height: 0
+        showProject: root.all
+        projectWidth: root.projectWant
+        projectMinWidth: root.projectMinWidth
+        parametersOn: probe.parametersFit
         nameWidth: root.nameColumn
         sampleWidth: root.sampleColumn
         pointsWidth: root.pointsColumn
@@ -720,8 +933,17 @@ FocusScope {
         experimentNeed: experimentProbe.implicitWidth
     }
     // The names of the columns are the ones of AppRunRow; the keys of Tab, Home and the like are the table's.
+    // A switches the scope when no field has the focus (a field takes the letter as its own); F2 asks for the details.
+    Keys.onPressed: event => {
+        if (root.opened || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            return
+        if (event.key === Qt.Key_A && !(event.modifiers & Qt.ShiftModifier)) {
+            Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
+            event.accepted = true
+        }
+    }
     Keys.onTabPressed: event => {
-        const focused = Window.window ? Window.window.activeFocusItem : null
+    const focused = Window.window ? Window.window.activeFocusItem : null
         const next = focused ? focused.nextItemInFocusChain(true) : null
         if (root.nextItem && next && !listPage.contains(listPage.mapFromItem(next, 0, 0)) && !view.contains(view.mapFromItem(next, 0, 0))) {
             root.nextItem.forceActiveFocus(Qt.TabFocusReason)
@@ -741,32 +963,28 @@ FocusScope {
     AppMenu {
         id: rowMenu
         objectName: "runMenu"
-        items: [
-            { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
-            { id: "use", text: qsTr("Use these values"), iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
-            { separator: true },
-            { id: "csv", text: qsTr("Export as CSV"), iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
-            { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
-            { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" },  // lint-ok: the id png of a menu entry, not shown
-            { id: "show", text: qsTr("Show in the file manager"), iconName: "folder" }, // lint-ok: the id of a menu entry, not shown
-            { separator: true },
-            { id: "trash", text: qsTr("Move to the trash"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: the id trash of a menu entry, not shown
-            { note: true, text: qsTr("Goes to the system trash. Nothing is deleted.") }
-        ]
+        items: root.menuFor(root.menuIndex, Runs.selection, Runs.rows, Experiments.offers)
         onTriggered: itemId => root.runMenu(itemId)
     }
     AppConfirmDialog {
         id: trash
 
-        property string folder
+        property var folders: []
         property string label
 
         objectName: "trashRunDialog"
-        title: qsTr("Move %1 to the trash?").arg(label)
-        message: qsTr("The run's folder goes to the system trash. Nothing is deleted outright.")
+        title: folders.length > 1 ? qsTr("Move %n runs to the trash?", "", folders.length) : qsTr("Move %1 to the trash?").arg(label)
+        message: folders.length > 1 ? qsTr("The folders of the runs go to the system trash. Nothing is deleted outright.")
+            : qsTr("The run's folder goes to the system trash. Nothing is deleted outright.")
         confirmText: qsTr("Move to the trash")
         cancelText: qsTr("Cancel")
         danger: true
-        onConfirmed: Runs.trash(folder)
+        onConfirmed: folders.length > 1 ? Runs.trashMany(folders) : Runs.trash(folders[0])
+    }
+    EditDetailsSheet {
+        id: editSheet
+    }
+    MoveRunsSheet {
+        id: moveSheet
     }
 }

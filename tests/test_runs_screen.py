@@ -300,7 +300,17 @@ def test_the_menu_of_a_row_reaches_the_bridge(
         for i in screen.find("runMenu").property("items").toVariant()
         if i.get("id")
     ]
-    assert ids == ["open", "use", "csv", "feather", "png", "show", "trash"]
+    assert ids == [
+        "open",
+        "use",
+        "edit",
+        "move",
+        "csv",
+        "feather",
+        "png",
+        "show",
+        "trash",
+    ]
     choose(screen, "runMenu", "show")
     screen.wait(lambda: shown_folders, "the file manager was asked")
     assert shown_folders[0].name == "d-running"

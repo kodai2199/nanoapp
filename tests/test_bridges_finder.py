@@ -128,6 +128,7 @@ def test_a_result_carries_what_go_needs(found: Set) -> None:
         "user": "Anna Rossi",
         "project": "",
         "command": "",
+        "folder": "",
     }
     (banna,) = [r for r in found.finder.find("banna") if r["kind"] == "project"]
     assert banna["subtitle"] == "Anna Rossi"

@@ -11,6 +11,8 @@ Control {
 
     property bool selected: false
     property bool hasMenu: false
+    // The keys held (Qt.KeyboardModifier flags) at the last click, for a caller that selects by Ctrl and Shift.
+    property int clickModifiers: 0
     // The accessible name of the "more" button; the title when empty.
     property string menuLabel
     // The title the accessible name is made of.
@@ -65,6 +67,7 @@ Control {
                 if (root.hasMenu)
                     root.menuRequested(Qt.point(mouse.x, mouse.y))
             } else {
+                root.clickModifiers = mouse.modifiers
                 root.clicked()
             }
         }

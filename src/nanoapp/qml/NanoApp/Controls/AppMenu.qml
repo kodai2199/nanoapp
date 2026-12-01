@@ -4,7 +4,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// A floating menu. `items`: `{id, text, iconName, keys, danger, separator, note}`. Up, Down, Home, End,
+// A floating menu. `items`: `{id, text, iconName, keys, danger, separator, note, off, reason}` (an `off` entry is muted, skipped
+// by the keys and does nothing; its `reason` is said under it). Up, Down, Home, End,
 // Enter and Esc work; a letter jumps to the next item starting with it; a click outside closes it; focus
 // goes back to where it was.
 Popup {
@@ -20,7 +21,7 @@ Popup {
         return item?.visualFocus === true
     }
     function isAction(entry): bool {
-        return entry !== undefined && !entry.separator && !entry.note
+        return entry !== undefined && !entry.separator && !entry.note && entry.off !== true
     }
 
     function step(from: int, direction: int): int {
@@ -162,6 +163,7 @@ Popup {
                 readonly property bool action: root.isAction(modelData)
                 readonly property bool current: action && root.currentIndex === index
                 readonly property bool danger: modelData.danger === true
+                readonly property bool off: modelData.off === true
                 readonly property string icon: modelData.iconName ?? ""
 
                 spacing: 0
@@ -194,7 +196,7 @@ Popup {
                     Layout.bottomMargin: Theme.space1
                 }
                 Rectangle {
-                    visible: entry.action
+                    visible: entry.action || entry.off
                     radius: Theme.radiusMedium
                     color: entry.current ? (entry.danger ? Theme.dangerSurface : Theme.accentSoft) : Theme.clear
                     Layout.fillWidth: true
@@ -210,18 +212,18 @@ Popup {
                             visible: entry.icon !== ""
                             name: entry.icon
                             size: Theme.iconSmall
-                            color: entry.danger ? Theme.danger : Theme.textMuted
+                            color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.textMuted
                             Layout.alignment: Qt.AlignVCenter
                         }
                         AppLabel {
                             text: entry.modelData.text ?? ""
                             font.weight: Theme.weightMedium
-                            color: entry.danger ? Theme.danger : Theme.text
+                            color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.text
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                         }
                         AppKeys {
-                            visible: (entry.modelData.keys ?? []).length > 0
+                            visible: !entry.off && (entry.modelData.keys ?? []).length > 0
                             keys: entry.modelData.keys ?? []
                             Layout.alignment: Qt.AlignVCenter
                         }
@@ -233,6 +235,7 @@ Popup {
                     }
                     MouseArea {
                         anchors.fill: parent
+                        enabled: !entry.off
                         hoverEnabled: true
                         onPositionChanged: {
                             root.keyboard = false
@@ -240,6 +243,16 @@ Popup {
                         }
                         onClicked: root.choose(entry.index)
                     }
+                }
+                AppLabel {
+                    visible: entry.off && (entry.modelData.reason ?? "") !== ""
+                    text: entry.modelData.reason ?? ""
+                    role: "detail"
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space3 - Theme.space1 / 2
+                    Layout.rightMargin: Theme.space3 - Theme.space1 / 2
+                    Layout.bottomMargin: Theme.space1
                 }
             }
         }

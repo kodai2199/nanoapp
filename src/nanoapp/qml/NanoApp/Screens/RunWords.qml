@@ -187,6 +187,10 @@ QtObject {
             return qsTr("show it in the file manager")
         case "copyDetails":
             return qsTr("copy the details")
+        case "edit":
+            return qsTr("save the details")
+        case "move":
+            return qsTr("move the runs")
         default:
             return qsTr("do that")
         }
@@ -212,8 +216,45 @@ QtObject {
             return detail !== "" ? qsTr("the system said: %1").arg(detail) : qsTr("the system refused")
         case "invalid":
             return qsTr("that format is not known")
+        case "not-here":
+            return qsTr("this project does not offer its experiment")
         default:
             return qsTr("something went wrong inside NanoApp")
+        }
+    }
+
+    // What the sheet of a change says under its fields when `edit` or `move` is refused: a sentence for each code.
+    function tidyReason(action, code, detail) {
+        switch (code) {
+        case "not-found":
+            return qsTr("The run is not in the list any more.")
+        case "in-run":
+            return qsTr("A run is going: it cannot be changed until it ends.")
+        case "unreadable":
+            return qsTr("The record of the run cannot be read.")
+        case "newer-format":
+            return qsTr("The run was written by a newer NanoApp.")
+        case "not-writable":
+            return qsTr("The folder cannot be written to.")
+        case "os-error":
+            return detail !== "" ? qsTr("The system said: %1").arg(detail) : qsTr("The system refused.")
+        case "invalid":
+            return action === "edit" ? qsTr("Name and Sample are one line of at most 80 characters.")
+                : qsTr("That name cannot be used for a project.")
+        case "same-project":
+            return qsTr("The run is already in that project.")
+        case "not-a-project":
+            return qsTr("That project is not there any more.")
+        case "exists":
+            return qsTr("There is already a project called “%1”.").arg(detail)
+        case "empty-name":
+            return qsTr("Give the project a name.")
+        case "separator":
+            return qsTr("A project name cannot hold a slash or a backslash.")
+        case "not-here":
+            return qsTr("This project does not offer the experiment of that run.")
+        default:
+            return qsTr("Something went wrong inside NanoApp.")
         }
     }
 

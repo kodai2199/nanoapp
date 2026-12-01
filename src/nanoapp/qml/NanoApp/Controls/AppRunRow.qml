@@ -13,6 +13,9 @@ RowControl {
 
     property string when
     property string experiment
+    // The run's project (a column only in the list of all projects: `showProject`).
+    property string projectName
+    property bool showProject: false
     property string runName
     property string sample
     property string parameters
@@ -24,6 +27,12 @@ RowControl {
 
     // Widths of the fixed columns: a header uses the same.
     readonly property int whenWidth: 128
+    readonly property int projectBase: 52
+    // What the project column wants (its widest name) and the least it keeps (the header word).
+    property int projectWidth: projectBase
+    property int projectMinWidth: projectBase
+    // In the selection of several runs: marked by a bar as well as by the colour.
+    property bool marked: false
     readonly property int nameBase: 40
     property int nameWidth: nameBase
     readonly property int sampleBase: 52
@@ -41,10 +50,22 @@ RowControl {
     property real endingSingle: cell.widest
     property real experimentNeed: experimentLabel.implicitWidth
     // The parameters keep at least their header word, and a little more so that they never vanish.
-    readonly property real parametersFloor: Math.max(parametersMinWidth, Theme.space7 * 2)
+    readonly property real parametersFloor: !parametersOn ? 0 : showProject ? parametersMinWidth : Math.max(parametersMinWidth, Theme.space7 * 2)
+    // In the list of all projects the Parameters column goes first when the others, at their least, do not fit:
+    // the screen reads `parametersFit` of its probe row and tells every row (`parametersOn`).
+    property bool parametersOn: true
+    readonly property bool parametersFit: !showProject || width - leftPadding - rightPadding - whenWidth - nameWidth - sampleWidth
+        - pointsWidth - durationWidth - columnGap * 8 - parametersMinWidth - experimentMinWidth - endingSingle - projectMinWidth >= 0
+    // The project column takes the header word, and of what is left beyond the least of every other column,
+    // a share of it up to what it wants: so it never pushes a column out of the row.
+    readonly property real projectSlack: Math.max(0, width - leftPadding - rightPadding - whenWidth - nameWidth - sampleWidth
+        - pointsWidth - durationWidth - columnGap * (parametersOn ? 8 : 7) - (parametersOn ? parametersMinWidth : 0)
+        - experimentMinWidth - endingSingle - projectMinWidth)
+    readonly property real projectColumn: showProject ? Math.ceil(Math.min(Math.max(projectWidth, projectMinWidth), projectMinWidth + projectSlack * 0.4)) : 0
     // What is left for the two once the fixed columns, the gaps and the parameters' least are paid.
     readonly property real room: Math.max(0, width - leftPadding - rightPadding - whenWidth - nameWidth - sampleWidth
-        - pointsWidth - durationWidth - columnGap * 7 - parametersFloor)
+        - pointsWidth - durationWidth - columnGap * ((showProject ? 8 : 7) - (parametersOn ? 0 : 1)) - parametersFloor
+        - projectColumn)
     // The ending takes what its tags need up to a share of that room (the rest wraps under); the
     // experiment takes its name in full up to what is left, so it is the last to elide, after the
     // parameters (which only get the rest) and the sample (a narrow column of its own).
@@ -54,7 +75,7 @@ RowControl {
     // Least width of the two columns that share the rest: the header sets them to its words.
     property int experimentMinWidth: 0
     property int parametersMinWidth: 0
-    readonly property var wordsOf: [when, experiment, runName, sample, parameters, points, duration, endingText]
+    readonly property var wordsOf: [when, experiment, showProject ? projectName : "", runName, sample, parameters, points, duration, endingText]
         .concat(tags.map(tag => tag.text)).filter(word => word !== "")
 
     implicitHeight: Math.max(Theme.controlHeightLarge, cell.implicitHeight + Theme.space2 * 2)
@@ -74,6 +95,13 @@ RowControl {
             width: parent.width
             height: Theme.borderWidth
             color: Theme.divider
+        }
+        Rectangle {
+            objectName: "markBar"
+            visible: root.marked
+            width: Theme.focusWidth
+            height: parent.height
+            color: Theme.accent
         }
         FocusRing {
             visible: root.focusShown
@@ -102,6 +130,14 @@ RowControl {
             Layout.maximumWidth: root.experimentColumn
         }
         AppLabel {
+            objectName: "project"
+            visible: root.showProject
+            text: root.projectName
+            color: Theme.textSecondary
+            Layout.preferredWidth: root.projectColumn
+            Layout.maximumWidth: root.projectColumn
+        }
+        AppLabel {
             objectName: "runName"
             text: root.runName
             font.weight: Theme.weightBold
@@ -115,8 +151,14 @@ RowControl {
             Layout.preferredWidth: root.sampleWidth
             Layout.maximumWidth: root.sampleWidth
         }
+        Item {
+            visible: !root.parametersOn
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+        }
         Text {
             id: parametersText
+            visible: root.parametersOn
             objectName: "parameters"
             text: root.parameters
             elide: Text.ElideRight

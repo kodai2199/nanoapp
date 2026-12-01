@@ -617,7 +617,7 @@ def test_focus_starts_on_use_values_and_tab_walks_the_page_in_reading_order(
     screen = opened(runs_screen, "r-failed")
     assert screen.focus_name() == "useButton"
     walked = [screen.focus_name()]
-    for _ in range(9):
+    for _ in range(12):
         screen.key(Qt.Key.Key_Tab)
         walked.append(screen.focus_name())
     assert walked == [
@@ -628,6 +628,9 @@ def test_focus_starts_on_use_values_and_tab_walks_the_page_in_reading_order(
         "copyDetailsButton",
         "exportButton",
         "showButton",
+        "editButton",
+        "moveButton",
+        "trashButton",
         "runPlot",
         "lines",
         "onlyProblems",

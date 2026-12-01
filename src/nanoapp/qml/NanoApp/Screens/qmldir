@@ -9,6 +9,8 @@ RunsScreen 1.0 RunsScreen.qml
 RunView 1.0 RunView.qml
 RunParametersCard 1.0 RunParametersCard.qml
 RunDetailsCard 1.0 RunDetailsCard.qml
+EditDetailsSheet 1.0 EditDetailsSheet.qml
+MoveRunsSheet 1.0 MoveRunsSheet.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
 RunLogCard 1.0 RunLogCard.qml
@@ -16,6 +18,7 @@ QueueCard 1.0 QueueCard.qml
 SeriesDialog 1.0 SeriesDialog.qml
 NewUserDialog 1.0 NewUserDialog.qml
 NewProjectDialog 1.0 NewProjectDialog.qml
+RenameProjectSheet 1.0 RenameProjectSheet.qml
 SettingsSheet 1.0 SettingsSheet.qml
 HelpSheet 1.0 HelpSheet.qml
 RunBar 1.0 RunBar.qml

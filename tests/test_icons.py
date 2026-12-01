@@ -12,7 +12,7 @@ ICON_DIR = ROOT / "src" / "nanoapp" / "icons"
 QML_DIR = ROOT / "src" / "nanoapp" / "qml"
 
 NAMES = """arrow-left settings plus search x check chevron-right chevron-down folder folder-open
-folder-plus trash-2 user user-plus users languages sun moon monitor info triangle-alert circle-alert
+folder-plus pencil trash-2 user user-plus users languages sun moon monitor info triangle-alert circle-alert
 circle-check external-link flask-conical list cable circle-question-mark""".split()
 
 QML_FILES = sorted(QML_DIR.rglob("*.qml"))

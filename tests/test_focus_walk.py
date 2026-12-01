@@ -30,6 +30,7 @@ pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 OVERLAYS = (
     "newUserDialog",
     "newProjectDialog",
+    "renameProjectDialog",
     "removeUserDialog",
     "removeProjectDialog",
     "settingsSheet",
@@ -202,7 +203,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     press(Key.Key_Down, "down to the cards")
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
     # Each menu entry of a project.
-    for entry, downs in (("open", 0), ("show", 1), ("trash", 2)):
+    for entry, downs in (("open", 0), ("rename", 1), ("show", 2), ("trash", 3)):
         press(Key.Key_Menu, f"the project menu for {entry}")
         opened("menu", f"the project menu opens for {entry}")
         for _ in range(downs):
@@ -214,6 +215,10 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
             settled(app, "menu: open")
             in_the_project(app, "menu: open")
             leave()
+        elif entry == "rename":
+            opened("renameProjectDialog", "menu: rename")
+            cancel("renameProjectDialog")
+            assert app.focus_name() == "projectGrid"
         elif entry == "show":
             app.wait_until(lambda: len(folder_opened) > before, "menu: show")
             settled(app, "menu: show")

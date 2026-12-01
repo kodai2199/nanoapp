@@ -80,7 +80,11 @@ def address_of(item: Any) -> int:
 
 
 class _Stale(Exception):
-    """A wrapper that is not a live item turned up during a walk."""
+    """A wrapper that is not a live item turned up during a walk; `item` is that wrapper."""
+
+    def __init__(self, item: Any) -> None:
+        super().__init__()
+        self.item = item
 
 
 def _live(item: Any) -> bool:
@@ -94,7 +98,7 @@ def _walk_once(root: Any, where: str, final: bool) -> list[Any]:
         item = stack.pop()
         if not _live(item):
             if not final:
-                raise _Stale
+                raise _Stale(item)
             checked(item, where)  # fails the test, saying what it found
         stack.extend(item.childItems())
         found.append(item)
@@ -104,16 +108,22 @@ def _walk_once(root: Any, where: str, final: bool) -> list[Any]:
 def walk(root: Any, where: str = "") -> Iterator[Any]:
     """`root` and every item below it, each checked; depth first, last child first.
 
-    A stale wrapper lingers in shiboken's table while something still refers to it, most often a
-    cycle the collector has not reached (it is off during a test, see `conftest`): when one turns
-    up, the garbage is collected here, on the main thread as the app does, and the walk starts
-    again; only a wrapper that is still stale then fails the test. Nothing may run the event loop
-    while the items are used.
+    A stale wrapper (a `QMetaObject` of a window that is gone, say) stays in shiboken's table, at
+    its address, while anything still refers to it, and a new item at that address comes back as
+    it. When one turns up it is cut from that address (`shiboken6.invalidate`: nothing of it is
+    called), the garbage is collected on the main thread, as the app does, and the walk starts
+    again, so the address gets a fresh wrapper; only a wrapper still stale then fails the test.
+    Nothing may run the event loop while the items are used.
     """
     for attempt in range(_WALK_TRIES):
         try:
             return iter(_walk_once(root, where, final=attempt == _WALK_TRIES - 1))
-        except _Stale:
+        except _Stale as stale:
+            try:
+                shiboken6.invalidate(stale.item)
+            except RuntimeError, TypeError:
+                pass  # not a wrapper shiboken can cut: the collection may still free it
+            del stale
             gc.collect()
     raise AssertionError("unreachable")
 

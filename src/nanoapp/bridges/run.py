@@ -1318,11 +1318,24 @@ class Run(Bridge):
             log.exception("The run view was not read")
             return
         self._apply(view)
-        if self._d["blocker"].get("code") == "run-active" and not self._d["busy"]:
+        if self._release_awaited():
             self._schedule()  # the core says so once it lets the control go: check again
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+
+    def _release_awaited(self) -> bool:
+        """The last check named a run still holding the control, and the view says it is over:
+        the core lets the control go next and sends a notice, which is the one to check again
+        on. A `run-active` with no run named (the bench lent to someone else) is not waiting
+        for this run's ending: no notice of ours ends it."""
+        blocker = self._d["blocker"]
+        detail = blocker.get("detail") or [""]
+        return (
+            blocker.get("code") == "run-active"
+            and bool(detail[0])
+            and not self._d["busy"]
+        )
 
     def _leave_refresh(self) -> None:
         """While the question is open, its numbers follow the run and the queue; when nothing

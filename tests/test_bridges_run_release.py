@@ -33,3 +33,22 @@ def test_the_run_blocker_clears_when_the_control_is_released_after_the_ending(
         lambda: run.canStart and not run.blocker,
         what=f"the form checked again (blocker {dict(run.blocker)})",
     )
+
+
+def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each(
+    run_set: RunSet,
+) -> None:
+    control = ready(run_set)
+    run = run_set.run
+    until(lambda: run.canStart, what="Start live")
+    # the bench lent to someone else: run-active with no run named, and no ending to wait for
+    control.blockers = (Blocker("run-active", ("",)),)
+    run._schedule()
+    until(lambda: run.blocker.get("code") == "run-active", what="the blocker")
+    until(lambda: not (run._checking or run._check_timer.isActive()), what="the check")
+    checks = len(control.called("check"))
+    for _ in range(20):
+        control.kwargs["on_change"]()
+    settle(5)
+    until(lambda: not (run._checking or run._check_timer.isActive()), what="no check")
+    assert len(control.called("check")) == checks

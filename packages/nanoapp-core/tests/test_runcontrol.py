@@ -314,6 +314,7 @@ def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active
     b = control()
     request = tagged(drain_v="0,25")
     seen, told_after_end = [], []
+    freed = threading.Event()
     real = b.rc._on_change
 
     def notice():
@@ -322,17 +323,15 @@ def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active
         seen.append([x.code for x in blockers])
         if ended:
             told_after_end.append([x.code for x in blockers])
+            if "run-active" not in told_after_end[-1]:
+                freed.set()
 
     ended = []
     b.rc._on_change = notice
     b.rc.on_ended(lambda result: ended.append(result))
     b.rc.start(request)
     b.rc.wait(WAIT)
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline and not any(
-        "run-active" not in codes for codes in told_after_end
-    ):
-        time.sleep(0.01)
+    assert freed.wait(WAIT), "no change notice freeing the control"
     assert ended and told_after_end, "no change notice after the ending"
     assert "run-active" not in told_after_end[-1]  # the control is free in the last one
 

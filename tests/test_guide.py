@@ -199,6 +199,9 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @needs_zensical
+@pytest.mark.xdist_group(
+    "guide"
+)  # one build per worker: CI's `--dist loadgroup` keeps them together
 def test_the_real_guide_builds_and_passes_every_check(built: Path) -> None:
     assert (built / "index.html").is_file()
     assert (built / "en" / "index.html").is_file()
@@ -208,6 +211,7 @@ def test_the_real_guide_builds_and_passes_every_check(built: Path) -> None:
 
 
 @needs_zensical
+@pytest.mark.xdist_group("guide")
 def test_built_pages_use_the_local_shim_and_not_unpkg(built: Path) -> None:
     pages = list(built.rglob("*.html"))
     assert pages
@@ -216,6 +220,31 @@ def test_built_pages_use_the_local_shim_and_not_unpkg(built: Path) -> None:
     shim = re.search(r'src="([^"]*iframe-worker[^"]*)"', page)
     assert shim, "the page does not load the iframe-worker shim"
     assert (built / "en" / "use" / shim.group(1)).resolve().is_file()
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+@pytest.mark.parametrize("language", guide.LANGUAGES)
+def test_the_app_finds_every_page_of_the_built_guide(
+    built: Path, monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    """The shell's idea of the guide's layout is the build's: a rename on either side fails here."""
+    from types import SimpleNamespace
+
+    from nanoapp.bridges import shell as shell_module
+
+    assert shell_module.GUIDE_FILE.name == "index.html"
+    assert (built / shell_module.GUIDE_FILE.name).is_file()
+    # the shell's own lookup, on the real build laid out like the package's `guide/` folder
+    monkeypatch.setattr(
+        shell_module, "GUIDE_FILE", built / shell_module.GUIDE_FILE.name
+    )
+    shell = SimpleNamespace(_context=SimpleNamespace(language=language))
+    for page in shell_module.GUIDE_PAGES:
+        expected = built / language / "use" / f"{page}.html"
+        assert expected.is_file(), expected
+        assert shell_module.Shell._guide_page(shell, page) == expected
+    assert shell_module.Shell._guide_page(shell, "") == built / language / "index.html"
 
 
 @needs_zensical

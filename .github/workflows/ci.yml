@@ -73,7 +73,7 @@ jobs:
           NANOAPP_TEST_SHARD: ${{ matrix.shard }}/3
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
-          uv run pytest -rs -n auto --tb=short
+          uv run pytest -rs -n auto --dist loadgroup --tb=short
           ${{ runner.os == 'Linux' && '--cov --cov-report= --cov-fail-under=0' || '' }}
           --ignore=tests/test_experiment_page_real.py
           --ignore=tests/test_experiment_page_queue_real.py

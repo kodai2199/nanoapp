@@ -16,7 +16,7 @@
 <body>
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 <header class="space-y-5">
-<div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.2 plan</span><span class="badge badge-info">Version 1.1</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-12-02</span></div>
+<div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.2 plan</span><span class="badge badge-info">Version 1.2</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-12-02</span></div>
 <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.2 · Plan</h1>
 <p class="text-xl opacity-90 max-w-3xl">How <a class="link" href="m6_2_guide.html">m6_2_guide.html</a> (version 1.0) gets built: seven steps, tests first where there is code, at most four agents at a time, on the branch <code class="p">m6-2-guide</code>.</p>
 </header>
@@ -101,7 +101,19 @@
 <tr><th>A writer describes what it expects, not what the app does</th><td>Writers work from the code and the pictures; reviewers check each claim; G5 checks every quoted name; the walks catch the rest</td></tr>
 <tr><th>The guide falls behind the app later</th><td>G5 (names) and G6 (code) fail CI; pictures are remade by one command; a milestone that changes a screen updates its page (a line added to the constitution’s milestone checklist, with your OK)</td></tr>
 <tr><th>The built site makes the package heavy</th><td>Measured in step 2; the theme’s unused parts left out if it passes a few MB</td></tr>
-<tr><th>Building the guide slows CI</th><td>Built once per test share; timed in step 2</td></tr>
+<tr><th>Building the guide slows CI</th><td>As built: the test shares do not build it; the guide tests share one build per run (xdist loadgroup); Lint checks it and the Package job builds it</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="walks">
+<h2 class="text-2xl font-bold">The walks (G9, G10), 2 Dec</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Walk</th><th>What happened</th><th>What it changed</th></tr></thead>
+<tbody>
+<tr><th>Author (G10)</th><td>A fresh agent given only the built Writing plugins pages wrote a new experiment, “Voltage hold” (hold a voltage, read the current at intervals; labels in English and Italian), in an empty folder: <code class="p">uv sync</code>, <code class="p">sync</code>, <code class="p">check</code>, 4 tests passing (point count, Stop leaves the output at zero, a parameter out of range refused, the manifest), <code class="p">run</code> done, the folder copied where the app looks, found by the core and run on the simulated source meter: 11 points, outputs back to 0 V, CSV and plot exported. Outside the guide it read only <code class="p">bench.example.toml</code>, as allowed.</td><td>d9a78fa: readings paced in time with <code class="p">run.sleep</code>; <code class="p">elapsed</code> is added to every point but cannot be plotted; tests wait in real time; where <code class="p">stop_after</code> stops; copy without <code class="p">.venv</code>, with <code class="p">uv.lock</code>. Earlier, the review’s own walk from an empty folder gave the noise question that became Q9 (G13).</td></tr>
+<tr><th>Newcomer (G9)</th><td>A fresh agent given only the built Using nanoapp pages drove the window off screen, finding controls by the names the guide quotes: a new user and project, the simulated instruments shown, the source meter added, gate on channel a and drain on b, the guide’s limits, the transfer curve, a run Done with 81 points, an export as CSV found where the guide says. Its test is <code class="p">tests/test_guide_walk.py</code>, run in CI with the real-process files.</td><td>9336d00: the bench offers Choose experiment once one experiment can run (the IV curve’s role had held it back); 2b4d955: “A run is going” no longer stays after a run; 64ed403: choosing a channel connects an instrument, Start waits for the check, CSV and PNG are written by default, the folder layout, Esc on each screen, the experiment the list opens on.</td></tr>
+<tr><th>Giulio</th><td>Open: the walk on screen, in the real window and browser.</td><td></td></tr>
 </tbody>
 </table></div>
 </section>
@@ -114,7 +126,8 @@
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-02T09:30:00Z", "summary": "First draft, for approval" },
  { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-02T10:00:00Z", "summary": "Approved: Start" },
- { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-02T10:40:00Z", "summary": "Step 1 done; step 2b added (G12)" }]
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-02T10:40:00Z", "summary": "Step 1 done; step 2b added (G12)" },
+ { "id": "r4", "label": "Version 1.2", "timestamp": "2026-12-02T18:00:00Z", "summary": "The walks recorded; as built" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

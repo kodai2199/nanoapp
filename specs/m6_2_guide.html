@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.2</span><span class="badge badge-success">Version 1.2</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-02</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.2</span><span class="badge badge-success">Version 2.0</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-02</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.2 · Guide</h1>
   <p class="text-xl opacity-90 max-w-3xl">The app can do the whole example flow, but nothing written tells a newcomer how, and nothing tells an author how to write a plugin. This milestone ships <b>a guide with the app, in English and Italian, opened from Help</b>, in two parts: <b>Using nanoapp</b> for the people who measure, and <b>Writing plugins</b> for the people who add experiments and instruments. Needs M6.1. Serves A1 (an author needs nothing but the SDK and its guide) and A13 (the app speaks the user’s language). Roadmap: <a class="link" href="roadmap.html">M6.2</a>.</p>
   <div class="alert alert-info max-w-3xl"><span><b>Done when</b> (roadmap): a user who has never seen the app does the example flow from the guide alone; an author adds a working experiment from it.</span></div>
@@ -109,6 +109,26 @@
   <p class="max-w-3xl">See <a class="link" href="m6_2_plan.html">the plan</a>.</p>
 </section>
 
+<section class="space-y-4" id="built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc ml-6 space-y-1 max-w-3xl">
+    <li><b>The guide</b>: Markdown in <code class="p">guide/en</code> and <code class="p">guide/it</code>, built by Zensical 0.1.4 with <code class="p">scripts/guide.py build | check | pictures | serve</code> into <code class="p">src/nanoapp/guide/</code> (not committed); 8 pages of Using nanoapp, 6 of Writing plugins, 14 pictures per language. The iframe-worker shim lives in <code class="p">guide/assets/vendor/</code>, so search works from the disk.</li>
+    <li><b>Checks</b> (G1–G6): one problem list for a missing page or id, the two menus differing, a broken link or anchor, a link leaving the site, a remote asset in HTML, CSS or JS, a {.ui} name the app does not use; the build fails on a missing snippet. CI runs them in Lint; the Package job builds the guide and the wheel and lists the guide in it; <code class="p">pages.yml</code> publishes the build from master.</li>
+    <li><b>Open guide</b> (G4): <code class="p">Shell.openGuide(page)</code> opens the page of the screen in hand in the app’s language, English when missing; F1 in Settings opens its page. A test ties the built pages to the paths it asks for.</li>
+    <li><b>Languages</b> (G12): Settings lists the languages; the side bar holds EN and the last other one (<code class="p">other_language</code>, per user and app), IT by default.</li>
+    <li><b>The example</b> (G6, G13): <code class="p">plugins/iv-curve</code>, tested in CI on 3.11 and 3.14; the SDK’s simulated source meter has a diode on channel c (turns on near 0.5 V, 1 mA near 0.7 V, 50 Ω series), reached only by an explicit wiring: <code class="p">run --role smu=c</code> or <code class="p">roles=</code>.</li>
+    <li><b>The walks</b> (G9, G10): see <a class="link" href="m6_2_plan.html#walks">the plan</a>. The newcomer’s walk is kept as <code class="p">tests/test_guide_walk.py</code>.</li>
+    <li><b>Fixed on the way</b>: the run page’s Log card now gets the core’s lines, “Outputs brought to zero” among them; “Saved as” no longer ticks with each reading; the bench offers Choose experiment once one experiment can run (a role only some experiments use says “only for …”); “A run is going” no longer stays after a run.</li>
+  </ul>
+  <h3 class="font-semibold text-lg">Not done here</h3>
+  <ul class="list-disc ml-6 space-y-1 max-w-3xl">
+    <li>Giulio’s walk on screen, and a colleague’s first read; Windows and macOS only through CI; the published site after the merge.</li>
+    <li>The SDK is not on a package index: a plugin works on a computer with this repository (M7).</li>
+    <li>The core’s log lines and its limit error are English in every language.</li>
+    <li>Noted for later: Export the list writes into the open project’s folder with All projects; the Experiments screen does not show the settings folder’s plugins folder until it exists; plots have no zoom; the queue’s holds (the next milestone, A–D agreed).</li>
+  </ul>
+</section>
+
 <section class="space-y-4" id="decisions">
   <h2 class="text-2xl font-bold">Decisions</h2>
   <div class="overflow-x-auto"><table class="table api">
@@ -130,7 +150,8 @@
  { "id": "r2", "label": "Version 0.2", "timestamp": "2026-12-02T09:00:00Z", "summary": "Q1–Q6 answered; Q7 asks about MkDocs and GitHub Pages" },
  { "id": "r3", "label": "Version 1.0", "timestamp": "2026-12-02T09:30:00Z", "summary": "Q7 answered: Zensical, shipped and on Pages; requirements G0–G11" },
  { "id": "r4", "label": "Version 1.1", "timestamp": "2026-12-02T10:40:00Z", "summary": "G0 done; Q8 and G12: language switches for more languages" },
- { "id": "r5", "label": "Version 1.2", "timestamp": "2026-12-02T15:00:00Z", "summary": "Q9 and G13: a simulated diode for the IV curve" }]
+ { "id": "r5", "label": "Version 1.2", "timestamp": "2026-12-02T15:00:00Z", "summary": "Q9 and G13: a simulated diode for the IV curve" },
+ { "id": "r6", "label": "Version 2.0", "timestamp": "2026-12-02T18:00:00Z", "summary": "As built" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

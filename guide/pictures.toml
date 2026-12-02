@@ -1,5 +1,16 @@
 # picture name = view of the picture tool (`python -m nanoapp.shots`); `scripts/guide.py pictures` remakes them all.
 # Each page shows it as `assets/pictures/<name>.png`, whatever the language.
 start = "start"
+start-empty = "start-empty"
+new-user = "new-user"
+settings = "settings"
 bench-add = "bench-add"
-help-project = "help-project"
+bench = "bench"
+bench-warning = "bench-warning"
+experiments = "experiments"
+run-form = "run-form"
+run-running = "run-running"
+run-failed = "run-failed"
+queue = "queue"
+runs = "runs"
+runs-menu = "runs-menu"

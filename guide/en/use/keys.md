@@ -1,9 +1,99 @@
 # Keys
 
+Everything in NanoApp can be done with the mouse, and most of it with the keyboard. The status line at the bottom of the window
+always shows the keys that work on the screen you are on. Press <kbd>F1</kbd> to see the same list in **Help**{.ui}.
+
+On macOS the <kbd>Ctrl</kbd> key is the Command key, and NanoApp shows it as <kbd>⌘</kbd>. This page writes <kbd>Ctrl</kbd>.
+
 ## Everywhere {#everywhere}
 
-Keys that work on every screen.
+| Keys | What they do |
+|---|---|
+| <kbd>Ctrl K</kbd> | Open the finder: type to find a user, a project, a run or a command. <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>↵</kbd> goes, <kbd>Esc</kbd> closes. |
+| <kbd>Ctrl ,</kbd> | Open **Settings**{.ui}. |
+| <kbd>F1</kbd> | Open **Help**{.ui}, with the keys of the screen you are on. |
+| <kbd>Esc</kbd> | Close the dialog or sheet that is open; otherwise go back one step. |
+| <kbd>Tab</kbd> | Move to the next field or button. |
+| <kbd>Ctrl .</kbd> | Stop the run, when the bar that shows the running experiment is at the top of the window. |
+
+If no field has the focus and no dialog is open, typing a letter or a digit opens the finder with that character already in it.
+Inside a project, the digits <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> are the exception (see below), and so are the letters that
+a screen uses as keys, such as <kbd>/</kbd>, <kbd>A</kbd> and <kbd>D</kbd> below.
+
+Inside a project, these work on every section:
+
+| Keys | What they do |
+|---|---|
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
+| <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | The same, and they also work while you type in a field, where a plain digit would be typed. |
+| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back: from a run, to the list; from the lists, out of the project. |
+| <kbd>Ctrl I</kbd> | Add an instrument. |
 
 ## Screen by screen {#by-screen}
 
-One table per screen.
+### The projects {#keys-start}
+
+| Keys | What they do |
+|---|---|
+| <kbd>Ctrl U</kbd> | New user. |
+| <kbd>Ctrl N</kbd> | New project. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
+| <kbd>↵</kbd> | Open the project. On a user in the side bar, show their projects. |
+| <kbd>/</kbd> | Go to **Find a project**{.ui}. |
+| <kbd>Esc</kbd> | Clear the filter. |
+| <kbd>F2</kbd> | Rename the project (it must not be open). |
+| <kbd>Del</kbd> | Move the project, or the user in the side bar, to the trash. NanoApp asks first. |
+
+### The bench {#keys-bench}
+
+| Keys | What they do |
+|---|---|
+| <kbd>Ctrl I</kbd> | Add an instrument. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the instrument cards. |
+| <kbd>↵</kbd> | On the empty slot, add an instrument. On an instrument that answers, its menu. On one that does not, connect it. |
+| <kbd>Del</kbd> | Remove the instrument from this PC. |
+| <kbd>Tab</kbd> | Next field, in the cards of the roles and in the sheets. |
+| <kbd>↵</kbd> | In a field, save the value. On a button, press it. |
+| <kbd>Esc</kbd> | Stop a channel that is going to a value. Otherwise close the sheet, or leave the project. |
+
+In the **Add instrument**{.ui} sheet, <kbd>↑</kbd> <kbd>↓</kbd> move through the list, <kbd>↵</kbd> chooses and <kbd>Esc</kbd> closes.
+In the list of channels of a role it is the same.
+
+### The experiments {#keys-experiments}
+
+| Keys | What they do |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
+| <kbd>↵</kbd> | Open the experiment, or prepare its plugin the first time. |
+| <kbd>D</kbd> | The details of a plugin that cannot be opened. |
+
+### A run {#keys-run}
+
+| Keys | What they do |
+|---|---|
+| <kbd>Ctrl ↵</kbd> | Start. |
+| <kbd>Ctrl Shift ↵</kbd> | Add the form to the queue. |
+| <kbd>Space</kbd> | Pause, or resume. Only when no text field has the focus. |
+| <kbd>Ctrl .</kbd> | Stop. |
+| <kbd>Ctrl E</kbd> | After a run, export it. |
+| <kbd>Esc</kbd> | Back to the list of experiments. |
+| <kbd>Alt 1</kbd> to <kbd>Alt 9</kbd> | Show the first to ninth plot, when the experiment has more than one. |
+| <kbd>←</kbd> <kbd>→</kbd> | On the plot, read the previous or next point. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last. |
+| <kbd>L</kbd> | On the plot, logarithmic scale. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | In the queue, move the entry. <kbd>Del</kbd> removes it, <kbd>↵</kbd> takes it back into the form. |
+| <kbd>Ctrl ↵</kbd> | In **Notes**{.ui}, save them and start. |
+| <kbd>End</kbd> | In the log, go to the last line. <kbd>Ctrl C</kbd> copies the selected lines, <kbd>Ctrl A</kbd> selects all. |
+
+### The runs {#keys-runs}
+
+| Keys | What they do |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move between the rows. With <kbd>Shift</kbd>, select more than one. |
+| <kbd>↵</kbd> | Open the run. |
+| <kbd>/</kbd> | Go to **Filter runs**{.ui}. |
+| <kbd>A</kbd> | Switch between **This project**{.ui} and **All projects**{.ui}. Only when no text field has the focus. |
+| <kbd>Ctrl A</kbd> | Select all the rows. |
+| <kbd>F2</kbd> | Edit the details of the run. |
+| <kbd>Del</kbd> | Move the run, or the selected runs, to the trash. NanoApp asks first. |
+| <kbd>Ctrl E</kbd> | In an open run, export it. |
+| <kbd>Esc</kbd> | In an open run, back to the list (**All runs**{.ui}). |

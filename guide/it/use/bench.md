@@ -17,3 +17,12 @@ Tensione e corrente che il banco non supererà mai.
 ## Leggere il monitor {#monitor}
 
 Cosa significano le letture in tempo reale e i loro colori.
+
+<!-- TODO it -->
+## Turn on the simulated instruments {#simulated}
+
+<!-- TODO it -->
+### Work without limits {#no-limits}
+
+<!-- TODO it -->
+## All outputs to 0 V {#zero}

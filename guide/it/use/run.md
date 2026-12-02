@@ -17,3 +17,18 @@ I messaggi di una misura, in ordine.
 ## La coda {#queue}
 
 Mettere in fila più misure e lasciarle andare una dopo l'altra.
+
+<!-- TODO it -->
+## A run that fails {#failed}
+
+<!-- TODO it -->
+## After a run {#after}
+
+<!-- TODO it -->
+### One run for each value {#series}
+
+<!-- TODO it -->
+### When the queue waits {#hold}
+
+<!-- TODO it -->
+## Details {#details}

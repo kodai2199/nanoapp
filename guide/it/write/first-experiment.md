@@ -23,3 +23,9 @@ Dove una misura può fermarsi in sicurezza.
 ## Sincronizzare, eseguire, vederlo nell'app {#sync-run}
 
 Il manifest, una misura su strumenti simulati, poi l'app.
+
+<!-- TODO it -->
+## Make the folder {#folder}
+
+<!-- TODO it -->
+## The experiment file {#code}

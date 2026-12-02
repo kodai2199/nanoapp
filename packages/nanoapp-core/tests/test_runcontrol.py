@@ -322,6 +322,18 @@ def test_points_and_log_lines_are_delivered_as_they_arrive(control):
     assert any(line["message"] == "hello from the experiment" for line in lines)
 
 
+def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
+    b = control()
+    run = b.rc.start(Request(ref("prints"), {}))
+    b.rc.wait(WAIT)
+    b.settled()
+    told = [(line["level"], line["text"]) for r, line in b.logs if r == run]
+    saved = record.read_log(b.rc.view().folder / record.LOG)
+    assert told == [(line["level"], line["message"]) for line in saved]
+    assert ("info", "State: starting") in told and ("info", "State: done") in told
+    assert ("info", "hello from the experiment") in told
+
+
 def test_elapsed_stops_at_the_ending_and_remaining_comes_from_the_rate(control):
     b = control()
     b.clock.now = 100.0

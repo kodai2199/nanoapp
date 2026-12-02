@@ -827,7 +827,7 @@ class Runner:
             self._folder = folder
         self._recording = run
         if missing:
-            run.writer.log("warning", "core", _NO_LIMITS)
+            self._core_line(run, "warning", _NO_LIMITS)
 
     def _plugin(self, name: str) -> Plugin:
         return next(p for p in self.plugins if p.name == name)
@@ -902,7 +902,9 @@ class Runner:
                 if source not in ("experiment", "core"):
                     source = f"driver:{source}"
                 level = "warning" if kind == "warning" else data.get("level", "info")
-                run.writer.log(level, source, str(data.get("text")))
+                run.writer.log(
+                    level, source, str(data.get("text")), where=data.get("where")
+                )
             elif kind == "run":
                 self._record_state(run, data)
         except RecordError as exc:
@@ -911,7 +913,7 @@ class Runner:
     def _record_state(self, run: _Run, data: Mapping) -> None:
         assert run.writer is not None
         state = data["state"]
-        run.writer.log("info", "core", f"State: {state}")
+        self._core_line(run, "info", f"State: {state}")
         if state not in ("done", "aborted", "failed") or not data.get("error"):
             return
         if data["error"] == run.save_error:
@@ -922,18 +924,31 @@ class Runner:
         where = None
         if detail.get("file"):
             where = f"{Path(str(detail['file'])).name}:{detail.get('line')}"
-        run.writer.log(
-            "error", "core" if core else "experiment", str(data["error"]), where=where
+        self._core_line(
+            run,
+            "error",
+            str(data["error"]),
+            source="core" if core else "experiment",
+            where=where,
         )
+
+    def _core_line(
+        self,
+        run: _Run,
+        level: str,
+        text: str,
+        *,
+        source: str = "core",
+        where: str | None = None,
+    ) -> None:
+        """A line of the run's own log: a "log" event, so the file and the window get the same."""
+        extra = {} if where is None else {"where": where}
+        self._emit("log", run.id, source=source, text=text, level=level, **extra)
 
     def _log_unstarted(self, run: _Run, reason: str) -> None:
         """The log of a start that failed before the run had a state machine."""
-        assert run.writer is not None
-        try:
-            run.writer.log("error", "core", reason)
-            run.writer.log("info", "core", "State: failed")
-        except RecordError:
-            pass
+        self._core_line(run, "error", reason)
+        self._core_line(run, "info", "State: failed")
 
     def _close_record(
         self,

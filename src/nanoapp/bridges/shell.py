@@ -19,6 +19,8 @@ MIN_SIZE, MAX_SIZE = 200, 20000
 SECTIONS = ("bench", "experiments", "runs")
 # The guide the app ships (plain HTML, opened in the browser); none yet, so Help has no row for it.
 GUIDE_FILE = Path(__file__).resolve().parent.parent / "guide" / "index.html"
+# The pages of the guide's "use" part that Help opens, by the screen in hand.
+GUIDE_PAGES = ("start", "bench", "experiments", "run", "runs", "settings")
 
 
 class Shell(Bridge):
@@ -349,17 +351,39 @@ class Shell(Bridge):
             self.fontFamilyChanged.emit()
         return True
 
-    @Slot()
+    def _guide_page(self, page: str) -> Path:
+        """The guide's file for ``page``, in the app's language when that language has it, else English.
+
+        An unknown or empty ``page`` gives the language's index (English's if it has none).
+        """
+        root = GUIDE_FILE.parent
+        language = self._context.language or "en"
+        if page in GUIDE_PAGES:
+            for code in (language, "en"):
+                found = root / code / "use" / f"{page}.html"
+                if found.is_file():
+                    return found
+        for code in (language, "en"):
+            found = root / code / "index.html"
+            if found.is_file():
+                return found
+        return GUIDE_FILE
+
+    @Slot(str)
     @guarded()
-    def openGuide(self) -> None:
-        """Open the shipped guide in the system's browser (through `Settings`'s `open_folder`)."""
+    def openGuide(self, page: str) -> None:
+        """Open the guide page of the screen in hand in the system's browser (through `Settings`'s `open_folder`).
+
+        ``page`` is one of `GUIDE_PAGES`; any other opens the guide's front page.
+        """
         from nanoapp.bridges import settings
 
-        guide = self._get_guide_file()
-        if not guide:
+        if not self._get_guide_file():
             self._fail("not-found", str(GUIDE_FILE))
-        elif not settings.open_folder(Path(guide)):
-            self._fail("os-error", guide)
+            return
+        target = self._guide_page(page)
+        if not settings.open_folder(target):
+            self._fail("os-error", str(target))
 
     @Slot(int, int)
     @guarded()

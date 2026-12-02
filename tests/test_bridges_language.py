@@ -240,3 +240,115 @@ def test_closing_removes_the_translator_and_may_be_repeated(
     one.language.close()
     one.language.close()
     assert hello() == "Hello"
+
+
+DE = {"code": "de", "name": "Deutsch"}
+FR = {"code": "fr", "name": "Français"}
+
+
+def install(tmp_path: Path, *codes: str) -> Path:
+    for code in codes:
+        compile_qm(tmp_path / "i18n", code, code)
+    return tmp_path / "i18n"
+
+
+def test_the_pair_is_english_alone_when_nothing_else_is_installed(
+    make_set, tmp_path: Path
+) -> None:
+    assert make_set(i18n=tmp_path / "missing").language.pair == [EN]
+
+
+def test_the_pair_is_english_and_italian(make_set, tmp_path: Path) -> None:
+    one = make_set(i18n=install(tmp_path, "it"))
+    assert one.language.pair == [EN, IT]
+
+
+def test_the_pair_defaults_to_italian_among_many(make_set, tmp_path: Path) -> None:
+    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
+    assert one.language.pair == [EN, IT]
+
+
+def test_the_pair_without_italian_takes_the_first_by_code(
+    make_set, tmp_path: Path
+) -> None:
+    one = make_set(i18n=install(tmp_path, "fr", "de"))
+    assert one.language.pair == [EN, DE]
+
+
+def test_the_pair_holds_the_remembered_language(
+    make_set, tmp_path: Path, context: AppContext
+) -> None:
+    context.settings.other_language = "de"
+    one = make_set(context, install(tmp_path, "it", "de", "fr"))
+    assert one.language.pair == [EN, DE]
+
+
+def test_the_pair_holds_the_current_language_when_not_english(
+    make_set, tmp_path: Path, context: AppContext
+) -> None:
+    context.settings.language = "fr"
+    context.settings.other_language = "de"
+    one = make_set(context, install(tmp_path, "it", "de", "fr"))
+    assert one.language.pair == [EN, FR]
+
+
+def test_a_remembered_language_no_longer_installed_gives_italian(
+    make_set, tmp_path: Path, context: AppContext
+) -> None:
+    context.settings.other_language = "pl"
+    one = make_set(context, install(tmp_path, "it", "de"))
+    assert one.language.pair == [EN, IT]
+
+
+def test_choosing_a_language_puts_it_on_the_pair_and_english_keeps_it(
+    make_set, tmp_path: Path
+) -> None:
+    one = make_set(i18n=install(tmp_path, "it", "de"))
+    changed: list[int] = []
+    one.language.pairChanged.connect(lambda: changed.append(1))
+    assert one.language.setLanguage("de")
+    assert one.language.pair == [EN, DE] and changed
+    assert one.language.setLanguage("en")
+    assert one.language.pair == [EN, DE]
+    assert one.context.settings.other_language == "de"
+    assert AppContext.load(one.context.folders).settings.other_language == "de"
+    assert one.language.setLanguage("it")
+    assert one.language.setLanguage("en")
+    assert one.language.pair == [EN, IT]
+
+
+def test_the_pair_is_kept_for_each_user(make_set, tmp_path: Path) -> None:
+    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
+    for name in ("a", "b"):
+        one.users.create(name)
+    one.shell.chooseUser("a")
+    assert one.language.setLanguage("fr")
+    assert one.language.setLanguage("en")
+    ws = DataFolder(one.context.data_folder.path)
+    assert ws.user("a").settings.other_language == "fr"
+    assert ws.user("b").settings.other_language is None
+    assert one.language.pair == [EN, FR]
+    one.shell.chooseUser("b")
+    assert one.language.language == "en"
+    assert one.language.pair == [EN, FR]  # b remembers nothing: the app's last choice
+    assert one.language.setLanguage("de")
+    assert one.language.setLanguage("en")
+    assert one.language.pair == [EN, DE]
+    one.shell.chooseUser("a")
+    assert one.language.language == "en" and one.language.pair == [EN, FR]
+
+
+def test_leaving_a_language_for_english_remembers_it(make_set, tmp_path: Path) -> None:
+    one = make_set(i18n=install(tmp_path, "it", "fr"))
+    one.users.create("a")
+    one.shell.chooseUser("a")
+    ws = DataFolder(one.context.data_folder.path)
+    user = ws.user("a")
+    ws.save_settings(user, user.settings.__class__(name="a", language="fr"))
+    one.shell.chooseUser("a")
+    assert one.language.language == "fr"
+    assert ws.user("a").settings.other_language is None  # as saved before this field
+    assert one.language.setLanguage("en")
+    assert one.language.pair == [EN, FR]
+    assert ws.user("a").settings.other_language == "fr"
+    assert one.context.settings.other_language == "fr"

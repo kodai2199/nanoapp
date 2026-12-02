@@ -33,8 +33,15 @@ AppDialog {
 
     title: qsTr("Settings")
     width: parent ? Math.min(Theme.finderWidth + Theme.space7 * 2, parent.width - Theme.space6 * 2) : Theme.finderWidth
-    initialFocus: languageChoice
+    initialFocus: languageChoice.field
     onAboutToShow: root.message = ""
+
+    // Help cannot open over this sheet: F1 here opens the guide's page for Settings, when a guide ships.
+    Shortcut {
+        sequence: "F1"  // lint-ok: a key, not shown
+        enabled: root.opened && Shell.guideFile !== ""
+        onActivated: Shell.openGuide("settings")  // lint-ok: a guide page name, not shown
+    }
 
     AppMessage {
         objectName: "settingsMessage"
@@ -55,10 +62,10 @@ AppDialog {
             title: qsTr("Language")
             Layout.topMargin: Theme.space3
             Layout.bottomMargin: Theme.space3
-            AppSegmented {
+            AppComboBox {
                 id: languageChoice
                 objectName: "settingsLanguage"
-                label: qsTr("Language")
+                accessibleName: qsTr("Language")
                 currentValue: Language.language
                 model: Language.languages.map(entry => ({ value: entry.code, text: entry.name }))
                 implicitWidth: Theme.settingChoiceWidth

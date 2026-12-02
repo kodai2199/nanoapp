@@ -75,7 +75,10 @@ Module {
             type: "bool"
             Parameter { name: "value"; type: "QString" }
         }
-        Method { name: "openGuide" }
+        Method {
+            name: "openGuide"
+            Parameter { name: "page"; type: "QString" }
+        }
         Method {
             name: "saveWindowSize"
             Parameter { name: "width"; type: "int" }
@@ -212,8 +215,10 @@ Module {
         exportMetaObjectRevisions: [256]
         Property { name: "language"; type: "QString"; notify: "languageChanged"; index: 0; isReadonly: true }
         Property { name: "languages"; type: "QVariantList"; notify: "languagesChanged"; index: 1; isReadonly: true }
+        Property { name: "pair"; type: "QVariantList"; notify: "pairChanged"; index: 2; isReadonly: true }
         Signal { name: "languageChanged" }
         Signal { name: "languagesChanged" }
+        Signal { name: "pairChanged" }
         Method {
             name: "setLanguage"
             type: "bool"

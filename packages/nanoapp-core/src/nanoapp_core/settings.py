@@ -30,7 +30,8 @@ class AppSettings:
     ``data_folder`` is None for the default data folder (``SystemFolders.data``), which the
     caller chooses. ``last_user`` is a user's folder name. ``window`` is the main window's
     (width, height), None until one is saved. ``language`` is a language code of 2 to 8
-    letters, ``_`` or ``-``; None until one is chosen. ``font`` is ``"inter"`` (the typeface
+    letters, ``_`` or ``-``; None until one is chosen. ``other_language`` is the last
+    language other than English chosen (same form), for the side bar's switch. ``font`` is ``"inter"`` (the typeface
     the app ships) or ``"system"``. ``simulated`` shows the simulated instruments.
     """
 
@@ -38,6 +39,7 @@ class AppSettings:
     last_user: str | None = None
     window: tuple[int, int] | None = None
     language: str | None = None
+    other_language: str | None = None
     font: str = "inter"
     simulated: bool = False
 
@@ -95,6 +97,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.language = language
     elif language is not None:
         bad.append("language (a code of 2 to 8 letters, _ or -, or null)")
+    other_language = data.get("other_language")
+    if isinstance(other_language, str) and _LANGUAGE.fullmatch(other_language):
+        settings.other_language = other_language
+    elif other_language is not None:
+        bad.append("other_language (a code of 2 to 8 letters, _ or -, or null)")
     simulated = data.get("simulated")
     if isinstance(simulated, bool):
         settings.simulated = simulated
@@ -171,6 +178,10 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
     }
     if settings.language is not None:  # absent until chosen, as in older files
         data["language"] = settings.language
+    if (
+        settings.other_language is not None
+    ):  # absent until one is chosen, in older files
+        data["other_language"] = settings.other_language
     if settings.font != "inter":  # absent when it is the default, as in older files
         data["font"] = settings.font
     if settings.simulated:  # absent when off, in older files

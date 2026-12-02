@@ -103,6 +103,12 @@ ApplicationWindow {
     readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
         : Shell.section === "experiments" ? (win.showsExperimentPage ? experimentPage : experiments) : bench
 
+    // The guide page of the screen in hand (what Help's Open guide opens).
+    readonly property string guidePage: settings.opened ? "settings"  // lint-ok: guide page names, not shown
+        : !win.inProject ? "start"  // lint-ok: guide page names, not shown
+        : win.onRunPage ? "run"  // lint-ok: guide page names, not shown
+        : Shell.section
+
     // The key of each "Go to ..." command in the finder.
     readonly property var sectionKeys: ({ "section-bench": KeyLabels.ctrl1, "section-experiments": KeyLabels.ctrl2, "section-runs": KeyLabels.ctrl3 })  // lint-ok: command ids, not shown
 
@@ -448,6 +454,7 @@ ApplicationWindow {
     // The Help sheet, with the keys the status line shows now (taken before the focus moves into it).
     function openHelp() {
         help.hints = statusLine.hints
+        help.page = win.guidePage
         help.open()
     }
 

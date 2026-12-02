@@ -17,7 +17,7 @@ jobs:
   # passes only when every share of the tests passed.
   tests:
     name: Tests (${{ matrix.os }})
-    needs: test-shares
+    needs: [test-shares, coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -27,6 +27,10 @@ jobs:
     steps:
       - name: Every share of the tests passed
         run: test "${{ needs.test-shares.result }}" = success
+      # Coverage is measured on Linux only: its floor is part of the Linux check.
+      - name: Coverage is at its floor
+        if: matrix.os == 'ubuntu-latest'
+        run: test "${{ needs.coverage.result }}" = success
 
   test-shares:
     name: Tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
@@ -49,6 +53,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
+          # The app and the core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
       - name: Qt system libraries (Linux)
         if: runner.os == 'Linux'
         run: >
@@ -61,11 +67,14 @@ jobs:
       # crashes the worker and hides the failure.
       # On every core, but the five files that drive real plugin processes through the window run
       # alone after: under load their timing is not the test's business.
+      # Each share is a third of the tests: the floor applies to the three together (job Coverage).
       - name: Tests
         env:
           NANOAPP_TEST_SHARD: ${{ matrix.shard }}/3
+          COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
           uv run pytest -rs -n auto --tb=short
+          ${{ runner.os == 'Linux' && '--cov --cov-report= --cov-fail-under=0' || '' }}
           --ignore=tests/test_experiment_page_real.py
           --ignore=tests/test_experiment_page_queue_real.py
           --ignore=tests/test_whole_flow.py
@@ -73,8 +82,11 @@ jobs:
           --ignore=tests/test_tidy_flow.py
       - name: Tests with real plugin processes
         if: matrix.shard == 1
+        env:
+          COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
           uv run pytest -rs
+          ${{ runner.os == 'Linux' && '--cov --cov-append --cov-report= --cov-fail-under=0' || '' }}
           tests/test_experiment_page_real.py
           tests/test_experiment_page_queue_real.py
           tests/test_whole_flow.py
@@ -82,10 +94,46 @@ jobs:
           tests/test_tidy_flow.py
       - name: The app loads its window
         run: uv run nanoapp --check
+      - name: Keep this share's coverage
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: coverage-${{ matrix.shard }}.dat
+          if-no-files-found: error
+          retention-days: 7
       # Informative: a slow runner must not fail the build.
       - name: Call time across processes
         continue-on-error: true
         run: uv run python packages/nanoapp-core/tests/call_time.py
+
+  # The three Linux shares together, held to the floor in pyproject.toml. It runs whatever
+  # Windows and macOS did: a Linux share that failed uploaded nothing, and so fails it too.
+  coverage:
+    name: Coverage
+    needs: test-shares
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          # The app and the core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+      - name: Install the workspace
+        run: uv sync --locked
+      - name: Combine the shares
+        run: uv run coverage combine coverage-1.dat coverage-2.dat coverage-3.dat
+      - name: Coverage report
+        run: |
+          uv run coverage report --skip-covered --sort=cover --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+          uv run coverage report --skip-covered --sort=cover
 
   sdk:
     name: SDK (Python ${{ matrix.python }}, ${{ matrix.os }})
@@ -158,6 +206,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
+          # The app and the core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
       - name: Qt system libraries
         run: >
           sudo apt-get update && sudo apt-get install -y

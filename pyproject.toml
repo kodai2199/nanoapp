@@ -20,6 +20,7 @@ build-backend = "uv_build"
 dev = [
     "nanoapp-sdk",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.15.22",
 ]
@@ -43,3 +44,11 @@ pythonpath = ["."]
 "plugins/**" = "py311"
 "packages/nanoapp-core/tests/plugins/**" = "py311"
 "conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
+
+[tool.coverage.run]
+# The app, the core and the SDK as the tests import them. Code that runs inside a worker
+# process is not measured: the worker is a separate process.
+source_pkgs = ["nanoapp", "nanoapp_core", "nanoapp_sdk"]
+
+[tool.coverage.report]
+fail_under = 90

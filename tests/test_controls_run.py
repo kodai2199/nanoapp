@@ -760,8 +760,7 @@ def test_a_queue_row_asks_to_move_remove_and_edit(
     assert shown.window.property("removed") == 1
     shown.key(Qt.Key.Key_Return)
     assert shown.window.property("edited") == 1
-    shown.press(child_named(shown.find("subject"), "editLink"))
-    shown.release(child_named(shown.find("subject"), "editLink"))
+    shown.click(child_named(shown.find("subject"), "editLink"))
     assert shown.window.property("edited") == 2
 
 

@@ -20,3 +20,8 @@ examples/
 
 # Runs saved by "Try it" in the README
 /runs/
+
+# Coverage data from pytest --cov
+.coverage
+.coverage.*
+coverage-*.dat

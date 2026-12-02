@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.2</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-02</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.2</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-02</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.2 · Guide</h1>
   <p class="text-xl opacity-90 max-w-3xl">The app can do the whole example flow, but nothing written tells a newcomer how, and nothing tells an author how to write a plugin. This milestone ships <b>a guide with the app, in English and Italian, opened from Help</b>, in two parts: <b>Using nanoapp</b> for the people who measure, and <b>Writing plugins</b> for the people who add experiments and instruments. Needs M6.1. Serves A1 (an author needs nothing but the SDK and its guide) and A13 (the app speaks the user’s language). Roadmap: <a class="link" href="roadmap.html">M6.2</a>.</p>
   <div class="alert alert-info max-w-3xl"><span><b>Done when</b> (roadmap): a user who has never seen the app does the example flow from the guide alone; an author adds a working experiment from it.</span></div>
@@ -56,7 +56,7 @@
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th>#</th><th>Requirement</th><th>Checked by</th></tr></thead>
     <tbody>
-    <tr><th>G0</th><td>Before anything else, a proof that Zensical does what the guide needs: two pages in English and Italian, built with no network, opened from the disk (<code class="p">file://</code>) with links, pictures and search working; code included from a file; a name marked as the app’s. If one of these fails and cannot be worked around, the guide falls back to plain HTML (Q7 c) and this spec says so before step 1</td><td>The proof’s notes and the built pages, sent to you</td></tr>
+    <tr><th>G0</th><td>Before anything else, a proof that Zensical does what the guide needs: two pages in English and Italian, built with no network, opened from the disk (<code class="p">file://</code>) with links, pictures and search working; code included from a file; a name marked as the app’s. If one of these fails and cannot be worked around, the guide falls back to plain HTML (Q7 c) and this spec says so before step 1. <b>Done 2 Dec</b>: all pass with Zensical 0.1.4; search from the disk needs the <code class="p">iframe-worker</code> shim (MIT, 1.4 KB), kept in <code class="p">guide/assets/vendor/</code> instead of loaded from unpkg; shared pictures are copied in by the build, since a page cannot reach outside its own folder</td><td>The proof’s notes</td></tr>
     <tr><th>G1</th><td>The guide is written in Markdown under <code class="p">guide/</code> at the repository’s root, one site per language (<code class="p">guide/en/</code>, <code class="p">guide/it/</code>) sharing the stylesheet and pictures. One command builds both into <code class="p">src/nanoapp/guide/</code> with an <code class="p">index.html</code> that sends to the app’s language. The built site is not committed (it is generated); the build needs no network. Zensical is a dev dependency only: the app does not need it to show the guide</td><td>The build in CI on the three systems; a test that the built pages load nothing from outside the folder but links marked external</td></tr>
     <tr><th>G2</th><td>Both languages have the same pages, with the same anchors; a page missing in a language fails the check</td><td>Test that compares the two sources</td></tr>
     <tr><th>G3</th><td>Every link inside the built guide lands on a page and an anchor that exist; every picture named exists</td><td>Test over the built site</td></tr>
@@ -67,6 +67,7 @@
     <tr><th>G8</th><td>The guide ships with the app: the build runs before packaging, the built package holds the guide, and an installed app finds it</td><td>CI builds the guide, then the wheel, and lists the guide in it</td></tr>
     <tr><th>G9</th><td>Done when, users: a fresh agent given only Using nanoapp follows it step by step to drive the window off screen (the test helpers, mouse and keys), from choosing a user to an exported file, on the simulated source meter; every place the guide left it guessing is fixed in the guide or the app. Then you, or a colleague who has never seen the app, walk it once on screen</td><td>The agent’s flow test and its notes, kept with the plan</td></tr>
     <tr><th>G10</th><td>Done when, authors: a fresh agent given only Writing plugins and the SDK writes a new experiment (not the example) in a new folder, syncs, tests it, and runs it through the core on the simulated source meter</td><td>The agent’s notes; the plugin it wrote, run once</td></tr>
+    <tr><th>G12</th><td>More languages fit the window (Q8): Settings picks the language from a drop-down list of every language, each in its own name. The side bar’s switch holds two: EN and the last language other than English the user chose, remembered with their settings (<code class="p">other_language</code>); IT when none was chosen; EN alone when no other language is installed. Choosing a language in Settings or the finder puts it on the switch</td><td>Bridge tests on the pair; screen and geometry tests with two, three and six languages, in English and Italian</td></tr>
     <tr><th>G11</th><td>On every merge to master the guide is built and published on GitHub Pages (<code class="p">kodai2199.github.io/nanoapp</code>), both languages; the copy in the app stays the one that works offline</td><td>The Pages job on master, after you turn Pages on</td></tr>
     </tbody>
   </table></div>
@@ -84,6 +85,7 @@
     <tr><th>Q4</th><td>Which page does Open guide open?</td><td><b>The page of the screen in hand</b> (G4)</td></tr>
     <tr><th>Q5</th><td>Pictures?</td><td><b>Yes</b>, from the picture tool (G7)</td></tr>
     <tr><th>Q6</th><td>Which plugin does Writing plugins walk through?</td><td><b>A new small example, IV curve</b> (G6)</td></tr>
+    <tr><th>Q8</th><td>The language switches with more than two languages (seen with six: Settings cuts every name, the side bar shows dots)</td><td><b>Settings: a drop-down list. Side bar: EN and the last other language chosen, IT by default</b> (G12)</td></tr>
     <tr><th>Q7</th><td>MkDocs and GitHub Pages?</td><td><b>Markdown built by Zensical, shipped with the app and on GitHub Pages</b>, one site per language, after a proof (G0, G1, G11); plain HTML is the fallback</td></tr>
     </tbody>
   </table></div>
@@ -111,6 +113,7 @@
     <thead><tr><th>When</th><th>Decision</th><th>Source</th></tr></thead>
     <tbody>
     <tr><th>Roadmap, 28 Nov</th><td>An HTML guide shipped with the app, opened from Help, in English and Italian, for users and authors</td><td>Roadmap M6.2</td></tr>
+    <tr><th>Review, 2 Dec</th><td>Q8 Settings picks the language from a list; the side bar holds EN and the last other language (IT by default). The iframe-worker shim is kept in the repository (G0)</td><td>Giulio, in chat</td></tr>
     <tr><th>Review, 2 Dec</th><td>Q7 Markdown built by Zensical, shipped and on GitHub Pages, after a proof; plain HTML is the fallback</td><td>Giulio, in Lavish</td></tr>
     <tr><th>Review, 2 Dec</th><td>Q1 shipped, in the browser; Q2 plain HTML (open again in Q7); Q3 both parts in both languages; Q4 the page of the screen in hand; Q5 pictures from the picture tool; Q6 a new IV curve example</td><td>Giulio, in Lavish</td></tr>
     <tr><th>M6, 29 Nov</th><td>Help gets an Open guide button that appears once <code class="p">guide/index.html</code> ships, and opens it in the system’s browser</td><td>M6 as built</td></tr>
@@ -122,7 +125,8 @@
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-02T08:30:00Z", "summary": "First draft, for review" },
  { "id": "r2", "label": "Version 0.2", "timestamp": "2026-12-02T09:00:00Z", "summary": "Q1–Q6 answered; Q7 asks about MkDocs and GitHub Pages" },
- { "id": "r3", "label": "Version 1.0", "timestamp": "2026-12-02T09:30:00Z", "summary": "Q7 answered: Zensical, shipped and on Pages; requirements G0–G11" }]
+ { "id": "r3", "label": "Version 1.0", "timestamp": "2026-12-02T09:30:00Z", "summary": "Q7 answered: Zensical, shipped and on Pages; requirements G0–G11" },
+ { "id": "r4", "label": "Version 1.1", "timestamp": "2026-12-02T10:40:00Z", "summary": "G0 done; Q8 and G12: language switches for more languages" }]
 </script>
 <script>
   function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }

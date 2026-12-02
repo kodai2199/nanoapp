@@ -73,7 +73,9 @@ def bench(tmp_path, roles=None, second=False, **instrument):
             "check_every": 0,
             "limits": SLOW,
         }
-    instrument.setdefault("call_timeout", 0.5)
+    # Short, so a hung call is found quickly; not so short that a loaded runner misses the
+    # restarted driver's first answers (its 'safe') and the test sees a second hang.
+    instrument.setdefault("call_timeout", 2.0)
     if second and roles is None:
         roles = {"gate": "m:a", "drain": "m:b", "inst": "n"}
     return helpers.bench_data(

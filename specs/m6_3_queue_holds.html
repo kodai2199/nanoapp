@@ -84,7 +84,7 @@
       <ul class="list-disc pl-5 space-y-1">
         <li>the window title begins <b>Held ·</b>, so the taskbar and the window switcher say it;</li>
         <li>the taskbar entry asks for attention (it flashes on Windows, bounces on macOS, is marked urgent on Linux) until you come back to the window;</li>
-        <li>a desktop notification says what happened, for example <i>“Queue held: run 3 of 5 waits, held here as you asked.”</i> Clicking it brings the window forward. It is sent only when the window is not the one in front.</li>
+        <li>a desktop notification says what happened, for example <i>“Queue held. Run 3 of 5 waits. Held here, as you asked.”</i> Clicking it brings the window forward. It is sent only when the window is not the one in front.</li>
       </ul>
     </div>
   </div>
@@ -168,7 +168,7 @@
 
     <figure class="space-y-2 min-w-0 lg:col-span-2">
       <div class="mock flex flex-wrap gap-6 items-center">
-        <div class="toast space-y-1"><div class="text-sm" style="opacity:.7">NanoApp</div><b>Queue held</b><div class="text-sm">Run 3 of 5 waits: held here, as you asked.</div></div>
+        <div class="toast space-y-1"><div class="text-sm" style="opacity:.7">NanoApp</div><b>Queue held</b><div class="text-sm">Run 3 of 5 waits. Held here, as you asked.</div></div>
         <div class="space-y-1"><div class="muted text-sm">Window title</div><div class="field"><b>Held</b> · NanoApp - Graphene FETs</div><div class="field">Run 2 of 5 · NanoApp - Graphene FETs</div></div>
       </div>
       <figcaption class="text-sm opacity-75">D. The notification and the title. The system draws the notification in its own style.</figcaption>
@@ -207,7 +207,7 @@
         <li><code>hold_after(on)</code> stays, now meaning “a hold point at the top”; <code>QueueView.hold_after</code> is read from the list.</li>
         <li><code>add_series(…, wait_between=False)</code>.</li>
         <li>New hold code <code>point</code>; <code>proceed()</code> drops the point it held at.</li>
-        <li>The leftovers the survey found (<code>_dropped</code> set twice, an unused <code>_hold</code>) go.</li>
+        <li>The leftover the survey found (<code>_dropped</code> set twice) goes.</li>
       </ul>
     </div>
     <div class="card bg-base-200 p-5 space-y-2 min-w-0">
@@ -284,12 +284,12 @@
       <tr><td>Series sheet</td><td>Wait for me between runs</td><td>Aspettami tra una misura e l’altra</td></tr>
       <tr><td>Series preview</td><td>%n runs, holding between them</td><td>%n misure, con un’attesa tra l’una e l’altra</td></tr>
       <tr><td>Notification</td><td>Queue held</td><td>Coda in attesa</td></tr>
-      <tr><td>Notification</td><td>Run 3 of 5 waits: held here, as you asked.</td><td>La misura 3 di 5 aspetta: in attesa qui, come hai chiesto.</td></tr>
+      <tr><td>Notification</td><td>Run 3 of 5 waits. Held here, as you asked.</td><td>La misura 3 di 5 aspetta. In attesa qui, come hai chiesto.</td></tr>
       <tr><td>Notification</td><td>Queue done: 5 runs</td><td>Coda finita: 5 misure</td></tr>
       <tr><td>Settings</td><td>Tell me when the queue holds or ends</td><td>Avvisami quando la coda si mette in attesa o finisce</td></tr>
     </tbody>
   </table></div>
-  <p class="text-sm opacity-75 max-w-3xl">The texts for the other hold reasons (stopped, failed, not safe, refused) are today’s; the notification reuses them after “La misura 3 di 5 aspetta:”. The plan’s review step reads every new Italian text in place, in the pictures.</p>
+  <p class="text-sm opacity-75 max-w-3xl">The texts for the other hold reasons (stopped, failed, not safe, refused) are today’s; the notification puts them after “La misura 3 di 5 aspetta.”, as a sentence of their own. The plan’s review step reads every new Italian text in place, in the pictures.</p>
 </section>
 
 <section class="space-y-3" id="decisions">

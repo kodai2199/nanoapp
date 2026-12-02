@@ -54,11 +54,15 @@ Apri la misura e premi **Esporta…**{.ui} (<kbd>Ctrl E</kbd>). Scegli una di qu
 I file vanno nella cartella `exports` dentro la cartella della misura. Un messaggio dice **Esportato:** e il nome, con un pulsante
 **Mostra**{.ui} che apre la cartella. NanoApp non sovrascrive mai un file: una seconda esportazione fa `points (2).csv`.
 
+Su disco la struttura è `<cartella dei dati>/<utente>/<progetto>/<cartella della misura>/exports/`. La cartella dei dati si vede
+in **Impostazioni**{.ui}, sotto **Cartella dei dati**{.ui} (vedi [La cartella dei dati](settings.md#data-folder)).
+
 Puoi anche esportare dalla lista senza aprire la misura: fai clic destro e scegli il formato. NanoApp apre la misura, scrive il
 file e la richiude.
 
-Per scrivere il CSV e il PNG di ogni misura senza chiedere, usa **Dopo ogni misura scrivi anche**{.ui} nelle
-[Impostazioni](settings.md#settings).
+Per un utente nuovo **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings) parte con **CSV**{.ui} e
+**PNG**{.ui} accesi, quindi ogni misura ha già `points.csv` e il suo grafico in PNG in `exports` prima che tu esporti qualcosa.
+Esportare di nuovo lo stesso formato fa `points (2).csv`. Spegni gli interruttori lì se vuoi i file solo quando li chiedi.
 
 Anche la lista si può esportare: **Esporta l'elenco**{.ui} offre **Esporta come CSV**{.ui} ed **Esporta come Feather**{.ui}. Scrive
 `runs.csv` o `runs.feather` nella cartella del progetto, con una riga per ogni misura elencata adesso, quindi un filtro lo rende

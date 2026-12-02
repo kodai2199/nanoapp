@@ -22,7 +22,9 @@ Una scheda mostra:
   canali sul [banco di misura](bench.md#roles);
 - una riga che dice se può partire, con un punto: **Pronto**{.ui} in verde, oppure in ambra con il motivo per cui non può, e un
   link che ti porta a sistemarlo;
-- l'etichetta **Ultimo aperto**{.ui} su quello che hai aperto per ultimo. La lista parte con quello selezionato.
+- l'etichetta **Ultimo aperto**{.ui} sull'esperimento che hai eseguito per ultimo in questo progetto. La lista si apre con quella scheda
+  selezionata, o con la prima se il progetto non ha ancora misure (le schede seguono l'ordine dei nomi dei plugin). Potrebbe non essere
+  quella che vuoi: fai clic sulla scheda, oppure spostati con <kbd>↑</kbd> <kbd>↓</kbd>.
 
 I motivi che puoi incontrare, e che cosa fare:
 

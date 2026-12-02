@@ -45,6 +45,9 @@ banco dice in quali cartelle NanoApp cerca, e **Aggiorna**{.ui} cerca di nuovo. 
 3. Scegline uno. Il pannello compila **Modello**{.ui}, **Indirizzo**{.ui} e un **Nome**{.ui}, `smu1` per il primo source meter.
 4. Cambia il nome, se vuoi. Premi **Aggiungi**{.ui} (<kbd>↵</kbd>).
 
+Un nuovo strumento dice **Non connesso**{.ui} finché non scegli uno dei suoi canali per un ruolo: sceglierlo connette lo
+strumento (vedi [Dare un canale ai ruoli](#roles)).
+
 ![Il pannello Aggiungi strumento, qui alla seconda aggiunta: SIM::1 è già sul banco e il nome suggerito è smu2](../assets/pictures/bench-add.png)
 
 Uno strumento già presente sul banco è segnato **già presente**{.ui} e non si può scegliere di nuovo. **Cerca di nuovo**{.ui}
@@ -79,8 +82,8 @@ drain: scegli il canale per ciascuno."
 
 Per ogni ruolo:
 
-1. Apri la lista **Canale**{.ui}. Mostra ogni canale di ogni strumento sul banco, per esempio
-   `smu1 · canale a · Simulato`.
+1. Apri la lista **Canale**{.ui}: la casella sotto l'etichetta **Canale**{.ui} sulla scheda del ruolo. Mostra **Nessuno**{.ui} finché il ruolo
+   è vuoto. Elenca ogni canale di ogni strumento sul banco, per esempio `smu1 · canale a · Simulato`.
 2. Scegline uno. NanoApp salva subito la tua scelta. Scegli **Nessuno**{.ui} per lasciare di nuovo vuoto il ruolo.
 
 Per l'esempio, imposta `gate` su `smu1 · canale a` e `drain` su `smu1 · canale b`. Due ruoli non possono condividere un canale.

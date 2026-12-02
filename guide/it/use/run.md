@@ -32,6 +32,9 @@ fa <kbd>Ctrl ↵</kbd> in qualsiasi altro punto della pagina.
 2. Compila il modulo.
 3. Premi **Avvia**{.ui}, oppure premi <kbd>Ctrl ↵</kbd>.
 
+Subito dopo l'apertura della pagina, **Avvia**{.ui} resta inattivo per un attimo mentre NanoApp controlla il modulo; si accende
+quando i valori vanno bene.
+
 L'etichetta accanto al titolo passa da **Avvio**{.ui} a **In corso**{.ui}. Mentre la misura va:
 
 - Il modulo è bloccato. La sua scheda dice **Bloccato durante la misura**{.ui}. Restano modificabili solo le note
@@ -127,8 +130,10 @@ I dati vengono salvati mentre la misura va; non c'è niente da salvare a mano. Q
 - **Mostra nel gestore file**{.ui}: apre la cartella della misura.
 - **Apri in Misure**{.ui}: apre la misura nella [lista delle misure](runs.md).
 
-Se hai attivato **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings), la riga del risultato dice
-anche "salvata come CSV e PNG".
+Per un utente nuovo **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings) ha **CSV**{.ui} e **PNG**{.ui}
+accesi. Allora la riga del risultato dice "salvata come CSV e PNG", e la cartella `exports` della misura contiene già
+`points.csv` e il grafico in PNG prima che tu esporti qualcosa. **Esporta come…**{.ui} di nuovo scrive `points (2).csv`, perché
+NanoApp non sovrascrive mai un file. Se hai spento gli interruttori, lì non viene scritto niente finché non esporti.
 
 ## La coda {#queue}
 

@@ -43,6 +43,9 @@ bench says in which folders NanoApp looks, and **Refresh**{.ui} looks again. See
 3. Choose one. The sheet fills in **Model**{.ui}, **Address**{.ui} and a **Name**{.ui}, `smu1` for the first source meter.
 4. Change the name if you like. Press **Add**{.ui} (<kbd>↵</kbd>).
 
+A new instrument says **Not connected**{.ui} until you choose one of its channels for a role: choosing it connects the
+instrument (see [Give roles channels](#roles)).
+
 ![The Add instrument sheet, here a second add: SIM::1 is already on the bench and the suggested name is smu2](../assets/pictures/bench-add.png)
 
 An instrument already on the bench is marked **already here**{.ui} and cannot be chosen again. **Search again**{.ui} asks
@@ -76,8 +79,8 @@ each."
 
 For each role:
 
-1. Open the **Channel**{.ui} list. It shows every channel of every instrument on the bench, for example
-   `smu1 · channel a · Simulated`.
+1. Open the **Channel**{.ui} list: the box under the label **Channel**{.ui} on the role's card. It shows **None**{.ui} while the role
+   is empty. It lists every channel of every instrument on the bench, for example `smu1 · channel a · Simulated`.
 2. Choose one. NanoApp saves your choice at once. Choose **None**{.ui} to leave the role empty again.
 
 For the example, set `gate` to `smu1 · channel a` and `drain` to `smu1 · channel b`. Two roles cannot share a channel. A channel that another role holds shows that role's name in brackets, and the arrow keys

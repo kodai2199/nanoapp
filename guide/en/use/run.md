@@ -30,6 +30,9 @@ the same as <kbd>Ctrl ↵</kbd> anywhere else on the page does.
 2. Fill in the form.
 3. Press **Start**{.ui}, or press <kbd>Ctrl ↵</kbd>.
 
+Right after the page opens, **Start**{.ui} stays inactive for a moment while NanoApp checks the form; it lights up when the
+values are fine.
+
 The tag beside the title goes through **Starting**{.ui} to **Running**{.ui}. While it runs:
 
 - The form is locked. Its card says **Locked while measuring**{.ui}. Only the notes stay editable (**Notes stay editable**{.ui}).
@@ -121,8 +124,10 @@ The data is saved while the run goes; there is nothing to save by hand. When the
 - **Show in the file manager**{.ui}: opens the run's folder.
 - **Open in Runs**{.ui}: opens the run in the [list of runs](runs.md).
 
-If you turned on **After each run also write**{.ui} in [Settings](settings.md#settings), the result line also says "saved as CSV
-and PNG".
+For a new user **After each run also write**{.ui} in [Settings](settings.md#settings) has **CSV**{.ui} and **PNG**{.ui} on.
+Then the result line says "saved as CSV and PNG", and the run's `exports` folder already holds `points.csv` and the plot as
+PNG before you export anything. **Export as…**{.ui} again writes `points (2).csv`, because NanoApp never overwrites a file.
+If you turned the switches off, nothing is written there until you export.
 
 ## The queue {#queue}
 

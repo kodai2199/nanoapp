@@ -59,8 +59,9 @@ A project's own menu (the three dots, or a right click) has **Open**{.ui}, **Ren
 not open. Like a user, a project goes to the system's trash, not out of existence.
 
 Inside a project the side bar shows three sections under **In this project**{.ui}: **Bench**{.ui} (<kbd>1</kbd>),
-**Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui} (<kbd>3</kbd>). To go back to the projects, press
-**All projects**{.ui} or <kbd>Esc</kbd>. If an instrument is not at zero volts, NanoApp brings it to zero first and shows
+**Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui} (<kbd>3</kbd>). **All projects**{.ui} in the side bar leaves the project at once. <kbd>Esc</kbd> goes back one level: from an experiment's page
+to the list of experiments, and from an open run in Runs to the list of runs (then it clears a selection and the filter); from
+the Bench, the list of experiments and the list of runs it leaves the project. If an instrument is not at zero volts, NanoApp brings it to zero first and shows
 you that it is doing so; see [All outputs to 0 V](bench.md#zero).
 
 If you forget how the pieces fit, press the **?** button in the side bar (<kbd>F1</kbd>). **Help**{.ui} explains them in

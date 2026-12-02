@@ -22,7 +22,9 @@ A card shows:
   gave channels on the [bench](bench.md#roles);
 - one line that says if it can start, with a dot: green **Ready**{.ui}, or amber with the reason it cannot, and a link that
   takes you to fix it;
-- a tag **Last opened**{.ui} on the one you opened last. The list starts with that one selected.
+- tag **Last opened**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with the first
+  card when the project has no run yet (cards follow the order of the plugins' names). It may not be the one you want: click the
+  card, or move with <kbd>↑</kbd> <kbd>↓</kbd>.
 
 The reasons you can meet, and what to do:
 

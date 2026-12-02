@@ -14,7 +14,7 @@ guide at this page.
 | **Appearance**{.ui} | **System**{.ui} follows your computer; **Light**{.ui} and **Dark**{.ui} stay as chosen. Kept for each user. |
 | **Font**{.ui} | **Inter**{.ui} is the typeface that ships with NanoApp and looks the same on every computer. **System**{.ui} uses your computer's. |
 | **Simulated instruments**{.ui} | **On**{.ui} lets you add the simulated source meter, for training and for trying an experiment before touching a sample. Everything made with it is tagged **Simulated**{.ui}. **Off**{.ui} hides it. |
-| **After each run also write**{.ui} | Two switches, **CSV**{.ui} and **PNG**{.ui}. When on, NanoApp writes that file by itself each time a run ends. Kept for each user. |
+| **After each run also write**{.ui} | Two switches, **CSV**{.ui} and **PNG**{.ui}, both on for a new user. When on, NanoApp writes that file by itself each time a run ends, into the run's `exports` folder. Kept for each user. |
 | **Data folder**{.ui} | Where NanoApp keeps everything you make. See [The data folder](#data-folder). |
 
 The sun and moon switch at the bottom of the side bar is a shortcut for **Light**{.ui} and **Dark**{.ui}. The finder (<kbd>Ctrl K</kbd>) also
@@ -27,6 +27,9 @@ If an instrument is away from zero volts, NanoApp brings it to zero first.
 
 **Data folder**{.ui} shows the path. NanoApp keeps your users, projects and runs in it. By default it is a folder in your user
 area; the page shows where.
+
+Inside it the layout is `<data folder>/<user>/<project>/<run folder>/`, and each run folder has an `exports` folder for the
+files you export.
 
 - **Show folder**{.ui} opens it in the file manager.
 - **Change…**{.ui} opens a window to choose another folder, **Choose the data folder**{.ui}. NanoApp needs to be allowed to write there.

@@ -48,11 +48,15 @@ Open the run and press **Export…**{.ui} (<kbd>Ctrl E</kbd>). Choose one of:
 The files go into the folder `exports` inside the run's folder. A message says **Exported:** and the name, with a **Show**{.ui}
 button that opens the folder. NanoApp never overwrites a file: a second export makes `points (2).csv`.
 
+On disk the layout is `<data folder>/<user>/<project>/<run folder>/exports/`. The data folder is shown in **Settings**{.ui},
+under **Data folder**{.ui} (see [The data folder](settings.md#data-folder)).
+
 You can also export from the list without opening the run: right-click it and choose the format. NanoApp opens the run, writes the
 file and closes it again.
 
-To write the CSV and the PNG of every run without asking, use **After each run also write**{.ui} in
-[Settings](settings.md#settings).
+For a new user **After each run also write**{.ui} in [Settings](settings.md#settings) starts with **CSV**{.ui} and **PNG**{.ui}
+on, so every run already has `points.csv` and its plot as PNG in `exports` before you export anything. Exporting the
+same format again makes `points (2).csv`. Turn the switches off there if you want files only when you ask.
 
 The list itself can be exported: **Export the list**{.ui} offers **Export as CSV**{.ui} and **Export as Feather**{.ui}. It writes
 `runs.csv` or `runs.feather` in the project's folder, with a row for each run now listed, so a filter makes it shorter. With **All projects**{.ui} chosen, the file is still written in the folder of the project you have open, and holds every run listed.

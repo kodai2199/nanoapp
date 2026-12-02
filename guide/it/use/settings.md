@@ -14,7 +14,7 @@ questo pannello apre la guida a questa pagina.
 | **Aspetto**{.ui} | **Sistema**{.ui} segue il tuo computer; **Chiaro**{.ui} e **Scuro**{.ui} restano come li scegli. Conservato per ogni utente. |
 | **Carattere**{.ui} | **Inter**{.ui} è il carattere che arriva con NanoApp e ha lo stesso aspetto su ogni computer. **Sistema**{.ui} usa quello del tuo computer. |
 | **Strumenti simulati**{.ui} | **Attivo**{.ui} ti lascia aggiungere il source meter simulato, per allenarti e per provare un esperimento prima di toccare un campione. Tutto quello che fai con lui porta l'etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
-| **Dopo ogni misura scrivi anche**{.ui} | Due interruttori, **CSV**{.ui} e **PNG**{.ui}. Quando sono accesi, NanoApp scrive quel file da solo ogni volta che una misura finisce. Conservato per ogni utente. |
+| **Dopo ogni misura scrivi anche**{.ui} | Due interruttori, **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Quando sono accesi, NanoApp scrive quel file da solo ogni volta che una misura finisce, nella cartella `exports` della misura. Conservato per ogni utente. |
 | **Cartella dei dati**{.ui} | Dove NanoApp conserva tutto quello che fai. Vedi [La cartella dei dati](#data-folder). |
 
 L'interruttore con il sole e la luna in fondo alla barra laterale è una scorciatoia per **Chiaro**{.ui} e **Scuro**{.ui}. Anche
@@ -27,6 +27,9 @@ Se uno strumento è lontano da zero volt, NanoApp lo porta prima a zero.
 
 **Cartella dei dati**{.ui} mostra il percorso. NanoApp conserva lì i tuoi utenti, i progetti e le misure. Per impostazione
 predefinita è una cartella nella tua area utente; la pagina mostra dove.
+
+Dentro c'è questa struttura: `<cartella dei dati>/<utente>/<progetto>/<cartella della misura>/`, e ogni cartella di misura ha una
+cartella `exports` per i file che esporti.
 
 - **Mostra cartella**{.ui} la apre nel gestore file.
 - **Cambia…**{.ui} apre una finestra per scegliere un'altra cartella, **Scegli la cartella dei dati**{.ui}. NanoApp deve avere il

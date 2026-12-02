@@ -28,8 +28,10 @@ Dentro un progetto, questi funzionano in ogni sezione:
 |---|---|
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Vanno a **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
 | <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | Lo stesso, e funzionano anche mentre scrivi in un campo, dove una cifra semplice verrebbe scritta. |
-| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro: da una misura, alla lista; dalle liste, fuori dal progetto. |
+| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro di un livello: dalla pagina di un esperimento alla lista degli esperimenti, da una misura aperta alla lista delle misure; dal Banco di misura e dalle liste, fuori dal progetto. |
 | <kbd>Ctrl I</kbd> | Aggiunge uno strumento. |
+
+**Tutti i progetti**{.ui} nella barra laterale lascia subito il progetto, da qualunque sezione.
 
 ## Schermata per schermata {#by-screen}
 

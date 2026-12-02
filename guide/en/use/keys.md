@@ -26,8 +26,10 @@ Inside a project, these work on every section:
 |---|---|
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
 | <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | The same, and they also work while you type in a field, where a plain digit would be typed. |
-| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back: from a run, to the list; from the lists, out of the project. |
+| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back one level: from an experiment's page to the list of experiments, from an open run to the list of runs; from the Bench and from the lists, out of the project. |
 | <kbd>Ctrl I</kbd> | Add an instrument. |
+
+**All projects**{.ui} in the side bar leaves the project at once, from any section.
 
 ## Screen by screen {#by-screen}
 

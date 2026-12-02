@@ -62,8 +62,9 @@ Il menu di un progetto (i tre puntini, oppure il clic destro) ha **Apri**{.ui}, 
 aperto. Come un utente, anche un progetto va nel cestino del sistema e non sparisce per sempre.
 
 Dentro un progetto la barra laterale mostra tre sezioni sotto **In questo progetto**{.ui}: **Banco di misura**{.ui} (<kbd>1</kbd>),
-**Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>). Per tornare ai progetti premi
-**Tutti i progetti**{.ui} oppure <kbd>Esc</kbd>. Se uno strumento non è a zero volt, NanoApp lo porta prima a zero e ti fa
+**Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>). **Tutti i progetti**{.ui} nella barra laterale lascia subito il progetto. <kbd>Esc</kbd> torna indietro di un livello: dalla pagina di
+un esperimento alla lista degli esperimenti, e da una misura aperta in Misure alla lista delle misure (poi toglie la selezione e il
+filtro); dal Banco di misura, dalla lista degli esperimenti e dalla lista delle misure lascia il progetto. Se uno strumento non è a zero volt, NanoApp lo porta prima a zero e ti fa
 vedere che lo sta facendo; vedi [Tutte le uscite a 0 V](bench.md#zero).
 
 Se dimentichi come stanno insieme i pezzi, premi il pulsante **?** nella barra laterale (<kbd>F1</kbd>). **Aiuto**{.ui} li

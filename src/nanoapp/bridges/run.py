@@ -1318,6 +1318,8 @@ class Run(Bridge):
             log.exception("The run view was not read")
             return
         self._apply(view)
+        if self._d["blocker"].get("code") == "run-active" and not self._d["busy"]:
+            self._schedule()  # the core says so once it lets the control go: check again
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()

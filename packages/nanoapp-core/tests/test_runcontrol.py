@@ -308,6 +308,35 @@ def test_a_run_from_start_to_the_loan_back(control):
     assert not {o.ref: o for o in b.rc.offers()}[ref("sweep")].blockers
 
 
+def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active(
+    control,
+):
+    b = control()
+    request = tagged(drain_v="0,25")
+    seen, told_after_end = [], []
+    real = b.rc._on_change
+
+    def notice():
+        real()
+        blockers = b.rc.check(request)[2]
+        seen.append([x.code for x in blockers])
+        if ended:
+            told_after_end.append([x.code for x in blockers])
+
+    ended = []
+    b.rc._on_change = notice
+    b.rc.on_ended(lambda result: ended.append(result))
+    b.rc.start(request)
+    b.rc.wait(WAIT)
+    deadline = time.monotonic() + WAIT
+    while time.monotonic() < deadline and not any(
+        "run-active" not in codes for codes in told_after_end
+    ):
+        time.sleep(0.01)
+    assert ended and told_after_end, "no change notice after the ending"
+    assert "run-active" not in told_after_end[-1]  # the control is free in the last one
+
+
 def test_points_and_log_lines_are_delivered_as_they_arrive(control):
     b = control()
     run = b.rc.start(Request(ref("prints"), {}))

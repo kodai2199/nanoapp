@@ -1,0 +1,53 @@
+# The en guide. `scripts/guide.py` stages the sources and assets beside this file's copy (docs/, site/)
+# and replaces @REPO@ with the repository's absolute path.
+[project]
+site_name = "nanoapp guide"
+docs_dir = "docs"
+site_dir = "site"
+# Plain file links: the pages are opened from disk (file://), where a folder URL does not resolve.
+use_directory_urls = false
+extra_css = ["assets/guide.css"]
+nav = [
+  { "Contents" = "index.md" },
+  { "Using nanoapp" = [
+      { "First run" = "use/start.md" },
+      { "The bench" = "use/bench.md" },
+      { "Experiments" = "use/experiments.md" },
+      { "A run" = "use/run.md" },
+      { "Your runs" = "use/runs.md" },
+      { "Settings and languages" = "use/settings.md" },
+      { "Keys" = "use/keys.md" },
+      { "When something goes wrong" = "use/problems.md" },
+  ] },
+  { "Writing plugins" = [
+      { "A plugin is a folder" = "write/index.md" },
+      { "Your first experiment" = "write/first-experiment.md" },
+      { "A driver" = "write/driver.md" },
+      { "Testing" = "write/testing.md" },
+      { "Labels in several languages" = "write/languages.md" },
+      { "Reference" = "write/reference.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+# No web font: nothing may load from the network.
+font = false
+features = ["search.highlight"]
+
+# Writes search.js, so search works from disk (the index is read through a script tag, not fetched).
+[project.plugins.offline]
+
+[project.extra]
+# The search worker needs a shim from file://. The offline plugin would load it from unpkg; our copy
+# (MIT, guide/assets/vendor/iframe-worker) replaces it, so the built pages reference no outside script.
+polyfills = [{ path = "assets/vendor/iframe-worker/shim.js" }]
+
+[project.markdown_extensions]
+attr_list = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.superfences = {}
+# Code samples come from the example plugin's files; a missing file or section fails the build.
+pymdownx.snippets.base_path = ['@REPO@']
+pymdownx.snippets.check_paths = true

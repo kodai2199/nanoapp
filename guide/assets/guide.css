@@ -1,0 +1,8 @@
+/* A name the app shows (a button, a screen, a key): marked **Name**{.ui} in the Markdown. */
+.ui {
+  padding: 0 0.3em;
+  border: 1px solid var(--md-default-fg-color--lightest, #ccc);
+  border-radius: 0.25em;
+  font-weight: 600;
+  white-space: nowrap;
+}

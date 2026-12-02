@@ -1,0 +1,5 @@
+# picture name = view of the picture tool (`python -m nanoapp.shots`); `scripts/guide.py pictures` remakes them all.
+# Each page shows it as `assets/pictures/<name>.png`, whatever the language.
+start = "start"
+bench-add = "bench-add"
+help-project = "help-project"

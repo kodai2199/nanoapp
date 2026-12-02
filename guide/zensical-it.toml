@@ -1,0 +1,53 @@
+# The it guide. `scripts/guide.py` stages the sources and assets beside this file's copy (docs/, site/)
+# and replaces @REPO@ with the repository's absolute path.
+[project]
+site_name = "Guida di nanoapp"
+docs_dir = "docs"
+site_dir = "site"
+# Plain file links: the pages are opened from disk (file://), where a folder URL does not resolve.
+use_directory_urls = false
+extra_css = ["assets/guide.css"]
+nav = [
+  { "Indice" = "index.md" },
+  { "Usare nanoapp" = [
+      { "Il primo avvio" = "use/start.md" },
+      { "Il banco di misura" = "use/bench.md" },
+      { "Esperimenti" = "use/experiments.md" },
+      { "Una misura" = "use/run.md" },
+      { "Le tue misure" = "use/runs.md" },
+      { "Impostazioni e lingue" = "use/settings.md" },
+      { "Tasti" = "use/keys.md" },
+      { "Quando qualcosa va storto" = "use/problems.md" },
+  ] },
+  { "Scrivere plugin" = [
+      { "Un plugin è una cartella" = "write/index.md" },
+      { "Il tuo primo esperimento" = "write/first-experiment.md" },
+      { "Un driver" = "write/driver.md" },
+      { "Collaudo" = "write/testing.md" },
+      { "Etichette in più lingue" = "write/languages.md" },
+      { "Riferimento" = "write/reference.md" },
+  ] },
+]
+
+[project.theme]
+language = "it"
+# No web font: nothing may load from the network.
+font = false
+features = ["search.highlight"]
+
+# Writes search.js, so search works from disk (the index is read through a script tag, not fetched).
+[project.plugins.offline]
+
+[project.extra]
+# The search worker needs a shim from file://. The offline plugin would load it from unpkg; our copy
+# (MIT, guide/assets/vendor/iframe-worker) replaces it, so the built pages reference no outside script.
+polyfills = [{ path = "assets/vendor/iframe-worker/shim.js" }]
+
+[project.markdown_extensions]
+attr_list = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.superfences = {}
+# Code samples come from the example plugin's files; a missing file or section fails the build.
+pymdownx.snippets.base_path = ['@REPO@']
+pymdownx.snippets.check_paths = true

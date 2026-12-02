@@ -32,6 +32,18 @@ Both take `--check`, which changes nothing and exits 1 when a file is out of dat
 It catches a misspelt bridge property or method in a read or a call; it does not check how many arguments a call has,
 nor an assignment to a member that does not exist.
 
+## Guide
+
+The guide (using the app, writing plugins; English and Italian) is Markdown under `guide/`, built by
+[Zensical](https://zensical.org/) into `src/nanoapp/guide/`, which Help opens. The build is not committed.
+
+```bash
+uv run python scripts/guide.py build      # both languages into src/nanoapp/guide/ (--out DIR for another place)
+uv run python scripts/guide.py check      # build to a temp folder; same pages and ids, links, no network, names as in the app
+uv run python scripts/guide.py pictures   # remake the pictures from guide/pictures.toml (--only NAME ...)
+uv run python scripts/guide.py serve      # preview one language while writing (--lang it)
+```
+
 ## Layout
 
 | Path | What |

@@ -38,7 +38,8 @@ AppDialog {
 
     // Help cannot open over this sheet: F1 here opens the guide's page for Settings, when a guide ships.
     Shortcut {
-        sequence: "F1"  // lint-ok: a key, not shown
+        sequence: "F1"
+        autoRepeat: false
         enabled: root.opened && Shell.guideFile !== ""
         onActivated: Shell.openGuide("settings")  // lint-ok: a guide page name, not shown
     }

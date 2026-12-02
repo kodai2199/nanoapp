@@ -19,7 +19,7 @@ spec.loader.exec_module(guide)
 
 needs_zensical = pytest.mark.skipif(
     importlib.util.find_spec("zensical") is None,
-    reason="zensical is not installed (uv sync installs it in the dev group)",
+    reason="zensical is not installed (uv sync installs it with the dev dependencies)",
 )
 
 
@@ -190,7 +190,9 @@ def test_real_sources_pass_their_checks() -> None:
 @pytest.fixture(scope="module")
 def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if importlib.util.find_spec("zensical") is None:
-        pytest.skip("zensical is not installed (uv sync installs it in the dev group)")
+        pytest.skip(
+            "zensical is not installed (uv sync installs it with the dev dependencies)"
+        )
     out = tmp_path_factory.mktemp("guide-site")
     guide.build(out)
     return out

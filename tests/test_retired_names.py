@@ -100,8 +100,8 @@ ALLOWED: list[Allowed] = [
         "uv's dependency groups, a word of the tool",
     ),
     Allowed(
-        r"^\.github/workflows/ci\.yml$",
-        r"^\s*group: ci-",
+        r"^\.github/workflows/(ci|pages)\.yml$",
+        r"^\s*group: (ci-|pages)",
         "GitHub Actions `concurrency: group`",
     ),
     Allowed(
@@ -120,7 +120,7 @@ ALLOWED: list[Allowed] = [
         "the accessibility role of a radio group (`Accessible.RadioButton` siblings)",
     ),
     Allowed(
-        r"^\.github/workflows/ci\.yml$",
+        r"^\.github/workflows/(ci|pages)\.yml$",
         r"workspace",
         "uv's workspace (`uv sync` installs the workspace): the tool's word",
     ),

@@ -30,7 +30,7 @@ entry = "sim_source_meter:SimSourceMeter"
 kind = "driver"
 name = { en = "Simulated source meter", it = "Source meter simulato" }
 kinds = ["SourceMeter", "Raw"]
-channels = ["a", "b"]
+channels = ["a", "b", "c"]
 simulated = true
 discover = true
 # <<< nanoapp

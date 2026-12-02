@@ -13,6 +13,8 @@ AppDialog {
 
     // `{keys, label}` entries, the same list the status line shows.
     property var hints: []
+    // The guide page of the screen Help was opened from: start, bench, experiments, run, runs or settings.
+    property string page: ""
 
     // The five names of the chain, as the glossary says them.
     readonly property var fits: [
@@ -114,7 +116,7 @@ AppDialog {
             objectName: "openGuide"
             visible: Shell.guideFile !== ""
             text: qsTr("Open guide")
-            onClicked: Shell.openGuide()
+            onClicked: Shell.openGuide(root.page)
         },
         AppButton {
             id: closeHelp

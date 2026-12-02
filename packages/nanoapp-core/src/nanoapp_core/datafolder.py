@@ -51,10 +51,11 @@ class Settings:
     theme: str = "system"
     last_project: str | None = None
     export_after_run: tuple[str, ...] = ("csv", "png")
+    other_language: str | None = None
 
     def to_json(self) -> dict:
         """The ``settings.json`` content, ``export_after_run`` as a list."""
-        return {
+        data: dict = {
             "format": RECORD_FORMAT,
             "name": self.name,
             "language": self.language,
@@ -62,6 +63,11 @@ class Settings:
             "last_project": self.last_project,
             "export_after_run": list(self.export_after_run),
         }
+        if (
+            self.other_language is not None
+        ):  # absent until one is chosen, in older files
+            data["other_language"] = self.other_language
+        return data
 
     @classmethod
     def from_json(cls, data: Mapping, *, name: str) -> Settings:
@@ -84,6 +90,11 @@ class Settings:
         settings_name = text("name", default.name)
         language = text("language", default.language)
         theme = text("theme", default.theme)
+        other_language = data.get("other_language")
+        if not (isinstance(other_language, str) and other_language):
+            if other_language is not None:
+                bad.append("other_language")
+            other_language = None
         if theme not in THEMES:
             if "theme" not in bad:
                 bad.append("theme")
@@ -115,6 +126,7 @@ class Settings:
             theme,
             default.last_project if last_project is ... else last_project,
             export_after_run,
+            other_language,
         )
 
 

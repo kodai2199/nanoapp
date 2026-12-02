@@ -787,3 +787,17 @@ def test_an_old_record_has_no_folder_name_parameters_and_may_have_no_duration(
     assert by["open"].in_name == () and by["open"].duration is None
     assert by["odd"].duration is None
     assert by["back"].duration == 0.0  # a clock that went back is not a negative time
+
+
+def test_settings_other_language_round_trips_and_falls_back_alone(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    assert Settings(name="a").other_language is None
+    assert "other_language" not in Settings(name="a").to_json()
+    kept = Settings(name="a", language="en", other_language="de")
+    assert kept.to_json()["other_language"] == "de"
+    assert Settings.from_json(kept.to_json(), name="x") == kept
+    data = {"name": "a", "language": "fr", "other_language": 3}
+    settings = Settings.from_json(data, name="a")
+    assert settings == Settings(name="a", language="fr")
+    assert "other_language" in caplog.records[-1].getMessage()

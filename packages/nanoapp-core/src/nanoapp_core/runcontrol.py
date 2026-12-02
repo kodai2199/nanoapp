@@ -774,13 +774,17 @@ class RunControl:
         finally:
             self._local.go = before
             with self._lock:
-                self._release(go)
+                released = self._release(go)
+            if released:
+                self._changed()  # a check made while it was held was told run-active
 
-    def _release(self, go: _Go) -> None:
-        """Under the lock: this run lets the control go (unless a later run took it)."""
+    def _release(self, go: _Go) -> bool:
+        """Under the lock: this run lets the control go (unless a later run took it); whether it did."""
         if go.holds:
             go.holds = False
             self._active = False
+            return True
+        return False
 
     def _own_ending(self) -> bool:
         """True on the thread that is calling the ending listeners of the run now held."""

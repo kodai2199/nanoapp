@@ -290,7 +290,7 @@ AppSidebar {
                 objectName: "languageSwitch"
                 label: qsTr("Language")
                 currentValue: Language.language
-                model: Language.languages.map(entry => ({ value: entry.code, text: entry.code.toUpperCase() }))
+                model: Language.pair.map(entry => ({ value: entry.code, text: entry.code.toUpperCase() }))
                 onActivated: value => Language.setLanguage(value)
                 Layout.fillWidth: true
             }

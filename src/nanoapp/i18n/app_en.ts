@@ -457,6 +457,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1: only for %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 needs %2: choose the channel for each.</source>
         <translation type="unfinished"></translation>
     </message>

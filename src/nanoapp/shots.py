@@ -515,6 +515,9 @@ def _release(live: Any) -> None:
             gate.set()
 
 
+_WALK_TRIES = 3  # walks of the visual tree; between two, the garbage is collected
+
+
 class ShotTimeout(Exception):
     """A picture waited for something that did not happen: the picture tool fails, naming the view."""
 
@@ -526,21 +529,40 @@ def _wait(done, what: str, timeout: float = READY_TIMEOUT) -> None:  # noqa: ANN
 
 
 def _items(root):  # noqa: ANN001, ANN202
-    """`root` and the items below it, each checked: an item whose object is gone, or that is not
-    an item (a stale wrapper at a reused address), stops the picture with a named failure.
-    Breadth first, so the first item of a name is the shallowest."""
+    """`root` and the items below it, each checked. Breadth first, so the first item of a name is
+    the shallowest.
+
+    A wrapper left from an item the engine deleted stays at its address, and a new item there comes
+    back as it: when one turns up, it is cut from that address, the garbage is collected and the
+    walk starts again, so the address gets a fresh wrapper. Only one still stale on the last walk
+    stops the picture with a named failure."""
+    import gc
+
     import shiboken6
     from PySide6.QtQuick import QQuickItem
 
-    queue = [root]
-    while queue:
-        item = queue.pop(0)
-        if not shiboken6.isValid(item) or not isinstance(item, QQuickItem):
+    for attempt in range(_WALK_TRIES):
+        found, queue, stale = [], [root], None
+        while queue:
+            item = queue.pop(0)
+            if not shiboken6.isValid(item) or not isinstance(item, QQuickItem):
+                stale = item
+                break
+            queue.extend(item.childItems())
+            found.append(item)
+        if stale is None:
+            return iter(found)
+        if attempt == _WALK_TRIES - 1:
             raise ShotTimeout(
-                f"a stale item wrapper ({type(item).__name__}) in the visual tree"
+                f"a stale item wrapper ({type(stale).__name__}) in the visual tree"
             )
-        queue.extend(item.childItems())
-        yield item
+        try:
+            shiboken6.invalidate(stale)
+        except RuntimeError, TypeError:
+            pass  # not a wrapper shiboken can cut: the collection may still free it
+        del found, queue, item, stale
+        gc.collect()
+    raise AssertionError("unreachable")
 
 
 def _find(window, name: str, visible: bool = False):  # noqa: ANN001, ANN202

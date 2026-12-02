@@ -287,6 +287,8 @@ def convert(
         }
         for i in view.instruments
     ]
+    needed = _needed(view)
+    optional = [r for r in view.roles if r not in needed and r.channel is None]
     return {
         "ready": view.ready,
         "todo": _todo(view),
@@ -296,6 +298,7 @@ def convert(
         "instruments": instruments,
         "roles": [
             _role(r, typed_limits, typed_sets.get(r.name), simulated)
+            | {"onlyFor": list(r.needed_by) if r in optional else []}
             for r in view.roles
         ],
         "statusItems": [
@@ -371,12 +374,29 @@ def _limits_ok(role: RoleView) -> bool:
     return role.accepted or role.limits_state in ("set", "not-needed")
 
 
+def _needed(view: BenchView) -> tuple[RoleView, ...]:
+    """The roles the next step looks at: those of the experiments with every role bound.
+
+    A role only an unfinished experiment needs waits until that experiment is chosen; with no
+    experiment finished (or none declared) every role counts."""
+    names = {name for role in view.roles for name in role.needed_by}
+    done = {
+        name
+        for name in names
+        if all(_bound_ok(r) for r in view.roles if name in r.needed_by)
+    }
+    if not done:
+        return view.roles
+    return tuple(r for r in view.roles if done.intersection(r.needed_by))
+
+
 def _steps(view: BenchView) -> list[dict[str, Any]]:
     """The set-up in three steps, each done or not, from the view's facts."""
     used = [i for i in view.instruments if i.in_use]
     instruments = bool(view.instruments) and all(i.state == "connected" for i in used)
-    roles = bool(view.roles) and all(_bound_ok(r) for r in view.roles)
-    limits = roles and all(_limits_ok(r) for r in view.roles)
+    needed = _needed(view)
+    roles = bool(view.roles) and all(_bound_ok(r) for r in needed)
+    limits = roles and all(_limits_ok(r) for r in needed)
     return [
         {"name": "instruments", "done": instruments},
         {"name": "roles", "done": roles},
@@ -388,7 +408,8 @@ def _todo(view: BenchView) -> dict[str, str]:
     """What to do next on the bench: a code, and the instrument or role it is about ("" when none)."""
     if not view.instruments:
         return {"code": "add-instrument", "name": ""}
-    for role in view.roles:
+    needed = _needed(view)
+    for role in needed:
         if not _bound_ok(role):
             return {"code": "choose-channel", "name": role.name}
     if not view.roles:
@@ -399,7 +420,7 @@ def _todo(view: BenchView) -> dict[str, str]:
     for item in used:
         if item.state != "connected":
             return {"code": "connect", "name": item.name}
-    for role in view.roles:
+    for role in needed:
         if not _limits_ok(role):
             return {"code": "set-limits", "name": role.name}
     return {"code": "experiments" if view.ready else "", "name": ""}

@@ -157,6 +157,22 @@ def _detail_text(detail: object) -> str:
 # What a failure's detail carries, in the order the page shows it; the traceback only goes
 # into the copied text.
 _FACT_ORDER = ("type", "message", "file", "line", "exit_code")
+# the bench role's fields the core's check reads (channel, limits, output, walk); the rest
+# (readings and their time, countdowns, the typed value to set) moves with every reading
+_CHECKED_ROLE_KEYS = (
+    "name",
+    "kind",
+    "channel",
+    "choices",
+    "missingCode",
+    "missingInstrument",
+    "limits",
+    "limitsState",
+    "accepted",
+    "output",
+    "away",
+    "walking",
+)
 
 
 def _detail_facts(detail: object) -> list[dict[str, str]]:
@@ -445,6 +461,9 @@ class Run(Bridge):
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._checking = False  # a check job is out
+        self._last_bench_key: object = (
+            None  # what the last bench change left that matters
+        )
         self._check_again = False  # the form changed while it was
         self._since_run = (
             False  # the form is as the last run left it: notes go to its record
@@ -819,7 +838,27 @@ class Run(Bridge):
         if not self._shut and not self._check_timer.isActive():
             self._check_timer.start()
 
+    def _bench_key(self) -> object:
+        """What of the bench the core's check reads: a reading is not in it, so a bench that
+        only measures leaves the key, and the form's check (and its folder name), alone."""
+        bench = self._bench
+        roles = [
+            {key: role.get(key) for key in _CHECKED_ROLE_KEYS}
+            for role in getattr(bench, "roles", ())
+        ]
+        return (
+            roles,
+            getattr(bench, "instruments", None),
+            getattr(bench, "zeroing", None),
+            getattr(bench, "notSafe", None),
+            getattr(bench, "ready", None),
+        )
+
     def _bench_moved(self) -> None:
+        key = self._bench_key()
+        if key == self._last_bench_key:
+            return
+        self._last_bench_key = key
         if (
             not self._shut
             and self._offer is not None
@@ -1279,9 +1318,24 @@ class Run(Bridge):
             log.exception("The run view was not read")
             return
         self._apply(view)
+        if self._release_awaited():
+            self._schedule()  # the core says so once it lets the control go: check again
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+
+    def _release_awaited(self) -> bool:
+        """The last check named a run still holding the control, and the view says it is over:
+        the core lets the control go next and sends a notice, which is the one to check again
+        on. A `run-active` with no run named (the bench lent to someone else) is not waiting
+        for this run's ending: no notice of ours ends it."""
+        blocker = self._d["blocker"]
+        detail = blocker.get("detail") or [""]
+        return (
+            blocker.get("code") == "run-active"
+            and bool(detail[0])
+            and not self._d["busy"]
+        )
 
     def _leave_refresh(self) -> None:
         """While the question is open, its numbers follow the run and the queue; when nothing

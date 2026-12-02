@@ -100,9 +100,14 @@ ALLOWED: list[Allowed] = [
         "uv's dependency groups, a word of the tool",
     ),
     Allowed(
-        r"^\.github/workflows/ci\.yml$",
-        r"^\s*group: ci-",
+        r"^\.github/workflows/(ci|pages)\.yml$",
+        r"^\s*group: (ci-|pages)",
         "GitHub Actions `concurrency: group`",
+    ),
+    Allowed(
+        r"^(tests/test_guide\.py|\.github/workflows/ci\.yml)$",
+        r"xdist_group|loadgroup|`--dist loadgroup`",
+        "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
     ),
     Allowed(
         r"^src/nanoapp/plot(math)?\.py$",
@@ -120,7 +125,7 @@ ALLOWED: list[Allowed] = [
         "the accessibility role of a radio group (`Accessible.RadioButton` siblings)",
     ),
     Allowed(
-        r"^\.github/workflows/ci\.yml$",
+        r"^\.github/workflows/(ci|pages)\.yml$",
         r"workspace",
         "uv's workspace (`uv sync` installs the workspace): the tool's word",
     ),

@@ -1,0 +1,28 @@
+"""A role only one experiment needs is not a step: the header offers the experiments, the role says who uses it."""
+
+from __future__ import annotations
+
+from nanoapp import _bench_fake as bench_fake
+from tests.bench_screen_support import Make, ready
+
+pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+
+
+def test_the_header_offers_the_experiments_while_a_role_only_one_needs_is_unbound(
+    bench_screen: Make,
+) -> None:
+    view = bench_fake.view(
+        roles=(
+            bench_fake.role("gate", "smu1:a", needed_by=("Transfer curve",)),
+            bench_fake.role("drain", "smu1:b", needed_by=("Transfer curve",)),
+            bench_fake.role("smu", None, needed_by=("IV curve",)),
+        )
+    )
+    screen = ready(bench_screen, view)
+    assert screen.prop("mainButton", "text") == "Choose experiment"
+    assert (
+        screen.find("benchHeader").property("subtitle")
+        == "Bench ready. Next: choose an experiment."
+    )
+    assert screen.prop("rolesNeed", "text") == "smu: only for IV curve."
+    assert screen.shown.warnings == []

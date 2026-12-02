@@ -32,7 +32,11 @@ project = support.project
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
-    rig = make_rig().open()
+    # the roles come from the plugins' experiments: these two, whatever else is in `plugins/`
+    chosen = [
+        p for p in support.all_plugins() if p.name in ("scenarios", "transfer-curve")
+    ]
+    rig = make_rig(plugins_=chosen).open()
     view = rig.view()
     assert view.instruments == ()
     assert [r.name for r in view.roles] == ["gate", "drain", "inst", "stage"]

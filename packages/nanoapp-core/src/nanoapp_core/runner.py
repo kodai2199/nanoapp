@@ -134,6 +134,7 @@ class _Run:
     ) -> None:
         self.id = run_id
         self.roles = dict(roles)  # experiment argument -> (instrument, channel)
+        self.kinds: dict[str, str] = {}  # experiment argument -> its kind
         self.used = list(used)  # instruments, in bench order
         self.machine: RunMachine
         self.worker: WorkerProcess | None = None
@@ -535,6 +536,7 @@ class Runner:
                 raise StoppedBeforeStart("Stopped before the run started.")
             self._run = run
         kinds = {item["name"]: item["kind"] for item in entry.declared["roles"]}
+        run.kinds = kinds
         run.held = True
         try:
             self._instruments.hold(used)
@@ -827,7 +829,7 @@ class Runner:
             self._folder = folder
         self._recording = run
         if missing:
-            run.writer.log("warning", "core", _NO_LIMITS)
+            self._core_line(run, "warning", _NO_LIMITS)
 
     def _plugin(self, name: str) -> Plugin:
         return next(p for p in self.plugins if p.name == name)
@@ -902,7 +904,9 @@ class Runner:
                 if source not in ("experiment", "core"):
                     source = f"driver:{source}"
                 level = "warning" if kind == "warning" else data.get("level", "info")
-                run.writer.log(level, source, str(data.get("text")))
+                run.writer.log(
+                    level, source, str(data.get("text")), where=data.get("where")
+                )
             elif kind == "run":
                 self._record_state(run, data)
         except RecordError as exc:
@@ -911,7 +915,7 @@ class Runner:
     def _record_state(self, run: _Run, data: Mapping) -> None:
         assert run.writer is not None
         state = data["state"]
-        run.writer.log("info", "core", f"State: {state}")
+        self._core_line(run, "info", f"State: {state}")
         if state not in ("done", "aborted", "failed") or not data.get("error"):
             return
         if data["error"] == run.save_error:
@@ -922,18 +926,34 @@ class Runner:
         where = None
         if detail.get("file"):
             where = f"{Path(str(detail['file'])).name}:{detail.get('line')}"
-        run.writer.log(
-            "error", "core" if core else "experiment", str(data["error"]), where=where
+        self._core_line(
+            run,
+            "error",
+            str(data["error"]),
+            source="core" if core else "experiment",
+            where=where,
         )
+
+    def _core_line(
+        self,
+        run: _Run,
+        level: str,
+        text: str,
+        *,
+        source: str = "core",
+        where: str | None = None,
+    ) -> None:
+        """A line of the run's own log: a "log" event, so the file and the window get the same.
+        A run that is not saved has no such log: it says nothing."""
+        if run.writer is None:
+            return
+        extra = {} if where is None else {"where": where}
+        self._emit("log", run.id, source=source, text=text, level=level, **extra)
 
     def _log_unstarted(self, run: _Run, reason: str) -> None:
         """The log of a start that failed before the run had a state machine."""
-        assert run.writer is not None
-        try:
-            run.writer.log("error", "core", reason)
-            run.writer.log("info", "core", "State: failed")
-        except RecordError:
-            pass
+        self._core_line(run, "error", reason)
+        self._core_line(run, "info", "State: failed")
 
     def _close_record(
         self,
@@ -1264,6 +1284,8 @@ class Runner:
                 )
             not_safe = self._make_safe(run, notes)
             made_safe = True
+            if not not_safe:
+                self._guard(run, notes, "log the outputs", self._log_zero, run)
             for name in run.touched():
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
@@ -1367,6 +1389,20 @@ class Runner:
                 not_safe.append(text)
                 self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
+
+    def _log_zero(self, run: _Run) -> None:
+        """Say, in the run's log, which outputs the safe state brought to zero and to what."""
+        zeroed = [
+            f"{argument} 0.000 V"
+            for argument, (owner, _channel) in run.roles.items()
+            if run.kinds.get(argument) == "SourceMeter"
+            and owner in run.touched()
+            and owner not in run.lost_names
+        ]
+        if zeroed:
+            self._core_line(
+                run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
+            )
 
     def _safe_one(self, run: _Run, name: str) -> list[str]:
         if name not in run.lost_names:

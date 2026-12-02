@@ -11,6 +11,8 @@ ColumnLayout {
     id: root
 
     property string label
+    // The name a screen reader says; the label's by default (set it when the box has no visible label).
+    property string accessibleName: label
     property var model: []
     property var currentValue
     property alias field: box
@@ -75,7 +77,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Accessible.role: Accessible.ComboBox
-        Accessible.name: root.label !== "" ? root.label : displayText
+        Accessible.name: root.accessibleName !== "" ? root.accessibleName : displayText
         Accessible.description: displayText
 
         onActivated: index => {

@@ -56,6 +56,7 @@ class Language(Bridge):
 
     languageChanged = Signal()
     languagesChanged = Signal()
+    pairChanged = Signal()
 
     def __init__(
         self,
@@ -71,6 +72,7 @@ class Language(Bridge):
         self._languages = _scan(self._i18n_dir)
         self._language = "en"
         self._translator: QTranslator | None = None
+        self._pair: list[dict[str, str]] = []
         self._apply(context.settings.language or "en")
         shell.userChosen.connect(self._on_user_chosen)
 
@@ -80,8 +82,47 @@ class Language(Bridge):
     def _get_languages(self) -> list:
         return self._languages
 
+    def _get_pair(self) -> list:
+        return self._pair
+
     language = Property(str, _get_language, notify=languageChanged)
     languages = Property("QVariantList", _get_languages, notify=languagesChanged)
+    # English and one other language, for the side bar's switch (the language in use if not English,
+    # else the one last chosen, Italian by default); English alone when no other is installed.
+    pair = Property("QVariantList", _get_pair, notify=pairChanged)
+
+    def _entry(self, code: str) -> dict[str, str]:
+        return next(entry for entry in self._languages if entry["code"] == code)
+
+    def _compute_pair(self) -> list[dict[str, str]]:
+        others = [e["code"] for e in self._languages if e["code"] != "en"]
+        if self._language != "en":
+            other = self._language
+        else:
+            user = self._shell.current_user()
+            remembered = [
+                code
+                for code in (
+                    user.settings.other_language if user is not None else None,
+                    self._context.settings.other_language,
+                )
+                if code in others
+            ]
+            if remembered:
+                other = remembered[0]
+            elif "it" in others:
+                other = "it"
+            elif others:
+                other = others[0]
+            else:
+                return [self._entry("en")]
+        return [self._entry("en"), self._entry(other)]
+
+    def _refresh_pair(self) -> None:
+        pair = self._compute_pair()
+        if pair != self._pair:
+            self._pair = pair
+            self.pairChanged.emit()
 
     def _available(self, code: str) -> bool:
         return any(entry["code"] == code for entry in self._languages)
@@ -106,6 +147,7 @@ class Language(Bridge):
             self._language = code
             self._context.language = code
             self.languageChanged.emit()
+        self._refresh_pair()
 
     def close(self) -> None:
         """Remove the translator this bridge installed; safe to call again."""
@@ -125,11 +167,19 @@ class Language(Bridge):
         if not self._available(code):
             self._fail("invalid", code)
             return False
+        # The switch keeps the last language other than English: the one chosen, or the one left for English.
+        remember = code if code != "en" else self._language
+        changes: dict[str, str] = {"language": code}
+        if remember != "en":
+            changes["other_language"] = remember
         try:
-            self._shell.update_settings(language=code)
+            self._shell.update_settings(**changes)
         except SettingsDamaged as error:  # the language still holds for the session
             self._fail("damaged-user-settings", str(error.path))
         self._apply(code)
         self._context.settings.language = code
+        if remember != "en":
+            self._context.settings.other_language = remember
         self._context.save()
+        self._refresh_pair()
         return True

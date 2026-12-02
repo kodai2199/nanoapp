@@ -475,3 +475,24 @@ def test_plugin_folders_name_a_folder_once(tmp_path: Path) -> None:
     assert plugin_folders(tmp_path, tmp_path) == [tmp_path / "plugins"]
     (tmp_path / "plugins" / "x").write_text("a file is not a folder", encoding="utf-8")
     assert plugin_folders(tmp_path, tmp_path / "plugins") == [tmp_path / "plugins"]
+
+
+def test_other_language_defaults_to_none_and_round_trips(tmp_path: Path) -> None:
+    assert AppSettings().other_language is None
+    save_settings(tmp_path, AppSettings())
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert "other_language" not in data
+    saved = AppSettings(language="en", other_language="de")
+    save_settings(tmp_path, saved)
+    assert load_settings(tmp_path) == saved
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["other_language"] == "de"
+
+
+@pytest.mark.parametrize("code", ["e", "en us", "../x", 5, ["it"], True])
+def test_a_bad_other_language_is_dropped_alone(tmp_path: Path, caplog, code) -> None:
+    data = {"other_language": code, "language": "it", "last_user": "a"}
+    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert load_settings(tmp_path) == AppSettings(last_user="a", language="it")
+    (warning,) = _warnings(caplog)
+    assert "other_language" in warning.getMessage()

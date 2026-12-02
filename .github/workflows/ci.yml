@@ -65,7 +65,7 @@ jobs:
       # -rs lists every skipped test with its reason, so a screen test that cannot draw here shows up.
       # --tb=short: a long traceback prints the arguments, and printing a Qt object already deleted
       # crashes the worker and hides the failure.
-      # On every core, but the five files that drive real plugin processes through the window run
+      # On every core, but the six files that drive real plugin processes through the window run
       # alone after: under load their timing is not the test's business.
       # Each share is a third of the tests: the floor applies to the three together (job Coverage).
       - name: Tests
@@ -73,13 +73,14 @@ jobs:
           NANOAPP_TEST_SHARD: ${{ matrix.shard }}/3
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
-          uv run pytest -rs -n auto --tb=short
+          uv run pytest -rs -n auto --dist loadgroup --tb=short
           ${{ runner.os == 'Linux' && '--cov --cov-report= --cov-fail-under=0' || '' }}
           --ignore=tests/test_experiment_page_real.py
           --ignore=tests/test_experiment_page_queue_real.py
           --ignore=tests/test_whole_flow.py
           --ignore=tests/test_author_flow.py
           --ignore=tests/test_tidy_flow.py
+          --ignore=tests/test_guide_walk.py
       - name: Tests with real plugin processes
         if: matrix.shard == 1
         env:
@@ -92,6 +93,7 @@ jobs:
           tests/test_whole_flow.py
           tests/test_author_flow.py
           tests/test_tidy_flow.py
+          tests/test_guide_walk.py
       - name: The app loads its window
         run: uv run nanoapp --check
       - name: Keep this share's coverage
@@ -196,6 +198,16 @@ jobs:
       - name: Simulated source meter tests
         working-directory: plugins/sim-source-meter
         run: uv run --locked --python ${{ matrix.python }} pytest
+      # The guide's example: its code is what Writing plugins shows, so it is tested like the others.
+      - name: Build the IV curve's own environment
+        working-directory: plugins/iv-curve
+        run: uv sync --locked --python ${{ matrix.python }}
+      - name: The IV curve's manifest matches the code
+        working-directory: plugins/iv-curve
+        run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
+      - name: IV curve tests
+        working-directory: plugins/iv-curve
+        run: uv run --locked --python ${{ matrix.python }} pytest
 
   lint:
     name: Lint
@@ -225,3 +237,32 @@ jobs:
         run: uv run python scripts/translations.py --check
       - name: Bridge types are current
         run: uv run python scripts/bridge_types.py --check
+      # The guide: same pages and ids in both languages, every link and picture lands, nothing is loaded
+      # from the network, every marked name is one the app shows. Needs no Qt, builds with Zensical alone.
+      - name: Guide checks
+        run: uv run python scripts/guide.py check
+
+  # The guide is built before the wheel, and the wheel must hold it: the app shows it offline from the
+  # installed package, and the build output is gitignored so nothing else would tell us it was left out.
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          # app and core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
+      - name: Install workspace
+        run: uv sync --locked
+      - name: Build the guide
+        run: uv run python scripts/guide.py build
+      - name: Build the wheel
+        run: uv build --wheel
+      - name: Wheel holds the guide
+        run: |
+          uv run python -m zipfile -l dist/nanoapp-*.whl > wheel-files.txt
+          grep -F 'nanoapp/guide/en/index.html' wheel-files.txt
+          grep -F 'nanoapp/guide/it/use/bench.html' wheel-files.txt

@@ -1,0 +1,103 @@
+# Tasti
+
+In NanoApp tutto si può fare con il mouse, e quasi tutto anche con la tastiera. La riga di stato in basso nella finestra mostra
+sempre i tasti che funzionano nella schermata in cui ti trovi. Premi <kbd>F1</kbd> per vedere la stessa lista in **Aiuto**{.ui}.
+
+Su macOS il tasto <kbd>Ctrl</kbd> è il tasto Comando, e NanoApp lo mostra come <kbd>⌘</kbd>. Questa pagina scrive <kbd>Ctrl</kbd>.
+Quando l'app è in italiano scrive i tasti come li trovi sulla tastiera: <kbd>Canc</kbd> per il tasto che in inglese si chiama
+Del, e <kbd>Spazio</kbd> per la barra spaziatrice.
+
+## Dappertutto {#everywhere}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>Ctrl K</kbd> | Apre il cercatore: scrivi per trovare un utente, un progetto, una misura o un comando. <kbd>↑</kbd> <kbd>↓</kbd> scelgono, <kbd>↵</kbd> va, <kbd>Esc</kbd> chiude. |
+| <kbd>Ctrl ,</kbd> | Apre le **Impostazioni**{.ui}. |
+| <kbd>F1</kbd> | Apre **Aiuto**{.ui}, con i tasti della schermata in cui ti trovi. |
+| <kbd>Esc</kbd> | Chiude la finestra o il pannello aperto; altrimenti torna indietro di un passo. |
+| <kbd>Tab</kbd> | Passa al campo o al pulsante successivo. |
+| <kbd>Ctrl .</kbd> | Ferma la misura, quando in alto nella finestra c'è la barra che mostra l'esperimento in corso. |
+
+Se nessun campo ha il cursore e nessuna finestra è aperta, scrivere una lettera o una cifra apre il cercatore con quel carattere
+già dentro. Dentro un progetto, le cifre <kbd>1</kbd>, <kbd>2</kbd> e <kbd>3</kbd> sono l'eccezione (vedi sotto), e lo sono anche
+le lettere che una schermata usa come tasti, come <kbd>/</kbd>, <kbd>A</kbd> e <kbd>D</kbd> qui sotto.
+
+Dentro un progetto, questi funzionano in ogni sezione:
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Vanno a **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
+| <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | Lo stesso, e funzionano anche mentre scrivi in un campo, dove una cifra semplice verrebbe scritta. |
+| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro di un livello: dalla pagina di un esperimento alla lista degli esperimenti, da una misura aperta alla lista delle misure; dal Banco di misura e dalle liste, fuori dal progetto. |
+| <kbd>Ctrl I</kbd> | Aggiunge uno strumento. |
+
+**Tutti i progetti**{.ui} nella barra laterale lascia subito il progetto, da qualunque sezione.
+
+## Schermata per schermata {#by-screen}
+
+### I progetti {#keys-start}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>Ctrl U</kbd> | Nuovo utente. |
+| <kbd>Ctrl N</kbd> | Nuovo progetto. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede. |
+| <kbd>↵</kbd> | Apre il progetto. Su un utente nella barra laterale, mostra i suoi progetti. |
+| <kbd>/</kbd> | Va a **Cerca un progetto**{.ui}. |
+| <kbd>Esc</kbd> | Toglie il filtro. |
+| <kbd>F2</kbd> | Rinomina il progetto (non deve essere aperto). |
+| <kbd>Canc</kbd> | Sposta nel cestino il progetto, o l'utente nella barra laterale. NanoApp chiede prima conferma. |
+
+### Il banco di misura {#keys-bench}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>Ctrl I</kbd> | Aggiunge uno strumento. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede degli strumenti. |
+| <kbd>↵</kbd> | Sul posto vuoto, aggiunge uno strumento. Su uno strumento che risponde, il suo menu. Su uno che non risponde, lo connette. |
+| <kbd>Canc</kbd> | Rimuove lo strumento da questo PC. |
+| <kbd>Tab</kbd> | Campo successivo, nelle schede dei ruoli e nei pannelli. |
+| <kbd>↵</kbd> | In un campo, salva il valore. Su un pulsante, lo preme. |
+| <kbd>Esc</kbd> | Ferma un canale che sta andando a un valore. Altrimenti chiude il pannello, o lascia il progetto. |
+
+Nel pannello **Aggiungi strumento**{.ui}, <kbd>↑</kbd> <kbd>↓</kbd> scorrono la lista, <kbd>↵</kbd> sceglie ed <kbd>Esc</kbd> chiude.
+Nella lista dei canali di un ruolo è lo stesso.
+
+### Gli esperimenti {#keys-experiments}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede. |
+| <kbd>↵</kbd> | Apre l'esperimento, o prepara il suo plugin la prima volta. |
+| <kbd>D</kbd> | I dettagli di un plugin che non si può aprire. |
+
+### Una misura {#keys-run}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>Ctrl ↵</kbd> | Avvia. |
+| <kbd>Ctrl Shift ↵</kbd> | Aggiunge il modulo alla coda. |
+| <kbd>Spazio</kbd> | Pausa, o riprendi. Solo quando nessun campo di testo ha il cursore. |
+| <kbd>Ctrl .</kbd> | Ferma. |
+| <kbd>Ctrl E</kbd> | Dopo una misura, la esporta. |
+| <kbd>Esc</kbd> | Torna alla lista degli esperimenti. |
+| <kbd>Alt 1</kbd> fino a <kbd>Alt 9</kbd> | Mostrano dal primo al nono grafico, quando l'esperimento ne ha più di uno. |
+| <kbd>←</kbd> <kbd>→</kbd> | Sul grafico, leggono il punto precedente o successivo. <kbd>Home</kbd> e <kbd>End</kbd> vanno al primo e all'ultimo. |
+| <kbd>L</kbd> | Sul grafico, scala logaritmica. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Nella coda, spostano la voce. <kbd>Canc</kbd> la toglie, <kbd>↵</kbd> la riporta nel modulo. |
+| <kbd>Ctrl ↵</kbd> | In **Note**{.ui}, le salva e avvia. |
+| <kbd>End</kbd> | Nel registro, va all'ultima riga. <kbd>Ctrl C</kbd> copia le righe selezionate, <kbd>Ctrl A</kbd> le seleziona tutte. |
+
+### Le misure {#keys-runs}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le righe. Con <kbd>Shift</kbd>, ne selezionano più di una. |
+| <kbd>↵</kbd> | Apre la misura. |
+| <kbd>/</kbd> | Va a **Filtra le misure**{.ui}. |
+| <kbd>A</kbd> | Passa da **Questo progetto**{.ui} a **Tutti i progetti**{.ui}. Solo quando nessun campo di testo ha il cursore. |
+| <kbd>Ctrl A</kbd> | Seleziona tutte le righe. |
+| <kbd>F2</kbd> | Modifica i dettagli della misura. |
+| <kbd>Canc</kbd> | Sposta nel cestino la misura, o le misure selezionate. NanoApp chiede prima conferma. |
+| <kbd>Ctrl E</kbd> | In una misura aperta, la esporta. |
+| <kbd>Esc</kbd> | In una misura aperta, torna alla lista (**Tutte le misure**{.ui}). |

@@ -1,4 +1,4 @@
-"""The simulated source meter as a driver plugin: a seeded, two-channel fake.
+"""The simulated source meter as a driver plugin: a seeded, three-channel fake.
 
 This example leans on the SDK's ready-made simulator, ``testing.SimSourceMeter``, which
 supplies every kind method; it only adds an address, ``discover`` and a seed. A real
@@ -14,7 +14,7 @@ _ANSWERING = {f"SIM::{n}" for n in range(1, 5)}
 
 @driver(
     name={"en": "Simulated source meter", "it": "Source meter simulato"},
-    channels=("a", "b"),
+    channels=("a", "b", "c"),
     simulated=True,
 )
 class SimSourceMeter(testing.SimSourceMeter):

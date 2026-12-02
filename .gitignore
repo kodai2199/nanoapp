@@ -25,3 +25,6 @@ examples/
 .coverage
 .coverage.*
 coverage-*.dat
+# The built guide (scripts/guide.py build) and the Pages build
+/src/nanoapp/guide/
+/_site/

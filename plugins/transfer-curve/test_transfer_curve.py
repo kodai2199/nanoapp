@@ -18,7 +18,7 @@ def test_stop_leaves_both_outputs_at_zero():
         stop_after=5,
     )
     assert result.state == "aborted"
-    assert smu.voltages == {"a": 0.0, "b": 0.0}
+    assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 
 def test_the_manifest_matches_the_code():

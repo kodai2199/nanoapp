@@ -457,6 +457,10 @@
         <translation>Usato da %1</translation>
     </message>
     <message>
+        <source>%1: only for %2</source>
+        <translation>%1: solo per %2</translation>
+    </message>
+    <message>
         <source>%1 needs %2: choose the channel for each.</source>
         <translation>%1 richiede %2: scegli il canale per ciascuno.</translation>
     </message>

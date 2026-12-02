@@ -308,6 +308,34 @@ def test_a_run_from_start_to_the_loan_back(control):
     assert not {o.ref: o for o in b.rc.offers()}[ref("sweep")].blockers
 
 
+def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active(
+    control,
+):
+    b = control()
+    request = tagged(drain_v="0,25")
+    seen, told_after_end = [], []
+    freed = threading.Event()
+    real = b.rc._on_change
+
+    def notice():
+        real()
+        blockers = b.rc.check(request)[2]
+        seen.append([x.code for x in blockers])
+        if ended:
+            told_after_end.append([x.code for x in blockers])
+            if "run-active" not in told_after_end[-1]:
+                freed.set()
+
+    ended = []
+    b.rc._on_change = notice
+    b.rc.on_ended(lambda result: ended.append(result))
+    b.rc.start(request)
+    b.rc.wait(WAIT)
+    assert freed.wait(WAIT), "no change notice freeing the control"
+    assert ended and told_after_end, "no change notice after the ending"
+    assert "run-active" not in told_after_end[-1]  # the control is free in the last one
+
+
 def test_points_and_log_lines_are_delivered_as_they_arrive(control):
     b = control()
     run = b.rc.start(Request(ref("prints"), {}))
@@ -320,6 +348,35 @@ def test_points_and_log_lines_are_delivered_as_they_arrive(control):
     assert [p["vg"] for p in b.points] == [0.0]
     lines = record.read_log(b.rc.view().folder / record.LOG)
     assert any(line["message"] == "hello from the experiment" for line in lines)
+
+
+def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
+    b = control()
+    run = b.rc.start(Request(ref("prints"), {}))
+    b.rc.wait(WAIT)
+    b.settled()
+    told = [(line["level"], line["text"]) for r, line in b.logs if r == run]
+    saved = record.read_log(b.rc.view().folder / record.LOG)
+    assert told == [(line["level"], line["message"]) for line in saved]
+    assert ("info", "State: starting") in told and ("info", "State: done") in told
+    assert ("info", "hello from the experiment") in told
+
+
+def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(control):
+    b = control()
+    run = b.rc.start(Request(ref("prints"), {}))
+    b.rc.wait(WAIT)
+    b.settled()
+    zero = "Outputs brought to zero: gate 0.000 V, drain 0.000 V"
+    told = [(line["source"], line["text"]) for r, line in b.logs if r == run]
+    saved = [
+        (line["source"], line["message"])
+        for line in record.read_log(b.rc.view().folder / record.LOG)
+    ]
+    assert told.count(("core", zero)) == 1 and saved.count(("core", zero)) == 1
+    states = [t for _, t in saved if t.startswith("State: ") or t == zero]
+    assert states.index(zero) > states.index("State: making safe")
+    assert states.index(zero) < states.index("State: done")
 
 
 def test_elapsed_stops_at_the_ending_and_remaining_comes_from_the_rate(control):

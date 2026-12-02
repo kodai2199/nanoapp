@@ -101,7 +101,7 @@
 <tr><th>A writer describes what it expects, not what the app does</th><td>Writers work from the code and the pictures; reviewers check each claim; G5 checks every quoted name; the walks catch the rest</td></tr>
 <tr><th>The guide falls behind the app later</th><td>G5 (names) and G6 (code) fail CI; pictures are remade by one command; a milestone that changes a screen updates its page (a line added to the constitution’s milestone checklist, with your OK)</td></tr>
 <tr><th>The built site makes the package heavy</th><td>Measured in step 2; the theme’s unused parts left out if it passes a few MB</td></tr>
-<tr><th>Building the guide slows CI</th><td>As built: the test shares do not build it; the guide tests share one build per run (xdist loadgroup); Lint checks it and the Package job builds it</td></tr>
+<tr><th>Building the guide slows CI</th><td>As built: the test shares do not build it; the guide tests share one build per run (kept on one pytest-xdist worker); Lint checks it and the Package job builds it</td></tr>
 </tbody>
 </table></div>
 </section>

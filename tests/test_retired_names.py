@@ -105,6 +105,11 @@ ALLOWED: list[Allowed] = [
         "GitHub Actions `concurrency: group`",
     ),
     Allowed(
+        r"^(tests/test_guide\.py|\.github/workflows/ci\.yml)$",
+        r"xdist_group|loadgroup|`--dist loadgroup`",
+        "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
+    ),
+    Allowed(
         r"^src/nanoapp/plot(math)?\.py$",
         r"\bgroup\b",
         "the SI-prefix group of a number (thousands, millions): plot code, not the app's concept",

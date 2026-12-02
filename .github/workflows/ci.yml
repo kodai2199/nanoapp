@@ -65,7 +65,7 @@ jobs:
       # -rs lists every skipped test with its reason, so a screen test that cannot draw here shows up.
       # --tb=short: a long traceback prints the arguments, and printing a Qt object already deleted
       # crashes the worker and hides the failure.
-      # On every core, but the five files that drive real plugin processes through the window run
+      # On every core, but the six files that drive real plugin processes through the window run
       # alone after: under load their timing is not the test's business.
       # Each share is a third of the tests: the floor applies to the three together (job Coverage).
       - name: Tests
@@ -80,6 +80,7 @@ jobs:
           --ignore=tests/test_whole_flow.py
           --ignore=tests/test_author_flow.py
           --ignore=tests/test_tidy_flow.py
+          --ignore=tests/test_guide_walk.py
       - name: Tests with real plugin processes
         if: matrix.shard == 1
         env:
@@ -92,6 +93,7 @@ jobs:
           tests/test_whole_flow.py
           tests/test_author_flow.py
           tests/test_tidy_flow.py
+          tests/test_guide_walk.py
       - name: The app loads its window
         run: uv run nanoapp --check
       - name: Keep this share's coverage

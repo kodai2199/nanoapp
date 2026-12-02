@@ -36,8 +36,18 @@ What you give it:
   name. Left out, a source-meter role gets a new `testing.SimSourceMeter()`, channel by channel in
   the order of the arguments.
 - `limits={...}` sets safety limits for this run only: `max_voltage`, `max_step` and `step_delay`.
-- `stop_after=5` presses Stop after five points. `test_stop_leaves_the_output_at_zero` uses it to
+- `stop_after=5` presses Stop right after the fifth `run.emit` has recorded its point. That point is kept. The
+  experiment ends at its next checkpoint, the next call to `run` or to an instrument, and the state
+  is `"aborted"`. It is `"aborted"` even when that fifth `emit` was the last thing the experiment
+  did. If the experiment records fewer than five points, Stop is never pressed and the state is
+  `"done"`. `test_stop_leaves_the_output_at_zero` uses it to
   check that a stopped experiment leaves the channel at 0 V.
+
+Tests run in real time. Under `testing.run`, `run.sleep` really waits, and so does `step_delay` if
+you put it in `limits`. The SDK has no way to speed the clock up. So keep waits small in tests: pass
+short values through `params`, for example `params={"settle": 0, "points": 5}` or a `duration` of a
+few tenths of a second, and leave `step_delay` out unless the test is about it. The IV curve's
+`settle` is 0.02 s, which is why its tests take a second.
 
 In `test_a_reading_over_the_limit_ends_the_sweep` the test makes its own fake: a class built on
 `testing.SimSourceMeter` whose `measure_current` always answers 1 A, so the first reading is over

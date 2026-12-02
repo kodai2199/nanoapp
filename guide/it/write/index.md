@@ -80,6 +80,9 @@ Le cartelle sono:
 
 Una cartella che non esiste ancora viene saltata. La crei tu.
 
+Per mettere lì un plugin, copia la sua cartella senza `.venv` e con `uv.lock`: vedi
+[Sincronizzare, eseguire, vederlo nell'app](first-experiment.md#sync-run).
+
 L'app ti dice dove cerca. Nella schermata **Esperimenti**{.ui}, quando non trova nessun plugin, dice
 dove si mettono gli esperimenti, e sotto l'elenco mostra **I plugin si cercano in**{.ui} con le
 cartelle come collegamenti. **Apri la cartella**{.ui} ne apre una nel tuo gestore di file. Dopo aver

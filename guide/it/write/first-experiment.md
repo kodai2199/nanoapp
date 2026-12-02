@@ -136,8 +136,15 @@ sugli assi del grafico. Senza etichetta l'app mostra il nome.
 
 Registri un punto con `run.emit(v=volts, i=amps)`. I nomi devono essere esattamente le colonne
 dichiarate: uno mancante o sconosciuto è un errore che lo nomina. Un valore è un numero, un testo
-oppure `True` o `False`. NanoApp aggiunge una colonna sua, `elapsed`, i secondi dall'inizio della
-misura. Quel nome non lo puoi usare.
+oppure `True` o `False`. NanoApp aggiunge a ogni punto una colonna sua, `elapsed`: i secondi dall'inizio della misura, con
+le pause incluse. Viene dopo le tue colonne, con l'unità `s`.
+
+`elapsed` è l'unico nome che l'SDK riserva. Una colonna chiamata `elapsed` in `columns` viene
+rifiutata con un `DeclarationError`, e anche `run.emit(elapsed=...)` è un errore, perché non è una
+delle tue colonne. (I nomi distinguono maiuscole e minuscole: `Elapsed` è accettato, ma crea solo
+confusione.) Nemmeno un grafico può usarla: i nomi in `plots` devono essere colonne che hai
+dichiarato, quindi `("elapsed", "i")` viene rifiutato. Se vuoi la corrente in funzione del tempo,
+dichiara una colonna del tempo tua e registrala. Vedi [Letture a intervalli di tempo](#time).
 
 `plots` elenca i grafici disegnati mentre la misura va. `("v", "i")` è la corrente in funzione
 della tensione: il primo nome è l'asse orizzontale, il secondo quello verticale. Per un asse
@@ -164,6 +171,37 @@ conta. Usa `run.sleep`, mai `time.sleep`.
 Se una parte del tuo codice ha un ciclo senza nessuna chiamata a `run` o a uno strumento, aggiungi
 `run.check()` al suo interno. È un punto di controllo e non fa altro. Senza, Ferma deve aspettare
 la fine del ciclo.
+
+## Letture a intervalli di tempo {#time}
+
+Alcuni esperimenti non fanno variare un valore. Leggono la corrente ogni pochi secondi per un po'.
+Il lavoro lo fanno tre chiamate:
+
+- `run.sleep(secondi)` è l'attesa. È un punto di controllo per tutta la sua durata: **Ferma**{.ui}
+  la interrompe subito, e **Pausa**{.ui} ne ferma l'orologio, quindi il tempo passato in pausa non
+  conta e il resto si aspetta dopo **Riprendi**{.ui}. Un numero negativo viene rifiutato. La curva
+  IV qui sopra aspetta con `run.sleep(settle)`.
+- Per contare i punti, dividi la durata per l'intervallo e aggiungi uno, perché c'è una lettura a
+  0 s e un'altra alla fine. Usa `round`, non `int`: in virgola mobile `0.3 / 0.1` vale
+  `2.9999999999999996`, e `int` perderebbe un punto. Dai all'intervallo un `min` nel suo `Param`,
+  così il modulo non può darti zero.
+- `run.progress(fatti, totale)` dice all'app a che punto sei. `run.sweep` lo fa per te; in un ciclo
+  tuo lo chiami tu. La curva IV qui sopra chiama `run.progress(n + 1, points)` dopo ogni punto.
+
+Un frammento, non un file intero. Suppone che `duration` e `interval` siano argomenti `Param` in
+secondi, che `smu` sia un ruolo di source meter e che l'unica colonna sia `i`:
+
+```python
+points = round(duration / interval) + 1
+for n in range(points):
+    run.emit(i=smu.measure_current())
+    run.progress(n + 1, points)
+    if n < points - 1:
+        run.sleep(interval)
+```
+
+Ogni lettura richiede un po' di tempo, quindi la distanza vera è un po' più dell'`interval`. La
+colonna `elapsed` dice quando ogni punto è stato preso davvero.
 
 ## Sincronizzare, eseguire, vederlo nell'app {#sync-run}
 

@@ -29,7 +29,7 @@ Le regole di `@experiment`, in breve:
 - `*args` e `**kwargs` non sono ammessi.
 - Tre colonne in un grafico vengono rifiutate: le mappe non si disegnano ancora.
 - Il nome di colonna `elapsed` è riservato: lo aggiunge NanoApp, in secondi dall'inizio della
-  misura.
+  misura, con le pause incluse. È l'unico nome riservato e un grafico non può usarlo.
 - Un grafico può nominare solo colonne dichiarate.
 
 ## Tipi {#kinds}

@@ -78,6 +78,9 @@ The folders are:
 
 A folder that does not exist yet is skipped. You make it yourself.
 
+To put a plugin there, copy its folder without `.venv` and with `uv.lock`: see
+[Sync, run, see it in the app](first-experiment.md#sync-run).
+
 The app tells you where it looks. On the **Experiments**{.ui} screen, when it finds no plugin, it
 says where experiments are put, and below the list it shows **Plugins are looked for in**{.ui} with
 the folders as links. **Open folder**{.ui} opens one in your file manager. After you add or change a

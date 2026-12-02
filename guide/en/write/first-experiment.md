@@ -132,8 +132,15 @@ plot axes. Without a label the app shows the name.
 
 You record a point with `run.emit(v=volts, i=amps)`. The names must be exactly the declared columns:
 a missing or an unknown one is an error that names it. A value is a number, a text or `True` or
-`False`. NanoApp adds one column of its own, `elapsed`, the seconds since the run began. You cannot
-use that name.
+`False`. NanoApp adds one column of its own to every point, `elapsed`: the seconds since the run began,
+pauses included. It comes after your columns, with the unit `s`.
+
+`elapsed` is the only name the SDK reserves. A column called `elapsed` in `columns` is refused with
+a `DeclarationError`, and `run.emit(elapsed=...)` is an error too, because it is not one of your
+columns. (Names are case-sensitive: `Elapsed` is accepted, but it only confuses people.) A plot
+cannot use it either: the names in `plots` must be columns you declared, so `("elapsed", "i")` is
+refused. If you want current against time, declare a time column of your own and emit it. See
+[Readings paced in time](#time).
 
 `plots` lists the plots drawn while the run goes. `("v", "i")` is current against voltage: the first
 name is the horizontal axis, the second the vertical one. For a logarithmic axis write
@@ -159,6 +166,37 @@ never `time.sleep`.
 If part of your code has a loop with no call to `run` or to an instrument, add `run.check()`
 inside it. It is a checkpoint and does nothing else. Without one, Stop has to wait for the loop to
 end.
+
+## Readings paced in time {#time}
+
+Some experiments do not sweep a value. They read the current every few seconds for a while. Three
+calls do the work:
+
+- `run.sleep(seconds)` is the wait. It is a checkpoint all the way through: **Stop**{.ui} ends it
+  at once, and **Pause**{.ui} stops its clock, so the time spent paused does not count and the rest
+  is waited after **Resume**{.ui}. A negative number is refused. The IV curve above waits with
+  `run.sleep(settle)`.
+- To count the points, divide the duration by the interval and add one, because there is a reading
+  at 0 s and another at the end. Use `round`, not `int`: in floating point `0.3 / 0.1` is
+  `2.9999999999999996`, and `int` would drop a point. Give the interval a `min` in its `Param`, so
+  the form cannot hand you zero.
+- `run.progress(done, total)` tells the app how far you are. `run.sweep` does it for you; in a loop
+  of your own you call it. The IV curve above calls `run.progress(n + 1, points)` after each point.
+
+A fragment, not a whole file. It assumes `duration` and `interval` are `Param` arguments in seconds,
+`smu` is a source-meter role, and the only column is `i`:
+
+```python
+points = round(duration / interval) + 1
+for n in range(points):
+    run.emit(i=smu.measure_current())
+    run.progress(n + 1, points)
+    if n < points - 1:
+        run.sleep(interval)
+```
+
+Each reading takes a little time itself, so the real spacing is a bit more than `interval`. The
+`elapsed` column says when each point was really taken.
 
 ## Sync, run, see it in the app {#sync-run}
 

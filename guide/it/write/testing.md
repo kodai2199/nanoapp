@@ -38,8 +38,19 @@ Cosa gli puoi dare:
   canale per canale nell'ordine degli argomenti.
 - `limits={...}` imposta limiti di sicurezza solo per questa misura: `max_voltage`, `max_step` e
   `step_delay`.
-- `stop_after=5` preme Ferma dopo cinque punti. `test_stop_leaves_the_output_at_zero` lo usa per
+- `stop_after=5` preme Ferma subito dopo che il quinto `run.emit` ha registrato il suo punto. Quel punto resta.
+  L'esperimento finisce al punto di controllo successivo, cioè alla chiamata successiva a `run` o a
+  uno strumento, e lo stato è `"aborted"`. Lo è anche quando quel quinto `emit` era l'ultima cosa
+  che l'esperimento faceva. Se l'esperimento registra meno di cinque punti, Ferma non viene mai
+  premuto e lo stato è `"done"`. `test_stop_leaves_the_output_at_zero` lo usa per
   controllare che un esperimento fermato lasci il canale a 0 V.
+
+I test girano in tempo reale. Sotto `testing.run`, `run.sleep` aspetta davvero, e così `step_delay`
+se lo metti in `limits`. L'SDK non ha modo di accelerare l'orologio. Quindi tieni piccole le attese
+nei test: passa valori brevi con `params`, per esempio `params={"settle": 0, "points": 5}` o una
+`duration` di pochi decimi di secondo, e lascia fuori `step_delay` a meno che il test non riguardi
+proprio lui. Il `settle` della curva IV è 0,02 s, ed è per questo che i suoi test durano un
+secondo.
 
 In `test_a_reading_over_the_limit_ends_the_sweep` il test si fa un finto suo: una classe costruita
 sopra `testing.SimSourceMeter` il cui `measure_current` risponde sempre 1 A, così la prima lettura è

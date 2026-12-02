@@ -28,7 +28,7 @@ The rules of `@experiment`, in short:
 - `run` is the first argument.
 - `*args` and `**kwargs` are not allowed.
 - Three columns in one plot are refused: maps are not drawn yet.
-- The column name `elapsed` is reserved: NanoApp adds it, in seconds since the run began.
+- The column name `elapsed` is reserved: NanoApp adds it, in seconds since the run began, pauses included. It is the only reserved name, and a plot cannot use it.
 - A plot may name only declared columns.
 
 ## Kinds {#kinds}

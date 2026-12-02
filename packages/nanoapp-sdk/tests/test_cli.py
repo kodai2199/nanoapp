@@ -270,17 +270,17 @@ def test_run_reports_the_authors_file_and_line_of_a_failure(tmp_path, capsys):
     assert "Traceback" not in captured.err
 
 
-def test_run_refuses_a_fourth_source_meter_in_one_line(tmp_path, capsys):
+def test_run_refuses_a_third_source_meter_in_one_line(tmp_path, capsys):
     code = (
         "from nanoapp_sdk import experiment, kinds\n"
         "@experiment(name='X', columns={'a': ''})\n"
         "def x(run, one: kinds.SourceMeter, two: kinds.SourceMeter,"
-        " three: kinds.SourceMeter, four: kinds.SourceMeter):\n    pass\n"
+        " three: kinds.SourceMeter):\n    pass\n"
     )
     folder = plugin(tmp_path, entries=("plugin:x",), code=code)
     assert main(["run"], folder=folder) == 1
     err = capsys.readouterr().err
-    assert err.startswith("error: ") and "'four'" in err
+    assert err.startswith("error: ") and "'three'" in err and "--role three=c" in err
     assert len(err.splitlines()) == 1
 
 

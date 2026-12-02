@@ -131,18 +131,15 @@ def test_a_role_given_and_a_role_left_out_can_be_mixed():
 
 
 def test_what_the_simulator_cannot_stand_in_for_is_refused_by_name():
-    @experiment(name="Four", columns={"i": "A"})
-    def four(
-        run,
-        gate: kinds.SourceMeter,
-        drain: kinds.SourceMeter,
-        diode: kinds.SourceMeter,
-        bulk: kinds.SourceMeter,
+    @experiment(name="Three", columns={"i": "A"})
+    def three(
+        run, gate: kinds.SourceMeter, drain: kinds.SourceMeter, bulk: kinds.SourceMeter
     ):
         pass
 
-    with pytest.raises(ParameterError, match="bulk"):
-        testing.run(four)
+    with pytest.raises(ParameterError, match="bulk") as refused:
+        testing.run(three)
+    assert "'c'" in str(refused.value) and "--role bulk=c" in str(refused.value)
 
     class Thermometer(kinds.Kind):
         methods = ("read_temperature",)
@@ -228,13 +225,18 @@ def test_a_wrong_channel_names_the_three_that_exist():
         smu.measure_current("x")
 
 
-def test_the_defaults_give_channels_in_order_and_then_run_out():
+def test_the_defaults_give_channels_a_and_b_only_and_c_only_when_asked():
     @experiment(name="Three", columns={"i": "A"})
     def three(
         run, one: kinds.SourceMeter, two: kinds.SourceMeter, six: kinds.SourceMeter
     ):
         pass
 
-    roles = testing._with_defaults(three.__nanoapp__, None)
-    assert [channel for _, channel in roles.values()] == ["a", "b", "c"]
-    assert len({id(meter) for meter, _ in roles.values()}) == 1
+    spec = three.__nanoapp__
+    with pytest.raises(ParameterError, match="six"):
+        testing._with_defaults(spec, None)
+    sim = testing.SimSourceMeter()
+    roles = testing._with_defaults(spec, {"six": (sim, "c")})
+    assert roles["six"] == (sim, "c")
+    assert (roles["one"][1], roles["two"][1]) == ("a", "b")
+    assert roles["one"][0] is roles["two"][0] and roles["one"][0] is not sim

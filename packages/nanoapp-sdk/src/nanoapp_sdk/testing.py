@@ -28,8 +28,9 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
 
     ``params`` changes parameters by name. ``roles`` binds instruments:
     ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter
-    arguments share one new ``SimSourceMeter``, channel by channel in argument order, and
-    a ``kinds.Raw`` argument gets that same instrument; any other kind, or a third source
+    arguments share one new ``SimSourceMeter``, channels ``a`` and ``b`` in argument order
+    (its diode, channel ``c``, only on request: ``roles={"d": (smu, "c")}``), and a
+    ``kinds.Raw`` argument gets that same instrument; any other kind, or a third source
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points.
 
@@ -164,8 +165,18 @@ def _spec_of(experiment):
     return spec
 
 
+_DEFAULT_CHANNELS = (
+    "a",
+    "b",
+)  # the simulated meter's channels a role gets without asking
+
+
 def _with_defaults(spec, roles):
-    """``roles`` with every argument left out bound to a new ``SimSourceMeter``, if it can be."""
+    """``roles`` with every argument left out bound to a new ``SimSourceMeter``, if it can be.
+
+    Source meters left to the default take channels ``a`` and ``b`` only (the transistor's
+    gate and drain); the diode on ``c`` is wired by asking for it in ``roles``.
+    """
     roles = dict(roles or {})
     missing = [
         (argument, kind) for argument, kind in spec.roles if argument not in roles
@@ -178,11 +189,12 @@ def _with_defaults(spec, roles):
         if issubclass(kind, _kinds.SourceMeter):
             if sim is None:
                 sim = SimSourceMeter()
-            channels = SimSourceMeter.__nanoapp__.channels
+            channels = _DEFAULT_CHANNELS
             if taken == len(channels):
                 raise ParameterError(
-                    f"'{argument}': the simulated source meter has only {len(channels)} "
-                    f"channels; give roles={{'{argument}': (driver, channel)}}"
+                    f"'{argument}': a source meter left to the default takes only "
+                    f"channels a and b; give roles={{'{argument}': (driver, 'c')}}, "
+                    f"or --role {argument}=c on the command line"
                 )
             roles[argument] = (sim, channels[taken])
             taken += 1

@@ -5,7 +5,7 @@ clean ending, and a hold with its reason when it must not go on.
 refuse: every start goes through `control.check` and `control.start`. It starts the
 next entry only after a run that ended "done"; a stop, a failure, a refusal at the
 entry's turn, a bench that is not safe or a hold point holds the queue with a
-reason, and nothing is ever dropped by a hold. Standard library only; no Qt.
+reason, and no run is ever dropped by a hold. Standard library only; no Qt.
 
 `on_change()` is called on core threads (the caller's, or the thread that ended a run):
 a window hops threads. A callback that raises is ignored.
@@ -254,7 +254,7 @@ class RunQueue:
 
     def take(self, entry_id: int) -> Request:
         """ "Edit": the entry leaves the queue and its request comes back for the form.
-        KeyError when it is not waiting."""
+        KeyError when it is not a waiting run (a hold point's id included)."""
         with self._lock:
             index = self._index(entry_id)
             if index is None:
@@ -285,7 +285,9 @@ class RunQueue:
 
     def run(self) -> None:
         """Switch on: start the first entry now when nothing is going, else when the
-        going run ends "done". After a hold, the same as `proceed`."""
+        going run ends "done". After a hold, the same as `proceed`. When the queue is off,
+        a hold point at the top goes first (pressing Run is the Continue); while it is on,
+        a hold at the top is "Hold after this run" and stays."""
         with self._lock:
             if self._closed or not self._items and not self._on:
                 return
@@ -334,8 +336,9 @@ class RunQueue:
         self._changed()
 
     def proceed(self) -> None:
-        """ "Continue" after a hold: clear it and start the next entry if nothing is
-        going. The bench is looked at again: not safe holds it again."""
+        """ "Continue" after a hold: clear it, remove a hold point at the top, and start
+        the next entry if nothing is going. The bench is looked at again: not safe holds
+        it again."""
         with self._lock:
             if self._closed or self._held is None:
                 return
@@ -412,6 +415,8 @@ class RunQueue:
                         self._hold_it(held)
                         break
                     ended = None
+                if self._items and self._items[0].kind == "hold":
+                    return  # a run goes: its ending turns this hold into a "point"
                 if not self._items:
                     self._finish()
                     break

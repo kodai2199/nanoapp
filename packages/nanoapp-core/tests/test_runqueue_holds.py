@@ -346,3 +346,18 @@ def test_the_code_asked_no_longer_exists():
     assert '"asked"' not in Path(runqueue.__file__).read_text()
     assert "asked" not in QueueView.__doc__.replace("stop_asked", "")
     assert '"point"' in QueueView.__doc__
+
+
+def test_run_while_on_with_a_hold_at_the_top_changes_nothing(fake, made):
+    # Run pressed again while a run goes and "Hold after this run" is set: the hold is not
+    # taken for a run, nothing is refused, and the ending still holds at it.
+    queue = made()
+    queue.add(sweep(vds="0.1"))
+    queue.add(sweep(vds="0.2"))
+    queue.add(sweep(vds="0.3"))
+    queue.run()
+    queue.hold_after(True)
+    queue.run()
+    view = queue.view()
+    assert view.on and view.held is None and view.hold_after
+    assert kinds(queue) == ["hold", "run", "run"]

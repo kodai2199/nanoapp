@@ -15,6 +15,7 @@ from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.test_bridges_run_real import REF
 from tests.test_experiment_page_real import (
     Keys,
+    focus_card,
     Start,
     make_context,
     ready_bench,
@@ -36,11 +37,7 @@ def open_page(keys: Keys) -> None:
         "the Experiments section",
     )
     keys.wait(lambda: keys.focus_in("experimentGrid"), "the focus on the list")
-    for _ in range(20):
-        if "Tagged" in keys.text("mainButton"):
-            break
-        keys.key(Qt.Key.Key_Right)
-    assert "Tagged" in keys.text("mainButton")
+    focus_card(keys, "Tagged")
     keys.key(Qt.Key.Key_Return)
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
     keys.wait(lambda: bool(keys.prop("experimentPage", "visible")), "the page")

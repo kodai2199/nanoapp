@@ -285,7 +285,7 @@ def _ended(
 def _done() -> Scene:
     return _ended(
         "done", TOTAL, line(63.5, "Outputs brought to zero: gate 0.000 V, drain 0.000 V"),
-        line(64, "Exported CSV, PNG"), line(64, "State: done"),
+        line(64, "State: done"),
         done=TOTAL, elapsed=64.0,
     )  # fmt: skip
 

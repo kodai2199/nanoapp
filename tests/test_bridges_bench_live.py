@@ -71,7 +71,8 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     until(
         lambda: (
             bridge.instruments[0]["state"] == "connected"
-            and bridge.todo == {"code": "choose-channel", "name": "inst"}
+            and bridge.todo["code"] == "choose-channel"
+            and bridge.todo["name"] not in ("gate", "drain")  # another plugin's role
         ),
         what="the connection",
     )

@@ -119,6 +119,27 @@ def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
     return bench
 
 
+def focus_card(keys: Keys, name: str) -> None:
+    """Arrow over the grid from its first card to the one `name` is on: down by rows, then right."""
+    offers = keys.bridges.experiments.offers
+    target = next(i for i, o in enumerate(offers) if o["name"] == name)
+
+    def index() -> Any:
+        keys.shown.settle()  # the key has been handled
+        return keys.prop("experimentGrid", "currentIndex")
+
+    assert index() == 0
+    keys.key(Qt.Key.Key_Down)  # a row down is as many cards as a row holds
+    columns = index()
+    keys.key(Qt.Key.Key_Up)
+    assert columns >= 1 and index() == 0, "the cards are in rows"
+    for _ in range(target // columns):
+        keys.key(Qt.Key.Key_Down)
+    for _ in range(target % columns):
+        keys.key(Qt.Key.Key_Right)
+    assert index() == target and name in keys.text("mainButton")
+
+
 def test_a_real_run_by_keys_from_the_list_to_a_stop(
     start_app: Start,
     tmp_path: Path,
@@ -143,13 +164,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
         lambda: shown.bridges.shell.section == "experiments", "the Experiments section"
     )
     keys.wait(lambda: keys.focus_in("experimentGrid"), "the focus on the list")
-    for _ in range(
-        20
-    ):  # the arrows move over the cards: the main action names the one in hand
-        if "Tagged" in keys.text("mainButton"):
-            break
-        keys.key(Qt.Key.Key_Right)
-    assert "Tagged" in keys.text("mainButton")
+    focus_card(keys, "Tagged")
     keys.key(Qt.Key.Key_Return)
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
     keys.wait(lambda: keys.prop("experimentPage", "visible"), "the page")

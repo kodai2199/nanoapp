@@ -48,6 +48,7 @@ def test_a_real_run_shows_in_the_log_card_what_the_saved_log_holds(
     )
     texts = [text for _level, _source, text in shown(run)]
     assert "State: starting" in texts and "State: done" in texts
+    assert "Outputs brought to zero: gate 0.000 V, drain 0.000 V" in texts
     assert shown(run) == saved
     run_set.base.shell.leaveProject()
     until(lambda: not bench.active, what="left")

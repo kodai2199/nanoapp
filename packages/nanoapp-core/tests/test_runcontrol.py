@@ -334,6 +334,23 @@ def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
     assert ("info", "hello from the experiment") in told
 
 
+def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(control):
+    b = control()
+    run = b.rc.start(Request(ref("prints"), {}))
+    b.rc.wait(WAIT)
+    b.settled()
+    zero = "Outputs brought to zero: gate 0.000 V, drain 0.000 V"
+    told = [(line["source"], line["text"]) for r, line in b.logs if r == run]
+    saved = [
+        (line["source"], line["message"])
+        for line in record.read_log(b.rc.view().folder / record.LOG)
+    ]
+    assert told.count(("core", zero)) == 1 and saved.count(("core", zero)) == 1
+    states = [t for _, t in saved if t.startswith("State: ") or t == zero]
+    assert states.index(zero) > states.index("State: making safe")
+    assert states.index(zero) < states.index("State: done")
+
+
 def test_elapsed_stops_at_the_ending_and_remaining_comes_from_the_rate(control):
     b = control()
     b.clock.now = 100.0

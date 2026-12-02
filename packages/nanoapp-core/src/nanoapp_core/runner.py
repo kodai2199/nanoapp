@@ -134,6 +134,7 @@ class _Run:
     ) -> None:
         self.id = run_id
         self.roles = dict(roles)  # experiment argument -> (instrument, channel)
+        self.kinds: dict[str, str] = {}  # experiment argument -> its kind
         self.used = list(used)  # instruments, in bench order
         self.machine: RunMachine
         self.worker: WorkerProcess | None = None
@@ -535,6 +536,7 @@ class Runner:
                 raise StoppedBeforeStart("Stopped before the run started.")
             self._run = run
         kinds = {item["name"]: item["kind"] for item in entry.declared["roles"]}
+        run.kinds = kinds
         run.held = True
         try:
             self._instruments.hold(used)
@@ -941,7 +943,10 @@ class Runner:
         source: str = "core",
         where: str | None = None,
     ) -> None:
-        """A line of the run's own log: a "log" event, so the file and the window get the same."""
+        """A line of the run's own log: a "log" event, so the file and the window get the same.
+        A run that is not saved has no such log: it says nothing."""
+        if run.writer is None:
+            return
         extra = {} if where is None else {"where": where}
         self._emit("log", run.id, source=source, text=text, level=level, **extra)
 
@@ -1279,6 +1284,8 @@ class Runner:
                 )
             not_safe = self._make_safe(run, notes)
             made_safe = True
+            if not not_safe:
+                self._guard(run, notes, "log the outputs", self._log_zero, run)
             for name in run.touched():
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
@@ -1382,6 +1389,20 @@ class Runner:
                 not_safe.append(text)
                 self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
+
+    def _log_zero(self, run: _Run) -> None:
+        """Say, in the run's log, which outputs the safe state brought to zero and to what."""
+        zeroed = [
+            f"{argument} 0.000 V"
+            for argument, (owner, _channel) in run.roles.items()
+            if run.kinds.get(argument) == "SourceMeter"
+            and owner in run.touched()
+            and owner not in run.lost_names
+        ]
+        if zeroed:
+            self._core_line(
+                run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
+            )
 
     def _safe_one(self, run: _Run, name: str) -> list[str]:
         if name not in run.lost_names:

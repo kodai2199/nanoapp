@@ -33,6 +33,7 @@ class AppSettings:
     letters, ``_`` or ``-``; None until one is chosen. ``other_language`` is the last
     language other than English chosen (same form), for the side bar's switch. ``font`` is ``"inter"`` (the typeface
     the app ships) or ``"system"``. ``simulated`` shows the simulated instruments.
+    ``queue_notifications`` sends a desktop notification when the queue holds or ends.
     """
 
     data_folder: Path | None = None
@@ -42,6 +43,7 @@ class AppSettings:
     other_language: str | None = None
     font: str = "inter"
     simulated: bool = False
+    queue_notifications: bool = True
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -107,6 +109,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.simulated = simulated
     elif simulated is not None:
         bad.append("simulated (true or false)")
+    queue_notifications = data.get("queue_notifications")
+    if isinstance(queue_notifications, bool):
+        settings.queue_notifications = queue_notifications
+    elif queue_notifications is not None:
+        bad.append("queue_notifications (true or false)")
     font = data.get("font")
     if font in FONTS:
         settings.font = font
@@ -186,6 +193,8 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
         data["font"] = settings.font
     if settings.simulated:  # absent when off, in older files
         data["simulated"] = True
+    if not settings.queue_notifications:  # absent when on, in older files
+        data["queue_notifications"] = False
     write_json(folder / SETTINGS_FILE, data)
 
 

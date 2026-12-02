@@ -3313,6 +3313,28 @@
     </message>
 </context>
 <context>
+    <name>QueueTelling</name>
+    <message>
+        <source>Run %1 of %2 waits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue held</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n runs</source>
+        <translation>
+            <numerusform>%n run</numerusform>
+            <numerusform>%n runs</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>RenameProjectSheet</name>
     <message>
         <source>Rename project</source>
@@ -3646,6 +3668,22 @@
     </message>
     <message>
         <source>safety not recorded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Held · </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paused · </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run %1 of %2 · </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running · </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4206,6 +4244,14 @@
     </message>
     <message>
         <source>PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tell me when the queue holds or ends</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

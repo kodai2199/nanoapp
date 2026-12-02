@@ -180,15 +180,21 @@ Module {
         Property { name: "problemDetail"; type: "QString"; notify: "problemChanged"; index: 2; isReadonly: true }
         Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 3; isReadonly: true }
         Property { name: "showSimulated"; type: "bool"; notify: "showSimulatedChanged"; index: 4; isReadonly: true }
-        Property { name: "exportCsv"; type: "bool"; notify: "exportCsvChanged"; index: 5 }
-        Property { name: "exportPng"; type: "bool"; notify: "exportPngChanged"; index: 6 }
+        Property { name: "queueNotifications"; type: "bool"; notify: "queueNotificationsChanged"; index: 5; isReadonly: true }
+        Property { name: "exportCsv"; type: "bool"; notify: "exportCsvChanged"; index: 6 }
+        Property { name: "exportPng"; type: "bool"; notify: "exportPngChanged"; index: 7 }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
         Signal { name: "showSimulatedChanged" }
+        Signal { name: "queueNotificationsChanged" }
         Signal { name: "exportCsvChanged" }
         Signal { name: "exportPngChanged" }
         Method {
             name: "setShowSimulated"
+            Parameter { name: "value"; type: "bool" }
+        }
+        Method {
+            name: "setQueueNotifications"
             Parameter { name: "value"; type: "bool" }
         }
         Method { name: "refreshProblem" }
@@ -732,6 +738,7 @@ Module {
             name: "addSeries"
             Parameter { name: "parameter"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "waitBetween"; type: "bool" }
         }
         Method {
             name: "seriesPreview"
@@ -749,6 +756,14 @@ Module {
             Parameter { name: "entry_id"; type: "int" }
         }
         Method {
+            name: "addHold"
+            Parameter { name: "beforeId"; type: "int" }
+        }
+        Method {
+            name: "removeHold"
+            Parameter { name: "beforeId"; type: "int" }
+        }
+        Method {
             name: "edit"
             Parameter { name: "entry_id"; type: "int" }
         }
@@ -759,6 +774,20 @@ Module {
             Parameter { name: "on"; type: "bool" }
         }
         Method { name: "proceed" }
+    }
+    Component {
+        name: "Notifier"
+        accessSemantics: "reference"
+        prototype: "QObject"
+        exports: ["NanoApp.Bridge/Notifier 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Method {
+            name: "send"
+            Parameter { name: "title"; type: "QString" }
+            Parameter { name: "text"; type: "QString" }
+        }
     }
     Component {
         name: "PlotFeed"

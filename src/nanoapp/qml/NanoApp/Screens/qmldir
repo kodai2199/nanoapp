@@ -15,6 +15,7 @@ RunInstrumentsCard 1.0 RunInstrumentsCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
 RunLogCard 1.0 RunLogCard.qml
 QueueCard 1.0 QueueCard.qml
+QueueTelling 1.0 QueueTelling.qml
 SeriesDialog 1.0 SeriesDialog.qml
 NewUserDialog 1.0 NewUserDialog.qml
 NewProjectDialog 1.0 NewProjectDialog.qml

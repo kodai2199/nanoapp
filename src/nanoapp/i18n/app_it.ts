@@ -3313,6 +3313,28 @@
     </message>
 </context>
 <context>
+    <name>QueueTelling</name>
+    <message>
+        <source>Run %1 of %2 waits.</source>
+        <translation>La misura %1 di %2 aspetta.</translation>
+    </message>
+    <message>
+        <source>Queue held</source>
+        <translation>Coda in attesa</translation>
+    </message>
+    <message>
+        <source>Queue done</source>
+        <translation>Coda finita</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n runs</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>RenameProjectSheet</name>
     <message>
         <source>Rename project</source>
@@ -3647,6 +3669,22 @@
     <message>
         <source>safety not recorded</source>
         <translation>sicurezza non registrata</translation>
+    </message>
+    <message>
+        <source>Held · </source>
+        <translation>In attesa · </translation>
+    </message>
+    <message>
+        <source>Paused · </source>
+        <translation>In pausa · </translation>
+    </message>
+    <message>
+        <source>Run %1 of %2 · </source>
+        <translation>Misura %1 di %2 · </translation>
+    </message>
+    <message>
+        <source>Running · </source>
+        <translation>Misura in corso · </translation>
     </message>
     <message>
         <source>%1 and %2</source>
@@ -4207,6 +4245,14 @@
     <message>
         <source>PNG</source>
         <translation>PNG</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Coda</translation>
+    </message>
+    <message>
+        <source>Tell me when the queue holds or ends</source>
+        <translation>Avvisami quando la coda si mette in attesa o finisce</translation>
     </message>
     <message>
         <source>Data folder</source>

@@ -816,6 +816,27 @@ def test_the_settings_sheet_has_the_two_export_switches(
     app.wait_until(lambda: csv.property("checked") is True, "the switch follows")
 
 
+def test_the_settings_sheet_has_the_queue_notifications_switch(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    ctx = context(tmp_path, tmp_path / "data", "Alice")
+    app = start_app(context=ctx)
+    ctrl(app, Key.Key_Comma)
+    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
+    switch = app.find("queueNotificationsSwitch")
+    assert switch.property("checked") is True and switch.property("label") != ""
+    switch.forceActiveFocus()
+    app.key(Key.Key_Space)  # a key reaches the bridge
+    app.wait_until(lambda: not app.bridges.settings.queueNotifications, "off")
+    assert switch.property("checked") is False
+    app.bridges.settings.setQueueNotifications(
+        True
+    )  # the bridge moves, the switch follows
+    app.wait_until(lambda: switch.property("checked") is True, "the switch follows")
+
+
 def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
     start_app: Start, tmp_path: Path
 ) -> None:

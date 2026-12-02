@@ -1,6 +1,6 @@
 """Entry point of the NanoApp shell.
 
-Importing this module creates no QGuiApplication and loads no QML; `create` and `main` do both.
+Importing this module creates no application and loads no QML; `create` and `main` do both.
 """
 
 import functools
@@ -212,6 +212,8 @@ def _release_bridges(bridges: Any) -> None:
     bridges.experiments.release()
     bridges.run.release()
     bridges.queue.release()
+    if bridges.notifier is not None:
+        bridges.notifier.release()
     bridges.shell.gate = None
     bridges.settings.report = None
     bridges.language.engine = None
@@ -321,6 +323,7 @@ def _create(
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
+    from PySide6.QtWidgets import QApplication
 
     from nanoapp import fonts
     from nanoapp.bridges import AppContext, register
@@ -336,7 +339,9 @@ def _create(
     app = QGuiApplication.instance()
     if app is None:
         QQuickStyle.setStyle("Basic")
-        app = QGuiApplication([sys.argv[0] if sys.argv else "nanoapp"])
+        # a QApplication, not a QGuiApplication: the tray icon that shows the notifications
+        # (`bridges/notifier.py`) is a widgets class.
+        app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
     engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))

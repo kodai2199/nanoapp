@@ -508,7 +508,8 @@ ApplicationWindow {
     minimumHeight: Theme.windowMinHeight
     visible: true
     color: Theme.surfaceCanvas
-    title: win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp")
+    title: RunWords.titlePrefix(Queue.held, Run.state, Run.busy, Queue.on, Queue.position, Queue.total)
+           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp"))
 
     Component.onCompleted: {
         Shell.restore()
@@ -1098,6 +1099,10 @@ ApplicationWindow {
 
     LeavingSheet {
         id: leavingSheet
+    }
+
+    QueueTelling {
+        window: win
     }
 
     SettingsSheet {

@@ -157,6 +157,22 @@ def _detail_text(detail: object) -> str:
 # What a failure's detail carries, in the order the page shows it; the traceback only goes
 # into the copied text.
 _FACT_ORDER = ("type", "message", "file", "line", "exit_code")
+# the bench role's fields the core's check reads (channel, limits, output, walk); the rest
+# (readings and their time, countdowns, the typed value to set) moves with every reading
+_CHECKED_ROLE_KEYS = (
+    "name",
+    "kind",
+    "channel",
+    "choices",
+    "missingCode",
+    "missingInstrument",
+    "limits",
+    "limitsState",
+    "accepted",
+    "output",
+    "away",
+    "walking",
+)
 
 
 def _detail_facts(detail: object) -> list[dict[str, str]]:
@@ -445,6 +461,9 @@ class Run(Bridge):
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._checking = False  # a check job is out
+        self._last_bench_key: object = (
+            None  # what the last bench change left that matters
+        )
         self._check_again = False  # the form changed while it was
         self._since_run = (
             False  # the form is as the last run left it: notes go to its record
@@ -819,7 +838,27 @@ class Run(Bridge):
         if not self._shut and not self._check_timer.isActive():
             self._check_timer.start()
 
+    def _bench_key(self) -> object:
+        """What of the bench the core's check reads: a reading is not in it, so a bench that
+        only measures leaves the key, and the form's check (and its folder name), alone."""
+        bench = self._bench
+        roles = [
+            {key: role.get(key) for key in _CHECKED_ROLE_KEYS}
+            for role in getattr(bench, "roles", ())
+        ]
+        return (
+            roles,
+            getattr(bench, "instruments", None),
+            getattr(bench, "zeroing", None),
+            getattr(bench, "notSafe", None),
+            getattr(bench, "ready", None),
+        )
+
     def _bench_moved(self) -> None:
+        key = self._bench_key()
+        if key == self._last_bench_key:
+            return
+        self._last_bench_key = key
         if (
             not self._shut
             and self._offer is not None

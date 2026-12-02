@@ -85,8 +85,8 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
     seen = dones(queue_set.queue)
     queue_set.queue.addSeries("vds", "1,2,3")
     until(lambda: seen, what="the series added")
-    (request, parameter, text) = queue_set.fake.called("add_series")[0]
-    assert (request.experiment, parameter, text) == (REF, "vds", "1,2,3")
+    (request, parameter, text, wait) = queue_set.fake.called("add_series")[0]
+    assert (request.experiment, parameter, text, wait) == (REF, "vds", "1,2,3", False)
     assert queue_set.fake.threads["add_series"] != threading.current_thread().name
     assert seen == [("addSeries", 3)]
     until(lambda: queue_set.queue.waiting == 3, what="the entries")
@@ -224,7 +224,7 @@ def test_start_is_refused_queue_on_while_the_queue_is_on(queue_set: QueueSet) ->
 
 def test_a_held_queue_is_not_on_so_start_works(queue_set: QueueSet) -> None:
     control = ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1),), held=("asked", ()))
+    queue_set.fake.show(entries=(make_entry(1),), held=("point", ()))
     until(lambda: queue_set.queue.held, what="the hold")
     queue_set.rs.run.start()
     until(lambda: control.called("start"), what="the start")

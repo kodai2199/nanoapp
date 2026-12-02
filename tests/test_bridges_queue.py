@@ -59,6 +59,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
     assert q.entries == [
         {
             "id": 4,
+            "kind": "run",
             "title": "Transfer curve",
             "experiment": REF,
             "differs": [
@@ -74,6 +75,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
         },
         {
             "id": 5,
+            "kind": "run",
             "title": "Transfer curve",
             "experiment": REF,
             "differs": [
@@ -133,7 +135,7 @@ def test_each_hold_reason_reads_as_a_map(queue_set: QueueSet) -> None:
     blocker = Blocker("no-limits", ("drain",))
     cases = [
         (("stopped", ()), {"code": "stopped"}),
-        (("asked", ()), {"code": "asked"}),
+        (("point", ()), {"code": "point"}),
         (("failed", ("It broke.",)), {"code": "failed", "sentence": "It broke."}),
         (
             ("refused", ((blocker,), {"vds": ("below-min", (-2.0, -1.0, "V"))})),

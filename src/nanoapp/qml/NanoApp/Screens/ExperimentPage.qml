@@ -225,7 +225,7 @@ FocusScope {
     function addSeries(parameter, text) {
         root.message = ""
         detailsCard.commit()
-        Queue.addSeries(parameter, text)
+        Queue.addSeries(parameter, text, false)
     }
 
     function addToQueue() {

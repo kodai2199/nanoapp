@@ -212,6 +212,8 @@ def queue_view(**changes: Any) -> QueueView:
         "hold_after": False,
     }
     base.update(changes)
+    # always the runs among the entries: a caller may pass back a view's old `waiting`
+    base["waiting"] = sum(1 for e in base["entries"] if e.kind == "run")
     return QueueView(**base)
 
 
@@ -418,7 +420,11 @@ STATES: dict[str, Callable[[], Scene]] = {
     "queue-held-failed": lambda: _held(_failed(), ("failed", (RAISED,))),
     "queue-held-refused": _refused_at_turn,
     "queue-held-notsafe": lambda: _held(_notsafe(), ("not-safe", (UNSAFE,))),
-    "queue-held-asked": lambda: _held(_done(), ("asked", ()), hold_after=True),
+    "queue-held-asked": lambda: _held(  # the name stays; the hold is a "point"
+        _done(),
+        ("point", ()),
+        entries=(Entry(0, None, "", (), "hold"), *entries(0.2, 0.5, 1.0)),
+    ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
     "leaving-queue": lambda: replace(
         Scene(
@@ -609,9 +615,15 @@ class StillQueue:
             else (names.plain_text(offer.name), offer.parameters, offer.in_name)
         )
 
-    def add_series(self, request: Request, parameter: str, text: str) -> tuple:
-        self.calls.append(("add_series", request, parameter, text))
+    def add_series(
+        self, request: Request, parameter: str, text: str, *, wait_between: bool = False
+    ) -> tuple:
+        self.calls.append(("add_series", request, parameter, text, wait_between))
         return ()
+
+    def add_hold(self, before: int) -> Entry:
+        self._record("add_hold", before)
+        return Entry(0, None, "", (), "hold")
 
     def take(self, entry_id: int) -> Request:
         self.calls.append(("take", entry_id))

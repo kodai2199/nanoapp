@@ -1,7 +1,7 @@
 """Each way the queue holds, for real: core's `RunQueue` and `RunControl` on the simulated
 source meter and the test plugins, through the bridges, off-screen (M6 step 10 Y1).
 
-One test per hold: `stopped`, `asked`, `refused`, `failed`. After each: the outputs at zero, no
+One test per hold: `stopped`, `point`, `refused`, `failed`. After each: the outputs at zero, no
 worker left, and the records on disk say what happened. `not-safe` cannot happen on the simulated
 meter (its driver always reconnects); it runs on the core's file source meter instead (below)."""
 
@@ -108,7 +108,7 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     finish(qs, pids)
 
 
-def test_asked_holds_after_the_run_and_continue_runs_the_next(
+def test_a_hold_point_holds_the_real_queue_and_continue_goes_on(
     real_queue_set: QueueSet, worker_token: str
 ) -> None:
     qs = real_queue_set
@@ -119,17 +119,18 @@ def test_asked_holds_after_the_run_and_continue_runs_the_next(
     line_up(qs, REF, **SHORT)
     ended: list[str] = []
     run.ended.connect(ended.append)
-    queue.setHoldAfter(True)
-    until(lambda: queue.holdAfter, what="the switch")
+    second = queue.entries[1]["id"]
+    queue.addHold(second)
+    until(lambda: len(queue.entries) == 3, what="the hold point")
+    assert queue.waiting == 2  # a hold point is no run
+    assert [e["kind"] for e in queue.entries] == ["run", "hold", "run"]
     queue.run()
-    until(lambda: queue.held == {"code": "asked"}, timeout=60, what="the hold")
+    until(lambda: queue.held == {"code": "point"}, timeout=60, what="the hold")
     until(lambda: not run.busy, what="the run over")
     assert ended == ["done"] and not queue.on and queue.waiting == 1
-    assert not queue.holdAfter  # a hold used it up
     at_zero(bench)
     (first,) = records(run)  # the second run waits
     assert (first["state"], first["safe"]) == ("done", True)
-
     queue.proceed()
     until(lambda: ended == ["done", "done"], timeout=60, what="the second run")
     until(lambda: not queue.on and not queue.held, what="the queue over")

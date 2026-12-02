@@ -20,7 +20,7 @@ button changes with the step: **Choose channel**{.ui}, then **Set limits**{.ui},
 ## Turn on the simulated instruments {#simulated}
 
 You can learn everything on this page without hardware. NanoApp ships a **simulated source meter**: a pretend instrument
-that answers like a real one, with two channels, `a` and `b`. Everything it makes is tagged **Simulated**{.ui}.
+that answers like a real one, with three channels: `a` and `b` are the gate and the drain of a made-up transistor, and `c` is a diode. Everything it makes is tagged **Simulated**{.ui}.
 
 It is off at first. While it is off and no other instrument model is installed, an empty bench says
 **No instrument models to choose from**{.ui}. Turn it on in one of two ways:
@@ -84,7 +84,7 @@ For each role:
 2. Choose one. NanoApp saves your choice at once. Choose **None**{.ui} to leave the role empty again.
 
 For the example, set `gate` to `smu1 · channel a` and `drain` to `smu1 · channel b`. Two roles cannot share a channel. A channel that another role holds shows that role's name in brackets, and the arrow keys
-skip it.
+skip it. For the IV curve, give `smu` the simulated meter's channel `c`, the diode.
 
 You cannot change a role's channel while its output is away from zero volts, or while it is moving. Bring the output to zero
 first; see [All outputs to 0 V](#zero).

@@ -115,8 +115,8 @@ esperimenti che lo usano, contro un finto.
 
 Ci sono tre modi, dal più semplice.
 
-- Usa il `testing.SimSourceMeter()` dell'SDK. È un source meter a due canali con un transistor
-  inventato: il gate sul canale `a`, il drain sul canale `b`. Ricorda `voltages`, la tensione
+- Usa il `testing.SimSourceMeter()` dell'SDK. È un source meter a tre canali con un transistor e
+  un diodo inventati: il gate sul canale `a`, il drain sul canale `b`, il diodo sul canale `c`. Ricorda `voltages`, la tensione
   attuale di ogni canale, e `history`, ogni tensione che gli è stata chiesta, in ordine.
 - Fanne uno finto costruendoci sopra e cambiando ciò che ti serve. Il test della curva IV fa così
   per portare la corrente oltre il limite: vedi la fine di [Collaudo](testing.md#pytest).

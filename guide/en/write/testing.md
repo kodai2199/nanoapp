@@ -15,7 +15,8 @@ them whose name starts with `test_`.
 --8<-- "plugins/iv-curve/test_iv_curve.py"
 ```
 
-The one new thing is `testing.run`. It runs your experiment from start to end, on the calling
+The helper `sweep` wires the role `smu` to the channel `c` of the simulated source meter, a diode, so
+the tests see the curve of a diode; channel `a`, the default, would give only noise. The one new thing is `testing.run`. It runs your experiment from start to end, on the calling
 thread, and returns a result:
 
 - `state` is `"done"`, `"aborted"` (someone pressed Stop) or `"failed"` (your code raised).
@@ -32,7 +33,7 @@ What you give it:
 - `params={"points": 9}` changes parameters by name. A value the form would refuse raises
   `ParameterError` before the run starts: the test `test_a_parameter_out_of_limits_is_refused`
   shows how to expect it.
-- `roles={"smu": (meter, "a")}` binds an instrument to a role: a pair of an object and a channel
+- `roles={"smu": (meter, "c")}` binds an instrument to a role: a pair of an object and a channel
   name. Left out, a source-meter role gets a new `testing.SimSourceMeter()`, channel by channel in
   the order of the arguments.
 - `limits={...}` sets safety limits for this run only: `max_voltage`, `max_step` and `step_delay`.
@@ -47,7 +48,7 @@ Tests run in real time. Under `testing.run`, `run.sleep` really waits, and so do
 you put it in `limits`. The SDK has no way to speed the clock up. So keep waits small in tests: pass
 short values through `params`, for example `params={"settle": 0, "points": 5}` or a `duration` of a
 few tenths of a second, and leave `step_delay` out unless the test is about it. The IV curve's
-`settle` is 0.02 s, which is why its tests take a second.
+`settle` is 0.02 s, so its test helper passes `settle=0`: the whole file takes a fraction of a second.
 
 In `test_a_reading_over_the_limit_ends_the_sweep` the test makes its own fake: a class built on
 `testing.SimSourceMeter` whose `measure_current` always answers 1 A, so the first reading is over
@@ -64,8 +65,8 @@ uv run pytest
 ```
 
 ```text
-.......                                                                  [100%]
-7 passed in 0.90s
+.........                                                                [100%]
+9 passed in 0.15s
 ```
 
 To stop and pause an experiment from a test, `testing.start` runs it on another thread and gives

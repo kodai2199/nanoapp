@@ -113,8 +113,8 @@ that use it, against a fake.
 
 There are three ways, from the simplest.
 
-- Use the SDK's `testing.SimSourceMeter()`. It is a two-channel source meter with a made-up
-  transistor: the gate on channel `a`, the drain on channel `b`. It remembers `voltages`, the
+- Use the SDK's `testing.SimSourceMeter()`. It is a three-channel source meter with a made-up
+  transistor and a made-up diode: the gate on channel `a`, the drain on channel `b`, the diode on channel `c`. It remembers `voltages`, the
   present voltage of each channel, and `history`, every voltage it was asked for, in order.
 - Make a fake by building on it and changing what you need. The test of the IV curve does this to
   make the current go over the limit: see the end of [Testing](testing.md#pytest).

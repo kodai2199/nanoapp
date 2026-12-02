@@ -198,16 +198,21 @@ def _with_defaults(spec, roles):
     return roles
 
 
-@driver(name="Simulated source meter", channels=("a", "b"))
+@driver(name="Simulated source meter", channels=("a", "b", "c"))
 class SimSourceMeter(_kinds.SourceMeter):
-    """A two-channel source meter with a made-up transistor: gate on ``a``, drain on ``b``.
+    """A three-channel source meter with a made-up transistor and a made-up diode.
+
+    Channel ``a`` is the transistor's gate, ``b`` its drain and ``c`` a diode between
+    ``c`` and ground, independent of the other two.
 
     ``SimSourceMeter(seed=0, noise=1e-9)``: the noise on a current reading is repeatable
     from the seed; ``noise=0`` switches it off. ``voltages`` is the present voltage of
-    each channel (``{"a": 0.0, "b": 0.0}`` at first) and ``history`` every
+    each channel (``{"a": 0.0, "b": 0.0, "c": 0.0}`` at first) and ``history`` every
     ``(channel, volts)`` it was asked for, in order. The drain current grows with the gate
     voltage above a threshold and with the drain voltage; the gate current is a small
-    leak. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
+    leak. The diode's current follows Shockley's law with a series resistance: about
+    ``-IS`` in reverse, rising steeply from about 0.5 V to a milliampere near 0.7 V and bending to a straight line
+    of slope ``1 / RS`` far above. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
     other raw command is a ``ValueError``.
 
     Example:
@@ -227,9 +232,13 @@ class SimSourceMeter(_kinds.SourceMeter):
     THRESHOLD = 0.5  # volts of gate voltage below which the channel does not conduct
     GAIN = 1.3e-7  # amperes per volt squared
     LEAK = 1e-12  # amperes of gate current per volt
+    IS = 1e-14  # amperes: the diode's saturation current, about its reverse current
+    N = 1.0  # the diode's ideality factor, 1 for an ideal silicon junction
+    VT = 0.02585  # volts: thermal voltage near 300 K
+    RS = 50.0  # ohms: the diode's series resistance, which makes it a line at high current
 
     def __init__(self, seed=0, noise=1e-9):
-        self.voltages = {"a": 0.0, "b": 0.0}
+        self.voltages = {"a": 0.0, "b": 0.0, "c": 0.0}
         self.history = []
         self._noise = noise
         self._random = random.Random(seed)
@@ -246,7 +255,7 @@ class SimSourceMeter(_kinds.SourceMeter):
         if channel not in self.voltages:
             raise ValueError(
                 f"the simulated source meter has no channel {channel!r}; "
-                f"its channels are: a, b"
+                f"its channels are: a, b, c"
             )
         return channel
 
@@ -261,12 +270,32 @@ class SimSourceMeter(_kinds.SourceMeter):
     def measure_current(self, channel):
         if self._channel(channel) == "a":
             current = self.LEAK * self.voltages["a"]
+        elif channel == "c":
+            current = self._diode(self.voltages["c"])
         else:
             overdrive = max(self.voltages["a"] - self.THRESHOLD, 0.0)
             current = self.GAIN * overdrive**2 * math.tanh(self.voltages["b"] / 0.5)
         if self._noise:
             current += self._random.gauss(0.0, self._noise)
         return float(current)
+
+    def _diode(self, volts):
+        """The diode's current at ``volts`` across diode and series resistance."""
+        scale = self.N * self.VT
+        if volts <= 0:  # I * RS is far below a volt: a few steps settle it
+            current = 0.0
+            for _ in range(3):
+                current = self.IS * math.expm1((volts - current * self.RS) / scale)
+            return current
+        # Forward: bisect on the current, whose voltage is explicit, so nothing overflows.
+        low, high = 0.0, volts / self.RS
+        for _ in range(200):
+            middle = (low + high) / 2
+            if scale * math.log1p(middle / self.IS) + middle * self.RS > volts:
+                high = middle
+            else:
+                low = middle
+        return (low + high) / 2
 
     def write(self, command):
         raise ValueError(f"the simulated source meter accepts no write: {command!r}")

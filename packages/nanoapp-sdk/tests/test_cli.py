@@ -270,17 +270,17 @@ def test_run_reports_the_authors_file_and_line_of_a_failure(tmp_path, capsys):
     assert "Traceback" not in captured.err
 
 
-def test_run_refuses_a_third_source_meter_in_one_line(tmp_path, capsys):
+def test_run_refuses_a_fourth_source_meter_in_one_line(tmp_path, capsys):
     code = (
         "from nanoapp_sdk import experiment, kinds\n"
         "@experiment(name='X', columns={'a': ''})\n"
         "def x(run, one: kinds.SourceMeter, two: kinds.SourceMeter,"
-        " three: kinds.SourceMeter):\n    pass\n"
+        " three: kinds.SourceMeter, four: kinds.SourceMeter):\n    pass\n"
     )
     folder = plugin(tmp_path, entries=("plugin:x",), code=code)
     assert main(["run"], folder=folder) == 1
     err = capsys.readouterr().err
-    assert err.startswith("error: ") and "'three'" in err
+    assert err.startswith("error: ") and "'four'" in err
     assert len(err.splitlines()) == 1
 
 
@@ -293,6 +293,75 @@ def test_run_on_the_default_simulated_instruments(tmp_path, capsys):
     assert rows[0] == ["vg", "(V)", "vds", "(V)", "ids", "(A)"]
     assert [row[0] for row in rows[1:]] == ["-1", "0", "1"]
     assert captured.err.splitlines()[-1] == "done: 3 points"
+
+
+DIODE_CODE = """\
+from nanoapp_sdk import Param, experiment, kinds
+
+@experiment(name="Diode", columns={"v": "V", "i": "A"})
+def diode(run, smu: kinds.SourceMeter, volts: float = Param(0.9, unit="V")):
+    smu.set_voltage(volts)
+    run.emit(v=volts, i=smu.measure_current())
+"""
+
+
+def test_run_role_wires_a_role_to_a_channel_of_the_simulated_meter(tmp_path, capsys):
+    folder = plugin(tmp_path, entries=("plugin:diode",), code=DIODE_CODE)
+    assert main(["run", "--role", "smu=a"], folder=folder) == 0
+    on_gate = float(words(capsys.readouterr().out)[1][1])
+    assert abs(on_gate) < 1e-6  # the transistor's gate only leaks
+    assert main(["run", "--role", "smu=c", "--set", "volts=1.2"], folder=folder) == 0
+    captured = capsys.readouterr()
+    row = words(captured.out)[1]
+    assert row[0] == "1.2" and 1e-3 < float(row[1]) < 1e-2
+    assert captured.err.splitlines()[-1] == "done: 1 points"
+
+
+def test_run_without_role_still_gives_the_first_channel(tmp_path, capsys):
+    folder = plugin(tmp_path, entries=("plugin:diode",), code=DIODE_CODE)
+    assert main(["run"], folder=folder) == 0
+    assert abs(float(words(capsys.readouterr().out)[1][1])) < 1e-6
+
+
+@pytest.mark.parametrize(
+    "args, words_in_message",
+    [
+        (["--role", "smu=d"], ["'d'", "a, b, c"]),
+        (["--role", "gate=c"], ["'gate'", "smu"]),
+        (["--role", "smu"], ["--role", "NAME=CHANNEL", "'smu'"]),
+        (["--role", "=c"], ["--role", "NAME=CHANNEL"]),
+        (["--role", "smu=c", "--role", "smu=a"], ["'smu'", "twice"]),
+    ],
+)
+def test_run_role_refuses_a_bad_request_in_one_line(
+    tmp_path, capsys, args, words_in_message
+):
+    folder = plugin(tmp_path, entries=("plugin:diode",), code=DIODE_CODE)
+    assert main(["run", *args], folder=folder) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert len(captured.err.splitlines()) == 1
+    assert captured.err.startswith("error: ")
+    for word in words_in_message:
+        assert word in captured.err
+
+
+def test_run_role_refuses_a_role_that_is_not_a_source_meter(tmp_path, capsys):
+    code = (
+        "from nanoapp_sdk import experiment, kinds\n"
+        "@experiment(name='X', columns={'a': ''})\n"
+        "def x(run, link: kinds.Raw, smu: kinds.SourceMeter):\n    pass\n"
+    )
+    folder = plugin(tmp_path, entries=("plugin:x",), code=code)
+    assert main(["run", "--role", "link=a"], folder=folder) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: ") and "'link'" in err and len(err.splitlines()) == 1
+    assert main(["run", "--role", "smu=c"], folder=folder) == 0
+
+
+def test_run_help_mentions_role(capsys):
+    assert main(["run", "--help"]) == 0
+    assert "--role NAME=CHANNEL" in capsys.readouterr().out
 
 
 # --- Stop ------------------------------------------------------------------------------

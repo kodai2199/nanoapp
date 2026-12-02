@@ -225,29 +225,50 @@ the manifest matches the code
 ```
 
 Now run the experiment, with no app, on the SDK's simulated source meter. Nothing real is touched.
-Change a parameter with `--set`; here five points keeps the answer short:
+`--role smu=c` gives the role `smu` the channel `c` of that meter, and `--set` changes a parameter;
+here 20 points keep the answer short:
 
 ```sh
-uv run python -m nanoapp_sdk run --set points=5
+uv run python -m nanoapp_sdk run --role smu=c --set points=20
 ```
 
 ```text
        v (V)         i (A)
-          -1   9.40715e-10
-        -0.5  -1.39708e-09
-           0  -6.79714e-10
-         0.5   3.71004e-10
-           1  -1.01535e-09
-done: 5 points
+          -1   9.41705e-10
+        -0.9  -1.39659e-09
+        -0.8  -6.79724e-10
+        -0.7   3.70494e-10
+        -0.6  -1.01636e-09
+        -0.5    -7.213e-11
+        -0.4   1.79186e-10
+        -0.3  -8.31109e-10
+        -0.2  -1.30905e-09
+        -0.1   1.93878e-10
+           0    9.9325e-10
+         0.1  -6.46513e-10
+         0.2  -3.10763e-10
+         0.3   2.74256e-09
+         0.4   5.19436e-08
+         0.5   2.50086e-06
+         0.6   9.92971e-05
+         0.7   0.000938185
+         0.8    0.00244333
+         0.9     0.0041673
+done: 20 points
 ```
 
 The table goes to the terminal, one row per point. The last line says how it ended.
 
-Do not read these currents as physics. `run` gives the role `smu` the first channel of the
-simulated source meter, channel `a`, which is the gate of a made-up transistor. The gate leaks
-about 1 pA per volt, and the simulator adds about 1 nA of noise to every reading. So the table
-shows that your code runs, not a real curve. A real curve needs a real source meter on the
-**Bench**{.ui} screen.
+This is the curve of a diode. Below about 0.3 V the current is only the simulator's noise, about
+1 nA on every reading: the diode's own reverse current, 0.01 pA, is far below it. Then the current
+turns on steeply, about thirty times for every 0.1 V, reaches a milliampere near 0.7 V, and above
+that it bends toward a straight line, because the made-up diode has a series resistance of 50 ohms.
+
+The simulated source meter has three channels, independent of each other. Channel `a` is the gate
+of a made-up transistor, `b` its drain, and `c` a diode between `c` and ground. Without `--role`,
+`run` gives the role `smu` the first channel, `a`, the gate: it leaks about 1 pA per volt, so the
+table would show only noise. For the IV curve, give `smu` the channel `c`. A real curve of your
+own sample needs a real source meter on the **Bench**{.ui} screen.
 
 To see Stop work, make the run slow and press Ctrl+C while it goes. With `settle=1` there is one
 second between points:
@@ -259,7 +280,7 @@ uv run python -m nanoapp_sdk run --set settle=1
 ```text
        v (V)         i (A)
           -1   9.40715e-10
-        -0.9  -1.39748e-09
+       -0.95  -1.39753e-09
 stopped: 2 points; the instruments are at their safe state
 ```
 

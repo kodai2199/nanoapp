@@ -27,7 +27,7 @@ def iv_curve(
         },
     ),
     stop: float = Param(
-        1.0,
+        0.9,
         unit="V",
         min=-100,
         max=100,
@@ -38,7 +38,7 @@ def iv_curve(
         },
     ),
     points: int = Param(
-        21,
+        39,
         min=2,
         max=10000,
         label={"en": "Points", "it": "Punti"},
@@ -48,7 +48,7 @@ def iv_curve(
         },
     ),
     limit: float = Param(
-        1e-3,
+        1e-2,
         unit="A",
         min=1e-9,
         label={"en": "Current limit", "it": "Limite di corrente"},

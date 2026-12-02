@@ -230,29 +230,50 @@ the manifest matches the code
 ```
 
 Ora esegui l'esperimento, senza app, sul source meter simulato dell'SDK. Non viene toccato nulla di
-reale. Cambia un parametro con `--set`; qui cinque punti tengono breve la risposta:
+reale. `--role smu=c` dà al ruolo `smu` il canale `c` di quel source meter, e `--set` cambia un
+parametro; qui 20 punti tengono breve la risposta:
 
 ```sh
-uv run python -m nanoapp_sdk run --set points=5
+uv run python -m nanoapp_sdk run --role smu=c --set points=20
 ```
 
 ```text
        v (V)         i (A)
-          -1   9.40715e-10
-        -0.5  -1.39708e-09
-           0  -6.79714e-10
-         0.5   3.71004e-10
-           1  -1.01535e-09
-done: 5 points
+          -1   9.41705e-10
+        -0.9  -1.39659e-09
+        -0.8  -6.79724e-10
+        -0.7   3.70494e-10
+        -0.6  -1.01636e-09
+        -0.5    -7.213e-11
+        -0.4   1.79186e-10
+        -0.3  -8.31109e-10
+        -0.2  -1.30905e-09
+        -0.1   1.93878e-10
+           0    9.9325e-10
+         0.1  -6.46513e-10
+         0.2  -3.10763e-10
+         0.3   2.74256e-09
+         0.4   5.19436e-08
+         0.5   2.50086e-06
+         0.6   9.92971e-05
+         0.7   0.000938185
+         0.8    0.00244333
+         0.9     0.0041673
+done: 20 points
 ```
 
 La tabella va nel terminale, una riga per punto. L'ultima riga dice come è finita.
 
-Non leggere queste correnti come fisica. `run` dà al ruolo `smu` il primo canale del source meter
-simulato, il canale `a`, che è il gate di un transistor inventato. Il gate perde circa 1 pA per
-volt, e il simulatore aggiunge circa 1 nA di rumore a ogni lettura. La tabella mostra quindi che il
-tuo codice gira, non una curva vera. Per una curva vera serve un source meter vero nella schermata
-**Banco di misura**{.ui}.
+È la curva di un diodo. Sotto circa 0,3 V la corrente è solo il rumore del simulatore, circa 1 nA a
+ogni lettura: la corrente inversa del diodo, 0,01 pA, è molto più piccola. Poi la corrente sale
+ripida, circa trenta volte ogni 0,1 V, arriva a un milliampere vicino a 0,7 V, e sopra si piega
+verso una retta, perché il diodo inventato ha una resistenza in serie di 50 ohm.
+
+Il source meter simulato ha tre canali, indipendenti tra loro. Il canale `a` è il gate di un
+transistor inventato, `b` il suo drain e `c` un diodo tra `c` e la massa. Senza `--role`, `run` dà
+al ruolo `smu` il primo canale, `a`, il gate: perde circa 1 pA per volt, quindi la tabella
+mostrerebbe solo rumore. Per la curva IV dai a `smu` il canale `c`. Una curva vera del tuo campione
+richiede un source meter vero nella schermata **Banco di misura**{.ui}.
 
 Per vedere Ferma al lavoro, rendi lenta la misura e premi Ctrl+C mentre va. Con `settle=1` c'è un
 secondo tra un punto e l'altro:
@@ -264,7 +285,7 @@ uv run python -m nanoapp_sdk run --set settle=1
 ```text
        v (V)         i (A)
           -1   9.40715e-10
-        -0.9  -1.39748e-09
+       -0.95  -1.39753e-09
 stopped: 2 points; the instruments are at their safe state
 ```
 

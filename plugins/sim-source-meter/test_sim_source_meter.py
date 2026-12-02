@@ -45,7 +45,7 @@ def test_a_sweep_runs_with_the_driver_on_both_roles():
     result = testing.run(sweep, roles={"gate": (meter, "a"), "drain": (meter, "b")})
     assert result.state == "done"
     assert len(result.points) == 11
-    assert meter.voltages == {"a": 0.0, "b": 0.0}
+    assert meter.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 
 def test_the_manifest_says_the_driver_is_simulated():

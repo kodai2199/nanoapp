@@ -22,7 +22,7 @@ quando tutte e tre sono a posto spariscono. Il grande pulsante cambia con il pas
 ## Attivare gli strumenti simulati {#simulated}
 
 Puoi imparare tutto quello che c'è in questa pagina senza hardware. NanoApp include un **source meter simulato**: uno strumento
-finto che risponde come uno vero, con due canali, `a` e `b`. Tutto quello che produce porta l'etichetta **Simulato**{.ui}.
+finto che risponde come uno vero, con tre canali: `a` e `b` sono il gate e il drain di un transistor inventato, e `c` è un diodo. Tutto quello che produce porta l'etichetta **Simulato**{.ui}.
 
 All'inizio è spento. Finché è spento e non è installato nessun altro modello di strumento, un banco vuoto dice
 **Nessun modello di strumento tra cui scegliere**{.ui}. Accendilo in uno di questi due modi:
@@ -87,7 +87,7 @@ Per ogni ruolo:
 2. Scegline uno. NanoApp salva subito la tua scelta. Scegli **Nessuno**{.ui} per lasciare di nuovo vuoto il ruolo.
 
 Per l'esempio, imposta `gate` su `smu1 · canale a` e `drain` su `smu1 · canale b`. Due ruoli non possono condividere un canale.
-Un canale che è tenuto da un altro ruolo mostra il nome di quel ruolo tra parentesi, e i tasti freccia lo saltano.
+Un canale che è tenuto da un altro ruolo mostra il nome di quel ruolo tra parentesi, e i tasti freccia lo saltano. Per la curva IV, dai a `smu` il canale `c` del source meter simulato, il diodo.
 
 Non puoi cambiare il canale di un ruolo mentre la sua uscita è lontana da zero volt, o mentre si sta muovendo. Porta prima
 l'uscita a zero; vedi [Tutte le uscite a 0 V](#zero).

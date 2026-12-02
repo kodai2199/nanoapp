@@ -38,9 +38,9 @@ columns = [
 plots = [["v", "i"]]
 parameters = [
   { name = "start", type = "float", unit = "V", default = -1.0, min = -100.0, max = 100.0, label = { en = "Start voltage", it = "Tensione iniziale" }, help = { en = "Voltage of the first point.", it = "Tensione del primo punto." } },
-  { name = "stop", type = "float", unit = "V", default = 1.0, min = -100.0, max = 100.0, label = { en = "Stop voltage", it = "Tensione finale" }, help = { en = "Voltage of the last point.", it = "Tensione dell'ultimo punto." } },
-  { name = "points", type = "int", default = 21, min = 2, max = 10000, label = { en = "Points", it = "Punti" }, help = { en = "How many voltages to measure, the first and the last included.", it = "Quante tensioni misurare, la prima e l'ultima comprese." } },
-  { name = "limit", type = "float", unit = "A", default = 0.001, min = 1e-09, label = { en = "Current limit", it = "Limite di corrente" }, help = { en = "The sweep stops at the first reading above it; the source meter itself does not limit the current.", it = "La misura si ferma alla prima lettura sopra questo valore; lo strumento non limita la corrente." } },
+  { name = "stop", type = "float", unit = "V", default = 0.9, min = -100.0, max = 100.0, label = { en = "Stop voltage", it = "Tensione finale" }, help = { en = "Voltage of the last point.", it = "Tensione dell'ultimo punto." } },
+  { name = "points", type = "int", default = 39, min = 2, max = 10000, label = { en = "Points", it = "Punti" }, help = { en = "How many voltages to measure, the first and the last included.", it = "Quante tensioni misurare, la prima e l'ultima comprese." } },
+  { name = "limit", type = "float", unit = "A", default = 0.01, min = 1e-09, label = { en = "Current limit", it = "Limite di corrente" }, help = { en = "The sweep stops at the first reading above it; the source meter itself does not limit the current.", it = "La misura si ferma alla prima lettura sopra questo valore; lo strumento non limita la corrente." } },
   { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" }, help = { en = "Wait after each voltage change before reading the current.", it = "Attesa dopo ogni cambio di tensione, prima di leggere la corrente." } },
 ]
 # <<< nanoapp

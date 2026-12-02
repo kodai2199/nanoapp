@@ -203,6 +203,7 @@ def test_the_roles() -> None:
         "name": "gate",
         "kind": "SourceMeter",
         "neededBy": ["transfer-curve"],
+        "onlyFor": [],
         "channel": "smu1:a",
         "choices": [
             {

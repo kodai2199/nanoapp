@@ -40,6 +40,10 @@ QtObject {
         }
         if (experiments.length === 0)
             return ""
+        // An experiment can start: the unbound roles are for the other experiments only.
+        const optional = roles.filter(role => role.onlyFor.length > 0)
+        if (optional.length > 0)
+            return optional.map(role => qsTr("%1: only for %2").arg(role.name).arg(list(role.onlyFor))).join("; ") + "."
         const names = roles.filter(role => role.neededBy.length > 0).map(role => role.name)
         return experiments.length === 1
             ? qsTr("%1 needs %2: choose the channel for each.").arg(experiments[0]).arg(list(names))

@@ -71,14 +71,17 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     until(
         lambda: (
             bridge.instruments[0]["state"] == "connected"
-            and bridge.todo["code"] == "choose-channel"
-            and bridge.todo["name"] not in ("gate", "drain")  # another plugin's role
+            and bridge.todo == {"code": "set-limits", "name": "gate"}
         ),
         what="the connection",
     )
     assert not bridge.ready and {w["code"] for w in bridge.waiting} == {"no-limits"}
+    # another plugin's role (the IV curve's smu) stays unbound and does not hold the next step
+    only = {r["name"]: r["onlyFor"] for r in bridge.roles}
+    assert only["smu"] == ["IV curve"] and only["gate"] == only["drain"] == []
     set_limits(bridge, "gate", "drain")
     until(lambda: bridge.ready, what="ready")
+    assert bridge.todo["code"] == "experiments"
     assert role(bridge, "gate")["limits"][0] == {
         "name": "max_voltage",
         "unit": "V",

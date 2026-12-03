@@ -13,10 +13,16 @@ nanoapp_sdk.Aborted
 nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
 nanoapp_sdk.File
+nanoapp_sdk.Layout
+nanoapp_sdk.LayoutError
 nanoapp_sdk.LimitError
+nanoapp_sdk.Map
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
 nanoapp_sdk.Plot
+nanoapp_sdk.Role
+nanoapp_sdk.RoleSpec
+nanoapp_sdk.Roles
 nanoapp_sdk.Settings
 nanoapp_sdk.driver
 nanoapp_sdk.experiment

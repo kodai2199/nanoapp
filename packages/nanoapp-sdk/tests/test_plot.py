@@ -228,4 +228,6 @@ def test_a_manifest_written_by_0_4_0_still_reads_and_checks(tmp_path):
     )
     folder = plugin(tmp_path, code=code, toml=old)
     assert manifest.read(folder)["declared"][0]["plots"] == [["vg", "ids"]]
-    assert manifest.check(folder) == []
+    # format 1 is read as written; since 0.6 the code gives format 2, so it is out of date
+    problems = manifest.check(folder)
+    assert any("format" in problem for problem in problems)

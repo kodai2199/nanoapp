@@ -13,7 +13,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from nanoapp_sdk.experiment import Plot
+from nanoapp_sdk.experiment import Map, Plot
 
 __all__ = [
     "BEGIN",
@@ -32,6 +32,7 @@ __all__ = [
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 SYSTEMS = ("windows", "linux", "macos")
+FORMAT = 2  # the format of the blocks written; a block without ``format`` is format 1
 
 _KEYS = ("entries", "systems", "requires", "declared")
 _REQUIRES_KEYS = ("name", "why", "url")
@@ -201,14 +202,26 @@ def read(folder) -> dict:
 def describe(entry: str, obj) -> dict:
     """Return the ``declared`` block of one entry, from its ``__nanoapp__``.
 
-    An experiment: ``entry``, ``kind``, ``name``, ``roles`` (``[{"name", "kind"}]``, the
-    kind being the kind class's name), ``columns`` (``[{"name", "unit", "label"?}]``, the label only for a column that gave one), ``plots``
-    (``[x, y]`` for a plain pair, ``{"x", "y", "log_x"?, "log_y"?}`` with only the true
-    options for a ``Plot`` that has some), ``in_name`` (a list of parameter names, left out when empty),
-    ``parameters``. A driver: ``entry``, ``kind``, ``name``, ``roles`` (a
-    list of kind class names) and ``channels``, then ``simulated`` and ``discover`` (each
-    ``true``, and left out when not: a driver that says neither keeps the block it
-    always had). Keys in that order.
+    Every block has ``"format": 2`` right after ``kind``. An experiment: ``entry``,
+    ``kind``, ``format``, ``name``, ``roles``, then ``columns`` and ``plots`` (only when
+    fixed, not given by a ``layout``), ``layout``, ``check`` and ``confirm`` (each
+    ``true``, only when the experiment has one), ``in_name`` (a list of parameter names,
+    left out when empty) and ``parameters``.
+
+    A role is ``{"name", "kind", "methods"}`` (the methods of the experiment's kind),
+    then only what is not plain: ``shape`` (``"optional"`` or ``"list"``), ``min`` (not
+    0), ``max`` (when set), ``at_end`` (when not the kind's own), ``settings`` (the
+    parameters of ``each``), ``label`` and ``help``. A column is
+    ``{"name", "unit", "label"?}``. A plot is the pair ``[x, y]``, or a table:
+    ``{"x", "y", "by"?, "log_x"?, "log_y"?}`` (``y`` a list for several curves; only the
+    true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
+
+    A driver: ``entry``, ``kind``, ``format``, ``name``, ``kinds`` (what
+    ``Kind.describe()`` gives for each kind it plays) and ``channels``
+    (``[{"name", "kinds": [kind names]}]``), then ``simulated`` and ``discover`` (each
+    ``true``, and left out when not: a driver that says neither has the block it always
+    had). Keys in that order. A manifest without ``format`` is format 1 and is read as
+    written.
 
     Example:
 
@@ -218,7 +231,7 @@ def describe(entry: str, obj) -> dict:
         ...     run.emit(x=1.0)
         >>> block = manifest.describe("demo_plugin:demo", demo)
         >>> list(block)
-        ['entry', 'kind', 'name', 'roles', 'columns', 'plots', 'parameters']
+        ['entry', 'kind', 'format', 'name', 'roles', 'columns', 'plots', 'parameters']
         >>> block["columns"]
         [{'name': 'x', 'unit': 'V'}]
     """
@@ -227,11 +240,18 @@ def describe(entry: str, obj) -> dict:
         block = {
             "entry": entry,
             "kind": "experiment",
+            "format": FORMAT,
             "name": spec.name,
-            "roles": [{"name": n, "kind": kind.__name__} for n, kind in spec.roles],
-            "columns": [_column(spec, n, unit) for n, unit in spec.columns.items()],
-            "plots": [_plot(plot) for plot in spec.plots],
+            "roles": [_role(role) for role in spec.roles],
         }
+        if spec.layout is None:
+            block["columns"] = [
+                _column(spec, n, unit) for n, unit in spec.columns.items()
+            ]
+            block["plots"] = [_plot(plot) for plot in spec.plots]
+        for key in ("layout", "check", "confirm"):
+            if getattr(spec, key) is not None:
+                block[key] = True
         if spec.in_name:
             block["in_name"] = list(spec.in_name)
         block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
@@ -239,9 +259,13 @@ def describe(entry: str, obj) -> dict:
     block = {
         "entry": entry,
         "kind": "driver",
+        "format": FORMAT,
         "name": spec.name,
-        "kinds": [kind.__name__ for kind in spec.kinds],
-        "channels": [str(channel) for channel in spec.channels],
+        "kinds": [copy.deepcopy(kind.describe()) for kind in spec.kinds],
+        "channels": [
+            {"name": str(channel), "kinds": [k.__name__ for k in kinds_of_channel]}
+            for channel, kinds_of_channel in _channel_kinds(spec)
+        ],
     }
     if spec.simulated:
         block["simulated"] = True
@@ -250,8 +274,39 @@ def describe(entry: str, obj) -> dict:
     return block
 
 
+def _channel_kinds(spec) -> list:
+    """``[(channel, kinds it plays)]`` in the order of ``channels``."""
+    return [
+        (channel, spec.channel_kinds.get(channel, spec.kinds))
+        for channel in spec.channels
+    ]
+
+
+def _role(role) -> dict:
+    """A role written: its name, kind and methods, then what is not plain."""
+    block = {
+        "name": role.name,
+        "kind": role.kind.__name__,
+        "methods": list(role.kind.methods),
+    }
+    if role.shape != "one":
+        block["shape"] = role.shape
+    if role.min:
+        block["min"] = role.min
+    if role.max is not None:
+        block["max"] = role.max
+    if tuple(role.at_end) != tuple(role.kind.at_end):
+        block["at_end"] = list(role.at_end)
+    if role.settings:
+        block["settings"] = copy.deepcopy(list(role.settings))
+    for key in ("label", "help"):
+        if getattr(role, key) is not None:
+            block[key] = copy.deepcopy(getattr(role, key))
+    return block
+
+
 def _column(spec, name: str, unit: str) -> dict:
-    """A column written: name and unit, then its label when it has one."""
+    """A column written: name and unit, label only when one was given."""
     block = {"name": name, "unit": unit}
     if name in spec.column_labels:
         block["label"] = copy.deepcopy(spec.column_labels[name])
@@ -259,9 +314,24 @@ def _column(spec, name: str, unit: str) -> dict:
 
 
 def _plot(plot) -> list | dict:
-    """A plot as written: the pair ``[x, y]``, or a table of its true options."""
+    """A plot written: the pair ``[x, y]``, or a table of what it asks for."""
+    if isinstance(plot, Map):
+        block = {"map": True, "x": plot.x, "y": plot.y, "z": plot.z}
+        if plot.scale != "linear":
+            block["scale"] = plot.scale
+        for key in ("xs", "ys"):
+            if getattr(plot, key) is not None:
+                block[key] = list(getattr(plot, key))
+        if plot.label is not None:
+            block["label"] = copy.deepcopy(plot.label)
+        return block
     if isinstance(plot, Plot):
-        block = {"x": plot.x, "y": plot.y}
+        block = {
+            "x": plot.x,
+            "y": list(plot.y) if isinstance(plot.y, tuple) else plot.y,
+        }
+        if plot.by is not None:
+            block["by"] = plot.by
         if plot.log_x:
             block["log_x"] = True
         if plot.log_y:
@@ -692,6 +762,12 @@ def _differences(entry: str, old: dict, new: dict) -> list:
     problems = []
     for key in dict.fromkeys([*old, *new]):
         if old.get(key) == new.get(key):
+            continue
+        if key == "format":
+            problems.append(
+                f"{entry}: written in manifest format {old.get(key, 1)}, "
+                f"the code gives format {new.get(key, 1)}"
+            )
             continue
         if key != "parameters":
             problems.append(f"{entry}: {key} differs")

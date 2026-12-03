@@ -27,9 +27,10 @@ entries = ["iv_curve:iv_curve"]
 [[tool.nanoapp.declared]]
 entry = "iv_curve:iv_curve"
 kind = "experiment"
+format = 2
 name = { en = "IV curve", it = "Curva IV" }
 roles = [
-  { name = "smu", kind = "SourceMeter" },
+  { name = "smu", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "v", unit = "V", label = { en = "Voltage", it = "Tensione" } },

@@ -5,7 +5,7 @@ import tomllib
 
 import pytest
 
-from nanoapp_sdk import ParameterError, manifest
+from nanoapp_sdk import ParameterError, kinds, manifest
 from nanoapp_sdk.manifest import BEGIN, END, ManifestError
 from nanoapp_sdk.params import check_values
 
@@ -42,13 +42,15 @@ def transfer_curve(
     pass
 """
 
+SOURCE_METER_METHODS = ["set_voltage", "measure_voltage", "measure_current"]
 DECLARED = {
     "entry": "transfer_curve:transfer_curve",
     "kind": "experiment",
+    "format": 2,
     "name": "Transfer curve",
     "roles": [
-        {"name": "gate", "kind": "SourceMeter"},
-        {"name": "drain", "kind": "SourceMeter"},
+        {"name": "gate", "kind": "SourceMeter", "methods": SOURCE_METER_METHODS},
+        {"name": "drain", "kind": "SourceMeter", "methods": SOURCE_METER_METHODS},
     ],
     "columns": [
         {"name": "vg", "unit": "V"},
@@ -162,6 +164,7 @@ def test_the_declared_block_of_an_experiment(tmp_path):
     assert list(declared[0]) == [
         "entry",
         "kind",
+        "format",
         "name",
         "roles",
         "columns",
@@ -199,7 +202,9 @@ def test_a_raw_role_shows_in_the_manifest(tmp_path):
     declared = manifest.declared_from_code(
         plugin(tmp_path, toml=toml, code=code, module="asker")
     )
-    assert declared[0]["roles"] == [{"name": "inst", "kind": "Raw"}]
+    assert declared[0]["roles"] == [
+        {"name": "inst", "kind": "Raw", "methods": ["write", "query"]}
+    ]
 
 
 DRIVER_CODE = """\
@@ -226,12 +231,23 @@ def test_the_declared_block_of_a_driver(tmp_path):
         {
             "entry": "meter:MySourceMeter",
             "kind": "driver",
+            "format": 2,
             "name": "My source meter",
-            "kinds": ["SourceMeter", "Raw"],
-            "channels": ["1", "2"],
+            "kinds": [kinds.SourceMeter.describe(), kinds.Raw.describe()],
+            "channels": [
+                {"name": "1", "kinds": ["SourceMeter", "Raw"]},
+                {"name": "2", "kinds": ["SourceMeter", "Raw"]},
+            ],
         }
     ]
-    assert list(declared[0]) == ["entry", "kind", "name", "kinds", "channels"]
+    assert list(declared[0]) == [
+        "entry",
+        "kind",
+        "format",
+        "name",
+        "kinds",
+        "channels",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -268,7 +284,10 @@ def test_render_writes_one_inline_table_per_line_as_on_the_spec_page():
     lines = manifest.render([DECLARED]).splitlines()
     assert "[[tool.nanoapp.declared]]" in lines
     assert 'entry = "transfer_curve:transfer_curve"' in lines
-    assert '  { name = "gate", kind = "SourceMeter" },' in lines
+    assert (
+        '  { name = "gate", kind = "SourceMeter", '
+        'methods = ["set_voltage", "measure_voltage", "measure_current"] },'
+    ) in lines
     assert (
         '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },'
         in lines
@@ -527,7 +546,15 @@ def declared_of(tmp_path, code):
 def test_a_simulated_driver_says_so_after_its_channels_and_only_then(tmp_path):
     (block,) = declared_of(tmp_path, SIMULATED_CODE)
     assert block["simulated"] is True
-    assert list(block) == ["entry", "kind", "name", "kinds", "channels", "simulated"]
+    assert list(block) == [
+        "entry",
+        "kind",
+        "format",
+        "name",
+        "kinds",
+        "channels",
+        "simulated",
+    ]
     (plain,) = declared_of(tmp_path / "plain", DRIVER_CODE)
     assert "simulated" not in plain
 
@@ -536,14 +563,20 @@ def test_the_manifest_of_a_driver_that_does_not_say_it_is_byte_for_byte_as_befor
     tmp_path,
 ):
     (block,) = declared_of(tmp_path, DRIVER_CODE)
-    assert manifest.render([block]).splitlines() == [
+    lines = manifest.render([block]).splitlines()
+    assert lines[:6] == [
         BEGIN,
         "[[tool.nanoapp.declared]]",
         'entry = "meter:MySourceMeter"',
         'kind = "driver"',
+        "format = 2",
         'name = "My source meter"',
-        'kinds = ["SourceMeter", "Raw"]',
-        'channels = ["1", "2"]',
+    ]
+    assert lines[-5:] == [
+        "channels = [",
+        '  { name = "1", kinds = ["SourceMeter", "Raw"] },',
+        '  { name = "2", kinds = ["SourceMeter", "Raw"] },',
+        "]",
         END,
     ]
 

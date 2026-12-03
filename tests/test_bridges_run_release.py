@@ -52,3 +52,28 @@ def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each
     settle(5)
     until(lambda: not (run._checking or run._check_timer.isActive()), what="no check")
     assert len(control.called("check")) == checks
+
+
+def test_start_stays_off_from_the_ending_until_a_fresh_check_says_yes(
+    run_set: RunSet,
+) -> None:
+    control = ready(run_set)
+    run = run_set.run
+    until(lambda: run.canStart, what="Start live")
+    going(control, run_set, run="r1", started=100.0)
+    until(lambda: not run.canStart, what="Start off while the run goes")
+    seen: list[bool] = []
+    run.canStartChanged.connect(lambda: seen.append(run.canStart))
+    control.blockers = (
+        Blocker("run-active", ("Transfer curve",)),
+    )  # the core holds it for the ending's listeners
+    control.show(state="done", busy=False, run="r1", started=100.0)
+    control.end(SimpleNamespace(run="r1", state="done"))
+    until(lambda: run.state == "done" and not run.busy, what="the ending")
+    until(lambda: run.blocker.get("code") == "run-active", what="the check at the end")
+    settle()
+    # the check from before the run is not taken for this one: Start never blinked on
+    assert True not in seen, seen
+    control.blockers = ()
+    control.kwargs["on_change"]()
+    until(lambda: run.canStart, what="Start once the control is let go")

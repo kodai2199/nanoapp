@@ -29,6 +29,17 @@ __all__ = [
 ]
 
 _SCALES = ("linear", "log", "symmetric")
+
+
+def _freeze(value):
+    """``value`` with dicts and lists made hashable, for the ``__hash__`` of data classes."""
+    if isinstance(value, dict):
+        return frozenset((key, _freeze(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
 _ENDINGS = ("zero", "hold")
 
 
@@ -135,6 +146,11 @@ class Map:
         for key in ("xs", "ys"):
             if isinstance(getattr(self, key), list):
                 object.__setattr__(self, key, tuple(getattr(self, key)))
+
+    def __hash__(self):  # ``label`` may be a dict, which the generated hash cannot take
+        return hash(
+            (self.x, self.y, self.z, self.xs, self.ys, self.scale, _freeze(self.label))
+        )
 
 
 class _Options:
@@ -245,8 +261,10 @@ class RoleSpec:
             return all(
                 getattr(self, f) == getattr(other, f) for f in self.__dataclass_fields__
             )
-        if isinstance(other, tuple):
-            return (self.name, self.kind) == other
+        if isinstance(
+            other, tuple
+        ):  # the pair of roles before shapes: a "one" role only
+            return self.shape == "one" and (self.name, self.kind) == other
         return NotImplemented
 
     def __hash__(self):
@@ -279,6 +297,9 @@ class Column:
     unit: str
     label: str | dict | None = field(default=None, kw_only=True)
 
+    def __hash__(self):  # ``label`` may be a dict
+        return hash((self.unit, _freeze(self.label)))
+
 
 @dataclass(frozen=True)
 class ExperimentSpec:
@@ -303,14 +324,27 @@ class ExperimentSpec:
 
     @property
     def log_columns(self) -> frozenset:
-        """Names of the columns a plot draws on a log axis."""
-        return frozenset(
-            column
-            for plot in self.plots
-            if isinstance(plot, Plot)
-            for column, log in ((plot.x, plot.log_x), (plot.y, plot.log_y))
-            if log and isinstance(column, str)
-        )
+        """Names of the columns a plot draws on a log axis (see ``log_columns_of``)."""
+        return log_columns_of(self.plots)
+
+
+def log_columns_of(plots) -> frozenset:
+    """Names of the columns ``plots`` draw on a log axis, which must hold numbers.
+
+    The x and every y of a ``Plot`` with ``log_x`` or ``log_y`` (all curves of a list
+    y), and the z of a ``Map(scale="log")``. A ``"symmetric"`` map is left out: it
+    accepts negative values, which a log axis could not show, so they are not an error.
+    """
+    names = set()
+    for plot in plots:
+        if isinstance(plot, Plot):
+            if plot.log_x:
+                names.add(plot.x)
+            if plot.log_y:
+                names.update(plot.y if isinstance(plot.y, tuple) else (plot.y,))
+        elif isinstance(plot, Map) and plot.scale == "log":
+            names.add(plot.z)
+    return frozenset(name for name in names if isinstance(name, str))
 
 
 @dataclass(frozen=True)
@@ -319,27 +353,41 @@ class Layout:
 
     ``Layout(columns, plots=())`` holds what ``@experiment(columns=..., plots=...)``
     takes, in the same forms. ``check()`` applies the decorator's own rules and returns
-    the layout, or raises ``LayoutError`` with the decorator's message (minus the file
-    and line). ``elapsed`` stays reserved.
+    a normalised layout, or raises ``LayoutError`` with the decorator's message (minus
+    the file and line). ``elapsed`` stays reserved.
+
+    The normalised layout has the shapes ``@experiment`` stores: ``columns`` maps each
+    name to its unit (text), or to ``Column(unit, label=...)`` when it has a label (the
+    label checked); ``plots`` is a tuple of ``(x, y)`` tuples for plain pairs and of
+    ``Plot`` and ``Map`` objects for the rest (a ``Plot`` without options becomes a
+    pair). Checking it again gives an equal layout. A layout can be hashed.
 
     Example:
 
     >>> from nanoapp_sdk import Layout, Plot
     >>> Layout({"gate": "V", "x": "V"}, plots=[Plot("gate", ["x"])]).check().plots
-    [Plot(x='gate', y=('x',), log_x=False, log_y=False)]
+    (Plot(x='gate', y=('x',), log_x=False, log_y=False),)
     """
 
     columns: dict
     plots: object = ()
 
+    def __hash__(self):  # ``columns`` is a dict and ``plots`` often a list
+        return hash((_freeze(self.columns), _freeze(self.plots)))
+
     def check(self) -> "Layout":
-        """Return ``self`` when the columns and plots are right, else ``LayoutError``."""
+        """Return the normalised layout when columns and plots are right, else ``LayoutError``."""
 
         def refuse(message):
             raise LayoutError(message)
 
-        _check_plots(self.plots, _check_columns(self.columns, refuse)[0], refuse)
-        return self
+        units, labels = _check_columns(self.columns, refuse)
+        plots = _check_plots(self.plots, units, refuse)
+        columns = {
+            name: Column(unit, label=labels[name]) if name in labels else unit
+            for name, unit in units.items()
+        }
+        return Layout(columns, tuple(plots))
 
 
 def experiment(
@@ -463,7 +511,12 @@ def experiment(
             units, labels = _check_columns(columns, refuse)
             plot_list = _check_plots(plots, units, refuse)
 
-        arguments = list(inspect.signature(func, eval_str=True).parameters.values())
+        try:
+            arguments = list(inspect.signature(func, eval_str=True).parameters.values())
+        except (
+            Exception
+        ) as error:  # NameError, SyntaxError...: an annotation is not readable
+            refuse(_unreadable(func, error))
         if not arguments or arguments[0].name != "run":
             refuse("the first argument must be called 'run': write def f(run, ...)")
         roles, parameters = [], []
@@ -481,7 +534,9 @@ def experiment(
                 except DeclarationError as error:
                     refuse(str(error))
                 continue
-            role = _role(arg_name, annotation, default, arg.empty, refuse)
+            role = _role(
+                arg_name, annotation, default, arg.empty, refuse, func.__globals__
+            )
             if role is None:
                 refuse(
                     f"'{arg_name}': write an instrument as '{arg_name}: kinds.SourceMeter' "
@@ -585,17 +640,33 @@ def _check_plots(plots, columns, refuse) -> list:
     for plot in plots:
         if isinstance(plot, Map):
             _check_map(plot, columns, refuse)
+            if plot in plot_list:
+                refuse(
+                    f"map {(plot.x, plot.y, plot.z)!r} is listed twice; "
+                    "give each map once"
+                )
             plot_list.append(plot)
             continue
         if isinstance(plot, Plot):
             curves = plot.y if isinstance(plot.y, tuple) else (plot.y,)
             pair = (plot.x, plot.y)
+            for item in curves:
+                if isinstance(plot.y, tuple) and not isinstance(item, str):
+                    refuse(
+                        f"plot {pair!r}: y must be a column name or a flat list of "
+                        f"column names, not {item!r}; write y=['a', 'b']"
+                    )
             for flag in ("log_x", "log_y"):
                 if not isinstance(getattr(plot, flag), bool):
                     refuse(
                         f"plot {pair!r}: {flag} must be True or False; "
                         f"got {getattr(plot, flag)!r}"
                     )
+            if isinstance(plot.y, tuple) and plot.x in plot.y:
+                refuse(
+                    f"plot {pair!r}: x '{plot.x}' cannot also be in the y list; "
+                    "draw each y against x, and leave x out of the list"
+                )
             if isinstance(plot.y, tuple) and (
                 not plot.y or len(set(plot.y)) != len(plot.y)
             ):
@@ -645,6 +716,8 @@ def _check_plots(plots, columns, refuse) -> list:
         keeps = isinstance(plot, Plot) and (
             plot.log_x or plot.log_y or plot.by is not None or isinstance(plot.y, tuple)
         )
+        if (plot if keeps else pair) in plot_list:
+            refuse(f"plot {pair!r} is listed twice; give each plot once")
         plot_list.append(plot if keeps else pair)
     return plot_list
 
@@ -687,9 +760,14 @@ def _check_map(plot, columns, refuse):
                 f"map {ids!r}: {axis} must be a non-empty list of finite numbers, "
                 f"for example {axis}=[0, 0.5, 1]; got {grid!r}"
             )
+        if any(after <= before for before, after in zip(grid, grid[1:])):
+            refuse(
+                f"map {ids!r}: {axis} must increase strictly (no repeats, smallest "
+                f"first), for example {axis}=[0, 0.5, 1]; got {grid!r}"
+            )
     if plot.label is not None:
         try:
-            check_text(plot.label, f"map {ids!r}: label", '"R"')
+            check_text(plot.label, f"map {ids!r}: label", '"R"', blank_ok=False)
         except DeclarationError as error:
             refuse(str(error))
 
@@ -719,9 +797,19 @@ def _usable(kind) -> bool:
     )
 
 
-def _role(name, annotation, default, empty, refuse):
+def _role(name, annotation, default, empty, refuse, namespace=None):
     """The ``RoleSpec`` of an instrument argument, or None when it is not one."""
+
+    def refuse_role(message):
+        refuse(f"'{name}': {message}")
+
     origin, args = typing.get_origin(annotation), typing.get_args(annotation)
+    if origin is typing.Annotated:
+        refuse_role(
+            "Annotated[...] is not read; write the plain annotation "
+            f"('{name}: kinds.SourceMeter') and give options in Role(...), "
+            "or in Param(...) for a parameter"
+        )
     if origin is list:
         shape, kind = "list", args[0] if len(args) == 1 else None
     elif origin in (typing.Union, types.UnionType):
@@ -730,15 +818,21 @@ def _role(name, annotation, default, empty, refuse):
         kind = rest[0] if shape == "optional" else None
     else:
         shape, kind = "one", annotation
-    if not (
-        isinstance(default, _Options)
-        or shape != "one"
-        or (isinstance(kind, type) and issubclass(kind, _kinds.Kind))
+    if shape in ("list", "optional") and isinstance(kind, (str, typing.ForwardRef)):
+        text = kind if isinstance(kind, str) else kind.__forward_arg__
+        try:
+            kind = eval(text, dict(namespace or {}))  # what eval_str did not reach
+        except Exception as problem:
+            refuse_role(
+                f"the annotation {text!r} cannot be read ({problem}); import the "
+                "name at module level, not under TYPE_CHECKING or inside a function"
+            )
+    is_kind = isinstance(kind, type) and issubclass(kind, _kinds.Kind)
+    if not isinstance(default, _Options) and (
+        (shape == "one" and not is_kind)
+        or (shape == "optional" and isinstance(kind, type) and not is_kind)
     ):
-        return None
-
-    def refuse_role(message):
-        refuse(f"'{name}': {message}")
+        return None  # a plain type such as ``float`` or ``int | None``: a Param's
 
     if shape == "union":
         refuse_role(
@@ -811,7 +905,7 @@ def _role(name, annotation, default, empty, refuse):
             if text is None:
                 continue
             try:
-                checked = check_text(text, key, example)
+                checked = check_text(text, key, example, blank_ok=key != "label")
             except DeclarationError as error:
                 refuse_role(str(error))
             if key == "label":
@@ -826,6 +920,10 @@ def _role(name, annotation, default, empty, refuse):
                 isinstance(high, bool) or not isinstance(high, int)
             ):
                 refuse_role(f"max must be a whole number or None; got {high!r}")
+            if high is not None and high < 1:
+                refuse_role(
+                    f"max must be 1 or more, or None for no upper bound; got {high!r}"
+                )
             if high is not None and high < low:
                 refuse_role(f"min {low} is above max {high}; write min <= max")
     own = tuple(kind.at_end)
@@ -859,6 +957,25 @@ def _role(name, annotation, default, empty, refuse):
         label=label,
         help=help_,
     )
+
+
+def _unreadable(func, error) -> str:
+    """The message for an annotation of ``func`` that ``eval_str`` could not evaluate."""
+    hint = (
+        "import every name an annotation uses at module level, not under "
+        "TYPE_CHECKING or inside a function"
+    )
+    namespace = dict(getattr(func, "__globals__", {}))
+    for argument, text in getattr(func, "__annotations__", {}).items():
+        if isinstance(text, str):
+            try:
+                eval(text, namespace)
+            except Exception as problem:
+                return (
+                    f"'{argument}': the annotation {text!r} cannot be read "
+                    f"({problem}); {hint}"
+                )
+    return f"the annotations cannot be read ({error}); {hint}"
 
 
 def _where(func) -> str:

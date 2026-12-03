@@ -9,6 +9,8 @@ from .errors import DeclarationError, LimitError
 
 __all__ = ["Kind", "Raw", "SourceMeter", "by_name", "from_data"]
 
+MAX_STEPS = 10_000  # the most steps one walk may take; more is refused before it starts
+
 
 class Kind:
     """The base of every kind. A new kind is a class on ``Kind``.
@@ -34,11 +36,13 @@ class Kind:
         The kind's name for people: text, or one text per language (``"en"`` required).
     ``level``
         A method (one of ``methods``) that reads the setting's present value back. A
-        kind with a ``setting`` and a ``level`` gets one generic *walk*: ``max_step`` and
-        ``step_delay`` (when in ``limits``) shape it, each step is a checkpoint.
+        kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
+        and ``step_delay`` (when in ``limits``) shape it, each step is a checkpoint. A
+        read-back that is not a finite number, or is beyond ``bound``, refuses the
+        walk; a walk of more than ``MAX_STEPS`` steps is refused too.
     ``bound``
         A limit name (one of ``limits``): the size of a value given to the setter may
-        not exceed it.
+        not exceed it. ``zero`` is exempt: a walk to it always runs.
     ``zero``
         The safe value of the setting (default 0.0).
     ``safe``
@@ -108,11 +112,31 @@ class Kind:
 
     @classmethod
     def make_safe(cls, link):
-        """Bring the channel to its safe state: walk to ``zero``, then call ``safe``."""
+        """Bring the channel to its safe state: walk to ``zero``, then call ``safe``.
+
+        ``safe`` is never skipped. When the walk fails (the read-back is unusable, the
+        setter raises), ``zero`` is sent once, directly, before ``safe``; the first error
+        is the one raised, after everything has been tried.
+        """
+        first = None
         if cls._walks():
-            cls._walk(link, cls.zero)
+            try:
+                cls._walk(link, cls.zero, bounded=False)
+            except BaseException as error:
+                first = error
+                try:
+                    link.send(cls.setting[2], float(cls.zero))
+                except Exception:
+                    pass
+                else:
+                    link.state[cls.setting[0]] = float(cls.zero)
         if cls.safe:
-            link.send(cls.safe)
+            try:
+                link.send(cls.safe)
+            except Exception as error:
+                first = first or error
+        if first is not None:
+            raise first
 
     @classmethod
     def _walks(cls) -> bool:
@@ -120,7 +144,31 @@ class Kind:
         return bool(cls.setting and cls.level)
 
     @classmethod
-    def _walk(cls, link, value):
+    def _read_back(cls, link) -> float:
+        """The setting's present value, from ``level``; ``LimitError`` if unusable."""
+        name, unit, _ = cls.setting
+        value = link.send(cls.level)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise LimitError(
+                f"{link.name}: {cls.level}() read back {value!r}, not a finite number "
+                f"in {unit}; check the instrument (an overload?) before setting the "
+                f"{name}"
+            )
+        largest = link.limits.get(cls.bound) if cls.bound else None
+        if largest is not None and abs(value) > largest:
+            raise LimitError(
+                f"{link.name}: {cls.level}() read back {value} {unit}, beyond the limit "
+                f"of {largest} {unit} ({cls.bound}); check the instrument (an "
+                f"overload?) before setting the {name}"
+            )
+        return float(value)
+
+    @classmethod
+    def _walk(cls, link, value, bounded=True):
         """Go to ``value`` under the limits, in steps if ``max_step`` asks for them."""
         name, unit, setter = cls.setting
         if (
@@ -132,7 +180,7 @@ class Kind:
                 f"{link.name}: a {name} must be a finite number, in {unit}; got {value!r}"
             )
         value = float(value)
-        largest = link.limits.get(cls.bound) if cls.bound else None
+        largest = link.limits.get(cls.bound) if cls.bound and bounded else None
         if largest is not None and abs(value) > largest:
             raise LimitError(
                 f"{link.name}: {value} {unit} is beyond the limit of {largest} {unit} "
@@ -140,12 +188,20 @@ class Kind:
             )
         start = link.state.get(name)
         if start is None:
-            start = float(link.send(cls.level))
+            start = cls._read_back(link)
         delta = value - start
         biggest = link.limits.get("max_step")
         steps = 1
         if biggest is not None:
-            steps = max(1, math.ceil(abs(delta) / biggest - 1e-9))
+            ratio = abs(delta) / biggest - 1e-9
+            if not ratio <= MAX_STEPS:
+                count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
+                raise LimitError(
+                    f"{link.name}: going from {start} to {value} {unit} with max_step "
+                    f"{biggest} {unit} takes {count} steps, more than the {MAX_STEPS} "
+                    "allowed; raise max_step, or check the instrument's present level"
+                )
+            steps = max(1, math.ceil(ratio))
         delay = link.limits.get("step_delay", 0)
         for i in range(1, steps + 1):
             if i > 1:
@@ -155,6 +211,69 @@ class Kind:
             step = value if i == steps else start + delta * i / steps
             link.send(setter, step)
             link.state[name] = step
+
+    @classmethod
+    def _check_shapes(cls, refuse):
+        """The shapes of ``methods``, ``limits``, ``limit_units`` and ``readings``."""
+
+        def names(field, value):
+            if isinstance(value, str):
+                refuse(
+                    field,
+                    "must be a tuple of texts, not one text; write a tuple with a "
+                    f'trailing comma, for example {field} = ("{value}",); got {value!r}',
+                )
+            if not isinstance(value, (tuple, list)) or not all(
+                isinstance(item, str) for item in value
+            ):
+                refuse(field, f"must be a tuple of texts; got {value!r}")
+            if len(set(value)) != len(value):
+                refuse(field, f"has a repeated name; got {tuple(value)!r}")
+
+        names("methods", cls.methods)
+        names("limits", cls.limits)
+        units = cls.limit_units
+        if not isinstance(units, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in units.items()
+        ):
+            refuse("limit_units", f"must map limit names to unit texts; got {units!r}")
+        for key in units:
+            if key not in cls.limits:
+                refuse(
+                    "limit_units",
+                    f"gives a unit to {key!r}, which is not one of the limits "
+                    f"{list(cls.limits)}; remove it or add the limit",
+                )
+        readings = cls.readings
+        if isinstance(readings, str):
+            refuse(
+                "readings",
+                "must be a tuple of (name, unit, method), not one text; write a tuple "
+                f'with a trailing comma, for example readings = (("{readings}", "V", '
+                f'"read_{readings}"),); got {readings!r}',
+            )
+        if not isinstance(readings, (tuple, list)) or not all(
+            isinstance(r, (tuple, list))
+            and len(r) == 3
+            and all(isinstance(t, str) for t in r)
+            for r in readings
+        ):
+            refuse(
+                "readings",
+                'must be a tuple of (name, unit, method), for example (("voltage", "V", '
+                f'"measure_voltage"),); got {readings!r}',
+            )
+        if len({r[0] for r in readings}) != len(readings):
+            refuse(
+                "readings", f"has a repeated name; got {tuple(map(tuple, readings))!r}"
+            )
+        for reading in readings:
+            if reading[2] not in cls.methods:
+                refuse(
+                    "readings",
+                    f"{reading[0]!r} is read with {reading[2]!r}, which is not one of "
+                    f"the methods {list(cls.methods)}; write one of them",
+                )
 
     @classmethod
     def describe(cls) -> dict:
@@ -183,6 +302,7 @@ class Kind:
         label = cls.label
         if label is not None:
             label = check_text(label, f"kind {name}: label", f'"{name}"')
+        cls._check_shapes(refuse)
         for field in ("level", "safe"):
             method = getattr(cls, field)
             if method is not None and method not in cls.methods:
@@ -212,6 +332,21 @@ class Kind:
                     f"method {cls.setting[2]!r} is not one of the methods "
                     f"{list(cls.methods)}; write one of them",
                 )
+            if cls.level is None:
+                raise DeclarationError(
+                    f"kind {name} declares a setting but no level: add "
+                    "level = '<method that reads it back>'"
+                )
+        else:
+            for what, shaped in (
+                (f"bound {cls.bound!r}", cls.bound is not None),
+                ("limit 'max_step' (it shapes a walk)", "max_step" in cls.limits),
+            ):
+                if shaped:
+                    raise DeclarationError(
+                        f"kind {name}: {what} needs a setting, and the kind declares "
+                        "no setting: add setting = (name, unit, method)"
+                    )
         zero = cls.zero
         if (
             isinstance(zero, bool)
@@ -226,6 +361,10 @@ class Kind:
             refuse("at_end", f'may only hold "zero" and "hold"; got {tuple(ends)!r}')
         if len(set(ends)) != len(ends):
             refuse("at_end", f"has a repeated ending; got {tuple(ends)!r}")
+
+        for field in ("whole_instrument", "by_methods"):
+            if not isinstance(getattr(cls, field), bool):
+                refuse(field, f"must be True or False; got {getattr(cls, field)!r}")
 
         data = {"name": name}
         for key, value in (
@@ -325,7 +464,8 @@ class Raw(Kind):
 def by_name(name: str) -> type[Kind]:
     """The kind class called ``name``: ``Kind`` itself is not one.
 
-    Raises ``LookupError``, listing the known names, when no kind has that name.
+    Raises ``LookupError``, listing the known names, when no kind has that name, and
+    when two kinds have it (driver classes are not kinds).
 
     Example:
 
@@ -341,15 +481,28 @@ def by_name(name: str) -> type[Kind]:
     found, todo = {}, [Kind]
     while todo:
         for sub in todo.pop(0).__subclasses__():
-            if issubclass(sub, _FromData):  # built by from_data: never found by name
+            if hasattr(sub, "__nanoapp__"):  # a driver class, not a kind
                 continue
-            found.setdefault(sub.__name__, sub)
+            if sub is not _FromData and _FromData not in sub.__bases__:
+                found.setdefault(sub.__name__, []).append(
+                    sub
+                )  # else built by from_data
             todo.append(sub)
     if name not in found:
         raise LookupError(
             f"no kind named {name!r}; the kinds are: {', '.join(sorted(found))}"
         )
-    return found[name]
+    same = found[name]
+    if len(same) > 1:
+        where = " and ".join(f"{k.__module__}.{k.__qualname__}" for k in same)
+        raise LookupError(f"two kinds are called {name!r}: {where}; rename one of them")
+    return same[0]
+
+
+_KEYS = frozenset(
+    "name label methods limits limit_units readings setting level bound zero safe "
+    "at_end whole_instrument by_methods".split()
+)
 
 
 class _FromData(Kind):
@@ -379,6 +532,12 @@ def from_data(data: dict) -> type[Kind]:
 
     if not isinstance(data, dict):
         bad("name", "needs a dict with a name", data)
+    unknown = sorted(set(data) - _KEYS, key=str)
+    if unknown:
+        raise ValueError(
+            f"kind data: unknown keys {', '.join(map(repr, unknown))}; the keys are: "
+            f"{', '.join(sorted(_KEYS))}"
+        )
     name = data.get("name")
     if not isinstance(name, str) or not name.isidentifier():
         bad("name", "must be a class name, text", name)

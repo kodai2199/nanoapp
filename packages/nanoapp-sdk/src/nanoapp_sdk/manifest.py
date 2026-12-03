@@ -18,6 +18,7 @@ from nanoapp_sdk.experiment import Map, Plot
 __all__ = [
     "BEGIN",
     "END",
+    "FORMAT",
     "ManifestError",
     "check",
     "check_plugin",
@@ -186,6 +187,15 @@ def read(folder) -> dict:
     declared = nano.get("declared", [])
     if not isinstance(declared, list) or not all(isinstance(d, dict) for d in declared):
         raise ManifestError(f"{path}: 'declared' must be a list of tables")
+    for block in declared:
+        version = block.get("format", 1)
+        if type(version) is not int or version not in (1, 2):
+            raise ManifestError(
+                f"{path}: the generated block of {block.get('entry', '?')} has "
+                f"format {version!r}, which this SDK does not know (it reads formats "
+                "1 and 2); update nanoapp-sdk, or run 'python -m nanoapp_sdk sync' to "
+                "write the block again"
+            )
 
     project = data.get("project")
     project = project if isinstance(project, dict) else {}
@@ -760,14 +770,13 @@ def _lines(text: str) -> list:
 
 def _differences(entry: str, old: dict, new: dict) -> list:
     problems = []
+    if old.get("format", 1) != new.get("format", 1):  # the reason the rest differs
+        problems.append(
+            f"{entry}: written in manifest format {old.get('format', 1)}, "
+            f"the code gives format {new.get('format', 1)}"
+        )
     for key in dict.fromkeys([*old, *new]):
-        if old.get(key) == new.get(key):
-            continue
-        if key == "format":
-            problems.append(
-                f"{entry}: written in manifest format {old.get(key, 1)}, "
-                f"the code gives format {new.get(key, 1)}"
-            )
+        if old.get(key) == new.get(key) or key == "format":
             continue
         if key != "parameters":
             problems.append(f"{entry}: {key} differs")

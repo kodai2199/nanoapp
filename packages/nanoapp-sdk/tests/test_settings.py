@@ -125,3 +125,105 @@ def test_when_may_not_name_itself_or_loop():
 
     with pytest.raises(DeclarationError, match="Loop"):
         Loop.describe()
+
+
+# Review fixes ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name", ["describe", "from_values", "as_dict", "_fields", "_hid"]
+)
+def test_a_field_named_like_a_settings_attribute_or_with_an_underscore_is_refused(name):
+    with pytest.raises(DeclarationError, match=rf"Mine.*'{name}'"):
+        type("Mine", (Settings,), {"__annotations__": {name: float}, name: Param(1.0)})
+
+
+def test_settings_are_read_only_after_from_values():
+    got = Source.from_values({})
+    with pytest.raises(AttributeError, match="value"):
+        got.value = 9.0
+    with pytest.raises(AttributeError, match="start"):
+        got.start = 1.0
+    with pytest.raises(AttributeError, match="value"):
+        del got.value
+    assert got.value == 0.0
+
+
+def test_settings_compare_by_class_and_values_and_have_a_repr():
+    assert Source.from_values({}) == Source.from_values({"use": "fixed"})
+    assert Source.from_values({}) != Source.from_values({"value": 1.0})
+    assert Source.from_values({}) != Source.from_values({"use": "inner"})
+
+    class Other(Source):
+        pass
+
+    assert Source.from_values({}) != Other.from_values({})
+    assert Source.from_values({}) != {"use": "fixed", "value": 0.0}
+    assert hash(Source.from_values({})) == hash(Source.from_values({}))
+    assert repr(Source.from_values({})) == "Source({'use': 'fixed', 'value': 0.0})"
+
+
+def test_settings_survive_copy_and_pickle():
+    import copy
+    import pickle
+
+    got = Source.from_values({"value": 0.25})
+    assert copy.copy(got) == got
+    assert copy.deepcopy(got) == got
+    assert pickle.loads(pickle.dumps(got)) == got
+
+
+def test_a_loop_is_refused_with_the_fields_that_form_it():
+    class Loop(Settings):
+        a: str = Param("x", when=("b", "x"))
+        b: str = Param("x", when=("a", "x"))
+
+    with pytest.raises(
+        DeclarationError,
+        match=r"Settings Loop: fields a, b show only when each other has a value",
+    ):
+        Loop.describe()
+
+
+def test_a_three_cycle_with_a_tail_names_the_cycle_and_not_the_tail():
+    class Tail(Settings):
+        t: str = Param("x", when=("a", "x"))
+        a: str = Param("x", when=("b", "x"))
+        b: str = Param("x", when=("c", "x"))
+        c: str = Param("x", when=("a", "x"))
+
+    with pytest.raises(DeclarationError) as caught:
+        Tail.describe()
+    message = str(caught.value)
+    assert (
+        "Settings Tail: fields a, b, c show only when each other has a value" in message
+    )
+    assert "t," not in message
+
+
+def test_a_when_that_names_its_own_field_is_refused_in_settings():
+    class Me(Settings):
+        x: str = Param("a", when=("x", "a"))
+
+    with pytest.raises(DeclarationError, match=r"Settings Me: argument 'x'.*itself"):
+        Me.describe()
+
+
+def test_a_subclass_that_redeclares_a_field_replaces_it_and_keeps_its_place():
+    class Base(Settings):
+        use: str = Param("fixed", choices=("fixed", "inner"))
+        value: float = Param(0.0, when=("use", "fixed"))
+
+    class Child(Base):
+        value: float = Param(5.0)
+        extra: int = Param(1)
+
+    specs = Child.describe()
+    assert [s["name"] for s in specs] == ["use", "value", "extra"]
+    assert specs[1]["default"] == 5.0 and "when" not in specs[1]
+    assert Child.from_values({"use": "inner"}).as_dict() == {
+        "use": "inner",
+        "value": 5.0,
+        "extra": 1,
+    }
+    assert Base.from_values({"use": "inner"}).as_dict() == {"use": "inner"}

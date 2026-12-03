@@ -33,6 +33,7 @@ import binascii
 import hashlib
 import math
 import typing
+import unicodedata
 
 from ._text import check_text
 from .errors import DeclarationError, ParameterError
@@ -49,7 +50,8 @@ MAX_KB = 1024  # the hard ceiling for any file
 class File:
     """A file chosen by the operator, as a parameter's value: its name and its bytes.
 
-    ``File(name, data)``. ``.text`` is the content as UTF-8 text (a leading byte-order
+    ``File(name, data)``; ``name`` is a plain file name (no folders, no control
+    characters, something before the suffix), else ``ParameterError``. ``.text`` is the content as UTF-8 text (a leading byte-order
     mark is dropped; anything else raises ``ParameterError``), ``.sha256`` the hex hash
     of the bytes and ``.size`` their number.
 
@@ -71,6 +73,12 @@ class File:
         if not isinstance(data, (bytes, bytearray)):
             raise TypeError(
                 f"a File needs its data as bytes; got {type(data).__name__}"
+            )
+        problem = _name_problem(name)
+        if problem:
+            raise ParameterError(
+                f"file name {name!r} {problem}; give the file's name, not its path, "
+                "for example 'voltages.csv'"
             )
         self.name = name
         self.data = bytes(data)
@@ -100,6 +108,21 @@ class File:
 
     def __repr__(self):
         return f"File({self.name!r}, {self.size} bytes)"
+
+
+def _name_problem(name: str) -> str | None:
+    """Why ``name`` is not a plain file name, or None when it is."""
+    if "/" in name or "\\" in name:
+        return "has a folder separator"
+    if name in (".", ".."):
+        return "is a folder reference"
+    if len(name) > 1 and name[0].isascii() and name[0].isalpha() and name[1] == ":":
+        return "starts with a drive letter"
+    if any(unicodedata.category(char) == "Cc" for char in name):
+        return "has a control character"
+    if "." in name and not name[: name.rfind(".")]:
+        return "has nothing before its suffix"
+    return None
 
 
 TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
@@ -188,7 +211,9 @@ class Param:
                 continue
             example = '"Reference"' if key == "group" else f'"{key.capitalize()}"'
             try:
-                texts[key] = check_text(texts[key], key, example)
+                texts[key] = check_text(
+                    texts[key], key, example, blank_ok=key != "group"
+                )
             except DeclarationError as error:
                 raise DeclarationError(f"argument '{name}': {error}") from None
         when = self._when(name, refuse)
@@ -411,36 +436,67 @@ def check_value(spec: dict, value):
     return value
 
 
-def _size_text(size: int) -> str:
-    if size >= 1024 * 1024:
-        return f"{size / (1024 * 1024):.1f} MB"
-    return f"{size / 1024:.1f} kB"
+def _too_big(name: str, size: int, max_kb: int) -> ParameterError:
+    """The refusal of a file of ``size`` bytes above ``max_kb`` (1 kB is 1024 bytes).
+
+    Sizes read in kB or MB; when the rounded size would read like the limit, both are
+    given in bytes.
+    """
+    if round(size / 1024, 1) <= max_kb:
+        return ParameterError(
+            f"parameter '{name}' is {size} bytes; the largest is {max_kb} kB "
+            f"({max_kb * 1024} bytes; 1 kB is 1024 bytes)"
+        )
+    shown = (
+        f"{size / (1024 * 1024):.1f} MB"
+        if size >= 1024 * 1024
+        else f"{size / 1024:.1f} kB"
+    )
+    return ParameterError(f"parameter '{name}' is {shown}; the largest is {max_kb} kB")
 
 
 def _check_file(spec: dict, value) -> File:
     """``value`` as a ``File`` that fits the file parameter ``spec``, or ``ParameterError``."""
     name = spec["name"]
+    limit = spec["max_kb"] * 1024
     if isinstance(value, dict):
         data, given = value.get("data"), value.get("sha256")
         if isinstance(data, str):
+            padding = len(data) - len(data.rstrip("="))
+            if len(data) * 3 // 4 > limit + 2:  # 2: what the padding may take off
+                raise _too_big(
+                    name, len(data) * 3 // 4 - min(padding, 2), spec["max_kb"]
+                )
             try:
                 data = base64.b64decode(data, validate=True)
             except (binascii.Error, ValueError):
                 raise ParameterError(
                     f"parameter '{name}': the file's data is not valid base64"
                 ) from None
-        if not isinstance(value.get("name"), str) or not isinstance(
-            data, (bytes, bytearray)
+        if (
+            not isinstance(value.get("name"), str)
+            or not value["name"]
+            or not isinstance(data, (bytes, bytearray))
         ):
             raise ParameterError(
                 f"parameter '{name}' needs a file: a dict with the file's 'name' (text) "
                 "and 'data' (bytes or base64 text)"
             )
-        value = File(value["name"], data)
-        if given is not None and given != value.sha256:
-            raise ParameterError(
-                f"parameter '{name}': the sha256 of {value.name} does not match its data"
-            )
+        try:
+            value = File(value["name"], data)
+        except ParameterError as error:
+            raise ParameterError(f"parameter '{name}': {error}") from None
+        if given is not None:
+            if not isinstance(given, str):
+                raise ParameterError(
+                    f"parameter '{name}': the sha256 must be 64 hex digits (text); "
+                    f"got {given!r}"
+                )
+            if given.lower() != value.sha256:
+                raise ParameterError(
+                    f"parameter '{name}': the sha256 of {value.name} does not match "
+                    "its data"
+                )
     elif not isinstance(value, File):
         raise ParameterError(f"parameter '{name}' must be a file; got {value!r}")
     suffixes = spec["suffixes"]
@@ -448,12 +504,26 @@ def _check_file(spec: dict, value) -> File:
         raise ParameterError(
             f"parameter '{name}' must be a {' or '.join(suffixes)} file; got {value.name}"
         )
-    if value.size > spec["max_kb"] * 1024:
-        raise ParameterError(
-            f"parameter '{name}' is {_size_text(value.size)}; "
-            f"the largest is {spec['max_kb']} kB"
-        )
+    if value.size > limit:
+        raise _too_big(name, value.size, spec["max_kb"])
     return value
+
+
+def _matches(value, values) -> bool:
+    """Whether ``value`` is one of ``values``, by type as well as value.
+
+    A bool, a number and a text never match one another (``True`` is not ``1``, ``"1"``
+    is not ``1``); an int matches an equal float.
+    """
+
+    def family(item):
+        return (
+            "bool"
+            if isinstance(item, bool)
+            else ("text" if isinstance(item, str) else "number")
+        )
+
+    return any(family(item) == family(value) and item == value for item in values)
 
 
 def check_values(specs, given: dict | None) -> dict:
@@ -509,7 +579,7 @@ def check_values(specs, given: dict | None) -> dict:
                     f"{', '.join(by_name)}"
                 )
             shown, value = resolve(other, (*trail, name))
-            if not shown or value not in when["values"]:
+            if not shown or not _matches(value, when["values"]):
                 found[name] = (False, None)
                 return found[name]
         if name in given:
@@ -605,6 +675,21 @@ class Settings:
         {'use': 'inner'}
     """
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for key, value in vars(cls).items():
+            if not isinstance(value, Param):
+                continue
+            if key.startswith("_"):
+                reason = "starts with an underscore, which Settings keeps for itself"
+            elif hasattr(Settings, key):
+                reason = "has the name of an attribute of Settings"
+            else:
+                continue
+            raise DeclarationError(
+                f"Settings {cls.__name__}: field '{key}' {reason}; rename the field"
+            )
+
     @classmethod
     def _fields(cls) -> dict:
         """The ``Param`` attributes by name, base classes first, in class order."""
@@ -666,6 +751,25 @@ class Settings:
                 "its 'when' condition holds"
             )
         return object.__getattribute__(self, name)
+
+    def __setattr__(self, name, value):
+        raise AttributeError(
+            f"{type(self).__name__} is read-only: cannot set '{name}'; "
+            "make a new one with from_values"
+        )
+
+    def __delattr__(self, name):
+        raise AttributeError(
+            f"{type(self).__name__} is read-only: cannot delete '{name}'"
+        )
+
+    def __eq__(self, other):
+        if type(other) is not type(self):
+            return NotImplemented
+        return self.__dict__ == other.__dict__
+
+    def __hash__(self):
+        return hash((type(self), tuple(self.__dict__.items())))
 
     def __repr__(self):
         return f"{type(self).__name__}({self.__dict__!r})"

@@ -188,7 +188,9 @@ def test_a_layout_is_checked_with_the_decorators_code():
         {"x": "V", "y": Column("A", label="Y"), "z": ""},
         plots=[("x", "y"), Plot("x", "y", log_y=True), Map("x", "y", "z")],
     )
-    assert good.check() is good
+    checked = good.check()  # normalised: plots become a tuple
+    assert checked == Layout(good.columns, tuple(good.plots))
+    assert checked.check() == checked
     assert Layout({"x": ""}).plots == ()
 
 

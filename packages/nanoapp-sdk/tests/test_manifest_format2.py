@@ -279,8 +279,9 @@ from nanoapp_sdk import driver, kinds
 
 
 class Aux(kinds.Kind):
-    methods = ("set_aux",)
+    methods = ("set_aux", "read_aux")
     setting = ("level", "V", "set_aux")
+    level = "read_aux"
     at_end = ("hold", "zero")
 
 
@@ -291,6 +292,7 @@ class Two(kinds.SourceMeter, Aux):
     def measure_voltage(self, channel): return 0.0
     def measure_current(self, channel): return 0.0
     def set_aux(self, channel, value): pass
+    def read_aux(self, channel): return 0.0
 """
     toml = AUTHOR.replace("demo_plugin:demo", "demo_plugin:Two")
     (tmp_path / "pyproject.toml").write_text(toml, encoding="utf-8", newline="\n")

@@ -34,6 +34,7 @@ nanoapp_sdk.kinds.by_name
 nanoapp_sdk.kinds.from_data
 nanoapp_sdk.manifest.BEGIN
 nanoapp_sdk.manifest.END
+nanoapp_sdk.manifest.FORMAT
 nanoapp_sdk.manifest.ManifestError
 nanoapp_sdk.manifest.check
 nanoapp_sdk.manifest.check_plugin

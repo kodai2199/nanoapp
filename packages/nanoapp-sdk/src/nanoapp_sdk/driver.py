@@ -209,7 +209,8 @@ def driver(*, name: str, channels, simulated: bool = False):
             or not channels
         ):
             refuse(
-                'channels must be a non-empty list of names, for example channels=("a", "b")'
+                'channels must be a non-empty list of names, for example channels=("a", "b"), '
+                "or a dict of kinds per channel, for example {'a': kinds.SourceMeter}"
             )
         for channel in channels:
             if not isinstance(channel, str) or not channel:
@@ -241,6 +242,12 @@ def driver(*, name: str, channels, simulated: bool = False):
             channel_kinds = {}
             for channel, given in channels.items():
                 members = given if isinstance(given, (list, tuple)) else (given,)
+                for kind in members:
+                    if not (isinstance(kind, type) and issubclass(kind, _kinds.Kind)):
+                        refuse(
+                            f"channel '{channel}': {kind!r} is not a kind; write a "
+                            "class from nanoapp_sdk.kinds, such as kinds.SourceMeter"
+                        )
                 if not members or len(set(members)) != len(members):
                     refuse(
                         f"channel '{channel}': write one kind, or a tuple of distinct "
@@ -248,11 +255,6 @@ def driver(*, name: str, channels, simulated: bool = False):
                         f"got {given!r}"
                     )
                 for kind in members:
-                    if not (isinstance(kind, type) and issubclass(kind, _kinds.Kind)):
-                        refuse(
-                            f"channel '{channel}': {kind!r} is not a kind; write a "
-                            "class from nanoapp_sdk.kinds, such as kinds.SourceMeter"
-                        )
                     if kind not in played:
                         refuse(
                             f"channel '{channel}': {kind.__name__} is not a kind "
@@ -284,18 +286,31 @@ def driver(*, name: str, channels, simulated: bool = False):
     return decorate
 
 
+_DECLARATIONS = (
+    "methods limits limit_units readings setting whole_instrument by_methods label "
+    "level bound zero safe at_end"
+).split()
+
+
 def _kinds_of(cls) -> tuple:
-    """The kinds a class builds on, in MRO order, then Raw if it has write and query."""
+    """The kinds the class builds on, in MRO order, then Raw if it has write and query.
+
+    A class on a kind that declares anything of its own (``at_end = ("hold",)`` is
+    enough) is a kind of its own: it, not the kind it refines, is the one played.
+    """
     found = []
     for base in cls.__mro__[1:]:
         if (
             issubclass(base, _kinds.Kind)
-            and base.__dict__.get("methods")
+            and any(name in base.__dict__ for name in _DECLARATIONS)
             and "__nanoapp__" not in base.__dict__
         ):
             found.append(base)
+    found = [
+        k for k in found if not any(o is not k and issubclass(o, k) for o in found)
+    ]
     if (
-        _kinds.Raw not in found
+        not any(issubclass(k, _kinds.Raw) for k in found)
         and callable(getattr(cls, "write", None))
         and callable(getattr(cls, "query", None))
     ):

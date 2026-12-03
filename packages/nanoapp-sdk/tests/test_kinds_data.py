@@ -162,6 +162,9 @@ def test_a_kind_without_a_level_has_no_walk():
     assert link.sent == [("set_x", 1.0, 2.0)]
     NoLevel.make_safe(link)
     assert link.sent == [("set_x", 1.0, 2.0)]
+    # such a kind is a mistake, and describe() says so
+    with pytest.raises(DeclarationError, match="declares a setting but no level"):
+        NoLevel.describe()
 
 
 def test_make_safe_walks_to_zero_then_calls_safe():
@@ -268,3 +271,148 @@ def test_from_data_refuses_invalid_data_naming_the_field(change, word):
 def test_from_data_refuses_what_is_not_a_dict():
     with pytest.raises(ValueError, match="name"):
         kinds.from_data("Heater")
+
+
+# M6.4 review: shapes, duplicates, orphans ------------------------------------------------
+
+
+def _wrong(change, base=Heater):
+    return type("Wrong", (kinds.Kind,), {**vars(base), **change})
+
+
+@pytest.mark.parametrize(
+    ("change", "word"),
+    [
+        ({"methods": "set_power"}, "trailing comma"),
+        ({"limits": "max_power"}, "trailing comma"),
+        ({"readings": "temperature"}, "trailing comma"),
+        ({"readings": ("temperature",)}, "readings"),
+        ({"readings": (("temperature", "K"),)}, "readings"),
+        ({"readings": (("temperature", "K", 3),)}, "readings"),
+        ({"methods": ("set_power", 3)}, "methods"),
+        ({"limit_units": "W"}, "limit_units"),
+        ({"limit_units": {"max_power": 3}}, "limit_units"),
+        ({"limit_units": {"max_nope": "W"}}, "max_nope"),
+        (
+            {"methods": ("set_power", "read_power", "read_power", "read_temperature")},
+            "repeated",
+        ),
+        ({"limits": ("max_power", "max_power", "max_step")}, "repeated"),
+        (
+            {
+                "readings": (
+                    ("temperature", "K", "read_temperature"),
+                    ("temperature", "C", "read_temperature"),
+                )
+            },
+            "repeated",
+        ),
+        ({"readings": (("temperature", "K", "read_nope"),)}, "read_nope"),
+        ({"level": None}, "declares a setting but no level"),
+        ({"whole_instrument": 1}, "whole_instrument"),
+    ],
+)
+def test_describe_refuses_wrong_shapes_duplicates_and_orphans(change, word):
+    with pytest.raises(DeclarationError, match="Wrong") as caught:
+        _wrong(change).describe()
+    assert word in str(caught.value)
+
+
+def test_a_bare_string_for_methods_says_to_write_a_tuple():
+    with pytest.raises(DeclarationError, match=r"\(\"read\",\)"):
+        _wrong({"methods": "read", "setting": None, "level": None}).describe()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"setting": None, "level": None},  # bound, max_step but nothing to set
+        {"setting": None, "level": None, "bound": None},  # max_step alone
+    ],
+)
+def test_a_bound_or_a_max_step_needs_a_setting(change):
+    with pytest.raises(DeclarationError, match="Wrong.*no setting"):
+        _wrong(change).describe()
+
+
+def test_a_kind_that_limits_nothing_it_sets_is_fine_without_a_setting():
+    kind = _wrong(
+        {
+            "setting": None,
+            "level": None,
+            "bound": None,
+            "limits": ("max_power",),
+            "limit_units": {"max_power": "W"},
+        }
+    )
+    assert "setting" not in kind.describe()
+
+
+@pytest.mark.parametrize(
+    ("change", "word"),
+    [
+        ({"readings": "temperature"}, "readings"),
+        ({"methods": ["a", "a"]}, "repeated"),
+        ({"limits": ["max_power", "max_power", "max_step", "step_delay"]}, "repeated"),
+        ({"readings": [["t", "K", "read_nope"]]}, "read_nope"),
+        ({"limit_units": {"max_nope": "W"}}, "max_nope"),
+        ({"setting": None}, "bound"),
+    ],
+)
+def test_from_data_refuses_duplicates_and_orphans(change, word):
+    with pytest.raises(ValueError, match=word):
+        kinds.from_data({**Heater.describe(), **change})
+
+
+def test_from_data_refuses_unknown_keys_naming_them():
+    with pytest.raises(ValueError, match=r"bond.*setings|setings.*bond"):
+        kinds.from_data({"name": "K", "methods": ["a"], "setings": [], "bond": "x"})
+
+
+def test_the_round_trip_never_breaks_on_a_kind_describe_accepted():
+    for kind in (Heater, Level, Plain, kinds.SourceMeter, kinds.Raw):
+        assert kinds.from_data(kind.describe()).describe() == kind.describe()
+
+
+# by_name -----------------------------------------------------------------------------
+
+
+def test_by_name_skips_driver_classes():
+    from nanoapp_sdk import driver
+
+    class Gauge(kinds.Kind):
+        methods = ("read_gauge",)
+
+    @driver(name="Gauge driver", channels=("a",))
+    class GaugeDriver(Gauge):
+        def connect(self, address):
+            pass
+
+        def read_gauge(self, channel):
+            return 0.0
+
+    assert kinds.by_name("Gauge") is Gauge
+    with pytest.raises(LookupError, match="no kind named 'GaugeDriver'"):
+        kinds.by_name("GaugeDriver")
+
+
+def test_two_kinds_with_one_name_are_refused_naming_both():
+    first = type("Twin", (kinds.Kind,), {"methods": ("a",), "__module__": "mod_one"})
+    second = type("Twin", (kinds.Kind,), {"methods": ("b",), "__module__": "mod_two"})
+    with pytest.raises(
+        LookupError, match=r"Twin.*mod_one.*mod_two|Twin.*mod_two.*mod_one"
+    ):
+        kinds.by_name("Twin")
+    assert kinds.by_name("SourceMeter") is kinds.SourceMeter  # others unaffected
+    assert first and second
+
+
+def test_a_class_written_on_a_kind_from_data_is_found_by_name():
+    built = kinds.from_data({"name": "BuiltBase", "methods": ["q"]})
+
+    class OnBuilt(built):
+        pass
+
+    assert kinds.by_name("OnBuilt") is OnBuilt
+    with pytest.raises(LookupError):
+        kinds.by_name("BuiltBase")

@@ -281,3 +281,38 @@ def test_a_condition_on_an_unknown_field_is_refused():
     }
     with pytest.raises(ParameterError, match="zzz"):
         check_values([n], None)
+
+
+# Review fixes ---------------------------------------------------------------
+
+
+def test_when_compares_the_type_as_well_as_the_value():
+    switch = {"name": "n", "type": "bool", "default": True}
+    flag = {"name": "x", "type": "float", "default": 1.0}
+    for values, shown in (([1], False), ([True], True), (["1"], False)):
+        dependent = {**flag, "when": {"name": "n", "values": values}}
+        assert ("x" in check_values([switch, dependent], None)) is shown
+    number = {"name": "n", "type": "int", "default": 1}
+    for values, shown in (([True], False), (["1"], False), ([1], True)):
+        dependent = {**flag, "when": {"name": "n", "values": values}}
+        assert ("x" in check_values([number, dependent], None)) is shown
+    text = {"name": "n", "type": "str", "default": "1"}
+    dependent = {**flag, "when": {"name": "n", "values": [1]}}
+    assert "x" not in check_values([text, dependent], None)
+
+
+def test_when_still_matches_a_whole_float_given_as_an_int_on_plain_data():
+    gain = {"name": "g", "type": "float", "default": 10.0}
+    dependent = {
+        "name": "x",
+        "type": "float",
+        "default": 1.0,
+        "when": {"name": "g", "values": [10]},
+    }
+    assert "x" in check_values([gain, dependent], None)
+
+
+@pytest.mark.parametrize("group", ["", "   ", {"en": " "}])
+def test_an_empty_group_is_refused_like_an_empty_name(group):
+    with pytest.raises(DeclarationError, match="argument 'x': group"):
+        Param(1.0, group=group).describe("x", float)

@@ -177,3 +177,97 @@ def test_a_file_parameter_in_an_experiment_declaration():
     assert pulses.__nanoapp__.parameters[0]["type"] == "file"
     with pytest.raises(ParameterError, match="needs a file"):
         testing.run(pulses)
+
+
+# Review fixes ---------------------------------------------------------------
+
+
+def test_an_oversized_base64_payload_is_refused_from_its_length_before_decoding(
+    monkeypatch,
+):
+    def never(*args, **kwargs):
+        raise AssertionError("decoded an oversized payload")
+
+    monkeypatch.setattr(base64, "b64decode", never)
+    payload = base64.b64encode(b"x" * (512 * 1024 + 100)).decode()
+    with pytest.raises(
+        ParameterError, match=r"parameter 'voltages' is .*; the largest"
+    ):
+        check_value(SPEC, {"name": "v.csv", "data": payload})
+
+
+def test_the_oversized_payload_message_is_the_one_of_the_decoded_check():
+    data = b"x" * (512 * 1024 + 100)
+    payload = base64.b64encode(data).decode()
+    with pytest.raises(ParameterError) as early:
+        check_value(SPEC, {"name": "v.csv", "data": payload})
+    with pytest.raises(ParameterError) as late:
+        check_value(SPEC, File("v.csv", data))
+    assert str(early.value) == str(late.value)
+
+
+def test_a_payload_just_inside_the_limit_is_accepted_with_or_without_padding():
+    for size in (512 * 1024, 512 * 1024 - 1, 512 * 1024 - 2):
+        payload = base64.b64encode(b"x" * size).decode()
+        assert check_value(SPEC, {"name": "v.csv", "data": payload}).size == size
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "a/b.csv",
+        "../x.csv",
+        "..\\x.csv",
+        "C:\\w\\x.csv",
+        "c:x.csv",
+        "a\nb.csv",
+        "a\x00b.csv",
+        "a\tb.csv",
+        ".csv",
+        "..",
+    ],
+)
+def test_a_file_name_that_is_a_path_or_has_no_stem_is_refused(name):
+    data = base64.b64encode(b"1\n").decode()
+    with pytest.raises(ParameterError, match="parameter 'voltages'.*file name"):
+        check_value(SPEC, {"name": name, "data": data})
+    with pytest.raises(ParameterError, match="file name"):
+        File(name, b"1\n")
+
+
+def test_a_plain_name_with_dots_or_capitals_is_accepted():
+    assert File("x.CSV", b"1").name == "x.CSV"
+    assert check_value(SPEC, File("x.CSV", b"1")).name == "x.CSV"
+    assert File("a.b.csv", b"1").name == "a.b.csv"
+    assert File(".hidden.csv", b"1").name == ".hidden.csv"
+
+
+def test_an_empty_file_is_accepted_when_the_name_fits():
+    assert check_value(SPEC, File("v.csv", b"")).size == 0
+    assert check_value(SPEC, {"name": "v.csv", "data": ""}).size == 0
+
+
+def test_the_size_message_never_shows_two_numbers_that_read_the_same():
+    spec = {**SPEC, "max_kb": 1}
+    with pytest.raises(ParameterError) as caught:
+        check_value(spec, File("v.csv", b"x" * 1034))
+    message = str(caught.value)
+    assert "1034 bytes" in message and "1024 bytes" in message
+    assert "1.0 kB" not in message
+    assert "1 kB is 1024 bytes" in message
+    with pytest.raises(ParameterError, match=r"is 1048586 bytes"):
+        check_value({**SPEC, "max_kb": 1024}, File("v.csv", b"x" * (1024 * 1024 + 10)))
+    with pytest.raises(ParameterError, match=r"is 1\.1 MB; the largest is 1000 kB"):
+        check_value({**SPEC, "max_kb": 1000}, File("v.csv", b"x" * (1100 * 1024)))
+
+
+def test_a_sha256_is_compared_in_any_case():
+    digest = hashlib.sha256(b"1\n").hexdigest().upper()
+    got = check_value(SPEC, {"name": "v.csv", "data": b"1\n", "sha256": digest})
+    assert got.data == b"1\n"
+
+
+@pytest.mark.parametrize("digest", [123, b"abc", ["0" * 64], True])
+def test_a_sha256_that_is_not_text_says_what_it_must_be(digest):
+    with pytest.raises(ParameterError, match=r"parameter 'voltages'.*64 hex digits"):
+        check_value(SPEC, {"name": "v.csv", "data": b"1\n", "sha256": digest})

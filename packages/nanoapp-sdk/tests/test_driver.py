@@ -255,3 +255,115 @@ def test_wrong_channel_dicts_are_refused(channels):
 
     with pytest.raises(DeclarationError):
         driver(name="Any", channels=channels)(Any)
+
+
+# M6.4 review: a kind that only overrides declarations, bad members, Raw -------------
+
+
+class Gentle(kinds.SourceMeter):
+    at_end = ("hold",)
+
+
+class GentleMeter(Gentle):
+    def connect(self, address):
+        pass
+
+    def set_voltage(self, channel, volts):
+        pass
+
+    def measure_voltage(self, channel):
+        return 0.0
+
+    def measure_current(self, channel):
+        return 0.0
+
+
+def test_a_kind_that_only_overrides_declarations_is_a_kind_of_its_own():
+    class Plain(GentleMeter):
+        pass
+
+    driver(name="Gentle", channels=("a",))(Plain)
+    spec = Plain.__nanoapp__
+    assert spec.kinds == (Gentle,)
+    assert spec.channel_kinds == {"a": (Gentle,)}
+
+
+def test_a_dict_of_channels_may_name_such_a_kind():
+    class Named(GentleMeter):
+        pass
+
+    driver(name="Gentle", channels={"a": Gentle})(Named)
+    assert Named.__nanoapp__.channel_kinds == {"a": (Gentle,)}
+
+
+def test_a_driver_on_a_kind_that_overrides_raw_does_not_play_raw_twice():
+    class Quiet(kinds.Raw):
+        at_end = ("hold",)
+
+    @driver(name="Quiet", channels=("a",))
+    class QuietBox(Quiet):
+        def connect(self, address):
+            pass
+
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    assert QuietBox.__nanoapp__.kinds == (Quiet,)
+
+
+@pytest.mark.parametrize("member", [[Reader], {"x": 1}, 3, "Reader", None])
+def test_a_member_that_is_not_a_kind_is_a_declaration_error(member):
+    class Odd(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="channel 'a'"):
+        driver(name="Odd", channels={"a": (Reader, member)})(Odd)
+    with pytest.raises(DeclarationError, match="channel 'a'"):
+        driver(name="Odd", channels={"a": [member]})(Odd)
+
+
+def test_the_channels_error_mentions_the_dict_form():
+    class Odd(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="dict"):
+        driver(name="Odd", channels=())(Odd)
+    with pytest.raises(DeclarationError, match="dict"):
+        driver(name="Odd", channels=3)(Odd)
+
+
+class Voice(Reader):
+    def connect(self, address):
+        pass
+
+    def read_x(self, channel):
+        return 0.0
+
+    def write(self, command):
+        pass
+
+    def query(self, command):
+        return ""
+
+
+def test_raw_follows_one_rule_in_both_forms_it_is_played_when_the_channel_lists_all():
+    class AsTuple(Voice):
+        pass
+
+    class AsDict(Voice):
+        pass
+
+    class AsDictNamed(Voice):
+        pass
+
+    driver(name="Voice", channels=("a",))(AsTuple)
+    driver(name="Voice", channels={"a": Reader})(AsDict)
+    driver(name="Voice", channels={"a": (Reader, kinds.Raw)})(AsDictNamed)
+    # the tuple form means "every kind the class plays", so Raw is there; the dict
+    # form means "what is named", so Raw is there when named and only then
+    assert AsTuple.__nanoapp__.channel_kinds == {"a": (Reader, kinds.Raw)}
+    assert AsDict.__nanoapp__.channel_kinds == {"a": (Reader,)}
+    assert AsDictNamed.__nanoapp__.channel_kinds == AsTuple.__nanoapp__.channel_kinds

@@ -39,7 +39,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.3</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-02</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.3</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-03</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.3 · Queue holds</h1>
   <p class="text-xl opacity-90 max-w-3xl">A queue of runs today goes on by itself until something goes wrong. In the lab you often want it to <b>stop at a point you choose</b>: to change the sample, to check the first curve before spending an hour on the rest, to go home after this run. This milestone lets you <b>put hold points in the queue</b>, <b>hold after the run that is going</b> with one button, <b>ask a series to wait for you between its runs</b>, and <b>tells you when the queue holds</b>, even when the window is behind another one.</p>
   <p class="opacity-75 max-w-3xl">Your choices of 2 December: A, B, C and D, and the “The queue is running: add to it” line moved to the Add to queue note. Q1 to Q6 answered the same day; see <a class="link" href="#questions">Questions</a>.</p>
@@ -290,6 +290,24 @@
     </tbody>
   </table></div>
   <p class="text-sm opacity-75 max-w-3xl">The texts for the other hold reasons (stopped, failed, not safe, refused) are today’s; the notification puts them after “La misura 3 di 5 attende.”, as a sentence of their own. The plan’s review step reads every new Italian text in place, in the pictures.</p>
+</section>
+
+<section class="space-y-4" id="as-built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <p class="max-w-3xl">Built on <code>m6-3-queue-holds</code>, 2–3 December 2026, as the plan’s six steps. H1–H11 are built; where the build differs from the text above, it is listed here.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Where</th><th>As built</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Run the queue (H4)</td><td>Removes a hold at the top only when the queue is off; while it runs, a hold at the top is Hold after this run and stays. A second Run then leaves it to the going run’s ending</td><td>A stray Run must not cancel Hold after this run (step 1 review)</td></tr>
+      <tr><td>Header (H5)</td><td>Hold after this run, or Holds after run <i>n</i> of <i>m</i> with Undo, sits on its own line above Pause and Stop</td><td>Three buttons in one row overflowed the header at 960 px</td></tr>
+      <tr><td>Bridge</td><td>No <code>holdAfterRun</code>: the header reads <code>Queue.position</code> and <code>Queue.total</code>. <code>seriesPreview</code> does not take <code>waitBetween</code>: the sheet adds its own line. Edit of a hold point is refused <code>hold</code></td><td>Nothing new was needed</td></tr>
+      <tr><td>Series sheet (H7)</td><td>“Wait for me between runs” is a switch, the app’s control for on/off choices; the preview’s count line is followed by “<i>n</i> runs, holding between them”</td><td>The app has no checkbox control</td></tr>
+      <tr><td>Queue rows</td><td>When a row’s title, values and the “next” tag do not fit on one line, the tag goes under the title; nothing is cut</td><td>In Italian, “prossima” cut the first row (“Transfer c… vds = 0.…”)</td></tr>
+      <tr><td>Notices (H8, H9)</td><td>“Run <i>n</i> of <i>m</i> waits.” only when a run does wait (not after the last run); a queue cleared while a run went says nothing when that run ends. The notification is sent through a tray icon shown while the message is up; a system with no tray keeps the title and the taskbar</td><td>Whole-branch review; Q2’s note</td></tr>
+      <tr><td>Italian</td><td>The header line is <i>Attenderà dopo la misura 2 di 5</i> (still to come) and the notification <i>La misura 3 di 5 attende.</i> (one verb with <i>attesa</i>); the table above is updated</td><td>Q4’s note, checked in the pictures</td></tr>
+      <tr><td>Not checked here</td><td>The tray notification on a real desktop (CI has no tray), Windows and macOS (CI only), and the app on screen: Giulio’s try at the end</td><td></td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section class="space-y-3" id="decisions">

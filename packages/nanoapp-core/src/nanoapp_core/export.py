@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 import contextlib
 import csv
 import logging
@@ -10,7 +11,7 @@ import os
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import pyarrow as pa
 import pyarrow.feather as feather
@@ -180,72 +181,399 @@ def _simulated(record: Mapping) -> bool:
     )
 
 
-def _plot_spec(plot: object) -> tuple[str, str, bool, bool] | None:
-    """A declared plot as (x, y, log x, log y): a pair or a mapping; None if neither."""
-    if isinstance(plot, Mapping):
-        x, y = plot.get("x"), plot.get("y")
-        log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
-    elif isinstance(plot, (list, tuple)) and len(plot) == 2:
-        (x, y), log_x, log_y = plot, False, False
+_MAX_CURVES = 24  # a family past this folds its other curves into one grey one
+_SCALES = ("linear", "log", "symmetric")
+_COLOURMAPS = {"linear": "viridis", "log": "viridis", "symmetric": "RdBu_r"}
+_MAX_TICKS = 10
+_EMPTY = "#bdbdbd"  # an empty cell: no colormap used here is this neutral grey
+
+
+class _Lines(NamedTuple):
+    """Curves of one plot: ``ys`` one by one, or one curve per value of ``by``."""
+
+    x: str
+    ys: list[str]
+    by: str | None
+    log_x: bool
+    log_y: bool
+
+
+class _MapSpec(NamedTuple):
+    x: str
+    y: str
+    z: str
+    scale: str
+    xs: list[float] | None
+    ys: list[float] | None
+    label: str | None
+
+
+def _grid_values(value: object) -> list[float] | None | bool:
+    """A declared grid as floats; None when absent, False when not a number list."""
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)) or not value:
+        return False
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in value):
+        return False
+    grid = [float(v) for v in value]
+    return grid if all(math.isfinite(v) for v in grid) else False
+
+
+def _plot_spec(plot: object) -> _Lines | _MapSpec | None:
+    """A declared plot: a pair, a mapping of curves or a map; None if none of them."""
+    if isinstance(plot, (list, tuple)) and len(plot) == 2:
+        x, y = plot
+        if isinstance(x, str) and isinstance(y, str):
+            return _Lines(x, [y], None, False, False)
+        return None
+    if not isinstance(plot, Mapping):
+        return None
+    x, y = plot.get("x"), plot.get("y")
+    if not isinstance(x, str):
+        return None
+    if plot.get("map"):
+        z, scale = plot.get("z"), plot.get("scale", "linear")
+        xs, ys = _grid_values(plot.get("xs")), _grid_values(plot.get("ys"))
+        label = plot.get("label")
+        if not isinstance(y, str) or not isinstance(z, str) or scale not in _SCALES:
+            return None
+        if xs is False or ys is False:
+            return None
+        return _MapSpec(
+            x, y, z, scale, xs, ys, label if isinstance(label, str) else None
+        )
+    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
+    by = plot.get("by")
+    if by is not None:
+        if not isinstance(by, str) or not isinstance(y, str):
+            return None
+        return _Lines(x, [y], by, log_x, log_y)
+    if isinstance(y, str):
+        return _Lines(x, [y], None, log_x, log_y)
+    if isinstance(y, list) and y and all(isinstance(name, str) for name in y):
+        return _Lines(x, list(y), None, log_x, log_y)
+    return None
+
+
+def _number_text(value: object) -> str:
+    """A value as short text: up to six significant digits (``0.3``, ``1.2``)."""
+    if isinstance(value, float):
+        return format(value, ".6g")
+    return str(value)
+
+
+def _family_label(by: str, value: object, units: Mapping[str, str]) -> str:
+    """The legend text of one curve of a family: ``gate = 1.2 V``."""
+    unit = units.get(by)
+    return f"{by} = {_number_text(value)}" + (f" {unit}" if unit else "")
+
+
+def _family_groups(
+    values: Sequence[object], limit: int = _MAX_CURVES
+) -> tuple[list[tuple[object, list[int]]], list[int]]:
+    """Row indices by distinct value in order of first appearance, and the rest.
+
+    The first ``limit`` values get a group; the rows of every later value come back
+    together (in row order). Empty cells and NaN belong to no group.
+    """
+    groups: dict[object, list[int]] = {}
+    others: list[int] = []
+    for index, value in enumerate(values):
+        if value is None or (isinstance(value, float) and math.isnan(value)):
+            continue
+        if value in groups:
+            groups[value].append(index)
+        elif len(groups) < limit:
+            groups[value] = [index]
+        else:
+            others.append(index)
+    # a value past the limit may repeat: its rows are in ``others``, none is lost
+    return list(groups.items()), others
+
+
+def _nearest(grid: Sequence[float], values: Sequence[float]) -> list[int]:
+    """For each value the index of the closest grid value (the lower one on a tie)."""
+    order = sorted(range(len(grid)), key=grid.__getitem__)
+    ordered = [grid[i] for i in order]
+    found = []
+    for value in values:
+        at = bisect.bisect_left(ordered, value)
+        if at == 0:
+            pick = 0
+        elif at == len(ordered) or value - ordered[at - 1] <= ordered[at] - value:
+            pick = at - 1 if at else 0
+        else:
+            pick = at
+        found.append(order[pick])
+    return found
+
+
+def _map_cells(
+    xs: Sequence[float],
+    ys: Sequence[float],
+    zs: Sequence[float],
+    grid_x: Sequence[float] | None,
+    grid_y: Sequence[float] | None,
+) -> tuple[list[float], list[float], list[list[float]]]:
+    """The grid and its cells (rows are y, columns are x; NaN where nothing arrived).
+
+    The grid is the one given (in the order given), else the sorted distinct x and y
+    of the points. A point off a given grid goes to the nearest cell; two points
+    in one cell leave the later one. Points with a NaN or infinite value are left out.
+    """
+    points = [p for p in zip(xs, ys, zs) if all(math.isfinite(v) for v in p)]
+    px, py, pz = ([p[i] for p in points] for i in range(3))
+    gx = list(dict.fromkeys(grid_x)) if grid_x else sorted(set(px))
+    gy = list(dict.fromkeys(grid_y)) if grid_y else sorted(set(py))
+    cells = [[math.nan] * len(gx) for _ in gy]
+    if points and gx and gy:
+        for row, column, value in zip(_nearest(gy, py), _nearest(gx, px), pz):
+            cells[row][column] = value
+    return gx, gy, cells
+
+
+def _map_scale(scale: str, cells: Sequence[Sequence[float]]):
+    """(norm, colormap, cells hidden) for a map, or None when nothing can be drawn.
+
+    ``log`` hides the cells that are not positive; ``symmetric`` runs from -max|z|
+    to +max|z| around zero with a diverging colormap.
+    """
+    import matplotlib
+    from matplotlib.colors import LogNorm, Normalize
+
+    finite = [v for row in cells for v in row if math.isfinite(v)]
+    if not finite:
+        return None
+    cmap = matplotlib.colormaps[_COLOURMAPS[scale]].with_extremes(
+        bad=(0.0, 0.0, 0.0, 0.0)  # an empty cell shows the axes background
+    )
+    if scale == "log":
+        positive = [v for v in finite if v > 0]
+        if not positive:
+            return None
+        norm = LogNorm(vmin=min(positive), vmax=max(positive))
+        return norm, cmap, len(finite) - len(positive)
+    if scale == "symmetric":
+        largest = max(abs(v) for v in finite) or 1.0
+        return Normalize(vmin=-largest, vmax=largest), cmap, 0
+    return Normalize(vmin=min(finite), vmax=max(finite)), cmap, 0
+
+
+def _ticks(axis_set, grid: Sequence[float], set_labels) -> None:
+    """At most ``_MAX_TICKS`` ticks, labelled with the grid values at those cells."""
+    count = min(len(grid), _MAX_TICKS)
+    last = len(grid) - 1
+    at = sorted({round(i * last / max(count - 1, 1)) for i in range(count)})
+    axis_set(at)
+    set_labels([_number_text(grid[i]) for i in at])
+
+
+def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -> None:
+    """The curves of ``spec`` on ``axes``; a column missing or text is a warning."""
+    from matplotlib import colormaps
+
+    xs = _numbers(table, spec.x)
+    if xs is None:
+        log.warning(
+            "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
+            spec.ys[0],
+            spec.x,
+            spec.x,
+        )
+        xs = []
+    curves: list[tuple[str, list[float], list[float], object]] = []
+    # label, x, y, colour (None: the default cycle)
+    if spec.by is not None:
+        y = spec.ys[0]
+        ys = _numbers(table, y)
+        by_values = (
+            table.column(spec.by).to_pylist() if spec.by in table.schema.names else None
+        )
+        if ys is None or by_values is None:
+            bad = y if ys is None else spec.by
+            log.warning(
+                "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
+                y,
+                spec.x,
+                bad,
+            )
+        elif xs:
+            groups, others = _family_groups(by_values)
+            colours = (
+                [
+                    colormaps["viridis"](0.95 * i / (len(groups) - 1))
+                    for i in range(len(groups))
+                ]
+                if len(groups) > 10
+                else [None] * len(groups)
+            )
+            for (value, rows), colour in zip(groups, colours):
+                curves.append(
+                    (
+                        _family_label(spec.by, value, units),
+                        [xs[i] for i in rows],
+                        [ys[i] for i in rows],
+                        colour,
+                    )
+                )
+            if others:
+                # one grey curve: the later values' rows, drawn value by value
+                rest: dict[object, list[int]] = {}
+                for i in others:
+                    rest.setdefault(by_values[i], []).append(i)
+                for n, rows in enumerate(rest.values()):
+                    label = f"others ({len(rest)})" if n == 0 else ""
+                    curves.append(
+                        (label, [xs[i] for i in rows], [ys[i] for i in rows], "grey")
+                    )
     else:
-        return None
-    if not isinstance(x, str) or not isinstance(y, str):
-        return None
-    return x, y, log_x, log_y
+        for y in spec.ys:
+            ys = _numbers(table, y)
+            if ys is None:
+                log.warning(
+                    "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
+                    y,
+                    spec.x,
+                    y,
+                )
+            elif xs:
+                curves.append((_label(y, units, spec.log_y), xs, ys, None))
+    dropped = 0
+    for label, cx, cy, colour in curves:
+        if spec.log_x or spec.log_y:  # absolute values; zero has no place on a log axis
+            cx, cy, gone = _for_log(cx, cy, spec.log_x, spec.log_y)
+            dropped += gone
+        kwargs = {"color": colour} if colour is not None else {}
+        axes.plot(cx, cy, marker="o", markersize=3, linewidth=1, label=label, **kwargs)
+    if spec.log_x:
+        axes.set_xscale("log")
+    if spec.log_y:
+        axes.set_yscale("log")
+    if dropped:
+        axes.text(
+            0.02,
+            0.02,
+            f"{dropped} point(s) not shown: zero on log axis",
+            transform=axes.transAxes,
+            fontsize=8,
+        )
+    if len(curves) > 1:
+        axes.legend(
+            fontsize=7 if len(curves) > 6 else None, ncol=2 if len(curves) > 12 else 1
+        )
+    axes.grid(True)
+    axes.set_xlabel(_label(spec.x, units, spec.log_x))
+    if len(spec.ys) == 1:
+        axes.set_ylabel(_label(spec.ys[0], units, spec.log_y))
+    else:
+        shared = {units.get(name, "") for name in spec.ys}
+        if len(shared) == 1 and (unit := shared.pop()):
+            axes.set_ylabel(f"[{unit}]")
+
+
+def _draw_map(
+    figure, axes, table: pa.Table, units: Mapping[str, str], spec: _MapSpec
+) -> bool:
+    """The map of ``spec`` with its colour bar; False (and a warning) if nothing to draw."""
+    columns = [_numbers(table, name) for name in (spec.x, spec.y, spec.z)]
+    if any(c is None for c in columns):
+        bad = [n for n, c in zip((spec.x, spec.y, spec.z), columns) if c is None]
+        log.warning(
+            "Map of %s has no numbers to draw: column '%s' is text or missing.",
+            spec.z,
+            bad[0],
+        )
+        return False
+    grid_x, grid_y, cells = _map_cells(*columns, spec.xs, spec.ys)
+    scale = _map_scale(spec.scale, cells)
+    if scale is None:
+        log.warning("Map of %s has nothing to draw on a %s scale.", spec.z, spec.scale)
+        return False
+    norm, cmap, hidden = scale
+    shown = cells  # NaN cells are masked by the image; so are the log's not positive
+    if spec.scale == "log":
+        shown = [[v if v > 0 else math.nan for v in row] for row in cells]
+    image = axes.imshow(
+        shown,
+        origin="lower",
+        aspect="auto",
+        interpolation="nearest",
+        cmap=cmap,
+        norm=norm,
+    )
+    _ticks(axes.set_xticks, grid_x, axes.set_xticklabels)
+    _ticks(axes.set_yticks, grid_y, axes.set_yticklabels)
+    axes.set_xlabel(_label(spec.x, units))
+    axes.set_ylabel(_label(spec.y, units))
+    axes.set_facecolor(_EMPTY)
+    caption = _label(spec.z, units)
+    if any(math.isnan(v) for row in cells for v in row):
+        caption += "\n(grey: no point)"
+    figure.colorbar(image, ax=axes, label=caption)
+    if hidden:
+        axes.text(
+            0.02,
+            0.02,
+            f"{hidden} cell(s) not shown: not positive on log scale",
+            transform=axes.transAxes,
+            fontsize=8,
+        )
+    return True
+
+
+def _png_name(spec: _Lines | _MapSpec, shared_z: set[str]) -> str:
+    if isinstance(spec, _MapSpec):
+        if spec.z in shared_z:
+            return folder_name(f"map-{spec.z}-{spec.x}-{spec.y}", fallback="map")
+        return folder_name(f"map-{spec.z}", fallback="map")
+    name = "-".join([spec.x, *spec.ys])
+    if spec.by is not None:
+        name += f"-by-{spec.by}"
+    return folder_name(name, fallback="plot")
 
 
 class _Png:
     name = "png"
 
     def export(self, run: StoredRun, out: Path) -> list[Path]:
-        """One ``x-y.png`` per declared plot, for print at 300 dpi; no window is opened."""
+        """One PNG per declared plot (curves, a family or a map), print quality, 300 dpi.
+
+        Line plots are ``x-y.png`` (``x-a-b.png``, ``x-y-by-g.png``); a map is
+        ``map-z.png``, or ``map-z-x-y.png`` when two maps share their z. No window
+        is opened.
+        """
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
 
         table = run.table()
         units = run.units
         title = _title(run.record)
-        written = []
+        specs: list[_Lines | _MapSpec] = []
         for plot in run.record.get("plots") or []:
             spec = _plot_spec(plot)
             if spec is None:
-                log.warning("Plot %r is not a pair of columns or a mapping.", plot)
-                continue
-            x, y, log_x, log_y = spec
+                log.warning(
+                    "Plot %r is not a pair of columns or a known mapping.", plot
+                )
+            else:
+                specs.append(spec)
+        z_names = [s.z for s in specs if isinstance(s, _MapSpec)]
+        shared_z = {z for z in z_names if z_names.count(z) > 1}
+        written = []
+        for spec in specs:
             figure = Figure(figsize=_FIGURE_SIZE, layout="tight")
             FigureCanvasAgg(figure)
             axes = figure.subplots()
-            xs, ys = _numbers(table, x), _numbers(table, y)
-            if xs is None or ys is None:
-                bad = x if xs is None else y
-                log.warning(
-                    "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
-                    y,
-                    x,
-                    bad,
-                )
-            elif xs:
-                dropped = 0
-                if log_x or log_y:  # absolute values; zero has no place on a log axis
-                    xs, ys, dropped = _for_log(xs, ys, log_x, log_y)
-                    if log_x:
-                        axes.set_xscale("log")
-                    if log_y:
-                        axes.set_yscale("log")
-                if dropped:
-                    axes.text(
-                        0.02,
-                        0.02,
-                        f"{dropped} point(s) not shown: zero on a log axis",
-                        transform=axes.transAxes,
-                        fontsize=8,
-                    )
-                axes.plot(xs, ys, marker="o", markersize=3, linewidth=1)
-            axes.grid(True)
-            axes.set_xlabel(_label(x, units, log_x))
-            axes.set_ylabel(_label(y, units, log_y))
-            axes.set_title(title)
-            path = free_path(out, folder_name(f"{x}-{y}", fallback="plot") + ".png")
+            if isinstance(spec, _MapSpec):
+                if not _draw_map(figure, axes, table, units, spec):
+                    continue
+                shown = f"{spec.label} · {title}" if spec.label else title
+            else:
+                _draw_lines(axes, table, units, spec)
+                shown = title
+            axes.set_title(shown)
+            path = free_path(out, _png_name(spec, shared_z) + ".png")
             with _whole(path) as part:
                 figure.savefig(part, dpi=_DPI, format="png")
             written.append(path)

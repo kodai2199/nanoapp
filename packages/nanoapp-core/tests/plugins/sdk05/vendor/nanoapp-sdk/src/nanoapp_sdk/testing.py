@@ -1,0 +1,318 @@
+"""Dev mode: run an experiment in this process, with no app and no hardware."""
+
+from __future__ import annotations
+
+import math
+import random
+import threading
+
+from nanoapp_sdk import kinds as _kinds
+from nanoapp_sdk._control import Control
+from nanoapp_sdk._engine import Result, _run_error, bind, execute
+from nanoapp_sdk.driver import driver
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.experiment import ExperimentSpec
+from nanoapp_sdk.manifest import check_plugin
+from nanoapp_sdk.params import check_values
+
+__all__ = ["SimSourceMeter", "check_plugin", "run", "start"]
+
+
+def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
+    """Run an experiment to its end and return the result.
+
+    The result has ``state`` ("done", "aborted" or "failed"), ``points`` (a list of
+    dicts), ``times`` (for each point, its seconds since the run began), ``log`` (a list
+    of lines), ``progress`` and, on failure, ``error`` with the author's own ``file`` and
+    ``line``.
+
+    ``params`` changes parameters by name. ``roles`` binds instruments:
+    ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter
+    arguments share one new ``SimSourceMeter``, channels ``a`` and ``b`` in argument order
+    (its diode, channel ``c``, only on request: ``roles={"d": (smu, "c")}``), and a
+    ``kinds.Raw`` argument gets that same instrument; any other kind, or a third source
+    meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
+    with this run only. ``stop_after=N`` presses Stop after N points.
+
+    Drivers are used as given: ``connect`` and ``disconnect`` are not called, and
+    NanoApp's worker is not involved. For your own driver, build it and call
+    ``connect`` yourself before the run (``meter = MyMeter(); meter.connect("ADDR")``),
+    or it has no link yet. In ``roles={"out": (meter, "main")}`` the second item is one
+    of the names in the driver's ``channels=``. A refused parameter, binding or limit
+    raises ``ParameterError`` before anything runs.
+
+    Testing a driver under limits: a walk in steps, a refused voltage, and the safe
+    state (0 V) at the end, on the ready-made simulator in place of your driver:
+
+        >>> from nanoapp_sdk import experiment, kinds, testing
+        >>> @experiment(name="Up", columns={"v": "V"})
+        ... def up(run, out: kinds.SourceMeter):
+        ...     out.set_voltage(2.0)
+        ...     out.set_voltage(99.0)
+        >>> meter = testing.SimSourceMeter(noise=0)
+        >>> meter.connect("ADDR")
+        >>> limits = {"max_step": 1.0, "max_voltage": 5.0}
+        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits=limits)
+        >>> result.state, meter.history
+        ('failed', [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)])
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, testing
+        >>> @experiment(name="Line", columns={"x": "V", "y": "A"})
+        ... def line(run):
+        ...     for x in run.sweep(0, 1, 0.5):
+        ...         run.emit(x=x, y=2 * x)
+        >>> result = testing.run(line)
+        >>> result.state
+        'done'
+        >>> result.points[-1]
+        {'x': 1.0, 'y': 2.0}
+        >>> result.progress
+        (3, 3)
+    """
+    spec = _spec_of(experiment)
+    roles = _with_defaults(spec, roles)
+    return execute(spec, params, roles, limits, Control(), stop_after=stop_after)
+
+
+def start(experiment, *, params=None, roles=None, limits=None, stop_after=None):
+    """Start an experiment on another thread and return a handle at once.
+
+    ``handle.pause(timeout=None)`` asks for Pause and returns True once the run holds
+    (False if it ended or the timeout passed first). ``handle.resume()``,
+    ``handle.stop()``. ``handle.wait(timeout=None)`` returns the result, or None if the
+    run is not over after ``timeout`` seconds. ``handle.points`` is a copy of the points
+    so far. A refused parameter, binding or limit raises ``ParameterError`` here, on
+    the calling thread, before the thread starts.
+
+    Example:
+
+        >>> from nanoapp_sdk import experiment, testing
+        >>> @experiment(name="Line", columns={"x": "V"})
+        ... def line(run):
+        ...     for x in run.sweep(0, 1, 0.5):
+        ...         run.emit(x=x)
+        >>> handle = testing.start(line)
+        >>> handle.wait(timeout=20).state
+        'done'
+        >>> len(handle.points)
+        3
+    """
+    spec = _spec_of(experiment)
+    roles = _with_defaults(spec, roles)
+    check_values(spec.parameters, params)
+    bind(spec, roles, limits)
+    return _Handle(spec, params, roles, limits, stop_after)
+
+
+class _Handle:
+    """A run on another thread. See ``start``."""
+
+    def __init__(self, spec, params, roles, limits, stop_after):
+        self._control = Control()
+        self._points = []
+        self._result = None
+
+        def work():
+            try:
+                self._result = execute(
+                    spec,
+                    params,
+                    roles,
+                    limits,
+                    self._control,
+                    stop_after=stop_after,
+                    on_event=self._on_event,
+                )
+            except BaseException as exc:  # a fault of the SDK itself, not of the author
+                self._result = Result(state="failed", error=_run_error(exc))
+            finally:
+                self._control.finish()
+
+        self._thread = threading.Thread(target=work, daemon=True)
+        self._thread.start()
+
+    def _on_event(self, kind, payload):
+        if kind == "point":
+            self._points.append(payload)
+
+    def pause(self, timeout=None):
+        self._control.request_pause()
+        return self._control.wait_until_held(timeout)
+
+    def resume(self):
+        self._control.request_resume()
+
+    def stop(self):
+        self._control.request_stop()
+
+    def wait(self, timeout=None):
+        self._thread.join(timeout)
+        return None if self._thread.is_alive() else self._result
+
+    @property
+    def points(self):
+        return list(self._points)
+
+
+def _spec_of(experiment):
+    spec = getattr(experiment, "__nanoapp__", None)
+    if not isinstance(spec, ExperimentSpec):
+        raise TypeError(
+            f"{experiment!r} is not an experiment: write @experiment(...) above the function"
+        )
+    return spec
+
+
+_DEFAULT_CHANNELS = (
+    "a",
+    "b",
+)  # the simulated meter's channels a role gets without asking
+
+
+def _with_defaults(spec, roles):
+    """``roles`` with every argument left out bound to a new ``SimSourceMeter``, if it can be.
+
+    Source meters left to the default take channels ``a`` and ``b`` only (the transistor's
+    gate and drain); the diode on ``c`` is wired by asking for it in ``roles``.
+    """
+    roles = dict(roles or {})
+    missing = [
+        (argument, kind) for argument, kind in spec.roles if argument not in roles
+    ]
+    if not missing:
+        return roles
+    sim = None
+    taken = 0
+    for argument, kind in missing:
+        if issubclass(kind, _kinds.SourceMeter):
+            if sim is None:
+                sim = SimSourceMeter()
+            channels = _DEFAULT_CHANNELS
+            if taken == len(channels):
+                raise ParameterError(
+                    f"'{argument}': a source meter left to the default takes only "
+                    f"channels a and b; give roles={{'{argument}': (driver, 'c')}}, "
+                    f"or --role {argument}=c on the command line"
+                )
+            roles[argument] = (sim, channels[taken])
+            taken += 1
+        elif issubclass(kind, _kinds.Raw):
+            if sim is None:
+                sim = SimSourceMeter()
+            roles[argument] = sim
+        else:
+            raise ParameterError(
+                f"'{argument}': no simulated {kind.__name__} exists; "
+                f"give roles={{'{argument}': (driver, channel)}}"
+            )
+    return roles
+
+
+@driver(name="Simulated source meter", channels=("a", "b", "c"))
+class SimSourceMeter(_kinds.SourceMeter):
+    """A three-channel source meter with a made-up transistor and a made-up diode.
+
+    Channel ``a`` is the transistor's gate, ``b`` its drain and ``c`` a diode between
+    ``c`` and ground, independent of the other two.
+
+    ``SimSourceMeter(seed=0, noise=1e-9)``: the noise on a current reading is repeatable
+    from the seed; ``noise=0`` switches it off. ``voltages`` is the present voltage of
+    each channel (``{"a": 0.0, "b": 0.0, "c": 0.0}`` at first) and ``history`` every
+    ``(channel, volts)`` it was asked for, in order. The drain current grows with the gate
+    voltage above a threshold and with the drain voltage; the gate current is a small
+    leak. The diode's current follows Shockley's law with a series resistance: about
+    ``-IS`` in reverse, rising steeply from about 0.5 V to a milliampere near 0.7 V and bending to a straight line
+    of slope ``1 / RS`` far above. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
+    other raw command is a ``ValueError``.
+
+    Example:
+
+        >>> from nanoapp_sdk import testing
+        >>> meter = testing.SimSourceMeter(noise=0)
+        >>> meter.set_voltage("a", 20.0)
+        >>> meter.set_voltage("b", 0.1)
+        >>> meter.measure_current("b") > 1e-6
+        True
+        >>> meter.history
+        [('a', 20.0), ('b', 0.1)]
+        >>> meter.query("*IDN?").startswith("NanoApp,SimSourceMeter")
+        True
+    """
+
+    THRESHOLD = 0.5  # volts of gate voltage below which the channel does not conduct
+    GAIN = 1.3e-7  # amperes per volt squared
+    LEAK = 1e-12  # amperes of gate current per volt
+    IS = 1e-14  # amperes: the diode's saturation current, about its reverse current
+    N = 1.0  # the diode's ideality factor, 1 for an ideal silicon junction
+    VT = 0.02585  # volts: thermal voltage near 300 K
+    RS = 50.0  # ohms: the diode's series resistance, which makes it a line at high current
+
+    def __init__(self, seed=0, noise=1e-9):
+        self.voltages = {"a": 0.0, "b": 0.0, "c": 0.0}
+        self.history = []
+        self._noise = noise
+        self._random = random.Random(seed)
+
+    def connect(self, address=None):
+        return None
+
+    def identify(self):
+        from nanoapp_sdk import __version__
+
+        return f"NanoApp,SimSourceMeter,0,{__version__}"
+
+    def _channel(self, channel):
+        if channel not in self.voltages:
+            raise ValueError(
+                f"the simulated source meter has no channel {channel!r}; "
+                f"its channels are: a, b, c"
+            )
+        return channel
+
+    def set_voltage(self, channel, volts):
+        volts = float(volts)
+        self.voltages[self._channel(channel)] = volts
+        self.history.append((channel, volts))
+
+    def measure_voltage(self, channel):
+        return self.voltages[self._channel(channel)]
+
+    def measure_current(self, channel):
+        if self._channel(channel) == "a":
+            current = self.LEAK * self.voltages["a"]
+        elif channel == "c":
+            current = self._diode(self.voltages["c"])
+        else:
+            overdrive = max(self.voltages["a"] - self.THRESHOLD, 0.0)
+            current = self.GAIN * overdrive**2 * math.tanh(self.voltages["b"] / 0.5)
+        if self._noise:
+            current += self._random.gauss(0.0, self._noise)
+        return float(current)
+
+    def _diode(self, volts):
+        """The diode's current at ``volts`` across diode and series resistance."""
+        scale = self.N * self.VT
+        if volts <= 0:  # I * RS is far below a volt: a few steps settle it
+            current = 0.0
+            for _ in range(3):
+                current = self.IS * math.expm1((volts - current * self.RS) / scale)
+            return current
+        # Forward: bisect on the current, whose voltage is explicit, so nothing overflows.
+        low, high = 0.0, volts / self.RS
+        for _ in range(200):
+            middle = (low + high) / 2
+            if scale * math.log1p(middle / self.IS) + middle * self.RS > volts:
+                high = middle
+            else:
+                low = middle
+        return (low + high) / 2
+
+    def write(self, command):
+        raise ValueError(f"the simulated source meter accepts no write: {command!r}")
+
+    def query(self, command):
+        if command == "*IDN?":
+            return self.identify()
+        raise ValueError(f"the simulated source meter does not know {command!r}")

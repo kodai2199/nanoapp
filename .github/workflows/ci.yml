@@ -198,6 +198,16 @@ jobs:
       - name: Simulated source meter tests
         working-directory: plugins/sim-source-meter
         run: uv run --locked --python ${{ matrix.python }} pytest
+      # The simulated lock-in: a driver plugin with kinds of its own, tested the same way.
+      - name: Build the simulated lock-in's own environment
+        working-directory: plugins/sim-lock-in
+        run: uv sync --locked --python ${{ matrix.python }}
+      - name: The simulated lock-in's manifest matches the code
+        working-directory: plugins/sim-lock-in
+        run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
+      - name: Simulated lock-in tests
+        working-directory: plugins/sim-lock-in
+        run: uv run --locked --python ${{ matrix.python }} pytest
       # The guide's example: its code is what Writing plugins shows, so it is tested like the others.
       - name: Build the IV curve's own environment
         working-directory: plugins/iv-curve

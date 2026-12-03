@@ -38,6 +38,10 @@ testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
 pythonpath = ["."]
 
+[tool.ruff]
+# A copy of the SDK as it was at 0.5, kept as it was to prove an old plugin still loads (R13).
+extend-exclude = ["packages/nanoapp-core/tests/plugins/sdk05/vendor"]
+
 [tool.ruff.per-file-target-version]
 # Code that runs inside a plugin environment must parse on the oldest plugin Python,
 # not on the app's 3.14. Without this, ruff format writes 3.14-only syntax into it.

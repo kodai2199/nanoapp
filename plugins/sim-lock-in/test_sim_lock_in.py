@@ -1,0 +1,199 @@
+import math
+
+import pytest
+from nanoapp_sdk import Param, experiment, manifest, testing
+from nanoapp_sdk.errors import ParameterError
+from sim_lock_in import DCSource, LockIn, SimLockIn, Voltmeter
+
+
+@experiment(
+    name="Tiny",
+    columns={"level": "V", "x": "V", "y": "V", "r": "V", "phase": "deg"},
+)
+def tiny(
+    run,
+    src: DCSource,
+    lock: LockIn,
+    frequency: float = Param(1000.0, unit="Hz"),
+    harmonic: int = Param(1, min=1),
+):
+    lock.set_reference(frequency, harmonic)
+    lock.set_time_constant(0.1)
+    for level in run.sweep(0.0, 1.0, 0.5):
+        src.set_level(level)
+        run.emit(
+            level=level,
+            x=lock.read_x(),
+            y=lock.read_y(),
+            r=lock.read_r(),
+            phase=lock.read_phase(),
+        )
+
+
+@experiment(name="Meter", columns={"v": "V"})
+def meter(run, src: DCSource, volts: Voltmeter):
+    src.set_level(0.5)
+    run.emit(v=volts.read_voltage())
+
+
+def lock_in(seed=1, **kwargs):
+    sim = SimLockIn(**kwargs)
+    sim.connect(f"SIM830::{seed}")
+    return sim
+
+
+def expected(level, frequency=1000.0, harmonic=1):
+    ratio = frequency / 10_000.0
+    r = 1e-3 * level / math.sqrt(1 + ratio**2) / harmonic
+    phase = -math.degrees(math.atan(ratio))
+    return {
+        "x": r * math.cos(math.radians(phase)),
+        "y": r * math.sin(math.radians(phase)),
+        "r": r,
+        "phase": phase,
+    }
+
+
+def test_the_manifest_matches_the_code():
+    testing.check_plugin()
+
+
+def test_the_manifest_declares_the_kinds_and_the_channels():
+    declared = manifest.read(".")["declared"][0]
+    assert [k["name"] for k in declared["kinds"]] == [
+        "LockIn",
+        "FrequencySource",
+        "DCSource",
+        "Voltmeter",
+    ]
+    channels = {c["name"]: c["kinds"] for c in declared["channels"]}
+    assert channels["ref"] == ["LockIn", "FrequencySource"]
+    assert channels["aux3"] == ["DCSource"] and channels["in4"] == ["Voltmeter"]
+    assert declared["simulated"] is True and declared["discover"] is True
+
+
+def test_the_reads_follow_the_model_and_the_walk_obeys_max_step():
+    sim = lock_in(noise=0)
+    result = testing.run(
+        tiny,
+        roles={"src": (sim, "aux1"), "lock": (sim, "ref")},
+        limits={"max_step": 0.25},
+    )
+    assert result.state == "done", result.error
+    assert [p["level"] for p in result.points] == [0.0, 0.5, 1.0]
+    for point in result.points:
+        want = expected(point["level"])
+        for key, value in want.items():
+            assert point[key] == pytest.approx(value, abs=1e-12)
+    assert sim.level("aux1") == 0.0  # zero walked back, as the default ending
+
+
+def test_the_walk_goes_in_steps_of_max_step():
+    sim = lock_in(noise=0)
+    seen = []
+    original = sim.set_level
+    sim.set_level = lambda channel, volts: (
+        seen.append(volts),
+        original(channel, volts),
+    )
+    testing.run(
+        tiny,
+        roles={"src": (sim, "aux1"), "lock": (sim, "ref")},
+        limits={"max_step": 0.25},
+    )
+    assert len(seen) > 5
+    assert max(abs(b - a) for a, b in zip(seen, seen[1:])) <= 0.25 + 1e-9
+
+
+def test_frequency_and_harmonic_enter_the_model():
+    sim = lock_in(noise=0)
+    result = testing.run(
+        tiny,
+        params={"frequency": 10_000.0, "harmonic": 2},
+        roles={"src": (sim, "aux1"), "lock": (sim, "ref")},
+    )
+    last = result.points[-1]
+    for key, value in expected(1.0, 10_000.0, 2).items():
+        assert last[key] == pytest.approx(value, abs=1e-12)
+    assert last["phase"] == pytest.approx(-45.0)
+
+
+def test_the_same_seed_gives_the_same_numbers_and_another_does_not():
+    def numbers(seed):
+        sim = lock_in(seed)
+        result = testing.run(tiny, roles={"src": (sim, "aux2"), "lock": (sim, "ref")})
+        return [p["r"] for p in result.points]
+
+    assert numbers(2) == numbers(2)
+    assert numbers(2) != numbers(3)
+
+
+def test_an_input_reads_its_output_with_a_gain_and_an_offset():
+    sim = lock_in(noise=0)
+    result = testing.run(meter, roles={"src": (sim, "aux2"), "volts": (sim, "in2")})
+    assert result.points[0]["v"] == pytest.approx(0.98 * 0.5 + 1e-3)
+
+
+def test_each_channel_plays_only_its_own_kinds():
+    sim = lock_in()
+    with pytest.raises(ParameterError, match="in1"):
+        testing.run(meter, roles={"src": (sim, "in1"), "volts": (sim, "in2")})
+    with pytest.raises(ParameterError, match="aux2"):
+        testing.run(meter, roles={"src": (sim, "aux1"), "volts": (sim, "aux2")})
+
+
+def test_a_dc_source_held_is_reported_and_left_where_it_is():
+    sim = lock_in(noise=0)
+    result = testing.run(
+        meter,
+        roles={"src": (sim, "aux1"), "volts": (sim, "in1")},
+        at_end={"src": "hold"},
+    )
+    assert result.held == {"src": {"value": 0.5, "unit": "V"}}
+    assert sim.level("aux1") == 0.5
+
+
+def test_a_lock_in_is_only_ever_held():
+    sim = lock_in(noise=0)
+    roles = {"src": (sim, "aux1"), "lock": (sim, "ref")}
+    result = testing.run(tiny, roles=roles)
+    assert "lock" not in result.held and "src" not in result.held
+    with pytest.raises(ParameterError, match="lock"):
+        testing.run(tiny, roles=roles, at_end={"lock": "zero"})
+
+
+def test_a_limit_stops_a_level_before_the_driver():
+    sim = lock_in()
+    result = testing.run(
+        meter,
+        roles={"src": (sim, "aux1"), "volts": (sim, "in1")},
+        limits={"max_level": 0.1},
+    )
+    assert result.state == "failed" and "max_level" in result.error.message
+    assert sim.level("aux1") == 0.0
+
+
+def test_the_driver_refuses_what_the_instrument_could_not_take():
+    sim = lock_in()
+    for call in (
+        lambda: sim.set_level("aux1", 11.0),
+        lambda: sim.set_frequency("ref", 200_000.0),
+        lambda: sim.set_reference("ref", 1000.0, 0),
+        lambda: sim.set_amplitude("ref", 10.0),
+        lambda: sim.set_time_constant("ref", -1.0),
+    ):
+        with pytest.raises(ValueError):
+            call()
+
+
+def test_connect_answers_four_addresses_and_refuses_the_rest():
+    for n in range(1, 5):
+        SimLockIn().connect(f"SIM830::{n}")
+    with pytest.raises(ConnectionError, match="SIM830::5"):
+        SimLockIn().connect("SIM830::5")
+    with pytest.raises(ConnectionError):
+        SimLockIn().connect(None)
+
+
+def test_discover_offers_two_simulated_lock_ins_without_a_connection():
+    assert [a for a, _ in SimLockIn().discover()] == ["SIM830::1", "SIM830::2"]

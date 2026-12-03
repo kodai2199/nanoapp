@@ -1,0 +1,52 @@
+[project]
+name = "sim-lock-in"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.6.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# A plugin is a project of its own, not a package to install and not a member of
+# the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+# The path below is relative to this repository: for a plugin kept elsewhere, change it
+# to where the SDK is (or drop the [tool.uv.sources] table and install nanoapp-sdk).
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../packages/nanoapp-sdk", editable = true }
+
+# Keeps pytest from climbing to the repository's own settings.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["sim_lock_in:SimLockIn"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "sim_lock_in:SimLockIn"
+kind = "driver"
+format = 2
+name = { en = "SR830 lock-in (simulated)", it = "Lock-in SR830 (simulato)" }
+kinds = [
+  { name = "LockIn", label = { en = "Lock-in", it = "Lock-in" }, methods = ["read_x", "read_y", "read_r", "read_phase", "set_reference", "set_time_constant"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["x", "V", "read_x"], ["y", "V", "read_y"], ["r", "V", "read_r"], ["phase", "deg", "read_phase"]], zero = 0.0, at_end = ["hold"] },
+  { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, methods = ["set_frequency", "frequency", "set_amplitude", "amplitude"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"], ["amplitude", "V", "amplitude"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["hold"] },
+  { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "Voltmeter", label = { en = "Voltmeter", it = "Voltmetro" }, methods = ["read_voltage"], readings = [["voltage", "V", "read_voltage"]], zero = 0.0, at_end = ["hold"] },
+]
+channels = [
+  { name = "ref", kinds = ["LockIn", "FrequencySource"] },
+  { name = "aux1", kinds = ["DCSource"] },
+  { name = "aux2", kinds = ["DCSource"] },
+  { name = "aux3", kinds = ["DCSource"] },
+  { name = "aux4", kinds = ["DCSource"] },
+  { name = "in1", kinds = ["Voltmeter"] },
+  { name = "in2", kinds = ["Voltmeter"] },
+  { name = "in3", kinds = ["Voltmeter"] },
+  { name = "in4", kinds = ["Voltmeter"] },
+]
+simulated = true
+discover = true
+# <<< nanoapp

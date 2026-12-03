@@ -1,0 +1,38 @@
+[project]
+name = "lockin-sweep"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+# test plugin: a lock-in sweep (one point, a line or a serpentine map) on any driver that
+# plays the kinds it declares for itself. No dev group, so its environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = ["lockin_sweep:lockin_sweep"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "lockin_sweep:lockin_sweep"
+kind = "experiment"
+format = 2
+name = { en = "Lock-in sweep", it = "Sweep lock-in" }
+roles = [
+  { name = "lockin", kind = "LockIn", methods = ["read_x", "read_y", "read_r", "read_phase", "set_reference", "set_time_constant"] },
+  { name = "sources", kind = "DCSource", methods = ["set_level", "level"], shape = "list", max = 6, settings = [{ name = "use", type = "str", default = "fixed", choices = ["fixed", "inner", "outer"], label = { en = "Use", it = "Uso" }, help = { en = "Fixed: set once. Inner: swept fastest. Outer: stepped once per row.", it = "Fisso: impostato una volta. Interno: l'asse veloce. Esterno: un passo per riga." } }, { name = "value", type = "float", unit = "V", default = 0.0, label = { en = "Value", it = "Valore" }, when = { name = "use", values = ["fixed"] } }, { name = "start", type = "float", unit = "V", default = 0.0, label = { en = "Start", it = "Inizio" }, when = { name = "use", values = ["inner", "outer"] } }, { name = "stop", type = "float", unit = "V", default = 1.0, label = { en = "Stop", it = "Fine" }, when = { name = "use", values = ["inner", "outer"] } }, { name = "points", type = "int", default = 11, min = 2, max = 201, label = { en = "Points", it = "Punti" }, when = { name = "use", values = ["inner", "outer"] } }] },
+  { name = "meter", kind = "Voltmeter", methods = ["read_voltage"], shape = "optional" },
+]
+layout = true
+check = true
+confirm = true
+parameters = [
+  { name = "frequency", type = "float", unit = "Hz", default = 137.0, min = 0.001, max = 102000.0, label = { en = "Frequency", it = "Frequenza" }, group = "Reference" },
+  { name = "harmonic", type = "int", default = 1, min = 1, max = 19999, label = { en = "Harmonic", it = "Armonica" }, group = "Reference" },
+  { name = "tau", type = "float", unit = "s", default = 0.1, min = 0.0, label = { en = "Time constant", it = "Costante di tempo" }, group = "Timing" },
+  { name = "wait", type = "float", unit = "s", default = 0.0, min = 0.0, label = { en = "Wait at each point", it = "Attesa a ogni punto" }, group = "Timing" },
+]
+# <<< nanoapp

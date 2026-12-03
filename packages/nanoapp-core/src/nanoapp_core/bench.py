@@ -18,6 +18,7 @@ __all__ = [
     "BenchError",
     "Composed",
     "ProjectBench",
+    "ProjectChannel",
     "ProjectRole",
     "Instrument",
     "compose",
@@ -74,21 +75,32 @@ class Bench:
 
     instruments: Mapping[str, Instrument]
     roles: Mapping[str, tuple[str, str | None]]
+    # list roles: each one's (instrument, channel) targets, in order (a role is in
+    # ``roles`` or here, never both)
+    lists: Mapping[str, tuple[tuple[str, str | None], ...]] = field(
+        default_factory=dict
+    )
 
     def without_limits(self, roles: Iterable[str]) -> list[str]:
         """Return the ``"instrument:channel"`` texts of ``roles`` that have no limit at all.
 
         The texts are sorted and appear once; a whole-instrument role gives the instrument
-        name alone. A role the bench does not map is left out.
+        name alone. A role the bench does not map is left out. A list role stands for all its
+        channels, and "role[i]" for one of them.
         """
         found: set[str] = set()
         for role in roles:
-            target = self.roles.get(role)
-            if target is None:
-                continue
-            name, channel = target
-            if not self.instruments[name].limits_for(channel):
-                found.add(name if channel is None else f"{name}:{channel}")
+            targets = list(self.lists.get(role, ()))
+            if role in self.roles:
+                targets.append(self.roles[role])
+            elif role.endswith("]"):  # one channel of a list role: "role[i]"
+                base, _, number = role[:-1].rpartition("[")
+                have = self.lists.get(base, ())
+                if number.isdigit() and int(number) < len(have):
+                    targets.append(have[int(number)])
+            for name, channel in targets:
+                if not self.instruments[name].limits_for(channel):
+                    found.add(name if channel is None else f"{name}:{channel}")
         return sorted(found)
 
 
@@ -240,7 +252,8 @@ def _only(table: Mapping, allowed: tuple[str, ...], where: str, source: str) -> 
 
 # The two files of the app: the instruments of this PC and the channels and limits of a project.
 
-FORMAT = 1
+FORMAT = 2  # project file: 2 when a role holds a list of channels, 1 otherwise
+FORMATS = (1, 2)  # the ones read
 DAMAGED_SUFFIX = ".damaged"
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
@@ -254,12 +267,22 @@ _FILE_INSTRUMENT_KEYS = (
     "aliases",
 )
 _PROJECT_KEYS = ("format", "roles")
-_ROLE_KEYS = ("channel", "limits")
+_ROLE_KEYS = ("channel", "limits", "channels")
+_CHANNEL_KEYS = ("channel", "limits")
+_ONE_ROLE = "a channel plays one role: one channel never fills two roles"
 _TIME_DEFAULTS = (
     ("check_every", 5.0),
     ("call_timeout", 30.0),
     ("connect_timeout", 10.0),
 )
+
+
+@dataclass(frozen=True)
+class ProjectChannel:
+    """One channel of a list role: ``"instrument:channel"`` and the limits it keeps."""
+
+    channel: str
+    limits: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -272,6 +295,8 @@ class ProjectRole:
 
     channel: str | None = None
     limits: Mapping[str, float] = field(default_factory=dict)
+    # a list role: each channel with its limits, in order; empty for any other role
+    channels: tuple[ProjectChannel, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -322,10 +347,12 @@ def load_project(path: Path) -> ProjectBench:
     return _project_from(data, str(path))
 
 
-def _format(data: Mapping, source: str) -> None:
+def _format(data: Mapping, source: str, allowed: tuple[int, ...] = (1,)) -> int:
     value = data.get("format")
-    if isinstance(value, bool) or value != FORMAT:
-        raise BenchError(f"{source}: format must be {FORMAT}, not {value!r}")
+    if isinstance(value, bool) or value not in allowed:
+        wanted = " or ".join(str(n) for n in allowed)
+        raise BenchError(f"{source}: format must be {wanted}, not {value!r}")
+    return value
 
 
 def _instrument_name(name: str, where: str, source: str) -> str:
@@ -374,7 +401,7 @@ def _instruments_from(data: Mapping, source: str) -> dict[str, Instrument]:
 
 def _project_from(data: Mapping, source: str) -> ProjectBench:
     _only(data, _PROJECT_KEYS, "the file", source)
-    _format(data, source)
+    version = _format(data, source, FORMATS)
     raw_all = _table(data.get("roles", {}), "roles", source)
     roles: dict[str, ProjectRole] = {}
     for role, raw in raw_all.items():
@@ -386,13 +413,71 @@ def _project_from(data: Mapping, source: str) -> ProjectBench:
         channel = raw.get("channel")
         if "channel" in raw:
             channel = _channel(channel, f"{where}.channel", source)
-        raw_limits = _table(raw.get("limits", {}), f"{where}.limits", source)
-        limits = {
-            str(key): _limit(str(key), value, f"{where}.limits", source)
-            for key, value in raw_limits.items()
-        }
-        roles[str(role)] = ProjectRole(channel, limits)
+        limits = _role_limits(raw.get("limits", {}), where, source)
+        channels = ()
+        if "channels" in raw:
+            if version < 2:
+                raise BenchError(
+                    f"{source}: {where}.channels needs format = 2 (a list of channels)"
+                )
+            if "channel" in raw or "limits" in raw:
+                raise BenchError(
+                    f"{source}: {where} has channels, so it has no channel or "
+                    f"limits of its own; give each channel its limits"
+                )
+            channels = _channel_list(raw["channels"], where, source)
+        roles[str(role)] = ProjectRole(channel, limits, channels)
+    _no_shared(roles, source)
     return ProjectBench(roles)
+
+
+def _role_limits(raw: object, where: str, source: str) -> dict[str, float]:
+    raw = _table(raw, f"{where}.limits", source)
+    return {
+        str(key): _limit(str(key), value, f"{where}.limits", source)
+        for key, value in raw.items()
+    }
+
+
+def _channel_list(raw: object, where: str, source: str) -> tuple[ProjectChannel, ...]:
+    if not isinstance(raw, list):
+        raise BenchError(f"{source}: {where}.channels must be a list of tables")
+    found = []
+    for number, item in enumerate(raw):
+        here = f"{where}.channels[{number}]"
+        item = _table(item, here, source)
+        _only(item, _CHANNEL_KEYS, here, source)
+        if "channel" not in item:
+            raise BenchError(f"{source}: {here}.channel is missing")
+        found.append(
+            ProjectChannel(
+                _channel(item["channel"], f"{here}.channel", source),
+                _role_limits(item.get("limits", {}), here, source),
+            )
+        )
+    return tuple(found)
+
+
+def _no_shared(roles: Mapping[str, ProjectRole], source: str) -> None:
+    """Refuse a channel written twice in a role, or in a list role and another role."""
+    where_is: dict[str, str] = {}
+    for role, entry in roles.items():
+        if not entry.channels:
+            continue
+        for number, item in enumerate(entry.channels):
+            here = f"roles.{role}.channels[{number}]"
+            before = where_is.setdefault(item.channel, here)
+            if before != here:
+                raise BenchError(
+                    f"{source}: {before} and {here} are both on {item.channel}; "
+                    f"{_ONE_ROLE}"
+                )
+    for role, entry in roles.items():
+        if entry.channel is not None and entry.channel in where_is:
+            raise BenchError(
+                f"{source}: roles.{role}.channel and {where_is[entry.channel]} are "
+                f"both on {entry.channel}; {_ONE_ROLE}"
+            )
 
 
 def _channel(value: object, where: str, source: str) -> str:
@@ -434,29 +519,40 @@ def compose(instruments: Mapping[str, Instrument], project: ProjectBench) -> Com
         name: {key: dict(value) for key, value in item.channel_limits.items()}
         for name, item in instruments.items()
     }
-    for role, entry in project.roles.items():
-        if entry.channel is None:
-            continue
-        written, colon, channel = entry.channel.partition(":")
+    lists: dict[str, tuple[tuple[str, str | None], ...]] = {}
+
+    def place(label: str, written_text: str, own: Mapping[str, float]) -> tuple | None:
+        written, colon, channel = written_text.partition(":")
         name = names.get(written.casefold())
         if name is None:
-            missing[role] = written
-            continue
+            missing[label] = written
+            return None
         target = (name, channel if colon else None)
         text = name if target[1] is None else f"{name}:{target[1]}"
         if target in owner:
             raise BenchError(
-                f"roles {owner[target]} and {role} are both on {text}; "
-                f"a channel plays one role"
+                f"roles {owner[target]} and {label} are both on {text}; {_ONE_ROLE}"
             )
-        owner[target] = role
-        roles[role] = target
+        owner[target] = label
         if name != written:
-            renamed[role] = text
+            renamed[label] = text
         if target[1] is None:
-            limits[name].update(entry.limits)
-        elif entry.limits:
-            channel_limits[name].setdefault(target[1], {}).update(entry.limits)
+            limits[name].update(own)
+        elif own:
+            channel_limits[name].setdefault(target[1], {}).update(own)
+        return target
+
+    for role, entry in project.roles.items():
+        if entry.channels:
+            found = (
+                place(f"{role}[{number}]", item.channel, item.limits)
+                for number, item in enumerate(entry.channels)
+            )
+            lists[role] = tuple(target for target in found if target is not None)
+        elif entry.channel is not None:
+            target = place(role, entry.channel, entry.limits)
+            if target is not None:
+                roles[role] = target
     bench = Bench(
         {
             name: replace(
@@ -465,6 +561,7 @@ def compose(instruments: Mapping[str, Instrument], project: ProjectBench) -> Com
             for name, item in instruments.items()
         },
         roles,
+        lists,
     )
     return Composed(bench, missing, renamed)
 
@@ -537,7 +634,9 @@ def save_project(path: Path, project: ProjectBench) -> None:
 
 
 def _project_text(path: Path, project: ProjectBench) -> str:
-    blocks = ["format = 1\n"]
+    # format 2 only when a role holds a list: an older app still reads the rest
+    listed = any(entry.channels for entry in project.roles.values())
+    blocks = [f"format = {2 if listed else 1}\n"]
     for role, entry in project.roles.items():
         where = f"roles.{ascii(role)[1:-1]}"
         lines = [f"[roles.{_key(_utf8(role, path, where))}]"]
@@ -550,6 +649,19 @@ def _project_text(path: Path, project: ProjectBench) -> str:
             for key, value in entry.limits.items():
                 _utf8(key, path, f"{where}.limits.{ascii(key)[1:-1]}")
                 lines.append(f"{_key(key)} = {_number_text(value)}")
+            blocks.append("\n".join(lines) + "\n")
+        for number, item in enumerate(entry.channels):
+            here = f"{where}.channels[{number}]"
+            lines = [
+                f"[[roles.{_key(role)}.channels]]",
+                f"channel = {_string(_utf8(item.channel, path, here + '.channel'))}",
+            ]
+            if item.limits:
+                pairs = []
+                for key, value in item.limits.items():
+                    _utf8(key, path, f"{here}.limits.{ascii(key)[1:-1]}")
+                    pairs.append(f"{_key(key)} = {_number_text(value)}")
+                lines.append(f"limits = {{ {', '.join(pairs)} }}")
             blocks.append("\n".join(lines) + "\n")
     text = "\n".join(blocks)
     _project_from(tomllib.loads(text), str(path))  # what is written must load

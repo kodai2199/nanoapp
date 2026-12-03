@@ -226,6 +226,10 @@ class RoleView:
     output: float | None = None  # the last voltage the bench set; None if it set none
     # the methods the bound driver's declaration of the kind has; None when none is bound
     kind_methods: tuple[str, ...] | None = None
+    # the experiment's role this belongs to, and its place when the role is a list
+    # (then `name` is "role[i]"); a single role has `role == name` and no index
+    role: str | None = None
+    index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -385,6 +389,8 @@ class _RoleInfo:
     name: str
     kind: str
     needed_by: tuple[str, ...]
+    role: str | None = None  # a list role's name, when this is one of its channels
+    index: int | None = None  # ... and the channel's place in the list
 
 
 @dataclass(frozen=True)
@@ -665,9 +671,16 @@ class LiveBench:
                     users = needed.setdefault(name, [])
                     if plain_text(entry.name) not in users:
                         users.append(plain_text(entry.name))
-        self._roles = [
-            _RoleInfo(name, kind, tuple(needed[name])) for name, kind in found.items()
-        ]
+        self._roles = []
+        for name, kind in found.items():
+            held = self._project.get(name)
+            if held is not None and held.channels:  # a list role: one entry per channel
+                self._roles.extend(
+                    _RoleInfo(f"{name}[{i}]", kind, tuple(needed[name]), name, i)
+                    for i in range(len(held.channels))
+                )
+            else:
+                self._roles.append(_RoleInfo(name, kind, tuple(needed[name])))
         self._kinds = {
             info.kind: self._kind_declared(info.kind) for info in self._roles
         }
@@ -746,8 +759,46 @@ class LiveBench:
                 names.setdefault(alias.casefold(), name)
         return names
 
+    @staticmethod
+    def _moved_channel(item, known: set[str], text: str):
+        """A list channel, written with the instrument's new name when it was on it."""
+        written, colon, channel = item.channel.partition(":")
+        if written.casefold() not in known:
+            return item
+        return dataclasses.replace(item, channel=text + colon + channel)
+
+    def _entry(self, role: str) -> ProjectRole | None:
+        """What the project file says of a role, or of one channel of a list role
+        (named ``"role[i]"``)."""
+        found = self._project.get(role)
+        if found is not None or not role.endswith("]"):
+            return found
+        name, _, number = role[:-1].rpartition("[")
+        entry = self._project.get(name)
+        if entry is None or not number.isdigit() or int(number) >= len(entry.channels):
+            return None
+        item = entry.channels[int(number)]
+        return ProjectRole(item.channel, item.limits)
+
+    def _kind_for(self, role: str, name: str | None = None) -> _Kind:
+        """The kind as the driver the role is bound to declares it (two drivers may
+        declare one name differently); the first installed declaration when unbound.
+        `name` is the kind's name when the role may be gone (a binding still holds it)."""
+        info = next((i for i in self._roles if i.name == role), None)
+        kind = info.kind if info is not None else name
+        if info is None and name is None:
+            raise BenchRefused("not-found", role)
+        target = self._target(role) if info is not None else None
+        if target is not None and target.instrument in self._file:
+            item = self._file[target.instrument]
+            found = self._declares(self._lookup(item.driver)[0])
+            found = found.kinds.get(kind) if found is not None else None
+            if found is not None:
+                return _kind(found)
+        return self._kinds[kind]
+
     def _target(self, role: str) -> _Target | None:
-        entry = self._project.get(role)
+        entry = self._entry(role)
         if entry is None or entry.channel is None:
             return None
         written, colon, channel = entry.channel.partition(":")
@@ -792,10 +843,10 @@ class LiveBench:
             for role, target in self._bound().items():
                 if target.instrument != name:
                     continue
-                kind = self._kinds[self._role_info(role).kind]
+                kind = self._kind_for(role)
                 limits = {}
                 if target.channel is not None:
-                    limits = dict(self._project[role].limits)
+                    limits = dict(self._entry(role).limits)
                 if any(_limit_error(key, value) for key, value in limits.items()):
                     continue  # a limit the bench refuses: never sent to a driver
                 found[role] = {
@@ -887,7 +938,7 @@ class LiveBench:
             with a.plock:
                 walks = dict(a.walks)
             for role, binding in list(a.bindings.items()):
-                if self._kinds[binding["kind"]].setting is None:
+                if self._kind_for(role, binding["kind"]).setting is None:
                     continue
                 walk = walks.get(role) or _Walk(
                     0.0, "stopping", binding["limits"], True
@@ -1039,7 +1090,7 @@ class LiveBench:
         owners: Mapping[tuple[str, str | None], str],
         shown: Sequence[Instrument],
     ) -> tuple[Choice, ...]:
-        kind = self._kinds[info.kind]
+        kind = self._kind_for(info.name)
         found = []
         for item in shown:
             entry, _, _ = self._lookup(item.driver)
@@ -1065,8 +1116,8 @@ class LiveBench:
         return tuple(found)
 
     def _limits_state(self, info: _RoleInfo) -> tuple[tuple[LimitView, ...], str]:
-        kind = self._kinds[info.kind]
-        saved = self._project.get(info.name)
+        kind = self._kind_for(info.name)
+        saved = self._entry(info.name)
         values = saved.limits if saved is not None else {}
         limits = tuple(
             LimitView(
@@ -1085,7 +1136,7 @@ class LiveBench:
 
     def _why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
         """Why the role cannot be set to a voltage now: a code and a detail, or None."""
-        kind = self._kinds[info.kind]
+        kind = self._kind_for(info.name)
         if kind.setting is None:
             return "no-setting", info.name
         target = self._target(info.name)
@@ -1108,7 +1159,7 @@ class LiveBench:
         owners: Mapping[tuple[str, str | None], str],
         shown: Sequence[Instrument],
     ) -> RoleView:
-        kind = self._kinds[info.kind]
+        kind = self._kind_for(info.name)
         target = self._target(info.name)
         channel = None
         missing = None
@@ -1164,6 +1215,8 @@ class LiveBench:
             walk=walk,
             output=self._out.get(info.name) if channel is not None else None,
             kind_methods=self._bound_methods(info, target) if channel else None,
+            role=info.role or info.name,
+            index=info.index,
         )
 
     # telling the owner
@@ -1470,7 +1523,7 @@ class LiveBench:
 
     def _read_role(self, a: _Agent, role: str) -> None:
         binding = a.bindings[role]
-        kind = self._kinds[binding["kind"]]
+        kind = self._kind_for(role, binding["kind"])
         values: dict[str, tuple[float | None, float]] = {}
         for name, _, method in kind.readings:
             try:
@@ -1554,7 +1607,7 @@ class LiveBench:
         binding = a.bindings.get(role)
         if binding is None:
             return False
-        kind = self._kinds[binding["kind"]]
+        kind = self._kind_for(role, binding["kind"])
         try:
             return self._step(a, role, walk, kind)
         except Exception as error:
@@ -1636,7 +1689,7 @@ class LiveBench:
         a.zero_failed = {}
         with a.plock:
             for role, binding in a.bindings.items():
-                if self._kinds[binding["kind"]].setting is not None:
+                if self._kind_for(role, binding["kind"]).setting is not None:
                     a.walks[role] = _Walk(0.0, "stopping", binding["limits"], True)
             empty = not a.walks
         if empty:
@@ -1661,7 +1714,7 @@ class LiveBench:
                     if message:
                         failed.setdefault(role, str(message))
                     elif role not in failed and binding is not None:
-                        if self._kinds[binding["kind"]].setting is not None:
+                        if self._kind_for(role, binding["kind"]).setting is not None:
                             a.last_set[role] = 0.0
                             self._set_out(role, 0.0)
                         a.due[role] = self._clock() + float(
@@ -1919,8 +1972,9 @@ class LiveBench:
         }
         project: dict[str, ProjectRole] = {}
         for role in loan.roles:
-            saved = self._project.get(role, ProjectRole())
-            state = self._limits_state(self._role_info(role))[1]
+            saved = self._entry(role) or ProjectRole()
+            info = self._role_info(role)
+            state = self._limits_state(info)[1]
             limits = dict(saved.limits)
             if state == "incomplete":
                 if role in self._accepted:
@@ -1931,7 +1985,12 @@ class LiveBench:
                     }
                 else:
                     limits = {}
-            project[role] = ProjectRole(saved.channel, limits)
+            if info.index is None:
+                project[role] = ProjectRole(saved.channel, limits)
+            else:  # one channel of a list role: back into its list, in order
+                held = project.get(info.role, ProjectRole()).channels
+                item = bench_module.ProjectChannel(str(saved.channel), limits)
+                project[info.role] = ProjectRole(None, {}, (*held, item))
         return bench_module.compose(
             instruments, bench_module.ProjectBench(project)
         ).bench
@@ -2157,7 +2216,7 @@ class LiveBench:
         return changed
 
     def _show_reading(self, role: str, item: dict, loan: _Lent) -> bool:
-        kind = self._kinds[self._role_info(role).kind]
+        kind = self._kind_for(role)
         age = item.get("age")
         age = float(age) if _number(age) is not None and age >= 0 else 0.0
         at = time.time() - age
@@ -2371,7 +2430,15 @@ class LiveBench:
             for role, entry in self._project.items():
                 written, colon, channel = (entry.channel or "").partition(":")
                 if entry.channel is not None and written.casefold() in known:
-                    entry = ProjectRole(text + colon + channel, entry.limits)
+                    entry = dataclasses.replace(entry, channel=text + colon + channel)
+                if entry.channels:
+                    entry = dataclasses.replace(
+                        entry,
+                        channels=tuple(
+                            self._moved_channel(item, known, text)
+                            for item in entry.channels
+                        ),
+                    )
                 moved[role] = entry
             self._project = moved
             try:
@@ -2599,7 +2666,9 @@ class LiveBench:
             self._check_not_closed()
             info = self._role_info(role)
             self._check_lent_role(role)
-            kind = self._kinds[info.kind]
+            if info.index is not None:  # a list role's channels are edited in step 6
+                raise BenchRefused("not-found", role)
+            kind = self._kind_for(info.name)
             text = name = None
             rest = None
             if channel is not None:
@@ -2643,7 +2712,7 @@ class LiveBench:
                 raise BenchRefused("output-not-zero", (role, self._away_value(role)))
             previous = self._target(role)
             before = dict(self._project)
-            self._project[role] = ProjectRole(text, dict(current.limits))
+            self._project[role] = dataclasses.replace(current, channel=text)
             self._save_project(before)
             self._forget([role])
             touched = {previous.instrument} if previous is not None else set()
@@ -2669,7 +2738,9 @@ class LiveBench:
             self._check_not_closed()
             info = self._role_info(role)
             self._check_lent_role(role)
-            names = [name for name, _ in self._kinds[info.kind].limits]
+            if info.index is not None:  # a list role's channels are edited in step 6
+                raise BenchRefused("not-found", role)
+            names = [name for name, _ in self._kind_for(info.name).limits]
             if limit not in names:
                 raise BenchRefused("not-found", limit)
             value = None
@@ -2687,7 +2758,7 @@ class LiveBench:
             out = self._out.get(role)
             if value is None and _off_zero(out):
                 raise BenchRefused("output-not-zero", (role, out))
-            if _below_output(self._kinds[info.kind], limit, value, out):
+            if _below_output(self._kind_for(info.name), limit, value, out):
                 raise BenchRefused("below-output", out)
             current = self._project.get(role, ProjectRole())
             limits = dict(current.limits)
@@ -2696,7 +2767,7 @@ class LiveBench:
             else:
                 limits[limit] = value
             before = dict(self._project)
-            self._project[role] = ProjectRole(current.channel, limits)
+            self._project[role] = dataclasses.replace(current, limits=limits)
             self._save_project(before)
             if self._limits_state(info)[1] == "set":
                 self._accepted.discard(role)
@@ -2768,8 +2839,8 @@ class LiveBench:
                 value = _typed(text)
             except _Invalid as error:
                 raise BenchRefused("invalid", error.args[0]) from None
-            limits = self._project.get(role, ProjectRole()).limits
-            largest = _beyond(self._kinds[info.kind], limits, value)
+            limits = (self._entry(role) or ProjectRole()).limits
+            largest = _beyond(self._kind_for(info.name), limits, value)
             if largest is not None:
                 raise BenchRefused("beyond-limit", largest)
             agent = self._agents[self._target(role).instrument]
@@ -2808,7 +2879,7 @@ class LiveBench:
                     return
                 if self._state_of(target.instrument) is not State.CONNECTED:
                     raise BenchRefused("not-connected", target.instrument)
-                limits = self._project.get(role, ProjectRole()).limits
+                limits = (self._entry(role) or ProjectRole()).limits
                 with agent.plock:
                     agent.walks[role] = _Walk(0.0, "stopping", limits)
         agent.wake.set()

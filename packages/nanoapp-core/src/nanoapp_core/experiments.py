@@ -31,6 +31,9 @@ _ORDER = (
     "not-safe",
     "preparing",
     "missing-role",
+    "wrong-shape",
+    "list-too-short",
+    "list-too-long",
     "wrong-kind",
     "not-connected",
     "limits-incomplete",
@@ -48,7 +51,11 @@ class Blocker:
     not-safe (role, channel), preparing (plugin), missing-role (role, kind), wrong-kind (role,
     kind wanted, kind bound; a fourth item, the methods the bound driver's kind lacks, when the
     kind is the right one), not-connected (role, instrument), limits-incomplete (role),
-    no-limits (role), output-not-zero (role, value), bench-busy ().
+    no-limits (role), output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
+    the experiment wants: the bench gave a channel for a list or a list for a single role),
+    list-too-short (role, have, min), list-too-long (role, have, max). A list role's
+    channels are named "role[i]" in the others; an optional role with no channel blocks
+    nothing.
     """
 
     code: str
@@ -175,36 +182,11 @@ def blockers(
             found.append(Blocker("not-safe", (item.role, item.channel)))
     if prepared is not None and not prepared(entry.plugin):
         found.append(Blocker("preparing", (entry.plugin,)))
-    roles = {role.name: role for role in view.roles} if view is not None else {}
+    seen: dict[str, list] = {}
+    for item in view.roles if view is not None else ():
+        seen.setdefault(item.role or item.name, []).append(item)
     for wanted in role_decls(entry.declared):
-        name, kind = wanted.name, wanted.kind
-        role = roles.get(name)
-        if role is None or role.channel is None:
-            found.append(Blocker("missing-role", (name, kind)))
-            continue
-        if role.kind != kind:
-            found.append(Blocker("wrong-kind", (name, kind, role.kind)))
-            continue
-        lacking = (
-            ()
-            if role.kind_methods is None
-            else tuple(m for m in wanted.methods if m not in role.kind_methods)
-        )
-        if lacking:
-            found.append(Blocker("wrong-kind", (name, kind, role.kind, lacking)))
-            continue
-        instrument = _instrument_of(role)
-        if role.missing is not None:
-            found.append(Blocker("not-connected", (name, role.missing[1])))
-        elif _state_of(view, instrument) != State.CONNECTED.value:
-            found.append(Blocker("not-connected", (name, instrument)))
-        if not role.accepted:
-            if role.limits_state == "incomplete":
-                found.append(Blocker("limits-incomplete", (name,)))
-            elif role.limits_state == "none":
-                found.append(Blocker("no-limits", (name,)))
-        if role.output is not None and role.output != 0.0:
-            found.append(Blocker("output-not-zero", (name, role.output)))
+        found.extend(_role_blockers(wanted, seen.get(wanted.name, []), view))
     if view is not None and (
         view.zero.state == "running"
         or view.paused
@@ -212,6 +194,67 @@ def blockers(
     ):
         found.append(Blocker("bench-busy"))
     return tuple(sorted(found, key=lambda item: _ORDER.index(item.code)))
+
+
+def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Blocker]:
+    """What stops one declared role: its shape against the bench's, then each pick."""
+    name, kind = wanted.name, wanted.kind
+    listed = [item for item in views if item.index is not None]
+    single = [item for item in views if item.index is None]
+    if wanted.shape == "list":
+        if any(item.channel is not None or item.missing for item in single):
+            return [Blocker("wrong-shape", (name, "list"))]
+        picks = listed
+        found = []
+        if len(picks) < wanted.min:
+            found.append(Blocker("list-too-short", (name, len(picks), wanted.min)))
+        if wanted.max is not None and len(picks) > wanted.max:
+            found.append(Blocker("list-too-long", (name, len(picks), wanted.max)))
+    else:
+        if listed:
+            return [Blocker("wrong-shape", (name, wanted.shape))]
+        picks = single
+        found = []
+        if not picks or picks[0].channel is None and picks[0].missing is None:
+            # optional: left without a channel, it blocks nothing
+            return (
+                []
+                if wanted.shape == "optional"
+                else [Blocker("missing-role", (name, kind))]
+            )
+    for role in picks:
+        found.extend(_pick_blockers(wanted, role, view))
+    return found
+
+
+def _pick_blockers(wanted, role, view: BenchView | None) -> list[Blocker]:
+    """What stops one channel playing a role: kind, methods, connection, limits, output."""
+    name, kind = role.name, wanted.kind
+    if role.channel is None:
+        return [Blocker("missing-role", (name, kind))]
+    if role.kind != kind:
+        return [Blocker("wrong-kind", (name, kind, role.kind))]
+    lacking = (
+        ()
+        if role.kind_methods is None
+        else tuple(m for m in wanted.methods if m not in role.kind_methods)
+    )
+    if lacking:
+        return [Blocker("wrong-kind", (name, kind, role.kind, lacking))]
+    found = []
+    instrument = _instrument_of(role)
+    if role.missing is not None:
+        found.append(Blocker("not-connected", (name, role.missing[1])))
+    elif _state_of(view, instrument) != State.CONNECTED.value:
+        found.append(Blocker("not-connected", (name, instrument)))
+    if not role.accepted:
+        if role.limits_state == "incomplete":
+            found.append(Blocker("limits-incomplete", (name,)))
+        elif role.limits_state == "none":
+            found.append(Blocker("no-limits", (name,)))
+    if role.output is not None and role.output != 0.0:
+        found.append(Blocker("output-not-zero", (name, role.output)))
+    return found
 
 
 def _instrument_of(role) -> str:

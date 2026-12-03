@@ -121,6 +121,97 @@ class SaveTo:
     notes: str = ""
 
 
+def _binding_kinds(entry, roles: Mapping[str, object]) -> dict[str, str]:
+    """Each binding name's kind."""
+    return {name: item.kind for item, names in _picks(entry, roles) for name in names}
+
+
+def _ending(run, name: str) -> dict:
+    """The `at_end` a `run.begin` binding carries: the role's, else its kind's first."""
+    held = run.kind_decls.get(name)
+    return {} if held is None or held[1] is None else {"at_end": held[1]}
+
+
+def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
+    """`(binding name, (instrument, channel))` the bench gives the declared role `item`.
+
+    A single role is bound as its own name, a list role as "role[i]" in bench order, an
+    optional role left without a channel not at all. Raises `Refused` when the bench has
+    no such role, gives the wrong shape of it, or a list of the wrong length.
+    """
+    name = item.name
+    if item.shape == "list":
+        if name in bench.roles:
+            raise Refused(
+                f"The role '{name}' is a list of channels in this experiment; the "
+                f"bench gives it one channel."
+            )
+        found = bench.lists.get(name, ())
+        if len(found) < item.min:
+            raise Refused(
+                f"The role '{name}' needs at least {item.min} channels; the bench "
+                f"gives {len(found)}."
+            )
+        if item.max is not None and len(found) > item.max:
+            raise Refused(
+                f"The role '{name}' takes at most {item.max} channels; the bench "
+                f"gives {len(found)}."
+            )
+        return [(f"{name}[{i}]", target) for i, target in enumerate(found)]
+    if name in bench.lists:
+        raise Refused(
+            f"The role '{name}' is one channel in this experiment; the bench gives "
+            f"it a list of channels."
+        )
+    if name not in bench.roles:
+        if item.shape == "optional":
+            return []
+        have = ", ".join([*bench.roles, *bench.lists]) or "none"
+        raise Refused(
+            f"The experiment needs the role '{name}', which the bench does "
+            f"not have. The bench roles: {have}."
+        )
+    return [(name, bench.roles[name])]
+
+
+def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
+    """`(declared role, its binding names)` for the roles an experiment is run with."""
+    found = []
+    for item in role_decls(entry.declared):
+        if item.shape == "list":
+            bound = []
+            while f"{item.name}[{len(bound)}]" in roles:
+                bound.append(f"{item.name}[{len(bound)}]")
+        else:
+            bound = [item.name] if item.name in roles else []
+        found.append((item, bound))
+    return found
+
+
+def _start_roles(entry, run) -> dict:
+    """The `roles` a protocol 3 `start` carries: what each role is bound to, with each
+    pick's settings at the defaults of the role's settings (the form's come later)."""
+    sent: dict = {}
+    for item, bound in _picks(entry, run.roles):
+        picks = []
+        for name in bound:
+            instrument, channel = run.roles[name]
+            held = run.kind_decls.get(name)
+            pick = {
+                "channel": instrument if channel is None else f"{instrument}:{channel}",
+                "kind": item.kind,
+                "settings": {s["name"]: s.get("default") for s in item.settings},
+                "binding": name,
+            }
+            if held is not None and held[1] is not None:
+                pick["at_end"] = held[1]
+            picks.append(pick)
+        sent[item.name] = (
+            picks if item.shape == "list" else (picks[0] if picks else None)
+        )
+    return sent
+
+
 _CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
 
 
@@ -135,7 +226,9 @@ class _Run:
     ) -> None:
         self.id = run_id
         self.roles = dict(roles)  # experiment argument -> (instrument, channel)
-        self.kinds: dict[str, str] = {}  # experiment argument -> its kind
+        self.kinds: dict[str, str] = {}  # binding name -> its kind
+        # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
+        self.held_channels: dict[str, dict] = {}
         # experiment argument -> (the bound driver's declaration of the kind, its ending)
         self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
         self.used = list(used)  # instruments, in bench order
@@ -435,46 +528,9 @@ class Runner:
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
         for item in role_decls(entry.declared):
-            name, kind = item.name, item.kind
-            if name not in bench.roles:
-                have = ", ".join(bench.roles) or "none"
-                raise Refused(
-                    f"The experiment needs the role '{name}', which the bench does "
-                    f"not have. The bench has roles: {have}."
-                )
-            instrument, channel = bench.roles[name]
-            driver = bench.instruments[instrument].driver
-            try:
-                driver_entry = plugins.resolve(self.plugins, driver, "driver")
-            except PluginNotFound as exc:
-                raise Refused(
-                    f"The role '{name}' points at instrument {instrument}: {exc}"
-                ) from None
-            self._warn(driver_entry.plugin, warned)
-            try:
-                offer = driver_decl(driver_entry.declared)
-            except ValueError as exc:
-                raise Refused(f"The driver {driver} is damaged: {exc}") from None
-            miss = offer.plays(channel, kind, item.methods)
-            if miss is not None:
-                if miss.code == "unknown-channel":
-                    raise Refused(
-                        f"The role '{name}' points at channel '{channel}' of "
-                        f"instrument {instrument}, which has channels: "
-                        f"{', '.join(miss.detail) or 'none'}."
-                    )
-                if miss.code == "missing-methods":
-                    raise Refused(
-                        f"The role '{name}' needs a {kind} with "
-                        f"{', '.join(item.methods)}; instrument {instrument} "
-                        f"(driver {driver}) plays {kind} without: "
-                        f"{', '.join(miss.detail)}."
-                    )
-                raise Refused(
-                    f"The role '{name}' needs a {kind}, but instrument {instrument} "
-                    f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}."
-                )
-            roles[name] = (instrument, channel)
+            for name, (instrument, channel) in _bench_targets(item, bench):
+                self._check_pick(item, name, instrument, channel, warned)
+                roles[name] = (instrument, channel)
         if isinstance(accept_no_limits, bool | type(None)):
             accepted = set(roles) if accept_no_limits else set()
         else:
@@ -495,6 +551,50 @@ class Runner:
             name for name in bench.instruments if name in {i for i, _ in roles.values()}
         ]
         return entry, roles, used, values
+
+    def _check_pick(
+        self,
+        item,
+        name: str,
+        instrument: str,
+        channel: str | None,
+        warned: set[str],
+    ) -> None:
+        """Refuse when the channel bound to `name` (a role, or "role[i]" of a list role)
+        cannot play what the experiment declares for it."""
+        bench = self._bench
+        kind = item.kind
+        driver = bench.instruments[instrument].driver
+        try:
+            driver_entry = plugins.resolve(self.plugins, driver, "driver")
+        except PluginNotFound as exc:
+            raise Refused(
+                f"The role '{name}' points at instrument {instrument}: {exc}"
+            ) from None
+        self._warn(driver_entry.plugin, warned)
+        try:
+            offer = driver_decl(driver_entry.declared)
+        except ValueError as exc:
+            raise Refused(f"The driver {driver} is damaged: {exc}") from None
+        miss = offer.plays(channel, kind, item.methods)
+        if miss is not None:
+            if miss.code == "unknown-channel":
+                raise Refused(
+                    f"The role '{name}' points at channel '{channel}' of "
+                    f"instrument {instrument}, which has channels: "
+                    f"{', '.join(miss.detail) or 'none'}."
+                )
+            if miss.code == "missing-methods":
+                raise Refused(
+                    f"The role '{name}' needs a {kind} with "
+                    f"{', '.join(item.methods)}; instrument {instrument} "
+                    f"(driver {driver}) plays {kind} without: "
+                    f"{', '.join(miss.detail)}."
+                )
+            raise Refused(
+                f"The role '{name}' needs a {kind}, but instrument {instrument} "
+                f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}."
+            )
 
     def _without_limits(
         self,
@@ -548,7 +648,7 @@ class Runner:
             if self._stop_early:  # a Stop came in while the checks and connects ran
                 raise StoppedBeforeStart("Stopped before the run started.")
             self._run = run
-        kinds = {item["name"]: item["kind"] for item in entry.declared["roles"]}
+        kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
         run.kind_decls = self._kind_decls(entry, roles)
         run.held = True
@@ -569,6 +669,7 @@ class Runner:
                         if channel is not None
                         else {}
                     ),
+                    **_ending(run, argument),
                 }
                 for argument, (instrument, channel) in roles.items()
                 if instrument == name
@@ -603,11 +704,15 @@ class Runner:
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "experiment", {"sdk": hello.sdk})
         worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
+        sent = {}
+        if worker.protocol != 2:  # a protocol 2 worker binds the plain roles itself
+            sent["roles"] = _start_roles(entry, run)
         worker.request(
             "start",
             timeout=self._settings.hello_timeout,
             run=run.id,
             params=values,
+            **sent,
         )
         run.live = True
         try:
@@ -758,7 +863,7 @@ class Runner:
             [(n, listed[n]["value"], listed[n]["unit"]) for n in in_name],
         )
         plugin = self._plugin(entry.plugin)
-        kinds = {item["name"]: item["kind"] for item in declared["roles"]}
+        kinds = _binding_kinds(entry, run.roles)
         for name in run.used:
             instrument = self._bench.instruments[name]
             driver = plugins.resolve(self.plugins, instrument.driver, "driver")
@@ -1413,19 +1518,20 @@ class Runner:
         driver does not declare the kind.
         """
         found = {}
-        for item in role_decls(entry.declared):
-            instrument, _channel = roles[item.name]
-            driver = self._bench.instruments[instrument].driver
-            offer = driver_decl(
-                plugins.resolve(self.plugins, driver, "driver").declared
-            )
-            decl = offer.kinds.get(item.kind)
-            if decl is None:
-                continue
-            ending = item.at_end[0] if item.at_end else None
-            if ending is None and decl.at_end:
-                ending = decl.at_end[0]
-            found[item.name] = (decl, ending)
+        for item, bound in _picks(entry, roles):
+            for name in bound:
+                instrument, _channel = roles[name]
+                driver = self._bench.instruments[instrument].driver
+                offer = driver_decl(
+                    plugins.resolve(self.plugins, driver, "driver").declared
+                )
+                decl = offer.kinds.get(item.kind)
+                if decl is None:
+                    continue
+                ending = item.at_end[0] if item.at_end else None
+                if ending is None and decl.at_end:
+                    ending = decl.at_end[0]
+                found[name] = (decl, ending)
         return found
 
     def _log_zero(self, run: _Run) -> None:
@@ -1467,6 +1573,8 @@ class Runner:
             run=run.id,
         )
         results = reply.get("results") if isinstance(reply, dict) else None
+        if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
+            run.held_channels.update(reply.get("held") or {})
         texts = []
         for argument, message in (results or {}).items():
             if message is None:

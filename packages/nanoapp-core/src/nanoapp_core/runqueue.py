@@ -15,15 +15,19 @@ from __future__ import annotations
 
 import itertools
 import math
+import re
 import threading
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from nanoapp_core import awake
+from nanoapp_core.declared import role_decls
 from nanoapp_core.experiments import Blocker
+from nanoapp_core.formcheck import Pick
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.runcontrol import Request, RunControl, RunRefused
 from nanoapp_core.runstate import RunState
+from nanoapp_sdk._form import _check_each
 from nanoapp_core.runner import StoppedBeforeStart
 
 __all__ = ["Entry", "QueueView", "RunQueue"]
@@ -31,6 +35,8 @@ __all__ = ["Entry", "QueueView", "RunQueue"]
 MAX_SERIES = 200
 _LAND = 1e-9  # a range lands on its end within this, relative
 _AWAKE_WHY = "NanoApp is running a queue of experiments"
+# a series target that is a pick's setting: `role.setting`, or `role[i].setting`
+_SETTING = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
 
 
 @dataclass(frozen=True)
@@ -45,6 +51,8 @@ class Entry:
     title: str
     differs: tuple[tuple[str, object, str | None], ...]
     kind: str = "run"
+    # the lines the user was shown when it was added (`RunControl.confirm`); () for none
+    confirmation: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -115,6 +123,7 @@ class RunQueue:
         blocker `unknown-experiment`) when it could not run whatever the bench; what
         the bench lacks does not refuse."""
         self._accept(request)
+        request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
         with self._lock:
             entries = self._entries([self._new(request)], last)
@@ -135,9 +144,16 @@ class RunQueue:
         found = self._spec_of(request.experiment)
         if found is None:
             return (), ("unknown-experiment", (request.experiment,))
-        spec = next((p for p in found[1] if p["name"] == parameter), None)
-        if spec is None:
-            return (), ("unknown-parameter", (parameter,))
+        if _SETTING.match(parameter):
+            spec, problem = self._setting_spec(request, parameter)
+            if problem is not None:
+                return (), problem
+        else:
+            spec = next((p for p in found[1] if p["name"] == parameter), None)
+            if spec is None:
+                return (), ("unknown-parameter", (parameter,))
+            if _hidden(found[1], request.values, parameter):
+                return (), ("hidden", (parameter,))
         kind = spec["type"]
         if kind not in ("int", "float"):
             return (), ("not-numeric", (parameter,))
@@ -168,10 +184,12 @@ class RunQueue:
             raise RunRefused(
                 "The series is empty.", problems={parameter: ("empty", ())}
             )
-        requests = [
-            _with(request, {**request.values, parameter: value}) for value in values
-        ]
+        requests = [_series_request(request, parameter, value) for value in values]
         self._accept(requests[0])
+        lines = self._confirm(
+            requests[0]
+        )  # once: the first run's, shown for the series
+        requests = [replace(each, confirmation=lines) for each in requests]
         last = self._control.view().request
         with self._lock:
             runs = []
@@ -196,6 +214,44 @@ class RunQueue:
                 problems,
             )
         self._spec_of(request.experiment, fresh=True)
+
+    def _confirm(self, request: Request) -> tuple:
+        """The lines `RunControl.confirm` gives for `request`; () when it gives none or
+        cannot be asked. The queue never stops for it."""
+        ask = getattr(self._control, "confirm", None)
+        if ask is None:
+            return ()
+        try:
+            return tuple(ask(request).lines)
+        except Exception:
+            return ()
+
+    def _setting_spec(
+        self, request: Request, target: str
+    ) -> tuple[Mapping | None, tuple | None]:
+        """`(spec, problem)` of a pick's setting named `role[i].setting`: unknown-setting,
+        not-picked, hidden (its `when` does not hold in the request as it stands)."""
+        role, index, setting = _SETTING.match(target).groups()
+        look = getattr(self._control, "declared", lambda ref: None)
+        declared = look(request.experiment)
+        decl = None
+        if declared is not None:
+            decl = next((r for r in role_decls(declared) if r.name == role), None)
+        spec = None
+        if decl is not None and (decl.shape == "list") == (index is not None):
+            spec = next((s for s in decl.settings if s["name"] == setting), None)
+        if spec is None:
+            return None, ("unknown-setting", (target,))
+        pick = _pick_of(request, role, index)
+        if pick is None:
+            return None, ("not-picked", (target.partition(".")[0],))
+        try:
+            shown, _ = _check_each(decl.settings, dict(pick.settings))
+        except Exception:
+            shown = {setting: None}
+        if setting not in shown:
+            return None, ("hidden", (target,))
+        return spec, None
 
     def _new(self, request: Request) -> _Item:
         item = _Item(next(self._ids), request, request.experiment)
@@ -264,7 +320,7 @@ class RunQueue:
             item = self._items.pop(index)
             self._tidy()
         self._changed()
-        return item.request
+        return replace(item.request, confirmation=())
 
     def clear(self) -> None:
         """Drop what waits (and a hold, which has nothing left to hold). A going run
@@ -559,6 +615,7 @@ class RunQueue:
             item.request,
             title,
             _differs(parameters, in_name, item.request, before),
+            confirmation=item.request.confirmation,
         )
 
     def _spec_of(self, ref: str, *, fresh: bool = False):
@@ -673,9 +730,42 @@ def _fit(values: list[float], spec: Mapping) -> tuple[tuple, tuple | None]:
 
 
 def _with(request: Request, values: Mapping[str, object]) -> Request:
-    return Request(
-        request.experiment, dict(values), request.name, request.sample, request.notes
-    )
+    return replace(request, values=dict(values))
+
+
+def _pick_of(request: Request, role: str, index: str | None) -> Pick | None:
+    """The request's pick for a role, or for its `index`-th channel (None: none)."""
+    given = (request.roles or {}).get(role)
+    if index is None:
+        return given if isinstance(given, Pick) else None
+    if isinstance(given, (tuple, list)) and int(index) < len(given):
+        return given[int(index)]
+    return None
+
+
+def _series_request(request: Request, target: str, value: float | int) -> Request:
+    """`request` with `target` (a parameter, or a pick's setting) set to `value`."""
+    match = _SETTING.match(target)
+    if match is None:
+        return _with(request, {**request.values, target: value})
+    role, index, setting = match.groups()
+    pick = _pick_of(request, role, index)
+    changed = replace(pick, settings={**pick.settings, setting: value})
+    given = request.roles[role]
+    if index is not None:
+        given = tuple(changed if i == int(index) else p for i, p in enumerate(given))
+    else:
+        given = changed
+    return replace(request, roles={**request.roles, role: given})
+
+
+def _hidden(parameters, values: Mapping[str, object], name: str) -> bool:
+    """Whether `name`'s `when` does not hold with `values` as they stand."""
+    try:
+        shown, _ = _check_each(list(parameters), dict(values))
+    except Exception:
+        return False
+    return name not in shown
 
 
 # what differs

@@ -85,6 +85,9 @@ class Request:
     sample: str = ""
     notes: str = ""
     roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None
+    confirmation: tuple[
+        str, ...
+    ] = ()  # the lines the user confirmed (F9), for the record
 
 
 @dataclass(frozen=True)
@@ -508,6 +511,12 @@ class RunControl:
         `start` does not ask for confirmation itself. May block like `form`."""
         return self._forms.confirm(request)
 
+    def declared(self, ref: str) -> Mapping | None:
+        """The manifest block of an experiment (`Offer.ref`), None when unknown: the queue
+        reads the settings of its roles from it."""
+        found = self._find(ref)
+        return None if found is None else found[1].declared
+
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get now ("" for an unknown experiment)."""
         found = self._find(request.experiment)
@@ -645,6 +654,7 @@ class RunControl:
             save=save_to,
             held=loan.held,
             roles=request.roles,
+            confirmation=request.confirmation,
         )
         # From here the run exists: only the runner's own ending ends it.
         with go.lock:

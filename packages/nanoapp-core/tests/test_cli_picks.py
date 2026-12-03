@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import cli
-from nanoapp_core import runner as runner_module
 from nanoapp_core.bench import (
     Instrument,
     ProjectBench,
@@ -88,11 +87,8 @@ def table(out):
 
 @pytest.fixture
 def inside(tmp_path, monkeypatch, capsys):
-    """`inside(cfg, experiment, *args)`: the command in this process, the record out of the
-    way (a saved run needs the record to take its columns from a layout and a file from its
-    name and hash: step 4c). Returns `(code, header words, rows)` and the stderr text."""
+    """`inside(cfg, experiment, *args)`: the command in this process. Returns `(code, header words, rows)` and the stderr text."""
     monkeypatch.setenv("UV_OFFLINE", "1")
-    monkeypatch.setattr(runner_module.Runner, "_open_record", lambda self, *a: None)
 
     def go(cfg, experiment, *args):
         plugins = [arg for p in PLUGINS for arg in ("--plugins", p)]
@@ -109,6 +105,12 @@ def inside(tmp_path, monkeypatch, capsys):
         )
         out = capsys.readouterr()
         header, points = table(out.out) if out.out.strip() else ([], [])
+        # a saved run also lists what it exported, a line each
+        points = [
+            r
+            for r in points
+            if len(r) > 1 and r[0] != "run" and not r[-1].startswith("/")
+        ]
         return code, header, points, out.err
 
     return go

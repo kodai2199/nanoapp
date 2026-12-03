@@ -8,6 +8,7 @@ Nothing of a plugin is imported here.
 """
 
 import base64
+import hashlib
 import importlib.metadata
 import platform
 import queue
@@ -20,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk._form import _check_each
 from nanoapp_sdk.params import File, check_values
 from nanoapp_sdk._protocol import RemoteError
 
@@ -310,6 +312,9 @@ class _Run:
         self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
         # binding name -> the request's pick, settings and ending checked (empty: defaults)
         self.picks: dict[str, Chosen] = {}
+        # the lines the user confirmed (the request's `confirmation`), as written
+        self.confirmation: tuple[object, ...] = ()
+        self.layout_run = False  # the columns and plots come with the worker's layout
         self.used = list(used)  # instruments, in bench order
         self.machine: RunMachine
         self.worker: WorkerProcess | None = None
@@ -518,6 +523,7 @@ class Runner:
         save: SaveTo | None = None,
         held: Mapping[str, tuple[float | None, str]] | None = None,
         roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None,
+        confirmation: Sequence[object] = (),
     ) -> str:
         """Check, connect and begin the run; returns its id once the experiment is going.
 
@@ -566,6 +572,7 @@ class Runner:
             taken = self._take_over(bound, held or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
             pending.picks = chosen
+            pending.confirmation = tuple(confirmation)
             pending.started_held = taken
             with self._lock:
                 self._folder = None
@@ -1017,17 +1024,15 @@ class Runner:
     ) -> None:
         """Make the run folder and its run.json; refuse the run if that fails."""
         declared = entry.declared
-        parameters = [
-            {"name": p["name"], "value": values[p["name"]], "unit": p.get("unit", "")}
-            for p in declared["parameters"]
-        ]
-        listed = {p["name"]: p for p in parameters}
-        in_name = list(declared.get("in_name", ()))
+        units = {p["name"]: p.get("unit", "") for p in declared["parameters"]}
+        # a parameter its `when` hides is not in `values`: it is not recorded (R14)
+        shown = [p["name"] for p in declared["parameters"] if p["name"] in values]
+        in_name = [n for n in declared.get("in_name", ()) if n in values]
         folder_name = names.run_folder_name(
             datetime.now(),
             names.plain_text(declared.get("name")) or entry.ref,
             save.name,
-            [(n, listed[n]["value"], listed[n]["unit"]) for n in in_name],
+            [(n, _shown_value(values[n]), units[n]) for n in in_name],
         )
         plugin = self._plugin(entry.plugin)
         kinds = _binding_kinds(entry, run.roles)
@@ -1051,6 +1056,13 @@ class Runner:
                 }
             )
         started = now_iso()
+        run.layout_run = "columns" not in declared
+        if run.layout_run:  # the worker's `run.layout` notice brings them
+            columns: list = []
+            plots: list = []
+        else:
+            columns = [*declared["columns"], {"name": "elapsed", "unit": "s"}]
+            plots = [_plot_json(plot) for plot in declared.get("plots", ())]
         record = {
             "run": run.id,
             "name": save.name,
@@ -1065,19 +1077,12 @@ class Runner:
                 "name": declared.get("name"),
                 "sdk": None,
             },
-            "parameters": parameters,
-            "roles": [
-                {
-                    "name": argument,
-                    "kind": kinds[argument],
-                    "instrument": owner,
-                    "channel": channel,
-                }
-                for argument, (owner, channel) in run.roles.items()
-            ],
+            "parameters": [],  # below, once the files are in the folder
+            "roles": self._record_roles(entry, run, kinds),
+            "started_held": list(run.started_held),
             "instruments": run.instrument_rows,
-            "columns": [*declared["columns"], {"name": "elapsed", "unit": "s"}],
-            "plots": [list(plot) for plot in declared.get("plots", ())],
+            "columns": columns,
+            "plots": plots,
             "in_name": in_name,
             "started": started,
             "offset": local_offset(),
@@ -1091,6 +1096,10 @@ class Runner:
                 "python": platform.python_version(),
             },
         }
+        if run.layout_run:
+            record["layout"] = True
+        if run.confirmation:
+            record["confirmation"] = list(run.confirmation)
         if missing:
             record["no_limits"] = {
                 "accepted": started,
@@ -1107,6 +1116,15 @@ class Runner:
             ) from None
         run.folder = folder
         try:
+            record["parameters"] = self._record_parameters(
+                declared, values, shown, folder
+            )
+        except OSError as exc:
+            raise Refused(
+                f"The run cannot be saved: could not write the input files in "
+                f"{folder}: {exc.strerror or exc}."
+            ) from None
+        try:
             run.writer = RecordWriter(folder, record)
         except RecordError as exc:
             run.folder = None
@@ -1116,6 +1134,65 @@ class Runner:
         self._recording = run
         if missing:
             self._core_line(run, "warning", _NO_LIMITS)
+
+    @staticmethod
+    def _record_parameters(declared, values, shown, folder: Path) -> list[dict]:
+        """The parameters the run used; each file is copied to `inputs/` first (F7) and
+        recorded with the hash of the bytes written."""
+        specs = {p["name"]: p for p in declared["parameters"]}
+        taken: set[str] = set()
+        rows = []
+        for name in shown:
+            value = values[name]
+            row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
+            if isinstance(value, File):
+                stored = _input_name(value.name, taken)
+                inputs = folder / "inputs"
+                inputs.mkdir(exist_ok=True)
+                written = bytes(value.data)
+                (inputs / stored).write_bytes(written)
+                row.update(
+                    value=value.name,
+                    sha256=hashlib.sha256(written).hexdigest(),
+                    size=len(written),
+                    path=f"inputs/{stored}",
+                )
+            rows.append(row)
+        return rows
+
+    def _record_roles(self, entry, run: _Run, kinds: Mapping[str, str]) -> list[dict]:
+        """One row per binding: where it is, its settings (hidden ones left out) and its
+        ending; `held` comes at the end."""
+        try:
+            decls = self._kind_decls(entry, run.roles, run.picks)
+        except Exception:  # the checks passed: only a stale bench gets here
+            decls = {}
+        items = {
+            name: item for item, bound in _picks(entry, run.roles) for name in bound
+        }
+        rows = []
+        for argument, (owner, channel) in run.roles.items():
+            chosen = run.picks.get(argument)
+            if chosen is not None:
+                settings = dict(chosen.settings)
+            else:
+                settings, _ = _check_each(items[argument].settings, {})
+            held = decls.get(argument)
+            ending = held[1] if held is not None else None
+            if chosen is not None and chosen.at_end is not None:
+                ending = chosen.at_end
+            rows.append(
+                {
+                    "name": argument,
+                    "kind": kinds[argument],
+                    "instrument": owner,
+                    "channel": channel,
+                    "settings": settings,
+                    "at_end": ending,
+                    "held": None,
+                }
+            )
+        return rows
 
     def _plugin(self, name: str) -> Plugin:
         return next(p for p in self.plugins if p.name == name)
@@ -1195,6 +1272,14 @@ class Runner:
                 )
             elif kind == "run":
                 self._record_state(run, data)
+            elif kind == "layout" and run.layout_run:
+                run.writer.update(
+                    columns=[
+                        *data["columns"],
+                        {"name": "elapsed", "unit": "s"},
+                    ],
+                    plots=[_plot_json(plot) for plot in data["plots"]],
+                )
         except RecordError as exc:
             self._save_failed(run, exc)
 
@@ -1261,6 +1346,9 @@ class Runner:
             safe=safe,
             not_safe=list(not_safe),
             error=error,
+            roles=_with_held(writer.record.get("roles", ()), run.held_channels),
+            ran=not run.never_started,
+            **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
         folder = run.folder
         assert folder is not None
@@ -1933,6 +2021,48 @@ def _still_unsafe(reason: str) -> Refused:
     )
     error.not_safe_unknown = True
     return error
+
+
+def _with_held(rows: Sequence[Mapping], held: Mapping[str, Mapping]) -> list[dict]:
+    """The record's role rows with what each channel was left at: `{value, unit}` or None."""
+    found = []
+    for row in rows:
+        left = held.get(row["name"])
+        found.append(
+            {
+                **row,
+                "held": (
+                    {"value": left.get("value"), "unit": left.get("unit")}
+                    if isinstance(left, Mapping)
+                    else None
+                ),
+            }
+        )
+    return found
+
+
+def _plot_json(plot: object) -> object:
+    """A declared plot as the record keeps it: a pair stays a list, a mapping a dict."""
+    return dict(plot) if isinstance(plot, Mapping) else list(plot)
+
+
+def _shown_value(value: object) -> object:
+    """A parameter's value in a folder name: a file by its name."""
+    return value.name if isinstance(value, File) else value
+
+
+def _input_name(name: str, taken: set[str]) -> str:
+    """The name a file gets in `inputs/`: its own, or `<stem> (2)<suffix>` (then 3, ...) when
+    another parameter's file has it; never a path."""
+    if name != Path(name).name or name in ("", ".", ".."):
+        raise OSError(f"{name!r} is not a plain file name")
+    stem, suffix = Path(name).stem, Path(name).suffix
+    found, number = name, 1
+    while found.lower() in taken:
+        number += 1
+        found = f"{stem} ({number}){suffix}"
+    taken.add(found.lower())
+    return found
 
 
 def _core_version() -> str:

@@ -50,8 +50,7 @@ def test_a_run_whose_experiment_never_ran_makes_nothing_safe(
 ):
     bench = held_bench(make_rig, tmp_path, run)
     first = len(requests)
-    # not saved: `_open_record` does not yet know the columns of a layout (step 4)
-    out = run(bench, BOTH, exp("flaky_layout"), save=False)
+    out = run(bench, BOTH, exp("flaky_layout"))
     assert out.refused is None
     result = out.result
     assert result.state is RunState.FAILED and not result.started

@@ -36,8 +36,18 @@ from nanoapp_sdk._engine import (
     _plays,
     _run_error,
     _Sink,
+    arrange,
     bind,
+    held_state,
     play,
+)
+from nanoapp_sdk._form import (
+    PluginError,
+    build_form,
+    layout_parts,
+    run_check,
+    run_confirm,
+    run_layout,
 )
 from nanoapp_sdk._text import plain
 from nanoapp_sdk._protocol import (
@@ -48,7 +58,7 @@ from nanoapp_sdk._protocol import (
     decode,
 )
 from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
-from nanoapp_sdk.manifest import describe
+from nanoapp_sdk.manifest import _plot, describe
 from nanoapp_sdk.params import check_values
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
@@ -698,7 +708,7 @@ class _DriverWorker(_Worker):
         played = list(info.kinds)
         if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
             played.append(kinds.Raw)
-        pairs, chosen, limits = [], {}, {}
+        roles, chosen, limits, ends = [], {}, {}, {}
         for item in given:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 raise ParameterError(
@@ -711,11 +721,23 @@ class _DriverWorker(_Worker):
             own = item.get("limits") or {}
             if not isinstance(own, dict):
                 raise ParameterError(f"'{name}': limits must be an object")
-            pairs.append((name, kind))
+            roles.append(
+                types.SimpleNamespace(
+                    name=name,
+                    kind=kind,
+                    shape="one",
+                    min=0,
+                    max=None,
+                    settings=(),
+                    at_end=tuple(kind.at_end),
+                )
+            )
             chosen[name] = (self._driver, item.get("channel"))
             limits[name] = own
-        shim = types.SimpleNamespace(roles=pairs)
-        return bind(shim, chosen, limits)
+            if item.get("at_end") is not None:
+                ends[name] = item["at_end"]
+        shim = types.SimpleNamespace(roles=roles)
+        return bind(shim, chosen, limits, ends)
 
     @staticmethod
     def _kind(name, kind_name, info, played):
@@ -796,18 +818,23 @@ class _DriverWorker(_Worker):
             self._guard()
             active = self._the_run(params)
             active.control.disarm()
-            results = {}
+            results, held = {}, {}
             for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
                     continue
                 try:
-                    kind.make_safe(link)
+                    if link.at_end == "hold":  # left as it is, and said so
+                        state = held_state(kind, link)
+                        if state is not None:
+                            held[name] = state
+                    else:
+                        kind.make_safe(link)
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
             active.readings.flush_quietly()  # the true last state: after the walk, 0 V
-            return {"results": results}
+            return {"results": results, "held": held} if held else {"results": results}
 
     def _end(self, params):
         with self._busy:
@@ -841,6 +868,8 @@ class _DriverWorker(_Worker):
             if run is not None and self._connected:
                 run.control.disarm()
                 for name, (kind, link) in run.links.items():
+                    if link.at_end == "hold":
+                        continue
                     try:
                         kind.make_safe(link)
                     except BaseException:
@@ -878,6 +907,9 @@ def _kind_names() -> set:
     names, todo = set(), [kinds.Kind]
     while todo:
         for sub in todo.pop().__subclasses__():
+            # a kind built by from_data is not one by name
+            if issubclass(sub, kinds._FromData):
+                continue
             names.add(sub.__name__)
             todo.append(sub)
     return names
@@ -972,6 +1004,40 @@ def _raise_again(error: RemoteError, control):
     raise kind(message) from None
 
 
+def _plan(spec, roles: dict, form) -> list:
+    """``[(role, kind, binding name, pick)]`` in experiment order, for the ports of a run.
+
+    The binding name is what the core routes ``kind.call`` by: the item's ``"binding"`` if it
+    has one, else the role's name, or ``"role[i]"`` for an item of a list.
+    """
+    plan = []
+    for role in spec.roles:
+        picks = getattr(form, role.name)
+        if picks is None:
+            continue
+        listed = role.shape == "list"
+        for index, pick in enumerate(picks if listed else [picks]):
+            item = (roles[role.name] if listed else roles.get(role.name)) or {}
+            item = item[index] if listed else item
+            name = item.get("binding")
+            if not (isinstance(name, str) and name):
+                name = f"{role.name}[{index}]" if listed else role.name
+            plan.append((role.name, role.kind, name, pick))
+    return plan
+
+
+def _layout_payload(layout) -> dict:
+    """The ``run.layout`` notice of a layout: its columns and its plots, as the manifest has them."""
+    units, labels, plots, _log = layout_parts(layout)
+    columns = []
+    for name, unit in units.items():
+        block = {"name": name, "unit": unit}
+        if name in labels:
+            block["label"] = labels[name]
+        columns.append(block)
+    return {"columns": columns, "plots": [_plot(plot) for plot in plots]}
+
+
 class _ExperimentWorker(_Worker):
     kind = "experiment"
 
@@ -981,6 +1047,8 @@ class _ExperimentWorker(_Worker):
         self._control: Control | None = None
         self._started = False
         self._handlers["start"] = self._start
+        self._handlers["form"] = self._form
+        self._handlers["confirm"] = self._confirm
         self._notices.update(
             {
                 "run.stop": lambda p: self._control_of(p, "request_stop"),
@@ -995,16 +1063,75 @@ class _ExperimentWorker(_Worker):
             raise Busy("this worker serves one run, and it has started")
         spec = self._obj.__nanoapp__
         values = check_values(spec.parameters, params.get("params"))
+        roles = params.get("roles")
+        if roles is None:  # a core that sends none: the plain required roles, as before
+            roles = {
+                role.name: {"channel": "", "kind": role.kind.__name__}
+                for role in spec.roles
+                if role.shape == "one"
+            }
+        elif not isinstance(roles, dict):
+            raise ParameterError("'roles' must be an object")
+        form = build_form(spec, values, roles)
+        plan = _plan(spec, roles, form)
         self._started = True
         self._run_id = run
         self._control = Control()
         thread = threading.Thread(
-            target=self._work, args=(run, spec, values, self._control), daemon=True
+            target=self._work,
+            args=(run, spec, values, form, plan, self._control),
+            daemon=True,
         )
         self._writer.after_reply(thread.start)  # nothing is sent before the reply
         return {"started": True}
 
-    def _work(self, run, spec, values, control) -> None:
+    def _build(self, params):
+        """The ``Form`` a ``form`` or ``confirm`` request describes (a bad one raises)."""
+        return build_form(
+            self._obj.__nanoapp__, params.get("params"), params.get("roles")
+        )
+
+    @staticmethod
+    def _plugin_error(error: PluginError) -> dict:
+        one = error.error
+        return {
+            "type": one.type,
+            "message": one.message,
+            "file": one.file,
+            "line": one.line,
+        }
+
+    def _form(self, params):
+        """What the form shows: check's problems and the layout, for any values and picks.
+
+        A parameter or a pick that does not fit is a problem on its field; the author's own
+        code failing comes back as ``error`` (and nothing else is known then).
+        """
+        spec = self._obj.__nanoapp__
+        try:
+            form = self._build(params)
+        except ParameterError as error:
+            field = getattr(error, "field", None) or ""
+            return {
+                "problems": [{"field": field, "message": str(error)}],
+                "layout": None,
+            }
+        try:
+            problems = run_check(spec, form)
+            layout = run_layout(spec, form)
+        except PluginError as error:
+            return {"problems": [], "layout": None, "error": self._plugin_error(error)}
+        shown = None if layout is None else _layout_payload(layout)
+        return {"problems": problems, "layout": shown}
+
+    def _confirm(self, params):
+        """The lines to show before a run starts, or the author's error."""
+        try:
+            return {"lines": run_confirm(self._obj.__nanoapp__, self._build(params))}
+        except PluginError as error:
+            return {"lines": [], "error": self._plugin_error(error)}
+
+    def _work(self, run, spec, values, form, plan, control) -> None:
         points = _Points(lambda batch: self.notify("run.points", run=run, points=batch))
 
         def on_event(kind, payload):
@@ -1014,6 +1141,8 @@ class _ExperimentWorker(_Worker):
                 self.notify("run.progress", run=run, done=payload[0], total=payload[1])
             elif kind == "log":
                 self.notify("run.log", run=run, text=payload)
+            elif kind == "layout":
+                self.notify("run.layout", run=run, **_layout_payload(payload))
 
         watcher = _Watcher(
             control, lambda held: self.notify("run.held", run=run, held=held)
@@ -1023,16 +1152,19 @@ class _ExperimentWorker(_Worker):
         points.start()
         watcher.start()
         try:
-            ports = {
-                argument: Port(
-                    kind,
-                    _Named(argument),
-                    control,
-                    self._carrier(run, argument, control),
+            by_role = {}
+            for role, kind, argument, pick in plan:
+                by_role.setdefault(role, []).append(
+                    Port(
+                        kind,
+                        _Named(argument),
+                        control,
+                        self._carrier(run, argument, control),
+                        settings=pick.settings,
+                        channel=pick.channel,
+                    )
                 )
-                for argument, kind in spec.roles
-            }
-            play(spec, values, ports, control, sink, result)
+            play(spec, values, arrange(spec, by_role), control, sink, result, form=form)
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             result.state, result.error = "failed", _run_error(exc)
         watcher.end()

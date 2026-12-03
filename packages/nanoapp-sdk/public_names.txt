@@ -50,10 +50,15 @@ nanoapp_sdk.params.Settings
 nanoapp_sdk.params.check_value
 nanoapp_sdk.params.check_values
 nanoapp_sdk.testing.SimSourceMeter
+nanoapp_sdk.testing.check
 nanoapp_sdk.testing.check_plugin
+nanoapp_sdk.testing.confirm
+nanoapp_sdk.testing.layout
 nanoapp_sdk.testing.run
 nanoapp_sdk.testing.start
 result.error
+result.held
+result.layout
 result.log
 result.points
 result.progress

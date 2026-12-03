@@ -20,6 +20,25 @@ The list holds only the bindings that changed since the previous notice; at most
 notices a second per worker (the latest values win), and one last notice after ``safe``
 and before ``run.end`` is answered. The worker makes no call to the driver for it. A
 core that does not know the notice ignores it.
+
+0.6.0 makes the protocol version 3. An experiment worker answers, any number of times and
+with or without a run (before ``start``, during it or after it, on the request thread):
+``form`` with ``{"params": {...}, "roles": {...}}`` -> ``{"problems": [{"field", "message"}],
+"layout": {"columns", "plots"} | null}``, the author's ``check`` and ``layout`` for these values
+and picked channels (``message`` is text or a language dict); a parameter or a pick that does
+not fit comes back as a problem on its field (``"top"``, ``"gate"``, ``"sources[1].value"``),
+and an exception of the author's own code as ``{"problems": [], "layout": null, "error":
+{"type", "message", "file", "line"}}``. ``confirm`` with the same params -> ``{"lines": [...]}``
+(text or language dicts), or ``{"lines": [], "error": {...}}`` likewise. ``roles`` is
+``{role: null | pick | [pick, ...]}``, a pick being ``{"channel": text, "kind": text,
+"settings": {...}}``. ``start`` takes the same ``roles`` (a pick may add ``"binding"``, the name
+the core routes ``kind.call`` by, ``"role"`` or ``"role[i]"``, and ``"at_end"``, ``"zero"``
+or ``"hold"``); without ``roles`` (a protocol 2 core) it binds the plain required roles as
+before. When the experiment has a ``layout``, the worker sends one notice before the first
+point, ``run.layout`` with ``{"run": <id>, "columns": [{"name", "unit", "label"?}],
+"plots": [...]}`` in the manifest's shapes. In a driver worker ``bind`` items may carry
+``"at_end"``, and the reply to ``safe`` may carry ``"held": {binding: {"value", "unit"}}``
+beside ``"results"``: the channels left as they are (only when something is held).
 """
 
 import json
@@ -29,7 +48,7 @@ import time
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
-PROTOCOL = 2
+PROTOCOL = 3
 
 
 class ProtocolError(Exception):

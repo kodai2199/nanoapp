@@ -38,7 +38,8 @@ def main(argv=None, folder=None) -> int:
     ``run [entry]``     run an experiment on the SDK's simulated instruments;
                         ``--set name=value`` changes a parameter (repeatable);
                         ``--role NAME=CHANNEL`` wires a role to a channel of the simulated
-                        source meter (repeatable); Ctrl+C is Stop. To run one against
+                        source meter (repeatable; a list role takes several: ``--role NAME=a,b``);
+                        Ctrl+C is Stop. To run one against
                         your own driver, call
                         ``testing.run(experiment, roles={...})`` from a test or script
 
@@ -107,7 +108,8 @@ def _parser() -> argparse.ArgumentParser:
         metavar="NAME=CHANNEL",
         help=(
             "wire a source-meter role to a channel (a, b or c) of the simulated "
-            "source meter (repeatable)"
+            "source meter (repeatable; a list role takes one --role per channel "
+            "or a comma list, --role sources=a,b)"
         ),
     )
     return parser
@@ -209,31 +211,56 @@ def _params(spec, assignments) -> dict:
 
 
 def _roles(spec, wirings) -> dict:
-    """The roles ``--role`` wires, all on one new simulated source meter."""
-    names = {name: kind for name, kind in spec.roles}
+    """The roles ``--role`` wires, all on one new simulated source meter.
+
+    A required or optional role takes one ``--role NAME=CHANNEL``. A list role takes
+    any number of channels, one ``--role`` each or a comma list (``--role NAME=a,b``),
+    and is given as a list; a role left out stays unwired (``_with_defaults`` fills
+    the required source meters).
+    """
+    by_name = {role.name: role for role in spec.roles}
     channels = SimSourceMeter.__nanoapp__.channels
     roles = {}
     sim = SimSourceMeter()
     for item in wirings:
-        name, equals, channel = item.partition("=")
-        if not (equals and name and channel):
+        name, equals, text = item.partition("=")
+        if not (equals and name and text):
             raise _CliError(f"--role needs NAME=CHANNEL; got '{item}'")
-        if name not in names:
+        if name not in by_name:
             raise _CliError(
-                f"unknown role '{name}'; roles are: {', '.join(names) or 'none'}"
+                f"unknown role '{name}'; roles are: {', '.join(by_name) or 'none'}"
             )
-        if not issubclass(names[name], kinds.SourceMeter):
+        role = by_name[name]
+        if not issubclass(role.kind, kinds.SourceMeter):
             raise _CliError(
                 f"role '{name}' is not a source meter; --role wires only those"
             )
-        if channel not in channels:
+        if role.shape == "list":
+            given = text.split(",")
+        elif "," in text:
             raise _CliError(
-                f"the simulated source meter has no channel '{channel}'; "
-                f"its channels are: {', '.join(channels)}"
+                f"role '{name}' takes one channel; got '{text}' "
+                "(only a list role takes several)"
             )
-        if name in roles:
-            raise _CliError(f"role '{name}' is given twice")
-        roles[name] = (sim, channel)
+        else:
+            given = [text]
+            if name in roles:
+                raise _CliError(f"role '{name}' is given twice")
+        for channel in given:
+            if not channel:
+                raise _CliError(f"role '{name}': empty channel in '{text}'")
+            if channel not in channels:
+                raise _CliError(
+                    f"the simulated source meter has no channel '{channel}'; "
+                    f"its channels are: {', '.join(channels)}"
+                )
+            wired = roles.setdefault(name, []) if role.shape == "list" else None
+            if wired is not None:
+                if (sim, channel) in wired:
+                    raise _CliError(f"role '{name}' lists channel '{channel}' twice")
+                wired.append((sim, channel))
+            else:
+                roles[name] = (sim, channel)
     return roles
 
 

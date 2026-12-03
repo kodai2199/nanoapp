@@ -13,6 +13,8 @@ from pathlib import Path
 
 from nanoapp_sdk import manifest
 
+from nanoapp_core.declared import driver_decl, role_decls
+
 __all__ = ["Entry", "Plugin", "PluginNotFound", "current_system", "find", "resolve"]
 
 _SYSTEMS = {
@@ -187,6 +189,16 @@ def _read(folder: Path, system: str) -> Plugin:
             return unusable(
                 f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged. "
                 + _SYNC.format(folder=folder)
+            )
+        try:
+            if kind == "driver":
+                driver_decl(block)
+            else:
+                role_decls(block)
+        except ValueError as error:
+            return unusable(
+                f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged "
+                f"({error}). " + _SYNC.format(folder=folder)
             )
         entries.append(Entry(name, ref, kind, title, block))
     return Plugin(

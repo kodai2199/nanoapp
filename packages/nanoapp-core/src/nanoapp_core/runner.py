@@ -24,6 +24,7 @@ from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
+from nanoapp_core.declared import KindDecl, driver_decl, role_decls
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
@@ -135,6 +136,8 @@ class _Run:
         self.id = run_id
         self.roles = dict(roles)  # experiment argument -> (instrument, channel)
         self.kinds: dict[str, str] = {}  # experiment argument -> its kind
+        # experiment argument -> (the bound driver's declaration of the kind, its ending)
+        self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
         self.used = list(used)  # instruments, in bench order
         self.machine: RunMachine
         self.worker: WorkerProcess | None = None
@@ -431,8 +434,8 @@ class Runner:
             raise Refused(str(exc)) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
-        for item in entry.declared["roles"]:
-            name, kind = item["name"], item["kind"]
+        for item in role_decls(entry.declared):
+            name, kind = item.name, item.kind
             if name not in bench.roles:
                 have = ", ".join(bench.roles) or "none"
                 raise Refused(
@@ -448,18 +451,28 @@ class Runner:
                     f"The role '{name}' points at instrument {instrument}: {exc}"
                 ) from None
             self._warn(driver_entry.plugin, warned)
-            block = driver_entry.declared
-            offered = list(block.get("kinds", ()))
-            if kind not in offered:
+            try:
+                offer = driver_decl(driver_entry.declared)
+            except ValueError as exc:
+                raise Refused(f"The driver {driver} is damaged: {exc}") from None
+            miss = offer.plays(channel, kind, item.methods)
+            if miss is not None:
+                if miss.code == "unknown-channel":
+                    raise Refused(
+                        f"The role '{name}' points at channel '{channel}' of "
+                        f"instrument {instrument}, which has channels: "
+                        f"{', '.join(miss.detail) or 'none'}."
+                    )
+                if miss.code == "missing-methods":
+                    raise Refused(
+                        f"The role '{name}' needs a {kind} with "
+                        f"{', '.join(item.methods)}; instrument {instrument} "
+                        f"(driver {driver}) plays {kind} without: "
+                        f"{', '.join(miss.detail)}."
+                    )
                 raise Refused(
                     f"The role '{name}' needs a {kind}, but instrument {instrument} "
-                    f"(driver {driver}) plays: {', '.join(offered) or 'nothing'}."
-                )
-            channels = list(block.get("channels", ()))
-            if channel is not None and channel not in channels:
-                raise Refused(
-                    f"The role '{name}' points at channel '{channel}' of instrument "
-                    f"{instrument}, which has channels: {', '.join(channels) or 'none'}."
+                    f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}."
                 )
             roles[name] = (instrument, channel)
         if isinstance(accept_no_limits, bool | type(None)):
@@ -537,6 +550,7 @@ class Runner:
             self._run = run
         kinds = {item["name"]: item["kind"] for item in entry.declared["roles"]}
         run.kinds = kinds
+        run.kind_decls = self._kind_decls(entry, roles)
         run.held = True
         try:
             self._instruments.hold(used)
@@ -1390,12 +1404,38 @@ class Runner:
                 self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
 
+    def _kind_decls(
+        self, entry, roles: Mapping[str, tuple[str, str | None]]
+    ) -> dict[str, tuple[KindDecl, str | None]]:
+        """Each role's kind as its bound driver declares it, and how the role ends.
+
+        The ending is the role's own `at_end` or else the kind's first one; None when the
+        driver does not declare the kind.
+        """
+        found = {}
+        for item in role_decls(entry.declared):
+            instrument, _channel = roles[item.name]
+            driver = self._bench.instruments[instrument].driver
+            offer = driver_decl(
+                plugins.resolve(self.plugins, driver, "driver").declared
+            )
+            decl = offer.kinds.get(item.kind)
+            if decl is None:
+                continue
+            ending = item.at_end[0] if item.at_end else None
+            if ending is None and decl.at_end:
+                ending = decl.at_end[0]
+            found[item.name] = (decl, ending)
+        return found
+
     def _log_zero(self, run: _Run) -> None:
         """Say, in the run's log, which outputs the safe state brought to zero and to what."""
         zeroed = [
-            f"{argument} 0.000 V"
+            f"{argument} {decl.zero:.3f} {decl.setting[1]}"
             for argument, (owner, _channel) in run.roles.items()
-            if run.kinds.get(argument) == "SourceMeter"
+            if (held := run.kind_decls.get(argument)) is not None
+            and (decl := held[0]).setting is not None
+            and held[1] == "zero"
             and owner in run.touched()
             and owner not in run.lost_names
         ]

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from nanoapp_sdk.params import ParameterError, check_value
 
 from nanoapp_core import environments, plugins
+from nanoapp_core.declared import role_decls
 from nanoapp_core.instruments import State
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.plugins import Entry
@@ -43,10 +44,11 @@ _ORDER = (
 class Blocker:
     """Why an experiment cannot start; the window turns the code into words.
 
-    `detail` by code: run-active (experiment name, "" when the bench is lent and none is given), not-safe (role, channel),
-    preparing (plugin), missing-role (role, kind), wrong-kind (role, kind wanted, kind
-    bound), not-connected (role, instrument), limits-incomplete (role), no-limits (role),
-    output-not-zero (role, value), bench-busy ().
+    `detail` by code: run-active (experiment name, "" when the bench is lent and none is given),
+    not-safe (role, channel), preparing (plugin), missing-role (role, kind), wrong-kind (role,
+    kind wanted, kind bound; a fourth item, the methods the bound driver's kind lacks, when the
+    kind is the right one), not-connected (role, instrument), limits-incomplete (role),
+    no-limits (role), output-not-zero (role, value), bench-busy ().
     """
 
     code: str
@@ -150,7 +152,7 @@ def _is_ready(plugin: plugins.Plugin) -> Callable[[str], bool]:
 
 
 def _roles(entry: Entry) -> tuple[tuple[str, str], ...]:
-    return tuple((str(r["name"]), str(r["kind"])) for r in entry.declared["roles"])
+    return tuple((role.name, role.kind) for role in role_decls(entry.declared))
 
 
 def blockers(
@@ -174,13 +176,22 @@ def blockers(
     if prepared is not None and not prepared(entry.plugin):
         found.append(Blocker("preparing", (entry.plugin,)))
     roles = {role.name: role for role in view.roles} if view is not None else {}
-    for name, kind in _roles(entry):
+    for wanted in role_decls(entry.declared):
+        name, kind = wanted.name, wanted.kind
         role = roles.get(name)
         if role is None or role.channel is None:
             found.append(Blocker("missing-role", (name, kind)))
             continue
         if role.kind != kind:
             found.append(Blocker("wrong-kind", (name, kind, role.kind)))
+            continue
+        lacking = (
+            ()
+            if role.kind_methods is None
+            else tuple(m for m in wanted.methods if m not in role.kind_methods)
+        )
+        if lacking:
+            found.append(Blocker("wrong-kind", (name, kind, role.kind, lacking)))
             continue
         instrument = _instrument_of(role)
         if role.missing is not None:

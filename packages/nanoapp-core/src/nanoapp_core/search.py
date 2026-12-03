@@ -13,6 +13,7 @@ from pathlib import Path
 from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments
+from nanoapp_core.declared import driver_decl
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
 from nanoapp_core.plugins import Entry, Plugin, current_system
@@ -144,13 +145,14 @@ def drivers(plugins: Sequence[Plugin], *, simulated: bool) -> list[DriverInfo]:
                 )
             )
             continue
+        offer = driver_decl(entry.declared)
         infos.append(
             DriverInfo(
                 plugin=plugin.name,
                 driver=_driver_key(plugin, entry),
                 name=entry.name,
-                channels=tuple(entry.declared.get("channels", ())),
-                kinds=tuple(entry.declared.get("kinds", ())),
+                channels=tuple(offer.channels),
+                kinds=tuple(offer.kinds),
                 simulated=entry.simulated,
                 can_search=entry.can_discover,
                 problem=_system_problem(plugin, system),

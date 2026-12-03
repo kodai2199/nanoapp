@@ -85,6 +85,14 @@ FORBIDDEN = {
 }
 # An instrument is "removed from this PC" (no data goes to the trash): its own action, its own name.
 FOR_INSTRUMENTS = re.compile(r"this PC|questo PC")
+# An entry or a hold point of the run queue is "removed" from the queue (nothing goes to the trash): the
+# menu and the buttons of M6.3 say so.
+FOR_THE_QUEUE = {
+    "Remove",
+    "Remove the hold",
+    "Remove the hold before this run",
+    "Rimuovi",
+}
 EXPECTED = {
     "en": {
         "Move to trash",
@@ -141,7 +149,9 @@ def test_no_action_has_a_second_name(language: str) -> None:
         word: sorted(
             text
             for text in strings
-            if re.search(rf"\b{word}", text) and not FOR_INSTRUMENTS.search(text)
+            if re.search(rf"\b{word}", text)
+            and not FOR_INSTRUMENTS.search(text)
+            and text not in FOR_THE_QUEUE
         )
         for word in FORBIDDEN[language]
     }

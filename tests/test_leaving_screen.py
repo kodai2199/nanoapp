@@ -65,6 +65,7 @@ def queue_now(screen: ExperimentsScreen, count: int) -> None:
         queue=replace(
             queue.scene.queue,
             entries=run_fake.entries(*[0.1 * (i + 1) for i in range(count)]),
+            waiting=count,
         ),
     )
     queue.on_change()

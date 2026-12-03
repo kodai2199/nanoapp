@@ -17,8 +17,8 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_sup
 PROMISED = (
     "none list preparing form form-wrong form-blocked form-away starting running "
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
-    "queue queue-idle queue-held-stopped queue-held-failed queue-held-refused "
-    "queue-held-notsafe queue-held-asked leaving-run leaving-queue leaving-stopping leaving-stuck"
+    "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
+    "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck"
 ).split()
 GOING = ("starting", "running", "paused", "stopping", "making safe")
 FINAL = ("done", "aborted", "failed")
@@ -41,11 +41,12 @@ RUNS: dict[str, tuple[str, int]] = {
     "awake": ("running", 47),
     "nosave": ("failed", 47),
     "queue": ("running", 47),
+    "queue-holds": ("running", 47),
     "queue-held-stopped": ("aborted", 47),
     "queue-held-failed": ("failed", 47),
     "queue-held-refused": ("done", 81),
     "queue-held-notsafe": ("failed", 46),
-    "queue-held-asked": ("done", 81),
+    "queue-held-point": ("done", 81),
     "leaving-run": ("running", 47),
     "leaving-queue": ("idle", 0),
     "leaving-stopping": ("stopping", 47),
@@ -56,7 +57,7 @@ HELD = {
     "queue-held-failed": "failed",
     "queue-held-refused": "refused",
     "queue-held-notsafe": "not-safe",
-    "queue-held-asked": "asked",
+    "queue-held-point": "point",
 }
 
 
@@ -83,7 +84,7 @@ def test_a_state_is_a_view_the_core_could_produce(name: str) -> None:
         assert view.not_safe
     if queue.on:
         assert queue.position is not None and queue.total is not None
-        assert queue.total == queue.position + len(queue.entries)
+        assert queue.total == queue.position + queue.waiting
     else:
         assert queue.position is None and queue.total is None and queue.held is None
     if queue.held is not None:
@@ -186,7 +187,7 @@ def test_the_bridges_say_what_the_state_promises(
             what="the points",
         )
     until(
-        lambda: queue.waiting == len(held.entries) and queue.on == held.on,
+        lambda: queue.waiting == held.waiting and queue.on == held.on,
         what="the queue",
     )
     assert refusals == []
@@ -197,9 +198,8 @@ def test_the_bridges_say_what_the_state_promises(
     assert queue.total == (held.total or 0) and queue.position == (held.position or 0)
     assert queue.holdAfter == held.hold_after
     assert queue.held.get("code", "") == HELD.get(name, "")
-    assert [e["next"] for e in queue.entries] == [True] * bool(held.entries) + [
-        False
-    ] * max(len(held.entries) - 1, 0)
+    first = next((e.id for e in held.entries if e.kind == "run"), None)
+    assert [e["next"] for e in queue.entries] == [e.id == first for e in held.entries]
     assert qs.queue._hub.control is not None and seams.controls
 
 
@@ -400,7 +400,7 @@ def test_a_held_queue_gives_its_reason(name: str, real_queue_set: QueueSet) -> N
         ]
     if name == "queue-held-notsafe":
         assert held["notSafe"] == [run_fake.UNSAFE]
-    assert queue.holdAfter == (name == "queue-held-asked")
+    assert queue.holdAfter == (name == "queue-held-point")
 
 
 # The leaving states: a screen built on one shows the leaving sheet once `Seams.drive` ran.
@@ -419,7 +419,7 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
 ) -> None:
     seams = start(name, real_queue_set)
     run, queue = real_queue_set.rs.run, real_queue_set.queue
-    until(lambda: queue.waiting == len(seams.scene.queue.entries), what="the queue")
+    until(lambda: queue.waiting == seams.scene.queue.waiting, what="the queue")
     assert run.leaving == ""  # nothing asked until the way out is
     seams.drive(run)
     until(lambda: seams.driven(run), what=f"leaving {LEAVING[name]}")

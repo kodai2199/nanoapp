@@ -312,7 +312,8 @@ def test_the_list_says_arrows_move_and_enter_opens(experiments_screen: Make) -> 
         ("running", ["pause", "stop", "sections"]),
         ("paused", ["resume", "stop", "sections"]),
         ("done", ["start", "export", "all experiments", "sections"]),
-        ("queue", ["pause", "stop", "sections"]),
+        ("queue", ["pause", "stop", "hold after", "sections"]),
+        ("queue-holds", ["pause", "stop", "undo hold", "sections"]),
     ],
 )
 def test_the_hints_of_the_page_follow_the_run(

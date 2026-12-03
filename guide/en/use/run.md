@@ -141,7 +141,7 @@ To make several runs one after another, line them up.
 ![A queue of runs](../assets/pictures/queue.png)
 
 Each time a run ends as **Done**, NanoApp starts the next entry. The status line says where you are, for example "Run 2 of 5". While
-the queue is on, **Start**{.ui} is hidden and the page says **The queue is running: add to it**; you can still add entries.
+the queue is on, **Start**{.ui} is hidden; **Add to queue**{.ui} says **Adds to the running queue**, and you can still add entries.
 
 Each entry in the list has keys: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it, <kbd>Del</kbd> removes it, and <kbd>↵</kbd> (or
 **Edit**{.ui}) takes it out of the queue and back into the form, to change and add again. You cannot edit while a run goes.
@@ -168,9 +168,11 @@ cannot start (for example, the bench is not ready), the queue waits and says why
 - **Continue**{.ui}: look at the bench again, and start the next entry;
 - **Clear the queue**{.ui}: drop what waits. NanoApp asks first when more than one entry waits (**Keep it**{.ui} cancels).
 
-**Hold after this run**{.ui} is a switch that makes the queue wait once, on purpose. With it on, the queue waits when the run that is
-going ends as **Done** and entries are still waiting, and says **Held after this run, as you asked**. Press **Continue**{.ui} to go on.
-The switch turns itself off once the queue has waited, or has finished, so you set it again if you want another pause.
+**Hold here**{.ui} is a hold point: a line in the queue, between two runs, where the queue waits on purpose and says
+**Held here, as you asked**. Press <kbd>H</kbd> on an entry to put a hold point just above it (or take it away), or use the entry's **⋯**
+menu; <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> and <kbd>Del</kbd> move and remove a hold point like an entry. While a queue runs,
+**Hold after this run**{.ui} (<kbd>Ctrl H</kbd>) puts a hold point at the top of the list; **Undo**{.ui} takes it back.
+Press **Continue**{.ui} to go on. **Wait for me between runs**{.ui} in **Add a series…**{.ui} puts a hold point between each two runs.
 
 Pressing **Stop**{.ui} while the queue runs stops the run and makes the queue wait, with its entries kept. If you leave the
 project, the queue is switched off and its entries are dropped; NanoApp tells you how many before it lets you leave.

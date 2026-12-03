@@ -56,6 +56,31 @@ def test_a_hold_from_none_tells_once_with_the_run_that_waits(
     assert alerts(page) == 1
 
 
+@pytest.mark.parametrize(
+    ("code", "told"),
+    [
+        ("en", ("Queue held", "Run 3 of 5 waits. Held here, as you asked")),
+        (
+            "it",
+            (
+                "Coda in attesa",
+                "La misura 3 di 5 aspetta. In attesa qui, come hai chiesto",
+            ),
+        ),
+    ],
+)
+def test_a_hold_point_tells_what_you_asked(
+    experiments_screen: Make, code: str, told: tuple[str, str]
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    page.screen.shown.bridges.language.setLanguage(code)
+    sent = listen(page)
+    core_says(page, held=("point", ()))
+    settle(page)
+    assert sent == [told]
+    assert alerts(page) == 1
+
+
 def test_a_queue_that_stays_held_tells_nothing_more(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "queue")
     sent = listen(page)

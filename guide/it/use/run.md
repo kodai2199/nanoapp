@@ -149,7 +149,7 @@ Per fare più misure una dopo l'altra, mettile in fila.
 
 Ogni volta che una misura finisce come **Completata**, NanoApp avvia la voce successiva. La riga di stato dice a che punto sei,
 per esempio "Misura 2 di 5". Mentre la coda è attiva, **Avvia**{.ui} è nascosto e la pagina dice
-**La coda è in corso: aggiungi alla coda**; puoi ancora aggiungere voci.
+**Aggiunge alla coda in corso** sotto **Aggiungi alla coda**; puoi ancora aggiungere voci.
 
 Ogni voce della lista ha dei tasti: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> la spostano, <kbd>Canc</kbd> la toglie e <kbd>↵</kbd> (oppure
 **Modifica**{.ui}) la toglie dalla coda e la rimette nel modulo, da cambiare e aggiungere di nuovo. Non puoi modificare mentre una
@@ -178,10 +178,11 @@ ambra o in rosso: **Fermata da te**, **Fallita: …**, **Non si può avviare: �
 - **Svuota la coda**{.ui}: scarta quello che aspetta. NanoApp chiede prima conferma quando aspetta più di una voce
   (**Tienila**{.ui} annulla).
 
-**Fermati dopo questa misura**{.ui} è un interruttore che fa aspettare la coda una volta, di proposito. Quando è acceso, la coda
-aspetta quando la misura in corso finisce come **Completata** e ci sono ancora voci in attesa, e dice
-**In attesa dopo questa misura, come hai chiesto**. Premi **Continua**{.ui} per andare avanti. L'interruttore si spegne da solo
-dopo che la coda ha aspettato, o ha finito, quindi lo riaccendi se vuoi un'altra pausa.
+**Attendi qui**{.ui} è un punto di attesa: una riga nella coda, tra due misure, dove la coda aspetta di proposito e dice
+**In attesa qui, come hai chiesto**. Premi <kbd>H</kbd> su una voce per mettere un'attesa subito sopra (o toglierla), oppure usa il
+menu **⋯** della voce; <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> e <kbd>Canc</kbd> spostano e tolgono un'attesa come una voce. Mentre una
+coda va, **Attendi dopo questa misura**{.ui} (<kbd>Ctrl H</kbd>) mette un'attesa in cima alla lista; **Annulla**{.ui} la toglie.
+Premi **Continua**{.ui} per andare avanti. **Aspettami tra una misura e l’altra**{.ui} in **Aggiungi una serie…**{.ui} mette un'attesa tra ogni due misure.
 
 Premere **Ferma**{.ui} mentre la coda va ferma la misura e fa aspettare la coda, con le sue voci conservate. Se lasci il progetto,
 la coda viene spenta e le sue voci scartate; NanoApp ti dice quante sono prima di lasciarti uscire.

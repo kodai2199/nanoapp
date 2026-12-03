@@ -257,6 +257,13 @@ def _run_views() -> dict[str, AppView]:
     views["series"] = view(
         "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
     )
+    views["series-wait"] = view(
+        "form",
+        "press:addSeriesButton",
+        "type:0.1:0.5:0.1",
+        "click:seriesWaitBetween",
+        dialog="seriesDialog",
+    )
     return views
 
 
@@ -807,7 +814,7 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             "the points did not arrive",
         )
         _wait(
-            lambda: bridges.queue.waiting == len(scene.queue.entries),
+            lambda: bridges.queue.waiting == scene.queue.waiting,
             "the queue did not arrive",
         )
     elif step == "leave":
@@ -823,6 +830,11 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
     elif step.startswith("type:") and view.dialog == "seriesDialog":
         add = window.findChild(QObject, "seriesAdd")
         _wait(lambda: add.property("enabled"), "the series was not good")
+    elif step == "click:seriesWaitBetween":
+        wait = window.findChild(QObject, "seriesWaitBetween")
+        _wait(lambda: wait.property("checked"), "the wait switch did not turn on")
+        end = time.monotonic() + 0.4  # the knob finishes its slide
+        _settle(lambda: time.monotonic() > end)
 
 
 def _runs_project(data: Path) -> Path:

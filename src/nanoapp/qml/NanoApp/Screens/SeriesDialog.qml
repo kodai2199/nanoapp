@@ -19,12 +19,14 @@ AppDialog {
     readonly property var preview: Queue.seriesPreview(root.parameter, valuesField.text)
     readonly property bool good: root.parameter !== "" && root.preview.problem !== undefined
         && root.preview.problem.code === undefined && root.preview.count > 0
-    signal submitted(string parameter, string text)
+    // ask the queue to hold between the runs of the series (off each time the sheet opens)
+    property bool waitBetween: false
+    signal submitted(string parameter, string text, bool waitBetween)
 
     function submit() {
         if (!root.good)
             return
-        root.submitted(root.parameter, valuesField.text)
+        root.submitted(root.parameter, valuesField.text, root.waitBetween)
         root.close()
     }
 
@@ -32,6 +34,7 @@ AppDialog {
     initialFocus: valuesField.field
     onAboutToShow: {
         valuesField.text = ""
+        root.waitBetween = false
         root.parameter = root.choices.length > 0 ? root.choices[0].value : ""
         parameterBox.currentValue = root.parameter
     }
@@ -55,10 +58,26 @@ AppDialog {
         Layout.fillWidth: true
         onAccepted: root.submit()
     }
+    AppSwitch {
+        objectName: "seriesWaitBetween"
+        label: qsTr("Wait for me between runs")
+        checked: root.waitBetween
+        onToggled: root.waitBetween = checked
+        Layout.fillWidth: true
+    }
     AppLabel {
         objectName: "seriesPreview"
         text: ExperimentWords.seriesText(root.preview, root.parameters)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppLabel {
+        objectName: "seriesHolding"
+        visible: root.waitBetween && root.good && root.preview.count > 1
+        text: qsTr("%n runs, holding between them", "", root.preview.count)
+        color: Theme.warning
         wrap: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0

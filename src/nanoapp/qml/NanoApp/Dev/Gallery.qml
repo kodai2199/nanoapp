@@ -1189,6 +1189,8 @@ Item {
                         parameters: qsTr("vds = 0.5 V")
                         Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
                     }
+                    AppQueueHold {
+                    }
                     AppQueueRow {
                         position: 3
                         experiment: qsTr("Transfer curve")

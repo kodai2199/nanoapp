@@ -7,6 +7,7 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
+import base64
 import importlib.metadata
 import platform
 import queue
@@ -19,13 +20,14 @@ from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.params import check_values
+from nanoapp_sdk.params import File, check_values
 from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
 from nanoapp_core.declared import KindDecl, driver_decl, role_decls
 from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.record import RecordError, RecordWriter, local_offset, now_iso
@@ -46,6 +48,7 @@ from nanoapp_core.worker import (
 
 __all__ = [
     "Event",
+    "Pick",
     "Refused",
     "RunResult",
     "SaveTo",
@@ -74,6 +77,8 @@ class Refused(Exception):
 
     run_result: "RunResult | None" = None
     not_safe_unknown: bool = False
+    # a request whose picks do not fit: `{"field", "message"}`, each on the form's own field
+    problems: tuple[Mapping, ...] = ()
 
 
 class StoppedBeforeStart(Refused):
@@ -84,7 +89,7 @@ class StoppedBeforeStart(Refused):
 class Event:
     """Something that happened; `run` is the run it belongs to, if any."""
 
-    kind: str  # "instrument", "run", "points", "progress", "log", "held", "warning"
+    kind: str  # "instrument", "run", "points", "progress", "log", "held", "warning", "layout"
     run: str | None
     data: Mapping[str, object]
 
@@ -200,6 +205,42 @@ def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
     return [(name, bench.roles[name])]
 
 
+def _wire(values: Mapping[str, object]) -> dict[str, object]:
+    """The parameters as `start` carries them: a file is its name, base64 text and sha256."""
+    return {
+        name: (
+            {
+                "name": value.name,
+                "data": base64.b64encode(value.data).decode("ascii"),
+                "sha256": value.sha256,
+            }
+            if isinstance(value, File)
+            else value
+        )
+        for name, value in values.items()
+    }
+
+
+def _offered(item, bench) -> list[tuple[str, str | None]]:
+    """`(instrument, channel)` the bench offers declared role `item`, in bench order: the
+    one channel of a single or optional role, every channel of a list role. Raises `Refused`
+    when the bench gives the wrong shape."""
+    name = item.name
+    if item.shape == "list":
+        if name in bench.roles:
+            raise Refused(
+                f"The role '{name}' is a list of channels in the experiment; "
+                f"the bench gives it one channel."
+            )
+        return list(bench.lists.get(name, ()))
+    if name in bench.lists:
+        raise Refused(
+            f"The role '{name}' is one channel in the experiment; the bench gives "
+            f"it a list of channels."
+        )
+    return [bench.roles[name]] if name in bench.roles else []
+
+
 def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
     """`(declared role, its binding names)` for the roles an experiment is run with."""
     found = []
@@ -216,17 +257,22 @@ def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]
 
 def _start_roles(entry, run) -> dict:
     """The `roles` a protocol 3 `start` carries: what each role is bound to, with each
-    pick's settings at the defaults of the role's settings (the form's come later)."""
+    pick's settings as the request gave them (else the defaults of the role's settings)."""
     sent: dict = {}
     for item, bound in _picks(entry, run.roles):
         picks = []
         for name in bound:
             instrument, channel = run.roles[name]
             held = run.kind_decls.get(name)
+            chosen = run.picks.get(name)
             pick = {
                 "channel": instrument if channel is None else f"{instrument}:{channel}",
                 "kind": item.kind,
-                "settings": {s["name"]: s.get("default") for s in item.settings},
+                "settings": (
+                    dict(chosen.settings)
+                    if chosen is not None
+                    else {s["name"]: s.get("default") for s in item.settings}
+                ),
                 "binding": name,
             }
             if held is not None and held[1] is not None:
@@ -262,6 +308,8 @@ class _Run:
         self.never_started = False  # the experiment never ran: no channel touched
         # experiment argument -> (the bound driver's declaration of the kind, its ending)
         self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
+        # binding name -> the request's pick, settings and ending checked (empty: defaults)
+        self.picks: dict[str, Chosen] = {}
         self.used = list(used)  # instruments, in bench order
         self.machine: RunMachine
         self.worker: WorkerProcess | None = None
@@ -425,6 +473,13 @@ class Runner:
             return  # a driver says no more than that
         elif method == "run.points":
             self._emit("points", run.id, points=list(params.get("points") or []))
+        elif method == "run.layout":
+            self._emit(
+                "layout",
+                run.id,
+                columns=list(params.get("columns") or []),
+                plots=list(params.get("plots") or []),
+            )
         elif method == "run.progress":
             self._emit(
                 "progress", run.id, done=params.get("done"), total=params.get("total")
@@ -462,8 +517,15 @@ class Runner:
         accept_no_limits: bool | Collection[str] = False,
         save: SaveTo | None = None,
         held: Mapping[str, tuple[float | None, str]] | None = None,
+        roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None,
     ) -> str:
         """Check, connect and begin the run; returns its id once the experiment is going.
+
+        `roles` are the request's picks: a role's `Pick` (a list role: a tuple of them, in
+        run order; an optional role: None or a `Pick`), each of a channel the bench gives that
+        role, with the role's settings and ending. None: every bench channel of a list role,
+        the bench channel of any other, default settings and endings. A pick that does not
+        fit refuses the start (`Refused.problems`).
 
         From the first instrument's `run.begin` on, whatever ends the start (an error, a
         timeout, a crash, a Stop from another thread, a Ctrl+C) takes one path: the
@@ -498,17 +560,18 @@ class Runner:
             self._stop_early = False
             previous = run
         try:
-            entry, roles, used, values = self._check(
-                experiment, params, accept_no_limits
+            entry, bound, used, values, chosen = self._check(
+                experiment, params, accept_no_limits, roles
             )
-            taken = self._take_over(roles, held or {})
-            pending = _Run(uuid.uuid4().hex[:12], roles, used)
+            taken = self._take_over(bound, held or {})
+            pending = _Run(uuid.uuid4().hex[:12], bound, used)
+            pending.picks = chosen
             pending.started_held = taken
             with self._lock:
                 self._folder = None
             if save is not None:
                 missing = (
-                    self._without_limits(roles, accept_no_limits)
+                    self._without_limits(bound, accept_no_limits)
                     if accept_no_limits
                     else []
                 )
@@ -565,8 +628,9 @@ class Runner:
         experiment,
         params,
         accept_no_limits: bool | Collection[str],
+        picked: Mapping[str, object] | None = None,
     ):
-        """Steps 2 to 5: nothing is touched. Returns entry, roles, used, values."""
+        """Steps 2 to 5: nothing is touched. Returns entry, roles, used, values, picks."""
         try:
             entry = plugins.resolve(self.plugins, experiment, "experiment")
         except PluginNotFound as exc:
@@ -579,10 +643,42 @@ class Runner:
             raise Refused(str(exc)) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
-        for item in role_decls(entry.declared):
-            for name, (instrument, channel) in _bench_targets(item, bench):
-                self._check_pick(item, name, instrument, channel, warned)
-                roles[name] = (instrument, channel)
+        chosen: dict[str, Chosen] = {}
+        if picked is None:
+            for item in role_decls(entry.declared):
+                for name, (instrument, channel) in _bench_targets(item, bench):
+                    self._check_pick(item, name, instrument, channel, warned)
+                    roles[name] = (instrument, channel)
+        else:
+            decls = role_decls(entry.declared)
+            offered = {item.name: _offered(item, bench) for item in decls}
+            found, problems = check_roles(
+                decls,
+                {
+                    name: [_channel_text(*target) for target in targets]
+                    for name, targets in offered.items()
+                },
+                picked,
+                endings=self._allowed_endings,
+            )
+            if problems:
+                error = Refused(
+                    "The picks do not fit: "
+                    + "; ".join(
+                        f"{p['field'] or 'request'}: {p['message']}" for p in problems
+                    )
+                )
+                error.problems = tuple(problems)
+                raise error
+            by_name = {item.name: item for item in decls}
+            for pick in found:
+                item = by_name[pick.role]
+                target = next(
+                    t for t in offered[pick.role] if _channel_text(*t) == pick.channel
+                )
+                self._check_pick(item, pick.binding, *target, warned)
+                roles[pick.binding] = target
+                chosen[pick.binding] = pick
         if isinstance(accept_no_limits, bool | type(None)):
             accepted = set(roles) if accept_no_limits else set()
         else:
@@ -602,7 +698,19 @@ class Runner:
         used = [
             name for name in bench.instruments if name in {i for i, _ in roles.values()}
         ]
-        return entry, roles, used, values
+        return entry, roles, used, values, chosen
+
+    def _allowed_endings(self, item, channel: str) -> tuple[str, ...]:
+        """The endings the driver bound to `channel` declares for the role's kind."""
+        try:
+            driver = self._bench.instruments[channel.partition(":")[0]].driver
+            offer = driver_decl(
+                plugins.resolve(self.plugins, driver, "driver").declared
+            )
+        except KeyError, PluginNotFound, ValueError:
+            return ("zero", "hold")  # `_check_pick` says what is wrong with the binding
+        decl = offer.kinds.get(item.kind)
+        return decl.at_end if decl is not None else ()
 
     def _check_pick(
         self,
@@ -702,7 +810,7 @@ class Runner:
             self._run = run
         kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
-        run.kind_decls = self._kind_decls(entry, roles)
+        run.kind_decls = self._kind_decls(entry, roles, run.picks)
         run.held = True
         try:
             self._instruments.hold(used)
@@ -764,7 +872,7 @@ class Runner:
                 "start",
                 timeout=self._settings.hello_timeout,
                 run=run.id,
-                params=values,
+                params=_wire(values),
                 **sent,
             )
         except RemoteError as exc:
@@ -1581,7 +1689,10 @@ class Runner:
         return tuple(not_safe)
 
     def _kind_decls(
-        self, entry, roles: Mapping[str, tuple[str, str | None]]
+        self,
+        entry,
+        roles: Mapping[str, tuple[str, str | None]],
+        picks: Mapping[str, Chosen] | None = None,
     ) -> dict[str, tuple[KindDecl, str | None]]:
         """Each role's kind as its bound driver declares it, and how the role ends.
 
@@ -1599,7 +1710,10 @@ class Runner:
                 decl = offer.kinds.get(item.kind)
                 if decl is None:
                     continue
-                ending = item.at_end[0] if item.at_end else None
+                pick = (picks or {}).get(name)
+                ending = pick.at_end if pick is not None else None
+                if ending is None and item.at_end:
+                    ending = item.at_end[0]
                 if ending is None and decl.at_end:
                     ending = decl.at_end[0]
                 found[name] = (decl, ending)

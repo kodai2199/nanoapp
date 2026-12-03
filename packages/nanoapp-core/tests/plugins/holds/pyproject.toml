@@ -19,6 +19,8 @@ entries = [
   "holds:uses_gate",
   "holds:refused",
   "holds:flaky_layout",
+  "holds:check_raises",
+  "holds:check_hangs",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -96,5 +98,35 @@ roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 layout = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "holds:check_raises"
+kind = "experiment"
+format = 2
+name = "Check raises"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+check = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "holds:check_hangs"
+kind = "experiment"
+format = 2
+name = "Check hangs"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+check = true
 parameters = []
 # <<< nanoapp

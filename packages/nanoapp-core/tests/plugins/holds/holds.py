@@ -1,5 +1,7 @@
 """Test-only experiments for held channels (M6.4): each a few lines."""
 
+import time
+
 from nanoapp_sdk import Layout, Param, Role, experiment, kinds
 
 
@@ -55,3 +57,21 @@ def _flaky(form):
 @experiment(name="Flaky layout", layout=_flaky)
 def flaky_layout(run, gate: kinds.SourceMeter):
     gate.set_voltage(0.4)
+
+
+def _explodes(form):
+    raise ValueError("the author's check broke")
+
+
+@experiment(name="Check raises", columns={"vg": "V"}, check=_explodes)
+def check_raises(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.1)
+
+
+def _hangs(form):
+    time.sleep(30)
+
+
+@experiment(name="Check hangs", columns={"vg": "V"}, check=_hangs)
+def check_hangs(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.1)

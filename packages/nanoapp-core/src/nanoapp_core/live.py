@@ -351,11 +351,6 @@ def _number(value: object) -> float | None:
     return float(value) if math.isfinite(value) else None
 
 
-def _off_zero(value: float | None) -> bool:
-    """A voltage the bench set that is not zero."""
-    return value is not None and value != 0.0
-
-
 @dataclass(frozen=True)
 class _Kind:
     """What a driver declares about a kind (see `declared.KindDecl`)."""
@@ -837,6 +832,17 @@ class LiveBench:
                 return _kind(found)
         return self._kinds[kind]
 
+    def _zero_of(self, role: str, name: str | None = None) -> float:
+        """The value that is zero for the role's kind, as its driver declares it."""
+        try:
+            return self._kind_for(role, name).zero
+        except BenchRefused, KeyError:
+            return 0.0
+
+    def _off(self, role: str, value: float | None) -> bool:
+        """A value the bench set that is not the role's zero."""
+        return value is not None and value != self._zero_of(role)
+
     def _target(self, role: str) -> _Target | None:
         entry = self._entry(role)
         if entry is None or entry.channel is None:
@@ -981,7 +987,10 @@ class LiveBench:
                 if self._kind_for(role, binding["kind"]).setting is None:
                     continue
                 walk = walks.get(role) or _Walk(
-                    0.0, "stopping", binding["limits"], True
+                    self._zero_of(role, binding["kind"]),
+                    "stopping",
+                    binding["limits"],
+                    True,
                 )
                 delay = float(binding["limits"].get("step_delay") or 0.0)
                 wait = max(0.0, a.due.get(role, 0.0) - now)
@@ -1305,7 +1314,7 @@ class LiveBench:
         """An instrument was lost: say so for every channel it left away from zero."""
         for role in self._roles_on(name):
             value = self._out.get(role)
-            if _off_zero(value):
+            if self._off(role, value):
                 self._lost[role] = value
 
     # threads
@@ -1595,7 +1604,7 @@ class LiveBench:
     def _set_out(self, role: str, value: float) -> None:
         with self._lock:
             self._out[role] = value
-            if value == 0.0:
+            if value == self._zero_of(role):
                 self._lost.pop(role, None)
                 self._lost_why.pop(role, None)
                 self._zero_not_safe = [
@@ -1682,7 +1691,7 @@ class LiveBench:
         if delta == 0 and done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
             self._set_out(role, walk.target)
-            if walk.target == 0.0:
+            if walk.target == self._zero_of(role):
                 self._clear_held(role)
             return False
         done += 1
@@ -1692,7 +1701,7 @@ class LiveBench:
         a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
         self._set_out(role, value)
-        if done == steps and walk.target == 0.0:
+        if done == steps and walk.target == self._zero_of(role):
             self._clear_held(role)  # walked to zero: no longer held
         self._read_role(a, role)
         return done < steps
@@ -1737,7 +1746,12 @@ class LiveBench:
         with a.plock:
             for role, binding in a.bindings.items():
                 if self._kind_for(role, binding["kind"]).setting is not None:
-                    a.walks[role] = _Walk(0.0, "stopping", binding["limits"], True)
+                    a.walks[role] = _Walk(
+                        self._zero_of(role, binding["kind"]),
+                        "stopping",
+                        binding["limits"],
+                        True,
+                    )
             empty = not a.walks
         if empty:
             self._end_zero(a)
@@ -1762,8 +1776,9 @@ class LiveBench:
                         failed.setdefault(role, str(message))
                     elif role not in failed and binding is not None:
                         if self._kind_for(role, binding["kind"]).setting is not None:
-                            a.last_set[role] = 0.0
-                            self._set_out(role, 0.0)
+                            zero = self._zero_of(role, binding["kind"])
+                            a.last_set[role] = zero
+                            self._set_out(role, zero)
                         a.due[role] = self._clock() + float(
                             binding["limits"].get("step_delay") or 0.0
                         )
@@ -1809,7 +1824,7 @@ class LiveBench:
         for role in roles:
             if role in failed:
                 reason = failed[role]
-            elif _off_zero(values[role]):
+            elif self._off(role, values[role]):
                 reason = "lost"
             else:
                 continue
@@ -2215,7 +2230,7 @@ class LiveBench:
         notice after the run asked `safe` if there was one, else zero. Caller holds the lock."""
         for role in loan.roles:
             if self._target(role) is not None:
-                self._set_out(role, loan.after_safe.get(role, 0.0))
+                self._set_out(role, loan.after_safe.get(role, self._zero_of(role)))
 
     def _finish_loan(self, loan: _Lent) -> None:
         try:
@@ -2437,7 +2452,7 @@ class LiveBench:
         run left it not safe (`_lost`, whatever the last value known). Caller holds the lock."""
         if self._hold_only(role):  # a kind that only holds is never away
             return False
-        return role in self._lost or _off_zero(self._out.get(role))
+        return role in self._lost or self._off(role, self._out.get(role))
 
     def _hold_only(self, role: str) -> bool:
         """The role's kind ends only by "hold": it is always in that state, as Raw is."""
@@ -2477,7 +2492,7 @@ class LiveBench:
     def _away_value(self, role: str) -> float | None:
         """The value to name for a role `_away` says is not at zero; None when unknown."""
         for value in (self._out.get(role), self._lost.get(role)):
-            if _off_zero(value):
+            if self._off(role, value):
                 return value
         return None
 
@@ -2897,7 +2912,7 @@ class LiveBench:
                     ) from None
             self._check_still(role)
             out = self._out.get(role)
-            if value is None and _off_zero(out):
+            if value is None and self._off(role, out):
                 raise BenchRefused("output-not-zero", (role, out))
             if _below_output(self._kind_for(info.name), limit, value, out):
                 raise BenchRefused("below-output", out)
@@ -3012,18 +3027,20 @@ class LiveBench:
             with agent.plock:
                 current = agent.walks.get(role)
                 if current is not None:
-                    agent.walks[role] = _Walk(0.0, "stopping", current.limits)
+                    agent.walks[role] = _Walk(
+                        self._zero_of(role), "stopping", current.limits
+                    )
                     acted = True
                 else:
                     acted = False
             if not acted:
-                if not _off_zero(self._out.get(role)):
+                if not self._off(role, self._out.get(role)):
                     return
                 if self._state_of(target.instrument) is not State.CONNECTED:
                     raise BenchRefused("not-connected", target.instrument)
                 limits = (self._entry(role) or ProjectRole()).limits
                 with agent.plock:
-                    agent.walks[role] = _Walk(0.0, "stopping", limits)
+                    agent.walks[role] = _Walk(self._zero_of(role), "stopping", limits)
         agent.wake.set()
         self._mark("roles")
 

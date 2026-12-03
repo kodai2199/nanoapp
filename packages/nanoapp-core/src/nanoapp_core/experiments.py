@@ -5,6 +5,8 @@ nothing is imported, connected or started.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping
@@ -286,6 +288,8 @@ def _state_of(view: BenchView, name: str) -> str | None:
 
 # the form's values
 
+_FILE_KB = 512  # the largest a file parameter takes unless it says otherwise
+_FILE_CEILING_KB = 1024  # the hard ceiling for any file
 _WHOLE = re.compile(r"[+-]?[0-9]+")
 
 
@@ -299,7 +303,9 @@ def check_parameters(
     default). `problems` is `name -> (code, detail)`, `{}` when all is good: `empty`,
     `not-a-number` (text that is no number, or a number that is not finite),
     `not-an-integer`, `below-min` (min, unit), `above-max` (max, unit), `not-a-choice`
-    (choices), `wrong-type` (type wanted), `unknown-parameter`. Text in a number field is
+    (choices), `wrong-type` (type wanted), `unknown-parameter`, and for a file (`{"name",
+    "data", "sha256"}`, see `_file`) `missing-file`, `wrong-suffix` (suffixes), `too-large` (max
+    kB) and `changed` (the sha256 no longer matches the data). Text in a number field is
     read by `numtext.parse_number`; an int takes "3" but not "3.0", and a whole float
     (3.0, not text) is taken as 3. `problems == {}` exactly when the SDK's `check_values`
     accepts `converted`.
@@ -313,7 +319,10 @@ def check_parameters(
     for spec in specs:
         name = spec["name"]
         if name not in values:
-            converted[name] = spec["default"]
+            if spec["type"] == "file":  # a file has no default: one must be chosen
+                problems[name] = ("missing-file", ())
+            else:
+                converted[name] = spec["default"]
             continue
         value, problem = _convert(spec, values[name])
         if problem is None:
@@ -325,6 +334,8 @@ def check_parameters(
 
 def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     kind = spec["type"]
+    if kind == "file":
+        return _file(spec, value)
     if kind in ("int", "float"):
         value, problem = _as_number(kind, value)
         if problem is not None:
@@ -348,6 +359,35 @@ def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     except ParameterError as error:  # something the SDK knows and this does not
         return None, ("wrong-type", (str(error),))
     return value, None
+
+
+def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
+    """A file parameter's value `{"name", "data", "sha256"}` (a `path` may come with it
+    and is ignored): the converted value carries `data` as base64 text, as the worker takes it."""
+    if value is None:
+        return None, ("missing-file", ())
+    if (
+        not isinstance(value, Mapping)
+        or not isinstance(value.get("name"), str)
+        or not isinstance(value.get("data"), (bytes, bytearray))
+    ):
+        return None, ("wrong-type", ("file",))
+    name, data = value["name"], bytes(value["data"])
+    suffixes = tuple(spec.get("suffixes") or ())
+    if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
+        return None, ("wrong-suffix", suffixes)
+    limit = min(int(spec.get("max_kb", _FILE_KB)), _FILE_CEILING_KB)
+    if len(data) > limit * 1024:
+        return None, ("too-large", (limit,))
+    given = value.get("sha256")
+    digest = hashlib.sha256(data).hexdigest()
+    if given is not None and (not isinstance(given, str) or given.lower() != digest):
+        return None, ("changed", ())
+    return {
+        "name": name,
+        "data": base64.b64encode(data).decode("ascii"),
+        "sha256": digest,
+    }, None
 
 
 def _as_number(kind: str, value: object) -> tuple[object, tuple | None]:

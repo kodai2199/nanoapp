@@ -1,0 +1,566 @@
+"""What an experiment's form says before a start: the request's picks, and the worker's check.
+
+`Pick` is one chosen channel with the role's settings and ending. `check_roles` turns a
+request's picks into the bindings a run uses, or problems on the fields the SDK names
+(`"sources[1]"`, `"sources[1].start"`, `"gate"`). `FormCheck` keeps one long-lived worker per
+experiment entry and asks it `form` (the author's `check` and `layout`) and `confirm`; the core's own
+problems (parameters, picks, files) come first and the worker is asked only when there are none.
+Standard library and `nanoapp_sdk` only; no Qt, and no plugin code is imported.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from nanoapp_sdk._form import _check_each
+from nanoapp_sdk._protocol import RemoteError
+
+from nanoapp_core import environments, experiments, plugins
+from nanoapp_core.declared import RoleDecl, role_decls
+from nanoapp_core.worker import (
+    WorkerDied,
+    WorkerProcess,
+    WorkerRefused,
+    WorkerTimeout,
+    worker_command,
+)
+
+__all__ = [
+    "ConfirmResult",
+    "FormCheck",
+    "FormResult",
+    "Pick",
+    "check_roles",
+    "roles_payload",
+]
+
+_CALL_TIMEOUT = (
+    8.0  # longest one `form` or `confirm` waits (the SDK's own limit is 5 s)
+)
+_HELLO_TIMEOUT = 20.0
+_ENDINGS = ("zero", "hold")
+
+
+@dataclass(frozen=True)
+class Pick:
+    """One channel chosen for a role.
+
+    `channel` is "instrument:channel", or "instrument" for a whole-instrument role, as the
+    bench names it. `settings` are the role's settings by name; `at_end` is "zero", "hold" or
+    None (the role's default ending).
+    """
+
+    channel: str
+    settings: Mapping[str, object] = field(default_factory=dict)
+    at_end: str | None = None
+
+
+@dataclass(frozen=True)
+class Chosen:
+    """A pick as the run uses it: its binding name, and settings and ending checked."""
+
+    binding: str
+    role: str
+    index: int | None
+    channel: str
+    settings: Mapping[str, object]
+    at_end: str | None
+
+
+def _label(name: str, index: int | None) -> str:
+    return name if index is None else f"{name}[{index}]"
+
+
+def _flaw(field_name: str, message: str) -> dict:
+    return {"field": field_name, "message": message}
+
+
+def check_roles(
+    decls: Sequence[RoleDecl],
+    offered: Mapping[str, Sequence[str]],
+    roles: Mapping[str, object],
+    *,
+    endings: Callable[[RoleDecl, str], Sequence[str]] | None = None,
+) -> tuple[list[Chosen], list[dict]]:
+    """`(chosen, problems)`: the request's `roles` against what the bench offers.
+
+    `offered` is each role's bench channels (texts), in bench order; `endings(role, channel)`
+    gives the endings the bound driver's kind allows when the role names none (None: not
+    checked here). A single role omitted takes the bench channel with defaults, an optional
+    one too; a list role omitted takes every bench channel. `problems` is a list of
+    `{"field", "message"}`, each on the field the SDK names; `chosen` is every pick that fits.
+    """
+    chosen: list[Chosen] = []
+    problems: list[dict] = []
+    names = [role.name for role in decls]
+    for key in roles:
+        if key not in names:
+            problems.append(
+                _flaw(
+                    str(key),
+                    f"'{key}' is not an instrument of this experiment; "
+                    f"its instruments are: {', '.join(names) or 'none'}",
+                )
+            )
+    taken: dict[str, str] = {}  # channel -> the field that holds it
+
+    def one(role: RoleDecl, index: int | None, pick: object) -> None:
+        label = _label(role.name, index)
+        if not isinstance(pick, Pick):
+            problems.append(_flaw(label, f"'{label}' must be a pick; got {pick!r}"))
+            return
+        here = list(offered.get(role.name, ()))
+        if pick.channel not in here:
+            problems.append(
+                _flaw(
+                    label,
+                    f"'{label}': {pick.channel} is not one of this instrument's bench "
+                    f"channels ({', '.join(here) or 'none'})",
+                )
+            )
+            return
+        if pick.channel in taken:
+            problems.append(
+                _flaw(
+                    label,
+                    f"'{label}': {pick.channel} is already picked for '{taken[pick.channel]}'",
+                )
+            )
+            return
+        bad = False
+        ending = pick.at_end
+        if ending is not None:
+            allowed = tuple(role.at_end) if role.at_end is not None else None
+            if allowed is None and endings is not None:
+                allowed = tuple(endings(role, pick.channel))
+            if ending not in _ENDINGS or (
+                allowed is not None and ending not in allowed
+            ):
+                problems.append(
+                    _flaw(
+                        label,
+                        f"'{label}': cannot end {ending!r}; endings are: "
+                        f"{', '.join(allowed if allowed is not None else _ENDINGS) or 'none'}",
+                    )
+                )
+                bad = True
+        settings, found = _settings(role, label, pick.settings)
+        problems.extend(found)
+        if bad or found:
+            return
+        taken[pick.channel] = label
+        chosen.append(
+            Chosen(label, role.name, index, pick.channel, settings, pick.at_end)
+        )
+
+    for role in decls:
+        here = list(offered.get(role.name, ()))
+        given = roles.get(role.name, _OMITTED)
+        if role.shape == "list":
+            if given is _OMITTED:
+                given = tuple(Pick(channel) for channel in here)
+            if given is None:
+                given = ()
+            if not isinstance(given, (tuple, list)):
+                problems.append(
+                    _flaw(
+                        role.name,
+                        f"'{role.name}' takes a list of picks; got {type(given).__name__}",
+                    )
+                )
+                continue
+            if len(given) < role.min:
+                problems.append(
+                    _flaw(
+                        role.name,
+                        f"'{role.name}': {len(given)} picked; it needs at least {role.min}",
+                    )
+                )
+            if role.max is not None and len(given) > role.max:
+                problems.append(
+                    _flaw(
+                        role.name,
+                        f"'{role.name}': {len(given)} picked; it takes at most {role.max}",
+                    )
+                )
+            for index, pick in enumerate(given):
+                one(role, index, pick)
+            continue
+        if given is _OMITTED:
+            if not here:
+                if role.shape != "optional":
+                    problems.append(
+                        _flaw(
+                            role.name,
+                            f"instrument '{role.name}' has no bench channel; "
+                            f"pick a channel for it",
+                        )
+                    )
+                continue
+            given = Pick(here[0])
+        if given is None:
+            if role.shape != "optional":
+                problems.append(
+                    _flaw(
+                        role.name,
+                        f"instrument '{role.name}' is not picked; pick a channel for it",
+                    )
+                )
+            continue
+        if isinstance(given, (tuple, list)):
+            problems.append(
+                _flaw(role.name, f"'{role.name}' takes one instrument, not a list")
+            )
+            continue
+        one(role, None, given)
+    order = {role.name: n for n, role in enumerate(decls)}
+    chosen.sort(key=lambda c: (order[c.role], -1 if c.index is None else c.index))
+    return chosen, problems
+
+
+_OMITTED = object()
+
+
+def _settings(role: RoleDecl, label: str, given: object) -> tuple[dict, list[dict]]:
+    """`(values, problems)` for one pick's settings: every fault, each on its field."""
+    if given is None:
+        given = {}
+    if not isinstance(given, Mapping):
+        return {}, [
+            _flaw(label, f"'{label}': settings must be an object; got {given!r}")
+        ]
+    names = [spec["name"] for spec in role.settings]
+    if not role.settings:
+        if given:
+            return {}, [
+                _flaw(
+                    label,
+                    f"'{label}': instrument takes no settings; got {', '.join(map(str, given))}",
+                )
+            ]
+        return {}, []
+    values, found = _check_each(role.settings, dict(given))
+    return dict(values), [
+        _flaw(
+            label if name not in names else f"{label}.{name}",
+            f"'{label}': {message}",
+        )
+        for name, message in found
+    ]
+
+
+def roles_payload(
+    decls: Sequence[RoleDecl],
+    chosen: Sequence[Chosen],
+    *,
+    bindings: bool = False,
+    endings: Mapping[str, str | None] | None = None,
+) -> dict:
+    """The `roles` the worker's `form`, `confirm` and `start` take, in plain data.
+
+    `bindings` adds each pick's binding name (for `start`); `endings` gives each binding's
+    resolved ending where the pick has none of its own (sent only for `start`).
+    """
+    sent: dict = {}
+    for role in decls:
+        picks = []
+        for item in chosen:
+            if item.role != role.name:
+                continue
+            pick: dict = {
+                "channel": item.channel,
+                "kind": role.kind,
+                "settings": dict(item.settings),
+            }
+            ending = item.at_end
+            if ending is None and endings is not None:
+                ending = endings.get(item.binding)
+            if ending is not None:
+                pick["at_end"] = ending
+            if bindings:
+                pick["binding"] = item.binding
+            picks.append(pick)
+        sent[role.name] = (
+            picks if role.shape == "list" else (picks[0] if picks else None)
+        )
+    return sent
+
+
+@dataclass(frozen=True)
+class FormResult:
+    """What the form shows: `problems` (`{"field", "message"}`; the core's first, then the
+    worker's; a message is text or one text per language; a parameter problem of the core
+    also carries its `code` and `detail`, as `experiments.check_parameters` gives them), the `layout` ({"columns", "plots"})
+    or None, and `error` (the plugin's `{"type", "message", "file", "line"}`, or the worker's
+    failure) when the check could not be made: Start stays off then as with a problem."""
+
+    problems: tuple[Mapping, ...] = ()
+    layout: Mapping | None = None
+    error: Mapping | None = None
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems and self.error is None
+
+
+@dataclass(frozen=True)
+class ConfirmResult:
+    """The lines of the Before-this-run dialog (text or one text per language), or why not."""
+
+    lines: tuple = ()
+    problems: tuple[Mapping, ...] = ()
+    error: Mapping | None = None
+
+
+def _sentence(code: str, detail: tuple) -> str:
+    """One plain sentence for a parameter problem code (the bridges may say it better)."""
+    if code == "wrong-suffix":
+        return f"the file must be {' or '.join(map(str, detail))}"
+    if code == "too-large":
+        return f"the file is too large (at most {detail[0]} kB)"
+    if code == "changed":
+        return "the file changed since it was read"
+    if code == "missing-file":
+        return "a file is needed"
+    return code.replace("-", " ") + (
+        f": {', '.join(map(str, detail))}" if detail else ""
+    )
+
+
+@dataclass
+class _Held:
+    worker: WorkerProcess
+    protocol: int
+    stamp: str | None
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+class FormCheck:
+    """One long-lived experiment worker per entry, for `form` and `confirm`.
+
+    `folders` are the plugin folders; `offered()` gives each role's bench channels
+    (`{role: [channel text, ...]}`) for the picks' check; `endings(role, channel)` the endings
+    the bound driver's kind allows. Workers start on first use, are reused, and are killed by
+    `close()` and when the plugin's environment changes. A call may block up to `timeout`
+    seconds (the SDK's own limit for the author's check is 5 s): call it off the GUI thread.
+    """
+
+    def __init__(
+        self,
+        folders: Sequence[Path],
+        *,
+        offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
+        endings: Callable[[RoleDecl, str], Sequence[str]] | None = None,
+        env: Mapping[str, object] | None = None,
+        timeout: float = _CALL_TIMEOUT,
+        hello_timeout: float = _HELLO_TIMEOUT,
+    ) -> None:
+        self._folders = list(folders)
+        self._offered = offered
+        self._endings = endings
+        self._env = dict(env or {})
+        self._timeout = timeout
+        self._hello_timeout = hello_timeout
+        self._lock = threading.Lock()
+        self._held: dict[str, _Held] = {}
+        self._closed = False
+
+    # the calls
+
+    def form(self, request) -> FormResult:
+        found = self._find(request.experiment)
+        if found is None:
+            return FormResult(
+                (_flaw("", f"unknown experiment {request.experiment}"),),
+            )
+        plugin, entry = found
+        chosen, problems = self._core(entry, request)
+        layout = _fixed_layout(entry)
+        if problems:
+            return FormResult(tuple(problems), layout)
+        answer, error = self._ask(plugin, entry, "form", request, chosen)
+        if error is not None:
+            return FormResult((), layout, error)
+        return FormResult(
+            tuple(answer.get("problems") or ()),
+            answer.get("layout"),
+            answer.get("error"),
+        )
+
+    def confirm(self, request) -> ConfirmResult:
+        found = self._find(request.experiment)
+        if found is None:
+            return ConfirmResult(
+                (), (_flaw("", f"unknown experiment {request.experiment}"),)
+            )
+        plugin, entry = found
+        chosen, problems = self._core(entry, request)
+        if problems:
+            return ConfirmResult((), tuple(problems))
+        answer, error = self._ask(plugin, entry, "confirm", request, chosen)
+        if error is not None:
+            return ConfirmResult((), (), error)
+        return ConfirmResult(
+            tuple(answer.get("lines") or ()),
+            tuple(answer.get("problems") or ()),
+            answer.get("error"),
+        )
+
+    def close(self) -> None:
+        """Kill every worker; later calls start new ones are refused with an error."""
+        with self._lock:
+            self._closed = True
+            held, self._held = list(self._held.values()), {}
+        for item in held:
+            _stop(item.worker)
+
+    def pids(self) -> list[int]:
+        """The pids of the workers alive now."""
+        with self._lock:
+            return [
+                item.worker.pid
+                for item in self._held.values()
+                if item.worker.alive and item.worker.pid is not None
+            ]
+
+    # inside
+
+    def _find(self, ref: str):
+        for plugin in plugins.find(self._folders):
+            if plugin.problem is not None:
+                continue
+            for entry in plugin.entries:
+                if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == ref:
+                    return plugin, entry
+        return None
+
+    def _core(self, entry, request) -> tuple[list[Chosen], list[dict]]:
+        """The core's own check: `(chosen picks, problems)`; parameters and files first."""
+        _, found = experiments.check_parameters(entry, request.values)
+        parameters = [
+            {
+                "field": name,
+                "message": _sentence(code, detail),
+                "code": code,
+                "detail": detail,
+            }
+            for name, (code, detail) in found.items()
+        ]
+        roles = getattr(request, "roles", None)
+        decls = role_decls(entry.declared)
+        if roles is None:
+            offered = self._offered() if self._offered is not None else {}
+            # no picks asked for: every bench channel, and the bench's blockers speak
+            chosen, _ = check_roles(decls, offered, {}, endings=self._endings)
+            problems = []
+        else:
+            offered = self._offered() if self._offered is not None else None
+            if offered is None:
+                offered = {
+                    name: [p.channel for p in _flat(value)]
+                    for name, value in roles.items()
+                }
+            chosen, problems = check_roles(decls, offered, roles, endings=self._endings)
+        return chosen, parameters + problems
+
+    def _ask(
+        self, plugin, entry, method: str, request, chosen
+    ) -> tuple[dict, dict | None]:
+        """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
+        key = f"{plugin.name}:{entry.ref}"
+        converted, _ = experiments.check_parameters(entry, request.values)
+        decls = role_decls(entry.declared)
+        params = _wire(converted)
+        roles = roles_payload(decls, chosen)
+        try:
+            held = self._worker(key, plugin, entry)
+        except (
+            WorkerDied,
+            WorkerTimeout,
+            WorkerRefused,
+            environments.EnvironmentProblem,
+        ) as exc:
+            return {}, {"type": type(exc).__name__, "message": str(exc)}
+        if held.protocol < 3:  # a protocol 2 worker has no form or confirm
+            return (
+                {"problems": [], "layout": _fixed_layout(entry)}
+                if method == "form"
+                else {"lines": []}
+            ), None
+        with held.lock:
+            try:
+                answer = held.worker.request(
+                    method, timeout=self._timeout, params=params, roles=roles
+                )
+            except RemoteError as exc:
+                return {}, {"type": exc.type, "message": exc.message}
+            except (WorkerTimeout, WorkerDied) as exc:
+                self._drop(key, held)  # restarted by the next call
+                return {}, {"type": type(exc).__name__, "message": str(exc)}
+        return (answer if isinstance(answer, dict) else {}), None
+
+    def _worker(self, key: str, plugin, entry) -> _Held:
+        with self._lock:
+            if self._closed:
+                raise WorkerDied("the form check is closed")
+            held = self._held.get(key)
+            stamp = environments._fingerprint(plugin.folder)
+            if held is not None and held.worker.alive and held.stamp == stamp:
+                return held
+            if held is not None:
+                del self._held[key]
+                _stop(held.worker)
+            python = environments.ensure(plugin.name, plugin.folder, **self._env)
+            worker = WorkerProcess(
+                "form-check",
+                worker_command(python, entry.ref),
+                plugin.folder,
+            )
+            try:
+                hello = worker.start(self._hello_timeout)
+                worker.check_declared(entry.declared, timeout=self._hello_timeout)
+            except BaseException:
+                _stop(worker)
+                raise
+            held = _Held(worker, hello.protocol, stamp)
+            self._held[key] = held
+            return held
+
+    def _drop(self, key: str, held: _Held) -> None:
+        with self._lock:
+            if self._held.get(key) is held:
+                del self._held[key]
+        _stop(held.worker)
+
+
+def _stop(worker: WorkerProcess) -> None:
+    try:
+        worker.kill()
+    except Exception:
+        pass
+
+
+def _flat(value: object) -> list[Pick]:
+    if value is None:
+        return []
+    if isinstance(value, (tuple, list)):
+        return [p for p in value if isinstance(p, Pick)]
+    return [value] if isinstance(value, Pick) else []
+
+
+def _wire(converted: Mapping[str, object]) -> dict:
+    """The converted parameters as the worker takes them (files are base64 text already)."""
+    return dict(converted)
+
+
+def _fixed_layout(entry) -> Mapping | None:
+    declared = entry.declared
+    if "columns" not in declared:
+        return None
+    return {
+        "columns": list(declared.get("columns", ())),
+        "plots": list(declared.get("plots", ())),
+    }

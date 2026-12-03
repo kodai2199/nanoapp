@@ -83,6 +83,9 @@ FocusScope {
     readonly property Item lastItem: plotCard.plotItem
     readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool queueHeld: Queue.held.code !== undefined
+    // Hold after this run: offered while the queue goes, a run goes and a run waits; once asked, the line and Undo.
+    readonly property bool holdAfterShown: Queue.on && root.going && Queue.waiting > 0 && !Queue.holdAfter
+    readonly property bool holdsAfterShown: Queue.on && root.going && Queue.holdAfter
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
         const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
@@ -100,6 +103,8 @@ FocusScope {
         if (root.going)
             return [{ keys: [KeyLabels.space], label: Run.state === "paused" ? qsTr("resume") : qsTr("pause") },
                     { keys: [KeyLabels.ctrlPeriod], label: qsTr("stop") },
+                    ...(root.holdAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("hold after") }] : []),
+                    ...(root.holdsAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("undo hold") }] : []),
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.afterRun)
             return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
@@ -222,10 +227,10 @@ FocusScope {
     // The form as it stands (notes kept first) goes to the end of the queue; a refusal comes
     // back through `Queue.refused`.
     // One entry for each value of one parameter; the notes first, as for one entry.
-    function addSeries(parameter, text) {
+    function addSeries(parameter, text, waitBetween) {
         root.message = ""
         detailsCard.commit()
-        Queue.addSeries(parameter, text)
+        Queue.addSeries(parameter, text, waitBetween)
     }
 
     function addToQueue() {
@@ -318,6 +323,15 @@ FocusScope {
         root.syncRoles()
     }
 
+    // Ctrl+H asks for the hold after this run, or takes it back, also in a text field (Notes): a shortcut,
+    // not a key. Nothing when neither is shown; a held key does it once.
+    Shortcut {
+        sequence: "Ctrl+H"
+        autoRepeat: false
+        enabled: root.visible && (root.holdAfterShown || root.holdsAfterShown)
+        onActivated: Queue.setHoldAfter(root.holdAfterShown)
+    }
+
     // Alt+1 .. Alt+9 choose a plot, also from a text field (which would type the digit): a shortcut, not a key.
     Instantiator {
         model: 9
@@ -342,6 +356,8 @@ FocusScope {
     }
     Connections {
         target: Queue
+        // the hold after this run asked or undone: its button is gone, the focus goes on to Stop
+        function onHoldAfterChanged() { Qt.callLater(root.keepFocusInRun) }
         // An entry taken into the form: the first field is next to type in.
         function onDone(action) {
             if (action === "edit")
@@ -449,44 +465,73 @@ FocusScope {
                     onVisibleChanged: root.startReady()
                     onClicked: root.start()
                 }
-                AppLabel {
-                    objectName: "queueRunningLine"
-                    visible: Queue.on && !root.queueHeld
-                    text: qsTr("The queue is running: add to it")
-                    color: Theme.textSecondary
-                    horizontalAlignment: Text.AlignRight
-                    wrap: true
-                    Layout.alignment: Qt.AlignRight
-                    Layout.maximumWidth: Theme.cardMinWidth
-                    Layout.minimumWidth: 0
-                }
-                RowLayout {
+                ColumnLayout {
                     spacing: Theme.space2
                     id: goingRow
                     visible: root.showGoing
                     Layout.alignment: Qt.AlignRight
-                    Layout.minimumWidth: implicitWidth // two buttons stay whole
+                    Layout.minimumWidth: implicitWidth // the buttons stay whole
 
-                    AppButton {
-                        id: pauseButton
-                        objectName: "pauseButton"
-                        text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
-                        // stays on until Run says it is over (`going`), or the focus on it would fall
-                        // before the page has read it
-                        enabled: root.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
-                        keys: [KeyLabels.space]
+                    RowLayout {
+                        objectName: "holdRow"
+                        visible: root.holdAfterShown || root.holdsAfterShown
+                        spacing: Theme.space2
+                        Layout.alignment: Qt.AlignRight
                         Layout.minimumWidth: implicitWidth
-                        onClicked: root.pauseOrResume()
+                
+                        AppLabel {
+                            objectName: "holdsAfterLine"
+                            visible: root.holdsAfterShown
+                            text: qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total)
+                            color: Theme.warning
+                            font.features: Theme.tabularDigits
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                        AppButton {
+                            id: holdAfterButton
+                            objectName: "holdAfterButton"
+                            visible: root.holdAfterShown
+                            text: qsTr("Hold after this run")
+                            keys: [KeyLabels.ctrlH]
+                            Layout.minimumWidth: implicitWidth
+                            onClicked: Queue.setHoldAfter(true)
+                        }
+                        AppButton {
+                            id: undoHoldButton
+                            objectName: "undoHoldButton"
+                            visible: root.holdsAfterShown
+                            text: qsTr("Undo")
+                            keys: [KeyLabels.ctrlH]
+                            Layout.minimumWidth: implicitWidth
+                            onClicked: Queue.setHoldAfter(false)
+                        }
                     }
-                    AppButton {
-                        id: stopButton
-                        objectName: "stopButton"
-                        text: qsTr("Stop")
-                        variant: "danger"
-                        large: true
-                        keys: [KeyLabels.ctrlPeriod]
-                        Layout.minimumWidth: implicitWidth
-                        onClicked: Run.stop()
+                    RowLayout {
+                        spacing: Theme.space2
+                        Layout.alignment: Qt.AlignRight
+                        Layout.minimumWidth: implicitWidth // two buttons stay whole
+
+                        AppButton {
+                            id: pauseButton
+                            objectName: "pauseButton"
+                            text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
+                            // stays on until Run says it is over (`going`), or the focus on it would fall
+                            // before the page has read it
+                            enabled: root.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
+                            keys: [KeyLabels.space]
+                            Layout.minimumWidth: implicitWidth
+                            onClicked: root.pauseOrResume()
+                        }
+                        AppButton {
+                            id: stopButton
+                            objectName: "stopButton"
+                            text: qsTr("Stop")
+                            variant: "danger"
+                            large: true
+                            keys: [KeyLabels.ctrlPeriod]
+                            Layout.minimumWidth: implicitWidth
+                            onClicked: Run.stop()
+                        }
                     }
                 }
                 AppLabel {
@@ -631,7 +676,7 @@ FocusScope {
                                 }
                                 AppLabel {
                                     objectName: "addToQueueNote"
-                                    text: qsTr("Run several, one after the other")
+                                    text: Queue.on ? qsTr("Adds to the running queue") : qsTr("Run several, one after the other")
                                     role: "detail"
                                     wrap: true
                                     Layout.fillWidth: true
@@ -773,6 +818,6 @@ FocusScope {
     SeriesDialog {
         id: seriesDialog
         parameters: root.parameters
-        onSubmitted: (parameter, text) => root.addSeries(parameter, text)
+        onSubmitted: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
     }
 }

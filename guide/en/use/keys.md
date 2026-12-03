@@ -83,6 +83,9 @@ In the list of channels of a role it is the same.
 | <kbd>←</kbd> <kbd>→</kbd> | On the plot, read the previous or next point. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last. |
 | <kbd>L</kbd> | On the plot, logarithmic scale. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | In the queue, move the entry. <kbd>Del</kbd> removes it, <kbd>↵</kbd> takes it back into the form. |
+| <kbd>H</kbd> | On an entry of the queue, hold before it: put a hold point just above, or take it away. |
+| <kbd>Ctrl H</kbd> | While a queue runs, **Hold after this run**{.ui}; when it is set, **Undo**{.ui}. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Del</kbd> | On a hold point, move it up or down, or remove it. |
 | <kbd>Ctrl ↵</kbd> | In **Notes**{.ui}, save them and start. |
 | <kbd>End</kbd> | In the log, go to the last line. <kbd>Ctrl C</kbd> copies the selected lines, <kbd>Ctrl A</kbd> selects all. |
 

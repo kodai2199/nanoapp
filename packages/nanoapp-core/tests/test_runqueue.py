@@ -452,6 +452,10 @@ def test_the_entry_add_returns_carries_its_differs(fake, made):
 def test_hold_after_is_a_flag_in_the_view(made):
     changes = []
     queue = made(on_change=lambda: changes.append(1))
+    queue.add(sweep())
+    queue.add(sweep())
+    queue.run()  # the flag is a hold point at the top: it needs a run to wait
+    changes.clear()
     queue.hold_after(True)
     queue.hold_after(True)
     assert queue.view().hold_after and len(changes) == 1

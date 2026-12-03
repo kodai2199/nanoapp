@@ -397,7 +397,7 @@ QtObject {
     }
     // "Continue" is the main button only where going on is the sure next step; elsewhere the core decides.
     function heldContinueVariant(code) {
-        return code === "stopped" || code === "asked" ? "accent" : "plain" // lint-ok: name or a variant code, not shown
+        return code === "stopped" || code === "point" ? "accent" : "plain" // lint-ok: name or a variant code, not shown
     }
 
     // Why the queue waits for "Continue"; `held` is `Queue.held` ({code, sentence, blockers, problems,
@@ -412,8 +412,8 @@ QtObject {
             return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
         case "not-safe":
             return blocker({ code: "not-safe", detail: [(held.notSafe ?? []).join(", ")] }) // lint-ok: a code, not shown
-        case "asked":
-            return qsTr("Held after this run, as you asked")
+        case "point":
+            return qsTr("Held here, as you asked")
         default:
             return ""
         }

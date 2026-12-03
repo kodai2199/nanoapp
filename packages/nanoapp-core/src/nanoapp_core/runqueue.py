@@ -4,8 +4,8 @@ clean ending, and a hold with its reason when it must not go on.
 `RunQueue` sits on a `RunControl` and starts nothing itself that the control would
 refuse: every start goes through `control.check` and `control.start`. It starts the
 next entry only after a run that ended "done"; a stop, a failure, a refusal at the
-entry's turn, a bench that is not safe or "hold after this run" holds the queue with a
-reason, and nothing is ever dropped by a hold. Standard library only; no Qt.
+entry's turn, a bench that is not safe or a hold point holds the queue with a
+reason, and no run is ever dropped by a hold. Standard library only; no Qt.
 
 `on_change()` is called on core threads (the caller's, or the thread that ended a run):
 a window hops threads. A callback that raises is ignored.
@@ -35,22 +35,26 @@ _AWAKE_WHY = "NanoApp is running a queue of experiments"
 
 @dataclass(frozen=True)
 class Entry:
-    """One run that waits. `differs` is `(parameter, value, unit)` for what differs
-    from the entry before it (for the first: from the run going or last); when
-    nothing does, the experiment's `in_name` parameters."""
+    """One run that waits, or a hold point (`kind` "hold": no request, no title, no
+    `differs`). `differs` is `(parameter, value, unit)` for what differs from the run
+    before it (for the first: from the run going or last); when nothing does, the
+    experiment's `in_name` parameters."""
 
     id: int
-    request: Request
+    request: Request | None
     title: str
     differs: tuple[tuple[str, object, str | None], ...]
+    kind: str = "run"
 
 
 @dataclass(frozen=True)
 class QueueView:
     """The queue as a window shows it. `position` and `total` ("Run 2 of 5") count the
     runs this queue started since it was last switched on, the going one included (at
-    least 1 while on), and those plus the waiting ones; None when off. `held` is `(reason, detail)`,
-    structured, never text to parse: "stopped" (), "failed" (sentence,), "asked" ();
+    least 1 while on), and those plus the waiting runs (hold points are not counted);
+    None when off. `waiting` is the number of waiting runs. `held` is `(reason, detail)`,
+    structured, never text to parse: "stopped" (), "failed" (sentence,), "point" (): the
+    queue reached a hold point;
     "refused" and a "not-safe" found at a turn's check: `(blockers, problems)` exactly as
     `RunControl.check` returns them (`blockers` a tuple of `Blocker`, `problems` a
     mapping parameter -> `(code, detail)`); a start that raised something unexpected is
@@ -63,13 +67,15 @@ class QueueView:
     total: int | None
     held: tuple[str, tuple] | None
     hold_after: bool
+    waiting: int = 0
 
 
 @dataclass
 class _Item:
     id: int
-    request: Request
+    request: Request | None
     ref: str
+    kind: str = "run"
 
 
 class RunQueue:
@@ -93,12 +99,10 @@ class RunQueue:
         self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
         self._on = False
         self._held: tuple[str, tuple] | None = None
-        self._hold_after = False
         self._started = 0
         self._starting = False
         self._stop_asked = False  # a Stop came while an entry was being started
         self._dropped = False  # a `clear` came while an entry was being started
-        self._dropped = False  # `clear` came while an entry was being started
         self._late: tuple | None = None  # a run ended while this queue was starting one
         self._closed = False
         self._hold = None
@@ -114,6 +118,7 @@ class RunQueue:
         last = self._control.view().request
         with self._lock:
             entries = self._entries([self._new(request)], last)
+            self._tidy()
         self._changed()
         return entries[0]
 
@@ -142,11 +147,17 @@ class RunQueue:
         return _fit(values, spec)
 
     def add_series(
-        self, request: Request, parameter: str, text: str
+        self,
+        request: Request,
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
     ) -> tuple[Entry, ...]:
         """One entry per value, in order, each a copy of `request` with it: all or
-        none. RunRefused (`problems` names the parameter) for what `series_values`
-        reports, or for the other values of the request."""
+        none. With `wait_between`, a hold point sits between each two runs. Returns
+        the run entries only. RunRefused (`problems` names the parameter) for what
+        `series_values` reports, or for the other values of the request."""
         values, problem = self.series_values(request, parameter, text)
         if problem is not None:
             raise RunRefused(
@@ -163,7 +174,13 @@ class RunQueue:
         self._accept(requests[0])
         last = self._control.view().request
         with self._lock:
-            entries = self._entries([self._new(each) for each in requests], last)
+            runs = []
+            for each in requests:
+                if wait_between and runs:
+                    self._new_hold()
+                runs.append(self._new(each))
+            entries = self._entries(runs, last)
+            self._tidy()
         self._changed()
         return entries
 
@@ -185,6 +202,28 @@ class RunQueue:
         self._items.append(item)
         return item
 
+    def _new_hold(self, at: int | None = None) -> _Item:
+        item = _Item(next(self._ids), None, "", "hold")
+        if at is None:
+            self._items.append(item)
+        else:
+            self._items.insert(at, item)
+        return item
+
+    def add_hold(self, before: int) -> Entry:
+        """A hold point just above the waiting run `before`; the one already there
+        when there is one. KeyError when `before` is not a waiting run."""
+        with self._lock:
+            index = self._index(before)
+            if index is None or self._items[index].kind != "run":
+                raise KeyError(before)
+            if index and self._items[index - 1].kind == "hold":
+                return self._entry(self._items[index - 1], None)
+            item = self._new_hold(index)
+            self._tidy()
+        self._changed()
+        return self._entry(item, None)
+
     # the list
 
     def move(self, entry_id: int, by: int) -> None:
@@ -200,6 +239,7 @@ class RunQueue:
             if target == index:
                 return
             self._items.insert(target, self._items.pop(index))
+            self._tidy()
         self._changed()
 
     def remove(self, entry_id: int) -> None:
@@ -209,16 +249,20 @@ class RunQueue:
             if index is None:
                 raise KeyError(entry_id)
             del self._items[index]
+            self._tidy()
         self._changed()
 
     def take(self, entry_id: int) -> Request:
         """ "Edit": the entry leaves the queue and its request comes back for the form.
-        KeyError when it is not waiting."""
+        KeyError when it is not a waiting run (a hold point's id included)."""
         with self._lock:
             index = self._index(entry_id)
             if index is None:
                 raise KeyError(entry_id)
+            if self._items[index].kind == "hold":
+                raise KeyError(entry_id)
             item = self._items.pop(index)
+            self._tidy()
         self._changed()
         return item.request
 
@@ -241,11 +285,14 @@ class RunQueue:
 
     def run(self) -> None:
         """Switch on: start the first entry now when nothing is going, else when the
-        going run ends "done". After a hold, the same as `proceed`."""
+        going run ends "done". After a hold, the same as `proceed`. When the queue is off,
+        a hold point at the top goes first (pressing Run is the Continue); while it is on,
+        a hold at the top is "Hold after this run" and stays."""
         with self._lock:
             if self._closed or not self._items and not self._on:
                 return
             if not self._on:
+                self._drop_top_hold()
                 if self._held is None:
                     self._started = 0
                 self._on, self._held = True, None
@@ -272,20 +319,30 @@ class RunQueue:
         return True
 
     def hold_after(self, on: bool) -> None:
-        """ "Hold after this run": the queue stops feeding once the going run is done
-        (hold "asked"), or no longer does."""
+        """ "Hold after this run": a hold point at the top of the list, so the queue
+        holds ("point") once the going run is done; or no longer does. Nothing when
+        no run waits."""
         with self._lock:
-            if self._hold_after == on:
-                return
-            self._hold_after = on
+            top = bool(self._items) and self._items[0].kind == "hold"
+            if on:
+                if top or not self._items:
+                    return
+                self._new_hold(0)
+            else:
+                if not top:
+                    return
+                del self._items[0]
+            self._tidy()
         self._changed()
 
     def proceed(self) -> None:
-        """ "Continue" after a hold: clear it and start the next entry if nothing is
-        going. The bench is looked at again: not safe holds it again."""
+        """ "Continue" after a hold: clear it, remove a hold point at the top, and start
+        the next entry if nothing is going. The bench is looked at again: not safe holds
+        it again."""
         with self._lock:
             if self._closed or self._held is None:
                 return
+            self._drop_top_hold()
             self._held, self._on = None, True
         self._sync_awake()
         self._changed()
@@ -302,20 +359,23 @@ class RunQueue:
         last = self._control.view().request
         with self._lock:
             items = list(self._items)
-            on, held, hold_after = self._on, self._held, self._hold_after
+            on, held = self._on, self._held
             started = self._started
         before = last
         entries = []
         for item in items:
             entries.append(self._entry(item, before))
-            before = item.request
+            if item.kind == "run":
+                before = item.request
+        waiting = sum(1 for item in items if item.kind == "run")
         return QueueView(
             tuple(entries),
             on,
             max(started, 1) if on else None,
-            started + len(items) if on else None,
+            started + waiting if on else None,
             held,
-            hold_after,
+            on and bool(items) and items[0].kind == "hold",
+            waiting,
         )
 
     def close(self) -> None:
@@ -323,7 +383,7 @@ class RunQueue:
         (the control does that). Idempotent."""
         with self._lock:
             self._closed = True
-            self._on, self._held, self._hold_after = False, None, False
+            self._on, self._held = False, None
             self._items.clear()
             self._started = 0
         self._remove()
@@ -349,16 +409,19 @@ class RunQueue:
                     return
                 if ended is not None:
                     held = _hold_for(ended[0])
-                    if held is None and self._items and self._hold_after:
-                        held = ("asked", ())
+                    if held is None and self._items and self._items[0].kind == "hold":
+                        held = ("point", ())  # the hold stays first, shown
                     if held is not None:
                         self._hold_it(held)
                         break
                     ended = None
+                if self._items and self._items[0].kind == "hold":
+                    return  # a run goes: its ending turns this hold into a "point"
                 if not self._items:
                     self._finish()
                     break
                 item = self._items.pop(0)
+                self._tidy()
                 self._started += 1
                 self._starting = True
             raised = None
@@ -387,6 +450,7 @@ class RunQueue:
                     outcome = "dropped"
                 elif not closed and outcome != "started":
                     self._items.insert(0, item)
+                    self._tidy()
                     self._started -= 1
                     if outcome == "busy":
                         # the run's ending has not been called yet, or came while the
@@ -446,27 +510,49 @@ class RunQueue:
     def _hold_it(self, held: tuple[str, tuple]) -> None:
         """Under the lock: the queue stops feeding."""
         self._held, self._on = held, False
-        self._hold_after = False
 
     def _finish(self) -> None:
         """Under the lock: nothing waits and the last run ended well."""
-        self._on, self._started, self._hold_after = False, 0, False
+        self._on, self._started = False, 0
 
     # helpers
 
     def _index(self, entry_id: int) -> int | None:
         return next((i for i, x in enumerate(self._items) if x.id == entry_id), None)
 
+    def _tidy(self) -> None:
+        """Under lock, after every change of the list: holds that touch become the first
+        of them, and no hold stays when no run waits."""
+        kept: list[_Item] = []
+        for item in self._items:
+            if item.kind == "hold" and kept and kept[-1].kind == "hold":
+                continue
+            kept.append(item)
+        if not any(item.kind == "run" for item in kept):
+            kept = []
+        self._items[:] = kept
+
+    def _drop_top_hold(self) -> None:
+        """Under lock: a hold at the top goes (Run and Continue are the Continue)."""
+        if self._items and self._items[0].kind == "hold":
+            del self._items[0]
+            self._tidy()
+
     def _entries(self, items: list[_Item], last: Request | None) -> tuple[Entry, ...]:
         """Under the lock: the entries of these waiting items, as `view` shows them."""
         found = []
         for item in items:
             index = self._items.index(item)
-            before = self._items[index - 1].request if index else last
+            before = next(
+                (x.request for x in reversed(self._items[:index]) if x.kind == "run"),
+                last,
+            )
             found.append(self._entry(item, before))
         return tuple(found)
 
     def _entry(self, item: _Item, before: Request | None) -> Entry:
+        if item.kind == "hold":
+            return Entry(item.id, None, "", (), "hold")
         title, parameters, in_name = self._specs.get(item.ref, (item.ref, (), ()))
         return Entry(
             item.id,

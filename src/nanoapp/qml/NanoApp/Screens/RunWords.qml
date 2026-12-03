@@ -50,6 +50,21 @@ QtObject {
         return state === "done" ? "done" : state === "aborted" ? "stopped" : state === "failed" ? "failed" : ""  // lint-ok: codes, not shown
     }
 
+    // What the window title starts with while a run or the queue goes ("" otherwise): the queue holds,
+    // the run is paused, queue run n of m (also between two runs), a run on its own. `held` is
+    // `Queue.held`, `state` is `Run.state`, `busy` `Run.busy`, the rest the Queue's.
+    function titlePrefix(held, state, busy, queueOn, position, total) {
+        if (held.code !== undefined)
+            return qsTr("Held · ")
+        if (state === "paused")
+            return qsTr("Paused · ")
+        if (queueOn)
+            return qsTr("Run %1 of %2 · ").arg(position).arg(total)
+        if (busy)
+            return qsTr("Running · ")
+        return ""
+    }
+
     // What the status line says of a run that goes, on every section ("" when nothing goes).
     function statusText(state, elapsed) {
         switch (state) {

@@ -315,11 +315,15 @@ def test_a_hold_after_this_run_asks_for_it_and_continue_goes_on(rig):
     r = rig()
     for volt in ("0,1", "0,2", "0,3"):
         r.q.add(tagged(drain_v=volt))
-    r.q.hold_after(True)
-    assert r.q.view().hold_after
     r.q.run()
-    view = r.held("asked")
-    assert view.held == ("asked", ()) and len(view.entries) == 2
+    r.q.hold_after(True)  # a hold point at the top, while the first run goes
+    assert r.q.view().hold_after
+    view = r.held("point")
+    assert view.held == ("point", ()) and [e.kind for e in view.entries] == [
+        "hold",
+        "run",
+        "run",
+    ]
     assert not view.hold_after
     until(lambda: len(r.b.spy.given) == 1, "the first run to end")
     assert len(r.b.spy.loans) == 1
@@ -450,3 +454,23 @@ def test_the_control_tells_each_ending_once_when_everything_is_back(rig):
     until(lambda: len(r.b.spy.given) == 2, "the second loan back")
     until(lambda: r.b.order[-1:] == ["runner closed"], "the second ending")
     assert len(seen) == 1
+
+
+def test_a_series_with_waits_holds_between_runs_and_finishes_after_two_continues(rig):
+    r = rig()
+    r.q.add_series(tagged(), "drain_v", "0,1; 0,2; 0,3", wait_between=True)
+    assert [e.kind for e in r.q.view().entries] == ["run", "hold", "run", "hold", "run"]
+    r.q.run()
+    view = r.held("point")
+    until(lambda: len(r.b.spy.given) == 1, "the first run to end")
+    assert [e.kind for e in view.entries] == ["hold", "run", "hold", "run"]
+    r.q.proceed()
+    view = r.held("point")
+    until(lambda: len(r.b.spy.given) == 2, "the second run to end")
+    assert [e.kind for e in view.entries] == ["hold", "run"]
+    r.q.proceed()
+    r.over(3)
+    assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 3
+    view = r.q.view()
+    assert view.entries == () and view.held is None and not view.on
+    assert [h.released for h in r.awake.holds] == [1, 1, 1]

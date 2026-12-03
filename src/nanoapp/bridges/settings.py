@@ -67,6 +67,7 @@ class Settings(Bridge):
     dataFolderChanged = Signal()
     problemChanged = Signal()
     showSimulatedChanged = Signal()
+    queueNotificationsChanged = Signal()
     exportCsvChanged = Signal()
     exportPngChanged = Signal()
 
@@ -99,6 +100,13 @@ class Settings(Bridge):
     # Whether simulated instruments are offered; the open bench reopens when it changes.
     showSimulated = Property(
         bool, lambda self: self._context.settings.simulated, notify=showSimulatedChanged
+    )
+
+    # Whether the app tells (a desktop notification) when the queue holds or ends.
+    queueNotifications = Property(
+        bool,
+        lambda self: self._context.settings.queue_notifications,
+        notify=queueNotificationsChanged,
     )
 
     def _exports(self) -> tuple[str, ...]:
@@ -168,6 +176,23 @@ class Settings(Bridge):
                 self._os_failed(error)
             return
         self.showSimulatedChanged.emit()
+
+    @Slot(bool)
+    @guarded()
+    def setQueueNotifications(self, value: bool) -> None:
+        """Tell (or not) when the queue holds or ends; saved in app settings first. A save
+        that fails changes nothing and says ``failed``."""
+        settings = self._context.settings
+        if value == settings.queue_notifications:
+            return
+        before, settings.queue_notifications = settings.queue_notifications, value
+        try:
+            save_settings(self._context.folders.settings, settings)
+        except OSError as error:
+            settings.queue_notifications = before
+            self._os_failed(error)
+            return
+        self.queueNotificationsChanged.emit()
 
     @Slot()
     @guarded()

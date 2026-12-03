@@ -271,3 +271,33 @@ def test_a_probe_that_cannot_be_removed_is_not_writable(
 )
 def test_other_forms_of_a_file_url(bridges: Set, url: str, path: str) -> None:
     assert bridges.settings.pathFromUrl(url) == path
+
+
+def test_queue_notifications_are_on_by_default_and_the_switch_is_saved(
+    bridges: Set,
+) -> None:
+    assert bridges.settings.queueNotifications is True
+    told: list[int] = []
+    bridges.settings.queueNotificationsChanged.connect(lambda: told.append(1))
+    bridges.settings.setQueueNotifications(True)  # no change: nothing told
+    assert told == []
+    bridges.settings.setQueueNotifications(False)
+    assert bridges.settings.queueNotifications is False and told == [1]
+    assert load_settings(bridges.context.folders.settings).queue_notifications is False
+    again = AppContext.load(bridges.context.folders)
+    assert again.settings.queue_notifications is False
+    bridges.settings.setQueueNotifications(True)
+    assert load_settings(bridges.context.folders.settings).queue_notifications is True
+
+
+def test_a_queue_notifications_switch_that_cannot_be_saved_changes_nothing(
+    bridges: Set, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(folder: Path, settings: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(settings_module, "save_settings", refuse)
+    failures = collect(bridges.settings)
+    bridges.settings.setQueueNotifications(False)
+    assert bridges.settings.queueNotifications is True
+    assert failures and failures[0][0] == "os-error"

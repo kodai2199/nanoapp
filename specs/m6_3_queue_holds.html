@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6.3 Queue holds</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+  .mock { background:#f6f7f9; color:#1d2433; border-radius:10px; padding:18px; font-family: Inter, system-ui, sans-serif; font-size:14px; }
+  .mock .card2 { background:#fff; border:1px solid #dfe3ea; border-radius:10px; padding:14px; }
+  .mock .row { border:1px solid #dfe3ea; border-radius:8px; padding:8px 10px; display:flex; gap:8px; align-items:center; background:#fff; }
+  .mock .row b { font-weight:600; }
+  .mock .muted { color:#5b6475; }
+  .mock .btn2 { border:1px solid #c9cfd9; border-radius:8px; padding:6px 12px; background:#fff; display:inline-flex; gap:8px; align-items:center; }
+  .mock .primary { background:#1f5ae0; color:#fff; border-color:#1f5ae0; }
+  .mock .danger { background:#d9332b; color:#fff; border-color:#d9332b; }
+  .mock .key { border:1px solid #c9cfd9; border-radius:4px; padding:0 5px; font-size:11px; color:#5b6475; }
+  .mock .primary .key, .mock .danger .key { color:#fff; border-color:#ffffff99; }
+  .mock .hold { display:flex; align-items:center; gap:8px; color:#a15c00; font-size:13px; }
+  .mock .hold::before, .mock .hold::after { content:""; flex:1; border-top:2px dashed #e0a030; }
+  .mock .amber { color:#a15c00; }
+  .mock .badge2 { background:#eef1f6; border-radius:999px; padding:1px 8px; font-size:12px; color:#5b6475; }
+  .mock .next { background:#e3f6ea; color:#1b7a3d; border-radius:999px; padding:1px 8px; font-size:12px; margin-left:auto; }
+  .mock .dots { margin-left:auto; color:#5b6475; padding:0 6px; }
+  .mock .next + .dots { margin-left:6px; }
+  .mock .menu { background:#fff; border:1px solid #dfe3ea; border-radius:8px; box-shadow:0 6px 18px #0002; padding:4px 0; width:250px; }
+  .mock .menu div { padding:6px 12px; display:flex; justify-content:space-between; }
+  .mock .menu .on { background:#eef3ff; }
+  .mock .check { width:16px; height:16px; border:1.5px solid #1f5ae0; border-radius:3px; background:#1f5ae0; display:inline-block; position:relative; }
+  .mock .check::after { content:"✓"; color:#fff; font-size:12px; position:absolute; left:2px; top:-2px; }
+  .mock .field { border:1px solid #c9cfd9; border-radius:8px; padding:6px 10px; background:#fff; }
+  .mock .toast { background:#2b2f38; color:#fff; border-radius:10px; padding:12px 14px; width:330px; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.3</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-03</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.3 · Queue holds</h1>
+  <p class="text-xl opacity-90 max-w-3xl">A queue of runs today goes on by itself until something goes wrong. In the lab you often want it to <b>stop at a point you choose</b>: to change the sample, to check the first curve before spending an hour on the rest, to go home after this run. This milestone lets you <b>put hold points in the queue</b>, <b>hold after the run that is going</b> with one button, <b>ask a series to wait for you between its runs</b>, and <b>tells you when the queue holds</b>, even when the window is behind another one.</p>
+  <p class="opacity-75 max-w-3xl">Your choices of 2 December: A, B, C and D, and the “The queue is running: add to it” line moved to the Add to queue note. Q1 to Q6 answered the same day; see <a class="link" href="#questions">Questions</a>.</p>
+</header>
+
+<section class="space-y-4" id="today">
+  <h2 class="text-2xl font-bold">Today</h2>
+  <p class="max-w-3xl">The queue (M6) starts the next run only after a run ends <i>done</i>; any other ending holds it with the reason, <b>Continue</b> and <b>Clear the queue</b>. The only hold you can ask for is a switch at the bottom of the card, <b>Hold after this run</b>. It reads like a setting, it is far from Pause and Stop, it turns itself off when the queue holds, and it can only stop after the run that is going, not later. The header says “The queue is running: add to it” above Stop, where it reads as if Stop added to the queue. Nothing tells you the queue held unless you look at the window.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <figure class="space-y-1 min-w-0"><img src="m6_3_queue_holds_frame/queue-light-en.png" alt="The queue while a run goes" style="width:100%;border-radius:8px;border:1px solid #444"><figcaption class="text-sm opacity-75">Run 2 of 5 going: the line above Stop, the switch at the bottom of the queue card.</figcaption></figure>
+    <figure class="space-y-1 min-w-0"><img src="m6_3_queue_holds_frame/queue-held-asked-light-en.png" alt="The queue held as asked" style="width:100%;border-radius:8px;border:1px solid #444"><figcaption class="text-sm opacity-75">Held after the run, as asked: Continue and Clear the queue. (The switch still shows on here only because the picture tool’s fake says so; the core turns it off.)</figcaption></figure>
+  </div>
+</section>
+
+<section class="space-y-6" id="what">
+  <h2 class="text-2xl font-bold">What changes</h2>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="a">
+      <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">A</span>Hold points in the queue</h3>
+      <p>A <b>hold point</b> is a line in the queue, <i>Hold here</i>, between two runs. When the queue reaches it, it holds, as if you had pressed Pause between those runs; <b>Continue</b> removes that hold point and starts the next run.</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>On a run’s row: <b>H</b> puts a hold point just above it, or takes it away. Each row also gets a <b>⋯</b> menu: Edit, Hold before this run, Move up, Move down, Remove.</li>
+        <li>A hold point is a row of the list: <b>Alt+↑/↓</b> moves it, <b>Del</b> or its <b>×</b> removes it.</li>
+        <li>It is not a run: “3 waiting” counts runs only.</li>
+        <li>Two hold points never sit next to each other (one placed next to another merges with it), and when no run waits, every hold point goes.</li>
+      </ul>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="b">
+      <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">B</span>Hold after this run, beside Pause and Stop</h3>
+      <p>While a queue runs and a run waits after this one, the header has a third button, <b>Hold after this run</b> (<b>Ctrl+H</b>). It puts a hold point at the top of the list, before the next run, so it is the same thing as H on the first row, and the two always agree.</p>
+      <p>Once pressed, the button gives way to the line <b class="text-warning">Holds after run 2 of 5</b> and an <b>Undo</b> button (Ctrl+H again). The switch at the bottom of the card goes.</p>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="c">
+      <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">C</span>A series that waits for you</h3>
+      <p><b>Add a series…</b> gets a checkbox, <b>Wait for me between runs</b>, off by default. With it, the series goes in with a hold point between each two of its runs: run, hold, run, hold, run. The preview says so: “3 runs, holding between them”.</p>
+      <p>The holds are ordinary hold points afterwards: you can move or remove any of them.</p>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="d">
+      <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">D</span>You are told when the queue holds</h3>
+      <p>Whenever the queue holds, for any reason (a hold point, a stop, a failure, not safe, refused at its turn):</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>the window title begins <b>Held ·</b>, so the taskbar and the window switcher say it;</li>
+        <li>the taskbar entry asks for attention (it flashes on Windows, bounces on macOS, is marked urgent on Linux) until you come back to the window;</li>
+        <li>a desktop notification says what happened, for example <i>“Queue held. Run 3 of 5 waits. Held here, as you asked.”</i> Clicking it brings the window forward. It is sent only when the window is not the one in front.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card bg-base-200 p-5 space-y-2 min-w-0" id="line">
+    <h3 class="font-semibold text-lg">The “add to it” line moves</h3>
+    <p>“The queue is running: add to it” leaves the header. While the queue runs, the note under <b>Add to queue</b> reads <b>Adds to the running queue</b> instead of “Run several, one after the other”. The header keeps only what is about the run that is going.</p>
+  </div>
+</section>
+
+<section class="space-y-6" id="looks">
+  <h2 class="text-2xl font-bold">How it looks</h2>
+  <p class="max-w-3xl opacity-85">Sketches in the app’s colours, not pictures of the app: the real pictures are drawn by the picture tool once it is built.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <figure class="space-y-2 min-w-0">
+      <div class="mock space-y-3">
+        <div class="flex flex-wrap gap-2 justify-end items-center">
+          <span class="btn2">Hold after this run <span class="key">Ctrl H</span></span>
+          <span class="btn2">Pause <span class="key">Space</span></span>
+          <span class="btn2 danger">Stop <span class="key">Ctrl .</span></span>
+        </div>
+        <div class="text-right muted text-sm">Stop: outputs go to zero</div>
+        <hr style="border-color:#dfe3ea">
+        <div class="flex flex-wrap gap-2 justify-end items-center">
+          <span class="amber text-sm">Holds after run 2 of 5</span>
+          <span class="btn2">Undo <span class="key">Ctrl H</span></span>
+          <span class="btn2">Pause <span class="key">Space</span></span>
+          <span class="btn2 danger">Stop <span class="key">Ctrl .</span></span>
+        </div>
+      </div>
+      <figcaption class="text-sm opacity-75">B. The header while run 2 of 5 goes, before and after <b>Hold after this run</b>.</figcaption>
+    </figure>
+
+    <figure class="space-y-2 min-w-0">
+      <div class="mock">
+        <div class="card2 space-y-2">
+          <div class="flex items-center"><b style="font-size:16px">Queue</b><span class="badge2" style="margin-left:auto">3 waiting</span></div>
+          <div class="hold">Hold here <span class="muted">×</span></div>
+          <div class="row"><span class="muted">1</span><b>Transfer curve</b><span class="muted">vds = 0.2 V</span><span class="next">next</span><span class="dots">⋯</span></div>
+          <div class="row"><span class="muted">2</span><b>Transfer curve</b><span class="muted">vds = 0.5 V</span><span class="dots">⋯</span></div>
+          <div class="hold">Hold here <span class="muted">×</span></div>
+          <div class="row"><span class="muted">3</span><b>Transfer curve</b><span class="muted">vds = 1 V</span><span class="dots">⋯</span></div>
+          <div class="muted text-xs" style="padding-top:4px"><span class="key">Alt ↑↓</span> move · <span class="key">Del</span> remove · <span class="key">H</span> hold before · <span class="key">↵</span> edit</div>
+        </div>
+      </div>
+      <figcaption class="text-sm opacity-75">A. Two hold points: the one at the top is <b>Hold after this run</b>; the second holds before run 3. No switch at the bottom any more.</figcaption>
+    </figure>
+
+    <figure class="space-y-2 min-w-0">
+      <div class="mock">
+        <div class="card2 space-y-2">
+          <div class="flex items-center"><b style="font-size:16px">Queue</b><span class="badge2" style="margin-left:auto">2 waiting</span></div>
+          <div class="amber">Held here, as you asked</div>
+          <div class="flex gap-2"><span class="btn2 primary">Continue</span><span class="btn2">Clear the queue</span></div>
+          <div class="row"><span class="muted">1</span><b>Transfer curve</b><span class="muted">vds = 0.5 V</span><span class="next">next</span><span class="dots">⋯</span></div>
+          <div class="row"><span class="muted">2</span><b>Transfer curve</b><span class="muted">vds = 1 V</span><span class="dots">⋯</span></div>
+        </div>
+      </div>
+      <figcaption class="text-sm opacity-75">A. Held at a hold point: the card says it as today, in amber; Continue removes the point and starts run 1.</figcaption>
+    </figure>
+
+    <figure class="space-y-2 min-w-0">
+      <div class="mock flex flex-wrap gap-4 items-start">
+        <div class="menu">
+          <div>Edit<span class="key">↵</span></div>
+          <div class="on">Hold before this run<span class="key">H</span></div>
+          <div>Move up<span class="key">Alt ↑</span></div>
+          <div>Move down<span class="key">Alt ↓</span></div>
+          <div>Remove<span class="key">Del</span></div>
+        </div>
+        <div class="card2 space-y-2" style="width:300px">
+          <b>Add a series</b>
+          <div class="muted text-sm">Parameter</div><div class="field">Drain voltage Vds</div>
+          <div class="muted text-sm">Values</div><div class="field">0.2, 0.5, 1</div>
+          <div class="flex gap-2 items-center"><span class="check"></span> Wait for me between runs</div>
+          <div class="muted text-sm">3 runs, holding between them</div>
+        </div>
+      </div>
+      <figcaption class="text-sm opacity-75">A, the row’s ⋯ menu (“Remove the hold before this run” when there is one). C, the series sheet with its new checkbox.</figcaption>
+    </figure>
+
+    <figure class="space-y-2 min-w-0 lg:col-span-2">
+      <div class="mock flex flex-wrap gap-6 items-center">
+        <div class="toast space-y-1"><div class="text-sm" style="opacity:.7">NanoApp</div><b>Queue held</b><div class="text-sm">Run 3 of 5 waits. Held here, as you asked.</div></div>
+        <div class="space-y-1"><div class="muted text-sm">Window title</div><div class="field"><b>Held</b> · NanoApp - Graphene FETs</div><div class="field">Run 2 of 5 · NanoApp - Graphene FETs</div></div>
+      </div>
+      <figcaption class="text-sm opacity-75">D. The notification and the title. The system draws the notification in its own style.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Id</th><th>The app…</th></tr></thead>
+    <tbody>
+      <tr><th>H1</th><td>keeps <b>hold points</b> in the queue as rows of their own, between runs. They move (Alt+↑/↓, Move up/down) and go (Del, ×, Remove) like runs, and are not counted as waiting runs.</td></tr>
+      <tr><th>H2</th><td>on a focused run row, <b>H</b> puts a hold point just above the row, or removes the one there. Each run row has a <b>⋯</b> menu: Edit, Hold before this run / Remove the hold before this run, Move up, Move down, Remove. The row’s keys line lists H.</td></tr>
+      <tr><th>H3</th><td>when the queue reaches a hold point, <b>holds</b> with the reason “Held here, as you asked” (code <code>point</code>). <b>Continue</b> removes that point and starts the next run; <b>Clear the queue</b> removes runs and hold points.</td></tr>
+      <tr><th>H4</th><td>keeps the list tidy after every change: two hold points next to each other become one; when no run waits, no hold point stays. <b>Run the queue</b> with a hold point at the top removes it and starts: pressing it is the Continue. (While the queue runs, a hold at the top is Hold after this run and stays.)</td></tr>
+      <tr><th>H5</th><td>shows <b>Hold after this run</b> (Ctrl+H) beside Pause and Stop while the queue runs and a run waits. It puts a hold point at the top of the list. While there is one, the header shows <b>Holds after run <i>n</i> of <i>m</i></b> and <b>Undo</b> (Ctrl+H), which removes it. The card’s switch is gone.</td></tr>
+      <tr><th>H6</th><td>drops “The queue is running: add to it” from the header; while the queue runs, the Add to queue note reads <b>Adds to the running queue</b>.</td></tr>
+      <tr><th>H7</th><td>offers <b>Wait for me between runs</b> in Add a series (off by default), which adds a hold point between each two runs of the series; the preview says “<i>n</i> runs, holding between them”.</td></tr>
+      <tr><th>H8</th><td>whenever the queue holds, for any reason: starts the window title with <b>Held ·</b>, asks the taskbar for attention until the window is active, and, when the window is not active, sends a desktop notification with the reason; clicking it brings the window forward.</td></tr>
+      <tr><th>H9</th><td>tells you the same way when a queue ends (“Queue done: 5 runs”; a run on its own is not announced) (Q3); shows the run state in the title whenever a run or a queue goes: <b>Running ·</b>, <b>Paused ·</b>, <b>Run 2 of 5 ·</b>, <b>Held ·</b>, then the plain title again (Q4); has a Settings switch, <b>Tell me when the queue holds or ends</b>, on by default, which turns the desktop notification off but not the title or the taskbar (Q5).</td></tr>
+      <tr><th>H10</th><td>says all of it in English and in the Italian of the <a class="link" href="#italian">table below</a>, and the guide’s <i>Run an experiment</i> and <i>Keys</i> pages say it too, with new pictures.</td></tr>
+      <tr><th>H11</th><td>keeps everything M6 promised: a done run starts the next; any other ending holds; leaving or closing with runs waiting says how many runs are dropped (hold points are not counted); the PC stays awake until the queue is empty or held.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="under">
+  <h2 class="text-2xl font-bold">Under the hood</h2>
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold">Core: <code>runqueue.py</code></h3>
+      <ul class="list-disc pl-5 space-y-1 text-sm">
+        <li><code>Entry</code> gains <code>kind</code>: <code>"run"</code> or <code>"hold"</code>; a hold has no request.</li>
+        <li><code>add_hold(before: str) -&gt; Entry</code>, <code>remove</code> and <code>move</code> as for runs; one <code>_tidy()</code> after every change (H4).</li>
+        <li><code>hold_after(on)</code> stays, now meaning “a hold point at the top”; <code>QueueView.hold_after</code> is read from the list.</li>
+        <li><code>add_series(…, wait_between=False)</code>.</li>
+        <li>New hold code <code>point</code>; <code>proceed()</code> drops the point it held at.</li>
+        <li>The leftover the survey found (<code>_dropped</code> set twice) goes.</li>
+      </ul>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold">Bridge: <code>bridges/queue.py</code></h3>
+      <ul class="list-disc pl-5 space-y-1 text-sm">
+        <li>Each entry map carries <code>kind</code>; <code>waiting</code> counts runs.</li>
+        <li>Slots <code>addHold(beforeId)</code>, <code>removeHold(beforeId)</code>; <code>addSeries</code> and <code>seriesPreview</code> take <code>waitBetween</code>.</li>
+        <li><code>holdAfter</code> and <code>setHoldAfter</code> stay; a new <code>holdAfterRun</code> (the <i>n</i> of “Holds after run <i>n</i>”).</li>
+        <li>QML: <code>AppQueueRow</code> for runs and a new <code>AppQueueHold</code> divider; the header button in <code>ExperimentPage</code>; the checkbox in <code>SeriesDialog</code>.</li>
+      </ul>
+    </div>
+    <div class="card bg-base-200 p-5 space-y-2 min-w-0">
+      <h3 class="font-semibold">App: telling you (D)</h3>
+      <ul class="list-disc pl-5 space-y-1 text-sm">
+        <li>A small <code>notify.py</code> watches <code>Queue.held</code> (and the queue’s end, Q3).</li>
+        <li>Title: bound in <code>Main.qml</code> to the queue’s state.</li>
+        <li>Attention: <code>QWindow.alert(0)</code>, in Qt GUI, nothing new.</li>
+        <li>Notification: Qt’s <code>QSystemTrayIcon.showMessage</code>, which needs the app to start as a <code>QApplication</code> (Qt Widgets, already in the PySide6 wheel) instead of a <code>QGuiApplication</code>. No new dependency. Step 1 of the plan proves it on the three systems in CI before anything is built on it. If it causes trouble on a system, that system gets the title and the taskbar only, and the notification is dropped there (Q2 note: nice, not essential).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="space-y-4" id="not">
+  <h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li>A hold for a set time (“wait 10 minutes, then go on”) or until a condition (a temperature). That is the <i>Run sequences</i> idea of the roadmap.</li>
+    <li>Saving the queue and its hold points across a restart: the queue is still not saved (M6).</li>
+    <li>Notifications anywhere but this computer (phone, e-mail).</li>
+    <li>A sound (Q2).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="roadmap">
+  <h2 class="text-2xl font-bold">Roadmap amendment</h2>
+  <p class="max-w-3xl">The roadmap has no place for this milestone; <i>Flexible plugins</i> is M6.3. As drafted, <b>Queue holds becomes M6.3</b> and <b>Flexible plugins becomes M6.4</b>, still before M7. The roadmap and the production roadmap get an amendment line, and the eleven mentions of M6.3 are renamed. Q1 settles it.</p>
+</section>
+
+<section class="space-y-4" id="questions">
+  <h2 class="text-2xl font-bold">Questions, answered</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Q</th><th>Question</th><th>Answer (2026-12-02)</th></tr></thead>
+    <tbody>
+      <tr><th>Q1</th><td>Where does this milestone go?</td><td><b>a</b>: M6.3 now; Flexible plugins moves to M6.4.</td></tr>
+      <tr><th>Q2</th><td>How should the app tell you the queue held?</td><td><b>a</b>: title, taskbar attention and a desktop notification. Note: if the notification causes issues it can be skipped, but it is nice.</td></tr>
+      <tr><th>Q3</th><td>Also tell you when the queue ends?</td><td><b>a</b>: yes, “Queue done: 5 runs”; a run on its own is not announced.</td></tr>
+      <tr><th>Q4</th><td>What does the window title say?</td><td><b>a</b>: the run state whenever a run or a queue goes. Note: pay particular attention to the Italian, so it makes sense.</td></tr>
+      <tr><th>Q5</th><td>A switch in Settings for the notifications?</td><td><b>a</b>: “Tell me when the queue holds or ends”, on by default.</td></tr>
+      <tr><th>Q6</th><td>Which key for Hold after this run?</td><td><b>a</b>: Ctrl+H.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="italian">
+  <h2 class="text-2xl font-bold">The Italian</h2>
+  <p class="max-w-3xl">Q4’s note. The app already calls a run <i>misura</i> (“Misura 2 di 5”) and the queue <i>coda</i>; the new texts keep those words. One old text changes: “Hold after this run” is today <i>Fermati dopo questa misura</i>, which sits next to <i>Ferma</i> (Stop) in the header and reads almost the same. It becomes <i>Attendi dopo questa misura</i>, and every hold is an <i>attesa</i>, never a <i>fermata</i>.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Where</th><th>English</th><th>Italiano</th></tr></thead>
+    <tbody>
+      <tr><td>Title</td><td>Running · NanoApp - %1</td><td>Misura in corso · NanoApp - %1</td></tr>
+      <tr><td>Title</td><td>Paused · NanoApp - %1</td><td>In pausa · NanoApp - %1</td></tr>
+      <tr><td>Title</td><td>Run 2 of 5 · NanoApp - %1</td><td>Misura 2 di 5 · NanoApp - %1</td></tr>
+      <tr><td>Title</td><td>Held · NanoApp - %1</td><td>In attesa · NanoApp - %1</td></tr>
+      <tr><td>Header button</td><td>Hold after this run</td><td>Attendi dopo questa misura</td></tr>
+      <tr><td>Header line</td><td>Holds after run 2 of 5</td><td>Attenderà dopo la misura 2 di 5</td></tr>
+      <tr><td>Header button</td><td>Undo</td><td>Annulla</td></tr>
+      <tr><td>Hold point</td><td>Hold here</td><td>Attendi qui</td></tr>
+      <tr><td>Held reason</td><td>Held here, as you asked</td><td>In attesa qui, come hai chiesto</td></tr>
+      <tr><td>Held reason</td><td>Held after this run, as you asked</td><td>In attesa dopo questa misura, come hai chiesto <span class="opacity-60">(today’s; retired: every asked hold reads “Held here, as you asked”)</span></td></tr>
+      <tr><td>Row menu</td><td>Hold before this run</td><td>Attendi prima di questa misura</td></tr>
+      <tr><td>Row menu</td><td>Remove the hold before this run</td><td>Togli l’attesa prima di questa misura</td></tr>
+      <tr><td>Row keys</td><td>hold before</td><td>attendi prima</td></tr>
+      <tr><td>Add to queue note</td><td>Adds to the running queue</td><td>Aggiunge alla coda in corso</td></tr>
+      <tr><td>Series sheet</td><td>Wait for me between runs</td><td>Aspettami tra una misura e l’altra</td></tr>
+      <tr><td>Series preview</td><td>%n runs, holding between them</td><td>%n misure, con un’attesa tra l’una e l’altra</td></tr>
+      <tr><td>Notification</td><td>Queue held</td><td>Coda in attesa</td></tr>
+      <tr><td>Notification</td><td>Run 3 of 5 waits. Held here, as you asked.</td><td>La misura 3 di 5 attende. In attesa qui, come hai chiesto.</td></tr>
+      <tr><td>Notification</td><td>Queue done: 5 runs</td><td>Coda finita: 5 misure</td></tr>
+      <tr><td>Settings</td><td>Tell me when the queue holds or ends</td><td>Avvisami quando la coda si mette in attesa o finisce</td></tr>
+    </tbody>
+  </table></div>
+  <p class="text-sm opacity-75 max-w-3xl">The texts for the other hold reasons (stopped, failed, not safe, refused) are today’s; the notification puts them after “La misura 3 di 5 attende.”, as a sentence of their own. The plan’s review step reads every new Italian text in place, in the pictures.</p>
+</section>
+
+<section class="space-y-4" id="as-built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <p class="max-w-3xl">Built on <code>m6-3-queue-holds</code>, 2–3 December 2026, as the plan’s six steps. H1–H11 are built; where the build differs from the text above, it is listed here.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Where</th><th>As built</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Run the queue (H4)</td><td>Removes a hold at the top only when the queue is off; while it runs, a hold at the top is Hold after this run and stays. A second Run then leaves it to the going run’s ending</td><td>A stray Run must not cancel Hold after this run (step 1 review)</td></tr>
+      <tr><td>Header (H5)</td><td>Hold after this run, or Holds after run <i>n</i> of <i>m</i> with Undo, sits on its own line above Pause and Stop</td><td>Three buttons in one row overflowed the header at 960 px</td></tr>
+      <tr><td>Bridge</td><td>No <code>holdAfterRun</code>: the header reads <code>Queue.position</code> and <code>Queue.total</code>. <code>seriesPreview</code> does not take <code>waitBetween</code>: the sheet adds its own line. Edit of a hold point is refused <code>hold</code></td><td>Nothing new was needed</td></tr>
+      <tr><td>Series sheet (H7)</td><td>“Wait for me between runs” is a switch, the app’s control for on/off choices; the preview’s count line is followed by “<i>n</i> runs, holding between them”</td><td>The app has no checkbox control</td></tr>
+      <tr><td>Queue rows</td><td>When a row’s title, values and the “next” tag do not fit on one line, the tag goes under the title; nothing is cut</td><td>In Italian, “prossima” cut the first row (“Transfer c… vds = 0.…”)</td></tr>
+      <tr><td>Notices (H8, H9)</td><td>“Run <i>n</i> of <i>m</i> waits.” only when a run does wait (not after the last run); a queue cleared while a run went says nothing when that run ends. The notification is sent through a tray icon shown while the message is up; a system with no tray keeps the title and the taskbar</td><td>Whole-branch review; Q2’s note</td></tr>
+      <tr><td>Italian</td><td>The header line is <i>Attenderà dopo la misura 2 di 5</i> (still to come) and the notification <i>La misura 3 di 5 attende.</i> (one verb with <i>attesa</i>); the table above is updated</td><td>Q4’s note, checked in the pictures</td></tr>
+      <tr><td>Not checked here</td><td>The tray notification on a real desktop (CI has no tray), Windows and macOS (CI only), and the app on screen: Giulio’s try at the end</td><td></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-3" id="decisions">
+  <h2 class="text-2xl font-bold">Decisions</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li><b>2026-12-02</b>: A, B, C and D chosen; the “add to it” line moves to the Add to queue note.</li>
+    <li><b>2026-12-02</b>: Q1–Q6 all <b>a</b>. Queue holds is M6.3, Flexible plugins M6.4. The notification may be dropped on a system where it causes trouble. The Italian “Hold after this run” becomes <i>Attendi dopo questa misura</i>.</li>
+    <li><b>2026-12-02</b>: a hold point is a row of the list, not a flag on a run, so it stays where you put it when runs around it move, and Hold after this run is a hold point at the top.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

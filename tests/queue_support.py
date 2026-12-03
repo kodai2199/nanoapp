@@ -41,6 +41,11 @@ def make_entry(entry_id: int, vds: object = 0.1, ref: str = REF, **more: Any) ->
     return Entry(**fields)
 
 
+def make_hold(entry_id: int) -> Entry:
+    """A hold point core builds it: no request, no title, nothing that differs."""
+    return Entry(entry_id, None, "", (), "hold")
+
+
 def make_queue_view(**changes: Any) -> QueueView:
     base: dict[str, Any] = {
         "entries": (),
@@ -51,6 +56,8 @@ def make_queue_view(**changes: Any) -> QueueView:
         "hold_after": False,
     }
     base.update(changes)
+    if "waiting" not in base:  # the runs among the entries, as core counts them
+        base["waiting"] = sum(1 for e in base["entries"] if e.kind == "run")
     return QueueView(**base)
 
 
@@ -92,9 +99,13 @@ class FakeQueue:
             (i for i, e in enumerate(self.current.entries) if e.id == entry_id), None
         )
 
+    def _kept(self) -> dict[str, Any]:
+        """The view's fields but `waiting`, which follows the entries."""
+        return {k: v for k, v in self.current.__dict__.items() if k != "waiting"}
+
     def _put(self, entries: list[Entry], **more: Any) -> None:
         self.current = make_queue_view(
-            **{**self.current.__dict__, **more, "entries": tuple(entries)}
+            **{**self._kept(), **more, "entries": tuple(entries)}
         )
 
     def add(self, request: Request) -> Entry:
@@ -112,16 +123,40 @@ class FakeQueue:
         return self.series
 
     def add_series(
-        self, request: Request, parameter: str, text: str
+        self,
+        request: Request,
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
     ) -> tuple[Entry, ...]:
-        self._do("add_series", request, parameter, text)
+        self._do("add_series", request, parameter, text, wait_between)
         entries = tuple(
             make_entry(next(self._ids), value, request.experiment)
             for value in self.series[0]
         )
-        self._put([*self._entries(), *entries])
+        mixed: list[Entry] = []
+        for entry in entries:
+            if wait_between and mixed:
+                mixed.append(make_hold(next(self._ids)))
+            mixed.append(entry)
+        self._put([*self._entries(), *mixed])
         self._changed()
         return entries
+
+    def add_hold(self, before: int) -> Entry:
+        self._do("add_hold", before)
+        index = self._index(before)
+        entries = self._entries()
+        if index is None or entries[index].kind != "run":
+            raise KeyError(before)
+        if index and entries[index - 1].kind == "hold":
+            return entries[index - 1]
+        hold = make_hold(next(self._ids))
+        entries.insert(index, hold)
+        self._put(entries)
+        self._changed()
+        return hold
 
     def move(self, entry_id: int, by: int) -> None:
         self._do("move", entry_id, by)
@@ -191,7 +226,7 @@ class FakeQueue:
 
     def show(self, **changes: Any) -> None:
         """Change the view and tell the bridge, as the core does (the calling thread)."""
-        self.current = make_queue_view(**{**self.current.__dict__, **changes})
+        self.current = make_queue_view(**{**self._kept(), **changes})
         self._changed()
 
 

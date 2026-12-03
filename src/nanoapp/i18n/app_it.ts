@@ -90,7 +90,30 @@
     </message>
 </context>
 <context>
+    <name>AppQueueHold</name>
+    <message>
+        <source>Hold here</source>
+        <translation>Attendi qui</translation>
+    </message>
+    <message>
+        <source>Remove the hold</source>
+        <translation>Togli l’attesa</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>sposta</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>rimuovi</translation>
+    </message>
+</context>
+<context>
     <name>AppQueueRow</name>
+    <message>
+        <source>More for this run</source>
+        <translation>Altre azioni per questa misura</translation>
+    </message>
     <message>
         <source>move</source>
         <translation>sposta</translation>
@@ -100,8 +123,32 @@
         <translation>rimuovi</translation>
     </message>
     <message>
+        <source>hold before</source>
+        <translation>attendi prima</translation>
+    </message>
+    <message>
         <source>Edit</source>
         <translation>Modifica</translation>
+    </message>
+    <message>
+        <source>Remove the hold before this run</source>
+        <translation>Togli l’attesa prima di questa misura</translation>
+    </message>
+    <message>
+        <source>Hold before this run</source>
+        <translation>Attendi prima di questa misura</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Sposta su</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Sposta giù</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
     </message>
 </context>
 <context>
@@ -857,10 +904,6 @@
         <translation>Avvia</translation>
     </message>
     <message>
-        <source>The queue is running: add to it</source>
-        <translation>La coda è in corso: aggiungi alla coda</translation>
-    </message>
-    <message>
         <source>Resume</source>
         <translation>Riprendi</translation>
     </message>
@@ -897,12 +940,36 @@
         <translation>Le note restano modificabili</translation>
     </message>
     <message>
+        <source>hold after</source>
+        <translation>attendi dopo</translation>
+    </message>
+    <message>
+        <source>undo hold</source>
+        <translation>annulla l’attesa</translation>
+    </message>
+    <message>
+        <source>Holds after run %1 of %2</source>
+        <translation>Attenderà dopo la misura %1 di %2</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Attendi dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
         <source>Add to queue</source>
         <translation>Aggiungi alla coda</translation>
     </message>
     <message>
         <source>Run several, one after the other</source>
         <translation>Ne fa partire diverse, una dopo l&apos;altra</translation>
+    </message>
+    <message>
+        <source>Adds to the running queue</source>
+        <translation>Aggiunge alla coda in corso</translation>
     </message>
     <message>
         <source>Add a series…</source>
@@ -1294,6 +1361,10 @@
         <translation>Si sta lasciando il progetto: la coda non può cambiare</translation>
     </message>
     <message>
+        <source>Held here, as you asked</source>
+        <translation>In attesa qui, come hai chiesto</translation>
+    </message>
+    <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
         <translation>Esci comunque chiude il progetto senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
     </message>
@@ -1372,10 +1443,6 @@
     <message>
         <source>Cannot start: %1</source>
         <translation>Non si può avviare: %1</translation>
-    </message>
-    <message>
-        <source>Held after this run, as you asked</source>
-        <translation>In attesa dopo questa misura, come hai chiesto</translation>
     </message>
     <message>
         <source>A run is going: %1. Stop it and leave?</source>
@@ -2003,7 +2070,7 @@
     </message>
     <message>
         <source>Hold after this run</source>
-        <translation>Fermati dopo questa misura</translation>
+        <translation>Attendi dopo questa misura</translation>
     </message>
     <message>
         <source>Notes</source>
@@ -3289,10 +3356,6 @@
         <translation>prossima</translation>
     </message>
     <message>
-        <source>Hold after this run</source>
-        <translation>Fermati dopo questa misura</translation>
-    </message>
-    <message>
         <source>Run the queue</source>
         <translation>Esegui la coda</translation>
     </message>
@@ -3310,6 +3373,28 @@
     <message>
         <source>Keep it</source>
         <translation>Tienila</translation>
+    </message>
+</context>
+<context>
+    <name>QueueTelling</name>
+    <message>
+        <source>Run %1 of %2 waits.</source>
+        <translation>La misura %1 di %2 attende.</translation>
+    </message>
+    <message>
+        <source>Queue held</source>
+        <translation>Coda in attesa</translation>
+    </message>
+    <message>
+        <source>Queue done</source>
+        <translation>Coda finita</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n runs</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -3647,6 +3732,22 @@
     <message>
         <source>safety not recorded</source>
         <translation>sicurezza non registrata</translation>
+    </message>
+    <message>
+        <source>Held · </source>
+        <translation>In attesa · </translation>
+    </message>
+    <message>
+        <source>Paused · </source>
+        <translation>In pausa · </translation>
+    </message>
+    <message>
+        <source>Run %1 of %2 · </source>
+        <translation>Misura %1 di %2 · </translation>
+    </message>
+    <message>
+        <source>Running · </source>
+        <translation>Misura in corso · </translation>
     </message>
     <message>
         <source>%1 and %2</source>
@@ -4126,6 +4227,17 @@
         <translation>0.1, 0.2, 0.5 oppure 0.1:0.5:0.1</translation>
     </message>
     <message>
+        <source>Wait for me between runs</source>
+        <translation>Aspettami tra una misura e l’altra</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n runs, holding between them</source>
+        <translation>
+            <numerusform>%n misura, con un’attesa tra l’una e l’altra</numerusform>
+            <numerusform>%n misure, con un’attesa tra l’una e l’altra</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -4207,6 +4319,14 @@
     <message>
         <source>PNG</source>
         <translation>PNG</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Coda</translation>
+    </message>
+    <message>
+        <source>Tell me when the queue holds or ends</source>
+        <translation>Avvisami quando la coda si mette in attesa o finisce</translation>
     </message>
     <message>
         <source>Data folder</source>

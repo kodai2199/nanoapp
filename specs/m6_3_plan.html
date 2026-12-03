@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6.3 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+.api th { white-space: nowrap; font-weight: 600; }
+.api th, .api td { vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+<header class="space-y-5">
+<div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.3 plan</span><span class="badge badge-info">Version 1.1</span><span class="badge badge-outline">Done</span><span class="badge badge-outline">2026-12-02</span></div>
+<h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.3 · Plan</h1>
+<p class="text-xl opacity-90 max-w-3xl">How <a class="link" href="m6_3_queue_holds.html">m6_3_queue_holds.html</a> (version 1.0) gets built: six steps, tests first, at most four agents at a time, on the branch <code class="p">m6-3-queue-holds</code> (cut from <code class="p">m6-2-guide</code>; rebased on master once PR #11 merges).</p>
+</header>
+
+<section class="space-y-4" id="summary">
+<h2 class="text-2xl font-bold">In one paragraph</h2>
+<p class="max-w-3xl">Two things start together because they share nothing: the core learns hold points (a hold is a row of the queue’s list), and the app learns to tell you (start as a <code class="p">QApplication</code>, the window title, the taskbar, the notification, the Settings switch), working from today’s holds. Then the queue bridge carries the hold points, then the screen shows them: the dividers, the row menu, the header button, the series checkbox. Last the words: Italian from the spec’s table, the guide’s pages and pictures, and a review of the whole branch with a real queue that holds where it was told to.</p>
+</section>
+
+<section class="space-y-4" id="who">
+<h2 class="text-2xl font-bold">Who does what</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Who</th><th>Does</th></tr></thead>
+<tbody>
+<tr><th>Main session</th><td>The contract of each step (signatures, the tests’ names and what each asserts), decisions when a contract meets the code, settling reviews, commits (as Giulio, no AI attribution)</td></tr>
+<tr><th>Sonnet implementers</th><td>Steps 1 to 5: tests first, then code, until the step’s commands pass; they do not commit. One QML writer at a time</td></tr>
+<tr><th>Sonnet reviewers</th><td>One after the core step, one for the whole branch at the end, with the pictures in both languages</td></tr>
+<tr><th>Giulio</th><td>Approves this plan; reads the Italian in the pictures; says when to push; tries a held queue and the notification on screen at the end</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="order">
+<h2 class="text-2xl font-bold">The order</h2>
+<p class="max-w-3xl">(<b>1</b> and <b>2</b> together) → <b>3</b> (after 1) → <b>4</b> (after 2 and 3) → <b>5</b> → <b>6</b>. Step 2 touches only the app’s start-up, Main’s title, Settings and a new <code class="p">notify.py</code>; step 1 only the core, so they cannot collide.</p>
+</section>
+
+<section class="space-y-4" id="decisions">
+<h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Topic</th><th>Decision</th><th>Why</th></tr></thead>
+<tbody>
+<tr><th>A hold in the core</th><td><code class="p">Entry.kind</code> is <code class="p">"run"</code> or <code class="p">"hold"</code>; a hold’s <code class="p">request</code> is <code class="p">None</code>, its title empty. One private <code class="p">_tidy()</code> runs at the end of every change (add, add_hold, move, remove, take, the turn): adjacent holds merge into the first; when no run waits, all holds go</td><td>H1, H4: a rule in one place cannot be forgotten by one method</td></tr>
+<tr><th>Reaching a hold</th><td>At the turn, a hold at the top holds the queue with <code class="p">("point", ())</code>; the hold stays in the list, shown first. <code class="p">proceed()</code> after a <code class="p">point</code> removes it, then goes on as today. <code class="p">run()</code> with a hold at the top removes it first (H4)</td><td>The card shows where it held until you continue</td></tr>
+<tr><th>Hold after this run</th><td><code class="p">hold_after(True)</code> = a hold at the top (merged if one is there); <code class="p">hold_after(False)</code> removes the top hold. <code class="p">QueueView.hold_after</code> is “the queue is on and the top is a hold”. The <code class="p">asked</code> code goes: every hold the person asked for is a <code class="p">point</code> and reads “Held here, as you asked”; today’s “Held after this run, as you asked” is retired</td><td>One mechanism for A and B, so H on the first row and the header button agree</td></tr>
+<tr><th>Counting</th><td><code class="p">QueueView</code> gains <code class="p">waiting</code> (runs only); <code class="p">total</code> and <code class="p">position</code> count runs; the dropped count on leaving counts runs</td><td>H1, H11</td></tr>
+<tr><th>Starting as a <code class="p">QApplication</code></th><td><code class="p">app.py</code> makes a <code class="p">QApplication</code> (Qt Widgets is in the PySide6 wheel already); tests keep whatever application their fixture made. <code class="p">nanoapp --check</code> on the three systems in CI proves it starts</td><td>The notification needs it (Q2); nothing else changes</td></tr>
+<tr><th>The notifier</th><td><code class="p">src/nanoapp/notify.py</code>: a <code class="p">Notifier</code> bridge watching the Run and Queue bridges. It owns <code class="p">title</code> (Q4, the spec’s texts), calls <code class="p">QWindow.alert(0)</code> and sends through an injected <code class="p">send(title, text)</code>. The real <code class="p">send</code> uses one hidden <code class="p">QSystemTrayIcon</code> made only when <code class="p">QSystemTrayIcon.isSystemTrayAvailable()</code> and the application is a <code class="p">QApplication</code>; otherwise it does nothing and logs once. It sends only when the window is not active and the Settings switch is on</td><td>Tests drive a fake <code class="p">send</code>; a system without a tray loses only the notification (Q2’s note)</td></tr>
+<tr><th>The switch</th><td>User setting <code class="p">queue_notifications</code>, default true, in <code class="p">settings.py</code> like <code class="p">other_language</code>; Settings sheet switch “Tell me when the queue holds or ends”</td><td>Q5: a person’s choice, not the computer’s</td></tr>
+<tr><th>The queue’s end (Q3)</th><td>A queue that ends with every run done and at least two runs counted sends “Queue done: <i>n</i> runs”; the Notifier sees it as the queue going off with no hold</td><td>A run on its own is not announced</td></tr>
+<tr><th>Keys</th><td>H on a focused run row toggles the hold above it; Ctrl+H on the experiment’s page toggles Hold after this run, wherever the focus is (Notes included); both shown in the key bars and the Keys page</td><td>Q6</td></tr>
+<tr><th>Pictures</th><td>The run fake gains the states <code class="p">queue-holds</code> (two hold points, one at the top), <code class="p">queue-held-point</code> and <code class="p">series-wait</code>; its <code class="p">queue-held-asked</code> stops claiming the switch is on</td><td>The guide and the review need them in both languages</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="steps">
+<h2 class="text-2xl font-bold">The steps</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>#</th><th>Step</th><th>What is built</th><th>Done when</th></tr></thead>
+<tbody>
+<tr id="s1"><th>1</th><td class="font-semibold">Core: hold points</td><td><code class="p">runqueue.py</code>: <code class="p">Entry.kind</code>, <code class="p">add_hold(before)</code>, <code class="p">_tidy()</code>, <code class="p">hold_after</code> on the list, code <code class="p">point</code>, <code class="p">proceed</code> and <code class="p">run</code> drop a top hold, <code class="p">add_series(…, wait_between)</code>, <code class="p">QueueView.waiting</code>; the leftovers go. New <code class="p">tests/test_runqueue_holds.py</code>, plus a real-worker test that a series with waits holds twice and finishes after two Continues</td><td>The core suite and ruff pass; today’s queue tests pass unchanged except where the <code class="p">asked</code> code became <code class="p">point</code>. A Sonnet reviewer reads the step against H1, H3, H4, H11</td></tr>
+<tr id="s2"><th>2</th><td class="font-semibold">Telling you</td><td><code class="p">QApplication</code> start-up; <code class="p">notify.py</code> (title, alert, send); <code class="p">Main.qml</code> binds its title to <code class="p">Notifier.title</code>; the setting, its bridge member and its switch; tests with a fake <code class="p">send</code> for each hold reason, the queue’s end, the window active or not, the switch off</td><td>Its tests, the app’s suite, qmllint, bridge types and <code class="p">nanoapp --check</code> pass</td></tr>
+<tr id="s3"><th>3</th><td class="font-semibold">Queue bridge</td><td><code class="p">bridges/queue.py</code>: <code class="p">kind</code> in each entry, <code class="p">waiting</code> from the view, <code class="p">addHold(beforeId)</code>, <code class="p">removeHold(beforeId)</code>, <code class="p">holdAfterRun</code>, <code class="p">waitBetween</code> on <code class="p">addSeries</code> and <code class="p">seriesPreview</code>; the <code class="p">point</code> sentence; the fake queue of the bridge tests follows</td><td>Bridge tests (hub and real holds) pass; bridge types regenerated</td></tr>
+<tr id="s4"><th>4</th><td class="font-semibold">The screen</td><td><code class="p">AppQueueHold</code> divider (×, Del, Alt+↑/↓); <code class="p">AppQueueRow</code> ⋯ menu and H; the card’s switch removed; the header’s Hold after this run / Holds after run <i>n</i> of <i>m</i> + Undo with Ctrl+H; the “add to it” line moved to the Add to queue note; Series’ checkbox and preview; the run fake’s new states and views</td><td>Screen tests by keys and by mouse; <code class="p">test_every_button</code> finds the new buttons doing something; the geometry test at three sizes; the real queue test runs a series with waits by keys</td></tr>
+<tr id="s5"><th>5</th><td class="font-semibold">Words and guide</td><td>Every new text in <code class="p">app_it.ts</code> from the spec’s table (and “Hold after this run” changed); the guide’s <i>Run an experiment</i>, <i>Keys</i> and <i>Settings</i> pages in both languages; pictures remade</td><td>Translations, guide check (names marked <code class="p">{.ui}</code> exist) and the guide walk test pass</td></tr>
+<tr id="s6"><th>6</th><td class="font-semibold">Review and as built</td><td>A Sonnet reviewer reads the branch, the pictures in both languages and the Italian against the spec; findings settled; the full suite, the real-process tests, the plugins, the SDK on 3.11 and every check run; the spec at “as built”</td><td>All green locally; then you push (or tell me to)</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="end">
+<h2 class="text-2xl font-bold">What you get at the end</h2>
+<ul class="list-disc pl-5 space-y-1 max-w-3xl">
+<li>A queue you can stop wherever you choose, and one button to stop after the run that is going.</li>
+<li>A series that waits for you between its runs.</li>
+<li>The title, the taskbar and a notification when it holds or ends, with a switch to silence the notification.</li>
+<li>The guide saying it all, in both languages, with pictures.</li>
+</ul>
+</section>
+
+<section class="space-y-4" id="risks">
+<h2 class="text-2xl font-bold">Risks</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>Risk</th><th>What we do</th></tr></thead>
+<tbody>
+<tr><th>The tray notification differs per system, and CI runs without a tray</th><td>CI proves only that the app starts and that the notifier falls back quietly; the notification itself is checked by you on Linux. On Windows or macOS it may need a fix after you try it there; per Q2’s note it can be switched off on a system where it misbehaves</td></tr>
+<tr><th>Switching to <code class="p">QApplication</code> changes a default somewhere (style, fonts, palette)</th><td>The picture tool draws every view before and after; any difference is looked at in step 2</td></tr>
+<tr><th>Hold points make the queue’s list logic harder to reason about</th><td>One <code class="p">_tidy()</code>, table-driven tests of every move and removal next to a hold, and a reviewer on step 1 before anything is built on it</td></tr>
+<tr><th>The branch is cut from an unmerged one</th><td>PR #11 merges with a merge commit, so the commits stay the same; this branch is rebased on master once it lands, before its own PR</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-4" id="approval">
+<h2 class="text-2xl font-bold">Approval</h2>
+<p>Started by Giulio in review, 2 Dec 2026. Done 3 Dec 2026: the six steps are committed; a review after step 1 and one of the whole branch found no must-fix, and their should-fixes are fixed. What differs from the spec is in its <a class="link" href="m6_3_queue_holds.html#as-built">As built</a>.</p>
+</section>
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-02T18:30:00Z", "summary": "First draft, for approval" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-02T19:00:00Z", "summary": "Approved: Start" },
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-03T12:00:00Z", "summary": "All six steps done; as built in the spec" }]
+</script>
+</body>
+</html>

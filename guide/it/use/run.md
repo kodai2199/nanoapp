@@ -149,7 +149,7 @@ Per fare più misure una dopo l'altra, mettile in fila.
 
 Ogni volta che una misura finisce come **Completata**, NanoApp avvia la voce successiva. La riga di stato dice a che punto sei,
 per esempio "Misura 2 di 5". Mentre la coda è attiva, **Avvia**{.ui} è nascosto e la pagina dice
-**La coda è in corso: aggiungi alla coda**; puoi ancora aggiungere voci.
+**Aggiunge alla coda in corso** sotto **Aggiungi alla coda**; puoi ancora aggiungere voci.
 
 Ogni voce della lista ha dei tasti: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> la spostano, <kbd>Canc</kbd> la toglie e <kbd>↵</kbd> (oppure
 **Modifica**{.ui}) la toglie dalla coda e la rimette nel modulo, da cambiare e aggiungere di nuovo. Non puoi modificare mentre una
@@ -168,6 +168,12 @@ Per misurare la stessa cosa a molti valori di un parametro, premi **Aggiungi una
 
 La coda riceve una voce per ogni valore, con gli altri valori e le note come stanno nel modulo.
 
+Accendi **Aspettami tra una misura e l’altra**{.ui} (all’inizio è spento) per far aspettare la coda tra ogni due misure: la riga
+sotto il campo dice allora "3 misure, con un’attesa tra l’una e l’altra", e la serie entra come misura, attesa, misura, attesa,
+misura. Vedi [Punti di attesa](#hold-points).
+
+![Una serie che ti aspetta](../assets/pictures/series-wait.png)
+
 ### Quando la coda aspetta {#hold}
 
 La coda va avanti solo dopo una misura finita come **Completata**. Se una misura la fermi tu, fallisce o finisce **NON in
@@ -178,12 +184,44 @@ ambra o in rosso: **Fermata da te**, **Fallita: …**, **Non si può avviare: �
 - **Svuota la coda**{.ui}: scarta quello che aspetta. NanoApp chiede prima conferma quando aspetta più di una voce
   (**Tienila**{.ui} annulla).
 
-**Fermati dopo questa misura**{.ui} è un interruttore che fa aspettare la coda una volta, di proposito. Quando è acceso, la coda
-aspetta quando la misura in corso finisce come **Completata** e ci sono ancora voci in attesa, e dice
-**In attesa dopo questa misura, come hai chiesto**. Premi **Continua**{.ui} per andare avanti. L'interruttore si spegne da solo
-dopo che la coda ha aspettato, o ha finito, quindi lo riaccendi se vuoi un'altra pausa.
+Per far aspettare la coda dove vuoi tu, mettici un punto di attesa: vedi [Punti di attesa](#hold-points).
 
 Premere **Ferma**{.ui} mentre la coda va ferma la misura e fa aspettare la coda, con le sue voci conservate. Se lasci il progetto,
 la coda viene spenta e le sue voci scartate; NanoApp ti dice quante sono prima di lasciarti uscire.
+
+### Punti di attesa {#hold-points}
+
+Un punto di attesa è una riga nella coda, tra due misure, che dice **Attendi qui**{.ui}. Quando la coda ci arriva, aspetta e dice
+**In attesa qui, come hai chiesto**. Premi **Continua**{.ui}: il punto di attesa sparisce e parte la misura successiva.
+
+![Una coda con due punti di attesa](../assets/pictures/queue-holds.png)
+
+- Per aspettare prima di una voce, premi <kbd>H</kbd> su di essa, oppure scegli **Attendi prima di questa misura**{.ui} nel suo menu
+  **⋯**. Premi di nuovo <kbd>H</kbd> (o scegli **Togli l’attesa prima di questa misura**{.ui}) per toglierla.
+- Un punto di attesa si sposta e si toglie come una voce: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo spostano, <kbd>Canc</kbd> (o la sua
+  **×**) lo toglie. Non è una misura, quindi **3 in attesa** conta solo le misure. Due punti di attesa non stanno mai uno accanto
+  all’altro, e quando non aspetta più nessuna misura, spariscono anche i punti di attesa.
+- Mentre una coda va, **Attendi dopo questa misura**{.ui} (<kbd>Ctrl H</kbd>), accanto a **Pausa**{.ui} e **Ferma**{.ui}, mette un
+  punto di attesa in cima alla lista, prima della misura successiva. La pagina dice allora "Attenderà dopo la misura 2 di 5";
+  **Annulla**{.ui} (di nuovo <kbd>Ctrl H</kbd>) lo toglie. È come premere <kbd>H</kbd> sulla prima voce.
+- **Svuota la coda**{.ui} scarta i punti di attesa insieme alle misure.
+
+### Quando non sei davanti alla finestra {#queue-tells}
+
+Ogni volta che la coda aspetta, per qualsiasi motivo (un punto di attesa, **Ferma**{.ui}, un fallimento, una misura non sicura, una
+misura che non si può avviare):
+
+- il titolo della finestra comincia con "In attesa · ", così lo dicono anche la barra delle applicazioni e il selettore di finestre;
+- la voce nella barra delle applicazioni chiede attenzione finché non torni alla finestra (lampeggia su Windows, rimbalza su macOS
+  ed è segnata come urgente su Linux);
+- una notifica dice che cosa è successo, per esempio "Coda in attesa", con "La misura 3 di 5 attende. In attesa qui, come hai chiesto."
+  Cliccala per portare NanoApp in primo piano. Arriva solo quando NanoApp non è la finestra davanti.
+
+Quando la coda finisce, succede lo stesso, con "Coda finita" e il numero di misure. Una misura da sola non viene annunciata. Finché
+una misura o la coda va, il titolo dice anche lo stato: "Misura in corso · ", "In pausa · ", "Misura 2 di 5 · ", e poi di nuovo il
+titolo semplice.
+
+**Avvisami quando la coda si mette in attesa o finisce**{.ui} in [Impostazioni](settings.md#settings) all’inizio è acceso. Spento,
+la notifica non arriva; il titolo e la barra delle applicazioni cambiano lo stesso.
 
 Avanti: [guarda le tue misure](runs.md).

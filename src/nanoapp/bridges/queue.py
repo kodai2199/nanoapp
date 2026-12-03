@@ -40,7 +40,7 @@ def _no() -> bool:
 
 def _held(held: tuple[str, tuple] | None) -> dict[str, Any]:
     """The queue's hold as the screen reads it: `{}` or `{code, sentence, blockers, problems,
-    notSafe}` (only what the hold has)."""
+    notSafe}` (only what the hold has; `point` has nothing but its code)."""
     if held is None:
         return {}
     code, detail = held
@@ -81,13 +81,15 @@ _FEEDING = ("add", "addSeries", "run", "proceed")  # the jobs a leaving refuses
 
 
 class Queue(Bridge):
-    """Several runs in a row. Properties: `entries` (`{id, title, experiment, differs: [{name,
-    label, value, unit, text}], next}`), `waiting`, `on`, `position`, `total` (0 when off),
-    `held` (`{}` or `{code, sentence, blockers, problems, notSafe}`), `holdAfter`.
+    """Several runs in a row. Properties: `entries` (`{id, kind, title, experiment, differs:
+    [{name, label, value, unit, text}], next}`: `kind` is "run" or "hold", a hold point has no
+    title, experiment or differs, and `next` marks the first run), `waiting` (runs only), `on`,
+    `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, blockers, problems,
+    notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`), `holdAfter`.
 
     `refused(action, code, detail)`: `no-bench`, `no-experiment`, `leaving`, `not-found` (a stale
     id: detail the id; an experiment gone: the ref), the blocker's code (detail a list), `field`
-    (detail [name]), a series problem's code (`not-numeric`, `step-zero`, `too-many`, ...; detail
+    (detail [name]), `hold` (`edit` of a hold point), a series problem's code (`not-numeric`, `step-zero`, `too-many`, ...; detail
     a list), `refused` (the core's sentence), `internal`. `done(action, detail)`.
     """
 
@@ -190,12 +192,11 @@ class Queue(Bridge):
                 holdAfter=False,
             )
             return
-        entries = [
-            self._entry(entry, index == 0) for index, entry in enumerate(view.entries)
-        ]
+        first = next((e.id for e in view.entries if e.kind == "run"), None)
+        entries = [self._entry(entry, entry.id == first) for entry in view.entries]
         self._set(
             entries=entries,
-            waiting=len(entries),
+            waiting=view.waiting,
             on=bool(view.on),
             position=view.position or 0,
             total=view.total or 0,
@@ -204,6 +205,15 @@ class Queue(Bridge):
         )
 
     def _entry(self, entry: Any, first: bool) -> dict[str, Any]:
+        if entry.kind == "hold":
+            return {
+                "id": entry.id,
+                "kind": "hold",
+                "title": "",
+                "experiment": "",
+                "differs": [],
+                "next": False,
+            }
         language = self._context.language
         offer = self._experiments.offer(entry.request.experiment)
         labels = (
@@ -226,6 +236,7 @@ class Queue(Bridge):
         ]
         return {
             "id": entry.id,
+            "kind": "run",
             "title": in_language(entry.title, language),
             "experiment": entry.request.experiment,
             "differs": differs,
@@ -272,15 +283,20 @@ class Queue(Bridge):
             return
         self._submit("add", None, lambda: queue.add(request))
 
-    @Slot(str, str)
-    def addSeries(self, parameter: str, text: str) -> None:
-        """One entry per value of `parameter` (`text`: a list or `from:to:step`), all or none."""
+    @Slot(str, str, bool)
+    def addSeries(self, parameter: str, text: str, waitBetween: bool = False) -> None:
+        """One entry per value of `parameter` (`text`: a list or `from:to:step`), all or none;
+        with `waitBetween`, a hold point sits between two runs."""
         queue = self._ready("addSeries")
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
         self._submit(
-            "addSeries", parameter, lambda: queue.add_series(request, parameter, text)
+            "addSeries",
+            parameter,
+            lambda: queue.add_series(
+                request, parameter, text, wait_between=bool(waitBetween)
+            ),
         )
 
     @Slot(str, str, result="QVariantMap")
@@ -314,6 +330,23 @@ class Queue(Bridge):
         self._direct("remove", entry_id, lambda queue: queue.remove(entry_id))
 
     @Slot(int)
+    def addHold(self, beforeId: int) -> None:
+        """A hold point above the waiting run `beforeId` (none when one is there already)."""
+        self._direct("addHold", beforeId, lambda queue: queue.add_hold(beforeId))
+
+    @Slot(int)
+    def removeHold(self, beforeId: int) -> None:
+        """Take away the hold point just above the run `beforeId`; nothing when none is."""
+
+        def work(queue: Any) -> None:
+            entries = list(queue.view().entries)
+            index = next((i for i, e in enumerate(entries) if e.id == beforeId), None)
+            if index and entries[index - 1].kind == "hold":
+                queue.remove(entries[index - 1].id)
+
+        self._direct("removeHold", beforeId, work)
+
+    @Slot(int)
     def edit(self, entry_id: int) -> None:
         """Take the entry out of the queue and give it to the form, opening its experiment.
 
@@ -329,6 +362,9 @@ class Queue(Bridge):
         entry = next((e for e in entries if e.id == entry_id), None)
         if entry is None:
             self._refuse("edit", "not-found", entry_id)
+            return
+        if entry.kind == "hold":
+            self._refuse("edit", "hold")
             return
         ref = entry.request.experiment
         if self._experiments.offer(ref) is None:

@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt
 
 from nanoapp import _run_fake as run_fake
 from tests.bridges_support import until
@@ -375,6 +375,11 @@ def test_the_edit_link_of_the_focused_entry_edits_it(
     page = form_page(experiments_screen, "queue-idle")
     focus_row(page, 1)
     draw(page)
+    body = page.screen.one(
+        "experimentBody"
+    ).item()  # the keys line grew the row: show it
+    body.setProperty("contentY", body.property("contentHeight") - body.height())
+    draw(page)
     page.screen.click(row(page, 1).named_below("editLink"))
     until(lambda: queue_calls(page, "take"), what="the entry taken")
     assert queue_calls(page, "take") == [("take", 1)]
@@ -609,7 +614,7 @@ def test_run_the_queue_by_enter_on_the_button(experiments_screen: Make) -> None:
 
 
 @pytest.mark.parametrize(
-    "state", ["queue", "queue-held-stopped", "queue-held-failed", "queue-held-asked"]
+    "state", ["queue", "queue-held-stopped", "queue-held-failed", "queue-held-point"]
 )
 def test_run_the_queue_is_not_offered_while_the_queue_is_on(
     experiments_screen: Make, state: str
@@ -627,43 +632,125 @@ def test_run_the_queue_is_not_offered_while_a_run_goes_without_the_queue(
     assert page.screen.items("runQueueButton") == []
 
 
-def test_hold_after_this_run_is_a_switch_that_tells_the_queue(
+@pytest.mark.parametrize("state", ["queue", "queue-idle", "queue-holds"])
+def test_the_card_has_no_switch_and_the_header_no_running_line(
+    experiments_screen: Make, state: str
+) -> None:
+    page = form_page(experiments_screen, state)
+    assert page.screen.items("holdAfterSwitch") == []
+    assert page.screen.items("queueRunningLine") == []
+
+
+def hold_after_shown(page: PageScreen) -> tuple[bool, bool, bool]:
+    """(Hold after this run, the line, Undo) as the header shows them."""
+    draw(page)
+    return tuple(  # type: ignore[return-value]
+        bool(page.screen.items(name))
+        for name in ("holdAfterButton", "holdsAfterLine", "undoHoldButton")
+    )
+
+
+def test_hold_after_this_run_is_a_header_button_that_tells_the_queue(
     experiments_screen: Make,
 ) -> None:
-    page = form_page(experiments_screen, "queue-idle")
-    switch = visible_one(page, "holdAfterSwitch")
-    assert switch.property("label") == "Hold after this run"
-    assert switch.property("checked") is False
-    click_on(page, "holdAfterSwitch")
+    page = form_page(experiments_screen, "queue")
+    assert hold_after_shown(page) == (True, False, False)
+    button = visible_one(page, "holdAfterButton")
+    assert button.property("text") == "Hold after this run"
+    click_on(page, "holdAfterButton")
+    until(lambda: queue_calls(page, "hold_after"), what="hold_after")
+    assert queue_calls(page, "hold_after") == [("hold_after", True)]
+
+
+@pytest.mark.parametrize("state", ["queue-idle", "running"])
+def test_the_header_button_is_not_offered_while_the_queue_does_not_go(
+    experiments_screen: Make, state: str
+) -> None:
+    page = form_page(experiments_screen, state)
+    assert hold_after_shown(page) == (False, False, False)
+
+
+def test_the_header_button_goes_when_no_run_waits_after_this_one(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue")
+    assert hold_after_shown(page)[0]
+    core_says(page, entries=())
+    assert hold_after_shown(page) == (False, False, False)
+
+
+def test_once_asked_the_header_says_where_it_holds_and_offers_undo(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")  # a hold at the top
+    assert hold_after_shown(page) == (False, True, True)
+    line = visible_one(page, "holdsAfterLine")
+    assert line.property("text") == "Holds after run 2 of 5"
+    assert line.property("color").name() == AMBER
+    assert visible_one(page, "undoHoldButton").property("text") == "Undo"
+    click_on(page, "undoHoldButton")
+    until(lambda: queue_calls(page, "hold_after"), what="hold_after")
+    assert queue_calls(page, "hold_after") == [("hold_after", False)]
+
+
+def test_the_two_header_buttons_follow_what_the_queue_says(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue")
+    assert hold_after_shown(page) == (True, False, False)
+    core_says(page, hold_after=True)
+    assert hold_after_shown(page) == (False, True, True)
+    core_says(page, hold_after=False)
+    assert hold_after_shown(page) == (True, False, False)
+
+
+def test_ctrl_h_holds_after_this_run_and_takes_it_back(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue")
+    page.screen.shown.key(Qt.Key.Key_H, CTRL)
     until(lambda: queue_calls(page, "hold_after"), what="hold_after")
     assert queue_calls(page, "hold_after") == [("hold_after", True)]
     core_says(page, hold_after=True)
-    assert visible_one(page, "holdAfterSwitch").property("checked") is True
-    click_on(page, "holdAfterSwitch")
-    until(lambda: len(queue_calls(page, "hold_after")) == 2, what="second hold_after")
+    page.screen.shown.key(Qt.Key.Key_H, CTRL)
+    until(lambda: len(queue_calls(page, "hold_after")) == 2, what="the undo")
     assert queue_calls(page, "hold_after")[1] == ("hold_after", False)
 
 
-def test_hold_after_this_run_by_space_on_the_switch(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-idle")
-    visible_one(page, "holdAfterSwitch").item().forceActiveFocus(
-        Qt.FocusReason.TabFocusReason
-    )
+def test_ctrl_h_works_with_the_focus_in_the_notes(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue")
+    notes = visible_one(page, "runNotesInput")
+    notes.item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
     page.screen.shown.settle()
-    page.screen.shown.key(Qt.Key.Key_Space)
+    assert page.screen.focus_name() == "runNotesInput"
+    page.screen.shown.key(Qt.Key.Key_H, CTRL)
     until(lambda: queue_calls(page, "hold_after"), what="hold_after")
+    assert queue_calls(page, "hold_after") == [("hold_after", True)]
+    assert str(notes.property("text")) == ""  # no "h" typed
 
 
-def test_a_switch_the_queue_did_not_follow_goes_back_to_what_the_queue_says(
+@pytest.mark.parametrize("state", ["queue-idle", "running"])
+def test_ctrl_h_does_nothing_where_neither_button_is_shown(
+    experiments_screen: Make, state: str
+) -> None:
+    page = form_page(experiments_screen, state)
+    page.screen.shown.key(Qt.Key.Key_H, CTRL)
+    page.screen.shown.settle()
+    assert queue_calls(page, "hold_after") == []
+
+
+def key_labels(page: PageScreen) -> list[str]:
+    found = page.screen.one("experimentPage").property("hints").toVariant()
+    return [str(h["label"]) for h in found]
+
+
+def test_the_running_states_key_bar_says_hold_after_and_undo(
     experiments_screen: Make,
 ) -> None:
-    page = form_page(experiments_screen, "queue-idle")
-    click_on(page, "holdAfterSwitch")
-    until(lambda: queue_calls(page, "hold_after"), what="hold_after")
-    page.screen.shown.settle()
-    assert visible_one(page, "holdAfterSwitch").property("checked") is False
+    page = form_page(experiments_screen, "queue")
+    assert "hold after" in key_labels(page) and "undo hold" not in key_labels(page)
+    core_says(page, hold_after=True)
+    assert "undo hold" in key_labels(page) and "hold after" not in key_labels(page)
 
 
 def test_the_header_and_the_status_line_say_which_run_while_the_queue_is_on(
@@ -693,19 +780,16 @@ def test_start_is_replaced_by_its_line_while_the_queue_is_on(
 ) -> None:
     page = form_page(experiments_screen, state)
     assert page.screen.items("startButton") == []
-    if state == "queue":
-        assert text_of(page, "queueRunningLine") == "The queue is running: add to it"
-    else:  # held: the queue card says why, the header says nothing
-        assert page.screen.items("queueRunningLine") == []
+    assert page.screen.items("queueRunningLine") == []  # gone: the note says it
 
 
 def test_start_comes_back_when_the_queue_is_off(experiments_screen: Make) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    assert page.screen.items("queueRunningLine") == []
+    assert text_of(page, "addToQueueNote") == "Run several, one after the other"
     assert page.screen.items("startButton") != []
     core_says(page, on=True, position=1, total=3)
     assert page.screen.items("startButton") == []
-    assert text_of(page, "queueRunningLine") == "The queue is running: add to it"
+    assert text_of(page, "addToQueueNote") == "Adds to the running queue"
     core_says(page, on=False, position=None, total=None)
     assert page.screen.items("startButton") != []
 
@@ -734,7 +818,7 @@ def test_add_to_queue_still_works_while_the_queue_is_running(
             AMBER,
             "plain",
         ),
-        ("queue-held-asked", "Held after this run, as you asked", AMBER, "accent"),
+        ("queue-held-point", "Held here, as you asked", AMBER, "accent"),
     ],
 )
 def test_a_held_queue_says_why_in_its_tone_with_continue_and_clear(
@@ -1136,3 +1220,282 @@ def test_a_refused_series_is_said_on_the_page(
     said = refuse(page, "addSeries", code, detail)
     assert said.endswith(words)
     assert said.startswith("Could not add")
+
+
+# 4. hold points in the list (M6.3): rows of their own, H and the menu on a run, the series checkbox
+
+
+def holds_of(page: PageScreen) -> list[Any]:
+    draw(page)
+    return page.screen.items("queueHold")
+
+
+def focus_hold(page: PageScreen, nth: int) -> None:
+    holds_of(page)[nth].item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    page.screen.shown.settle()
+    assert page.screen.focus_name() == "queueHold"
+
+
+def test_a_hold_point_is_a_divider_of_its_own_and_does_not_count_as_waiting(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    assert len(holds_of(page)) == 2
+    assert [r[0] for r in rows(page)] == [1, 2, 3]  # the numbers skip the holds
+    assert count_text(page) == "3 waiting"
+    for hold in holds_of(page):
+        assert str(hold.named_below("holdLabel").property("text")) == "Hold here"
+        assert hold.named_below("holdLabel").property("color").name() == AMBER
+        button = hold.named_below("removeHoldButton")
+        assert button.property("label") == "Remove the hold"
+    # the entries come in this order: hold, run, run, hold, run
+    kinds = [str(e["kind"]) for e in page.screen.shown.bridges.queue.entries]
+    assert kinds == ["hold", "run", "run", "hold", "run"]
+
+
+def test_the_x_of_a_hold_point_removes_it(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    focus_hold(page, 1)
+    page.screen.click(holds_of(page)[1].named_below("removeHoldButton"))
+    until(lambda: queue_calls(page, "remove"), what="a remove")
+    assert queue_calls(page, "remove") == [("remove", 11)]
+
+
+def test_delete_on_a_hold_point_removes_it_and_alt_arrows_move_it(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    focus_hold(page, 0)
+    page.screen.shown.key(Qt.Key.Key_Delete)
+    until(lambda: queue_calls(page, "remove"), what="a remove")
+    assert queue_calls(page, "remove") == [("remove", 10)]
+    page.screen.shown.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
+    page.screen.shown.key(Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+    until(lambda: len(queue_calls(page, "move")) == 2, what="two moves")
+    assert queue_calls(page, "move") == [("move", 10, 1), ("move", 10, -1)]
+
+
+def test_a_hold_point_shows_its_keys_while_it_has_the_keyboard(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    focus_hold(page, 0)
+    draw(page)
+    assert holds_of(page)[0].named_below("keysLine").property("visible")
+
+
+def test_the_arrows_walk_through_hold_points_too_and_the_entries_are_one_tab_stop(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    focus_hold(page, 0)
+    page.screen.shown.key(Qt.Key.Key_Down)
+    until(lambda: focused_position(page) == 1, what="the first run")
+    page.screen.shown.key(Qt.Key.Key_Down)
+    until(lambda: focused_position(page) == 2, what="the second run")
+    page.screen.shown.key(Qt.Key.Key_Down)
+    until(lambda: page.screen.focus_name() == "queueHold", what="the hold between")
+    page.screen.shown.key(Qt.Key.Key_Down)
+    until(lambda: focused_position(page) == 3, what="the third run")
+    stops = [
+        h
+        for h in (*page.screen.items("queueRow"), *holds_of(page))
+        if h.property("activeFocusOnTab")
+    ]
+    assert len(stops) == 1
+
+
+def test_h_on_a_run_puts_a_hold_above_it(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue")
+    focus_row(page, 2)
+    page.screen.shown.key(Qt.Key.Key_H)
+    until(lambda: queue_calls(page, "add_hold"), what="a hold")
+    assert queue_calls(page, "add_hold") == [("add_hold", 2)]
+
+
+def test_h_on_a_run_with_a_hold_above_takes_it_away(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    focus_row(page, 3)  # the hold before the third run
+    page.screen.shown.key(Qt.Key.Key_H)
+    until(lambda: queue_calls(page, "remove"), what="the hold removed")
+    assert queue_calls(page, "remove") == [("remove", 11)]
+    assert queue_calls(page, "add_hold") == []
+
+
+def test_h_on_the_first_run_agrees_with_the_hold_at_the_top(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    focus_row(page, 1)
+    page.screen.shown.key(Qt.Key.Key_H)
+    until(lambda: queue_calls(page, "remove"), what="the top hold removed")
+    assert queue_calls(page, "remove") == [("remove", 10)]
+
+
+def test_a_held_h_does_it_once_and_ctrl_h_on_a_row_is_not_the_rows(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue")
+    focus_row(page, 2)
+    page.screen.shown.key(Qt.Key.Key_H, CTRL)
+    page.screen.shown.settle()
+    assert queue_calls(page, "add_hold") == []
+
+
+def test_the_row_keys_line_says_h_hold_before(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue-idle")
+    focus_row(page, 1)
+    draw(page)
+    keys = row(page, 1).named_below("keysLine")
+    assert keys.property("visible")
+    caps = [
+        str(c.property("text"))
+        for c in row(page, 1).item().findChildren(QObject)
+        if c.property("text") == "hold before"
+    ]
+    assert caps == ["hold before"]
+
+
+def row_menus(page: PageScreen, position: int) -> list[dict[str, Any]]:
+    """The menu of the run at `position` as plain data: {opened, texts}. (It is a child of its
+    row; no wrapper is kept past a turn of the event loop.)"""
+    owner = row(page, position).item()
+    return [
+        {
+            "opened": bool(m.property("opened")),
+            "texts": [
+                str(i.get("text", ""))
+                for i in m.property("items").toVariant()
+                if not i.get("separator")
+            ],
+        }
+        for m in owner.findChildren(QObject, "queueRowMenu")
+    ]
+
+
+def menu_is_open(page: PageScreen, position: int) -> bool:
+    return any(m["opened"] for m in row_menus(page, position))
+
+
+def open_row_menu(page: PageScreen, position: int) -> list[str]:
+    """The ⋯ menu of the run at `position`, opened by the Menu key: what it lists."""
+    focus_row(page, position)
+    page.screen.shown.key(Qt.Key.Key_Menu)
+    until(lambda: menu_is_open(page, position), what="the row menu")
+    page.screen.shown.settle()
+    return next(m["texts"] for m in row_menus(page, position) if m["opened"])
+
+
+def test_the_row_menu_lists_edit_hold_move_and_remove(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue-idle")
+    assert open_row_menu(page, 2) == [
+        "Edit",
+        "Hold before this run",
+        "Move up",
+        "Move down",
+        "Remove",
+    ]
+
+
+def test_the_row_menu_says_remove_the_hold_when_there_is_one(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-holds")
+    assert open_row_menu(page, 3)[1] == "Remove the hold before this run"
+
+
+@pytest.mark.parametrize(
+    ("downs", "call"),
+    [
+        (0, ("take", 2)),
+        (1, ("add_hold", 2)),
+        (2, ("move", 2, -1)),
+        (3, ("move", 2, 1)),
+        (4, ("remove", 2)),
+    ],
+)
+def test_each_item_of_the_row_menu_asks_the_queue(
+    experiments_screen: Make, downs: int, call: tuple[Any, ...]
+) -> None:
+    page = form_page(experiments_screen, "queue-idle")
+    open_row_menu(page, 2)
+    for _ in range(downs):
+        page.screen.shown.key(Qt.Key.Key_Down)
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: queue_calls(page, call[0]), what=f"{call[0]} asked")
+    assert queue_calls(page, call[0]) == [call]
+
+
+def test_the_more_button_of_a_run_opens_its_menu(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen, "queue-idle")
+    focus_row(page, 2)
+    draw(page)
+    page.screen.click(row(page, 2).named_below("moreButton"))
+    until(
+        lambda: menu_is_open(page, 2),
+        what="the menu opened by the button",
+    )
+
+
+def test_the_series_sheet_has_wait_for_me_between_runs_off_each_time_it_opens(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen)
+    series_says(page, ((0.1, 0.2, 0.3), None))
+    open_series(page)
+    wait = page.screen.find("seriesWaitBetween")
+    assert wait.property("label") == "Wait for me between runs"
+    assert wait.property("checked") is False
+    page.screen.click(wait)
+    until(lambda: page.screen.find("seriesWaitBetween").property("checked"), what="on")
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    until(
+        lambda: not page.screen.find("seriesDialog").property("opened"), what="closed"
+    )
+    open_series(page)
+    assert page.screen.find("seriesWaitBetween").property("checked") is False
+
+
+def test_the_checkbox_goes_to_the_queue_with_the_series(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen)
+    series_says(page, ((0.1, 0.2, 0.3), None))
+    open_series(page)
+    type_series(page, "0.1:0.3:0.1")
+    page.screen.click(page.screen.find("seriesWaitBetween"))
+    until(lambda: page.screen.find("seriesWaitBetween").property("checked"), what="on")
+    page.screen.click(page.screen.find("seriesAdd"))
+    until(lambda: queue_calls(page, "add_series"), what="the series added")
+    assert queue_calls(page, "add_series")[0][4] is True
+
+
+def test_a_series_without_the_checkbox_asks_for_no_waiting(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen)
+    series_says(page, ((0.1, 0.2, 0.3), None))
+    open_series(page)
+    type_series(page, "0.1:0.3:0.1")
+    page.screen.click(page.screen.find("seriesAdd"))
+    until(lambda: queue_calls(page, "add_series"), what="the series added")
+    assert queue_calls(page, "add_series")[0][4] is False
+
+
+def test_the_preview_says_holding_between_them_with_the_checkbox_and_two_or_more(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen)
+    series_says(page, ((0.1, 0.2, 0.3), None))
+    open_series(page)
+    type_series(page, "0.1:0.3:0.1")
+    holding = page.screen.find("seriesHolding")
+    assert holding.property("visible") is False
+    page.screen.click(page.screen.find("seriesWaitBetween"))
+    until(
+        lambda: page.screen.find("seriesHolding").property("visible"), what="the line"
+    )
+    assert page.screen.find("seriesHolding").property("text") == (
+        "3 runs, holding between them"
+    )
+    assert preview_text(page).startswith("That makes 3 runs")

@@ -85,6 +85,9 @@ Nella lista dei canali di un ruolo è lo stesso.
 | <kbd>←</kbd> <kbd>→</kbd> | Sul grafico, leggono il punto precedente o successivo. <kbd>Home</kbd> e <kbd>End</kbd> vanno al primo e all'ultimo. |
 | <kbd>L</kbd> | Sul grafico, scala logaritmica. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Nella coda, spostano la voce. <kbd>Canc</kbd> la toglie, <kbd>↵</kbd> la riporta nel modulo. |
+| <kbd>H</kbd> | Su una voce della coda, attendi prima di essa: mette un punto di attesa subito sopra, o lo toglie. |
+| <kbd>Ctrl H</kbd> | Mentre una coda va, **Attendi dopo questa misura**{.ui}; quando è impostata, **Annulla**{.ui}. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Canc</kbd> | Su un punto di attesa, lo spostano in su o in giù, o lo tolgono. |
 | <kbd>Ctrl ↵</kbd> | In **Note**{.ui}, le salva e avvia. |
 | <kbd>End</kbd> | Nel registro, va all'ultima riga. <kbd>Ctrl C</kbd> copia le righe selezionate, <kbd>Ctrl A</kbd> le seleziona tutte. |
 

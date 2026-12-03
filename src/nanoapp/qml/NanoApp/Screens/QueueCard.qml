@@ -46,9 +46,37 @@ Rectangle {
             Queue.clear()
     }
 
+    // The number on the run's row at `index`: runs only, hold points skipped.
+    function placeOf(index) {
+        let count = 0
+        for (let i = 0; i <= index && i < root.entries.length; i++) {
+            if (root.entries[i].kind !== "hold")
+                count++
+        }
+        return count
+    }
+    // A row (or hold point) of entry `id` got or lost the focus.
+    function rowFocus(item, id, index) {
+        if (!item.activeFocus)
+            return
+        root.focusedId = id
+        root.focusedIndex = index
+        root.tabIndex = index
+        root.reveal(item.parent)
+    }
+
+    // A row of entry `id` was made: it takes the focus if it is the one that waited for it.
+    function rowMade(item, id) {
+        if (root.wantId === id) {
+            root.wantId = -1
+            Qt.callLater(() => item.forceActiveFocus(Qt.TabFocusReason))
+        }
+    }
+
+
     // Focus on row `index` of the list, if it is made.
     function focusRow(index) {
-        const row = repeater.itemAt(index)
+        const row = (repeater.itemAt(index) as Loader)?.item
         if (row)
             row.forceActiveFocus(Qt.TabFocusReason)
     }
@@ -191,47 +219,50 @@ Rectangle {
                 Repeater {
                     id: repeater
                     model: root.entries
-
-                    delegate: AppQueueRow {
-                        id: row
+                    // A run is a row, a hold point a divider; the focus things are the same for both.
+                    delegate: Loader {
+                        id: slot
                         required property var modelData
                         required property int index
-                        objectName: "queueRow"
-                        onMoveRequested: by => Queue.move(row.modelData.id, by)
-                        onRemoveRequested: Queue.remove(row.modelData.id)
-                        onEditRequested: Queue.edit(row.modelData.id)
-                        position: row.index + 1
-                        experiment: row.modelData.title
-                        parameters: ExperimentWords.differs(row.modelData.differs)
-                        tagText: row.modelData.next ? qsTr("next") : ""
-                        // one Tab stop for the whole list: the row it is at
-                        activeFocusOnTab: row.index === root.tabIndex
-
-                        onActiveFocusChanged: {
-                            if (!row.activeFocus)
-                                return
-                            root.focusedId = row.modelData.id
-                            root.focusedIndex = row.index
-                            root.tabIndex = row.index
-                            root.reveal(row)
+                        readonly property bool hold: slot.modelData.kind === "hold"
+                        sourceComponent: slot.hold ? holdPoint : runRow
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                
+                        Component {
+                            id: runRow
+                            AppQueueRow {
+                                id: row
+                                objectName: "queueRow"
+                                onMoveRequested: by => Queue.move(slot.modelData.id, by)
+                                onRemoveRequested: Queue.remove(slot.modelData.id)
+                                onEditRequested: Queue.edit(slot.modelData.id)
+                                onHoldRequested: row.holdAbove ? Queue.removeHold(slot.modelData.id) : Queue.addHold(slot.modelData.id)
+                                position: root.placeOf(slot.index)
+                                holdAbove: slot.index > 0 && root.entries[slot.index - 1]?.kind === "hold"
+                                experiment: slot.modelData.title
+                                parameters: ExperimentWords.differs(slot.modelData.differs)
+                                tagText: slot.modelData.next ? qsTr("next") : ""
+                                // one Tab stop for the whole list: the row it
+                                activeFocusOnTab: slot.index === root.tabIndex
+                                onActiveFocusChanged: root.rowFocus(row, slot.modelData.id, slot.index)
+                                Component.onCompleted: root.rowMade(row, slot.modelData.id)
+                            }
                         }
-                        Component.onCompleted: {
-                            if (root.wantId === row.modelData.id) {
-                                root.wantId = -1
-                                Qt.callLater(() => row.forceActiveFocus(Qt.TabFocusReason))
+                        Component {
+                            id: holdPoint
+                            AppQueueHold {
+                                id: point
+                                objectName: "queueHold"
+                                onMoveRequested: by => Queue.move(slot.modelData.id, by)
+                                onRemoveRequested: Queue.remove(slot.modelData.id)
+                                activeFocusOnTab: slot.index === root.tabIndex
+                                onActiveFocusChanged: root.rowFocus(point, slot.modelData.id, slot.index)
+                                Component.onCompleted: root.rowMade(point, slot.modelData.id)
                             }
                         }
                     }
                 }
-            }
-        }
-        AppSwitch {
-            objectName: "holdAfterSwitch"
-            label: qsTr("Hold after this run")
-            checked: Queue.holdAfter
-            onToggled: {
-                Queue.setHoldAfter(checked)
-                checked = Qt.binding(() => Queue.holdAfter)
             }
         }
         AppButton {

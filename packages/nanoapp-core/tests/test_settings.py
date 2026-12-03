@@ -496,3 +496,28 @@ def test_a_bad_other_language_is_dropped_alone(tmp_path: Path, caplog, code) -> 
     assert load_settings(tmp_path) == AppSettings(last_user="a", language="it")
     (warning,) = _warnings(caplog)
     assert "other_language" in warning.getMessage()
+
+
+def test_queue_notifications_default_to_on_are_saved_only_when_off_and_round_trip(
+    tmp_path: Path,
+) -> None:
+    assert AppSettings().queue_notifications is True
+    save_settings(tmp_path, AppSettings())
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert "queue_notifications" not in data
+    save_settings(tmp_path, AppSettings(queue_notifications=False))
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["queue_notifications"] is False
+    assert load_settings(tmp_path) == AppSettings(queue_notifications=False)
+
+
+@pytest.mark.parametrize("value", ["no", 0, [False]])
+def test_a_bad_queue_notifications_loads_as_on_with_one_warning(
+    tmp_path: Path, caplog, value: object
+) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"format": 1, "queue_notifications": value}), encoding="utf-8"
+    )
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(tmp_path).queue_notifications is True
+    assert len(caplog.records) == 1

@@ -25,6 +25,7 @@ NAMES = (
     "Experiments",
     "Run",
     "Queue",
+    "Notifier",
 )
 
 

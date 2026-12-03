@@ -461,8 +461,8 @@ RUN_VIEWS = (
     "run-form run-form-wrong run-form-blocked run-form-away run-starting run-running "
     "run-running-noprogress run-paused run-stopping run-making-safe run-done run-stopped "
     "run-failed run-notsafe run-lost run-awake run-nosave "
-    "queue queue-idle queue-held-stopped queue-held-failed queue-held-refused "
-    "queue-held-notsafe queue-held-asked series "
+    "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
+    "queue-held-notsafe queue-held-point series series-wait "
     "leaving-run leaving-queue leaving-stopping leaving-stuck"
 ).split()
 
@@ -475,7 +475,7 @@ def test_every_state_of_the_run_fake_has_a_picture() -> None:
         assert views, state
         assert views[0] in RUN_VIEWS, (state, views)
     assert set(RUN_VIEWS) <= set(shots.VIEWS)
-    assert len(RUN_VIEWS) == len(set(RUN_VIEWS)) == len(_run_fake.STATES) + 1
+    assert len(RUN_VIEWS) == len(set(RUN_VIEWS)) == len(_run_fake.STATES) + 2
 
 
 def test_the_run_views_say_what_they_show() -> None:
@@ -490,6 +490,8 @@ def test_the_run_views_say_what_they_show() -> None:
     assert "click:detailsButton" in shots.VIEWS["run-failed"].steps
     assert shots.VIEWS["series"].dialog == "seriesDialog"
     assert shots.VIEWS["series"].run == "form"
+    assert shots.VIEWS["series-wait"].dialog == "seriesDialog"
+    assert "click:seriesWaitBetween" in shots.VIEWS["series-wait"].steps
     assert shots.VIEWS["queue-held-refused"].run == "queue-held-refused"
     for name in ("leaving-run", "leaving-queue", "leaving-stopping", "leaving-stuck"):
         view = shots.VIEWS[name]

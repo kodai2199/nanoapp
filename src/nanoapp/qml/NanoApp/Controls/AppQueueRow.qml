@@ -13,14 +13,17 @@ RowControl {
     property string experiment
     property string parameters
     property string tagText
+    // a hold point sits right above this run: H and the menu take it away instead of putting one
+    property bool holdAbove: false
 
     signal moveRequested(int by)
     signal removeRequested
     signal editRequested
+    signal holdRequested
 
     implicitHeight: body.implicitHeight + Theme.space2 * 2
     leftPadding: Theme.space3
-    rightPadding: Theme.space3
+    rightPadding: Theme.space3 + Theme.controlHeightSmall // room for the ⋯ button, laid over the right end
     topPadding: Theme.space2
     bottomPadding: Theme.space2
     accessibleTitle: position + ". " + experiment + " " + parameters
@@ -28,7 +31,10 @@ RowControl {
     Layout.fillWidth: true
     Layout.minimumWidth: 0
 
+    hasMenu: true
+    menuLabel: qsTr("More for this run")
     onActivated: editRequested()
+    onMenuRequested: where => menu.openAt(root, where)
     Keys.onUpPressed: event => {
         event.accepted = (event.modifiers & Qt.AltModifier) !== 0
         if (event.accepted)
@@ -41,6 +47,14 @@ RowControl {
     }
     // a held Delete would empty the queue entry by entry: only its first press removes
     Keys.onDeletePressed: event => { if (!event.isAutoRepeat) removeRequested() }
+    // H toggles the hold point above this run (a held key does it once)
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_H && event.modifiers === Qt.NoModifier) {
+            if (!event.isAutoRepeat)
+                holdRequested()
+            event.accepted = true
+        }
+    }
 
     background: Rectangle {
         radius: Theme.radiusMedium
@@ -60,11 +74,21 @@ RowControl {
 
         spacing: Theme.space1
 
-        RowLayout {
-            spacing: Theme.space2
+        // the tag rides the first line while title, values and tag all fit in it; if not it drops to a line of
+        // its own under the title, so it never takes room from them
+        GridLayout {
+            id: first
+
+            readonly property bool tagBelow: position.Layout.preferredWidth + experimentLabel.implicitWidth
+                + parametersText.implicitWidth + tag.implicitWidth + columnSpacing * 3 > width
+
+            columns: 4
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space1
             Layout.fillWidth: true
 
             Text {
+                id: position
                 objectName: "position"
                 text: root.position
                 color: Theme.textMuted
@@ -74,6 +98,7 @@ RowControl {
                 Layout.preferredWidth: Math.max(Theme.space3, implicitWidth)
             }
             AppLabel {
+                id: experimentLabel
                 objectName: "experiment"
                 text: root.experiment
                 role: "strong"
@@ -81,6 +106,7 @@ RowControl {
                 Layout.fillWidth: true
             }
             Text {
+                id: parametersText
                 objectName: "parameters"
                 text: root.parameters
                 elide: Text.ElideRight
@@ -92,47 +118,94 @@ RowControl {
                 Layout.minimumWidth: 0
             }
             AppTag {
+                id: tag
                 objectName: "tag"
+                Layout.row: first.tagBelow ? 1 : 0
+                Layout.column: first.tagBelow ? 1 : 3
+                Layout.columnSpan: first.tagBelow ? 2 : 1
                 visible: root.tagText !== ""
                 text: root.tagText
                 tone: "success"
             }
         }
-        RowLayout {
+        Flow {
             objectName: "keysLine"
             visible: root.focusShown
-            spacing: Theme.space1
+            spacing: Theme.space1 * 2
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.space3 + Theme.space2
+            Layout.preferredWidth: 0 // wraps at the row's width, never widens it
+            Layout.minimumWidth: 0
 
+        RowLayout {
+            spacing: Theme.space1
             AppKeys {
                 keys: [KeyLabels.alt, "↑", "↓"]
                 small: true
             }
             AppLabel {
-                text: qsTr("move") + " ·"
+                text: qsTr("move")
                 role: "detail"
             }
+        }
+        RowLayout {
+            spacing: Theme.space1
             AppKeys {
                 keys: [KeyLabels.del]
                 small: true
             }
             AppLabel {
-                text: qsTr("remove") + " ·"
+                text: qsTr("remove")
                 role: "detail"
+            }
+        }
+        RowLayout {
+            spacing: Theme.space1
+            AppKeys {
+                keys: [KeyLabels.h]
+                small: true
             }
             AppLabel {
-                objectName: "editLink"
-                text: qsTr("Edit")
+                text: qsTr("hold before")
                 role: "detail"
-                color: Theme.accentText
-                font.weight: Theme.weightBold
-                Layout.fillWidth: true
-
-                TapHandler {
-                    onTapped: root.editRequested()
-                }
             }
+        }
+        AppLabel {
+            objectName: "editLink"
+            text: qsTr("Edit")
+            role: "detail"
+            color: Theme.accentText
+            font.weight: Theme.weightBold
+
+            TapHandler {
+                onTapped: root.editRequested()
+            }
+        }
+        }
+    }
+
+    AppMenu {
+        id: menu
+        objectName: "queueRowMenu"
+        items: [
+            { id: "edit", text: qsTr("Edit"), keys: [KeyLabels.enter], iconName: "pencil" }, // lint-ok: the id of a menu entry, not shown
+            { id: "hold", text: root.holdAbove ? qsTr("Remove the hold before this run") : qsTr("Hold before this run"), keys: [KeyLabels.h] }, // lint-ok: the id of a menu entry, not shown
+            { separator: true },
+            { id: "up", text: qsTr("Move up"), keys: [KeyLabels.alt, "↑"] }, // lint-ok: the id of a menu entry, not shown
+            { id: "down", text: qsTr("Move down"), keys: [KeyLabels.alt, "↓"] }, // lint-ok: the id of a menu entry, not shown
+            { separator: true },
+            { id: "remove", text: qsTr("Remove"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" } // lint-ok: the id of a menu entry, not shown
+        ]
+        onTriggered: itemId => {
+            if (itemId === "edit")
+                root.editRequested()
+            else if (itemId === "hold")
+                root.holdRequested()
+            else if (itemId === "up")
+                root.moveRequested(-1)
+            else if (itemId === "down")
+                root.moveRequested(1)
+            else if (itemId === "remove")
+                root.removeRequested()
         }
     }
 }

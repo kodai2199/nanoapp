@@ -8,7 +8,7 @@ from itertools import combinations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QRectF, Qt
 
 from tests.experiment_page_support import PageScreen, form_offer, open_page, open_run
 from tests.experiments_screen_support import Make
@@ -80,7 +80,6 @@ def test_the_queue_states_overlap_and_clip_nothing(
             "queueHeldText",
             "continueButton",
             "clearQueueButton",
-            "holdAfterSwitch",
             "runQueueButton",
             "queueList",
         )
@@ -100,6 +99,67 @@ def test_the_queue_states_overlap_and_clip_nothing(
     buttons = {n: rect_of(page, n) for n in ("addToQueueButton", "addSeriesButton")}
     disjoint({**buttons, "queueCard": card})
     inside_window(screen)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_card_with_hold_points_keeps_rows_and_holds_apart_inside_the_card(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "queue-holds", size=size)
+    speak(page, language)
+    draw(page)
+    screen = page.screen
+    inside_window(screen)
+    card = rect_of(page, "queueCard")
+    entries = {
+        f"{kind}{i}": QRectF(h.rect_in(screen.one("experimentBody")))
+        for kind in ("queueRow", "queueHold")
+        for i, h in enumerate(screen.items(kind))
+    }
+    assert len(entries) == 5
+    inside(entries, card)
+    disjoint(entries)
+    # a hold's x and its label stay whole inside it
+    for hold in screen.items("queueHold"):
+        box = hold.rect_in(screen.one("experimentBody"))
+        for name in ("holdLabel", "removeHoldButton"):
+            part = hold.named_below(name).rect_in(screen.one("experimentBody"))
+            assert QRectF(box).adjusted(-1, -1, 1, 1).contains(QRectF(part)), name
+        button = hold.named_below("removeHoldButton")
+        assert button.property("implicitWidth") <= button.width() + 2
+    # the header: the hold row and Pause and Stop stay inside it and apart
+    header = QRectF(
+        screen.one("experimentHeader").rect_in(screen.one("experimentHeader"))
+    )
+    parts = {
+        name: QRectF(screen.one(name).rect_in(screen.one("experimentHeader")))
+        for name in ("holdRow", "pauseButton", "stopButton")
+    }
+    inside(parts, header)
+    disjoint(parts)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_a_focused_run_row_keeps_its_keys_line_inside_it(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "queue-holds", size=size)
+    speak(page, language)
+    draw(page)
+    screen = page.screen
+    row = screen.items("queueRow")[1]
+    row.item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    screen.shown.settle()
+    draw(page)
+    box = QRectF(row.rect_in(screen.one("experimentBody")))
+    keys = QRectF(row.named_below("keysLine").rect_in(screen.one("experimentBody")))
+    assert box.adjusted(-1, -1, 1, 1).contains(keys), (keys, box)
+    link = QRectF(row.named_below("editLink").rect_in(screen.one("experimentBody")))
+    assert box.adjusted(-1, -1, 1, 1).contains(link), (link, box)
+    more = QRectF(row.named_below("moreButton").rect_in(screen.one("experimentBody")))
+    assert not more.adjusted(1, 1, -1, -1).intersects(link), (more, link)
 
 
 def scene_rect(page: PageScreen, name: str) -> QRectF:
@@ -206,3 +266,32 @@ def test_more_than_one_run_is_said_and_seen_without_scrolling_at_1280_by_800(
     for name in ("queueActions", "addToQueueNote", "addSeriesNote", "addSeriesButton"):
         rect = rect_of(page, name)
         assert body.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, body)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_next_tag_never_takes_room_from_the_title_or_the_values(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "queue-holds", size=size)
+    speak(page, language)
+    draw(page)
+    row = page.screen.items("queueRow")[0]
+    body = page.screen.one("experimentBody")
+    title = row.named_below("experiment")
+    values = row.named_below("parameters")
+    tag = row.named_below("tag")
+    assert tag.item().isVisible()
+    # neither is cut: the title and the values paint whole, whatever the tag does
+    for text in (title, values):
+        assert text.item().width() >= text.property("implicitWidth") - 1, text
+    first = QRectF(title.rect_in(body))
+    mark = QRectF(tag.rect_in(body))
+    inline = mark.top() < first.bottom()
+    assert inline == (
+        size[0] >= 1400
+    )  # the narrow card puts it under, the wide keeps it
+    if inline:  # on the first line, after the values
+        assert mark.left() >= QRectF(values.rect_in(body)).right() - 1
+    else:  # under them, left-aligned with the title
+        assert abs(mark.left() - first.left()) <= 1

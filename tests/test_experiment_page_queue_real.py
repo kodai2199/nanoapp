@@ -49,8 +49,8 @@ def dialog_prop(keys: Keys, name: str, prop: str) -> Any:
     return keys.shown.find(name).property(prop)
 
 
-def add_the_series(keys: Keys) -> None:
-    """Add a series…, the parameter `stop`, three values, Add."""
+def add_the_series(keys: Keys, values: str = VALUES, wait: bool = False) -> None:
+    """Add a series…, the parameter `stop`, the values, "Wait for me between runs" if `wait`, Add."""
     keys.tab_to("addSeriesButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
@@ -74,14 +74,26 @@ def add_the_series(keys: Keys) -> None:
     keys.wait(
         lambda: keys.focus_in("seriesValuesInput"), "the focus back in the values"
     )
-    keys.type_over(VALUES)
+    keys.type_over(values)
     keys.wait(
         lambda: str(dialog_prop(keys, "seriesPreview", "text")).startswith(
-            "That makes 3 runs"
+            f"That makes {len(values.split(','))} runs"
         ),
         "the preview",
     )
     assert dialog_prop(keys, "seriesAdd", "enabled")
+    if wait:  # Tab to the switch, Space, and back to the values for Enter
+        keys.key(Qt.Key.Key_Tab)
+        keys.wait(lambda: keys.focus_in("seriesWaitBetween"), "the focus on the switch")
+        keys.key(Qt.Key.Key_Space)
+        keys.wait(
+            lambda: dialog_prop(keys, "seriesWaitBetween", "checked") is True,
+            "waiting on",
+        )
+        keys.key(Qt.Key.Key_Backtab)
+        keys.wait(
+            lambda: keys.focus_in("seriesValuesInput"), "the focus back in values"
+        )
     keys.key(Qt.Key.Key_Return)
     keys.wait(
         lambda: not dialog_prop(keys, "seriesDialog", "opened"), "the dialog closed"
@@ -150,4 +162,54 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         shown.bridges.shell.leaveProject()
         until(lambda: not bench.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
+    assert shown.warnings == []
+
+
+def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
+    start_app: Start,
+    tmp_path: Path,
+    worker_token: str,  # noqa: F811
+) -> None:
+    ctx = make_context(tmp_path)
+    shown = start_app(context=ctx)
+    keys = Keys(shown)
+    bench = ready_bench(shown, ctx)
+    pids = set(bench._live.pids())
+    try:
+        run = keys.run
+        queue = shown.bridges.queue
+        until(
+            lambda: any(
+                o["ref"] == REF and o["canStart"]
+                for o in shown.bridges.experiments.offers
+            ),
+            what="startable",
+        )
+        open_page(keys)
+        add_the_series(keys, "0.5, 1.0", wait=True)
+        # run, hold, run: two runs wait, one hold sits between them
+        keys.wait(lambda: queue.waiting == 2, "two runs in the queue")
+        assert [e["kind"] for e in queue.entries] == ["run", "hold", "run"]
+        keys.wait(lambda: len(keys.shown_items("queueHold")) == 1, "a hold in the card")
+        keys.tab_to("runQueueButton")
+        keys.key(Qt.Key.Key_Return)
+        # run 1 goes, then the queue holds at the point
+        keys.wait(lambda: queue.held.get("code") == "point", "the queue holds")
+        keys.wait(lambda: not run.busy, "run 1 over")
+        assert run.state == "done" and run.points == POINTS[0]
+        assert keys.text("queueHeldText") == "Held here, as you asked"
+        assert queue.waiting == 1
+        # Continue by key starts run 2, which is the last
+        keys.tab_to("continueButton")
+        keys.key(Qt.Key.Key_Return)
+        keys.wait(lambda: not queue.held and run.busy, "run 2 goes")
+        keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
+        assert run.state == "done" and run.points == POINTS[1]
+        assert queue.waiting == 0 and not queue.held
+        keys.wait(lambda: keys.shown_items("queueHold") == [], "no hold left")
+    finally:
+        pids |= set(bench._live.pids())
+        shown.bridges.shell.leaveProject()
+        until(lambda: not bench.active, what="left")
+        assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
     assert shown.warnings == []

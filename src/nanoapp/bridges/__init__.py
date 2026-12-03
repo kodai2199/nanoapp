@@ -21,6 +21,7 @@ from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
+from nanoapp.bridges.notifier import Notifier
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
@@ -71,6 +72,7 @@ class Bridges:
     experiments: Experiments
     run: Run
     queue: Queue
+    notifier: Notifier | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
@@ -133,6 +135,7 @@ _NAMES = (
     "Experiments",
     "Run",
     "Queue",
+    "Notifier",
 )
 
 
@@ -180,6 +183,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     runs.declared_from(experiments)
     run = Run(context, shell, bench, experiments, runs)
     queue = Queue(context, shell, bench, experiments, run)
+    notifier = Notifier(lambda: context.settings)
     _follow_tidying(projects, runs, finder, language)
     language.engine = engine
     for shown in (bench, runs, experiments, run, queue):  # the author texts they show
@@ -196,6 +200,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         experiments,
         run,
         queue,
+        notifier,
     )
     if engine is not None:
         _register_types()
@@ -214,6 +219,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     experiments,
                     run,
                     queue,
+                    notifier,
                 ),
             )
         )

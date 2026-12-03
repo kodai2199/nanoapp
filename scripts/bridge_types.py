@@ -116,6 +116,7 @@ def build() -> dict[str, str]:
         Finder,
         Projects,
         Language,
+        Notifier,
         PlotFeed,
         Queue,
         Run,
@@ -147,6 +148,7 @@ def build() -> dict[str, str]:
         Queue,
     ):
         lines += _component(cls, Bridge, True)
+    lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`
     lines += _component(
         PlotFeed, None, True, singleton=False
     )  # created by QML, not a singleton

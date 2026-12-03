@@ -161,6 +161,22 @@ AppDialog {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.borderWidth
         }
+        AppSettingRow {
+            title: qsTr("Queue")
+            Layout.topMargin: Theme.space3
+            Layout.bottomMargin: Theme.space3
+            AppSwitch {
+                objectName: "queueNotificationsSwitch"
+                label: qsTr("Tell me when the queue holds or ends")
+                checked: Settings.queueNotifications
+                onToggled: Settings.setQueueNotifications(checked)
+            }
+        }
+        Rectangle {
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.borderWidth
+        }
         ColumnLayout {
             spacing: Theme.space2
             Layout.fillWidth: true

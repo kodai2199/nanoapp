@@ -1359,6 +1359,7 @@ class Run(Bridge):
             self._new_run(view)
         if view.state == "idle" and view.started is None and shown.started is None:
             busy = self._starting
+            self._let_go(busy)
             self._set(busy=busy, locked=busy)
             return
         now = self.clock()
@@ -1370,6 +1371,7 @@ class Run(Bridge):
         done = view.done or 0
         total = view.total or 0
         busy = bool(view.busy) or self._starting
+        self._let_go(busy)
         self._set(
             state=view.state,
             busy=busy,
@@ -1410,6 +1412,14 @@ class Run(Bridge):
                 if key not in self._told:
                     self._told.add(key)
                     self.ended.emit(view.state)
+
+    def _let_go(self, busy: bool) -> None:
+        """A run (or a start) is over: the check from before it is stale, and the core can
+        still hold the control for the ending's listeners. Start waits for a fresh check
+        rather than coming on for a moment and being refused `run-active`."""
+        if self._d["busy"] and not busy:
+            self._form_ok = False
+            self._schedule()
 
     def _new_run(self, view: Any) -> None:
         """A run began: what the last one left is cleared (plots, log, result)."""

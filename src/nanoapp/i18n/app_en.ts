@@ -90,7 +90,30 @@
     </message>
 </context>
 <context>
+    <name>AppQueueHold</name>
+    <message>
+        <source>Hold here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove the hold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AppQueueRow</name>
+    <message>
+        <source>More for this run</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>move</source>
         <translation type="unfinished"></translation>
@@ -100,7 +123,31 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>hold before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove the hold before this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold before this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -857,10 +904,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The queue is running: add to it</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Resume</source>
         <translation type="unfinished"></translation>
     </message>
@@ -897,11 +940,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>hold after</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>undo hold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after run %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add to queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Run several, one after the other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds to the running queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1294,6 +1361,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Held here, as you asked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1371,10 +1442,6 @@
     </message>
     <message>
         <source>Cannot start: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Held after this run, as you asked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3289,10 +3356,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Hold after this run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Run the queue</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3310,6 +3373,28 @@
     <message>
         <source>Keep it</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>QueueTelling</name>
+    <message>
+        <source>Run %1 of %2 waits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue held</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n runs</source>
+        <translation>
+            <numerusform>%n run</numerusform>
+            <numerusform>%n runs</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -3646,6 +3731,22 @@
     </message>
     <message>
         <source>safety not recorded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Held · </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paused · </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run %1 of %2 · </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running · </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4126,6 +4227,17 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Wait for me between runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n runs, holding between them</source>
+        <translation>
+            <numerusform>%n run, holding between them</numerusform>
+            <numerusform>%n runs, holding between them</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4206,6 +4318,14 @@
     </message>
     <message>
         <source>PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tell me when the queue holds or ends</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

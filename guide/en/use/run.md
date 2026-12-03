@@ -141,7 +141,7 @@ To make several runs one after another, line them up.
 ![A queue of runs](../assets/pictures/queue.png)
 
 Each time a run ends as **Done**, NanoApp starts the next entry. The status line says where you are, for example "Run 2 of 5". While
-the queue is on, **Start**{.ui} is hidden and the page says **The queue is running: add to it**; you can still add entries.
+the queue is on, **Start**{.ui} is hidden; **Add to queue**{.ui} says **Adds to the running queue**, and you can still add entries.
 
 Each entry in the list has keys: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it, <kbd>Del</kbd> removes it, and <kbd>↵</kbd> (or
 **Edit**{.ui}) takes it out of the queue and back into the form, to change and add again. You cannot edit while a run goes.
@@ -159,6 +159,11 @@ To measure the same thing at many values of one parameter, press **Add a series�
 
 The queue gets one entry for each value, with the other values and the notes as they stand in the form.
 
+Turn on **Wait for me between runs**{.ui} (off at first) to have the queue wait between each two runs: the line under the field then
+reads "3 runs, holding between them", and the series goes in as run, hold, run, hold, run. See [Hold points](#hold-points).
+
+![A series that waits for you](../assets/pictures/series-wait.png)
+
 ### When the queue waits {#hold}
 
 The queue goes on only after a run that ended as **Done**. If a run is stopped by you, fails, or ends **NOT safe**, or if the next entry
@@ -168,11 +173,42 @@ cannot start (for example, the bench is not ready), the queue waits and says why
 - **Continue**{.ui}: look at the bench again, and start the next entry;
 - **Clear the queue**{.ui}: drop what waits. NanoApp asks first when more than one entry waits (**Keep it**{.ui} cancels).
 
-**Hold after this run**{.ui} is a switch that makes the queue wait once, on purpose. With it on, the queue waits when the run that is
-going ends as **Done** and entries are still waiting, and says **Held after this run, as you asked**. Press **Continue**{.ui} to go on.
-The switch turns itself off once the queue has waited, or has finished, so you set it again if you want another pause.
+To make the queue wait where you choose, put a hold point in it: see [Hold points](#hold-points).
 
 Pressing **Stop**{.ui} while the queue runs stops the run and makes the queue wait, with its entries kept. If you leave the
 project, the queue is switched off and its entries are dropped; NanoApp tells you how many before it lets you leave.
+
+### Hold points {#hold-points}
+
+A hold point is a line in the queue, between two runs, that says **Hold here**{.ui}. When the queue reaches it, the queue waits
+and says **Held here, as you asked**. Press **Continue**{.ui}: the hold point goes and the next run starts.
+
+![A queue with two hold points](../assets/pictures/queue-holds.png)
+
+- To wait before an entry, press <kbd>H</kbd> on it, or choose **Hold before this run**{.ui} in its **⋯** menu. Press <kbd>H</kbd> again
+  (or choose **Remove the hold before this run**{.ui}) to take it away.
+- A hold point moves and goes like an entry: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it, <kbd>Del</kbd> (or its **×**) removes it.
+  It is not a run, so **3 waiting** counts runs only. Two hold points never sit side by side, and when no run waits, the
+  hold points go too.
+- While a queue runs, **Hold after this run**{.ui} (<kbd>Ctrl H</kbd>), beside **Pause**{.ui} and **Stop**{.ui}, puts a hold
+  point at the top of the list, before the next run. The page then says "Holds after run 2 of 5"; **Undo**{.ui}
+  (<kbd>Ctrl H</kbd> again) takes it back. It is the same as <kbd>H</kbd> on the first entry.
+- **Clear the queue**{.ui} drops the hold points with the runs.
+
+### When you are away from the window {#queue-tells}
+
+Whenever the queue waits, for any reason (a hold point, **Stop**{.ui}, a failure, a run that is not safe, a run that cannot start):
+
+- the window title starts with "Held · ", so the taskbar and the window switcher say it;
+- the taskbar entry asks for attention until you come back to the window (it flashes on Windows, bounces on macOS and is marked
+  urgent on Linux);
+- a notification says what happened, for example "Queue held: Run 3 of 5 waits. Held here, as you asked." Click it to bring
+  NanoApp forward. It comes only when NanoApp is not the window in front.
+
+When the queue ends, you get the same, with "Queue done" and the number of runs. A run on its own is not announced. While a run or
+the queue goes, the title also tells the state: "Running · ", "Paused · ", "Run 2 of 5 · ", and then the plain title again.
+
+**Tell me when the queue holds or ends**{.ui} in [Settings](settings.md#settings) is on at first. Off, the notification stops; the
+title and the taskbar still change.
 
 Next: [look at your runs](runs.md).

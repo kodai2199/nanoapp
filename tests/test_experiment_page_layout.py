@@ -24,7 +24,7 @@ pytest_plugins = (
 
 SIZES = [(960, 640), (1120, 700), (1400, 800)]
 LANGUAGES = ["en", "it"]
-STATES = ["form", "running", "done", "failed", "notsafe", "queue"]
+STATES = ["form", "running", "done", "failed", "notsafe", "queue", "queue-holds"]
 BUTTON_NAME = re.compile(r"(Button|Action)$")
 
 
@@ -128,7 +128,7 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
             "pauseButton",
             "stopButton",
             "startLineRow",
-            "queueRunningLine",
+            "holdRow",
         )
         if screen.items(name)
     }

@@ -53,3 +53,4 @@ AppSwitch 1.0 AppSwitch.qml
 AppTextArea 1.0 AppTextArea.qml
 AppRunRow 1.0 AppRunRow.qml
 AppQueueRow 1.0 AppQueueRow.qml
+AppQueueHold 1.0 AppQueueHold.qml

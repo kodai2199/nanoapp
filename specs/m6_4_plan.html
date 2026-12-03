@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
 
 <header class="space-y-4">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4 plan</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-12-03</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4 plan</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">Approved, D11 added</span><span class="badge badge-outline">2026-12-03</span></div>
   <h1 class="text-4xl font-bold">M6.4 · The plan</h1>
   <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m6_4_flexible_plugins.html">M6.4 Flexible plugins</a> (version 1.0, answered) gets built: ten steps on <code>m6-4-flexible-plugins</code>, one pull request.</p>
 </header>
@@ -73,6 +73,7 @@
       <tr><th>D7</th><td><b>Versions:</b> SDK 0.6.0, protocol 3, manifest <code>format = 2</code>. The core still reads format 1 and talks protocol 2 to an old worker that uses none of the new calls. The first-party plugins are re-synced to 0.6</td><td>R13; plugins are separate environments and may lag</td></tr>
       <tr><th>D8</th><td><b>SourceMeter’s words</b> (its label, the “0.000 V” zero log) move into its kind declaration, in both languages, and the per-kind <code>case</code>s in <code>BenchWords</code> and <code>ExperimentWords</code> go</td><td>R2: no kind written into QML</td></tr>
       <tr><th>D9</th><td><b>Plot data:</b> a family (<code>by</code>) or a several-curve plot is fed by the same point stream, split in Python (the bridge), with one series per curve and at most 24 curves before the rest fold into “others”. A map is a <code>QQuickPaintedItem</code> fed with cell values, drawn into an image, with three colour scales and a colour bar; PNG export renders the same item</td><td>Qt Graphs has no 2D heat map; one painted image stays fast at 200 × 200 cells</td></tr>
+      <tr><th>D11</th><td><b>A kind’s safety is declared as data, and one generic walk runs it.</b> A kind gives its setting (setter), its <code>level</code> (the getter), its <code>bound</code> (the limit on the setting’s size), <code>max_step</code>/<code>step_delay</code> for a walk, the <code>zero</code> value, and optionally a <code>safe</code> driver method. <code>SourceMeter</code> becomes these declarations: setter <code>set_voltage</code>, level <code>measure_voltage</code>, bound <code>max_voltage</code>. The SDK’s walk and the core’s live bench (set by hand, Zero, zero at the end) use the declaration rather than <code>SourceMeter</code> by name. The core sends the driver’s declaration with each binding, so an experiment’s copy of a kind (Q1 a) never decides how a channel walks</td><td>Today the core’s live bench knows only <code>SourceMeter</code> (<code>live.py</code> imports kinds by name; <code>max_voltage</code> and <code>set_voltage</code> are written into it). A plugin kind would get no limits and no walk. Found while writing step 1, 3 Dec</td></tr>
       <tr><th>D10</th><td><b>The proof plugins:</b> <code>plugins/sim-lock-in</code> is first-party (its own environment and lock file, like <code>sim-source-meter</code>). The two experiments (<i>lock-in sweep</i>, <i>pulses</i>) and an SDK 0.5 plugin are test plugins in <code>packages/nanoapp-core/tests/plugins/</code></td><td>Q6 a; the lab gets a simulated lock-in to try the bench with</td></tr>
     </tbody>
   </table></div>
@@ -145,7 +146,8 @@
 </script>
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-03T13:00:00Z", "summary": "First draft, for approval" },
- { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-03T14:00:00Z", "summary": "Approved: Start" }]
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-03T14:00:00Z", "summary": "Approved: Start" },
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-03T15:00:00Z", "summary": "D11: kinds' safety as data, one generic walk" }]
 </script>
 </body>
 </html>

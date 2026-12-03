@@ -54,7 +54,9 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(make_rig):
     rig = make_rig().open()
     gate = rig.role("gate")
     assert gate.kind == "SourceMeter"
-    assert gate.needed_by[0] == "Sweep" and "Transfer curve" in gate.needed_by
+    # in plugin order; "Pulses" (another plugin) also needs a source meter
+    assert {"Pulses", "Sweep", "Transfer curve"} <= set(gate.needed_by)
+    assert gate.needed_by.index("Sweep") < gate.needed_by.index("Transfer curve")
     assert rig.role("inst").kind == "Raw"
     assert rig.role("inst").needed_by == ("Asks",)
     stage = rig.role("stage")  # a role class the SDK does not know
@@ -295,6 +297,11 @@ def test_a_plugin_not_for_this_system_is_a_problem_on_its_instrument(
     assert "not for" in rig.instrument_view("m1").problem
 
 
+def _meters(view):
+    """What the search found from the simulated source meter driver."""
+    return [f for f in view.search.found if f.driver == "sim-source-meter"]
+
+
 def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     off = make_rig().open()
     off.live.search()
@@ -306,13 +313,14 @@ def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     on.live.search()
     assert on.view().search.searching
     view = on.wait_until(
-        lambda v: not v.search.searching and len(v.search.found) == 2,
+        lambda v: not v.search.searching and len(_meters(v)) == 2,
         what="the search to find both meters",
     )
-    assert sorted(f.address for f in view.search.found) == ["SIM::1", "SIM::2"]
+    assert sorted(f.address for f in _meters(view)) == ["SIM::1", "SIM::2"]
     assert all(f.simulated for f in view.search.found)
+    count = len(view.search.found)  # the simulated lock-in answers too
     on.live.search()  # again: a new search, the old results are replaced
-    on.wait_until(lambda v: not v.search.searching and len(v.search.found) == 2)
+    on.wait_until(lambda v: not v.search.searching and len(v.search.found) == count)
 
 
 def test_cancel_search_ends_it(make_rig):

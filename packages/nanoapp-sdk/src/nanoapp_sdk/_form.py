@@ -30,7 +30,7 @@ import inspect
 from ._text import check_text
 from .errors import DeclarationError, ParameterError
 from .experiment import Layout, LayoutError, Plot, _check_columns, _check_plots
-from .params import check_values
+from .params import _matches, check_value
 
 
 class PluginError(Exception):
@@ -46,15 +46,18 @@ class PluginError(Exception):
 
 class Pick:
     """One picked channel of a role: ``role``, ``index`` (None for a single role),
-    ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None).
+    ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None)
+    and ``at_end`` ("zero" or "hold": how the run leaves the channel; the pick's own, else
+    its role's first ending).
     """
 
-    def __init__(self, role, index, channel, kind, settings, fields=()):
+    def __init__(self, role, index, channel, kind, settings, fields=(), at_end="zero"):
         self.role = role
         self.index = index
         self.channel = channel
         self.kind = kind
         self.settings = settings
+        self.at_end = at_end
         self._fields = tuple(fields)
 
     def field(self, setting: str | None = None) -> str:
@@ -125,146 +128,233 @@ def _refuse(message: str, field: str | None):
     return error
 
 
-def _blame(attempt, given: dict) -> str | None:
-    """The first key of ``given`` after which ``attempt(prefix of given)`` is refused, or None.
+def _check_each(specs, given: dict) -> tuple:
+    """Check every one of ``specs`` on its own: ``(values, [(name, message)])``.
 
-    The checkers raise on their first fault without saying which value it was; the form
-    needs the field, so the values are offered one more at a time.
+    ``check_values`` stops at the first fault without saying which value it was; a form
+    needs the field at fault, and all of them. An unknown name is a problem on itself; a
+    parameter whose ``when`` does not hold is left out and what was given for it ignored,
+    as ``check_values`` does; a file parameter with no value is a problem on itself. A bad
+    value is a problem on its parameter, which then counts as its default (None for a file).
     """
-    for count in range(1, len(given) + 1):
-        try:
-            attempt(dict(list(given.items())[:count]))
-        except ParameterError:
-            return list(given)[count - 1]
-    return None
+    by_name = {spec["name"]: spec for spec in specs}
+    problems = [
+        (key, f"unknown parameter '{key}'; parameters are: {', '.join(by_name)}")
+        for key in given
+        if key not in by_name
+    ]
+    found: dict = {}  # name -> (shown, value)
+
+    def resolve(spec):
+        name = spec["name"]
+        if name in found:
+            return found[name]
+        found[name] = (False, None)  # a loop shows nothing; declarations refuse loops
+        when = spec.get("when")
+        if when is not None:
+            other = by_name.get(when["name"])
+            shown, value = resolve(other) if other is not None else (False, None)
+            if not shown or not _matches(value, when["values"]):
+                return found[name]
+        if name in given:
+            try:
+                value = check_value(spec, given[name])
+            except ParameterError as error:
+                problems.append((name, str(error)))
+                value = spec.get("default")
+        elif spec["type"] == "file":
+            problems.append((name, f"parameter '{name}' needs a file"))
+            value = None
+        else:
+            value = spec["default"]
+        found[name] = (True, value)
+        return found[name]
+
+    values = {}
+    for spec in specs:
+        shown, value = resolve(spec)
+        if shown:
+            values[spec["name"]] = value
+    return values, problems
 
 
-def check_parameters(spec, values: dict | None) -> dict:
-    """``check_values`` for the parameters of ``spec``; a refusal carries ``.field``.
-
-    The field is the parameter at fault: an unknown name, the value that does not fit, or
-    a file parameter left without one.
-    """
-    values = {} if values is None else values
-    if not isinstance(values, dict):
-        raise _refuse("'params' must be an object", None)
+def _settings(spec, role, given, label: str) -> tuple:
+    """``(settings, [(field, message)])`` for one pick: the object, or every fault."""
+    each = settings_class(spec, role.name) if role.settings else None
+    if each is None:
+        if given:
+            return None, [
+                (
+                    label,
+                    f"'{label}': the instrument takes no settings; got {', '.join(given)}",
+                )
+            ]
+        return None, []
+    if given is not None and not isinstance(given, dict):
+        return None, [(label, f"'{label}': settings must be an object; got {given!r}")]
+    given = given or {}
+    names = [s["name"] for s in role.settings]
+    _values, found = _check_each(role.settings, given)
+    if found:
+        return None, [
+            (
+                label if name not in names else f"{label}.{name}",
+                f"'{label}': {message}",
+            )  # an unknown setting has no field of its own: the pick is at fault
+            for name, message in found
+        ]
     try:
-        return check_values(spec.parameters, values)
+        return each.from_values(given), []
     except ParameterError as error:
-        names = [p["name"] for p in spec.parameters]
-        field = next((key for key in values if key not in names), None)
-        if field is None:
-            field = _blame(lambda part: check_values(spec.parameters, part), values)
-        if field is None:
-            field = next(
-                (p["name"] for p in spec.parameters if p["type"] == "file"), None
-            )
-        raise _refuse(str(error), field) from None
+        return None, [(label, f"'{label}': {error}")]
 
 
 def role_settings(spec, role, given, label: str):
     """The checked ``Settings`` object of one pick, or None for a role without settings.
 
     ``given`` is the plain dict of the pick (or None); ``label`` names the pick in messages.
-    A refusal carries ``.field``: ``label``, or ``label.setting`` for the setting at fault.
+    A refusal carries ``.field``: ``label``, or ``label.setting`` for a setting at fault.
     """
-    each = settings_class(spec, role.name) if role.settings else None
-    if each is None:
-        if given:
-            raise _refuse(
-                f"'{label}': the instrument takes no settings; got {', '.join(given)}",
-                label,
+    settings, problems = _settings(spec, role, given, label)
+    if problems:
+        field, message = problems[0]
+        raise _refuse(message, field)
+    return settings
+
+
+def collect_form(spec, values, roles) -> tuple:
+    """``(form, problems)`` for the offered parameters and picks; ``problems`` is every fault.
+
+    ``problems`` is ``[{"field", "message"}]``: parameters first, then roles, each in the
+    order of the declaration; ``field`` is "" for ``values`` or ``roles`` that is not an
+    object. ``form`` is None when a parameter is at fault (or ``values``/``roles`` is not
+    an object); when only picks are, it is a ``Form`` without them: a required role not
+    picked is None and a bad pick is left out of its list, so ``layout`` can still be tried.
+    """
+    problems: list = []
+
+    def add(field, message):
+        problems.append({"field": field or "", "message": message})
+
+    given = {} if values is None else values
+    if not isinstance(given, dict):
+        add(None, "'params' must be an object")
+    chosen = {} if roles is None else roles
+    if not isinstance(chosen, dict):
+        add(None, "'roles' must be an object")
+    if problems:
+        return None, problems
+    checked, found = _check_each(spec.parameters, given)
+    for name, message in found:
+        add(name, message)
+    names = [role.name for role in spec.roles]
+    for key in chosen:
+        if key not in names:
+            add(
+                key,
+                f"'{key}' is not an instrument of this experiment; "
+                f"its instruments are: {', '.join(names) or 'none'}",
             )
-        return None
-    if given is not None and not isinstance(given, dict):
-        raise _refuse(f"'{label}': settings must be an object; got {given!r}", label)
-    try:
-        return each.from_values(given)
-    except ParameterError as error:
-        names = [s["name"] for s in role.settings]
-        given = given or {}
-        field = next((key for key in given if key not in names), None)
-        if field is not None:
-            field = label  # an unknown setting has no field of its own
-        else:
-            field = _blame(each.from_values, given)
-            field = label if field is None else f"{label}.{field}"
-        raise _refuse(f"'{label}': {error}", field) from None
+    picks = {
+        role.name: _picks(spec, role, chosen.get(role.name), add) for role in spec.roles
+    }
+    if found:
+        return None, problems
+    parameters = {p["name"]: checked.get(p["name"]) for p in spec.parameters}
+    return Form(parameters, picks), problems
 
 
 def build_form(spec, values: dict | None, roles: dict | None) -> Form:
-    """The ``Form`` of ``spec`` for parameter values and picked channels.
+    """The ``Form`` of ``spec`` for these parameter values and picked channels.
 
     ``values`` are checked like a run's (``check_values``: defaults fill in, a hidden
-    parameter is left out). Refused with ``ParameterError`` naming the role: a role that
-    does not exist, a required one not picked, a pick of the wrong shape, a list outside
-    its ``min`` and ``max``, a pick without ``channel`` and ``kind``, settings that do not
-    fit. The error's ``field`` attribute is the field of the form it is about.
+    parameter is left out). Refused with a ``ParameterError`` naming the first fault: a role
+    that does not exist, a required one not picked, a pick of the wrong shape or kind, a
+    list outside its ``min`` and ``max``, a pick without ``channel`` and ``kind``, settings
+    that do not fit. The error's ``field`` attribute is the field of the form it is about;
+    ``collect_form`` gives every fault instead.
     """
-    checked = check_parameters(spec, values)
-    given = {} if roles is None else roles
-    if not isinstance(given, dict):
-        raise _refuse("'roles' must be an object", None)
-    names = [role.name for role in spec.roles]
-    for key in given:
-        if key not in names:
-            raise _refuse(
-                f"'{key}' is not an instrument of this experiment; "
-                f"its instruments are: {', '.join(names) or 'none'}",
-                key,
-            )
-    picks = {role.name: _picks(spec, role, given.get(role.name)) for role in spec.roles}
-    parameters = {p["name"]: checked.get(p["name"]) for p in spec.parameters}
-    return Form(parameters, picks)
+    form, problems = collect_form(spec, values, roles)
+    if problems:
+        raise _refuse(problems[0]["message"], problems[0]["field"] or None)
+    return form
 
 
-def _picks(spec, role, given):
+def _picks(spec, role, given, add):
     name = role.name
     if role.shape == "list":
         if given is None:
             given = []
         if not isinstance(given, list):
-            raise _refuse(
-                f"'{name}' takes a list of instruments; got {type(given).__name__}",
+            add(
                 name,
+                f"'{name}' takes a list of instruments; got {type(given).__name__}",
             )
+            return []
         count = len(given)
         if count < role.min:
-            raise _refuse(
-                f"'{name}': {count} picked; it needs at least {role.min}", name
-            )
+            add(name, f"'{name}': {count} picked; it needs at least {role.min}")
         if role.max is not None and count > role.max:
-            raise _refuse(
-                f"'{name}': {count} picked; it takes at most {role.max}", name
-            )
-        return [_pick(spec, role, index, item) for index, item in enumerate(given)]
+            add(name, f"'{name}': {count} picked; it takes at most {role.max}")
+        found = [
+            _pick(spec, role, index, item, add) for index, item in enumerate(given)
+        ]
+        return [pick for pick in found if pick is not None]
     if given is None:
-        if role.shape == "optional":
-            return None
-        raise _refuse(
-            f"instrument '{name}' ({role.kind.__name__}) is not picked; "
-            "pick a channel for it",
-            name,
-        )
+        if role.shape != "optional":
+            add(
+                name,
+                f"instrument '{name}' ({role.kind.__name__}) is not picked; "
+                "pick a channel for it",
+            )
+        return None
     if isinstance(given, list):
-        raise _refuse(f"'{name}' takes one instrument, not a list", name)
-    return _pick(spec, role, None, given)
+        add(name, f"'{name}' takes one instrument, not a list")
+        return None
+    return _pick(spec, role, None, given, add)
 
 
-def _pick(spec, role, index, item) -> Pick:
+def _pick(spec, role, index, item, add) -> Pick | None:
     label = role.name if index is None else f"{role.name}[{index}]"
     if (
         not isinstance(item, dict)
         or not isinstance(item.get("channel"), str)
         or not isinstance(item.get("kind"), str)
     ):
-        raise _refuse(
-            f'\'{label}\' must be {{"channel": text, "kind": text}}; got {item!r}',
+        add(
             label,
+            f"'{label}' must be "
+            + '{"channel": text, "kind": text}'
+            + f"; got {item!r}",
         )
-    settings = role_settings(spec, role, item.get("settings"), label)
+        return None
+    if item["kind"] != role.kind.__name__:
+        add(
+            label,
+            f"'{label}': picked as {item['kind']}, but the instrument is "
+            f"a {role.kind.__name__}",
+        )
+        return None
+    ending = item.get("at_end")
+    allowed = tuple(role.at_end)
+    if ending is None:
+        ending = allowed[0] if allowed else "zero"
+    elif ending not in allowed:
+        add(
+            label,
+            f"'{label}': it cannot end as {ending!r}; its endings are: "
+            f"{', '.join(allowed) or 'none'}",
+        )
+        return None
+    settings, found = _settings(spec, role, item.get("settings"), label)
+    for field, message in found:
+        add(field, message)
+    if found:
+        return None
     fields = tuple(s["name"] for s in role.settings)
-    return Pick(role.name, index, item["channel"], item["kind"], settings, fields)
+    return Pick(
+        role.name, index, item["channel"], item["kind"], settings, fields, ending
+    )
 
 
 # -- what the author's functions return ---------------------------------------------------------
@@ -329,7 +419,7 @@ def run_check(spec, form: Form) -> list:
         )
     problems = []
     for field, message in pairs:
-        if field not in form._keys:
+        if not isinstance(field, str) or field not in form._keys:
             raise _misuse(
                 spec.check, "ValueError", f"check returned an unknown field {field!r}"
             )

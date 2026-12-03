@@ -49,6 +49,7 @@ nanoapp_sdk.params.Param
 nanoapp_sdk.params.Settings
 nanoapp_sdk.params.check_value
 nanoapp_sdk.params.check_values
+nanoapp_sdk.testing.FormError
 nanoapp_sdk.testing.SimSourceMeter
 nanoapp_sdk.testing.check
 nanoapp_sdk.testing.check_plugin
@@ -61,7 +62,9 @@ result.held
 result.layout
 result.log
 result.points
+result.problems
 result.progress
+result.started
 result.state
 result.times
 run.check

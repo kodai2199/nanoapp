@@ -776,7 +776,7 @@ def test_a_sweep_sends_points_progress_and_the_state_last(start, folder):
     core.hello()
     core.on_call = Meter()
     state = run_to_the_end(core)
-    assert state == {"run": 1, "state": "done", "error": None}
+    assert state == {"run": 1, "state": "done", "error": None, "started": True}
     time.sleep(0.2)
     assert core.notices[-1][0] == "run.state"
     batches = [p["points"] for m, p in core.notices if m == "run.points"]
@@ -821,6 +821,7 @@ def test_stop_ends_the_run_as_aborted(start):
         "run": 1,
         "state": "aborted",
         "error": None,
+        "started": True,
     }
 
 

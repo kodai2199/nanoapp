@@ -528,6 +528,11 @@ def experiment(
                 )
             if arg.kind is not arg.POSITIONAL_OR_KEYWORD:
                 refuse(f"'{arg_name}': write it as an ordinary argument")
+            if arg_name == "field":
+                refuse(
+                    "'field': this name is taken by Form.field(name); "
+                    "call the parameter or instrument something else"
+                )
             if isinstance(default, Param):
                 try:
                     parameters.append(default.describe(arg_name, annotation))

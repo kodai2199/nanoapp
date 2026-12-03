@@ -12,9 +12,11 @@ from dataclasses import dataclass, field
 
 from ._form import (
     PluginError,
+    _where,
     build_form,
     layout_parts,
     role_settings,
+    run_check,
     run_layout,
 )
 from ._run import Run
@@ -54,6 +56,10 @@ class Result:
     held: dict = field(
         default_factory=dict
     )  # binding name -> {"value", "unit"} left held
+    started: bool = False  # the experiment function was called (False: refused before)
+    problems: list = field(
+        default_factory=list
+    )  # [{"field", "message"}] the check found, when it refused the run
 
 
 @dataclass
@@ -74,6 +80,7 @@ class Binding:
     settings: object = None  # a Settings object, or None
     at_end: str = "zero"  # "zero" or "hold": how the run leaves the channel
     text: str = ""  # the channel as people read it: "Rack:c1"
+    role_kind: type | None = None  # the experiment's own kind when it is not ``kind``
 
 
 class Link:
@@ -115,13 +122,23 @@ class Link:
 class Port:
     """What an experiment gets for a role argument: the kind's methods, positional only."""
 
-    def __init__(self, kind, link, control, carry=None, settings=None, channel=None):
+    def __init__(
+        self,
+        kind,
+        link,
+        control,
+        carry=None,
+        settings=None,
+        channel=None,
+        at_end="zero",
+    ):
         self._kind = kind
         self._link = link
         self._control = control
         self._carry = carry  # how a call is carried out; None: ``kind.call`` here
         self.settings = settings  # a Settings object, or None
         self.channel = channel  # the channel as people read it: "Rack:c1"
+        self.at_end = at_end  # "zero" or "hold": how the run leaves the channel
 
     def __getattr__(self, method):
         kind = self._kind
@@ -140,7 +157,10 @@ class Port:
             self._control.checkpoint()
             if self._carry is not None:
                 return self._carry(method, args)
-            return kind.call(self._link, method, *args)
+            # the driver's own kind decides the walk, even when the experiment
+            # declares a copy of the kind (it only names the methods)
+            played = getattr(getattr(self._link, "_binding", None), "kind", kind)
+            return played.call(self._link, method, *args)
 
         return call
 
@@ -245,9 +265,25 @@ def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
                 )
             )
 
+    _check_distinct(bindings)
     _set_limits(bindings, arguments, limits)
     _set_endings(spec, bindings, at_end)
     return bindings
+
+
+def _check_distinct(bindings):
+    """One channel serves one binding: two would fight over it, and end it twice."""
+    seen = {}
+    for binding in bindings:
+        if binding.channel is None:
+            continue
+        key = (id(binding.driver), binding.channel)
+        if key in seen:
+            raise ParameterError(
+                f"'{seen[key]}' and '{binding.argument}' are both bound to "
+                f"{binding.text}; bind each channel once"
+            )
+        seen[key] = binding.argument
 
 
 def _given(role, roles: dict) -> list:
@@ -295,17 +331,16 @@ def _bind_one(spec, role, argument, index, given) -> Binding:
             f"'{argument}': {obj!r} is not a driver; use an object of a class "
             "marked with @driver"
         )
+    played = kind
     if not _plays(obj, kind):
-        raise ParameterError(
-            f"'{argument}': driver '{plain(info.name)}' does not play {kind.__name__}"
-        )
+        played = _same_name(argument, info, kind)
     real = ", ".join(info.channels)
     if channel is not None and channel not in info.channels:
         raise ParameterError(
             f"'{argument}': driver '{plain(info.name)}' has no channel {channel!r}; "
             f"its channels are: {real}"
         )
-    if kind.whole_instrument:
+    if played.whole_instrument:
         channel = None
     elif channel is None:
         if len(info.channels) != 1:
@@ -314,12 +349,12 @@ def _bind_one(spec, role, argument, index, given) -> Binding:
                 f"say which: roles={{'{argument}': (driver, '{info.channels[0]}')}}"
             )
         channel = info.channels[0]
-    if not kind.whole_instrument:
-        _check_channel_plays(argument, kind, info, channel)
+    if not played.whole_instrument:
+        _check_channel_plays(argument, played, info, channel)
     text = plain(info.name) if channel is None else f"{plain(info.name)}:{channel}"
     return Binding(
         argument,
-        kind,
+        played,
         obj,
         channel,
         {},
@@ -328,6 +363,28 @@ def _bind_one(spec, role, argument, index, given) -> Binding:
         settings=role_settings(spec, role, settings, argument),
         at_end=role.at_end[0],
         text=text,
+        role_kind=kind,
+    )
+
+
+def _same_name(argument, info, kind):
+    """The kind of the driver that ``kind`` stands for: the same name, a superset of methods.
+
+    A plugin's experiment may declare its own copy of a kind (D3): the driver's
+    declaration, not the copy, decides how the channel walks.
+    """
+    named = [played for played in info.kinds if played.__name__ == kind.__name__]
+    for played in named:
+        if all(method in played.methods for method in kind.methods):
+            return played
+    if named:
+        lacking = [m for m in kind.methods if all(m not in k.methods for k in named)]
+        raise ParameterError(
+            f"'{argument}': driver '{plain(info.name)}' plays {kind.__name__} "
+            f"without {', '.join(lacking)}, which the experiment calls"
+        )
+    raise ParameterError(
+        f"'{argument}': driver '{plain(info.name)}' does not play {kind.__name__}"
     )
 
 
@@ -435,8 +492,11 @@ def arrange(spec, by_role: dict) -> dict:
 
 def play(
     spec, values, ports, control, sink, result, stop_after=None, form=None
-) -> None:
+) -> bool:
     """Run ``spec.func`` on the calling thread and settle ``result.state`` and ``.error``.
+
+    Returns whether the function started: False when the layout was refused or raised
+    first, and then nothing has touched an instrument, so no ending is due.
 
     The part of a run that is the same in one process and in a worker. ``ports`` maps each
     role argument to what the function gets for it (see ``arrange``; the worker's ports
@@ -447,6 +507,7 @@ def play(
     fails the run before any instrument call.
     """
     error = None
+    started = False
     try:
         columns, log_columns = spec.columns, spec.log_columns
         if spec.layout is not None:
@@ -456,17 +517,22 @@ def play(
             columns, _labels, _plots, log_columns = layout_parts(layout)
             sink.layout(layout)
         run = Run(control, columns, sink, stop_after, log_columns)
-        spec.func(run, **ports, **values)
+        # a parameter its ``when`` hides is None, as the form sees it
+        given = {p["name"]: values.get(p["name"]) for p in spec.parameters}
+        started = True
+        spec.func(run, **ports, **given)
     except Aborted:
         pass
     except PluginError as exc:
         error = exc.error
     except Exception as exc:
         error = _run_error(exc)
+    result.started = started
     if control.stop_requested:
         result.state = "aborted"
     elif error is not None:
         result.state, result.error = "failed", error
+    return started
 
 
 def _number(value):
@@ -519,6 +585,29 @@ def _roles_data(spec, bindings) -> dict:
     return data
 
 
+def _vet(spec, form, result) -> bool:
+    """Run the experiment's ``check``; False (with ``result`` failed) if it refuses the run.
+
+    A problem it finds, or an error in the author's check, fails the run before any
+    instrument call, as the worker's ``start`` does.
+    """
+    if spec.check is None:
+        return True
+    try:
+        problems = run_check(spec, form)
+    except PluginError as exc:
+        result.state, result.error = "failed", exc.error
+        return False
+    if problems:
+        shown = "; ".join(f"{p['field']}: {plain(p['message'])}" for p in problems)
+        file, line = _where(spec.check)
+        message = f"the form has problems: {shown}"
+        result.state, result.problems = "failed", problems
+        result.error = RunError("ParameterError", message, file, line, message)
+        return False
+    return True
+
+
 def execute(
     spec,
     params: dict | None,
@@ -533,7 +622,9 @@ def execute(
 
     Before the run: ``check_values`` on ``params`` and ``bind`` (with ``roles``, ``limits``
     and ``at_end``); their ``ParameterError`` is raised to the caller and nothing has been
-    sent to any instrument.
+    sent to any instrument. Then the experiment's ``check``, if it has one: a problem it
+    finds (``result.problems``) or an error in it fails the run, with ``started`` False,
+    before any instrument call and with no ending.
 
     The run: the function receives the ``Run`` and, by name, one port per role argument
     (or None, or a list of ports: see ``bind``) and one value per parameter. A port accepts
@@ -548,7 +639,9 @@ def execute(
     each one that ends "zero", each on its own: a failure there adds the log line ``safe
     state failed: <argument>: <message>`` and does not stop the others; a run that was
     "done" becomes "failed" with that error. A binding that ends "hold" is left as it is,
-    and ``result.held`` says what it was left at (see ``held_state``).
+    and ``result.held`` says what it was left at (see ``held_state``); a value that could
+    not be read is None there and the log says so. When the function never started (the
+    layout was refused or raised), no ending runs at all: no channel was touched.
 
     ``on_event``, if given, is called as ``on_event(kind, payload)`` with kind
     "point", "progress", "log" or "layout" as each happens. The control is ``finish``ed at
@@ -558,24 +651,27 @@ def execute(
     bindings = bind(spec, roles, limits, at_end)
     form = (
         build_form(spec, values, _roles_data(spec, bindings))
-        if spec.layout is not None
+        if spec.layout is not None or spec.check is not None
         else None
     )
     result = Result()
     sink = _Sink(result, on_event)
     try:
+        if not _vet(spec, form, result):
+            return result
         links = [Link(binding, control, sink) for binding in bindings]
         by_role = {}
         for binding, link in zip(bindings, links):
             port = Port(
-                binding.kind,
+                binding.role_kind or binding.kind,
                 link,
                 control,
                 settings=binding.settings,
                 channel=binding.text,
+                at_end=binding.at_end,
             )
             by_role.setdefault(binding.role, []).append(port)
-        play(
+        started = play(
             spec,
             values,
             arrange(spec, by_role),
@@ -588,10 +684,17 @@ def execute(
 
         control.disarm()
         for binding, link in zip(bindings, links):
+            if not started:
+                break  # the function never ran: no channel was touched, none is ended
             if binding.at_end == "hold":
                 held = held_state(binding.kind, link)
                 if held is not None:
                     result.held[binding.argument] = held
+                    if held["value"] is None:
+                        sink.log(
+                            f"held: the value of {binding.argument} is unknown "
+                            "(it could not be read)"
+                        )
                 continue
             try:
                 binding.kind.make_safe(link)

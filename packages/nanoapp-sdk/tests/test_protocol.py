@@ -13,6 +13,7 @@ from nanoapp_sdk._protocol import (
     CallTimeout,
     Channel,
     ChannelClosed,
+    Deferred,
     ProtocolError,
     RemoteError,
     decode,
@@ -132,7 +133,76 @@ def test_remote_error_attributes_and_str():
     assert str(exc) == "boom"
 
 
+def test_a_remote_error_may_carry_data_and_it_crosses_the_wire(pair):
+    assert error_payload(RemoteError("E", "m", None, {"a": [1]}))["data"] == {"a": [1]}
+    assert "data" not in error_payload(RemoteError("E", "m"))
+    assert RemoteError("E", "m").data is None
+
+    def refuse(method, params):
+        raise RemoteError("Refused", "no", "f.py:3", {"problems": [1]})
+
+    a, _ = pair.wire(b={"on_request": refuse})
+    with pytest.raises(RemoteError) as caught:
+        a.request("x", timeout=WAIT)
+    assert caught.value.data == {"problems": [1]} and caught.value.where == "f.py:3"
+
+
 # requests and replies
+
+
+def test_a_deferred_reply_leaves_the_server_free_for_the_next_request(pair):
+    waiting, release = [], threading.Event()
+
+    def handle(method, params):
+        if method == "slow":
+            later = Deferred()
+            waiting.append(later)
+            return later
+        return {"method": method}
+
+    a, _ = pair.wire(b={"on_request": handle})
+    answers = []
+    asker = threading.Thread(
+        target=lambda: answers.append(a.request("slow", timeout=WAIT)), daemon=True
+    )
+    asker.start()
+    assert a.request("quick", timeout=WAIT) == {"method": "quick"}  # not queued
+    assert answers == []
+    threading.Thread(
+        target=lambda: (release.wait(WAIT), waiting[0].done({"n": 1}))
+    ).start()
+    release.set()
+    asker.join(WAIT)
+    assert answers == [{"n": 1}]
+
+
+def test_a_deferred_that_finished_before_the_channel_has_it_still_answers(pair):
+    def handle(method, params):
+        later = Deferred()
+        later.done({"early": True})
+        later.done({"late": True})  # only the first counts
+        return later
+
+    a, _ = pair.wire(b={"on_request": handle})
+    assert a.request("x", timeout=WAIT) == {"early": True}
+
+
+def test_a_deferred_failure_and_an_unencodable_result_are_error_replies(pair):
+    def handle(method, params):
+        later = Deferred()
+        if method == "fail":
+            later.fail(RemoteError("Custom", "boom", None, {"k": 1}))
+        else:
+            later.done({"bad": object()})
+        return later
+
+    a, _ = pair.wire(b={"on_request": handle})
+    with pytest.raises(RemoteError) as caught:
+        a.request("fail", timeout=WAIT)
+    assert (caught.value.type, caught.value.data) == ("Custom", {"k": 1})
+    with pytest.raises(RemoteError) as caught:
+        a.request("encode", timeout=WAIT)
+    assert caught.value.type == "TypeError"
 
 
 def test_a_request_reaches_the_handler_and_its_result_comes_back(pair):

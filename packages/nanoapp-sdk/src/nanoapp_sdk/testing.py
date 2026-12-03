@@ -23,6 +23,7 @@ from nanoapp_sdk.manifest import check_plugin
 from nanoapp_sdk.params import check_values
 
 __all__ = [
+    "FormError",
     "SimSourceMeter",
     "check",
     "check_plugin",
@@ -41,7 +42,8 @@ def run(
     The result has ``state`` ("done", "aborted" or "failed"), ``points`` (a list of
     dicts), ``times`` (for each point, its seconds since the run began), ``log`` (a list
     of lines), ``progress`` and, on failure, ``error`` with the author's own ``file`` and
-    ``line``.
+    ``line``. The experiment's ``check`` runs first: its problems (``result.problems``) or
+    its error fail the run with ``result.started`` False, and no instrument is touched.
 
     ``params`` changes parameters by name. ``roles`` binds instruments:
     ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter
@@ -137,12 +139,45 @@ def _form_of(experiment, params, roles):
     return spec, build_form(spec, values, _roles_data(spec, bindings))
 
 
-def _as_raised(call, spec, form):
+class FormError(Exception):
+    """The author's ``check``, ``layout`` or ``confirm`` returned something unusable.
+
+    The message names the function, its file and line, and what is wrong; ``what``
+    is "check", "layout" or "confirm", and ``file`` and ``line`` say where the function
+    is. (An exception raised *inside* the function is not this: it comes out as it was.)
+
+    Example:
+        >>> from nanoapp_sdk import experiment, testing
+        >>> @experiment(name="Say", columns={"x": "V"}, confirm=lambda form: "Sweep")
+        ... def say(run):
+        ...     run.emit(x=0.0)
+        >>> try:
+        ...     testing.confirm(say)
+        ... except testing.FormError as error:
+        ...     print(error.what, "-", error.message)
+        confirm - confirm must return a list of lines (text); got 'Sweep'
+    """
+
+    def __init__(self, what, name, message, file, line):
+        super().__init__(f"{what} function '{name}' ({file}, line {line}): {message}")
+        self.what = what
+        self.message = message
+        self.file = file
+        self.line = line
+
+
+def _as_raised(call, spec, form, what):
     """``call(spec, form)``; the author's own exception comes out as it was raised."""
     try:
         return call(spec, form)
     except PluginError as error:
-        raise error.__cause__ or error from None
+        if error.__cause__ is not None:
+            raise error.__cause__
+        func = getattr(spec, what)
+        info = error.error
+        raise FormError(
+            what, getattr(func, "__name__", "?"), info.message, info.file, info.line
+        ) from None
 
 
 def check(experiment, *, params=None, roles=None):
@@ -169,7 +204,7 @@ def check(experiment, *, params=None, roles=None):
         []
     """
     spec, form = _form_of(experiment, params, roles)
-    return _as_raised(run_check, spec, form)
+    return _as_raised(run_check, spec, form, "check")
 
 
 def layout(experiment, *, params=None, roles=None):
@@ -189,7 +224,7 @@ def layout(experiment, *, params=None, roles=None):
         ['v0', 'v1', 'v2']
     """
     spec, form = _form_of(experiment, params, roles)
-    return _as_raised(run_layout, spec, form)
+    return _as_raised(run_layout, spec, form, "layout")
 
 
 def confirm(experiment, *, params=None, roles=None):
@@ -208,7 +243,7 @@ def confirm(experiment, *, params=None, roles=None):
         ['Sweep to 2.0 V']
     """
     spec, form = _form_of(experiment, params, roles)
-    return _as_raised(run_confirm, spec, form)
+    return _as_raised(run_confirm, spec, form, "confirm")
 
 
 class _Handle:

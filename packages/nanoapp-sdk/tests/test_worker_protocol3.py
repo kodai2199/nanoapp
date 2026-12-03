@@ -12,7 +12,7 @@ import time
 import pytest
 
 from nanoapp_sdk import _protocol
-from nanoapp_sdk._protocol import Channel, RemoteError, decode
+from nanoapp_sdk._protocol import Channel, decode
 
 WAIT = 5
 
@@ -304,8 +304,9 @@ def test_an_exception_in_confirm_comes_back_as_an_error(start):
     assert reply["error"]["file"].endswith("p3_plugin.py")
 
 
-def test_confirm_refuses_a_bad_parameter_as_an_error_reply(start):
+def test_confirm_with_a_bad_parameter_returns_problems_on_fields(start):
+    # was an error reply (ParameterError); now the shape ``form`` uses
     core = start("p3_plugin:rich")
-    with pytest.raises(RemoteError) as info:
-        core.request("confirm", params={"top": 99}, roles=GOOD)
-    assert info.value.type == "ParameterError"
+    reply = core.request("confirm", params={"top": 99}, roles=GOOD)
+    assert reply["lines"] == [] and "error" not in reply
+    assert [p["field"] for p in reply["problems"]] == ["top"]

@@ -10,6 +10,7 @@ from pathlib import Path
 from nanoapp_sdk import _worker, kinds, manifest
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _run_error, bind, execute
+from nanoapp_sdk._form import layout_parts
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.manifest import ManifestError
 from nanoapp_sdk.params import check_values
@@ -288,24 +289,33 @@ def _run(folder, entry, assignments, wirings=()) -> int:
     check_values(spec.parameters, params)  # refused before anything starts
     bind(spec, roles, None)
 
-    headers = [
-        f"{name} ({unit})" if unit else name for name, unit in spec.columns.items()
-    ]
-    widths = [max(len(header), _MIN_WIDTH) for header in headers]
     show_progress = sys.stderr.isatty()
+    shown = {"columns": dict(spec.columns), "widths": []}
+
+    def header(columns):
+        """Print the header of ``columns`` (name -> unit) and remember how to lay rows."""
+        shown["columns"] = columns
+        heads = [f"{name} ({unit})" if unit else name for name, unit in columns.items()]
+        shown["widths"] = [max(len(head), _MIN_WIDTH) for head in heads]
+        print(line(heads), flush=True)
 
     def line(cells):
-        return "  ".join(cell.rjust(width) for cell, width in zip(cells, widths))
+        return "  ".join(
+            cell.rjust(width) for cell, width in zip(cells, shown["widths"])
+        )
 
     def on_event(kind, payload):
-        if kind == "point":
-            print(line([_cell(payload[name]) for name in spec.columns]), flush=True)
+        if kind == "layout":  # the columns come from the experiment's own function
+            header(layout_parts(payload)[0])
+        elif kind == "point":
+            print(line([_cell(payload[name]) for name in shown["columns"]]), flush=True)
         elif kind == "log":
             print(f"log: {payload}", file=sys.stderr, flush=True)
         elif kind == "progress" and show_progress:
             print(f"[{payload[0]}/{payload[1]}]", file=sys.stderr, flush=True)
 
-    print(line(headers), flush=True)
+    if spec.layout is None:
+        header(spec.columns)
     control = Control()
     outcome = []
     ended = threading.Event()

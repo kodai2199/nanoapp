@@ -39,6 +39,33 @@ point, ``run.layout`` with ``{"run": <id>, "columns": [{"name", "unit", "label"?
 "plots": [...]}`` in the manifest's shapes. In a driver worker ``bind`` items may carry
 ``"at_end"``, and the reply to ``safe`` may carry ``"held": {binding: {"value", "unit"}}``
 beside ``"results"``: the channels left as they are (only when something is held).
+
+Review fixes to protocol 3 (same version). An error reply may carry ``"data"`` (JSON) beside
+``type``, ``message`` and ``where``. Time limits: the author's ``check``, ``layout`` and
+``confirm`` run on a thread of their own, one at a time, and a ``form`` or ``confirm`` that
+takes longer than 5 s is answered as the plugin's error (``{"type": "Timeout", "message":
+"check took longer than 5 s", "file", "line"}``, the file and line of the author's function),
+never left hanging. While one is still running, a new ``form`` or ``confirm`` is answered at
+once with the same shape of error (``type`` "Busy", "the previous check is still running"),
+not queued. ``describe``, ``start`` and ``shutdown`` are answered all the while, and
+``shutdown`` ends the process even then. ``form`` lists every parameter and pick problem
+(not only the first, each on the field at fault, a pick whose ``kind`` is not its role's
+included); ``check`` runs only when there are none, but ``layout`` is still given when it can
+be computed (``null`` when parameters are at fault, or it fails for the problems listed).
+``confirm`` answers ``{"lines": [...]}``, or ``{"lines": [], "problems": [{"field",
+"message"}]}`` (``form``'s shape) when parameters or picks do not fit, or ``{"lines": [],
+"error": {...}}`` when the author's code fails or overruns; a pick's ``"at_end"`` reaches it
+as ``pick.at_end`` (the pick's own, else the role's first ending). ``start`` runs ``check``
+(and ``layout`` when declared) first, under the same limit and before any instrument call;
+a problem, the author's error or an overrun refuses it with an error reply whose ``data`` is
+``{"problems": [...]}`` (plus ``"error": {...}`` for the author's error), and two bindings
+with one name are refused with ``ParameterError``. At the end of input (the core has gone)
+every binding is made safe, ``"hold"`` included, since only the core remembers a hold; the
+worker says so on standard error.
+The final ``run.state`` notice of an experiment worker also carries ``"started": true|false``:
+whether the experiment function was called (false when the layout was refused or raised
+first), so a core can skip making channels safe for a run that never touched them; a
+``start`` refused by ``check`` or ``layout`` sends no notice at all.
 """
 
 import json
@@ -66,11 +93,54 @@ class CallTimeout(Exception):
 class RemoteError(Exception):
     """An error reply from the other side."""
 
-    def __init__(self, type: str, message: str, where: str | None = None):
+    def __init__(
+        self,
+        type: str,
+        message: str,
+        where: str | None = None,
+        data: Any = None,
+    ):
         super().__init__(message)
         self.type = type
         self.message = message
         self.where = where
+        self.data = data  # anything JSON the replying side adds (None when nothing)
+
+
+class Deferred:
+    """What a request handler returns to answer later, from another thread.
+
+    The channel then serves the next request at once; ``done(result)`` or ``fail(exc)``
+    (the first call only) writes the reply. Called before the channel has the object, the
+    outcome waits for it.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._outcome: dict | None = None
+        self._send: Callable[[dict], None] | None = None
+
+    def done(self, result: Any) -> None:
+        self._finish({"result": result})
+
+    def fail(self, exc: BaseException) -> None:
+        self._finish({"error": error_payload(exc)})
+
+    def _finish(self, outcome: dict) -> None:
+        with self._lock:
+            if self._outcome is not None:
+                return
+            self._outcome = outcome
+            send = self._send
+        if send is not None:
+            send(outcome)
+
+    def _attach(self, send: Callable[[dict], None]) -> None:
+        with self._lock:
+            self._send = send
+            outcome = self._outcome
+        if outcome is not None:
+            send(outcome)
 
 
 def encode(message: dict) -> bytes:
@@ -93,7 +163,10 @@ def decode(line: bytes) -> dict:
 def error_payload(exc: BaseException, where: str | None = None) -> dict:
     """The ``error`` member of a reply for an exception."""
     if isinstance(exc, RemoteError):
-        return {"type": exc.type, "message": exc.message, "where": exc.where}
+        payload = {"type": exc.type, "message": exc.message, "where": exc.where}
+        if exc.data is not None:
+            payload["data"] = exc.data
+        return payload
     return {"type": type(exc).__name__, "message": str(exc), "where": where}
 
 
@@ -312,7 +385,10 @@ class Channel:
                     and (where is None or isinstance(where, str))
                 ):
                     self._resolve(
-                        ident, error=RemoteError(error["type"], error["message"], where)
+                        ident,
+                        error=RemoteError(
+                            error["type"], error["message"], where, error.get("data")
+                        ),
                     )
                     return
         raise ProtocolError("a frame of no known shape")
@@ -349,8 +425,20 @@ class Channel:
                     result = self._on_request(method, params)
                 except LookupError as exc:
                     raise RemoteError("UnknownMethod", str(exc) or method) from exc
+                if isinstance(result, Deferred):
+                    result._attach(lambda body, ident=ident: self._answer(ident, body))
+                    continue
                 frame = {"id": ident, "result": result}
                 encode(frame)  # fail here, not half-way through a write
             except Exception as exc:
                 frame = {"id": ident, "error": error_payload(exc)}
             self._reply(frame)
+
+    def _answer(self, ident: int, body: dict) -> None:
+        """Write the reply a ``Deferred`` finished with; one that cannot be encoded fails."""
+        frame = {"id": ident, **body}
+        try:
+            encode(frame)
+        except (TypeError, ValueError) as exc:
+            frame = {"id": ident, "error": error_payload(exc)}
+        self._reply(frame)

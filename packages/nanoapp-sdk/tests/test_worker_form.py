@@ -323,16 +323,15 @@ def test_an_experiment_with_fixed_columns_sends_no_layout(start):
     assert core.count("run.layout") == 0
 
 
-def test_a_layout_the_rules_refuse_fails_the_run_before_any_call(start):
+def test_a_layout_the_rules_refuse_refuses_the_start_before_any_call(start):
+    # was: the run started and failed; now start runs the layout first (M6.4 review B)
     core = start("refused_run")
     core.on_call = Answers()
-    core.request("start", run=1, params={}, roles={"out": pick("A:1")})
-    state = core.wait_notice("run.state")
-    assert state["state"] == "failed"
-    assert (
-        state["error"]["type"] == "LayoutError" and "'y'" in state["error"]["message"]
-    )
-    assert core.on_call.calls == [] and core.count("run.layout") == 0
+    with pytest.raises(RemoteError) as caught:
+        core.request("start", run=1, params={}, roles={"out": pick("A:1")})
+    assert caught.value.type == "LayoutError" and "'y'" in caught.value.message
+    assert core.on_call.calls == []
+    assert core.count("run.layout") == 0 and core.count("run.state") == 0
 
 
 def test_the_kind_names_a_driver_may_be_asked_for_skip_kinds_built_from_data():

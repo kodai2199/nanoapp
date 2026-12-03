@@ -258,7 +258,8 @@ def test_a_hold_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding()
     assert "'a'" in text and "park" in text
 
 
-def test_the_end_of_input_leaves_a_held_channel_alone(monkeypatch):
+def test_the_end_of_input_makes_a_held_channel_safe_too(monkeypatch, capsys):
+    # only the core remembers a hold, and at the end of input the core is gone
     monkeypatch.setattr(_worker, "_LAST_RESORT", 3600)
     made = worker(Rack)
     made._begin(
@@ -267,4 +268,5 @@ def test_the_end_of_input_leaves_a_held_channel_alone(monkeypatch):
     call(made, "a", "set_level", 1.0)
     call(made, "b", "set_level", 2.0)
     made._end_of_input()
-    assert made._driver.levels == {"c1": 0.0, "c2": 2.0}
+    assert made._driver.levels == {"c1": 0.0, "c2": 0.0}
+    assert "'b'" in capsys.readouterr().err

@@ -74,11 +74,21 @@ RowControl {
 
         spacing: Theme.space1
 
-        RowLayout {
-            spacing: Theme.space2
+        // the tag rides the first line while title, values and tag all fit in it; if not it drops to a line of
+        // its own under the title, so it never takes room from them
+        GridLayout {
+            id: first
+
+            readonly property bool tagBelow: position.Layout.preferredWidth + experimentLabel.implicitWidth
+                + parametersText.implicitWidth + tag.implicitWidth + columnSpacing * 3 > width
+
+            columns: 4
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space1
             Layout.fillWidth: true
 
             Text {
+                id: position
                 objectName: "position"
                 text: root.position
                 color: Theme.textMuted
@@ -88,6 +98,7 @@ RowControl {
                 Layout.preferredWidth: Math.max(Theme.space3, implicitWidth)
             }
             AppLabel {
+                id: experimentLabel
                 objectName: "experiment"
                 text: root.experiment
                 role: "strong"
@@ -95,6 +106,7 @@ RowControl {
                 Layout.fillWidth: true
             }
             Text {
+                id: parametersText
                 objectName: "parameters"
                 text: root.parameters
                 elide: Text.ElideRight
@@ -106,7 +118,11 @@ RowControl {
                 Layout.minimumWidth: 0
             }
             AppTag {
+                id: tag
                 objectName: "tag"
+                Layout.row: first.tagBelow ? 1 : 0
+                Layout.column: first.tagBelow ? 1 : 3
+                Layout.columnSpan: first.tagBelow ? 2 : 1
                 visible: root.tagText !== ""
                 text: root.tagText
                 tone: "success"

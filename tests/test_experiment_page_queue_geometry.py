@@ -266,3 +266,32 @@ def test_more_than_one_run_is_said_and_seen_without_scrolling_at_1280_by_800(
     for name in ("queueActions", "addToQueueNote", "addSeriesNote", "addSeriesButton"):
         rect = rect_of(page, name)
         assert body.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, body)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_next_tag_never_takes_room_from_the_title_or_the_values(
+    experiments_screen: Make, size: tuple[int, int], language: str
+) -> None:
+    page = open_run(experiments_screen, "queue-holds", size=size)
+    speak(page, language)
+    draw(page)
+    row = page.screen.items("queueRow")[0]
+    body = page.screen.one("experimentBody")
+    title = row.named_below("experiment")
+    values = row.named_below("parameters")
+    tag = row.named_below("tag")
+    assert tag.item().isVisible()
+    # neither is cut: the title and the values paint whole, whatever the tag does
+    for text in (title, values):
+        assert text.item().width() >= text.property("implicitWidth") - 1, text
+    first = QRectF(title.rect_in(body))
+    mark = QRectF(tag.rect_in(body))
+    inline = mark.top() < first.bottom()
+    assert inline == (
+        size[0] >= 1400
+    )  # the narrow card puts it under, the wide keeps it
+    if inline:  # on the first line, after the values
+        assert mark.left() >= QRectF(values.rect_in(body)).right() - 1
+    else:  # under them, left-aligned with the title
+        assert abs(mark.left() - first.left()) <= 1

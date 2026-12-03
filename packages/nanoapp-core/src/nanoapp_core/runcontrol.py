@@ -610,9 +610,11 @@ class RunControl:
             code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
                 error.code, error.code
             )
-            blocker = Blocker(
-                code, () if code == "bench-busy" else (str(error.args[-1]),)
-            )
+            if code == "held" and isinstance(error.detail, (tuple, list)):
+                detail = tuple(error.detail)  # (role, channel, value, unit)
+            else:
+                detail = () if code == "bench-busy" else (str(error.args[-1]),)
+            blocker = Blocker(code, detail)
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
             ) from None
@@ -1436,6 +1438,7 @@ class RunControl:
             self._live.view(),
             running=running,
             prepared=lambda name: environments.is_ready(name, plugin.folder),
+            roles=request.roles,
         )
         if (
             request.roles is not None

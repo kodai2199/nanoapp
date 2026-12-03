@@ -472,20 +472,24 @@ def _place(text: str, what: str) -> tuple[str, int | None]:
 
 
 def _roles_of(entry, bench, picks, role_settings, endings):
-    """The request's `roles` from `--pick`, `--setting` and `--end`; None without any."""
+    """The request's `roles` from `--pick`, `--setting` and `--end`; None without any.
+    `--pick role=` leaves an optional role empty (a list role: no picks; refused for a role
+    that takes one); `--setting` and `--end` on a list role name the pick: `role[i]`."""
     if not (picks or role_settings or endings):
         return None
     decls = {item.name: item for item in role_decls(entry.declared)}
     channels: dict[str, list[str]] = {}
+    asked: set[str] = set()  # roles a --pick names, even with no channel
     for item in picks:
         name, equals, text = item.partition("=")
-        if not (equals and text):
+        if not equals:
             raise _CliError(f"--pick needs role=instrument:channel; got '{item}'")
         if name not in decls:
             raise _CliError(
                 f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
             )
         channels.setdefault(name, []).extend(c for c in text.split(",") if c)
+        asked.add(name)
     extra: dict[str, dict[int, dict]] = {}  # role -> index -> {"settings", "at_end"}
     for item in role_settings:
         left, equals, text = item.partition("=")
@@ -496,6 +500,10 @@ def _roles_of(entry, bench, picks, role_settings, endings):
         role = decls.get(name)
         if role is None:
             raise _CliError(f"unknown role '{name}'")
+        if role.shape == "list" and index is None:
+            raise _CliError(
+                f"--setting: '{name}' takes several channels; give an index: {name}[0]"
+            )
         spec = next((s for s in role.settings if s["name"] == setting), None)
         if spec is None:
             known = ", ".join(s["name"] for s in role.settings) or "none"
@@ -510,11 +518,26 @@ def _roles_of(entry, bench, picks, role_settings, endings):
         name, index = _place(where, "--end")
         if not (equals and text in ("zero", "hold")) or name not in decls:
             raise _CliError(f"--end needs role[i]=zero|hold; got '{item}'")
+        if decls[name].shape == "list" and index is None:
+            raise _CliError(
+                f"--end: '{name}' takes several channels; give an index: {name}[0]"
+            )
         extra.setdefault(name, {}).setdefault(index or 0, {})["at_end"] = text
         channels.setdefault(name, [])
     roles: dict = {}
     for name, chosen in channels.items():
         role = decls[name]
+        if not chosen and name in asked:  # `--pick role=`: left empty
+            if name in extra:
+                raise _CliError(
+                    f"'{name}' is left empty; it takes no setting or ending"
+                )
+            if role.shape == "one":
+                raise _CliError(
+                    f"--pick {name}= leaves '{name}' empty; it needs a channel"
+                )
+            roles[name] = () if role.shape == "list" else None
+            continue
         if not chosen:  # settings or endings only: the bench's own channels
             chosen = [_channel_text(*target) for target in _offered(role, bench)]
         for index in extra.get(name, {}):
@@ -537,6 +560,28 @@ def _roles_of(entry, bench, picks, role_settings, endings):
         else:
             roles[name] = made[0]
     return roles
+
+
+def _refuse_absent(entry, bench, roles) -> None:
+    """Refuse a run that would use a list item bound to an instrument this PC lacks
+    (`bench.absent`); an item the picks leave out does not matter."""
+    for item in role_decls(entry.declared):
+        if item.shape != "list":
+            continue
+        given = None if roles is None else roles.get(item.name)
+        if roles is not None and item.name in roles:
+            used = {pick.channel for pick in given or ()}
+        else:
+            used = None  # an omitted list role takes every bench channel
+        for index, target in enumerate(bench.lists.get(item.name, ())):
+            label = f"{item.name}[{index}]"
+            if label in bench.absent and (
+                used is None or _channel_text(*target) in used
+            ):
+                raise Refused(
+                    f"{label} is bound to {bench.absent[label]}, "
+                    f"which this PC does not have"
+                )
 
 
 def _run(
@@ -593,6 +638,7 @@ def _run(
     files, assignments = _files(spec, assignments)
     params = {**_params(spec, assignments), **files}
     roles = _roles_of(entry, bench, picks, role_settings, endings)
+    _refuse_absent(entry, bench, roles)
     save = None
     if datafolder is not None:
         if found is None:

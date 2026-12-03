@@ -110,11 +110,13 @@ def test_compose_refuses_one_channel_in_two_roles_by_alias(tmp_path):
         bench.compose(ins, project(tmp_path, text))
 
 
-def test_compose_leaves_out_a_list_channel_whose_instrument_is_missing(tmp_path):
+def test_compose_keeps_a_list_channel_whose_instrument_is_missing(tmp_path):
     ins = instruments()
     del ins["smu1"]
     composed = bench.compose(ins, project(tmp_path, LIST))
-    assert composed.bench.lists == {"sources": (("lockin1", "aux1"),)}
+    # the item keeps its index, as the name written, and is marked absent
+    assert composed.bench.lists == {"sources": (("lockin1", "aux1"), ("smu1", "a"))}
+    assert composed.bench.absent == {"sources[1]": "smu1"}
     assert composed.missing == {"sources[1]": "smu1"}
 
 

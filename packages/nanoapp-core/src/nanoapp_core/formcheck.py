@@ -14,6 +14,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 from nanoapp_sdk._form import _check_each
 from nanoapp_sdk._protocol import RemoteError
@@ -74,8 +75,8 @@ def _label(name: str, index: int | None) -> str:
     return name if index is None else f"{name}[{index}]"
 
 
-def _flaw(field_name: str, message: str) -> dict:
-    return {"field": field_name, "message": message}
+def _flaw(field_name: str, message: str, code: str = "") -> dict:
+    return {"field": field_name, "message": message, "code": code}
 
 
 def check_roles(
@@ -91,7 +92,12 @@ def check_roles(
     gives the endings the bound driver's kind allows when the role names none (None: not
     checked here). A single role omitted takes the bench channel with defaults, an optional
     one too; a list role omitted takes every bench channel. `problems` is a list of
-    `{"field", "message"}`, each on the field the SDK names; `chosen` is every pick that fits.
+    `{"field", "message", "code"}`, each on the field the SDK names; `chosen` is every pick
+    that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
+    `bad-ending`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
+    `no-bench-channel`; a setting's: `bad-settings` (not an object), `no-settings`,
+    `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...)
+    or `bad-setting`.
     """
     chosen: list[Chosen] = []
     problems: list[dict] = []
@@ -103,6 +109,7 @@ def check_roles(
                     str(key),
                     f"'{key}' is not an instrument of this experiment; "
                     f"its instruments are: {', '.join(names) or 'none'}",
+                    "unknown-role",
                 )
             )
     taken: dict[str, str] = {}  # channel -> the field that holds it
@@ -110,7 +117,9 @@ def check_roles(
     def one(role: RoleDecl, index: int | None, pick: object) -> None:
         label = _label(role.name, index)
         if not isinstance(pick, Pick):
-            problems.append(_flaw(label, f"'{label}' must be a pick; got {pick!r}"))
+            problems.append(
+                _flaw(label, f"'{label}' must be a pick; got {pick!r}", "not-a-pick")
+            )
             return
         here = list(offered.get(role.name, ()))
         if pick.channel not in here:
@@ -119,6 +128,7 @@ def check_roles(
                     label,
                     f"'{label}': {pick.channel} is not one of this instrument's bench "
                     f"channels ({', '.join(here) or 'none'})",
+                    "not-on-bench",
                 )
             )
             return
@@ -127,6 +137,7 @@ def check_roles(
                 _flaw(
                     label,
                     f"'{label}': {pick.channel} is already picked for '{taken[pick.channel]}'",
+                    "used-twice",
                 )
             )
             return
@@ -134,8 +145,13 @@ def check_roles(
         ending = pick.at_end
         if ending is not None:
             allowed = tuple(role.at_end) if role.at_end is not None else None
-            if allowed is None and endings is not None:
-                allowed = tuple(endings(role, pick.channel))
+            if endings is not None:  # the driver's kind has its say too
+                kind = tuple(endings(role, pick.channel))
+                allowed = (
+                    kind
+                    if allowed is None
+                    else tuple(item for item in allowed if item in kind)
+                )
             if ending not in _ENDINGS or (
                 allowed is not None and ending not in allowed
             ):
@@ -144,6 +160,7 @@ def check_roles(
                         label,
                         f"'{label}': cannot end {ending!r}; endings are: "
                         f"{', '.join(allowed if allowed is not None else _ENDINGS) or 'none'}",
+                        "bad-ending",
                     )
                 )
                 bad = True
@@ -169,6 +186,7 @@ def check_roles(
                     _flaw(
                         role.name,
                         f"'{role.name}' takes a list of picks; got {type(given).__name__}",
+                        "not-a-list",
                     )
                 )
                 continue
@@ -177,6 +195,7 @@ def check_roles(
                     _flaw(
                         role.name,
                         f"'{role.name}': {len(given)} picked; it needs at least {role.min}",
+                        "too-few",
                     )
                 )
             if role.max is not None and len(given) > role.max:
@@ -184,6 +203,7 @@ def check_roles(
                     _flaw(
                         role.name,
                         f"'{role.name}': {len(given)} picked; it takes at most {role.max}",
+                        "too-many",
                     )
                 )
             for index, pick in enumerate(given):
@@ -197,6 +217,7 @@ def check_roles(
                             role.name,
                             f"instrument '{role.name}' has no bench channel; "
                             f"pick a channel for it",
+                            "no-bench-channel",
                         )
                     )
                 continue
@@ -207,12 +228,17 @@ def check_roles(
                     _flaw(
                         role.name,
                         f"instrument '{role.name}' is not picked; pick a channel for it",
+                        "not-picked",
                     )
                 )
             continue
         if isinstance(given, (tuple, list)):
             problems.append(
-                _flaw(role.name, f"'{role.name}' takes one instrument, not a list")
+                _flaw(
+                    role.name,
+                    f"'{role.name}' takes one instrument, not a list",
+                    "not-one",
+                )
             )
             continue
         one(role, None, given)
@@ -230,7 +256,11 @@ def _settings(role: RoleDecl, label: str, given: object) -> tuple[dict, list[dic
         given = {}
     if not isinstance(given, Mapping):
         return {}, [
-            _flaw(label, f"'{label}': settings must be an object; got {given!r}")
+            _flaw(
+                label,
+                f"'{label}': settings must be an object; got {given!r}",
+                "bad-settings",
+            )
         ]
     names = [spec["name"] for spec in role.settings]
     if not role.settings:
@@ -239,14 +269,25 @@ def _settings(role: RoleDecl, label: str, given: object) -> tuple[dict, list[dic
                 _flaw(
                     label,
                     f"'{label}': instrument takes no settings; got {', '.join(map(str, given))}",
+                    "no-settings",
                 )
             ]
         return {}, []
     values, found = _check_each(role.settings, dict(given))
+    codes = (
+        experiments.check_parameters(
+            SimpleNamespace(declared={"parameters": role.settings}), dict(given)
+        )[1]
+        if found
+        else {}
+    )
     return dict(values), [
         _flaw(
             label if name not in names else f"{label}.{name}",
             f"'{label}': {message}",
+            codes.get(name, ("bad-setting",))[0]
+            if name in names
+            else "unknown-setting",
         )
         for name, message in found
     ]
@@ -295,11 +336,14 @@ class FormResult:
     worker's; a message is text or one text per language; a parameter problem of the core
     also carries its `code` and `detail`, as `experiments.check_parameters` gives them), the `layout` ({"columns", "plots"})
     or None, and `error` (the plugin's `{"type", "message", "file", "line"}`, or the worker's
-    failure) when the check could not be made: Start stays off then as with a problem."""
+    failure) when the check could not be made: Start stays off then as with a problem. While
+    problems exist the `layout` is the last the worker gave for the experiment, else its fixed
+    one, else None. `request` is the one this answers (a bridge drops a stale answer)."""
 
     problems: tuple[Mapping, ...] = ()
     layout: Mapping | None = None
     error: Mapping | None = None
+    request: object | None = None
 
     @property
     def ok(self) -> bool:
@@ -313,6 +357,7 @@ class ConfirmResult:
     lines: tuple = ()
     problems: tuple[Mapping, ...] = ()
     error: Mapping | None = None
+    request: object | None = None
 
 
 def _sentence(code: str, detail: tuple) -> str:
@@ -336,6 +381,17 @@ class _Held:
     protocol: int
     stamp: str | None
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+@dataclass
+class _Slot:
+    """One experiment entry: its `lock` is held while a worker starts or is replaced (and
+    only by calls for this entry); `held` and `starting` are changed under `FormCheck._small`."""
+
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    held: _Held | None = None
+    starting: WorkerProcess | None = None
+    layout: Mapping | None = None  # the last the worker gave
 
 
 class FormCheck:
@@ -364,8 +420,10 @@ class FormCheck:
         self._env = dict(env or {})
         self._timeout = timeout
         self._hello_timeout = hello_timeout
-        self._lock = threading.Lock()
-        self._held: dict[str, _Held] = {}
+        self._small = (
+            threading.Lock()
+        )  # guards `_slots` and what is in them, never held long
+        self._slots: dict[str, _Slot] = {}
         self._closed = False
 
     # the calls
@@ -374,56 +432,71 @@ class FormCheck:
         found = self._find(request.experiment)
         if found is None:
             return FormResult(
-                (_flaw("", f"unknown experiment {request.experiment}"),),
+                (_flaw("", f"unknown experiment {request.experiment}", "unknown"),),
+                request=request,
             )
         plugin, entry = found
+        key = f"{plugin.name}:{entry.ref}"
         chosen, problems = self._core(entry, request)
-        layout = _fixed_layout(entry)
         if problems:
-            return FormResult(tuple(problems), layout)
+            return FormResult(tuple(problems), self._kept(key, entry), request=request)
         answer, error = self._ask(plugin, entry, "form", request, chosen)
         if error is not None:
-            return FormResult((), layout, error)
-        return FormResult(
-            tuple(answer.get("problems") or ()),
-            answer.get("layout"),
-            answer.get("error"),
-        )
+            return FormResult((), self._kept(key, entry), error, request)
+        layout = answer.get("layout")
+        if layout is not None:
+            self._keep(key, layout)
+        found_problems = tuple(answer.get("problems") or ())
+        if layout is None and (found_problems or answer.get("error")):
+            layout = self._kept(key, entry)
+        return FormResult(found_problems, layout, answer.get("error"), request)
 
     def confirm(self, request) -> ConfirmResult:
         found = self._find(request.experiment)
         if found is None:
             return ConfirmResult(
-                (), (_flaw("", f"unknown experiment {request.experiment}"),)
+                (),
+                (_flaw("", f"unknown experiment {request.experiment}", "unknown"),),
+                request=request,
             )
         plugin, entry = found
         chosen, problems = self._core(entry, request)
         if problems:
-            return ConfirmResult((), tuple(problems))
+            return ConfirmResult((), tuple(problems), request=request)
         answer, error = self._ask(plugin, entry, "confirm", request, chosen)
         if error is not None:
-            return ConfirmResult((), (), error)
+            return ConfirmResult((), (), error, request)
         return ConfirmResult(
             tuple(answer.get("lines") or ()),
             tuple(answer.get("problems") or ()),
             answer.get("error"),
+            request,
         )
 
     def close(self) -> None:
-        """Kill every worker; later calls start new ones are refused with an error."""
-        with self._lock:
+        """Kill every worker, those starting too, without waiting for a start in progress
+        (it kills its own worker when it ends); later calls are refused with an error."""
+        with self._small:
             self._closed = True
-            held, self._held = list(self._held.values()), {}
-        for item in held:
-            _stop(item.worker)
+            workers = []
+            for slot in self._slots.values():
+                if slot.held is not None:
+                    workers.append(slot.held.worker)
+                if slot.starting is not None:
+                    workers.append(slot.starting)
+                slot.held = slot.starting = None
+        for worker in workers:
+            _stop(worker)
 
     def pids(self) -> list[int]:
         """The pids of the workers alive now."""
-        with self._lock:
+        with self._small:
             return [
-                item.worker.pid
-                for item in self._held.values()
-                if item.worker.alive and item.worker.pid is not None
+                slot.held.worker.pid
+                for slot in self._slots.values()
+                if slot.held is not None
+                and slot.held.worker.alive
+                and slot.held.worker.pid is not None
             ]
 
     # inside
@@ -503,15 +576,18 @@ class FormCheck:
         return (answer if isinstance(answer, dict) else {}), None
 
     def _worker(self, key: str, plugin, entry) -> _Held:
-        with self._lock:
+        with self._small:
             if self._closed:
                 raise WorkerDied("the form check is closed")
-            held = self._held.get(key)
+            slot = self._slots.setdefault(key, _Slot())
+        with slot.lock:  # this entry only: another entry's start does not wait for it
             stamp = environments._fingerprint(plugin.folder)
+            held = slot.held
             if held is not None and held.worker.alive and held.stamp == stamp:
                 return held
-            if held is not None:
-                del self._held[key]
+            if held is not None:  # dead, or its environment changed: a call in flight
+                with self._small:  # gets an error and the next call starts anew
+                    slot.held = None
                 _stop(held.worker)
             python = environments.ensure(plugin.name, plugin.folder, **self._env)
             worker = WorkerProcess(
@@ -519,21 +595,48 @@ class FormCheck:
                 worker_command(python, entry.ref),
                 plugin.folder,
             )
+            with self._small:
+                if self._closed:
+                    raise WorkerDied("the form check is closed")
+                slot.starting = worker  # `close` kills it without waiting
             try:
                 hello = worker.start(self._hello_timeout)
                 worker.check_declared(entry.declared, timeout=self._hello_timeout)
             except BaseException:
                 _stop(worker)
                 raise
+            finally:
+                with self._small:
+                    if slot.starting is worker:
+                        slot.starting = None
             held = _Held(worker, hello.protocol, stamp)
-            self._held[key] = held
+            with self._small:
+                closed = self._closed
+                if not closed:
+                    slot.held = held
+            if closed:  # closed while it started: it is nobody's worker now
+                _stop(worker)
+                raise WorkerDied("the form check is closed")
             return held
 
     def _drop(self, key: str, held: _Held) -> None:
-        with self._lock:
-            if self._held.get(key) is held:
-                del self._held[key]
+        with self._small:
+            slot = self._slots.get(key)
+            if slot is not None and slot.held is held:
+                slot.held = None
         _stop(held.worker)
+
+    def _keep(self, key: str, layout: Mapping) -> None:
+        with self._small:
+            self._slots.setdefault(key, _Slot()).layout = layout
+
+    def _kept(self, key: str, entry) -> Mapping | None:
+        """The layout to show while there are problems: the last the worker gave, else the
+        manifest's fixed one, else None."""
+        with self._small:
+            slot = self._slots.get(key)
+            kept = slot.layout if slot is not None else None
+        return kept if kept is not None else _fixed_layout(entry)
 
 
 def _stop(worker: WorkerProcess) -> None:

@@ -152,6 +152,13 @@ def _optional_text(block: dict, where: str, value: object, what: str) -> str | N
     return value
 
 
+def _flag(block: dict, where: str, data: dict, what: str) -> bool:
+    value = data.get(what, False)
+    if not isinstance(value, bool):
+        raise ValueError(f"{_where(block)}: {where} {what} must be true or false")
+    return value
+
+
 def _kind_decl(block: dict, data: object) -> KindDecl:
     """A format 2 `Kind.describe()` dict."""
     if not isinstance(data, dict):
@@ -170,6 +177,8 @@ def _kind_decl(block: dict, data: object) -> KindDecl:
     if not isinstance(readings, (list, tuple)):
         raise ValueError(f"{_where(block)}: {where} readings must be a list")
     setting = data.get("setting")
+    if "methods" not in data:
+        raise ValueError(f"{_where(block)}: {where} has no methods")
     return KindDecl(
         name=name,
         label=label,
@@ -183,8 +192,8 @@ def _kind_decl(block: dict, data: object) -> KindDecl:
         zero=_number(block, where, data.get("zero", 0.0), "zero"),
         safe=_optional_text(block, where, data.get("safe"), "safe"),
         at_end=_strings(block, where, data.get("at_end", ()), "at_end"),
-        whole_instrument=bool(data.get("whole_instrument", False)),
-        by_methods=bool(data.get("by_methods", False)),
+        whole_instrument=_flag(block, where, data, "whole_instrument"),
+        by_methods=_flag(block, where, data, "by_methods"),
     )
 
 
@@ -196,19 +205,9 @@ def _sdk_kind(name: str) -> KindDecl:
         return KindDecl.named(name)
 
 
-_driver_cache: dict[int, tuple[dict, DriverDecl]] = {}
-
-
 def driver_decl(block: dict) -> DriverDecl:
     """The kinds a driver block declares and which of them each channel plays."""
-    held = _driver_cache.get(id(block))
-    if held is not None and held[0] is block:
-        return held[1]
-    decl = _read_driver(block)
-    if len(_driver_cache) > 256:
-        _driver_cache.clear()
-    _driver_cache[id(block)] = (block, decl)
-    return decl
+    return _read_driver(block)
 
 
 def _read_driver(block: dict) -> DriverDecl:
@@ -231,6 +230,8 @@ def _read_driver(block: dict) -> DriverDecl:
                 f"{_where(block)}: kinds must be tables in format 2, not names"
             )
         decl = _kind_decl(block, data)
+        if decl.name in kinds:
+            raise ValueError(f"{_where(block)}: kind {decl.name} is declared twice")
         kinds[decl.name] = decl
     channels: dict[str, tuple[str, ...]] = {}
     for item in raw_channels:
@@ -240,6 +241,10 @@ def _read_driver(block: dict) -> DriverDecl:
             or not item["name"]
         ):
             raise ValueError(f"{_where(block)}: a channel in channels has no name")
+        if item["name"] in channels:
+            raise ValueError(
+                f"{_where(block)}: channel {item['name']} is declared twice"
+            )
         played = _strings(
             block, f"channel {item['name']}", item.get("kinds", ()), "kinds"
         )
@@ -253,19 +258,9 @@ def _read_driver(block: dict) -> DriverDecl:
     return DriverDecl(kinds, channels)
 
 
-_role_cache: dict[int, tuple[dict, tuple[RoleDecl, ...]]] = {}
-
-
 def role_decls(block: dict) -> tuple[RoleDecl, ...]:
     """The roles an experiment block asks for, in order, with defaults filled."""
-    held = _role_cache.get(id(block))
-    if held is not None and held[0] is block:
-        return held[1]
-    decls = _read_roles(block)
-    if len(_role_cache) > 256:
-        _role_cache.clear()
-    _role_cache[id(block)] = (block, decls)
-    return decls
+    return _read_roles(block)
 
 
 def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
@@ -281,6 +276,13 @@ def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
         if not isinstance(name, str) or not name:
             raise ValueError(f"{_where(block)}: a role has no name")
         where = f"role {name}"
+        if "[" in name or "]" in name:
+            raise ValueError(
+                f"{_where(block)}: {where} name must not have [ or ] "
+                f"(they mark one channel of a list: x[0])"
+            )
+        if any(found_role.name == name for found_role in found):
+            raise ValueError(f"{_where(block)}: {where} is declared twice")
         if not isinstance(kind, str) or not kind:
             raise ValueError(f"{_where(block)}: {where} has no kind")
         if version == 1:
@@ -288,7 +290,7 @@ def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
         else:
             methods = _strings(block, where, item.get("methods", ()), "methods")
         shape = item.get("shape", "one")
-        if shape not in _SHAPES:
+        if not isinstance(shape, str) or shape not in _SHAPES:
             raise ValueError(
                 f"{_where(block)}: {where} shape {shape!r} is not one of {list(_SHAPES)}"
             )
@@ -297,6 +299,10 @@ def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
             raise ValueError(f"{_where(block)}: {where} min must be a whole number")
         if high is not None and type(high) is not int:
             raise ValueError(f"{_where(block)}: {where} max must be a whole number")
+        if low < 0:
+            raise ValueError(f"{_where(block)}: {where} min must not be negative")
+        if high is not None and high < low:
+            raise ValueError(f"{_where(block)}: {where} max must not be below min")
         at_end = item.get("at_end")
         settings = item.get("settings", ())
         if not isinstance(settings, (list, tuple)) or not all(

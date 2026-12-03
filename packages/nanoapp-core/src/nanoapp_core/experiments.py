@@ -54,8 +54,9 @@ class Blocker:
     not-safe (role, channel), preparing (plugin), missing-role (role, kind), wrong-kind (role,
     kind wanted, kind bound; a fourth item, the methods the bound driver's kind lacks, when the
     kind is the right one), not-connected (role, instrument), limits-incomplete (role),
-    no-limits (role), held (channel, value, unit: a run left it held and this experiment
-    does not use it), output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
+    no-limits (role), held (role, channel, value, unit: a run left it held and this
+    experiment does not use it; role is the bench's name for it, "sources[2]" in a list),
+    output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
     the experiment wants: the bench gave a channel for a list or a list for a single role),
     list-too-short (role, have, min), list-too-long (role, have, max). A list role's
     channels are named "role[i]" in the others; an optional role with no channel blocks
@@ -172,11 +173,15 @@ def blockers(
     *,
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
+    roles: Mapping[str, object] | None = None,
 ) -> tuple[Blocker, ...]:
     """Everything in the way of starting `entry`, the first reason first.
 
     Every fact comes from a field of `view`. `prepared` None skips the environment check
-    (an `Entry` does not know its folder; `offers` supplies it).
+    (an `Entry` does not know its folder; `offers` supplies it). `roles` is the request's
+    `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a held
+    channel blocks unless the request would use it; `None`, or a role it does not name,
+    means every bench channel of the role.
     """
     found: list[Blocker] = []
     if running is not None or getattr(view, "lent", False):
@@ -192,15 +197,15 @@ def blockers(
     for wanted in role_decls(entry.declared):
         found.extend(_role_blockers(wanted, seen.get(wanted.name, []), view))
     if view is not None:
-        used = {wanted.name for wanted in role_decls(entry.declared)}
+        used = _used_channels(entry, view, roles)
         for item in view.roles:
             if (
                 item.held is not None
                 and not item.hold_only
                 and item.channel is not None
-                and (item.role or item.name) not in used
+                and item.channel not in used
             ):
-                found.append(Blocker("held", (item.channel, *item.held)))
+                found.append(Blocker("held", (item.name, item.channel, *item.held)))
     if view is not None and (
         view.zero.state == "running"
         or view.paused
@@ -208,6 +213,25 @@ def blockers(
     ):
         found.append(Blocker("bench-busy"))
     return tuple(sorted(found, key=lambda item: _ORDER.index(item.code)))
+
+
+def _used_channels(entry: Entry, view: BenchView, roles) -> set[str]:
+    """The bench channels a start of `entry` with these `roles` would use."""
+    used: set[str] = set()
+    for wanted in role_decls(entry.declared):
+        given = roles[wanted.name] if roles and wanted.name in roles else ...
+        if given is None:
+            continue  # an optional role left out
+        if given is ...:  # no pick: every channel the bench has for it
+            used.update(
+                item.channel
+                for item in view.roles
+                if (item.role or item.name) == wanted.name and item.channel is not None
+            )
+        else:
+            picks = given if isinstance(given, (tuple, list)) else (given,)
+            used.update(pick.channel for pick in picks)
+    return used
 
 
 def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Blocker]:
@@ -304,10 +328,12 @@ def check_parameters(
     `not-a-number` (text that is no number, or a number that is not finite),
     `not-an-integer`, `below-min` (min, unit), `above-max` (max, unit), `not-a-choice`
     (choices), `wrong-type` (type wanted), `unknown-parameter`, and for a file (`{"name",
-    "data", "sha256"}`, see `_file`) `missing-file`, `wrong-suffix` (suffixes), `too-large` (max
+    "data", "sha256"}`, see `_file`) `missing-file`, `bad-name` (the name: reserved, a forbidden character, a trailing
+    dot or space), `wrong-suffix` (suffixes), `too-large` (max
     kB) and `changed` (the sha256 no longer matches the data). Text in a number field is
     read by `numtext.parse_number`; an int takes "3" but not "3.0", and a whole float
-    (3.0, not text) is taken as 3. `problems == {}` exactly when the SDK's `check_values`
+    (3.0, not text) is taken as 3. A parameter hidden by its `when` is neither checked nor
+    required, as in the SDK. `problems == {}` exactly when the SDK's `check_values`
     accepts `converted`.
     """
     specs = list(entry.declared.get("parameters", ()))
@@ -316,20 +342,51 @@ def check_parameters(
         str(key): ("unknown-parameter", ()) for key in values if key not in names
     }
     converted: dict[str, object] = {}
-    for spec in specs:
+    by_name = {spec["name"]: spec for spec in specs}
+    seen: dict[str, tuple[bool, object, tuple | None]] = {}
+
+    def resolve(spec: Mapping, trail: tuple = ()):
+        """`(shown, value, problem)`; a parameter its `when` hides is not checked."""
         name = spec["name"]
+        if name in seen:
+            return seen[name]
+        when = spec.get("when")
+        other = by_name.get(when["name"]) if when and name not in trail else None
+        if other is not None:
+            shown, value, problem = resolve(other, (*trail, name))
+            if problem is None and not (shown and _matches(value, when["values"])):
+                seen[name] = (False, None, None)
+                return seen[name]
         if name not in values:
             if spec["type"] == "file":  # a file has no default: one must be chosen
-                problems[name] = ("missing-file", ())
+                seen[name] = (True, None, ("missing-file", ()))
             else:
-                converted[name] = spec["default"]
-            continue
-        value, problem = _convert(spec, values[name])
-        if problem is None:
-            converted[name] = value
+                seen[name] = (True, spec["default"], None)
         else:
-            problems[name] = problem
+            seen[name] = (True, *_convert(spec, values[name]))
+        return seen[name]
+
+    for spec in specs:
+        shown, value, problem = resolve(spec)
+        if not shown:
+            continue
+        if problem is None:
+            converted[spec["name"]] = value
+        else:
+            problems[spec["name"]] = problem
     return converted, problems
+
+
+def _matches(value: object, values: Iterable) -> bool:
+    """`value` is one of `values`, the type as well (the SDK's rule: `True` is not `1`,
+    `"1"` is not `1`; an int matches an equal float)."""
+
+    def family(item):
+        if isinstance(item, bool):
+            return "bool"
+        return "text" if isinstance(item, str) else "number"
+
+    return any(family(item) == family(value) and item == value for item in values)
 
 
 def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
@@ -361,6 +418,23 @@ def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     return value, None
 
 
+_RESERVED = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])", re.IGNORECASE)
+
+
+def _bad_name(name: str) -> bool:
+    """A file name Windows or a folder path would not take as it stands: empty, a reserved
+    device name (with or without a suffix), one of `<>:"/\\|?*`, a control character, or a
+    trailing dot or space."""
+    return (
+        not name
+        or any(
+            char in '<>:"/\\|?*' or ord(char) < 32 or ord(char) == 127 for char in name
+        )
+        or name[-1] in ". "
+        or _RESERVED.fullmatch(name.partition(".")[0].rstrip(" ")) is not None
+    )
+
+
 def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     """A file parameter's value `{"name", "data", "sha256"}` (a `path` may come with it
     and is ignored): the converted value carries `data` as base64 text, as the worker takes it."""
@@ -373,6 +447,8 @@ def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     ):
         return None, ("wrong-type", ("file",))
     name, data = value["name"], bytes(value["data"])
+    if _bad_name(name):
+        return None, ("bad-name", (name,))
     suffixes = tuple(spec.get("suffixes") or ())
     if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
         return None, ("wrong-suffix", suffixes)

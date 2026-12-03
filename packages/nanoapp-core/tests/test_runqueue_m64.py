@@ -112,12 +112,11 @@ def test_an_entry_keeps_the_request_whole_and_the_lines_confirmed_at_the_add(
     assert control.started == [kept]  # the start carries the lines for the record
 
 
-def test_a_confirm_that_fails_is_no_lines_and_never_stops_the_queue(control, queue):
+def test_a_confirm_that_fails_refuses_the_add_and_adds_nothing(control, queue):
     control.confirm_raises = RuntimeError("worker gone")
-    entry = queue.add(request("fixed"))
-    assert entry.confirmation == ()
-    queue.run()
-    assert len(control.started) == 1
+    with pytest.raises(RunRefused, match="worker gone"):
+        queue.add(request("fixed"))
+    assert queue.view().entries == ()
 
 
 def test_a_series_confirms_once_and_its_runs_show_the_first_ones_lines(control, queue):
@@ -213,7 +212,7 @@ def test_the_series_over_a_parameter_still_works_as_before(fake, made):
 
 
 def test_a_held_channel_holds_the_queue_with_its_blocker(control, queue):
-    held = Blocker("held", ("m:a", 0.5, "V"))
+    held = Blocker("held", ("gate", "m:a", 0.5, "V"))
     control.blockers = (held,)
     queue.add(request("fixed"))
     queue.run()

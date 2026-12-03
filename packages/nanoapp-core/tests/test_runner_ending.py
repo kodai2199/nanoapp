@@ -123,6 +123,16 @@ def a_start_that_fails_after_begin(monkeypatch, message="no answer to start"):
     def request(self, method, /, **params):
         if method == "start":
             real(self, method, **params)  # the experiment did start ...
+            # ... and moved the gate before the answer was lost
+            self._on_request(
+                "kind.call",
+                {
+                    "run": params["run"],
+                    "name": "gate",
+                    "method": "set_voltage",
+                    "args": [0.0],
+                },
+            )
             raise runner_module.WorkerTimeout(message)  # ... and we never heard
         return real(self, method, **params)
 
@@ -449,7 +459,7 @@ def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
 
 @linux_only
 @pytest.mark.parametrize("when", ["before", "after"])
-def test_a_driver_that_dies_around_its_begin_is_made_safe_all_the_same(
+def test_a_driver_that_dies_around_its_begin_does_not_keep_the_run_from_ending(
     make, tmp_path, when
 ):
     rig = two(make, tmp_path)
@@ -474,8 +484,12 @@ def test_a_driver_that_dies_around_its_begin_is_made_safe_all_the_same(
     except Refused as error:
         result = error.run_result
     assert result.state is RunState.FAILED
-    assert ("m", "safe") in calls and ("m", "run.end") in calls
-    assert ("n", "safe") in calls  # the lost one is started again and made safe
+    assert ("m", "run.end") in calls
+    if when == "before":  # the experiment never started: nothing to make safe
+        assert ("m", "safe") not in calls and ("n", "safe") not in calls
+    else:  # it did, and its calls reached both instruments
+        assert ("m", "safe") in calls
+        assert ("n", "safe") in calls  # the lost one is started again and made safe
     assert result.safe and not result.not_safe
     assert filemeter.last(tmp_path / "m") in (None, ZERO)
 

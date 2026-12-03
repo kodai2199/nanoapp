@@ -185,6 +185,8 @@ _MAX_CURVES = 24  # a family past this folds its other curves into one grey one
 _SCALES = ("linear", "log", "symmetric")
 _COLOURMAPS = {"linear": "viridis", "log": "viridis", "symmetric": "RdBu_r"}
 _MAX_TICKS = 10
+_MAX_LEGEND = 8  # more entries than this go outside the axes, so they cover no curve
+_MAX_AXIS = 400  # distinct values on an axis with no declared grid, past which no map
 _EMPTY = "#bdbdbd"  # an empty cell: no colormap used here is this neutral grey
 
 
@@ -309,6 +311,47 @@ def _nearest(grid: Sequence[float], values: Sequence[float]) -> list[int]:
     return found
 
 
+def _within(grid: Sequence[float], values: Sequence[float]) -> list[int | None]:
+    """`_nearest`, but None for a value more than one grid spacing from its cell.
+
+    The spacing is the larger gap from the nearest grid value to its neighbours.
+    """
+    ordered = sorted(grid)
+    found: list[int | None] = []
+    for value, pick in zip(values, _nearest(grid, values)):
+        here = grid[pick]
+        at = bisect.bisect_left(ordered, here)
+        gaps = [
+            abs(ordered[k] - here) for k in (at - 1, at + 1) if 0 <= k < len(ordered)
+        ]
+        room = max(gaps, default=0.0) + 1e-9 * max(1.0, abs(here))
+        found.append(pick if abs(value - here) <= room else None)
+    return found
+
+
+def _map_grid(
+    xs: Sequence[float],
+    ys: Sequence[float],
+    zs: Sequence[float],
+    grid_x: Sequence[float] | None,
+    grid_y: Sequence[float] | None,
+) -> tuple[list[float], list[float], list[list[float]], int]:
+    """`_map_cells` and how many points a declared grid left out (too far from it)."""
+    points = [p for p in zip(xs, ys, zs) if all(math.isfinite(v) for v in p)]
+    px, py, pz = ([p[i] for p in points] for i in range(3))
+    gx = list(dict.fromkeys(grid_x)) if grid_x else sorted(set(px))
+    gy = list(dict.fromkeys(grid_y)) if grid_y else sorted(set(py))
+    cells = [[math.nan] * len(gx) for _ in gy]
+    off = 0
+    if points and gx and gy:
+        for row, column, value in zip(_within(gy, py), _within(gx, px), pz):
+            if row is None or column is None:
+                off += 1
+            else:
+                cells[row][column] = value
+    return gx, gy, cells, off
+
+
 def _map_cells(
     xs: Sequence[float],
     ys: Sequence[float],
@@ -318,19 +361,12 @@ def _map_cells(
 ) -> tuple[list[float], list[float], list[list[float]]]:
     """The grid and its cells (rows are y, columns are x; NaN where nothing arrived).
 
-    The grid is the one given (in the order given), else the sorted distinct x and y
-    of the points. A point off a given grid goes to the nearest cell; two points
-    in one cell leave the later one. Points with a NaN or infinite value are left out.
+    The grid is the one given (in the order given), else the sorted distinct x and y of the
+    points. A point off a given grid goes to the nearest cell, unless it is more than one
+    grid spacing away on an axis, and then it is left out; two points in one cell leave
+    the later one. Points with a NaN or infinite value are left out.
     """
-    points = [p for p in zip(xs, ys, zs) if all(math.isfinite(v) for v in p)]
-    px, py, pz = ([p[i] for p in points] for i in range(3))
-    gx = list(dict.fromkeys(grid_x)) if grid_x else sorted(set(px))
-    gy = list(dict.fromkeys(grid_y)) if grid_y else sorted(set(py))
-    cells = [[math.nan] * len(gx) for _ in gy]
-    if points and gx and gy:
-        for row, column, value in zip(_nearest(gy, py), _nearest(gx, px), pz):
-            cells[row][column] = value
-    return gx, gy, cells
+    return _map_grid(xs, ys, zs, grid_x, grid_y)[:3]
 
 
 def _map_scale(scale: str, cells: Sequence[Sequence[float]]):
@@ -369,8 +405,11 @@ def _ticks(axis_set, grid: Sequence[float], set_labels) -> None:
     set_labels([_number_text(grid[i]) for i in at])
 
 
-def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -> None:
-    """The curves of ``spec`` on ``axes``; a column missing or text is a warning."""
+def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -> bool:
+    """The curves of ``spec`` on ``axes``; a column missing or text is a warning.
+
+    False (and a warning) when the plot is skipped: a family value that cannot be hashed.
+    """
     from matplotlib import colormaps
 
     xs = _numbers(table, spec.x)
@@ -399,7 +438,17 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
                 bad,
             )
         elif xs:
-            groups, others = _family_groups(by_values)
+            try:
+                groups, others = _family_groups(by_values)
+            except TypeError:  # a value such as a list cannot tell curves apart
+                log.warning(
+                    "Plot %s against %s skipped: column '%s' has values that cannot "
+                    "be told apart (lists, for example).",
+                    y,
+                    spec.x,
+                    spec.by,
+                )
+                return False
             colours = (
                 [
                     colormaps["viridis"](0.95 * i / (len(groups) - 1))
@@ -458,7 +507,16 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
             transform=axes.transAxes,
             fontsize=8,
         )
-    if len(curves) > 1:
+    entries = sum(1 for curve in curves if curve[0])
+    if entries > _MAX_LEGEND:
+        axes.legend(
+            fontsize=7,
+            ncol=2 if entries > 16 else 1,
+            loc="upper left",
+            bbox_to_anchor=(1.01, 1.0),
+            borderaxespad=0.0,
+        )
+    elif len(curves) > 1:
         axes.legend(
             fontsize=7 if len(curves) > 6 else None, ncol=2 if len(curves) > 12 else 1
         )
@@ -470,6 +528,7 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
         shared = {units.get(name, "") for name in spec.ys}
         if len(shared) == 1 and (unit := shared.pop()):
             axes.set_ylabel(f"[{unit}]")
+    return True
 
 
 def _draw_map(
@@ -485,7 +544,30 @@ def _draw_map(
             bad[0],
         )
         return False
-    grid_x, grid_y, cells = _map_cells(*columns, spec.xs, spec.ys)
+    for name, values, declared in (
+        (spec.x, columns[0], spec.xs),
+        (spec.y, columns[1], spec.ys),
+    ):
+        if (
+            declared is None
+            and len({v for v in values if math.isfinite(v)}) > _MAX_AXIS
+        ):
+            log.warning(
+                "Map of %s skipped: %s has more than %d distinct values and no grid "
+                "is declared; declare the grid (xs and ys) for this map.",
+                spec.z,
+                name,
+                _MAX_AXIS,
+            )
+            return False
+    grid_x, grid_y, cells, off = _map_grid(*columns, spec.xs, spec.ys)
+    if off:
+        log.warning(
+            "Map of %s: %d point(s) lie more than one grid spacing from the declared "
+            "grid and are left out.",
+            spec.z,
+            off,
+        )
     scale = _map_scale(spec.scale, cells)
     if scale is None:
         log.warning("Map of %s has nothing to draw on a %s scale.", spec.z, spec.scale)
@@ -570,7 +652,8 @@ class _Png:
                     continue
                 shown = f"{spec.label} · {title}" if spec.label else title
             else:
-                _draw_lines(axes, table, units, spec)
+                if not _draw_lines(axes, table, units, spec):
+                    continue
                 shown = title
             axes.set_title(shown)
             path = free_path(out, _png_name(spec, shared_z) + ".png")

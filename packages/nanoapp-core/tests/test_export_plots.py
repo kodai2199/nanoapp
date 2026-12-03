@@ -58,6 +58,12 @@ def coloured(image: np.ndarray) -> int:
     return int(((rgb.max(axis=2) - rgb.min(axis=2)) > 0.1).sum())
 
 
+def near(image: np.ndarray, colour, tol: float = 0.01) -> int:
+    """How many pixels are within `tol` of `colour` (RGB floats) on every channel."""
+    target = np.array(colour[:3])
+    return int((np.abs(image[..., :3] - target) < tol).all(axis=2).sum())
+
+
 def sweep(n: int = 5) -> list[dict]:
     return [
         {"vg": i / 10, "ids": i * i, "igs": -i, "bias": 0.1, "tag": "a"}
@@ -185,13 +191,14 @@ def test_map_cells_serpentine_with_missing_cells() -> None:
     assert math.isnan(cells[1][1])
 
 
-def test_map_cells_off_grid_points_go_to_the_nearest_cell() -> None:
+def test_map_cells_near_points_go_to_the_nearest_cell_far_ones_are_left_out() -> None:
     xs, ys, zs = [0.1, 0.9, 2.4, 5.0], [0.0, 0.0, 10.0, -3.0], [1.0, 2.0, 3.0, 4.0]
     grid_x, grid_y, cells = export_module._map_cells(
         xs, ys, zs, [0.0, 1.0, 2.0], [0.0, 10.0]
     )
     assert grid_x == [0.0, 1.0, 2.0] and grid_y == [0.0, 10.0]
-    assert cells[0] == [1.0, 2.0, 4.0]  # (5, -3) lands on (2, 0)
+    # (5, -3) is more than one spacing from the grid: left out, not put on the edge cell
+    assert cells[0][:2] == [1.0, 2.0] and math.isnan(cells[0][2])
     assert cells[1][2] == 3.0  # (2.4, 10) lands on (2, 10)
     assert all(math.isnan(v) for v in cells[1][:2])
 
@@ -228,7 +235,13 @@ def test_map_png_for_each_scale(tmp_path: Path, scale: str | None) -> None:
     run = make(tmp_path / "run", points, [plot])
     [path] = export(run, ["png"], tmp_path / "out")
     assert path.name == "map-r.png"
-    assert coloured(png(path)) > 0
+    image = png(path)
+    cmap = matplotlib.colormaps["RdBu_r" if scale == "symmetric" else "viridis"]
+    # the smallest cell has the bottom colour (log: the smallest positive one); the
+    # largest has the top one, but for a symmetric map cell -4 of 4 is the extreme
+    assert near(image, cmap(0.0)) > 20_000
+    if scale != "symmetric":
+        assert near(image, cmap(1.0)) > 20_000
 
 
 def test_log_map_with_zeros_and_negatives_notes_and_survives(tmp_path: Path) -> None:
@@ -347,3 +360,176 @@ def test_an_empty_cell_of_a_symmetric_map_is_grey_not_a_value(tmp_path: Path) ->
 
     assert greys(set()) < 1000  # only anti-aliased text edges
     assert greys({(1, 1)}) > 10_000  # one cell of nine, at 300 dpi
+
+
+# M6.4 fix 3: no map without a grid on noisy axes, grid limits, unhashable families, legends
+
+
+def test_a_map_without_a_grid_on_noisy_axes_is_skipped_with_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    rng = np.random.default_rng(1)
+    points = [
+        {"x": float(x), "y": float(y), "r": 1.0} for x, y in rng.random((20_000, 2))
+    ]
+    plot = {"map": True, "x": "x", "y": "y", "z": "r"}
+    run = make(tmp_path / "run", points, [plot])
+    started = time.perf_counter()
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
+        assert export(run, ["png"], tmp_path / "out") == []
+    assert time.perf_counter() - started < 10
+    assert any("declare the grid" in r.getMessage() for r in caplog.records)
+
+
+def test_a_declared_grid_lets_noisy_axes_through(tmp_path: Path) -> None:
+    points = [{"x": i / 1000, "y": 0.0, "r": float(i)} for i in range(500)]
+    plot = {
+        "map": True,
+        "x": "x",
+        "y": "y",
+        "z": "r",
+        "xs": [i / 10 for i in range(5)],
+        "ys": [0.0],
+    }
+    [path] = export(make(tmp_path / "run", points, [plot]), ["png"], tmp_path / "out")
+    assert png(path) is not None
+
+
+def test_points_off_a_declared_grid_are_counted_in_one_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    points = [
+        {"x": 0.0, "y": 0.0, "r": 1.0},
+        {"x": 1.0, "y": 0.0, "r": 2.0},
+        {"x": 2.0, "y": 0.0, "r": 3.0},
+        {"x": 9.0, "y": 0.0, "r": 4.0},
+        {"x": 1.0, "y": 50.0, "r": 5.0},
+        {"x": 2.4, "y": 0.0, "r": 6.0},  # within one spacing: the nearest cell
+    ]
+    plot = {"map": True, "x": "x", "y": "y", "z": "r", "xs": [0, 1, 2], "ys": [0.0]}
+    run = make(tmp_path / "run", points, [plot])
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
+        [path] = export(run, ["png"], tmp_path / "out")
+    assert png(path) is not None
+    warned = [r.getMessage() for r in caplog.records if "grid" in r.getMessage()]
+    assert len(warned) == 1 and "2 point(s)" in warned[0]
+
+
+def test_the_edge_cell_is_not_overwritten_by_a_far_point() -> None:
+    _, _, cells = export_module._map_cells(
+        [2.0, 100.0], [0.0, 0.0], [7.0, 99.0], [0.0, 1.0, 2.0], [0.0]
+    )
+    assert cells[0][2] == 7.0
+
+
+def _figure():
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    figure = Figure(figsize=(6.4, 4.8), layout="tight")
+    FigureCanvasAgg(figure)
+    return figure, figure.subplots()
+
+
+def test_a_family_whose_values_cannot_be_hashed_is_skipped(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    import pyarrow as pa
+
+    figure, axes = _figure()
+    table = pa.table({"x": [1.0, 2.0], "y": [1.0, 2.0], "g": [[1], [2]]})
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
+        drawn = export_module._draw_lines(
+            axes, table, {}, export_module._Lines("x", ["y"], "g", False, False)
+        )
+    assert drawn is False
+    assert any("'g'" in r.getMessage() for r in caplog.records)
+
+
+def test_a_long_legend_stays_outside_the_axes() -> None:
+    import pyarrow as pa
+
+    n = 14
+    table = pa.table(
+        {
+            "x": [0.0, 1.0] * n,
+            "y": [float(i) for i in range(n) for _ in range(2)],
+            "g": [float(i) for i in range(n) for _ in range(2)],
+        }
+    )
+    figure, axes = _figure()
+    export_module._draw_lines(
+        axes, table, {}, export_module._Lines("x", ["y"], "g", False, False)
+    )
+    figure.canvas.draw()
+    legend = axes.get_legend().get_window_extent()
+    plot = axes.get_window_extent()
+    assert legend.x0 >= plot.x1  # beside the axes, covering no curve
+    assert (
+        legend.x1 <= figure.bbox.x1 and legend.y0 >= 0 and legend.y1 <= figure.bbox.y1
+    )
+
+
+def test_a_short_legend_stays_inside() -> None:
+    import pyarrow as pa
+
+    table = pa.table({"x": [0.0, 1.0], "a": [1.0, 2.0], "b": [2.0, 1.0]})
+    figure, axes = _figure()
+    export_module._draw_lines(
+        axes, table, {}, export_module._Lines("x", ["a", "b"], None, False, False)
+    )
+    figure.canvas.draw()
+    assert axes.get_legend().get_window_extent().x1 <= axes.get_window_extent().x1
+
+
+def test_two_curves_have_two_colours(tmp_path: Path) -> None:
+    run = make(tmp_path / "run", sweep(), [{"x": "vg", "y": ["ids", "igs"]}])
+    [path] = export(run, ["png"], tmp_path / "out")
+    image = png(path)
+    first, second = (matplotlib.colors.to_rgb(c) for c in ("C0", "C1"))
+    assert near(image, first, 0.02) > 200 and near(image, second, 0.02) > 200
+
+
+def test_the_others_curve_of_a_family_is_grey(tmp_path: Path) -> None:
+    grey = matplotlib.colors.to_rgb("grey")
+
+    def greys(values: int) -> int:
+        points = [
+            {"vg": i / 10, "ids": 10.0 * g + i, "bias": float(g)}
+            for g in range(values)
+            for i in range(4)
+        ]
+        run = make(
+            tmp_path / f"run{values}", points, [{"x": "vg", "y": "ids", "by": "bias"}]
+        )
+        [path] = export(run, ["png"], tmp_path / f"out{values}")
+        return near(png(path), grey, 0.004)
+
+    assert greys(24) < 1000  # every curve has its own colour
+    assert greys(40) > 20_000  # the 16 later ones are folded into one grey curve
+
+
+def test_the_zero_cell_of_a_symmetric_map_has_the_centre_colour(tmp_path: Path) -> None:
+    points = grid_points(3, 3)
+    for p in points:
+        p["r"] = p["x"] + p["y"] - 2  # zero on the anti-diagonal: three cells of nine
+    plot = {"map": True, "x": "x", "y": "y", "z": "r", "scale": "symmetric"}
+    [path] = export(make(tmp_path / "run", points, [plot]), ["png"], tmp_path / "out")
+    centre = matplotlib.colormaps["RdBu_r"](0.5)
+    assert near(png(path), centre, 0.004) > 100_000
+
+
+def test_an_empty_cell_is_the_neutral_grey_and_a_full_map_has_none(
+    tmp_path: Path,
+) -> None:
+    neutral = (0xBD / 255,) * 3
+
+    def count(skip: set[tuple[int, int]]) -> int:
+        points = grid_points(3, 3, skip=skip)
+        plot = {"map": True, "x": "x", "y": "y", "z": "r"}
+        folder = tmp_path / f"run{len(skip)}"
+        [path] = export(make(folder, points, [plot]), ["png"], folder / "out")
+        return near(png(path), neutral, 0.002)
+
+    assert count(set()) < 1000
+    assert count({(1, 1)}) > 50_000

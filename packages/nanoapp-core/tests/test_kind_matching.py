@@ -208,6 +208,7 @@ def _zeroed(decls, roles, begun):
 
     run = _Run("r", roles, list(begun))
     run.begun = list(begun)
+    run.live = True  # a run whose experiment started
     run.kind_decls = {
         arg: (KindDecl(**data) if isinstance(data, dict) else data, ending)
         for arg, (data, ending) in decls.items()

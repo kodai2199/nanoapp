@@ -63,14 +63,14 @@ def test_a_hold_ending_leaves_the_channel_held(make_rig, tmp_path, run):
 def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, run):
     bench, out = held_gate(make_rig, tmp_path, run)
     blockers = blockers_of(bench.view(), "uses_drain")
-    assert experiments.Blocker("held", ("m:a", 0.5, "V")) in blockers
+    assert experiments.Blocker("held", ("gate", "m:a", 0.5, "V")) in blockers
     for name in ("uses_gate", "holds_gate"):
         codes = {b.code for b in blockers_of(bench.view(), name)}
         assert not codes & {"held", "output-not-zero"}, name
     with pytest.raises(BenchRefused) as caught:
         bench.live.lend(["drain"])
     assert caught.value.code == "held"
-    assert caught.value.detail == ("m:a", 0.5, "V")
+    assert caught.value.detail == ("gate", "m:a", 0.5, "V")
     # the runner too: a held channel none of its roles binds
     refused = run(bench, BOTH, exp("uses_drain"))
     assert refused.refused is not None and "held" in str(refused.refused)

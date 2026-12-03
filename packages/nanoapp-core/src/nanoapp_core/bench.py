@@ -80,6 +80,9 @@ class Bench:
     lists: Mapping[str, tuple[tuple[str, str | None], ...]] = field(
         default_factory=dict
     )
+    # "role[i]" -> the instrument name written for a list item this PC lacks; the item
+    # keeps its place in ``lists`` (as that name and channel), so indices never shift
+    absent: Mapping[str, str] = field(default_factory=dict)
 
     def without_limits(self, roles: Iterable[str]) -> list[str]:
         """Return the ``"instrument:channel"`` texts of ``roles`` that have no limit at all.
@@ -99,6 +102,8 @@ class Bench:
                 if number.isdigit() and int(number) < len(have):
                     targets.append(have[int(number)])
             for name, channel in targets:
+                if name not in self.instruments:  # an absent list item
+                    continue
                 if not self.instruments[name].limits_for(channel):
                     found.add(name if channel is None else f"{name}:{channel}")
         return sorted(found)
@@ -297,6 +302,8 @@ class ProjectRole:
     limits: Mapping[str, float] = field(default_factory=dict)
     # a list role: each channel with its limits, in order; empty for any other role
     channels: tuple[ProjectChannel, ...] = ()
+    # a list role with no channel yet (``channels = []``): still a list, not an unset role
+    is_list: bool = False
 
 
 @dataclass(frozen=True)
@@ -426,7 +433,7 @@ def _project_from(data: Mapping, source: str) -> ProjectBench:
                     f"limits of its own; give each channel its limits"
                 )
             channels = _channel_list(raw["channels"], where, source)
-        roles[str(role)] = ProjectRole(channel, limits, channels)
+        roles[str(role)] = ProjectRole(channel, limits, channels, "channels" in raw)
     _no_shared(roles, source)
     return ProjectBench(roles)
 
@@ -520,6 +527,7 @@ def compose(instruments: Mapping[str, Instrument], project: ProjectBench) -> Com
         for name, item in instruments.items()
     }
     lists: dict[str, tuple[tuple[str, str | None], ...]] = {}
+    absent: dict[str, str] = {}
 
     def place(label: str, written_text: str, own: Mapping[str, float]) -> tuple | None:
         written, colon, channel = written_text.partition(":")
@@ -543,12 +551,19 @@ def compose(instruments: Mapping[str, Instrument], project: ProjectBench) -> Com
         return target
 
     for role, entry in project.roles.items():
-        if entry.channels:
-            found = (
-                place(f"{role}[{number}]", item.channel, item.limits)
-                for number, item in enumerate(entry.channels)
-            )
-            lists[role] = tuple(target for target in found if target is not None)
+        if entry.channels or entry.is_list:
+            targets = []
+            for number, item in enumerate(entry.channels):
+                label = f"{role}[{number}]"
+                target = place(label, item.channel, item.limits)
+                if (
+                    target is None
+                ):  # it keeps its index and blocks like a missing channel
+                    written, colon, channel = item.channel.partition(":")
+                    target = (written, channel if colon else None)
+                    absent[label] = written
+                targets.append(target)
+            lists[role] = tuple(targets)
         elif entry.channel is not None:
             target = place(role, entry.channel, entry.limits)
             if target is not None:
@@ -562,6 +577,7 @@ def compose(instruments: Mapping[str, Instrument], project: ProjectBench) -> Com
         },
         roles,
         lists,
+        absent,
     )
     return Composed(bench, missing, renamed)
 
@@ -633,13 +649,27 @@ def save_project(path: Path, project: ProjectBench) -> None:
     _write_text(path, _project_text(path, project))
 
 
+def _empty_list(entry: ProjectRole) -> bool:
+    """True for a list role with no channel, which needs ``channels = []`` to stay a list."""
+    return (
+        entry.is_list
+        and not entry.channels
+        and not entry.limits
+        and (entry.channel is None)
+    )
+
+
 def _project_text(path: Path, project: ProjectBench) -> str:
     # format 2 only when a role holds a list: an older app still reads the rest
-    listed = any(entry.channels for entry in project.roles.values())
+    listed = any(
+        entry.channels or _empty_list(entry) for entry in project.roles.values()
+    )
     blocks = [f"format = {2 if listed else 1}\n"]
     for role, entry in project.roles.items():
         where = f"roles.{ascii(role)[1:-1]}"
         lines = [f"[roles.{_key(_utf8(role, path, where))}]"]
+        if _empty_list(entry):
+            lines.append("channels = []")
         if entry.channel is not None:
             channel = _utf8(entry.channel, path, where + ".channel")
             lines.append(f"channel = {_string(channel)}")

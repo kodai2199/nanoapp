@@ -110,6 +110,13 @@ class File:
         return f"File({self.name!r}, {self.size} bytes)"
 
 
+_FORBIDDEN = frozenset('<>:"|?*')
+_RESERVED = frozenset(
+    ["CON", "PRN", "AUX", "NUL"]
+    + [f"{device}{n}" for device in ("COM", "LPT") for n in range(1, 10)]
+)
+
+
 def _name_problem(name: str) -> str | None:
     """Why ``name`` is not a plain file name, or None when it is."""
     if "/" in name or "\\" in name:
@@ -122,6 +129,12 @@ def _name_problem(name: str) -> str | None:
         return "has a control character"
     if "." in name and not name[: name.rfind(".")]:
         return "has nothing before its suffix"
+    if any(char in _FORBIDDEN for char in name):
+        return 'has a character some systems cannot save (one of <>:"|?*)'
+    if name[-1] in ". ":
+        return "ends with a dot or a space"
+    if name.split(".")[0].rstrip(" ").upper() in _RESERVED:
+        return "is a name Windows keeps for devices"
     return None
 
 

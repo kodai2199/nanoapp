@@ -40,7 +40,7 @@ def settle(page: PageScreen) -> None:
     ("code", "told"),
     [
         ("en", ("Queue held", "Run 3 of 5 waits. Stopped by you")),
-        ("it", ("Coda in attesa", "La misura 3 di 5 aspetta. Fermata da te")),
+        ("it", ("Coda in attesa", "La misura 3 di 5 attende. Fermata da te")),
     ],
 )
 def test_a_hold_from_none_tells_once_with_the_run_that_waits(
@@ -64,7 +64,7 @@ def test_a_hold_from_none_tells_once_with_the_run_that_waits(
             "it",
             (
                 "Coda in attesa",
-                "La misura 3 di 5 aspetta. In attesa qui, come hai chiesto",
+                "La misura 3 di 5 attende. In attesa qui, come hai chiesto",
             ),
         ),
     ],

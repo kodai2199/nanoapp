@@ -15,6 +15,7 @@ guide at this page.
 | **Font**{.ui} | **Inter**{.ui} is the typeface that ships with NanoApp and looks the same on every computer. **System**{.ui} uses your computer's. |
 | **Simulated instruments**{.ui} | **On**{.ui} lets you add the simulated source meter, for training and for trying an experiment before touching a sample. Everything made with it is tagged **Simulated**{.ui}. **Off**{.ui} hides it. |
 | **After each run also write**{.ui} | Two switches, **CSV**{.ui} and **PNG**{.ui}, both on for a new user. When on, NanoApp writes that file by itself each time a run ends, into the run's `exports` folder. Kept for each user. |
+| **Queue**{.ui} | **Tell me when the queue holds or ends**{.ui}, on at first. It sends a notification when the queue waits or ends (see [When you are away from the window](run.md#queue-tells)). Off, the window title and the taskbar still change. |
 | **Data folder**{.ui} | Where NanoApp keeps everything you make. See [The data folder](#data-folder). |
 
 The sun and moon switch at the bottom of the side bar is a shortcut for **Light**{.ui} and **Dark**{.ui}. The finder (<kbd>Ctrl K</kbd>) also

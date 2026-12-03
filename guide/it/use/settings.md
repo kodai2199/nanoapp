@@ -15,6 +15,7 @@ questo pannello apre la guida a questa pagina.
 | **Carattere**{.ui} | **Inter**{.ui} è il carattere che arriva con NanoApp e ha lo stesso aspetto su ogni computer. **Sistema**{.ui} usa quello del tuo computer. |
 | **Strumenti simulati**{.ui} | **Attivo**{.ui} ti lascia aggiungere il source meter simulato, per allenarti e per provare un esperimento prima di toccare un campione. Tutto quello che fai con lui porta l'etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
 | **Dopo ogni misura scrivi anche**{.ui} | Due interruttori, **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Quando sono accesi, NanoApp scrive quel file da solo ogni volta che una misura finisce, nella cartella `exports` della misura. Conservato per ogni utente. |
+| **Coda**{.ui} | **Avvisami quando la coda si mette in attesa o finisce**{.ui}, acceso all’inizio. Manda una notifica quando la coda aspetta o finisce (vedi [Quando non sei davanti alla finestra](run.md#queue-tells)). Spento, il titolo della finestra e la barra delle applicazioni cambiano lo stesso. |
 | **Cartella dei dati**{.ui} | Dove NanoApp conserva tutto quello che fai. Vedi [La cartella dei dati](#data-folder). |
 
 L'interruttore con il sole e la luna in fondo alla barra laterale è una scorciatoia per **Chiaro**{.ui} e **Scuro**{.ui}. Anche

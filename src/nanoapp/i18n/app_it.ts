@@ -949,7 +949,7 @@
     </message>
     <message>
         <source>Holds after run %1 of %2</source>
-        <translation>Attende dopo la misura %1 di %2</translation>
+        <translation>Attenderà dopo la misura %1 di %2</translation>
     </message>
     <message>
         <source>Hold after this run</source>
@@ -3379,7 +3379,7 @@
     <name>QueueTelling</name>
     <message>
         <source>Run %1 of %2 waits.</source>
-        <translation>La misura %1 di %2 aspetta.</translation>
+        <translation>La misura %1 di %2 attende.</translation>
     </message>
     <message>
         <source>Queue held</source>

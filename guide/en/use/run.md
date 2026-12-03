@@ -159,6 +159,11 @@ To measure the same thing at many values of one parameter, press **Add a series�
 
 The queue gets one entry for each value, with the other values and the notes as they stand in the form.
 
+Turn on **Wait for me between runs**{.ui} (off at first) to have the queue wait between each two runs: the line under the field then
+reads "3 runs, holding between them", and the series goes in as run, hold, run, hold, run. See [Hold points](#hold-points).
+
+![A series that waits for you](../assets/pictures/series-wait.png)
+
 ### When the queue waits {#hold}
 
 The queue goes on only after a run that ended as **Done**. If a run is stopped by you, fails, or ends **NOT safe**, or if the next entry
@@ -168,13 +173,42 @@ cannot start (for example, the bench is not ready), the queue waits and says why
 - **Continue**{.ui}: look at the bench again, and start the next entry;
 - **Clear the queue**{.ui}: drop what waits. NanoApp asks first when more than one entry waits (**Keep it**{.ui} cancels).
 
-**Hold here**{.ui} is a hold point: a line in the queue, between two runs, where the queue waits on purpose and says
-**Held here, as you asked**. Press <kbd>H</kbd> on an entry to put a hold point just above it (or take it away), or use the entry's **⋯**
-menu; <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> and <kbd>Del</kbd> move and remove a hold point like an entry. While a queue runs,
-**Hold after this run**{.ui} (<kbd>Ctrl H</kbd>) puts a hold point at the top of the list; **Undo**{.ui} takes it back.
-Press **Continue**{.ui} to go on. **Wait for me between runs**{.ui} in **Add a series…**{.ui} puts a hold point between each two runs.
+To make the queue wait where you choose, put a hold point in it: see [Hold points](#hold-points).
 
 Pressing **Stop**{.ui} while the queue runs stops the run and makes the queue wait, with its entries kept. If you leave the
 project, the queue is switched off and its entries are dropped; NanoApp tells you how many before it lets you leave.
+
+### Hold points {#hold-points}
+
+A hold point is a line in the queue, between two runs, that says **Hold here**{.ui}. When the queue reaches it, the queue waits
+and says **Held here, as you asked**. Press **Continue**{.ui}: the hold point goes and the next run starts.
+
+![A queue with two hold points](../assets/pictures/queue-holds.png)
+
+- To wait before an entry, press <kbd>H</kbd> on it, or choose **Hold before this run**{.ui} in its **⋯** menu. Press <kbd>H</kbd> again
+  (or choose **Remove the hold before this run**{.ui}) to take it away.
+- A hold point moves and goes like an entry: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it, <kbd>Del</kbd> (or its **×**) removes it.
+  It is not a run, so **3 waiting** counts runs only. Two hold points never sit side by side, and when no run waits, the
+  hold points go too.
+- While a queue runs, **Hold after this run**{.ui} (<kbd>Ctrl H</kbd>), beside **Pause**{.ui} and **Stop**{.ui}, puts a hold
+  point at the top of the list, before the next run. The page then says "Holds after run 2 of 5"; **Undo**{.ui}
+  (<kbd>Ctrl H</kbd> again) takes it back. It is the same as <kbd>H</kbd> on the first entry.
+- **Clear the queue**{.ui} drops the hold points with the runs.
+
+### When you are away from the window {#queue-tells}
+
+Whenever the queue waits, for any reason (a hold point, **Stop**{.ui}, a failure, a run that is not safe, a run that cannot start):
+
+- the window title starts with "Held · ", so the taskbar and the window switcher say it;
+- the taskbar entry asks for attention until you come back to the window (it flashes on Windows, bounces on macOS and is marked
+  urgent on Linux);
+- a notification says what happened, for example "Queue held: Run 3 of 5 waits. Held here, as you asked." Click it to bring
+  NanoApp forward. It comes only when NanoApp is not the window in front.
+
+When the queue ends, you get the same, with "Queue done" and the number of runs. A run on its own is not announced. While a run or
+the queue goes, the title also tells the state: "Running · ", "Paused · ", "Run 2 of 5 · ", and then the plain title again.
+
+**Tell me when the queue holds or ends**{.ui} in [Settings](settings.md#settings) is on at first. Off, the notification stops; the
+title and the taskbar still change.
 
 Next: [look at your runs](runs.md).

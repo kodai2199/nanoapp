@@ -145,3 +145,36 @@ def test_the_switch_off_keeps_the_alert_and_drops_the_notification(
     core_says(page, held=("stopped", ()))
     settle(page)
     assert sent == [] and alerts(page) == 1
+
+
+def test_a_hold_after_the_last_run_names_no_run_that_waits(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    sent = listen(page)
+    core_says(page, total=5, position=5)
+    settle(page)
+    core_says(page, held=("stopped", ()))
+    settle(page)
+    assert sent == [("Queue held", "Stopped by you")]
+
+
+def test_a_queue_cleared_while_a_run_goes_says_nothing_when_it_ends(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    sent = listen(page)
+    core_says(page, total=3, position=2)
+    settle(page)
+    page.screen.shown.bridges.queue.clear()
+    core_says(page, total=2, position=2)
+    settle(page)
+    core_says(page, on=False, held=None, position=None, total=None)
+    settle(page)
+    assert sent == [] and alerts(page) == 0
+    # the next queue tells again
+    core_says(page, on=True, total=3, position=3)
+    settle(page)
+    core_says(page, on=False, held=None, position=None, total=None)
+    settle(page)
+    assert sent == [("Queue done", "3 runs")]

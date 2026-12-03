@@ -20,12 +20,14 @@ Item {
     property int lastTotal: 0
     property bool wasOn: false
     property bool wasHeld: false
+    // Clear the queue was pressed while a run went: its ending is the person's doing, not news.
+    property bool cleared: false
 
     function look() {
         const holds = Queue.held.code !== undefined
         if (holds && !root.wasHeld)
             root.tellHeld()
-        else if (root.wasOn && !root.wasHeld && !Queue.on && !holds && root.lastTotal >= 2)
+        else if (root.wasOn && !root.wasHeld && !Queue.on && !holds && root.lastTotal >= 2 && !root.cleared)
             root.tellDone()
         root.remember()
     }
@@ -39,6 +41,8 @@ Item {
             root.lastPosition = 0
             root.lastTotal = 0
         }
+        if (!Queue.on)
+            root.cleared = false
         root.wasOn = Queue.on
         root.wasHeld = holds
     }
@@ -46,7 +50,8 @@ Item {
     function tellHeld() {
         const parameters = Run.experiment.parameters ?? []
         const why = ExperimentWords.heldText(Queue.held, parameters)
-        const known = root.lastTotal >= 1 && root.lastPosition >= 1
+        // A run waits only when the one that held was not the last.
+        const known = root.lastPosition >= 1 && root.lastPosition < root.lastTotal
         const waits = known ? qsTr("Run %1 of %2 waits.").arg(root.lastPosition + 1).arg(root.lastTotal) : ""
         root.attract()
         Notifier.send(qsTr("Queue held"), waits !== "" && why !== "" ? waits + " " + why : waits + why)
@@ -72,5 +77,9 @@ Item {
         function onOnChanged() { root.look() }
         function onPositionChanged() { root.look() }
         function onTotalChanged() { root.look() }
+        function onDone(action, detail) {
+            if (action === "clear" && Queue.on)
+                root.cleared = true
+        }
     }
 }

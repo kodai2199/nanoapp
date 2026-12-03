@@ -38,6 +38,7 @@ _ORDER = (
     "not-connected",
     "limits-incomplete",
     "no-limits",
+    "held",
     "output-not-zero",
     "bench-busy",
 )
@@ -51,7 +52,8 @@ class Blocker:
     not-safe (role, channel), preparing (plugin), missing-role (role, kind), wrong-kind (role,
     kind wanted, kind bound; a fourth item, the methods the bound driver's kind lacks, when the
     kind is the right one), not-connected (role, instrument), limits-incomplete (role),
-    no-limits (role), output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
+    no-limits (role), held (channel, value, unit: a run left it held and this experiment
+    does not use it), output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
     the experiment wants: the bench gave a channel for a list or a list for a single role),
     list-too-short (role, have, min), list-too-long (role, have, max). A list role's
     channels are named "role[i]" in the others; an optional role with no channel blocks
@@ -187,6 +189,16 @@ def blockers(
         seen.setdefault(item.role or item.name, []).append(item)
     for wanted in role_decls(entry.declared):
         found.extend(_role_blockers(wanted, seen.get(wanted.name, []), view))
+    if view is not None:
+        used = {wanted.name for wanted in role_decls(entry.declared)}
+        for item in view.roles:
+            if (
+                item.held is not None
+                and not item.hold_only
+                and item.channel is not None
+                and (item.role or item.name) not in used
+            ):
+                found.append(Blocker("held", (item.channel, *item.held)))
     if view is not None and (
         view.zero.state == "running"
         or view.paused
@@ -252,7 +264,8 @@ def _pick_blockers(wanted, role, view: BenchView | None) -> list[Blocker]:
             found.append(Blocker("limits-incomplete", (name,)))
         elif role.limits_state == "none":
             found.append(Blocker("no-limits", (name,)))
-    if role.output is not None and role.output != 0.0:
+    taken = role.held is not None or role.hold_only  # a held channel is taken over
+    if role.output is not None and role.output != 0.0 and not taken:
         found.append(Blocker("output-not-zero", (name, role.output)))
     return found
 

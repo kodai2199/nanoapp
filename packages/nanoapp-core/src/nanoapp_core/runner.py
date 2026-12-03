@@ -105,6 +105,13 @@ class RunResult:
     safe: bool
     not_safe: tuple[str, ...]
     folder: Path | None = None  # the run folder, when the run was saved
+    # binding -> {"value", "unit"}: channels the run left held (its `safe` reply's `held`)
+    held: Mapping[str, Mapping] = field(default_factory=dict)
+    started_held: tuple[str, ...] = ()  # bindings the run took over already held
+    problems: tuple[
+        Mapping, ...
+    ] = ()  # {"field", "message"}: why the worker refused to start
+    started: bool = True  # False: the experiment never ran, so no channel was touched
 
 
 @dataclass(frozen=True)
@@ -130,6 +137,25 @@ def _ending(run, name: str) -> dict:
     """The `at_end` a `run.begin` binding carries: the role's, else its kind's first."""
     held = run.kind_decls.get(name)
     return {} if held is None or held[1] is None else {"at_end": held[1]}
+
+
+def held_text(binding: str, value: float | None, unit: str) -> str:
+    """The log line for a channel a run left held (the one place the words live)."""
+    if value is None:
+        return f"{binding} held, value not known"
+    return f"{binding} held at {value:.3f} {unit}"
+
+
+def _channel_text(instrument: str, channel: str | None) -> str:
+    return instrument if channel is None else f"{instrument}:{channel}"
+
+
+def _problems_of(exc: RemoteError) -> tuple[Mapping, ...] | None:
+    """The problems a worker's refusal of `start` carries, or None if it has none."""
+    data = exc.data
+    if not isinstance(data, Mapping) or "problems" not in data:
+        return None
+    return tuple(p for p in data["problems"] or () if isinstance(p, Mapping))
 
 
 def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
@@ -229,6 +255,11 @@ class _Run:
         self.kinds: dict[str, str] = {}  # binding name -> its kind
         # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
         self.held_channels: dict[str, dict] = {}
+        self.started_held: tuple[str, ...] = ()  # bindings taken over already held
+        self.problems: tuple[
+            Mapping, ...
+        ] = ()  # the worker refused to start with these
+        self.never_started = False  # the experiment never ran: no channel touched
         # experiment argument -> (the bound driver's declaration of the kind, its ending)
         self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
         self.used = list(used)  # instruments, in bench order
@@ -399,7 +430,9 @@ class Runner:
                 "progress", run.id, done=params.get("done"), total=params.get("total")
             )
         elif method == "run.state":
-            self._notice_state(run, params.get("state"), params.get("error"))
+            self._notice_state(
+                run, params.get("state"), params.get("error"), params.get("started")
+            )
 
     # instruments
 
@@ -428,6 +461,7 @@ class Runner:
         *,
         accept_no_limits: bool | Collection[str] = False,
         save: SaveTo | None = None,
+        held: Mapping[str, tuple[float | None, str]] | None = None,
     ) -> str:
         """Check, connect and begin the run; returns its id once the experiment is going.
 
@@ -467,7 +501,9 @@ class Runner:
             entry, roles, used, values = self._check(
                 experiment, params, accept_no_limits
             )
+            taken = self._take_over(roles, held or {})
             pending = _Run(uuid.uuid4().hex[:12], roles, used)
+            pending.started_held = taken
             with self._lock:
                 self._folder = None
             if save is not None:
@@ -507,6 +543,22 @@ class Runner:
             if outcome is exc:
                 raise
             raise outcome from None
+
+    @staticmethod
+    def _take_over(roles, held: Mapping) -> tuple[str, ...]:
+        """The bindings on a channel the bench holds (`start`'s `held`, by `instrument:channel`
+        text); a held channel no role binds refuses the start."""
+        bound = {_channel_text(i, c): name for name, (i, c) in roles.items()}
+        for text, (value, unit) in held.items():
+            if text not in bound:
+                shown = (
+                    "at an unknown value" if value is None else f"at {value:.3f} {unit}"
+                )
+                raise Refused(
+                    f"{text} is held {shown}: zero it on the bench, or run an "
+                    f"experiment that uses it."
+                )
+        return tuple(name for text, name in bound.items() if text in held)
 
     def _check(
         self,
@@ -707,13 +759,20 @@ class Runner:
         sent = {}
         if worker.protocol != 2:  # a protocol 2 worker binds the plain roles itself
             sent["roles"] = _start_roles(entry, run)
-        worker.request(
-            "start",
-            timeout=self._settings.hello_timeout,
-            run=run.id,
-            params=values,
-            **sent,
-        )
+        try:
+            worker.request(
+                "start",
+                timeout=self._settings.hello_timeout,
+                run=run.id,
+                params=values,
+                **sent,
+            )
+        except RemoteError as exc:
+            problems = _problems_of(exc)
+            if problems is not None:  # refused before any instrument call
+                run.problems = problems
+                run.never_started = True
+            raise
         run.live = True
         try:
             run.machine.started()  # a no-op if a Stop came first
@@ -1292,9 +1351,13 @@ class Runner:
         detail = {"type": "WorkerDied", "message": text, "exit_code": code}
         self._claim(run, "crashed", text, detail)
 
-    def _notice_state(self, run: _Run, state: object, error: object) -> None:
+    def _notice_state(
+        self, run: _Run, state: object, error: object, started: object = True
+    ) -> None:
         """The experiment reported how it ended."""
         detail = error if isinstance(error, Mapping) else None
+        if started is False:  # a protocol 2 worker sends none: it started
+            run.never_started = True
         if state not in ("done", "aborted", "failed"):
             state = "failed"
             detail = {
@@ -1401,10 +1464,14 @@ class Runner:
                 self._guard(
                     run, notes, "signal the stop", self._signal, run, "run.stop"
                 )
-            not_safe = self._make_safe(run, notes)
+            if (
+                not run.never_started
+            ):  # else no channel was touched: nothing to make safe
+                not_safe = self._make_safe(run, notes)
+                if not not_safe:
+                    self._guard(run, notes, "log the outputs", self._log_zero, run)
+                self._guard(run, notes, "log the held outputs", self._log_held, run)
             made_safe = True
-            if not not_safe:
-                self._guard(run, notes, "log the outputs", self._log_zero, run)
             for name in run.touched():
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
@@ -1478,6 +1545,10 @@ class Runner:
                 safe=safe,
                 not_safe=unsafe,
                 folder=run.folder,
+                held=dict(run.held_channels),
+                started_held=run.started_held,
+                problems=run.problems,
+                started=not run.never_started,
             )
             try:
                 self._close_record(
@@ -1549,6 +1620,15 @@ class Runner:
             self._core_line(
                 run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
             )
+
+    def _log_held(self, run: _Run) -> None:
+        """Say, in the run's log, which outputs the run left held and at what."""
+        for binding, item in run.held_channels.items():
+            if isinstance(item, Mapping):
+                text = held_text(
+                    binding, item.get("value"), str(item.get("unit") or "")
+                )
+                self._core_line(run, "info", text)
 
     def _safe_one(self, run: _Run, name: str) -> list[str]:
         if name not in run.lost_names:

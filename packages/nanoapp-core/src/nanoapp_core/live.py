@@ -52,6 +52,7 @@ __all__ = [
     "BenchRefused",
     "BenchView",
     "Choice",
+    "HeldChannel",
     "InstrumentView",
     "LimitView",
     "LiveBench",
@@ -230,6 +231,22 @@ class RoleView:
     # (then `name` is "role[i]"); a single role has `role == name` and no index
     role: str | None = None
     index: int | None = None
+    # what a run left this channel at, `(value, unit)`, while it is held (value None: not
+    # known); `hold_only`: its kind only ever ends by "hold", so it never blocks anything
+    held: tuple[float | None, str] | None = None
+    hold_only: bool = False
+
+
+@dataclass(frozen=True)
+class HeldChannel:
+    """A channel a run left held and the bench has not taken back (for the quit question)."""
+
+    instrument: str
+    channel: str | None
+    value: float | None
+    unit: str
+    run: str  # the run that held it
+    role: str  # the binding (role name) it had in that run
 
 
 @dataclass(frozen=True)
@@ -278,6 +295,11 @@ class Loan:
     simulated: frozenset[str]
     give_back: Callable[..., None]  # (result=None, *, not_safe_unknown=())
     expect: Callable[[str], None] = lambda run_id: None  # (run_id)
+    # `instrument:channel` -> (value, unit) of the lent channels a run left held before:
+    # `Runner.start(held=...)` takes them over
+    held: Mapping[str, tuple[float | None, str]] = dataclasses.field(
+        default_factory=dict
+    )
 
 
 # small helpers
@@ -385,6 +407,19 @@ def _below_output(
 
 
 @dataclass(frozen=True)
+class _Held:
+    """A channel a run left held, as the bench remembers it."""
+
+    role: str
+    instrument: str
+    channel: str | None
+    value: float | None
+    unit: str
+    run: str
+    blocking: bool  # False for a kind that only holds: it is always in that state
+
+
+@dataclass(frozen=True)
 class _RoleInfo:
     name: str
     kind: str
@@ -486,6 +521,9 @@ class _Lent:
         ] = {}  # role -> last value the run sent after that
         # what `lend` waits on until the bench runs are over; the end sets it too
         self.waiting: threading.Event | None = None
+        self.taken: dict[
+            str, tuple[float | None, str]
+        ] = {}  # channel text -> held (value, unit)
 
 
 class LiveBench:
@@ -552,6 +590,8 @@ class LiveBench:
             str, float | None
         ] = {}  # role -> its value when the instrument was lost (None: not known)
         self._lost_why: dict[str, str] = {}  # role -> why, when not just "lost"
+        # (instrument, channel) -> what a run left held there (M6.4 D6)
+        self._held: dict[tuple[str, str | None], _Held] = {}
         self._accepted: set[str] = set()
         self._warned: dict[str, float] = {}
         self._search: search_module.Search | None = None
@@ -1184,6 +1224,7 @@ class LiveBench:
             for name, unit, _ in kind.readings
         )
         why = self._why_not_set(info)
+        held = self._held_for(info.name) if channel is not None else None
         walk = None
         agent = self._agents.get(target.instrument) if channel is not None else None
         if agent is not None:
@@ -1217,6 +1258,8 @@ class LiveBench:
             kind_methods=self._bound_methods(info, target) if channel else None,
             role=info.role or info.name,
             index=info.index,
+            held=None if held is None else (held.value, held.unit),
+            hold_only=self._hold_only(info.name),
         )
 
     # telling the owner
@@ -1639,6 +1682,8 @@ class LiveBench:
         if delta == 0 and done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
             self._set_out(role, walk.target)
+            if walk.target == 0.0:
+                self._clear_held(role)
             return False
         done += 1
         value = walk.target if done == steps else start + delta * done / steps
@@ -1647,6 +1692,8 @@ class LiveBench:
         a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
         self._set_out(role, value)
+        if done == steps and walk.target == 0.0:
+            self._clear_held(role)  # walked to zero: no longer held
         self._read_role(a, role)
         return done < steps
 
@@ -1799,7 +1846,7 @@ class LiveBench:
             self._declare_pause(event)
         return event
 
-    def _check_pausable(self) -> None:
+    def _check_pausable(self, taking: Collection[str] = ()) -> None:
         """Refuse what `pause_live` refuses; caller holds the lock."""
         if self._zero_state == "running":
             raise BenchRefused("busy", "zeroing")
@@ -1807,7 +1854,7 @@ class LiveBench:
             if self._walking(role):
                 raise BenchRefused("busy", role)
         for role in self._bound():
-            if self._away(role):
+            if role not in taking and self._away(role):
                 raise BenchRefused("output-not-zero", (role, self._away_value(role)))
 
     def _declare_pause(self, event: threading.Event) -> None:
@@ -1897,9 +1944,11 @@ class LiveBench:
                 name = bound[role].instrument
                 if self._state_of(name) is not State.CONNECTED:
                     raise BenchRefused("not-connected", name)
-            self._check_pausable()
+            taking = self._check_held(bound, asked)
+            self._check_pausable(taking)
             self._check_no_operation({bound[role].instrument for role in asked})
             loan = _Lent(asked, {bound[role].instrument for role in asked})
+            loan.taken = {bound[role].text: taking[role] for role in taking}
             loan.waiting = event
             self._hold_lent(loan)
             try:
@@ -1924,6 +1973,7 @@ class LiveBench:
                         loan, result, not_safe_unknown
                     ),
                     lambda run_id: self._expect(loan, run_id),
+                    dict(loan.taken),
                 )
                 loan.unlisten = self._instruments.listen(
                     on_notice=self._on_run_notice, on_request=self._on_run_request
@@ -1932,6 +1982,22 @@ class LiveBench:
             self._end_loan(loan, None)
             raise
         return lent
+
+    def _check_held(
+        self, bound: Mapping[str, _Target], asked: Sequence[str]
+    ) -> dict[str, tuple[float | None, str]]:
+        """A start must use every channel a run left held: refuse "held" (channel text, value,
+        unit) for one it leaves out. Returns `role -> (value, unit)` of those it takes over.
+        Caller holds the lock."""
+        taking = {}
+        for role, target in bound.items():
+            found = self._held_for(role)
+            if found is None or not found.blocking:
+                continue
+            if role not in asked:
+                raise BenchRefused("held", (target.text, found.value, found.unit))
+            taking[role] = (found.value, found.unit)
+        return taking
 
     def _check_no_operation(self, names: Iterable[str]) -> None:
         """Refuse "busy" while a connect, disconnect or replace of one of `names` is wanted
@@ -2082,11 +2148,14 @@ class LiveBench:
                             role, f"{why}: {reclaimed}" if reclaimed else why
                         )
                     return
-                if result is not None:
+                if result is not None and not getattr(result, "started", True):
+                    pass  # the experiment never ran: no channel was touched, none changes
+                elif result is not None:
                     if result.safe:
                         self._note_safe(loan)
                     else:
                         self._note_not_safe(loan, result.not_safe)
+                    self._note_held(loan, result)
                 named = (
                     {not_safe_unknown}
                     if isinstance(not_safe_unknown, str)
@@ -2101,6 +2170,39 @@ class LiveBench:
             with self._lock:
                 for role in loan.roles:
                     self._lose_lent(role, None)
+
+    def _note_held(self, loan: _Lent, result: "RunResult") -> None:
+        """A run that began ended: its lent channels are held again only if its `safe`
+        reply said so, else clear. Caller holds the lock."""
+        for role in loan.roles:
+            for key in [k for k, h in self._held.items() if h.role == role]:
+                del self._held[key]
+        if not result.safe:
+            return
+        for role, item in (getattr(result, "held", None) or {}).items():
+            target = self._target(role)
+            if (
+                role not in loan.roles
+                or target is None
+                or not isinstance(item, Mapping)
+            ):
+                continue
+            value = _number(item.get("value"))
+            kind = self._kind_for(role)
+            unit = str(item.get("unit") or (kind.setting[1] if kind.setting else ""))
+            self._held[(target.instrument, target.channel)] = _Held(
+                role,
+                target.instrument,
+                target.channel,
+                None if value is None else float(value),
+                unit,
+                result.run,
+                blocking=not self._hold_only(role),
+            )
+            if value is None:
+                self._lost[role] = self._out.get(role)
+            else:
+                self._set_out(role, float(value))
 
     def _lose_lent(self, role: str, why: str | None) -> None:
         """A lent role is not known to be at zero. Caller holds the lock."""
@@ -2333,7 +2435,44 @@ class LiveBench:
     def _away(self, role: str) -> bool:
         """The role's channel is not known to be at zero: it was set away from zero, or a
         run left it not safe (`_lost`, whatever the last value known). Caller holds the lock."""
+        if self._hold_only(role):  # a kind that only holds is never away
+            return False
         return role in self._lost or _off_zero(self._out.get(role))
+
+    def _hold_only(self, role: str) -> bool:
+        """The role's kind ends only by "hold": it is always in that state, as Raw is."""
+        try:
+            ends = self._kind_for(role).at_end
+        except BenchRefused:
+            return False
+        return bool(ends) and "zero" not in ends
+
+    def _held_for(self, role: str) -> _Held | None:
+        """What a run left the role's channel at, while it stays held. Caller holds the lock."""
+        target = self._target(role)
+        if target is None:
+            return None
+        return self._held.get((target.instrument, target.channel))
+
+    def _clear_held(self, role: str) -> None:
+        """The channel is not held any more: the bench owns its value again."""
+        with self._lock:
+            for key in [k for k, h in self._held.items() if h.role == role]:
+                del self._held[key]
+        self._mark("roles", "ready")
+
+    def held(self) -> list[HeldChannel]:
+        """The channels a run left held that the bench has not taken back, for the quit
+        question; a kind that only holds is left out (it is always in that state)."""
+        with self._lock:
+            return sorted(
+                (
+                    HeldChannel(h.instrument, h.channel, h.value, h.unit, h.run, h.role)
+                    for h in self._held.values()
+                    if h.blocking
+                ),
+                key=lambda h: (h.instrument, h.channel or ""),
+            )
 
     def _away_value(self, role: str) -> float | None:
         """The value to name for a role `_away` says is not at zero; None when unknown."""
@@ -2350,6 +2489,8 @@ class LiveBench:
             self._warned.pop(role, None)
             self._readings.pop(role, None)
             self._out.pop(role, None)
+            for key in [k for k, h in self._held.items() if h.role == role]:
+                del self._held[key]
 
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the bench."""
@@ -2849,6 +2990,7 @@ class LiveBench:
             ):  # under the model's lock: a zero or a rebind cannot slip in
                 agent.walks[role] = _Walk(value, "walking", limits)
                 agent.walk_errors.pop(role, None)
+            self._clear_held(role)  # the bench owns the value now
         agent.wake.set()
         self._mark("roles", "problems")
 

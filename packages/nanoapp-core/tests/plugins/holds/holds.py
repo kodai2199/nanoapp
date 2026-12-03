@@ -1,0 +1,57 @@
+"""Test-only experiments for held channels (M6.4): each a few lines."""
+
+from nanoapp_sdk import Layout, Param, Role, experiment, kinds
+
+
+@experiment(name="Holds the gate", columns={"vg": "V"})
+def holds_gate(
+    run,
+    drain: kinds.SourceMeter,
+    gate: kinds.SourceMeter = Role(at_end=("hold", "zero")),
+    level: float = Param(0.5, unit="V"),
+):
+    drain.set_voltage(0.1)
+    gate.set_voltage(level)
+    run.emit(vg=level)
+
+
+@experiment(name="Uses the drain only", columns={"vd": "V"})
+def uses_drain(run, drain: kinds.SourceMeter):
+    drain.set_voltage(0.1)
+    run.emit(vd=0.1)
+
+
+@experiment(name="Uses the gate", columns={"vg": "V"})
+def uses_gate(run, gate: kinds.SourceMeter, level: float = Param(0.2, unit="V")):
+    gate.set_voltage(level)
+    run.emit(vg=level)
+
+
+def _never(form):
+    return {form.field("level"): "this form is never right"}
+
+
+@experiment(name="Refused", columns={"vg": "V"}, check=_never)
+def refused(
+    run,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
+    level: float = Param(0.3, unit="V"),
+):
+    gate.set_voltage(level)
+
+
+_layouts = []
+
+
+def _flaky(form):
+    """Fine the first time (the start's check), raises the second (the run's own)."""
+    _layouts.append(1)
+    if len(_layouts) > 1:
+        raise ValueError("the layout changed its mind")
+    return Layout({"vg": "V"})
+
+
+@experiment(name="Flaky layout", layout=_flaky)
+def flaky_layout(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.4)

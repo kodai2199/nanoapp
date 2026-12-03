@@ -1,0 +1,100 @@
+[project]
+name = "holds"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+# test plugin: experiments that leave a channel held, take it over, or never start.
+# No dev group, so its environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = [
+  "holds:holds_gate",
+  "holds:uses_drain",
+  "holds:uses_gate",
+  "holds:refused",
+  "holds:flaky_layout",
+]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "holds:holds_gate"
+kind = "experiment"
+format = 2
+name = "Holds the gate"
+roles = [
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["hold", "zero"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "holds:uses_drain"
+kind = "experiment"
+format = 2
+name = "Uses the drain only"
+roles = [
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vd", unit = "V" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "holds:uses_gate"
+kind = "experiment"
+format = 2
+name = "Uses the gate"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.2 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "holds:refused"
+kind = "experiment"
+format = 2
+name = "Refused"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+check = true
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.3 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "holds:flaky_layout"
+kind = "experiment"
+format = 2
+name = "Flaky layout"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+layout = true
+parameters = []
+# <<< nanoapp

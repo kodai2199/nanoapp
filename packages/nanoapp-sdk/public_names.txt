@@ -12,10 +12,12 @@ handle.wait
 nanoapp_sdk.Aborted
 nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
+nanoapp_sdk.File
 nanoapp_sdk.LimitError
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
 nanoapp_sdk.Plot
+nanoapp_sdk.Settings
 nanoapp_sdk.driver
 nanoapp_sdk.experiment
 nanoapp_sdk.kinds
@@ -23,6 +25,7 @@ nanoapp_sdk.kinds.Kind
 nanoapp_sdk.kinds.Raw
 nanoapp_sdk.kinds.SourceMeter
 nanoapp_sdk.kinds.by_name
+nanoapp_sdk.kinds.from_data
 nanoapp_sdk.manifest.BEGIN
 nanoapp_sdk.manifest.END
 nanoapp_sdk.manifest.ManifestError
@@ -34,7 +37,9 @@ nanoapp_sdk.manifest.load
 nanoapp_sdk.manifest.read
 nanoapp_sdk.manifest.render
 nanoapp_sdk.manifest.sync
+nanoapp_sdk.params.File
 nanoapp_sdk.params.Param
+nanoapp_sdk.params.Settings
 nanoapp_sdk.params.check_value
 nanoapp_sdk.params.check_values
 nanoapp_sdk.testing.SimSourceMeter

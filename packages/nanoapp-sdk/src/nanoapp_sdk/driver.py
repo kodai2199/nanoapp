@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import inspect
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import kinds as _kinds
 from ._text import check_text
@@ -19,6 +19,7 @@ class DriverSpec:
     cls: type
     kinds: tuple  # the kind classes it plays, Raw included when it has write and query
     channels: tuple  # channel names, as text
+    channel_kinds: dict = field(default_factory=dict)  # channel name -> kinds it plays
     kind: str = "driver"
     simulated: bool = False  # the driver only pretends: the window tags it as such
 
@@ -28,7 +29,11 @@ def driver(*, name: str, channels, simulated: bool = False):
 
     The class builds on at least one kind class and has ``connect(address)`` and every
     method of the kinds it builds on. ``disconnect()`` and ``identify()`` are optional.
-    ``channels`` is a non-empty list of distinct names (text). ``simulated=True`` says
+    ``channels`` is a non-empty list of distinct names (text); every channel then plays
+    every kind the class builds on. It may instead be a dict of channel name to the
+    kind, or the tuple of kinds, that channel plays: each must be one the class builds
+    on, and every kind the class builds on must be played by some channel (``Raw``
+    excepted). ``simulated=True`` says
     that the driver only pretends to be an instrument, so that NanoApp tags it as such
     (a plain ``True`` or ``False``; anything else is refused).
 
@@ -76,6 +81,26 @@ def driver(*, name: str, channels, simulated: bool = False):
         True
         >>> Toy.__nanoapp__.simulated
         False
+
+    One instrument with several kinds, each channel playing its own:
+
+        >>> class ToySource(kinds.Kind):
+        ...     methods = ("set_level",)
+        >>> class ToyMeter(kinds.Kind):
+        ...     methods = ("read_level",)
+        >>> @driver(name="Toy two-kind", channels={"out": ToySource, "in": (ToyMeter,)})
+        ... class TwoKinds(ToySource, ToyMeter):
+        ...     def connect(self, address):
+        ...         pass
+        ...     def set_level(self, channel, value):
+        ...         pass
+        ...     def read_level(self, channel):
+        ...         return 0.0
+        >>> spec = TwoKinds.__nanoapp__
+        >>> spec.channels
+        ('out', 'in')
+        >>> [(c, [k.__name__ for k in ks]) for c, ks in spec.channel_kinds.items()]
+        [('out', ['ToySource']), ('in', ['ToyMeter'])]
 
     Letting NanoApp find your instrument:
 
@@ -177,9 +202,10 @@ def driver(*, name: str, channels, simulated: bool = False):
                 f"{cls.__name__}: simulated must be True or False, "
                 f"for example simulated=True; got {simulated!r}"
             )
+        by_channel = isinstance(channels, dict)
         if (
             isinstance(channels, (str, bytes))
-            or not isinstance(channels, (list, tuple))
+            or not isinstance(channels, (list, tuple, dict))
             or not channels
         ):
             refuse(
@@ -211,11 +237,46 @@ def driver(*, name: str, channels, simulated: bool = False):
                         f"add 'def {method}(self, ...)'"
                     )
 
+        if by_channel:
+            channel_kinds = {}
+            for channel, given in channels.items():
+                members = given if isinstance(given, (list, tuple)) else (given,)
+                if not members or len(set(members)) != len(members):
+                    refuse(
+                        f"channel '{channel}': write one kind, or a tuple of distinct "
+                        f"kinds, for example {{'{channel}': {played[0].__name__}}}; "
+                        f"got {given!r}"
+                    )
+                for kind in members:
+                    if not (isinstance(kind, type) and issubclass(kind, _kinds.Kind)):
+                        refuse(
+                            f"channel '{channel}': {kind!r} is not a kind; write a "
+                            "class from nanoapp_sdk.kinds, such as kinds.SourceMeter"
+                        )
+                    if kind not in played:
+                        refuse(
+                            f"channel '{channel}': {kind.__name__} is not a kind "
+                            f"{cls.__name__} builds on; add it to the class's bases"
+                        )
+                channel_kinds[channel] = tuple(members)
+            for kind in played:
+                if kind is not _kinds.Raw and not any(
+                    kind in members for members in channel_kinds.values()
+                ):
+                    refuse(
+                        f"{kind.__name__} is built on by {cls.__name__} but no channel "
+                        f"plays it; name it in channels, for example "
+                        f"{{'a': {kind.__name__}}}, or remove it from the class's bases"
+                    )
+        else:
+            channel_kinds = {channel: played for channel in channels}
+
         cls.__nanoapp__ = DriverSpec(
             name=text,
             cls=cls,
             kinds=played,
             channels=tuple(channels),
+            channel_kinds=channel_kinds,
             simulated=simulated,
         )
         return cls

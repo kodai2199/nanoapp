@@ -9,28 +9,116 @@ A parameter as plain data::
     {"name": "vds", "type": "float", "unit": "V", "default": 0.1, "min": -1.0, "max": 1.0}
 
 Keys, in this order: ``name``, ``type`` (``"float"``, ``"int"``, ``"bool"`` or ``"str"``),
-``unit``, ``default``, ``min``, ``max``, ``choices``, ``label``, ``help``. Only ``name``,
-``type`` and ``default`` are always there; the others appear only when the author gave them.
-For a ``float`` parameter, ``default``, ``min``, ``max`` and ``choices`` are stored as floats.
+``unit``, ``default``, ``min``, ``max``, ``choices``, ``label``, ``help``, ``group``,
+``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
+when the author gave them. For a ``float`` parameter, ``default``, ``min``, ``max`` and
+``choices`` are stored as floats.
+
+``group`` is a heading (text, or one text per language) under which the form collects
+fields. ``when`` is ``{"name": other, "values": [...]}``: the field shows, and is checked
+and recorded, only when the field called ``other`` has one of those values.
+
+A file parameter (annotation ``File``) has no default::
+
+    {"name": "voltages", "type": "file", "suffixes": [".csv"], "max_kb": 512}
+
+Keys, in this order: ``name``, ``type``, ``suffixes``, ``max_kb``, ``label``, ``help``,
+``group``, ``when``. Its value is a ``File``.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import math
+import typing
 
 from ._text import check_text
 from .errors import DeclarationError, ParameterError
 
-__all__ = ["Param", "check_value", "check_values"]
+__all__ = ["File", "Param", "Settings", "check_value", "check_values"]
 
-TYPES = {"float": float, "int": int, "bool": bool, "str": str}
+_MISSING = object()  # Param(...) written without a default
+DEFAULT_MAX_KB = (
+    512  # the largest file a File parameter takes, unless it says otherwise
+)
+MAX_KB = 1024  # the hard ceiling for any file
+
+
+class File:
+    """A file chosen by the operator, as a parameter's value: its name and its bytes.
+
+    ``File(name, data)``. ``.text`` is the content as UTF-8 text (a leading byte-order
+    mark is dropped; anything else raises ``ParameterError``), ``.sha256`` the hex hash
+    of the bytes and ``.size`` their number.
+
+    Example:
+
+        >>> from nanoapp_sdk import File
+        >>> file = File("v.csv", b"1,2\\n")
+        >>> file.text, file.size
+        ('1,2\\n', 4)
+        >>> file.sha256[:8]
+        '52186c93'
+    """
+
+    __slots__ = ("name", "data")
+
+    def __init__(self, name: str, data: bytes):
+        if not isinstance(name, str) or not name:
+            raise TypeError(f"a File needs a name, text; got {name!r}")
+        if not isinstance(data, (bytes, bytearray)):
+            raise TypeError(
+                f"a File needs its data as bytes; got {type(data).__name__}"
+            )
+        self.name = name
+        self.data = bytes(data)
+
+    @property
+    def text(self) -> str:
+        try:
+            return self.data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise ParameterError(f"file '{self.name}' is not UTF-8 text") from None
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.data).hexdigest()
+
+    @property
+    def size(self) -> int:
+        return len(self.data)
+
+    def __eq__(self, other):
+        if not isinstance(other, File):
+            return NotImplemented
+        return (self.name, self.data) == (other.name, other.data)
+
+    def __hash__(self):
+        return hash((self.name, self.data))
+
+    def __repr__(self):
+        return f"File({self.name!r}, {self.size} bytes)"
+
+
+TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 
 
 class Param:
     """One field of an experiment's form, written as the default of an argument.
 
-    ``Param(default, unit=, min=, max=, choices=, label=, help=)``. The type comes from
-    the argument's annotation (``float``, ``int``, ``bool`` or ``str``).
+    ``Param(default, unit=, min=, max=, choices=, label=, help=, group=, when=)``. The
+    type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
+    ``File``).
+
+    ``group`` is a heading the form puts the field under. ``when=(other, value)`` (or
+    ``(other, [values])``) shows the field only when the field called ``other`` has
+    that value; a hidden field is neither checked nor recorded.
+
+    A ``File`` parameter has no default: ``Param(suffixes=(".csv",), max_kb=512)``. The
+    suffixes are lower-case and start with a dot; ``max_kb`` (default 512) is at most
+    1024.
 
     Example:
 
@@ -46,7 +134,7 @@ class Param:
 
     def __init__(
         self,
-        default,
+        default=_MISSING,
         *,
         unit=None,
         min=None,
@@ -54,6 +142,10 @@ class Param:
         choices=None,
         label=None,
         help=None,
+        group=None,
+        when=None,
+        suffixes=None,
+        max_kb=None,
     ):
         self.default = default
         self.unit = unit
@@ -62,36 +154,55 @@ class Param:
         self.choices = choices
         self.label = label
         self.help = help
+        self.group = group
+        self.when = when
+        self.suffixes = suffixes
+        self.max_kb = max_kb
 
     def describe(self, name: str, annotation: type) -> dict:
         """Return this parameter as plain data, or raise ``DeclarationError``.
 
         Refused, each with a message naming ``name`` and the fix: an annotation that is
-        not float, int, bool or str; a default, bound or choice of the wrong type; ``min``
-        above ``max``; bounds on a bool or str; empty ``choices``; a default outside its
-        own bounds or choices; a bound or default that is not a finite number; ``unit``,
-        ``label`` or ``help`` that is not text.
+        not float, int, bool, str or File; a default, bound or choice of the wrong type; a
+        missing default (a File has none); ``min`` above ``max``; bounds on a bool or
+        str; empty ``choices``; a default outside its own bounds or choices; a bound or
+        default that is not a finite number; ``unit``, ``label``, ``help`` or ``group``
+        that is not text; a ``when`` that is not ``(name, value)``; ``suffixes`` and
+        ``max_kb`` of a File that are wrong.
         """
         kind = next((key for key, t in TYPES.items() if annotation is t), None)
         if kind is None:
             raise DeclarationError(
-                f"argument '{name}': the type must be float, int, bool or str, "
+                f"argument '{name}': the type must be float, int, bool or str (or File, for a file), "
                 f"not {annotation!r}; write for example '{name}: float'"
             )
 
         def refuse(key, problem):
             raise DeclarationError(f"argument '{name}': {key} {problem}")
 
-        texts = {"label": self.label, "help": self.help}
+        texts = {"label": self.label, "help": self.help, "group": self.group}
         if self.unit is not None and not isinstance(self.unit, str):
             refuse("unit", f'must be text, for example unit="V"; got {self.unit!r}')
-        for key in ("label", "help"):
+        for key in ("label", "help", "group"):
             if texts[key] is None:
                 continue
+            example = '"Reference"' if key == "group" else f'"{key.capitalize()}"'
             try:
-                texts[key] = check_text(texts[key], key, f'"{key.capitalize()}"')
+                texts[key] = check_text(texts[key], key, example)
             except DeclarationError as error:
                 raise DeclarationError(f"argument '{name}': {error}") from None
+        when = self._when(name, refuse)
+
+        if kind == "file":
+            return self._describe_file(name, texts, when, refuse)
+        for key in ("suffixes", "max_kb"):
+            if getattr(self, key) is not None:
+                refuse(key, f"is for a File parameter only; remove {key}=")
+        if self.default is _MISSING:
+            raise DeclarationError(
+                f"argument '{name}': needs a default; "
+                f"write for example '{name}: {kind} = Param(...)' with a value first"
+            )
 
         for key in ("min", "max"):
             if getattr(self, key) is not None and kind in ("bool", "str"):
@@ -129,6 +240,93 @@ class Param:
             ("choices", choices),
             ("label", texts["label"]),
             ("help", texts["help"]),
+            ("group", texts["group"]),
+            ("when", when),
+        ):
+            if value is not None:
+                spec[key] = value
+        return spec
+
+    def _when(self, name: str, refuse):
+        """``when`` as ``{"name": other, "values": [...]}``, or None when not given."""
+        if self.when is None:
+            return None
+        example = 'for example when=("use", "fixed") or when=("use", ["a", "b"])'
+        when = self.when
+        if not isinstance(when, (list, tuple)) or len(when) != 2:
+            refuse("when", f"must be (field, value), {example}; got {when!r}")
+        other, values = when
+        if not isinstance(other, str) or not other:
+            refuse(
+                "when",
+                f"must start with the name of another field, {example}; got {when!r}",
+            )
+        if other == name:
+            refuse("when", "cannot name the field itself; name another field")
+        values = list(values) if isinstance(values, (list, tuple)) else [values]
+        if not values or not all(
+            isinstance(v, (bool, int, float, str))
+            and (not isinstance(v, float) or math.isfinite(v))
+            for v in values
+        ):
+            refuse(
+                "when",
+                f"needs one or more values (text, numbers or True or False), {example}; got {when!r}",
+            )
+        return {"name": other, "values": values}
+
+    def _describe_file(self, name: str, texts: dict, when, refuse) -> dict:
+        if self.default is not _MISSING and self.default is not None:
+            raise DeclarationError(
+                f"argument '{name}': a File parameter has no default; "
+                'write Param(suffixes=(".csv",))'
+            )
+        for key in ("unit", "min", "max", "choices"):
+            if getattr(self, key) is not None:
+                refuse(key, f"cannot be set on a File parameter; remove {key}=")
+        example = 'for example suffixes=(".csv",)'
+        suffixes = self.suffixes
+        if suffixes is None:
+            refuse("suffixes", f"must be given, {example}")
+        if not isinstance(suffixes, (list, tuple)) or not suffixes:
+            refuse(
+                "suffixes",
+                f"must be a non-empty tuple of endings, {example}; got {suffixes!r}",
+            )
+        for suffix in suffixes:
+            if (
+                not isinstance(suffix, str)
+                or len(suffix) < 2
+                or not suffix.startswith(".")
+                or suffix != suffix.lower()
+            ):
+                refuse(
+                    "suffixes",
+                    f"must be lower-case endings that start with a dot, {example}; "
+                    f"got {suffix!r}",
+                )
+        if len(set(suffixes)) != len(suffixes):
+            refuse("suffixes", f"lists an ending twice; got {tuple(suffixes)!r}")
+        max_kb = DEFAULT_MAX_KB if self.max_kb is None else self.max_kb
+        if (
+            isinstance(max_kb, bool)
+            or not isinstance(max_kb, int)
+            or not 1 <= max_kb <= MAX_KB
+        ):
+            refuse(
+                "max_kb", f"must be a whole number from 1 to {MAX_KB}; got {max_kb!r}"
+            )
+        spec = {
+            "name": name,
+            "type": "file",
+            "suffixes": list(suffixes),
+            "max_kb": max_kb,
+        }
+        for key, value in (
+            ("label", texts["label"]),
+            ("help", texts["help"]),
+            ("group", texts["group"]),
+            ("when", when),
         ):
             if value is not None:
                 spec[key] = value
@@ -166,7 +364,8 @@ def check_value(spec: dict, value):
 
     float accepts an int or a finite float and returns a float. int accepts an int only.
     bool accepts True or False only; a bool is never accepted as a number. str accepts
-    text. Then ``min``, ``max`` (both inclusive) and ``choices`` are applied.
+    text. Then ``min``, ``max`` (both inclusive) and ``choices`` are applied. A file
+    accepts a ``File`` or a dict ``{"name", "data", "sha256"?}`` and returns a ``File``.
 
     Example:
 
@@ -182,6 +381,8 @@ def check_value(spec: dict, value):
         refused: above the maximum
     """
     name, kind = spec["name"], spec["type"]
+    if kind == "file":
+        return _check_file(spec, value)
     if _kind_of(value, kind) is None:
         raise ParameterError(
             f"parameter '{name}' must be a {_describe_type(kind)}; got {value!r}"
@@ -210,12 +411,60 @@ def check_value(spec: dict, value):
     return value
 
 
+def _size_text(size: int) -> str:
+    if size >= 1024 * 1024:
+        return f"{size / (1024 * 1024):.1f} MB"
+    return f"{size / 1024:.1f} kB"
+
+
+def _check_file(spec: dict, value) -> File:
+    """``value`` as a ``File`` that fits the file parameter ``spec``, or ``ParameterError``."""
+    name = spec["name"]
+    if isinstance(value, dict):
+        data, given = value.get("data"), value.get("sha256")
+        if isinstance(data, str):
+            try:
+                data = base64.b64decode(data, validate=True)
+            except (binascii.Error, ValueError):
+                raise ParameterError(
+                    f"parameter '{name}': the file's data is not valid base64"
+                ) from None
+        if not isinstance(value.get("name"), str) or not isinstance(
+            data, (bytes, bytearray)
+        ):
+            raise ParameterError(
+                f"parameter '{name}' needs a file: a dict with the file's 'name' (text) "
+                "and 'data' (bytes or base64 text)"
+            )
+        value = File(value["name"], data)
+        if given is not None and given != value.sha256:
+            raise ParameterError(
+                f"parameter '{name}': the sha256 of {value.name} does not match its data"
+            )
+    elif not isinstance(value, File):
+        raise ParameterError(f"parameter '{name}' must be a file; got {value!r}")
+    suffixes = spec["suffixes"]
+    if not value.name.lower().endswith(tuple(suffixes)):
+        raise ParameterError(
+            f"parameter '{name}' must be a {' or '.join(suffixes)} file; got {value.name}"
+        )
+    if value.size > spec["max_kb"] * 1024:
+        raise ParameterError(
+            f"parameter '{name}' is {_size_text(value.size)}; "
+            f"the largest is {spec['max_kb']} kB"
+        )
+    return value
+
+
 def check_values(specs, given: dict | None) -> dict:
     """Return every parameter's value: the given one if any, else the default.
 
     ``specs`` is a sequence of plain-data parameters. A name in ``given`` that no
     parameter has is refused with ``ParameterError`` naming it and listing the real names.
-    The result keeps the order of ``specs``.
+    The result keeps the order of ``specs``. A file parameter has no default: without a
+    value it is refused. A parameter with a ``when`` whose condition is false is left
+    out: not checked, not defaulted, and a value given for it is ignored. The condition
+    looks at the final value of the other parameter, given or default.
 
     Example:
 
@@ -225,19 +474,198 @@ def check_values(specs, given: dict | None) -> dict:
         {'vds': 0.1}
         >>> check_values([vds], {"vds": 0.5})
         {'vds': 0.5}
+        >>> use = {"name": "use", "type": "str", "default": "fixed"}
+        >>> value = {"name": "value", "type": "float", "default": 1.0,
+        ...          "when": {"name": "use", "values": ["fixed"]}}
+        >>> check_values([use, value], {"use": "inner"})
+        {'use': 'inner'}
     """
     given = {} if given is None else given
-    names = [spec["name"] for spec in specs]
+    specs = list(specs)
+    by_name = {spec["name"]: spec for spec in specs}
     for key in given:
-        if key not in names:
+        if key not in by_name:
             raise ParameterError(
-                f"unknown parameter '{key}'; the parameters are: {', '.join(names)}"
+                f"unknown parameter '{key}'; the parameters are: {', '.join(by_name)}"
             )
-    return {
-        spec["name"]: (
-            check_value(spec, given[spec["name"]])
-            if spec["name"] in given
-            else spec["default"]
-        )
-        for spec in specs
-    }
+    found = {}  # name -> (shown, value)
+
+    def resolve(spec, trail=()):
+        name = spec["name"]
+        if name in found:
+            return found[name]
+        if name in trail:
+            raise ParameterError(
+                f"parameters {', '.join(trail)} show only when each other has a value: "
+                "a 'when' cannot loop"
+            )
+        when = spec.get("when")
+        if when is not None:
+            other = by_name.get(when["name"])
+            if other is None:
+                raise ParameterError(
+                    f"parameter '{name}' shows only when '{when['name']}' has a value, "
+                    f"but there is no such parameter; the parameters are: "
+                    f"{', '.join(by_name)}"
+                )
+            shown, value = resolve(other, (*trail, name))
+            if not shown or value not in when["values"]:
+                found[name] = (False, None)
+                return found[name]
+        if name in given:
+            value = check_value(spec, given[name])
+        elif spec["type"] == "file":
+            raise ParameterError(f"parameter '{name}' needs a file")
+        else:
+            value = spec["default"]
+        found[name] = (True, value)
+        return found[name]
+
+    result = {}
+    for spec in specs:
+        shown, value = resolve(spec)
+        if shown:
+            result[spec["name"]] = value
+    return result
+
+
+def _check_when(specs: list, where: str) -> list:
+    """The specs with each ``when`` checked against the fields it names, or ``DeclarationError``.
+
+    Each ``when`` must name another field of ``specs`` that is not a File, with values
+    that fit that field's type (a float field stores them as floats), and no ``when``
+    may lead back to itself. ``where`` starts every message, for example
+    ``"Settings Source"``.
+    """
+    by_name = {spec["name"]: spec for spec in specs}
+    checked = []
+    for spec in specs:
+        when = spec.get("when")
+        if when is None:
+            checked.append(spec)
+            continue
+        name, other_name = spec["name"], when["name"]
+
+        def refuse(problem):
+            raise DeclarationError(f"{where}: argument '{name}': when {problem}")
+
+        other = by_name.get(other_name)
+        if other is None:
+            refuse(
+                f"names '{other_name}', which is not a field here; "
+                f"the fields are: {', '.join(by_name)}"
+            )
+        if other["type"] == "file":
+            refuse(f"cannot depend on '{other_name}', a File; name another field")
+        values = []
+        for value in when["values"]:
+            if _kind_of(value, other["type"]) is None:
+                refuse(
+                    f"value {value!r} does not fit '{other_name}', "
+                    f"a {_describe_type(other['type'])}"
+                )
+            values.append(float(value) if other["type"] == "float" else value)
+        checked.append({**spec, "when": {"name": other_name, "values": values}})
+    for spec in checked:
+        trail, current = [spec["name"]], spec
+        while current.get("when") is not None:
+            current = by_name[current["when"]["name"]]
+            if current["name"] == spec["name"]:
+                raise DeclarationError(
+                    f"{where}: fields {', '.join(trail)} show only when each other has "
+                    "a value: a 'when' cannot loop"
+                )
+            if current["name"] in trail:
+                break
+            trail.append(current["name"])
+    return checked
+
+
+class Settings:
+    """A class of ``Param`` fields that a role carries: its own settings.
+
+    Write a subclass whose attributes are ``Param`` with a type each, as for an
+    experiment's arguments. ``describe()`` lists them as plain data, in class order
+    (``when`` may name another field of the same class). ``from_values(dict)`` checks a
+    dict of values like ``check_values`` and returns an object with one attribute per
+    field that shows; a hidden field has none. A ``File`` is not allowed here.
+
+    Example:
+
+        >>> from nanoapp_sdk import Param
+        >>> from nanoapp_sdk.params import Settings
+        >>> class Source(Settings):
+        ...     use: str = Param("fixed", choices=("fixed", "inner"))
+        ...     value: float = Param(0.0, unit="V", when=("use", "fixed"))
+        >>> [spec["name"] for spec in Source.describe()]
+        ['use', 'value']
+        >>> Source.from_values({"value": 0.5}).value
+        0.5
+        >>> Source.from_values({"use": "inner"}).as_dict()
+        {'use': 'inner'}
+    """
+
+    @classmethod
+    def _fields(cls) -> dict:
+        """The ``Param`` attributes by name, base classes first, in class order."""
+        found = {}
+        for klass in reversed(cls.__mro__):
+            for key, value in vars(klass).items():
+                if isinstance(value, Param):
+                    found[key] = value
+        return found
+
+    @classmethod
+    def describe(cls) -> list:
+        """The fields as plain data, or ``DeclarationError`` naming the class and field."""
+        where = f"Settings {cls.__name__}"
+        try:
+            hints = typing.get_type_hints(cls)
+        except Exception as error:
+            raise DeclarationError(
+                f"{where}: a field's type cannot be read ({error}); write it as float, "
+                "int, bool or str"
+            ) from None
+        specs = []
+        for name, param in cls._fields().items():
+            if name not in hints:
+                raise DeclarationError(
+                    f"{where}: field '{name}' has no type; write '{name}: float = Param(...)'"
+                )
+            if hints[name] is File:
+                raise DeclarationError(
+                    f"{where}: argument '{name}': a File is not allowed in settings; "
+                    "make it a parameter of the experiment"
+                )
+            try:
+                specs.append(param.describe(name, hints[name]))
+            except DeclarationError as error:
+                raise DeclarationError(f"{where}: {error}") from None
+        return _check_when(specs, where)
+
+    @classmethod
+    def from_values(cls, values: dict | None = None):
+        """Check ``values`` against the fields and return the settings, or ``ParameterError``."""
+        checked = check_values(cls.describe(), values)
+        settings = cls.__new__(cls)
+        settings.__dict__.update(checked)
+        return settings
+
+    def as_dict(self) -> dict:
+        """The values of the fields that show, in field order."""
+        return dict(self.__dict__)
+
+    def __getattribute__(self, name):
+        if (
+            not name.startswith("_")
+            and name in type(self)._fields()
+            and name not in object.__getattribute__(self, "__dict__")
+        ):
+            raise AttributeError(
+                f"{type(self).__name__} has no value for '{name}': it shows only when "
+                "its 'when' condition holds"
+            )
+        return object.__getattribute__(self, name)
+
+    def __repr__(self):
+        return f"{type(self).__name__}({self.__dict__!r})"

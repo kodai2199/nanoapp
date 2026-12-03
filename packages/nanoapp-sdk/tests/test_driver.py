@@ -146,3 +146,112 @@ def test_simulated_must_be_a_bool_and_the_message_names_the_driver(value):
 
     message = refused(Odd, simulated=value)
     assert "Odd" in message and "simulated" in message and "True" in message
+
+
+# M6.4 F2: kinds per channel ---------------------------------------------------------
+
+
+class Reader(kinds.Kind):
+    methods = ("read_x",)
+
+
+class Output(kinds.Kind):
+    methods = ("set_y",)
+
+
+class Both(Reader, Output):
+    def connect(self, address):
+        pass
+
+    def read_x(self, channel):
+        return 0.0
+
+    def set_y(self, channel, value):
+        pass
+
+
+def test_a_tuple_of_channels_plays_every_kind_on_every_channel():
+    driver(name="Both", channels=("a", "b"))(Both)
+    spec = Both.__nanoapp__
+    assert spec.channels == ("a", "b")
+    assert spec.channel_kinds == {"a": spec.kinds, "b": spec.kinds}
+    assert set(spec.kinds) == {Reader, Output}
+
+
+def test_channels_may_be_a_dict_of_kinds_per_channel():
+    class Split(Both):
+        pass
+
+    driver(
+        name="Split", channels={"in1": Reader, "out1": (Output,), "x": (Reader, Output)}
+    )(Split)
+    spec = Split.__nanoapp__
+    assert spec.channels == ("in1", "out1", "x")
+    assert spec.channel_kinds == {
+        "in1": (Reader,),
+        "out1": (Output,),
+        "x": (Reader, Output),
+    }
+
+
+def test_a_channel_kind_the_class_does_not_build_on_is_refused():
+    class Lonely(Reader):
+        def connect(self, address):
+            pass
+
+        def read_x(self, channel):
+            return 0.0
+
+    with pytest.raises(DeclarationError) as caught:
+        driver(name="Lonely", channels={"aux1": Output, "m": Reader})(Lonely)
+    assert (
+        "channel 'aux1': Output is not a kind Lonely builds on; "
+        "add it to the class's bases" in str(caught.value)
+    )
+
+
+def test_a_kind_no_channel_plays_is_refused():
+    class Idle(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="Output.*no channel"):
+        driver(name="Idle", channels={"a": Reader})(Idle)
+
+
+def test_raw_need_not_be_played_by_a_channel():
+    class Chatty(Reader):
+        def connect(self, address):
+            pass
+
+        def read_x(self, channel):
+            return 0.0
+
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    driver(name="Chatty", channels={"a": Reader})(Chatty)
+    assert Chatty.__nanoapp__.channel_kinds == {"a": (Reader,)}
+    assert kinds.Raw in Chatty.__nanoapp__.kinds
+
+
+@pytest.mark.parametrize(
+    "channels",
+    [
+        {},
+        {"": Reader},
+        {3: Reader},
+        {"a": ()},
+        {"a": "Reader"},
+        {"a": (Reader, Reader)},
+        {"a": [3]},
+    ],
+)
+def test_wrong_channel_dicts_are_refused(channels):
+    class Any(Both):
+        pass
+
+    with pytest.raises(DeclarationError):
+        driver(name="Any", channels=channels)(Any)

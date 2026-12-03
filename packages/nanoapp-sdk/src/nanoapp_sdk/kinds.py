@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 
-from .errors import LimitError
+from ._text import check_text
+from .errors import DeclarationError, LimitError
 
-__all__ = ["Kind", "Raw", "SourceMeter", "by_name"]
+__all__ = ["Kind", "Raw", "SourceMeter", "by_name", "from_data"]
 
 
 class Kind:
@@ -29,6 +30,23 @@ class Kind:
     ``by_methods``
         False: a driver plays this kind by building on its class. True: any driver
         that has the methods can be bound to it.
+    ``label``
+        The kind's name for people: text, or one text per language (``"en"`` required).
+    ``level``
+        A method (one of ``methods``) that reads the setting's present value back. A
+        kind with a ``setting`` and a ``level`` gets one generic *walk*: ``max_step`` and
+        ``step_delay`` (when in ``limits``) shape it, each step is a checkpoint.
+    ``bound``
+        A limit name (one of ``limits``): the size of a value given to the setter may
+        not exceed it.
+    ``zero``
+        The safe value of the setting (default 0.0).
+    ``safe``
+        A driver method (one of ``methods``) called to make the channel safe, after
+        the walk to ``zero``.
+    ``at_end``
+        The endings a run may give the channel, the first the default: ``"zero"``
+        (walk to ``zero`` and call ``safe``) or ``"hold"`` (leave it). Never empty.
 
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
 
@@ -65,16 +83,169 @@ class Kind:
     setting: tuple | None = None
     whole_instrument: bool = False
     by_methods: bool = False
+    label: str | dict | None = None
+    level: str | None = None
+    bound: str | None = None
+    zero: float = 0.0
+    safe: str | None = None
+    at_end: tuple = ("zero",)
 
     @classmethod
     def call(cls, link, method, *args):
-        """Carry out one call of an experiment. By default: straight to the driver."""
+        """Carry out one call of an experiment.
+
+        The setting's setter goes through the walk when the kind has one; any other
+        method goes straight to the driver.
+        """
+        if cls._walks() and method == cls.setting[2]:
+            if len(args) != 1:
+                raise TypeError(
+                    f"{link.name}.{method}() takes one value, the {cls.setting[0]}; "
+                    f"got {len(args)}"
+                )
+            return cls._walk(link, args[0])
         return link.send(method, *args)
 
     @classmethod
     def make_safe(cls, link):
-        """Bring the channel to its safe state. By default there is nothing to do."""
-        return None
+        """Bring the channel to its safe state: walk to ``zero``, then call ``safe``."""
+        if cls._walks():
+            cls._walk(link, cls.zero)
+        if cls.safe:
+            link.send(cls.safe)
+
+    @classmethod
+    def _walks(cls) -> bool:
+        """True when the kind has a setting and a ``level`` to start a walk from."""
+        return bool(cls.setting and cls.level)
+
+    @classmethod
+    def _walk(cls, link, value):
+        """Go to ``value`` under the limits, in steps if ``max_step`` asks for them."""
+        name, unit, setter = cls.setting
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise TypeError(
+                f"{link.name}: a {name} must be a finite number, in {unit}; got {value!r}"
+            )
+        value = float(value)
+        largest = link.limits.get(cls.bound) if cls.bound else None
+        if largest is not None and abs(value) > largest:
+            raise LimitError(
+                f"{link.name}: {value} {unit} is beyond the limit of {largest} {unit} "
+                f"({cls.bound})"
+            )
+        start = link.state.get(name)
+        if start is None:
+            start = float(link.send(cls.level))
+        delta = value - start
+        biggest = link.limits.get("max_step")
+        steps = 1
+        if biggest is not None:
+            steps = max(1, math.ceil(abs(delta) / biggest - 1e-9))
+        delay = link.limits.get("step_delay", 0)
+        for i in range(1, steps + 1):
+            if i > 1:
+                link.checkpoint()
+                if delay > 0:
+                    link.sleep(delay)
+            step = value if i == steps else start + delta * i / steps
+            link.send(setter, step)
+            link.state[name] = step
+
+    @classmethod
+    def describe(cls) -> dict:
+        """The kind as plain data, or ``DeclarationError`` naming the kind and the field.
+
+        Keys, in this order: ``name``, ``label``, ``methods``, ``limits``,
+        ``limit_units``, ``readings``, ``setting``, ``level``, ``bound``, ``zero``,
+        ``safe``, ``at_end``, ``whole_instrument``, ``by_methods``. Empty ones are
+        left out, except ``name``, ``methods``, ``zero`` and ``at_end``. ``from_data``
+        builds the kind back.
+
+        Example:
+
+            >>> from nanoapp_sdk import kinds
+            >>> data = kinds.SourceMeter.describe()
+            >>> data["setting"], data["level"], data["bound"], data["at_end"]
+            (['voltage', 'V', 'set_voltage'], 'measure_voltage', 'max_voltage', ['zero', 'hold'])
+            >>> kinds.from_data(data).describe() == data
+            True
+        """
+        name = cls.__name__
+
+        def refuse(field, problem):
+            raise DeclarationError(f"kind {name}: {field} {problem}")
+
+        label = cls.label
+        if label is not None:
+            label = check_text(label, f"kind {name}: label", f'"{name}"')
+        for field in ("level", "safe"):
+            method = getattr(cls, field)
+            if method is not None and method not in cls.methods:
+                refuse(
+                    field,
+                    f"{method!r} is not one of the methods {list(cls.methods)}; "
+                    f"write one of them",
+                )
+        if cls.bound is not None and cls.bound not in cls.limits:
+            refuse(
+                "bound",
+                f"{cls.bound!r} is not one of the limits {list(cls.limits)}; "
+                "write one of them",
+            )
+        if cls.setting is not None:
+            if len(cls.setting) != 3 or not all(
+                isinstance(t, str) for t in cls.setting
+            ):
+                refuse(
+                    "setting",
+                    'must be (name, unit, method), for example ("voltage", "V", '
+                    f'"set_voltage"); got {cls.setting!r}',
+                )
+            if cls.setting[2] not in cls.methods:
+                refuse(
+                    "setting",
+                    f"method {cls.setting[2]!r} is not one of the methods "
+                    f"{list(cls.methods)}; write one of them",
+                )
+        zero = cls.zero
+        if (
+            isinstance(zero, bool)
+            or not isinstance(zero, (int, float))
+            or not math.isfinite(zero)
+        ):
+            refuse("zero", f"must be a finite number; got {zero!r}")
+        ends = cls.at_end
+        if not isinstance(ends, (tuple, list)) or not ends:
+            refuse("at_end", 'must list the endings, for example ("zero", "hold")')
+        if any(end not in ("zero", "hold") for end in ends):
+            refuse("at_end", f'may only hold "zero" and "hold"; got {tuple(ends)!r}')
+        if len(set(ends)) != len(ends):
+            refuse("at_end", f"has a repeated ending; got {tuple(ends)!r}")
+
+        data = {"name": name}
+        for key, value in (
+            ("label", label),
+            ("methods", list(cls.methods)),
+            ("limits", list(cls.limits)),
+            ("limit_units", dict(cls.limit_units)),
+            ("readings", [list(r) for r in cls.readings]),
+            ("setting", None if cls.setting is None else list(cls.setting)),
+            ("level", cls.level),
+            ("bound", cls.bound),
+            ("zero", float(zero)),
+            ("safe", cls.safe),
+            ("at_end", list(ends)),
+            ("whole_instrument", cls.whole_instrument),
+            ("by_methods", cls.by_methods),
+        ):
+            if key in ("name", "methods", "zero", "at_end") or value:
+                data[key] = value
+        return data
 
 
 class SourceMeter(Kind):
@@ -112,56 +283,10 @@ class SourceMeter(Kind):
         ("current", "A", "measure_current"),
     )
     setting = ("voltage", "V", "set_voltage")
-
-    @classmethod
-    def call(cls, link, method, *args):
-        if method == "set_voltage":
-            if len(args) != 1:
-                raise TypeError(
-                    f"{link.name}.set_voltage() takes one value, the voltage; "
-                    f"got {len(args)}"
-                )
-            return cls._walk(link, args[0])
-        return link.send(method, *args)
-
-    @classmethod
-    def make_safe(cls, link):
-        cls._walk(link, 0.0)
-
-    @classmethod
-    def _walk(cls, link, volts):
-        """Go to ``volts`` under the limits, in steps if ``max_step`` asks for them."""
-        if (
-            isinstance(volts, bool)
-            or not isinstance(volts, (int, float))
-            or not math.isfinite(volts)
-        ):
-            raise TypeError(
-                f"{link.name}: a voltage must be a finite number, in volts; got {volts!r}"
-            )
-        volts = float(volts)
-        largest = link.limits.get("max_voltage")
-        if largest is not None and abs(volts) > largest:
-            raise LimitError(
-                f"{link.name}: {volts} V is beyond the limit of {largest} V (max_voltage)"
-            )
-        start = link.state.get("voltage")
-        if start is None:
-            start = float(link.send("measure_voltage"))
-        delta = volts - start
-        biggest = link.limits.get("max_step")
-        steps = 1
-        if biggest is not None:
-            steps = max(1, math.ceil(abs(delta) / biggest - 1e-9))
-        delay = link.limits.get("step_delay", 0)
-        for i in range(1, steps + 1):
-            if i > 1:
-                link.checkpoint()
-                if delay > 0:
-                    link.sleep(delay)
-            value = volts if i == steps else start + delta * i / steps
-            link.send("set_voltage", value)
-            link.state["voltage"] = value
+    level = "measure_voltage"
+    bound = "max_voltage"
+    label = {"en": "Source meter", "it": "Source meter"}
+    at_end = ("zero", "hold")
 
 
 class Raw(Kind):
@@ -188,6 +313,8 @@ class Raw(Kind):
     methods = ("write", "query")
     whole_instrument = True
     by_methods = True
+    label = {"en": "Raw", "it": "Grezzo"}
+    at_end = ("hold",)
 
     @classmethod
     def call(cls, link, method, *args):
@@ -214,6 +341,8 @@ def by_name(name: str) -> type[Kind]:
     found, todo = {}, [Kind]
     while todo:
         for sub in todo.pop(0).__subclasses__():
+            if issubclass(sub, _FromData):  # built by from_data: never found by name
+                continue
             found.setdefault(sub.__name__, sub)
             todo.append(sub)
     if name not in found:
@@ -221,3 +350,107 @@ def by_name(name: str) -> type[Kind]:
             f"no kind named {name!r}; the kinds are: {', '.join(sorted(found))}"
         )
     return found[name]
+
+
+class _FromData(Kind):
+    """The private base of every kind built by ``from_data``; ``by_name`` skips them."""
+
+
+def from_data(data: dict) -> type[Kind]:
+    """Build a kind class from ``Kind.describe()`` output, or raise ``ValueError``.
+
+    The class is named ``data["name"]`` and is not found by ``by_name``, so it never
+    shadows a kind that is written as a class. The message names the field at fault.
+
+    Example:
+
+        >>> from nanoapp_sdk import kinds
+        >>> built = kinds.from_data(kinds.Raw.describe())
+        >>> built.__name__, built is kinds.Raw, built.methods
+        ('Raw', False, ('write', 'query'))
+        >>> kinds.from_data({"name": "Odd", "methods": "read"})
+        Traceback (most recent call last):
+          ...
+        ValueError: kind data: methods must be a list of method names; got 'read'
+    """
+
+    def bad(field, problem, value):
+        raise ValueError(f"kind data: {field} {problem}; got {value!r}")
+
+    if not isinstance(data, dict):
+        bad("name", "needs a dict with a name", data)
+    name = data.get("name")
+    if not isinstance(name, str) or not name.isidentifier():
+        bad("name", "must be a class name, text", name)
+
+    def names(field, default=()):
+        value = data.get(field, default)
+        if not isinstance(value, (list, tuple)) or not all(
+            isinstance(item, str) for item in value
+        ):
+            bad(
+                field,
+                "must be a list of method names"
+                if field == "methods"
+                else "must be a list of names",
+                value,
+            )
+        return tuple(value)
+
+    space = {
+        "methods": names("methods"),
+        "limits": names("limits"),
+    }
+    units = data.get("limit_units", {})
+    if (
+        not isinstance(units, dict)
+        or not all(isinstance(k, str) and isinstance(v, str) for k, v in units.items())
+        or not set(units) <= set(space["limits"])
+    ):
+        bad("limit_units", "must map limit names to unit texts", units)
+    space["limit_units"] = dict(units)
+    readings = data.get("readings", [])
+    if not isinstance(readings, (list, tuple)) or not all(
+        isinstance(r, (list, tuple))
+        and len(r) == 3
+        and all(isinstance(t, str) for t in r)
+        for r in readings
+    ):
+        bad("readings", "must be a list of [name, unit, method]", readings)
+    space["readings"] = tuple(tuple(r) for r in readings)
+    setting = data.get("setting")
+    if setting is not None:
+        if not isinstance(setting, (list, tuple)) or len(setting) != 3:
+            bad("setting", "must be [name, unit, method]", setting)
+        space["setting"] = tuple(setting)
+    for field in ("level", "bound", "safe"):
+        value = data.get(field)
+        if value is not None and not isinstance(value, str):
+            bad(field, "must be a name", value)
+        space[field] = value
+    zero = data.get("zero", 0.0)
+    if (
+        isinstance(zero, bool)
+        or not isinstance(zero, (int, float))
+        or not math.isfinite(zero)
+    ):
+        bad("zero", "must be a finite number", zero)
+    space["zero"] = float(zero)
+    ends = data.get("at_end", ["zero"])
+    if not isinstance(ends, (list, tuple)) or not ends:
+        bad("at_end", 'must list the endings, "zero" or "hold"', ends)
+    space["at_end"] = tuple(ends)
+    if "label" in data:
+        space["label"] = data["label"]
+    for field in ("whole_instrument", "by_methods"):
+        value = data.get(field, False)
+        if not isinstance(value, bool):
+            bad(field, "must be true or false", value)
+        space[field] = value
+    space["__doc__"] = f"The kind {name}, built from data."
+    built = type(name, (_FromData,), space)
+    try:
+        built.describe()
+    except DeclarationError as error:
+        raise ValueError(str(error)) from None
+    return built

@@ -147,3 +147,137 @@ def test_an_unknown_parameter_is_refused_listing_the_real_ones():
         and "vds" in str(caught.value)
         and "count" in str(caught.value)
     )
+
+
+# M6.4 F10: group and when -----------------------------------------------------------
+
+
+def test_group_and_when_are_plain_data_after_the_label_and_help():
+    spec = Param(
+        1.0, label="Start", group="Sweep", when=("use", ["inner", "outer"])
+    ).describe("start", float)
+    assert spec["group"] == "Sweep"
+    assert spec["when"] == {"name": "use", "values": ["inner", "outer"]}
+    assert list(spec) == ["name", "type", "default", "label", "group", "when"]
+
+
+def test_a_single_value_in_when_becomes_a_list_and_a_group_may_have_languages():
+    spec = Param(
+        0.0, group={"en": "Timing", "it": "Tempi"}, when=("use", "fixed")
+    ).describe("value", float)
+    assert spec["when"] == {"name": "use", "values": ["fixed"]}
+    assert spec["group"] == {"en": "Timing", "it": "Tempi"}
+
+
+@pytest.mark.parametrize(
+    ("change", "word"),
+    [
+        ({"group": 3}, "group"),
+        ({"group": {"it": "x"}}, "group"),
+        ({"when": "use"}, "when"),
+        ({"when": ("use",)}, "when"),
+        ({"when": (3, "a")}, "when"),
+        ({"when": ("", "a")}, "when"),
+        ({"when": ("use", [])}, "when"),
+        ({"when": ("use", [object()])}, "when"),
+        ({"when": ("x", "a")}, "itself"),
+    ],
+)
+def test_a_wrong_group_or_when_is_refused_naming_the_argument(change, word):
+    with pytest.raises(DeclarationError, match="argument 'x'") as caught:
+        Param(1.0, **change).describe("x", float)
+    assert word in str(caught.value)
+
+
+def test_a_field_whose_condition_is_false_is_left_out_and_not_defaulted():
+    use = {
+        "name": "use",
+        "type": "str",
+        "default": "fixed",
+        "choices": ["fixed", "inner"],
+    }
+    value = {
+        "name": "value",
+        "type": "float",
+        "default": 1.0,
+        "min": 0.0,
+        "when": {"name": "use", "values": ["fixed"]},
+    }
+    start = {
+        "name": "start",
+        "type": "float",
+        "default": 0.0,
+        "when": {"name": "use", "values": ["inner"]},
+    }
+    assert check_values([use, value, start], None) == {"use": "fixed", "value": 1.0}
+    assert check_values([use, value, start], {"use": "inner"}) == {
+        "use": "inner",
+        "start": 0.0,
+    }
+
+
+def test_a_value_given_for_a_hidden_field_is_ignored_even_if_it_is_wrong():
+    use = {"name": "use", "type": "str", "default": "a"}
+    other = {
+        "name": "other",
+        "type": "float",
+        "default": 1.0,
+        "when": {"name": "use", "values": ["b"]},
+    }
+    assert check_values([use, other], {"other": "junk"}) == {"use": "a"}
+    with pytest.raises(ParameterError, match="unknown parameter 'nope'"):
+        check_values([use, other], {"nope": 1})
+
+
+def test_a_condition_may_refer_to_a_field_later_in_the_list_and_to_a_given_value():
+    shown = {
+        "name": "shown",
+        "type": "int",
+        "default": 3,
+        "when": {"name": "flag", "values": [True]},
+    }
+    flag = {"name": "flag", "type": "bool", "default": False}
+    assert list(check_values([shown, flag], {"flag": True})) == ["shown", "flag"]
+    assert check_values([shown, flag], None) == {"flag": False}
+
+
+def test_a_field_hidden_by_a_hidden_field_stays_hidden():
+    a = {"name": "a", "type": "str", "default": "x"}
+    b = {
+        "name": "b",
+        "type": "str",
+        "default": "y",
+        "when": {"name": "a", "values": ["z"]},
+    }
+    c = {
+        "name": "c",
+        "type": "str",
+        "default": "w",
+        "when": {"name": "b", "values": ["y"]},
+    }
+    assert check_values([a, b, c], None) == {"a": "x"}
+
+
+def test_a_hidden_field_is_not_checked_but_a_shown_one_is():
+    use = {"name": "use", "type": "bool", "default": True}
+    n = {
+        "name": "n",
+        "type": "int",
+        "default": 1,
+        "min": 0,
+        "when": {"name": "use", "values": [True]},
+    }
+    with pytest.raises(ParameterError, match="parameter 'n'"):
+        check_values([use, n], {"n": -1})
+    assert check_values([use, n], {"use": False, "n": -1}) == {"use": False}
+
+
+def test_a_condition_on_an_unknown_field_is_refused():
+    n = {
+        "name": "n",
+        "type": "int",
+        "default": 1,
+        "when": {"name": "zzz", "values": [1]},
+    }
+    with pytest.raises(ParameterError, match="zzz"):
+        check_values([n], None)

@@ -60,6 +60,12 @@ Item {
     Accessible.name: title
     Accessible.description: subtitle
 
+    // The crumb row's band: an empty stretch of the title bar (declared first, so the crumbs
+    // and the action keep their clicks). The room above the head is the window's (Main).
+    AppDragArea {
+        width: root.width
+        height: Theme.avatarSizeSmall + Theme.space2
+    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.space4
@@ -74,6 +80,8 @@ Item {
 
             RowLayout {
                 visible: root.keepCrumbRow || root.initials !== "" || root.crumbs.length > 0
+                // The window buttons may stand over this row (the action is lower, clear of them).
+                Layout.rightMargin: Theme.titleInsetRight
                 Layout.minimumHeight: Theme.avatarSizeSmall
                 spacing: Theme.space2
                 Layout.fillWidth: true

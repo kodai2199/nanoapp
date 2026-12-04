@@ -1,12 +1,15 @@
 """The Inter typeface the app ships (M4.1, step 1)."""
 
 import logging
+import shutil
 from pathlib import Path
 
 import pytest
 
 from nanoapp import fonts
 from tests.item_walk import walk
+
+SHIPPED_DIR = fonts.FONT_DIR  # `folder` below replaces `fonts.FONT_DIR`
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -87,6 +90,8 @@ def test_tabular_digits_make_equal_widths(qapp, load_qml, process_events) -> Non
 
 @pytest.fixture
 def folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    # Without Inter, but with the brand font, so the one warning counted is Inter's.
+    shutil.copy(SHIPPED_DIR / fonts.BRAND_FILE, tmp_path / fonts.BRAND_FILE)
     monkeypatch.setattr(fonts, "FONT_DIR", tmp_path)
     return tmp_path
 
@@ -111,6 +116,52 @@ def test_a_file_that_is_not_a_font_gives_no_family_and_one_warning(
         (folder / name).write_bytes(b"not a font")
     assert fonts.load() == ""
     assert len(_warnings(caplog)) == 1
+
+
+def test_the_brand_font_ships_with_its_licence_and_a_readme_paragraph() -> None:
+    assert (fonts.FONT_DIR / fonts.BRAND_FILE).is_file()
+    licence = (fonts.FONT_DIR / "SpaceGrotesk-OFL.txt").read_text(encoding="utf-8")
+    assert "SIL OPEN FONT LICENSE" in licence.upper()
+    assert "Space Grotesk" in (fonts.FONT_DIR / "README.md").read_text(encoding="utf-8")
+
+
+def test_load_adds_the_brand_font_once(qapp) -> None:
+    from PySide6.QtGui import QFontDatabase
+
+    assert fonts.load() == "Inter"
+    assert fonts.BRAND_FAMILY == "Space Grotesk"
+    assert fonts.BRAND_FAMILY in QFontDatabase.families()
+    assert fonts._loaded[fonts.FONT_DIR / fonts.BRAND_FILE] >= 0
+    before = dict(fonts._loaded)
+    assert fonts.load() == "Inter"
+    assert fonts._loaded == before
+
+
+def _inter_only(folder: Path) -> Path:
+    for name in SHIPPED:
+        shutil.copy(SHIPPED_DIR / name, folder / name)
+    return folder
+
+
+def test_a_missing_brand_font_warns_once_and_leaves_the_result_alone(
+    qapp, folder, caplog
+) -> None:
+    (folder / fonts.BRAND_FILE).unlink()
+    _inter_only(folder)
+    assert fonts.load() == "Inter"
+    (warning,) = _warnings(caplog)
+    assert "Space Grotesk" in warning.getMessage()
+    assert "Inter not loaded" not in warning.getMessage()
+
+
+def test_a_brand_file_that_is_not_a_font_warns_once_and_leaves_the_result_alone(
+    qapp, folder, caplog
+) -> None:
+    (folder / fonts.BRAND_FILE).write_bytes(b"not font")
+    _inter_only(folder)
+    assert fonts.load() == "Inter"
+    (warning,) = _warnings(caplog)
+    assert "Space Grotesk" in warning.getMessage()
 
 
 def test_the_system_family_is_a_name_and_ignores_the_application_font(

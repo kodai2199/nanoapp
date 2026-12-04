@@ -1,4 +1,5 @@
-"""The Inter typeface the app ships, and the system's own UI family.
+"""The Inter typeface the app ships, the Space Grotesk of the wordmark, and the system's own
+UI family.
 
 Importing this module touches no Qt; `load` and `system_family` need a QGuiApplication.
 """
@@ -19,6 +20,10 @@ FILES = (
     "Inter-Bold.ttf",
 )
 
+# The wordmark's typeface: one variable file. Without it the wordmark uses the app font.
+BRAND_FAMILY = "Space Grotesk"
+BRAND_FILE = "SpaceGrotesk-Variable.ttf"
+
 # Font ids Qt gave each file added, so a second `load` adds nothing.
 _loaded: dict[Path, int] = {}
 # The system's family as first asked, before the app sets its own font on the application.
@@ -29,7 +34,8 @@ def load() -> str:
     """Add the Inter files to Qt and return the family name, "Inter".
 
     Safe to call twice. A missing or unloadable file logs one warning and gives "", so the
-    caller falls back to the system font.
+    caller falls back to the system font. The Space Grotesk file is added too; if it is
+    missing or unloadable that logs one warning of its own and the result is unchanged.
     """
     from PySide6.QtGui import QFontDatabase
 
@@ -52,8 +58,37 @@ def load() -> str:
             FONT_DIR,
             ", ".join(problems),
         )
+        _load_brand()
         return ""
+    _load_brand()
     return FAMILY
+
+
+def _load_brand() -> None:
+    """Add the Space Grotesk file; a failure warns once and changes nothing else."""
+    from PySide6.QtGui import QFontDatabase
+
+    path = FONT_DIR / BRAND_FILE
+    if path in _loaded:
+        return
+    if not path.is_file():
+        log.warning(
+            "%s not loaded from %s: %s is missing, the wordmark uses the app font",
+            BRAND_FAMILY,
+            FONT_DIR,
+            BRAND_FILE,
+        )
+        return
+    font_id = QFontDatabase.addApplicationFont(str(path))
+    if font_id < 0:
+        log.warning(
+            "%s not loaded from %s: %s cannot be loaded, the wordmark uses the app font",
+            BRAND_FAMILY,
+            FONT_DIR,
+            BRAND_FILE,
+        )
+    else:
+        _loaded[path] = font_id
 
 
 def system_family() -> str:

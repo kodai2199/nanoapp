@@ -27,6 +27,7 @@
     "settleOffset": 30
   },
   "font": "Space Grotesk",
+  "intro": "always",
   "words": ["nano", "app"],
   "timings": {
     "loaderPeriod": 1800,

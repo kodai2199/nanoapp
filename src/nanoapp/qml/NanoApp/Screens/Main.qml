@@ -1173,7 +1173,7 @@ ApplicationWindow {
         // An empty loader is not a popup: tests count the visible children of the overlay.
         visible: active
         sourceComponent: AppSplash {
-            full: !Settings.introSeen
+            full: LogoSpec.introAlways || !Settings.introSeen
             ready: win.drawn
             onFinished: {
                 if (full)

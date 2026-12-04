@@ -100,7 +100,7 @@ Not running means not visible, as today.</p>
 <p><code>AppSplash</code> covers the window over the splash background: the mark (96 px) centred, the
 wordmark beside it. It runs in two ways:</p>
 <ul>
-<li><b>Full</b>, the first time the app ever starts (the app setting <code>intro_seen</code> is false):
+<li><b>Full</b>, on every start while <code>intro</code> in <code>logo.json</code> is <code>"always"</code> (LogoSpec <code>introAlways</code>); with <code>"first"</code>, only the first time the app ever starts (the app setting <code>intro_seen</code> is false):
 the settle (each dot comes from a random offset up to ±30 units at a quarter of its opacity and
 scale 0.6, 1000–1500 ms, delays up to 250 ms, easing out), then at 1650 ms the mark slides from the
 centre to its place left of the word over 650 ms, and the letters rise 10 units and fade in, 380 ms

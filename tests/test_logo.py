@@ -133,3 +133,14 @@ def test_the_generated_files_are_current() -> None:
         check=False,
     )
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_intro_is_always_or_first(tmp_path: Path) -> None:
+    assert logo.load().intro == "always"
+    assert "readonly property bool introAlways: true" in logo.spec_qml(logo.load())
+    data = json.loads(logo.LOGO_JSON.read_text(encoding="utf-8"))
+    data["intro"] = "sometimes"
+    bad = tmp_path / "logo.json"
+    bad.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="intro"):
+        logo.load(bad)

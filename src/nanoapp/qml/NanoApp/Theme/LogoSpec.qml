@@ -20,6 +20,7 @@ QtObject {
     readonly property real wordSpacing: -1
     readonly property real splashMark: 96
     readonly property real settleOffset: 30
+    readonly property bool introAlways: true
     readonly property int strokeCount: 10
     readonly property var dots: [
         { x: 25, y: 25, r: 4, opacity: 0.063, stroke: -1 },

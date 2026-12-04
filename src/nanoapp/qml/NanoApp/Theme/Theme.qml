@@ -122,6 +122,8 @@ QtObject {
     property int titleInsetRight: 0
     readonly property int titleBarHeight: 40
     readonly property int windowButtonWidth: 46
+    // The window buttons' glyphs: thin, on a 10 px grid, like the system's.
+    readonly property int windowGlyph: 10
     readonly property int trafficLightsWidth: 72
     readonly property int resizeEdge: 6
     readonly property int resizeCorner: 12

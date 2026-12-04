@@ -62,13 +62,15 @@ The minimum size stays <code>Theme.windowMinWidth</code> × <code>windowMinHeigh
 <ul>
 <li><code>Controls/AppWindowButtons.qml</code>: minimize, maximize-or-restore, close, in that order, at
 the window's top right corner, above everything in the frame (the run bar included) but under the
-dialogs. Each is 46 × the head's top band high, icon <code>Theme.iconSmall</code>, quiet; the close
+dialogs. Each is 46 × the head's top band high, quiet; the close
 button turns <code>Theme.dangerFill</code> with <code>dangerFillText</code> on hover. Tooltips and
 accessible names: "Minimize", "Maximize" / "Restore", "Close" (translated).</li>
 <li>Minimize calls <code>win.showMinimized()</code>; maximize toggles; close calls <code>win.close()</code>,
 so the run gate still decides.</li>
-<li>Icons (Lucide, ISC, same format as the others in <code>src/nanoapp/icons/</code>):
-<code>minus</code>, <code>square</code> (maximize), <code>copy</code> (restore); <code>x</code> exists.</li>
+<li>Glyphs: our own, not Lucide (its 2 px round strokes read heavy here), thin like the system's:
+1-unit strokes on a 10-unit grid, drawn at <code>Theme.windowGlyph</code> (10 px), centred in the button and
+never stretched to it. In <code>src/nanoapp/icons/</code>: <code>window-minimize</code>,
+<code>window-maximize</code>, <code>window-restore</code>, <code>window-close</code>.</li>
 <li>Room for them: <code>Theme.titleInsetRight</code> (the buttons' width with our frame, 0 on macOS) and
 <code>Theme.titleInsetLeft</code> (0 with our frame; on macOS the traffic lights' room from
 <code>SafeArea</code> margins, or 72 px if they are not given). Bound from <code>Main.qml</code> like

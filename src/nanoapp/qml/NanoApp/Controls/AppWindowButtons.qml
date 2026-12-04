@@ -23,10 +23,14 @@ Row {
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
         Accessible.name: label
-        contentItem: Icon {
-            name: control.iconName
-            size: Theme.iconSmall
-            color: control.closing && control.hovered ? Theme.dangerFillText : Theme.text
+        // The button stretches its content item to its own size: keep the glyph at its size, centred.
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                name: control.iconName
+                size: Theme.windowGlyph
+                color: control.closing && control.hovered ? Theme.dangerFillText : Theme.text
+            }
         }
         background: Rectangle {
             color: control.closing && control.hovered ? Theme.dangerFill
@@ -41,13 +45,13 @@ Row {
     }
     CaptionButton {
         objectName: "windowMinimize"
-        iconName: "minus"
+        iconName: "window-minimize"
         label: qsTr("Minimize")
         onClicked: root.win.showMinimized()
     }
     CaptionButton {
         objectName: "windowMaximize"
-        iconName: root.maximized ? "copy" : "square"
+        iconName: root.maximized ? "window-restore" : "window-maximize"
         label: root.maximized ? qsTr("Restore") : qsTr("Maximize")
         onClicked: {
             if (root.maximized)
@@ -58,7 +62,7 @@ Row {
     }
     CaptionButton {
         objectName: "windowClose"
-        iconName: "x"
+        iconName: "window-close"
         label: qsTr("Close")
         closing: true
         onClicked: root.win.close()

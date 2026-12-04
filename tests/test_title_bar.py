@@ -71,14 +71,23 @@ def test_the_buttons_are_in_order_with_names_and_icons(
         "Close",
     ]
     assert [shown.find(name).property("iconName") for name in names] == [
-        "minus",
-        "square",
-        "x",
+        "window-minimize",
+        "window-maximize",
+        "window-close",
     ]
     assert all(shown.find(name).width() == 46 for name in names)
     assert bar.width() == 46 * 3
     # none of them takes part in the Tab order
     assert not any(shown.find(name).property("focusPolicy") for name in names)
+
+
+def test_the_glyphs_keep_their_size_in_the_wide_buttons(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(f'{OWN_FRAME}\nAppWindowButtons {{ objectName: "bar" }}')
+    for name in ("windowMinimize", "windowMaximize", "windowClose"):
+        glyph = shown.find(name).property("contentItem").childItems()[0]
+        assert (glyph.width(), glyph.height()) == (10, 10)
 
 
 def test_the_close_button_turns_to_the_danger_fill_when_hovered(

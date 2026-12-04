@@ -74,7 +74,7 @@ class File:
             raise TypeError(
                 f"a File needs its data as bytes; got {type(data).__name__}"
             )
-        problem = _name_problem(name)
+        problem = file_name_problem(name)
         if problem:
             raise ParameterError(
                 f"file name {name!r} {problem}; give the file's name, not its path, "
@@ -117,8 +117,10 @@ _RESERVED = frozenset(
 )
 
 
-def _name_problem(name: str) -> str | None:
+def file_name_problem(name: str) -> str | None:
     """Why ``name`` is not a plain file name, or None when it is."""
+    if not name:
+        return "is empty"
     if "/" in name or "\\" in name:
         return "has a folder separator"
     if name in (".", ".."):

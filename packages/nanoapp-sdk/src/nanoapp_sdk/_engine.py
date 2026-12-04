@@ -507,7 +507,6 @@ def play(
     fails the run before any instrument call.
     """
     error = None
-    started = False
     try:
         columns, log_columns = spec.columns, spec.log_columns
         if spec.layout is not None:
@@ -519,7 +518,7 @@ def play(
         run = Run(control, columns, sink, stop_after, log_columns)
         # a parameter its ``when`` hides is None, as the form sees it
         given = {p["name"]: values.get(p["name"]) for p in spec.parameters}
-        started = True
+        result.started = True  # before the call: nothing that ends it can unsay it
         spec.func(run, **ports, **given)
     except Aborted:
         pass
@@ -527,12 +526,11 @@ def play(
         error = exc.error
     except Exception as exc:
         error = _run_error(exc)
-    result.started = started
     if control.stop_requested:
         result.state = "aborted"
     elif error is not None:
         result.state, result.error = "failed", error
-    return started
+    return result.started
 
 
 def _number(value):

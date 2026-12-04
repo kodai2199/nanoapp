@@ -25,7 +25,7 @@ from tests.test_bridges_bench_view import instrument, role
 
 pytest_plugins = ("tests.bridges_support",)
 
-LOST = NotSafe("gate", "smu1 channel a", "lost", 2.0)
+LOST = NotSafe("gate", "smu1 channel a", "lost", 2.0, "V")
 
 
 def seen(signal: Any) -> list[tuple[Any, ...]]:

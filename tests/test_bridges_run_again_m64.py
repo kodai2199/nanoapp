@@ -205,7 +205,7 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     }
 
 
-def test_an_old_record_without_roles_says_only_the_old_signal(rig) -> None:
+def test_an_old_record_without_roles_says_empty_roles(rig) -> None:
     project = rig()
     folder = _with_roles(project, "r", None)
     project.reload()
@@ -213,7 +213,8 @@ def test_an_old_record_without_roles_says_only_the_old_signal(rig) -> None:
     project.runs.valuesWanted.connect(lambda *a: old.append(a))
     project.runs.valuesWantedWithRoles.connect(lambda *a: new.append(a))
     project.runs.useValues(str(folder))
-    assert len(old) == 1 and new == []
+    assert len(old) == 1 and len(new) == 1
+    assert new[0] == (*old[0], {})
 
 
 def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
@@ -251,6 +252,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
                 "points": "21",
             },
             "atEnd": "hold",
+            "endingDefault": "zero",
         }
     ]
     assert run_set.run.picks["lockin"][0]["channel"] == "sr830:ref"
@@ -281,10 +283,12 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
     }
 
 
-def test_the_plain_signal_still_leaves_the_picks_alone(run_set: RunSet) -> None:
+def test_empty_roles_leave_the_picks_alone(run_set: RunSet) -> None:
     open_lockin(run_set)
     before = run_set.run.picks
-    run_set.runs.valuesWanted.emit(_run_fake.LOCKIN, {"frequency": 300}, "S3")
+    run_set.runs.valuesWantedWithRoles.emit(
+        _run_fake.LOCKIN, {"frequency": 300}, "S3", {}
+    )
     until(lambda: run_set.run.sample == "S3", what="the values")
     assert run_set.run.values["frequency"] == "300" and run_set.run.picks == before
 

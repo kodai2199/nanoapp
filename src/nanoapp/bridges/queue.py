@@ -24,7 +24,7 @@ from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain
-from nanoapp.bridges.run import Run, _text
+from nanoapp.bridges.run import Run, _decls, _role_map, _text
 from nanoapp.bridges.runs import _one_line
 from nanoapp.bridges.shell import Shell
 
@@ -110,8 +110,8 @@ def _row(
     language: str,
 ) -> dict[str, Any]:
     """One `differs` row as QML takes it: a parameter, a role (its channels), a role's
-    setting or its ending. The roles' labels come from the open form when it is this
-    experiment's (the core's differs does not carry them)."""
+    setting or its ending. The roles' labels come from the entry's own declaration,
+    whichever form is open (the core's differs does not carry them)."""
     name = str(name)
     row: dict[str, Any] = {
         "name": name,
@@ -225,6 +225,9 @@ class Queue(Bridge):
         weak = weakref.ref(self)
         run.queue_on = lambda: (me := weak()) is not None and bool(me._d["on"])
         self._hub.subscribe(self._control_moved)
+        experiments.offersChanged.connect(
+            self._on_changed
+        )  # labels come with the offers
         for name in ("experimentChanged", "picksChanged", "hiddenChanged"):
             moved = getattr(run, name, None)  # the form's fields a series can step
             if moved is not None:
@@ -320,10 +323,15 @@ class Queue(Bridge):
             else {}
         )
         roles = {str(name) for name, _ in offer.roles} if offer else set()
-        form = self._form()[0]
-        form_roles = (
-            {str(r["name"]): r for r in form.get("roles") or ()}
-            if form.get("ref") == entry.request.experiment
+        form_roles = (  # the entry's own declaration, whichever form is open
+            {
+                str(r["name"]): r
+                for r in (
+                    _role_map(decl, (), language)
+                    for decl in _decls(offer, self._experiments.declared(offer.ref))
+                )
+            }
+            if offer
             else {}
         )
         differs = [

@@ -262,6 +262,7 @@ def test_the_roles() -> None:
         "zero": 0.0,
         "held": None,
         "holdOnly": False,
+        "endings": [],
         "output": {"value": "1.500", "unit": "V"},
         "walkTarget": "2",
         "walkRemaining": 0,
@@ -354,7 +355,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
             "failed",
             (
                 NotSafe("gate", "smu1:a", "no answer"),
-                NotSafe("drain", "smu1:b", "lost", 2.0),
+                NotSafe("drain", "smu1:b", "lost", 2.0, "V"),
             ),
         ),
     )

@@ -706,8 +706,9 @@ class Runs(Bridge):
     valuesWanted = Signal(
         str, "QVariantMap", str
     )  # experiment, parameter values, sample
-    # the same and the record's picks: role -> [{channel, settings, atEnd}] (only when the
-    # record has roles; the plain signal comes first, always)
+    # the same and the record's picks: role -> [{channel, settings, atEnd}] ({} for an old
+    # record); the plain signal comes first, always, for old listeners: the run bridge
+    # connects only this one, so a screen connects exactly one of the two
     valuesWantedWithRoles = Signal(str, "QVariantMap", str, "QVariantMap")
 
     def __init__(
@@ -1099,11 +1100,9 @@ class Runs(Bridge):
         """The app's language changed: the list's and the open run's experiment names and the
         plots' column names in it."""
         if self._plots:
-            titles = [built.title() for built in self._plots]
             for built in self._plots:
                 built.relabel(self._context.language)
-            if titles != [built.title() for built in self._plots]:
-                self.plotsChanged.emit()
+            self.plotsChanged.emit()  # the series' labels and the title words follow too
         self._rebuild_rows()
         if self._opened and self._opened.get("title") != self._shown_title():
             self._opened = {**self._opened, "title": self._shown_title()}
@@ -1344,9 +1343,7 @@ class Runs(Bridge):
         }
         sample = str(record.get("sample") or "")
         self.valuesWanted.emit(ref, values, sample)
-        roles = _picks_of(record)
-        if roles:
-            self.valuesWantedWithRoles.emit(ref, values, sample, roles)
+        self.valuesWantedWithRoles.emit(ref, values, sample, _picks_of(record))
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

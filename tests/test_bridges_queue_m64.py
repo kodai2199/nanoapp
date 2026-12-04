@@ -7,11 +7,13 @@ import threading
 from typing import Any
 
 import pytest
+from nanoapp import _run_fake
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request, RunRefused
 
 from tests.bridges_support import until
 from tests.queue_support import REF, QueueSet, make_entry, ready
+from tests.run_support import make_offer
 from tests.test_bridges_queue import dones, refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -110,38 +112,81 @@ def test_a_single_roles_channel_reads_as_a_list_of_one(queue_set: QueueSet) -> N
     assert (row["kind"], row["value"], row["text"]) == ("role", ["k1:a"], "k1:a")
 
 
-def test_role_and_setting_rows_take_their_labels_from_the_open_form(
+GATE_BLOCK = {
+    "roles": [
+        {
+            "name": "gate",
+            "kind": "SourceMeter",
+            "methods": [],
+            "label": {"en": "Gate source", "it": "Sorgente gate"},
+            "settings": [
+                {
+                    "name": "level",
+                    "type": "float",
+                    "unit": "V",
+                    "label": {"en": "Level", "it": "Livello"},
+                }
+            ],
+        }
+    ],
+}
+GATE_DIFFERS = (("gate", ("k1:a",), None), ("gate[0].level", 2.0, "V"))
+
+
+def _declare(qs: QueueSet, *offers: Any) -> None:
+    """The control offers `offers`; `REF` declares a gate role with a setting."""
+
+    def setup(control: Any) -> None:
+        control.offer_list = list(offers)
+        control.declared_blocks[REF] = GATE_BLOCK
+
+    qs.rs.controls.setup = setup
+
+
+def _gate_labels(qs: QueueSet) -> tuple[str, str, str]:
+    role, setting = qs.queue.entries[0]["differs"]
+    return role["label"], setting["label"], setting["roleLabel"]
+
+
+def test_role_and_setting_rows_take_their_labels_from_the_entrys_declaration(
     queue_set: QueueSet,
 ) -> None:
+    _declare(queue_set, make_offer())
     ready(queue_set)
-    form = {
-        "ref": REF,
-        "parameters": [],
-        "roles": [
-            {
-                "name": "gate",
-                "label": "Gate source",
-                "settings": [
-                    {"name": "level", "label": "Level", "kind": "number", "unit": "V"}
-                ],
-            }
-        ],
-    }
-    queue_set.queue._form = lambda: (form, {}, set())
-    queue_set.fake.show(
-        entries=(
-            make_entry(
-                1, differs=(("gate", ("k1:a",), None), ("gate[0].level", 2.0, "V"))
-            ),
-        )
-    )
+    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
     _shown(queue_set)
-    role, setting = queue_set.queue.entries[0]["differs"]
-    assert (role["label"], setting["label"], setting["roleLabel"]) == (
-        "Gate source",
-        "Level",
-        "Gate source",
+    assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
+
+
+def test_an_entry_of_another_experiment_than_the_open_form_has_its_own_labels(
+    queue_set: QueueSet,
+) -> None:
+    _declare(queue_set, make_offer(), _run_fake.lockin_offer())
+    ready(queue_set, _run_fake.LOCKIN)
+    assert queue_set.rs.run.experiment["ref"] == _run_fake.LOCKIN
+    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
+    _shown(queue_set)
+    assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
+
+
+def test_an_entry_has_its_labels_with_no_form_open_and_in_the_apps_language(
+    queue_set: QueueSet,
+) -> None:
+    _declare(queue_set, make_offer())
+    ready(queue_set, None)
+    assert queue_set.rs.run.experiment.get("ref") is None
+    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
+    _shown(queue_set)
+    assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
+    queue_set.rs.base.context.language = "it"
+    queue_set.queue.relabel()
+    until(
+        lambda: (
+            _gate_labels(queue_set) == ("Sorgente gate", "Livello", "Sorgente gate")
+        ),
+        what="the Italian labels",
     )
+    queue_set.rs.base.context.language = "en"
 
 
 # Refusals by the confirmation.

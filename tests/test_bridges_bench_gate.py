@@ -184,7 +184,7 @@ def test_a_stuck_zero_keeps_the_bench_open_and_the_change_pending(
     bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
 ) -> None:
     live = prepared(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
+    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
     where = (bench_set.shell.user, bench_set.shell.project)
     bench_ = bench_set.bench
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
@@ -285,7 +285,7 @@ def test_stay_drops_the_change_and_goes_back_to_the_open_bench(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
+    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
     bench_ = bench_set.bench
     stuck, left = seen(bench_.leaveStuck), seen(bench_.left)
     changes = seen(bench_.activeChanged)
@@ -368,8 +368,8 @@ def test_leave_anyway_with_a_close_that_fails_says_it_once(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(bench_set, fake_live)
-    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
-    live.not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
+    live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
+    live.not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)
     bench_ = bench_set.bench
     stuck, told = seen(bench_.leaveStuck), seen(bench_.refused)
     bench_.leave()

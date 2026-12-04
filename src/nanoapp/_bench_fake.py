@@ -397,7 +397,7 @@ def missing_view() -> BenchView:
 
 def stuck_notes() -> tuple[NotSafe, ...]:
     return (
-        NotSafe("gate", "smu1:a", "lost", 2.0),
+        NotSafe("gate", "smu1:a", "lost", 2.0, "V"),
         NotSafe("drain", "smu1:b", "failed"),
     )
 
@@ -524,7 +524,7 @@ def not_safe_view() -> BenchView:
         ready=False,
         next="connect",
         waiting=(Reason("not-connected", "smu1"), Reason("not-safe", "gate")),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0),)),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)),
     )  # fmt: skip
 
 
@@ -537,7 +537,7 @@ def back_view() -> BenchView:
         ),
         ready=False,
         waiting=(Reason("not-safe", "gate"),),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0),)),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0, "V"),)),
     )
 
 
@@ -627,6 +627,7 @@ def lockin_ref(**changes: Any) -> RoleView:
         kind_methods=("read_x", "read_y", "read_r", "read_phase"),
         role="lockin",
         hold_only=True,
+        endings=("hold",),
         kind_label=dict(KIND_LABELS)["LockIn"],
     )
     return replace(base, **changes)

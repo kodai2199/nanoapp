@@ -286,6 +286,7 @@ def _role(
         "zero": role.zero,
         "held": _held(role.held),
         "holdOnly": role.hold_only,
+        "endings": list(role.endings),
         "walkTarget": (short_number(role.walk.target) if role.walk is not None else ""),
     }
 
@@ -353,7 +354,13 @@ def convert(
                 "simulated": f.simulated,
                 "known": (f.driver, f.address) in known,
             }
-            for f in view.search.found
+            for f in sorted(
+                view.search.found,
+                key=lambda f: (
+                    in_language(f.driver_name, language).casefold(),
+                    f.address,
+                ),
+            )
         ],
         "searched": [
             {
@@ -361,7 +368,13 @@ def convert(
                 "outcome": s.outcome,
                 "detail": s.detail,
             }
-            for s in view.search.searched
+            for s in sorted(
+                view.search.searched,
+                key=lambda s: (
+                    in_language(s.driver_name, language).casefold(),
+                    s.driver,
+                ),
+            )
         ],
         "drivers": [
             {
@@ -416,6 +429,16 @@ def _list(item: Any, view: BenchView, language: str) -> dict[str, Any]:
                         "simulated": instrument.simulated,
                     }
                 )
+    for instrument in view.instruments:  # a whole instrument plays the kind itself
+        if instrument.name in item.whole and instrument.name not in used:
+            choices.append(
+                {
+                    "value": instrument.name,
+                    "instrument": instrument.name,
+                    "channel": "",
+                    "simulated": instrument.simulated,
+                }
+            )
     return {
         "kind": item.kind,
         "kindLabel": _kind_label(item.kind_label, item.kind, language),
@@ -542,16 +565,6 @@ def _back(role: str, view: BenchView | None) -> bool:
     )
 
 
-def _unit_of(role: str, view: BenchView | None) -> str:
-    """The unit the role's kind declares for its setting ("" when it declares none).
-    A `NotSafe` carries no unit, so a role the view no longer has (a bench being left)
-    keeps volts, what a source holds almost always."""
-    found = next((r for r in view.roles if r.name == role), None) if view else None
-    if found is None:
-        return "V"
-    return found.setting.unit if found.setting else ""
-
-
 def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]:
     """A channel that could not be made safe; `value` is what it was left at, when known.
 
@@ -560,11 +573,7 @@ def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]
     """
     found = []
     for n in items:
-        value, unit = (
-            ("", "")
-            if n.value is None
-            else format_reading(n.value, _unit_of(n.role, view))
-        )
+        value, unit = ("", "") if n.value is None else format_reading(n.value, n.unit)
         found.append(
             {
                 "role": n.role,

@@ -292,11 +292,16 @@ class PlotFeed(QObject):
 
     def _log_labels(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
         out = []
+        plain = bool(unit) and not _prefixed(unit)  # only a plain unit takes a prefix
         for value in log_ticks(10.0**lo, 10.0**hi):
-            group = max(-15, min(9, math.floor(math.log10(value) / 3 + 1e-9) * 3))
+            group = (
+                max(-15, min(9, math.floor(math.log10(value) / 3 + 1e-9) * 3))
+                if plain
+                else 0
+            )
             scaled = value / 10.0**group
             shown = f"{scaled:.3g}" if "e" not in f"{scaled:.3g}" else f"{scaled:g}"
-            label = shown + (PREFIXES[group] if unit and not _prefixed(unit) else "")
+            label = shown + (PREFIXES[group] if plain else "")
             out.append(
                 {"at": (math.log10(value) - lo) / ((hi - lo) or 1.0), "label": label}
             )
@@ -531,6 +536,7 @@ class CurvesFeed(QObject):
         self._curves: list[_Curve] = []
         self._by: dict[object, _Curve] = {}
         self._others: _Curve | None = None
+        self._seen: tuple[float, float, float, float] | None = None  # extent last told
         self._spare: PlotFeed | None = self._new_feed(
             self.ys[0]
         )  # the first curve's, ready
@@ -571,7 +577,12 @@ class CurvesFeed(QObject):
         )
 
     def touched(self, feed: PlotFeed) -> None:
-        """A curve took points: the others redraw too (the axes may have moved)."""
+        """A curve took points: the others redraw too, when the axes may have moved (the
+        extent of the family changed)."""
+        extent = self.extent()
+        if extent == self._seen:
+            return
+        self._seen = extent
         for curve in self._curves:
             if curve.feed is not feed:
                 curve.feed._schedule()
@@ -736,6 +747,12 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
     return None
 
 
+def title_ids(spec: LineSpec | MapSpec) -> dict[str, Any]:
+    """The column ids a plot's title is made of: `{x, ys}` (a map names its z column)."""
+    ys = [spec.z] if isinstance(spec, MapSpec) else list(spec.ys)
+    return {"x": spec.x, "ys": ys}
+
+
 class BuiltPlot:
     """One declared plot as its feed: a `CurvesFeed` for lines, a `MapFeed` for a map, named in
     `language` from the column `labels` and `units`. `entry()` is what the bridges give QML."""
@@ -836,11 +853,19 @@ class BuiltPlot:
         elif self.map is not None:
             self.map.flush()
 
+    def _title_parts(self) -> dict[str, Any]:
+        """`titleIds` and `titleLabels` (`{x, ys}`, labels in the language): what QML words the
+        title from."""
+        ids = title_ids(self.spec)
+        labels = {"x": self._label(ids["x"]), "ys": [self._label(n) for n in ids["ys"]]}
+        return {"titleIds": ids, "titleLabels": labels}
+
     def entry(self) -> dict[str, Any]:
         spec = self.spec
         if isinstance(spec, MapSpec):
             return {
                 "title": self.title(),
+                **self._title_parts(),
                 "kind": "map",
                 "feed": self.feed,
                 "logX": False,
@@ -851,6 +876,7 @@ class BuiltPlot:
         assert self.group is not None
         return {
             "title": self.title(),
+            **self._title_parts(),
             "kind": "lines",
             "feed": self.group.feed,
             "logX": spec.log_x,

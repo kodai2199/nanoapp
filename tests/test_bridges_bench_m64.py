@@ -16,6 +16,7 @@ from nanoapp_core.live import (
     ListView,
     NotSafe,
     ReadingView,
+    SearchView,
     SettingView,
     ZeroView,
 )
@@ -125,17 +126,18 @@ def test_units_come_from_the_declaration_not_from_volts() -> None:
     assert bare["output"]["unit"] == ""
 
 
-def test_what_could_not_be_made_safe_is_shown_in_its_roles_unit() -> None:
+def test_what_could_not_be_made_safe_is_shown_in_the_unit_core_names() -> None:
     hertz = role(setting=SettingView("frequency", "Hz"))
     view = blank_view(
         roles=(hertz,),
-        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 1500.0),)),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 1500.0, "Hz"),)),
     )
     (entry,) = convert(view, {}, {})["notSafe"]
     assert (entry["value"], entry["unit"]) == ("1.50", "kHz")
-    view = blank_view(zero=ZeroView("failed", (NotSafe("gone", "x:a", "lost", 0.5),)))
+    gone = NotSafe("gone", "x:a", "lost", 0.5, "V")  # a role the view no longer has
+    view = blank_view(zero=ZeroView("failed", (gone,)))
     (entry,) = convert(view, {}, {})["notSafe"]
-    assert (entry["value"], entry["unit"]) == ("0.500", "V")  # no such role: volts
+    assert (entry["value"], entry["unit"]) == ("0.500", "V")
     bare = blank_view(
         roles=(role(setting=None),),
         zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0),)),
@@ -412,3 +414,71 @@ def test_nothing_is_held_where_there_is_no_bench(bench_set: Set) -> None:
     assert bench_set.bench.held == []
     assert bench_set.bench.held_now() == []
     assert bench_set.bench.leaving_asks() is False
+
+
+# review fixes (step 6, batch B)
+
+
+def test_a_list_of_a_whole_instrument_kind_offers_the_instruments_themselves() -> None:
+    whole = replace(
+        fake.lists_view(),
+        lists=(ListView("raw", "Raw", 0, None, (), 0, None, ("lockin1",)),),
+    )
+    block = convert(whole, {}, {})["lists"]["raw"]
+    assert block["choices"] == [
+        {"value": "lockin1", "instrument": "lockin1", "channel": "", "simulated": True}
+    ]
+    taken = replace(whole, roles=(role(channel="lockin1"),))
+    assert (
+        convert(taken, {}, {})["lists"]["raw"]["choices"] == []
+    )  # one already holds it
+
+
+def test_a_not_safe_value_uses_the_unit_core_gives_it() -> None:
+    gone = (NotSafe("freq", "smu1:a", "lost", 1000.0, "Hz"),)
+    (one,) = convert(blank_view(zero=ZeroView("failed", gone)), {}, {})["notSafe"]
+    assert one["unit"].endswith("Hz") and "V" not in one["unit"]
+    unknown = (NotSafe("freq", "smu1:a", "lost", 3.0),)
+    (blank,) = convert(blank_view(zero=ZeroView("failed", unknown)), {}, {})["notSafe"]
+    assert blank["unit"] == ""
+
+
+def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> None:
+    from nanoapp_core.search import Found, Searched
+
+    view = blank_view(
+        search=SearchView(
+            True,
+            (
+                Found("b", "b", "beta", "ADDR::2", None, False),
+                Found("a", "a", "Alpha", "ADDR::9", None, False),
+                Found("a", "a", "Alpha", "ADDR::1", None, False),
+            ),
+            (
+                Searched("b", "beta", "found", ""),
+                Searched("a", "Alpha", "found", ""),
+            ),
+        )
+    )
+    data = convert(view, {}, {})
+    assert [(f["driverName"], f["address"]) for f in data["found"]] == [
+        ("Alpha", "ADDR::1"),
+        ("Alpha", "ADDR::9"),
+        ("beta", "ADDR::2"),
+    ]
+    assert [s["driverName"] for s in data["searched"]] == ["Alpha", "beta"]
+
+
+def test_the_shape_conflicts_pass_as_problems_with_their_details() -> None:
+    from nanoapp_core.live import Problem
+
+    view = blank_view(
+        problems=(
+            Problem("list-shape-conflict", ("sources", "8", "6")),
+            Problem("role-shape-conflict", ("sources",)),
+        )
+    )
+    assert convert(view, {}, {})["problems"] == [
+        {"code": "list-shape-conflict", "detail": ["sources", "8", "6"]},
+        {"code": "role-shape-conflict", "detail": ["sources"]},
+    ]

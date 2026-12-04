@@ -13,6 +13,7 @@ import hashlib
 import logging
 import math
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -56,17 +57,17 @@ from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
     _one_line,
-    _plot_spec,
     _write_code,
     _write_export,
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.plot import BuiltPlot, plot_spec
+from nanoapp.plot import BuiltPlot, MapSpec, plot_spec, title_ids
 
 log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
+GREW_MS = 100  # new curves are told to QML at most ten times a second
 LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
 FINAL = ("done", "aborted", "failed")
 OLDER_LINES = "Older lines are in the log file only."
@@ -125,7 +126,7 @@ def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
         "unit": str(spec.get("unit") or ""),
         "min": spec.get("min"),
         "max": spec.get("max"),
-        "choices": list(spec.get("choices") or []),
+        "choices": [_text(c) for c in spec.get("choices") or []],
         "default": _typed(spec, spec.get("default")),
         "group": _group_name(spec.get("group")),
         "when": _when(spec.get("when")),
@@ -161,7 +162,11 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
     """The channels the bench has for `role`, in bench order: bound and usable ones only (the form
     never offers a channel the bench has not limited or cannot reach)."""
     return [
-        {"channel": str(entry["channel"]), "hold_only": bool(entry.get("holdOnly"))}
+        {
+            "channel": str(entry["channel"]),
+            "hold_only": bool(entry.get("holdOnly")),
+            "endings": tuple(str(e) for e in entry.get("endings") or ()),
+        }
         for entry in bench
         if (entry.get("role") or _base(str(entry.get("name")))) == role
         and entry.get("channel")
@@ -169,9 +174,14 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
     ]
 
 
-def _endings(decl: RoleDecl, hold_only: bool) -> list[str]:
+def _endings(
+    decl: RoleDecl, hold_only: bool, kind_endings: Sequence[str] = ()
+) -> list[str]:
     """The endings the role allows that the bench's kind allows; the first is the default."""
-    base = decl.at_end if decl.at_end is not None else ("zero", "hold")
+    if decl.at_end is not None:
+        base = decl.at_end
+    else:
+        base = tuple(kind_endings) or ("zero", "hold")
     return [e for e in base if e == "hold" or not hold_only]
 
 
@@ -183,7 +193,7 @@ def _offered(
             "channel": found["channel"],
             "instrument": found["channel"].partition(":")[0],
             "label": found["channel"],
-            "endings": _endings(decl, found["hold_only"]),
+            "endings": _endings(decl, found["hold_only"], found["endings"]),
         }
         for found in _channels(bench, decl.name)
     ]
@@ -195,7 +205,7 @@ def _role_map(
     offered = _offered(decl, bench)
     base = decl.at_end if decl.at_end is not None else ("zero", "hold")
     endings = (
-        [e for e in base if any(e in o["endings"] for o in offered)]
+        list(dict.fromkeys(e for o in offered for e in o["endings"]))
         if offered
         else list(base)
     )
@@ -244,11 +254,40 @@ def _experiment_map(
     declared: Mapping | None = None,
     bench: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
-    plots = []
+    plots: list[dict[str, Any]] = []
+    names: dict[str, None] = {}
     for plot in offer.plots:
-        found = _plot_spec(plot)
-        if found is not None:
-            plots.append({"x": found[0], "y": found[1]})
+        spec = plot_spec(plot)
+        if spec is None:
+            continue
+        ids = title_ids(spec)
+        if isinstance(spec, MapSpec):
+            ys, by, z, log_x, log_y = [spec.y], None, spec.z, False, False
+        else:
+            ys, by, z, log_x, log_y = spec.ys, spec.by, None, spec.log_x, spec.log_y
+        plots.append(
+            {
+                "kind": "map" if isinstance(spec, MapSpec) else "lines",
+                "x": spec.x,
+                "y": ys[0],  # the first y: what the idle placeholder reads
+                "ys": list(ys),
+                "by": by,
+                "z": z,
+                "logX": log_x,
+                "logY": log_y,
+                "titleIds": ids,
+                "titleLabels": {
+                    "x": column_label(offer.column_labels, ids["x"], language),
+                    "ys": [
+                        column_label(offer.column_labels, n, language)
+                        for n in ids["ys"]
+                    ],
+                },
+            }
+        )
+        names.update(
+            dict.fromkeys([spec.x, *ys, *([by] if by else []), *([z] if z else [])])
+        )
     decls = _decls(offer, declared)
     return {
         "ref": offer.ref,
@@ -261,8 +300,7 @@ def _experiment_map(
         "plots": plots,
         # the plots' columns by id, named in the language (the plugin gives no label)
         "columns": {
-            name: column_label(offer.column_labels, name, language)
-            for name in dict.fromkeys(c for p in plots for c in (p["x"], p["y"]))
+            name: column_label(offer.column_labels, name, language) for name in names
         },
     }
 
@@ -304,6 +342,7 @@ _CHECKED_ROLE_KEYS = (
     "kind",
     "kindLabel",
     "holdOnly",
+    "endings",
     "held",
     "channel",
     "choices",
@@ -369,14 +408,25 @@ class _Pick:
 
     channel: str
     settings: dict[str, object]
-    at_end: str
+    at_end: str | None  # None: the core chooses, until the person picks an ending
 
-    def shown(self) -> dict[str, Any]:
+    def shown(self, default: str = "zero") -> dict[str, Any]:
+        """`default` is the ending the core would use for it (`endingDefault`)."""
         return {
             "channel": self.channel,
             "settings": dict(self.settings),
             "atEnd": self.at_end,
+            "endingDefault": default,
         }
+
+
+def _ending_default(decl: RoleDecl | None, offered: Mapping[str, Any] | None) -> str:
+    """The ending the core uses for a pick that names none: the role's first declared one, else
+    the kind's (the first the channel allows), else "zero"."""
+    endings = offered["endings"] if offered is not None else ()
+    if endings:
+        return str(endings[0])
+    return str(decl.at_end[0]) if decl is not None and decl.at_end else "zero"
 
 
 def _defaults_of(specs: Sequence[Mapping[str, Any]]) -> dict[str, object]:
@@ -426,7 +476,8 @@ def _flaws(problems: Mapping[str, tuple], request: object) -> FormResult:
     )
 
 
-FILE_CODES = ("bad-suffix", "too-big", "unreadable")
+FILE_CODES = ("bad-suffix", "too-big", "unreadable", "not-local")
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+://")  # a scheme, not a drive letter
 WATCH_EVERY = 2000  # ms between looks at the files a form holds (see `_watch_files`)
 
 
@@ -458,10 +509,11 @@ def _file_entry(value: Mapping[str, Any], changed: bool) -> dict[str, Any]:
 
 
 def _local_path(text: str) -> str:
-    """A path or a `file:` URL (what a dialog gives) as a local path."""
+    """A path or a `file:` URL (what a dialog gives) as a local path; "" for a URL that names no
+    local file."""
     if text.startswith("file:"):
         return QUrl(text).toLocalFile()
-    return text
+    return "" if _URL.match(text) else text
 
 
 def _read_file(path: str, spec: Mapping[str, Any]) -> dict[str, Any]:
@@ -808,6 +860,8 @@ class Run(Bridge):
         self._confirm_lines: tuple = ()
         self._confirm_ready = False
         self._confirm_seq = 0
+        # the reads that read a loaded file again
+        self._file_again: set[tuple[str, str, int]] = set()
         self._file_seq: dict[tuple[str, str], int] = {}  # newest read of a file field
         self._watching = False  # a look at the files is out
         self._checking = False  # a check job is out
@@ -820,6 +874,10 @@ class Run(Bridge):
         )
         self._plot_built: list[BuiltPlot] = []
         self._plot_layout: tuple[str, Mapping[str, Any]] | None = None  # (ref, layout)
+        self._run_layout: tuple[str, Mapping[str, Any]] | None = (
+            None  # the run's own, kept apart from the form's
+        )
+        self._grew_pending = False  # a curve came while the last plots signal was young
         self._plot_ref = ""  # the experiment the plots belong to
         self._plot_points = 0  # points the plots took: the layout cannot change after
         self._pending_lines: list[dict[str, str]] = []
@@ -843,6 +901,10 @@ class Run(Bridge):
         self._slow_timer.setSingleShot(True)
         self._slow_timer.setInterval(300)
         self._slow_timer.timeout.connect(self._recheck)
+        self._grew_timer = QTimer(self)
+        self._grew_timer.setSingleShot(True)
+        self._grew_timer.setInterval(GREW_MS)
+        self._grew_timer.timeout.connect(self._grew_due)
         self._lines_timer = QTimer(self)
         self._lines_timer.setSingleShot(True)
         self._lines_timer.setInterval(0)
@@ -862,7 +924,7 @@ class Run(Bridge):
         )  # every way out of a project asks here first, then the bench
         experiments.on_open = self._open
         experiments.offersChanged.connect(self._offers_changed)
-        runs.valuesWanted.connect(self.useValues)
+        experiments.loadingChanged.connect(self._loading_moved)
         runs.valuesWantedWithRoles.connect(self.useValuesWithRoles)
         self._hub.subscribe(self._control_moved)
         closing = getattr(bench, "closingChanged", None)
@@ -1085,12 +1147,7 @@ class Run(Bridge):
         return _offered(decl, self._bench_roles())
 
     def _new_pick(self, decl: RoleDecl, channel: dict[str, Any]) -> _Pick:
-        endings = channel["endings"]
-        return _Pick(
-            channel["channel"],
-            _defaults_of(decl.settings),
-            endings[0] if endings else "",
-        )
+        return _Pick(channel["channel"], _defaults_of(decl.settings), None)
 
     def _initial(self, decl: RoleDecl) -> list[_Pick]:
         """The picks a form starts with: the bench's channel of a role of one (or an optional
@@ -1104,7 +1161,8 @@ class Run(Bridge):
 
     def _fit_picks(self, form: _Form) -> None:
         """Make the form's picks fit the bench: made anew while nobody chose, else a pick whose
-        channel the bench no longer has leaves and a role never seen starts."""
+        channel the bench no longer has stays (the check says `not-on-bench`) and a role never seen
+        starts."""
         decls = self._role_decls()
         old = form.picks
         if old is None or not form.picked:
@@ -1116,18 +1174,43 @@ class Run(Bridge):
             if decl.name not in old:
                 fitted[decl.name] = self._initial(decl)
                 continue
-            fitted[decl.name] = [p for p in old[decl.name] if p.channel in offered]
+            fitted[decl.name] = list(old[decl.name])
             for pick in fitted[decl.name]:
-                if pick.at_end not in offered[pick.channel]["endings"]:
-                    ends = offered[pick.channel]["endings"]
-                    pick.at_end = ends[0] if ends else ""
+                found = offered.get(pick.channel)
+                if (
+                    found is not None
+                    and pick.at_end is not None
+                    and pick.at_end not in found["endings"]
+                ):
+                    # the channel does not allow it: the core chooses
+                    pick.at_end = None
         form.picks = fitted
 
+    def _off_bench(self, form: _Form) -> dict[str, list[str]]:
+        """The channels picked that the bench does not offer now, by role."""
+        found: dict[str, list[str]] = {}
+        for decl in self._role_decls():
+            offered = {o["channel"] for o in self._offered(decl)}
+            gone = [
+                p.channel
+                for p in (form.picks or {}).get(decl.name, ())
+                if p.channel not in offered
+            ]
+            if gone:
+                found[decl.name] = gone
+        return found
+
     def _picks_map(self, form: _Form) -> dict[str, list[dict[str, Any]]]:
-        return {
-            name: [pick.shown() for pick in picks]
-            for name, picks in (form.picks or {}).items()
-        }
+        decls = {decl.name: decl for decl in self._role_decls()}
+        found: dict[str, list[dict[str, Any]]] = {}
+        for name, picks in (form.picks or {}).items():
+            decl = decls.get(name)
+            offered = {o["channel"]: o for o in self._offered(decl)} if decl else {}
+            found[name] = [
+                pick.shown(_ending_default(decl, offered.get(pick.channel)))
+                for pick in picks
+            ]
+        return found
 
     def _hidden(self, offer: Offer, form: _Form) -> list[str]:
         """The fields `when` hides now: parameters, and settings of picks (`sources[1].start`)."""
@@ -1145,7 +1228,13 @@ class Run(Bridge):
         decls = self._role_decls()
         roles: dict[str, Any] = {}
         for decl in decls:
-            picks = [_native(decl, p) for p in (form.picks or {}).get(decl.name, ())]
+            offered = {o["channel"] for o in self._offered(decl)}
+            # a pick off the bench stays in the form, unsent: Start is blocked
+            picks = [
+                _native(decl, p)
+                for p in (form.picks or {}).get(decl.name, ())
+                if p.channel in offered
+            ]
             if decl.shape == "list":
                 roles[decl.name] = tuple(picks)
             elif picks:
@@ -1241,10 +1330,11 @@ class Run(Bridge):
             return
         form, decl = found
         picks = form.picks[role]  # type: ignore[index]
-        if not 0 <= index <= len(picks) or (
-            index == len(picks) and decl.shape == "one" and picks
-        ):
+        if not 0 <= index <= len(picks):
             self.refused.emit("setPickChannel", "not-found", role)
+            return
+        if index == len(picks) and decl.shape != "list" and picks:
+            self.refused.emit("setPickChannel", "full", role)
             return
         if not channel:
             if decl.shape != "optional" or index >= len(picks):
@@ -1261,9 +1351,8 @@ class Run(Bridge):
             picks.append(self._new_pick(decl, offered[channel]))
         else:
             picks[index].channel = channel
-            endings = offered[channel]["endings"]
-            if picks[index].at_end not in endings:
-                picks[index].at_end = endings[0] if endings else ""
+            if picks[index].at_end not in (None, *offered[channel]["endings"]):
+                picks[index].at_end = None
         self._picks_changed(form, role)
 
     @Slot(str, int, str, "QVariant")
@@ -1409,6 +1498,7 @@ class Run(Bridge):
             return
         form.values = _defaults(offer)
         form.forget_files()
+        self._stale_reads(offer.ref)
         self._touch()
         self._set(
             values=dict(form.values),
@@ -1498,14 +1588,26 @@ class Run(Bridge):
         offer = self._offer
         if offer is not None:
             fresh = self._experiments.offer(offer.ref)
-            if fresh is not None and fresh is not offer:
+            if fresh is not None:  # its manifest may have moved with the offer not
                 self._offer = fresh
                 self._refresh_roles()
-        wanted = self._wanted
-        if wanted is not None and not self._experiments.loading:
-            self._wanted = None
-            self.useValuesWithRoles(*wanted)
+        self._resolve_wanted()
         self._schedule()
+
+    def _loading_moved(self) -> None:
+        self._resolve_wanted()
+
+    def _resolve_wanted(self) -> None:
+        """The first finished load of the offers settles a `useValues` that waited for it: the
+        experiment is there and the values go in, or it is not and the wish is dropped."""
+        wanted = self._wanted
+        if wanted is None or self._experiments.loading:
+            return
+        self._wanted = None
+        if self._experiments.offer(wanted[0]) is None:
+            self.refused.emit("useValues", "not-found", wanted[0])
+            return
+        self.useValuesWithRoles(*wanted)
 
     # The check.
 
@@ -1631,8 +1733,13 @@ class Run(Bridge):
             else:
                 detail = _plain(item.get("detail", []))
             mine.setdefault(name, {"code": code, "detail": detail})
+        # picked, and gone from the bench
+        for role, channels in self._off_bench(form).items():
+            mine[role] = {"code": "not-on-bench", "detail": list(channels)}
         for role, channels in form.dropped.items():
             mine.setdefault(role, {"code": "not-on-bench", "detail": list(channels)})
+        # a refused file: its own words, and Start waits
+        mine.update(form.file_problems)
         return mine
 
     def _show_check(self, job: Job) -> None:
@@ -1675,7 +1782,7 @@ class Run(Bridge):
             }
         )
         form.columns = self._columns_of(result.layout)
-        self._form_ok = not blocker and form.error is None
+        self._form_ok = not blocker and form.error is None and not form.file_problems
         self._set(
             problems=mine,
             blocker=blocker,
@@ -1683,9 +1790,10 @@ class Run(Bridge):
             pluginError=form.error,
             columns=form.columns,
         )
-        if self._offer is not None:  # the live plots follow the form's layout
+        # the form's layout is kept for the next run; a run that is shown keeps its own plots
+        # (`apply_layout` only rebuilds those of a shown run, so it is not called here)
+        if self._offer is not None:
             self.use_layout(self._offer.ref, result.layout)
-            self.apply_layout()
 
     def _columns_of(self, layout: Mapping | None) -> list[dict[str, str]]:
         """The columns a run writes, from the layout: name, label in the language, unit."""
@@ -1784,6 +1892,7 @@ class Run(Bridge):
             return  # cancelled, or asked again, meanwhile
         if self._confirmed is None or self._request() != self._confirmed:
             self._drop_confirm()  # the form went on while the answer came
+            self.refused.emit("start", "stale", "")
             return
         error, result = job.error, job.outcome
         if error is None and getattr(result, "error", None):
@@ -1860,7 +1969,19 @@ class Run(Bridge):
         )
         self._schedule()
 
+    def _stale_reads(self, ref: str, name: str | None = None) -> None:
+        """The reads of file fields in flight (of `name`, else all of experiment `ref`) are stale:
+        what they bring is not taken in."""
+        for key in [k for k in self._file_seq if k[0] == ref and name in (None, k[1])]:
+            self._file_seq[key] += 1
+
+    def _ref_of(self, form: _Form) -> str | None:
+        return next((ref for ref, found in self._forms.items() if found is form), None)
+
     def _drop_file(self, form: _Form, name: str) -> None:
+        ref = self._ref_of(form)
+        if ref is not None:
+            self._stale_reads(ref, name)
         form.values[name] = None
         form.disk.pop(name, None)
         form.changed.discard(name)
@@ -1889,9 +2010,13 @@ class Run(Bridge):
             return None
         return form, offer, spec
 
-    def _read(self, offer: Offer, spec: Mapping, path: str) -> None:
+    def _read(
+        self, offer: Offer, spec: Mapping, path: str, again: bool = False
+    ) -> None:
         key = (offer.ref, str(spec["name"]))
         self._file_seq[key] = seq = self._file_seq.get(key, 0) + 1
+        if again:  # a failed re-read leaves the file that was loaded
+            self._file_again.add((*key, seq))
         self._jobs.add(
             launch(
                 self._feed,
@@ -1906,10 +2031,26 @@ class Run(Bridge):
     def chooseFile(self, name: str, path: str) -> None:
         """Read the file at `path` (a local path or a `file:` URL, what the dialog gives) for the
         file field `name`; `files` and `values` show it, or `problems[name]` says why not
-        (`bad-suffix` [suffixes], `too-big` [kB], `unreadable` [why])."""
+        (`bad-suffix` [suffixes], `too-big` [kB], `unreadable` [why], `not-local` [the text]).
+        An empty path (a dialog cancelled) does nothing."""
+        if not path:
+            return
         found = self._file_spec("chooseFile", name)
-        if found is not None:
-            self._read(found[1], found[2], _local_path(path))
+        if found is None:
+            return
+        local = _local_path(path)
+        if not local:  # a URL that is no local file: the file loaded stays
+            found[0].file_problems[name] = {"code": "not-local", "detail": [path]}
+            self._file_refused(found[0])
+            return
+        self._read(found[1], found[2], local)
+
+    def _file_refused(self, form: _Form) -> None:
+        """A file problem was set: shown, Start waits, and the form is checked."""
+        if self._form is form:
+            self._form_ok = False
+            self._set(problems=dict(self._d["problems"]))
+            self._schedule()
 
     @Slot(str)
     @_safely("readFileAgain")
@@ -1924,13 +2065,15 @@ class Run(Bridge):
         if not _is_file(value) or not value.get("path"):
             self.refused.emit("readFileAgain", "no-file", name)
             return
-        self._read(offer, spec, str(value["path"]))
+        self._read(offer, spec, str(value["path"]), again=True)
 
     def _file_read(self, job: Job) -> None:
         token, ref, name, seq = job.key  # type: ignore[misc]
         form = self._forms.get(ref)
         stale = self._file_seq.get((ref, name)) != seq
-        if token != self._token or form is None or stale:
+        again = (ref, name, seq) in self._file_again
+        self._file_again.discard((ref, name, seq))
+        if token != self._token or form is None or stale or self._d["locked"]:
             return
         error = job.error
         if error is None:
@@ -1940,8 +2083,11 @@ class Run(Bridge):
             form.file_problems.pop(name, None)
             self._clear_file_problem(form, name)
         elif isinstance(error, _FileRefused):
-            self._drop_file(form, name)
+            if not again:  # a file read again that fails stays as it was
+                self._drop_file(form, name)
             form.file_problems[name] = {"code": error.code, "detail": error.detail}
+            if self._form is form:
+                self._form_ok = False
         else:
             log.error("A file was not read: %s", error, exc_info=error)
             self.refused.emit("chooseFile", "internal", _one_line(error))
@@ -2008,8 +2154,17 @@ class Run(Bridge):
         if offer is None:
             return "not-found"
         form = self._forms.get(offer.ref) or _Form(_defaults(offer))
-        form.values = {**form.values, **request.values}
+        known = {str(s["name"]): s for s in offer.parameters}
+        form.values = {
+            **form.values,
+            **{
+                name: _typed(known[name], value) if name in known else value
+                for name, value in request.values.items()
+            },
+        }
         for name, value in request.values.items():
+            if known.get(name, {}).get("type") == "file":
+                self._stale_reads(offer.ref, name)  # a read in flight is not this value
             if _is_file(value):  # taken back: read before, so not watched
                 form.disk.pop(name, None)
                 form.changed.discard(name)
@@ -2053,12 +2208,11 @@ class Run(Bridge):
                 for name, value in (item.settings or {}).items():
                     if name in known and value is not None:
                         settings[name] = _typed(known[name], value)
-                endings = offered[item.channel]["endings"]
                 kept.append(
                     _Pick(
                         item.channel,
                         settings,
-                        item.at_end or (endings[0] if endings else ""),
+                        item.at_end or None,
                     )
                 )
             picks[decl.name] = kept
@@ -2517,14 +2671,17 @@ class Run(Bridge):
         offer = self._experiments.offer(view.experiment) if view.experiment else None
         self._plot_ref = view.experiment or ""
         layout = getattr(view, "layout", None)
-        if layout is not None and view.experiment:  # the run's own, already announced
-            self.use_layout(view.experiment, layout)
+        self._run_layout = (  # the run's own, if already announced; an earlier run's is gone
+            (view.experiment, layout)
+            if layout is not None and view.experiment
+            else None
+        )
         self._build_plots(offer)
 
     def use_layout(self, ref: str, layout: Mapping[str, Any] | None) -> None:
         """The layout (`{"columns", "plots"}`) the form's last check gave experiment `ref`: a
         run of that experiment draws its plots and names its columns from it, not from the
-        manifest's. None forgets it."""
+        manifest's, until the run announces its own. None forgets it."""
         self._plot_layout = None if layout is None else (ref, layout)
 
     def apply_layout(self) -> None:
@@ -2538,8 +2695,10 @@ class Run(Bridge):
     def _build_plots(self, offer: Offer | None) -> None:
         """The run's plots: the layout's when it has one for this experiment, else the offer's."""
         layout = None
-        if self._plot_layout is not None and self._plot_layout[0] == self._plot_ref:
-            layout = self._plot_layout[1]
+        for kept in (self._run_layout, self._plot_layout):  # the run's own comes first
+            if kept is not None and kept[0] == self._plot_ref:
+                layout = kept[1]
+                break
         labels: Mapping[str, object] = {}
         units: dict[str, str] = {}
         declared: Any = ()
@@ -2568,14 +2727,29 @@ class Run(Bridge):
                 )
         self._plot_built = built
         self._plot_points = 0
+        self._grew_timer.stop()
+        self._grew_pending = False
         self._set(plots=self._plot_entries())
+        if self._d["plot"] >= len(built):  # the plot shown is one of the new ones
+            self._set(plot=max(len(built) - 1, 0))
 
     def _plot_entries(self) -> list[dict[str, Any]]:
         return [built.entry() for built in self._plot_built]
 
     def _plots_grew(self) -> None:
-        """A family got a curve: the plots' series are told again."""
+        """A family got a curve: the plots' series are told again, the first time at once, then
+        at most ten times a second, and the last state always goes out."""
+        if self._grew_timer.isActive():
+            self._grew_pending = True
+            return
         self._set(plots=self._plot_entries())
+        self._grew_timer.start()
+
+    def _grew_due(self) -> None:
+        if self._grew_pending:
+            self._grew_pending = False
+            self._set(plots=self._plot_entries())
+            self._grew_timer.start()
 
     def _clear_plots(self) -> None:
         for built in self._plot_built:
@@ -2636,7 +2810,7 @@ class Run(Bridge):
             return
         if not self._plot_ref:
             return
-        self.use_layout(self._plot_ref, layout)
+        self._run_layout = (self._plot_ref, layout)
         self.apply_layout()
 
     def _on_lines(self, run: str, line: dict) -> None:

@@ -272,11 +272,19 @@ class Experiments(Bridge):
             self.loadingChanged.emit()
 
     def _set_offers(
-        self, found: list[Offer], preparing: Mapping[str, float], newest: str
+        self,
+        found: list[Offer],
+        preparing: Mapping[str, float],
+        newest: str,
+        declared_moved: bool = False,
     ) -> None:
         maps = [_offer_map(offer, preparing, self._context.language) for offer in found]
-        self._found = {offer.ref: offer for offer in found}
-        if maps != self._offers:
+        fresh = {offer.ref: offer for offer in found}
+        # the map holds a few of an offer's fields: a change in the rest (a range, a default, a
+        # role's settings, `confirm`) is a change too, for the form open on it
+        moved = declared_moved or fresh != self._found
+        self._found = fresh
+        if maps != self._offers or moved:
             self._offers = maps
             self.offersChanged.emit()
         last = next(
@@ -299,14 +307,16 @@ class Experiments(Bridge):
         self._running = False
         again, self._again = self._again, False
         if self._hub.control is not None and job.key == self._token:
-            self._set_loading(False)
             if job.error is not None:
                 log.error("The offers were not read: %s", job.error)
                 self.refused.emit("reload", "internal", _one_line(job.error))
             else:
                 offers, newest, declared = job.outcome
+                moved = declared != self._declared
                 self._declared = declared
-                self._set_offers(offers, self._preparing, newest)
+                self._set_offers(offers, self._preparing, newest, moved)
+            # loading ends once the offers are in: a listener told of the end finds them
+            self._set_loading(False)
         if again:
             self._recompute()
 

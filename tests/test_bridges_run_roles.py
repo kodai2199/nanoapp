@@ -162,13 +162,25 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
     picks = run_set.run.picks
     defaults = {"use": "fixed", "value": "0", "start": "0", "stop": "1", "points": "11"}
     assert picks["lockin"] == [
-        {"channel": "sr830:ref", "settings": {}, "atEnd": "hold"}
+        {"channel": "sr830:ref", "settings": {}, "atEnd": None, "endingDefault": "hold"}
     ]
     assert picks["sources"] == [
-        {"channel": "smu1:a", "settings": defaults, "atEnd": "zero"},
-        {"channel": "sr830:aux1", "settings": defaults, "atEnd": "zero"},
+        {
+            "channel": "smu1:a",
+            "settings": defaults,
+            "atEnd": None,
+            "endingDefault": "zero",
+        },
+        {
+            "channel": "sr830:aux1",
+            "settings": defaults,
+            "atEnd": None,
+            "endingDefault": "zero",
+        },
     ]
-    assert picks["meter"] == [{"channel": "dmm:v", "settings": {}, "atEnd": "hold"}]
+    assert picks["meter"] == [
+        {"channel": "dmm:v", "settings": {}, "atEnd": None, "endingDefault": "hold"}
+    ]
 
 
 def test_a_list_role_starts_with_every_bench_channel_up_to_its_largest(
@@ -190,12 +202,12 @@ def test_the_start_sends_the_picks_in_the_request(run_set: RunSet) -> None:
     until(lambda: control.called("start"), what="the start")
     (request,) = requests(control, "start")
     assert request.roles == {
-        "lockin": Pick("sr830:ref", {}, "hold"),
+        "lockin": Pick("sr830:ref", {}, None),  # the core chooses the ending
         "sources": (
-            Pick("smu1:a", {"use": "fixed", "value": 0.0}, "zero"),
-            Pick("sr830:aux1", {"use": "fixed", "value": 0.0}, "zero"),
+            Pick("smu1:a", {"use": "fixed", "value": 0.0}, None),
+            Pick("sr830:aux1", {"use": "fixed", "value": 0.0}, None),
         ),
-        "meter": Pick("dmm:v", {}, "hold"),
+        "meter": Pick("dmm:v", {}, None),
     }
     assert request.confirmation == ("Will apply 3 points",)
 
@@ -217,7 +229,7 @@ def test_add_remove_and_move_a_pick_re_check_the_form(run_set: RunSet) -> None:
     request = change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
     assert [p.channel for p in request.roles["sources"]] == ["sr830:aux1", "smu1:a"]
     added = run.picks["sources"][1]
-    assert added["settings"]["use"] == "fixed" and added["atEnd"] == "zero"
+    assert added["settings"]["use"] == "fixed" and added["atEnd"] is None
     request = change(run_set, control, lambda: run.movePick("sources", 1, 0))
     assert [p.channel for p in request.roles["sources"]] == ["smu1:a", "sr830:aux1"]
     assert [p["channel"] for p in run.picks["sources"]] == ["smu1:a", "sr830:aux1"]
@@ -262,7 +274,7 @@ def test_an_optional_role_is_a_channel_or_none(run_set: RunSet) -> None:
     request = change(run_set, control, lambda: run.setPickChannel("meter", 0, ""))
     assert run.picks["meter"] == [] and request.roles["meter"] is None
     request = change(run_set, control, lambda: run.addPick("meter", "dmm:v"))
-    assert request.roles["meter"] == Pick("dmm:v", {}, "hold")
+    assert request.roles["meter"] == Pick("dmm:v", {}, None)
     request = change(run_set, control, lambda: run.setPickChannel("meter", 0, "dmm:v"))
     assert run.picks["meter"][0]["channel"] == "dmm:v"
 
@@ -519,6 +531,7 @@ def test_a_request_put_back_restores_the_picks_settings_and_endings(
                 "points": "21",
             },
             "atEnd": "hold",
+            "endingDefault": "zero",
         }
     ]
     assert run_set.run.picks["meter"] == [] and run_set.run.values["frequency"] == "200"
@@ -563,8 +576,18 @@ def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
     )
     assert [p["channel"] for p in run_set.run.picks["sources"]][-1] == "smu2:a"
     run_set.run.removePick("sources", 0)
-    set_bench_roles(run_set, LOCKIN_BENCH[:1])  # the person chose: what is gone leaves
-    assert run_set.run.picks["sources"] == []
+    set_bench_roles(
+        run_set, LOCKIN_BENCH[:1]
+    )  # the person chose: what is gone stays, flagged
+    assert [p["channel"] for p in run_set.run.picks["sources"]] == [
+        "sr830:aux1",
+        "smu2:a",
+    ]
+    until(lambda: "sources" in run_set.run.problems, what="the problem")
+    assert run_set.run.problems["sources"] == {
+        "code": "not-on-bench",
+        "detail": ["sr830:aux1", "smu2:a"],
+    }
     offered = [r for r in run_set.run.experiment["roles"] if r["name"] == "sources"]
     assert offered[0]["offered"] == []
 

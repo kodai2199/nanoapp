@@ -301,3 +301,30 @@ def test_a_queue_notifications_switch_that_cannot_be_saved_changes_nothing(
     bridges.settings.setQueueNotifications(False)
     assert bridges.settings.queueNotifications is True
     assert failures and failures[0][0] == "os-error"
+
+
+def test_the_intro_is_unseen_until_marked_and_the_mark_is_saved(bridges: Set) -> None:
+    assert bridges.settings.introSeen is False
+    told: list[int] = []
+    bridges.settings.introSeenChanged.connect(lambda: told.append(1))
+    bridges.settings.markIntroSeen()
+    assert bridges.settings.introSeen is True and told == [1]
+    assert load_settings(bridges.context.folders.settings).intro_seen is True
+    assert AppContext.load(bridges.context.folders).settings.intro_seen is True
+    bridges.settings.markIntroSeen()  # already seen: nothing told
+    assert told == [1]
+
+
+def test_an_intro_mark_that_cannot_be_saved_changes_nothing(
+    bridges: Set, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(folder: Path, settings: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(settings_module, "save_settings", refuse)
+    failures = collect(bridges.settings)
+    told: list[int] = []
+    bridges.settings.introSeenChanged.connect(lambda: told.append(1))
+    bridges.settings.markIntroSeen()
+    assert bridges.settings.introSeen is False and told == []
+    assert failures and failures[0][0] == "os-error"

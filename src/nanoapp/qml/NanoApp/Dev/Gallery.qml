@@ -439,6 +439,9 @@ Item {
                         iconName: "settings"
                     }
                     AppBusy {}
+                    AppBusy {
+                        size: Theme.controlHeightLarge
+                    }
                     Item {
                         Layout.fillWidth: true
                     }

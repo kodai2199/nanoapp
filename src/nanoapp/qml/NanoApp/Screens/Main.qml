@@ -12,6 +12,10 @@ import NanoApp.Bridge
 ApplicationWindow {
     id: win
 
+    // Set by `app.main` (not by tests and pictures): show the startup screen over the window.
+    property bool splash: false
+    // The window drew a frame: the startup screen may go.
+    property bool drawn: false
     readonly property bool inProject: Shell.project !== ""
     readonly property bool overlayOpen: newUser.opened || newProject.opened || renameProject.opened || removeUser.opened
         || removeProject.opened || settings.opened || help.opened || finder.opened || menu.opened || bench.overlayOpen
@@ -1147,5 +1151,35 @@ ApplicationWindow {
         ]
         onQueryChanged: text => win.found = Finder.find(text)
         onActivated: index => win.goTo(win.found[index])
+    }
+    Connections {
+        target: win
+        enabled: win.splash && !win.drawn
+
+        function onFrameSwapped() {
+            win.drawn = true
+        }
+    }
+    // Above everything: the first start plays the whole opening, every later one shows the mark until the
+    // window is ready. In the overlay layer, so a dialog the start opens (a first user) stays under it.
+    Loader {
+        id: splashLoader
+        objectName: "splashLoader"
+
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: 1000
+        active: win.splash
+        // An empty loader is not a popup: tests count the visible children of the overlay.
+        visible: active
+        sourceComponent: AppSplash {
+            full: !Settings.introSeen
+            ready: win.drawn
+            onFinished: {
+                if (full)
+                    Settings.markIntroSeen()
+                splashLoader.active = false
+            }
+        }
     }
 }

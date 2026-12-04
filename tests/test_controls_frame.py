@@ -564,7 +564,8 @@ property color accent: Theme.accent
 property color accentText: Theme.accentContrast
 property color neutral: Theme.badgeFill
 property color neutralText: Theme.textSecondary
-property color stroke: Theme.markStroke
+property color markTile: LogoSpec.tile
+property color markDot: LogoSpec.dot
 Rectangle {
     anchors.fill: parent
     color: Theme.surface
@@ -595,8 +596,10 @@ def test_the_mark_and_the_avatar_are_drawn_in_token_colours(
     assert has_pixel(image, root.property("accentText"), (20, 20, 68, 68))
     assert has_pixel(image, root.property("neutral"), (100, 20, 148, 68))
     assert has_pixel(image, root.property("neutralText"), (100, 20, 148, 68))
-    assert has_pixel(image, root.property("accent"), (180, 20, 228, 68))
-    assert has_pixel(image, root.property("stroke"), (180, 20, 228, 68))
+    # The mark keeps the brand's own colours in both schemes (specs/logo.html, "The palette does
+    # not follow light and dark"): the tile and the lit dots come from LogoSpec, not from tokens.
+    assert has_pixel(image, root.property("markTile"), (180, 20, 228, 68))
+    assert has_pixel(image, root.property("markDot"), (180, 20, 228, 68))
 
 
 def test_no_qml_file_uses_a_shader_effect() -> None:
@@ -702,9 +705,13 @@ FONT_FILES = sorted(
 
 @pytest.mark.parametrize("path", FONT_FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_every_text_item_takes_its_family_from_the_theme(path: Path) -> None:
+    # The splash wordmark is the one brand use: it sets the brand font, not the user's family.
+    brand = "font.family: LogoSpec.fontFamily" if path.name == "AppSplash.qml" else ""
     for line, body in blocks(path.read_text(encoding="utf-8"), TEXT_TYPE):
-        assert "font.family: Theme.fontFamily" in body or re.search(
-            r"(?<![\w.])font\s*:", body
+        assert (
+            "font.family: Theme.fontFamily" in body
+            or (brand and brand in body)
+            or re.search(r"(?<![\w.])font\s*:", body)
         ), f"{path.name}:{line}: a text without Theme.fontFamily"
 
 

@@ -12,6 +12,8 @@ Rectangle {
     property string text
     property string actionLabel
     property alias actionButton: actionItem
+    // Room kept free at the right, for the window buttons when the band is at the window's top.
+    property int rightInset: 0
     signal action
 
     implicitHeight: Math.max(row.implicitHeight, Theme.controlHeightSmall) + Theme.space3 * 2
@@ -26,7 +28,7 @@ Rectangle {
 
         anchors.fill: parent
         anchors.leftMargin: Theme.space4
-        anchors.rightMargin: Theme.space4
+        anchors.rightMargin: Theme.space4 + root.rightInset
         spacing: Theme.space3
 
         Icon {

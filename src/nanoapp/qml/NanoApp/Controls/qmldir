@@ -4,6 +4,9 @@ AppLabel 1.0 AppLabel.qml
 Icon 1.0 Icon.qml
 AppButton 1.0 AppButton.qml
 AppIconButton 1.0 AppIconButton.qml
+AppDragArea 1.0 AppDragArea.qml
+AppWindowButtons 1.0 AppWindowButtons.qml
+AppResizeFrame 1.0 AppResizeFrame.qml
 AppTextField 1.0 AppTextField.qml
 AppSearchField 1.0 AppSearchField.qml
 AppComboBox 1.0 AppComboBox.qml

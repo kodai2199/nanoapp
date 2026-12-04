@@ -18,6 +18,7 @@ internal FocusRing FocusRing.qml
 AppScrollBar 1.0 AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
 AppMark 1.0 AppMark.qml
+AppSplash 1.0 AppSplash.qml
 AppAvatar 1.0 AppAvatar.qml
 AppKey 1.0 AppKey.qml
 AppKeys 1.0 AppKeys.qml

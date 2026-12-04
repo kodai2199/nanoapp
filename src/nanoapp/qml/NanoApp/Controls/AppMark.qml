@@ -1,14 +1,15 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Shapes
 import NanoApp.Theme
 
-// The app's mark: an accent rounded square with the white V-shaped transfer curve.
+// The app's mark: the lit "n" on a lattice of dots, on a dark rounded square. From 48 px up the dots carry the
+// scan's brightness noise; below it only blurs, so the flat dots are drawn. All of it is read from LogoSpec.
 Item {
     id: root
 
     property int size: Theme.markSize
-    // The curve is drawn on a grid of 24 units (the reference's 16 units, centred in the square).
-    readonly property real unit: size / 24
+    // One unit of the logo's box, in pixels.
+    readonly property real unit: size / LogoSpec.box
 
     implicitWidth: size
     implicitHeight: size
@@ -16,24 +17,24 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.size * 0.3
-        color: Theme.accent
+        radius: LogoSpec.tileRadius * root.unit
+        color: LogoSpec.tile
     }
-    Shape {
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
+    Repeater {
+        model: root.size >= 48 ? LogoSpec.dots : LogoSpec.flatDots
 
-        ShapePath {
-            strokeColor: Theme.markStroke
-            strokeWidth: root.unit * 1.8
-            fillColor: Theme.clear
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            startX: root.unit * 6
-            startY: root.unit * 7.5
-            PathLine { x: root.unit * 11; y: root.unit * 16.5 }
-            PathLine { x: root.unit * 12.2; y: root.unit * 13 }
-            PathLine { x: root.unit * 18; y: root.unit * 9 }
+        Rectangle {
+            id: dot
+
+            required property var modelData
+
+            x: (modelData.x - modelData.r) * root.unit
+            y: (modelData.y - modelData.r) * root.unit
+            width: modelData.r * 2 * root.unit
+            height: width
+            radius: width / 2
+            color: LogoSpec.dot
+            opacity: modelData.opacity
         }
     }
 }

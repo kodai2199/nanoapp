@@ -34,6 +34,7 @@ class AppSettings:
     language other than English chosen (same form), for the side bar's switch. ``font`` is ``"inter"`` (the typeface
     the app ships) or ``"system"``. ``simulated`` shows the simulated instruments.
     ``queue_notifications`` sends a desktop notification when the queue holds or ends.
+    ``intro_seen`` is whether the opening animation has been shown once.
     """
 
     data_folder: Path | None = None
@@ -44,6 +45,7 @@ class AppSettings:
     font: str = "inter"
     simulated: bool = False
     queue_notifications: bool = True
+    intro_seen: bool = False
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -114,6 +116,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.queue_notifications = queue_notifications
     elif queue_notifications is not None:
         bad.append("queue_notifications (true or false)")
+    intro_seen = data.get("intro_seen")
+    if isinstance(intro_seen, bool):
+        settings.intro_seen = intro_seen
+    elif intro_seen is not None:
+        bad.append("intro_seen (true or false)")
     font = data.get("font")
     if font in FONTS:
         settings.font = font
@@ -195,6 +202,8 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
         data["simulated"] = True
     if not settings.queue_notifications:  # absent when on, in older files
         data["queue_notifications"] = False
+    if settings.intro_seen:  # absent until seen, in older files
+        data["intro_seen"] = True
     write_json(folder / SETTINGS_FILE, data)
 
 

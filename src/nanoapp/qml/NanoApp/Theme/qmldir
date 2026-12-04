@@ -1,2 +1,3 @@
 module NanoApp.Theme
 singleton Theme 1.0 Theme.qml
+singleton LogoSpec 1.0 LogoSpec.qml

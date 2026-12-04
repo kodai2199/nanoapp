@@ -314,18 +314,19 @@ def _create(
     *,
     qml_dir: Path | None = None,
     i18n_dir: Path | None = None,
+    splash: bool = False,
 ) -> Running:
     """Make the application, the engine, the bridges and load the main window.
 
     With a `context` given nothing outside it is read or written. An application that
     exists already is reused.
     """
-    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtGui import QGuiApplication, QIcon
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
     from PySide6.QtWidgets import QApplication
 
-    from nanoapp import fonts
+    from nanoapp import fonts, logo
     from nanoapp.bridges import AppContext, register
     from nanoapp.icons import IconProvider
 
@@ -342,6 +343,7 @@ def _create(
         # a QApplication, not a QGuiApplication: the tray icon that shows the notifications
         # (`bridges/notifier.py`) is a widgets class.
         app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
+    app.setWindowIcon(QIcon(str(logo.BRAND_DIR / "mark.svg")))
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
     engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
@@ -351,6 +353,8 @@ def _create(
     fonts.load()  # before the bridges, which choose the family from it
     bridges = register(context, i18n_dir or I18N_DIR, engine)
     bridges.shell.apply_font()  # the application font starts as the setting says
+    if splash:
+        engine.setInitialProperties({"splash": True})
     engine.loadFromModule("NanoApp.Screens", "Main")
     roots = engine.rootObjects()
     running = Running(
@@ -366,6 +370,7 @@ def create(
     *,
     qml_dir: Path | None = None,
     i18n_dir: Path | None = None,
+    splash: bool = False,
 ) -> Running:
     """Make the application, the engine and the bridges and load the main window.
 
@@ -374,7 +379,7 @@ def create(
     """
     collector = _Collector()  # before anything makes a thread
     try:
-        running = _create(context, qml_dir=qml_dir, i18n_dir=i18n_dir)
+        running = _create(context, qml_dir=qml_dir, i18n_dir=i18n_dir, splash=splash)
         collector.start()
     except BaseException:
         collector.stop()
@@ -391,7 +396,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.remove("--check")
     # NANOAPP_QML_DIR points the app at another QML folder. Only tests use it.
     qml_dir = Path(os.environ.get("NANOAPP_QML_DIR") or QML_DIR)
-    running = create(qml_dir=qml_dir)
+    running = create(qml_dir=qml_dir, splash=not check)
     if running.window is None:
         print("\n".join(running.warnings) or "the QML did not load", file=sys.stderr)
         running.close()

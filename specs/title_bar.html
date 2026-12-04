@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Our own title bar</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+<h1>Our own title bar</h1>
+<p>The system's title bar goes. The top of the window (the side bar's brand row and the content head)
+becomes the title bar: it moves the window, and our own minimize, maximize and close buttons sit at its
+right end. On macOS the native traffic lights stay, drawn over our side bar.</p>
+</header>
+
+<section class="space-y-3">
+<h2>Today</h2>
+<ul>
+<li><code>Main.qml</code>: an <code>ApplicationWindow</code> with the system frame; no flags.</li>
+<li>Top of the window: the run bar (only while a run goes) over a row of the side bar
+(<code>AppSidebar</code>, brand row with <code>AppMark</code> at its top) and the content, whose screens
+each start with an <code>AppContentHeader</code>.</li>
+<li>Closing goes through the run gate: <code>app.py</code> <code>_close_gate</code> filters the window's
+close event.</li>
+</ul>
+</section>
+
+<section class="space-y-3">
+<h2>What changes</h2>
+<h3>The window</h3>
+<ul>
+<li><b>Windows and Linux:</b> <code>Qt.FramelessWindowHint</code> (with <code>Qt.Window</code>). The
+window draws a 1 px <code>Theme.dividerStrong</code> border when not maximized.</li>
+<li><b>macOS:</b> <code>Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint</code> (Qt ≥ 6.9): the
+system keeps the traffic lights, its move, resize and full screen; our content extends under the bar.
+No buttons of ours.</li>
+<li>The choice is made in QML from <code>Qt.platform.os</code>, in one place
+(<code>Main.qml</code>), and exposed as <code>win.ownFrame</code> (true on Windows and Linux).</li>
+</ul>
+<h3>Moving and the drag area</h3>
+<ul>
+<li>The drag area is the empty space of the side bar's brand row, of the content head's top band (its
+crumb row and the room above the title, not the crumbs or the action) and of the run bar where it has no
+control. A press-and-drag there calls <code>win.startSystemMove()</code>; a double click toggles
+maximized (<code>showMaximized</code> / <code>showNormal</code>). On macOS the system does both.</li>
+<li>Implemented as one reusable item, <code>Controls/AppDragArea.qml</code> (a <code>DragHandler</code>
+or <code>MouseArea</code> filling its parent, under the controls), with <code>window</code> taken from
+<code>Window.window</code>. It does nothing when the window does not have our frame.</li>
+</ul>
+<h3>Resizing</h3>
+<p>With our frame (not maximized), eight invisible handles, 6 px on the edges and 12 px in the corners,
+around the window call <code>win.startSystemResize(edges)</code> and show the matching resize cursor. The top handle stops short of the window buttons and the right
+handle starts below them (no top-right corner handle), so a click anywhere on Close closes.
+The minimum size stays <code>Theme.windowMinWidth</code> × <code>windowMinHeight</code>.</p>
+<h3>The buttons</h3>
+<ul>
+<li><code>Controls/AppWindowButtons.qml</code>: minimize, maximize-or-restore, close, in that order, at
+the window's top right corner, above everything in the frame (the run bar included) but under the
+dialogs. Each is 46 × the head's top band high, icon <code>Theme.iconSmall</code>, quiet; the close
+button turns <code>Theme.dangerFill</code> with <code>dangerFillText</code> on hover. Tooltips and
+accessible names: "Minimize", "Maximize" / "Restore", "Close" (translated).</li>
+<li>Minimize calls <code>win.showMinimized()</code>; maximize toggles; close calls <code>win.close()</code>,
+so the run gate still decides.</li>
+<li>Icons (Lucide, ISC, same format as the others in <code>src/nanoapp/icons/</code>):
+<code>minus</code>, <code>square</code> (maximize), <code>copy</code> (restore); <code>x</code> exists.</li>
+<li>Room for them: <code>Theme.titleInsetRight</code> (the buttons' width with our frame, 0 on macOS) and
+<code>Theme.titleInsetLeft</code> (0 with our frame; on macOS the traffic lights' room from
+<code>SafeArea</code> margins, or 72 px if they are not given). Bound from <code>Main.qml</code> like
+<code>scheme</code>. <code>AppContentHeader</code> and the run bar keep <code>titleInsetRight</code>
+free at their right; the side bar's brand row keeps <code>titleInsetLeft</code> free at its left.</li>
+</ul>
+<h3>The splash</h3>
+<p>The splash still covers everything; the window buttons are not above it (a click skips the opening).</p>
+</section>
+
+<section class="space-y-3">
+<h2>Requirements</h2>
+<ol>
+<li>R1. On Windows and Linux there is no system title bar; the window moves, maximizes (double click),
+resizes from every edge and corner, minimizes and closes with our controls.</li>
+<li>R2. Close goes through the run gate, as the system button did (a run going asks first).</li>
+<li>R3. On macOS the traffic lights work and nothing of ours sits under them.</li>
+<li>R4. No content control moves under the window buttons in any screen, with or without the run bar.</li>
+<li>R5. <code>test_every_button</code> does not click the window buttons; tests and shots run as before
+(shots show our bar; the OS frame was never in them).</li>
+<li>R6. qmllint has no warnings; new texts are translated (en, it).</li>
+</ol>
+</section>
+
+<section class="space-y-3">
+<h2>Decisions</h2>
+<ul>
+<li>Native traffic lights on macOS; our buttons on Windows and Linux, on the right.</li>
+<li>No extra bar: the existing top of the window is the title bar.</li>
+<li>Frameless on Windows loses the system's window shadow and the snap-layouts flyout on the maximize
+button; dragging to the screen edges still snaps (<code>startSystemMove</code>).</li>
+</ul>
+</section>
+
+</main>
+</body>
+</html>

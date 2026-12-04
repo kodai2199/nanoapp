@@ -2,14 +2,14 @@
 
 import time
 
-from nanoapp_sdk import Layout, Param, Role, experiment, kinds
+from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
 
 
 @experiment(name="Holds the gate", columns={"vg": "V"})
 def holds_gate(
     run,
-    drain: kinds.SourceMeter,
     gate: kinds.SourceMeter = Role(at_end=("hold", "zero")),
+    drain: kinds.SourceMeter = Role(),
     level: float = Param(0.5, unit="V"),
 ):
     drain.set_voltage(0.1)
@@ -57,6 +57,15 @@ def _flaky(form):
 @experiment(name="Flaky layout", layout=_flaky)
 def flaky_layout(run, gate: kinds.SourceMeter):
     gate.set_voltage(0.4)
+
+
+@experiment(
+    name="Laid out",
+    layout=lambda form: Layout({"vg": "V"}, plots=[Plot("vg", "vg")]),
+)
+def laid_out(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.3)
+    run.emit(vg=0.3)
 
 
 def _explodes(form):

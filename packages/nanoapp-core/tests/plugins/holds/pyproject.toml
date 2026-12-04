@@ -19,6 +19,7 @@ entries = [
   "holds:uses_gate",
   "holds:refused",
   "holds:flaky_layout",
+  "holds:laid_out",
   "holds:check_raises",
   "holds:check_hangs",
 ]
@@ -30,8 +31,8 @@ kind = "experiment"
 format = 2
 name = "Holds the gate"
 roles = [
-  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["hold", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -94,6 +95,17 @@ entry = "holds:flaky_layout"
 kind = "experiment"
 format = 2
 name = "Flaky layout"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+layout = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "holds:laid_out"
+kind = "experiment"
+format = 2
+name = "Laid out"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]

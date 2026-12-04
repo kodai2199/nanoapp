@@ -155,6 +155,7 @@ class Bundle:
         self.rig, self.tmp_path = rig, tmp_path
         self.order, self.views = [], []
         self.points, self.logs = [], []
+        self.layouts = []
         self.cond = threading.Condition()
         self.clock = Clock()
         self.spy = Spy(rig.live, self.order)
@@ -176,6 +177,7 @@ class Bundle:
             exports=lambda: ["csv"],
             on_change=self.on_change,
             on_points=lambda run, points: self.points.extend(points),
+            on_layout=lambda run, layout: self.layouts.append((run, layout)),
             on_log=self.on_log,
             clock=self.clock,
             keep_awake=self.awake,

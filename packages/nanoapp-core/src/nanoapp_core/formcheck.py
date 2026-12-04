@@ -449,6 +449,16 @@ class FormCheck:
         if layout is not None:
             self._keep(key, layout)
         found_problems = tuple(answer.get("problems") or ())
+        if getattr(request, "roles", None) is None:
+            # no picks asked for: a role the bench leaves unbound is the bench's blocker to
+            # tell, not a flaw of the form that the worker would name
+            bound = {c.role for c in chosen}
+            unbound = {r.name for r in role_decls(entry.declared)} - bound
+            found_problems = tuple(
+                p
+                for p in found_problems
+                if str(p.get("field", "")).partition("[")[0] not in unbound
+            )
         if layout is None and (found_problems or answer.get("error")):
             layout = self._kept(key, entry)
         return FormResult(found_problems, layout, answer.get("error"), request)

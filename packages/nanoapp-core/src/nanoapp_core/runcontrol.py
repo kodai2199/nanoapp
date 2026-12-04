@@ -128,6 +128,8 @@ class RunView:
     awake: str | None
     busy: bool
     exporting: bool = False
+    layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
+    held: tuple[tuple[str, str, float | None, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -394,6 +396,8 @@ class _Go:
     exported: tuple[Path, ...] = ()
     export_problems: tuple[str, ...] = ()
     exporting: bool = False  # the exports of the ending are being written
+    layout: Mapping | None = None  # the run's layout, once it came
+    held: tuple[tuple[str, str, float | None, str], ...] = ()
 
 
 _IDLE = RunView(
@@ -405,7 +409,8 @@ _IDLE = RunView(
 class RunControl:
     """The run screen's one object: check, start, pause, stop, view, close.
 
-    `on_change()`, `on_points(run, points)` and `on_log(run, line)` are called on core
+    `on_change()`, `on_points(run, points)`, `on_log(run, line)` and `on_layout(run, layout)`
+    (the run's layout, `{"columns", "plots"}`, kept on the view) are called on core
     threads (the runner's, the finishing thread, a timer): the caller hops threads. They
     are called outside every lock; one that raises is logged once and changes nothing.
     `on_change` follows every change of the view, and at most about ten times a second for
@@ -436,6 +441,7 @@ class RunControl:
         on_change: Callable[[], None] | None = None,
         on_points: Callable[[str, list], None] | None = None,
         on_log: Callable[[str, dict], None] | None = None,
+        on_layout: Callable[[str, Mapping], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         wall: Callable[[], float] = time.time,
         keep_awake=awake.keep_awake,
@@ -449,6 +455,7 @@ class RunControl:
         self._on_change = on_change
         self._on_points = on_points
         self._on_log = on_log
+        self._on_layout = on_layout
         self._clock = clock
         self._wall = wall
         self._keep_awake = keep_awake
@@ -737,11 +744,13 @@ class RunControl:
             )
         folder = None if result is None else result.folder
         kinds = [] if folder is None else self._kinds()
+        held = self._quietly(self._held_rows, go, told) or ()
         with go.lock:
             if go.ended:
                 return
             go.ended = True
             go.result = told
+            go.held = held
         try:
             self._quietly(
                 self._apply,
@@ -1041,6 +1050,7 @@ class RunControl:
                 go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
                 go.simulated, go.exported, go.export_problems,
                 None if guard is None else guard.awake, go.busy, go.exporting,
+                go.layout, go.held,
             )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
@@ -1231,7 +1241,7 @@ class RunControl:
     def _on_event(self, go: _Go, event: Event) -> None:
         data = event.data
         kind = event.kind
-        points = log = None
+        points = log = layout = None
         soft = False
         changed = False
         with go.lock:
@@ -1257,6 +1267,13 @@ class RunControl:
             elif kind == "points":
                 go.points += len(data.get("points") or [])
                 changed = soft = True
+            elif kind == "layout":
+                layout = {
+                    "columns": list(data.get("columns") or []),
+                    "plots": list(data.get("plots") or []),
+                }
+                go.layout = layout
+                changed = True
             elif kind == "progress":
                 go.done, go.total = data.get("done"), data.get("total")
                 go.rate.add(self._clock(), go.done, go.total)
@@ -1277,12 +1294,44 @@ class RunControl:
             self._quietly(self._note_folder, go)
         if points is not None and self._on_points is not None:
             self._guarded("on_points", self._on_points, event.run, points)
+        if layout is not None and self._on_layout is not None:
+            self._guarded("on_layout", self._on_layout, event.run, layout)
         if log is not None and self._on_log is not None:
             self._guarded("on_log", self._on_log, event.run, log)
         if kind == "run" and event.run:
             self._quietly(self._expect, go, event.run)
         if changed:
             self._changed(soft=soft)
+
+    @staticmethod
+    def _held_rows(go: _Go, result: RunResult) -> tuple:
+        """What the run left held, as `(role, channel, value, unit)`: the channel is the
+        `instrument:channel` text of the binding on the loan's bench ("" when not found)."""
+        bench = go.loan.bench if go.loan is not None else None
+        rows = []
+        for binding, item in (result.held or {}).items():
+            if not isinstance(item, Mapping):
+                continue
+            target = None
+            if bench is not None:
+                target = bench.roles.get(binding)
+                base, _, number = binding[:-1].rpartition("[")
+                if target is None and binding.endswith("]") and number.isdigit():
+                    have = bench.lists.get(base, ())
+                    target = have[int(number)] if int(number) < len(have) else None
+            channel = ""
+            if target is not None:
+                channel = target[0] if target[1] is None else f"{target[0]}:{target[1]}"
+            value = item.get("value")
+            rows.append(
+                (
+                    binding,
+                    channel,
+                    None if value is None else float(value),
+                    str(item.get("unit") or ""),
+                )
+            )
+        return tuple(rows)
 
     def _note_folder(self, go: _Go) -> None:
         runner = go.runner

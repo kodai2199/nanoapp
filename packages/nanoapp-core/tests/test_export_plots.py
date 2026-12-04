@@ -118,13 +118,13 @@ def test_family_one_curve_per_value(tmp_path: Path) -> None:
     assert coloured(png(path)) > 0
 
 
-def test_family_groups_fold_past_24_into_others() -> None:
+def test_families_fold_past_24_into_others() -> None:
     values = [float(v) for v in range(30) for _ in range(2)]
-    groups, others = export_module._family_groups(values)
-    assert [v for v, _ in groups] == [float(v) for v in range(24)]
-    assert groups[0][1] == [0, 1] and groups[23][1] == [46, 47]
+    families, others = export_module._families(values)
+    assert [v for v, _ in families] == [float(v) for v in range(24)]
+    assert families[0][1] == [0, 1] and families[23][1] == [46, 47]
     assert others == list(range(48, 60))
-    small, none = export_module._family_groups([2.0, 1.0, 2.0, math.nan, None])
+    small, none = export_module._families([2.0, 1.0, 2.0, math.nan, None])
     assert small == [(2.0, [0, 2]), (1.0, [1])]
     assert none == []
 

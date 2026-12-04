@@ -217,12 +217,19 @@ class RunQueue:
         self._spec_of(request.experiment, fresh=True)
 
     def _confirm(self, request: Request) -> tuple:
-        """The lines `RunControl.confirm` gives for `request`, asked once; () when the
-        control cannot confirm. RunRefused with the reason (`problems` "" or the field, code
+        """The lines `RunControl.confirm` gives for `request`, asked once; () without asking
+        when the control cannot confirm or the experiment's manifest block does not declare
+        `confirm` (nothing is started for it, and a pick the bench cannot take yet is the
+        queue's blocker to hold at, not a refusal). An experiment the control has no block
+        for is asked. RunRefused with the reason (`problems` "" or the field, code
         `confirm-failed`, `confirm-error` or `confirm-problem`) when the summary raises, times
         out or reports problems: nothing is added then."""
         ask = getattr(self._control, "confirm", None)
         if ask is None:
+            return ()
+        look = getattr(self._control, "declared", lambda ref: None)
+        declared = look(request.experiment)
+        if declared is not None and not declared.get("confirm"):
             return ()
         try:
             answer = ask(request)

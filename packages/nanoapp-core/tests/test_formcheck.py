@@ -104,6 +104,11 @@ def test_a_pick_the_bench_does_not_offer_is_a_core_problem(make):
     assert fields(form.problems) == ["sources[0]"] and check.pids() == []
 
 
+def test_a_role_the_bench_leaves_unbound_is_the_benchs_blocker_not_a_form_problem(make):
+    form = make(offered={"lockin": [], "sources": SRC, "meter": []}).form(sweep())
+    assert "lockin" not in fields(form.problems)
+
+
 def test_the_worker_names_the_parameter_at_fault(make):
     form = make().form(sweep(harmonic=3, frequency=50000.0))
     assert fields(form.problems) == ["harmonic"]

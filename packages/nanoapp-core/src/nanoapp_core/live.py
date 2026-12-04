@@ -156,6 +156,10 @@ class InstrumentView:
     in_use: bool
     problem: str | None
     needs: tuple[str, ...] = ()
+    # channel -> the driver's kind names for it, in channel order
+    channel_kinds: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # kind name -> the label its driver gives it (a text or a per-language map; None: none)
+    kind_labels: tuple[tuple[str, str | dict | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -239,6 +243,20 @@ class RoleView:
     held: tuple[float | None, str] | None = None
     hold_only: bool = False
     zero: float = 0.0  # the value the kind's declaration calls zero
+    kind_label: str | dict | None = None  # the label the bound driver gives the kind
+
+
+@dataclass(frozen=True)
+class ListView:
+    """One list role: its kind, how many channels the experiments ask of it, and has."""
+
+    role: str
+    kind: str
+    min: int
+    max: int | None
+    needed_by: tuple[str, ...]
+    count: int
+    kind_label: str | dict | None = None
 
 
 @dataclass(frozen=True)
@@ -270,6 +288,7 @@ class BenchView:
     problems: tuple[Problem, ...]
     paused: bool = False
     lent: bool = False  # the instruments are on loan to a run: see `LiveBench.lend`
+    lists: tuple[ListView, ...] = ()  # the list roles, with channels or without
 
 
 @dataclass(frozen=True)
@@ -591,6 +610,10 @@ class LiveBench:
         self._project: dict[str, ProjectRole] = {}
         self._problems: list[Problem] = []
         self._roles: list[_RoleInfo] = []
+        self._declared: dict[
+            str, tuple[str, tuple[str, ...]]
+        ] = {}  # role -> kind, needed_by
+        self._shapes: dict[str, tuple[int, int | None]] = {}  # list role -> (min, max)
         self._kinds: dict[str, _Kind] = {}
         self._status: dict[str, Status] = {}
         self._agents: dict[str, _Agent] = {}
@@ -706,6 +729,7 @@ class LiveBench:
         found: dict[str, str] = {}
         needed: dict[str, list[str]] = {}
         conflicts: dict[str, list[str]] = {}
+        shapes: dict[str, tuple[int, int | None]] = {}  # list roles: (min, max)
         for plugin in self._plugins:
             for entry in plugin.entries:
                 if entry.kind != "experiment":
@@ -718,24 +742,43 @@ class LiveBench:
                         conflicts.setdefault(name, [found[name]])
                         if kind not in conflicts[name]:
                             conflicts[name].append(kind)
+                    if item.shape == "list":  # the tightest of what experiments ask
+                        low, high = shapes.get(name, (0, None))
+                        ceiling = (
+                            high
+                            if item.max is None
+                            else item.max
+                            if high is None
+                            else min(high, item.max)
+                        )
+                        shapes[name] = (max(low, item.min), ceiling)
                     users = needed.setdefault(name, [])
                     if plain_text(entry.name) not in users:
                         users.append(plain_text(entry.name))
+        self._declared = {
+            name: (kind, tuple(needed[name])) for name, kind in found.items()
+        }
+        self._shapes = shapes
+        self._expand_roles()
+        for name, kinds in conflicts.items():
+            self._problems.append(Problem("role-kind-conflict", (name, *kinds)))
+
+    def _expand_roles(self) -> None:
+        """The shown roles, from the declared ones and the project's: a list role with
+        channels is one entry per channel, `role[i]`."""
         self._roles = []
-        for name, kind in found.items():
+        for name, (kind, needed) in self._declared.items():
             held = self._project.get(name)
             if held is not None and held.channels:  # a list role: one entry per channel
                 self._roles.extend(
-                    _RoleInfo(f"{name}[{i}]", kind, tuple(needed[name]), name, i)
+                    _RoleInfo(f"{name}[{i}]", kind, needed, name, i)
                     for i in range(len(held.channels))
                 )
             else:
-                self._roles.append(_RoleInfo(name, kind, tuple(needed[name])))
+                self._roles.append(_RoleInfo(name, kind, needed))
         self._kinds = {
             info.kind: self._kind_declared(info.kind) for info in self._roles
         }
-        for name, kinds in conflicts.items():
-            self._problems.append(Problem("role-kind-conflict", (name, *kinds)))
 
     def _kind_declared(self, name: str) -> _Kind:
         """The kind as the first installed driver that declares it describes it.
@@ -1093,7 +1136,30 @@ class LiveBench:
             problems=tuple(self._problems) + tuple(self._live_problems()),
             paused=self._paused and self._loan is None,
             lent=self._loan is not None,
+            lists=self._list_views(),
         )
+
+    def _kind_label(self, role: str, kind: str) -> str | dict | None:
+        """The label the driver of the role's first channel gives its kind, else the first
+        installed declaration's."""
+        names = self._list_names(role)
+        return self._kind_for(names[0] if names else role, kind).label
+
+    def _list_views(self) -> tuple[ListView, ...]:
+        """The list roles: those the experiments declare as lists, and any with channels."""
+        found = []
+        for name, (kind, needed) in self._declared.items():
+            held = self._project.get(name)
+            count = len(held.channels) if held is not None else 0
+            if name not in self._shapes and not count:
+                continue
+            low, high = self._shapes.get(name, (0, None))
+            found.append(
+                ListView(
+                    name, kind, low, high, needed, count, self._kind_label(name, kind)
+                )
+            )
+        return tuple(found)
 
     def _live_problems(self) -> list[Problem]:
         found = []
@@ -1132,6 +1198,7 @@ class LiveBench:
         agent = self._agents.get(item.name)
         if agent is not None and agent.broken is not None:
             reason = agent.broken
+        offer = self._declares(entry)
         return InstrumentView(
             name=item.name,
             driver=item.driver,
@@ -1141,10 +1208,16 @@ class LiveBench:
             state=state.value,
             reason=reason,
             identity=status.identity if status else None,
-            channels=tuple(offer.channels) if (offer := self._declares(entry)) else (),
+            channels=tuple(offer.channels) if offer else (),
             in_use=in_use,
             problem=problem,
             needs=needs,
+            kind_labels=(
+                tuple((k, d.label) for k, d in offer.kinds.items()) if offer else ()
+            ),
+            channel_kinds=(
+                tuple((c, tuple(k)) for c, k in offer.channels.items()) if offer else ()
+            ),
         )
 
     def _choices(
@@ -1284,6 +1357,7 @@ class LiveBench:
             held=None if held is None else (held.value, held.unit),
             hold_only=self._hold_only(info.name),
             zero=kind.zero,
+            kind_label=kind.label,
         )
 
     # telling the owner
@@ -2873,49 +2947,21 @@ class LiveBench:
         """Choose the channel a role plays, saved at once; None leaves the role unbound.
 
         Refused "busy" while the role walks, and "output-not-zero" while its channel is
-        away from zero.
+        away from zero. A list role's channels are changed with `add_channel`,
+        `remove_channel` and `move_channel`: refused "not-found" here.
         """
         with self._lock:
             self._check_not_closed()
             info = self._role_info(role)
             self._check_lent_role(role)
-            if info.index is not None:  # a list role's channels are edited in step 6
+            if info.index is not None:
                 raise BenchRefused("not-found", role)
-            kind = self._kind_for(info.name)
+            self._check_not_placeholder(info)
             text = name = None
-            rest = None
             if channel is not None:
-                if not isinstance(channel, str):
-                    raise BenchRefused("unknown-channel", channel)
-                written, colon, rest = channel.strip().partition(":")
-                name = self._names().get(written.casefold())
-                item = self._file.get(name) if name else None
-                if item is None or self._hidden(item):
-                    raise BenchRefused("unknown-channel", channel)
-                entry, _, _ = self._lookup(item.driver)
-                if entry is None:
-                    raise BenchRefused("unknown-channel", channel)
-                if kind.whole:
-                    if colon:
-                        raise BenchRefused("unknown-channel", channel)
-                    rest = None
-                else:
-                    offer = self._declares(entry)
-                    if offer is None or not colon or rest not in offer.channels:
-                        raise BenchRefused("unknown-channel", channel)
-                offer = self._declares(entry)
-                if offer is None or (
-                    offer.plays(None if kind.whole else rest, info.kind, ()) is not None
-                ):
-                    raise BenchRefused("wrong-kind", name)
-                self._check_lent(name)
-                for other, target in self._bound().items():
-                    if (
-                        other != role
-                        and target.instrument == name
-                        and target.channel == rest
-                    ):
-                        raise BenchRefused("taken", other)
+                name, rest = self._resolve_channel(
+                    self._kind_for(info.name), info.kind, channel, role
+                )
                 text = name if rest is None else f"{name}:{rest}"
             current = self._project.get(role, ProjectRole())
             if current.channel == text:
@@ -2938,6 +2984,220 @@ class LiveBench:
             self._want_connected(wanted)
         self._mark("roles", "ready", "readings")
 
+    def _check_not_placeholder(self, info: _RoleInfo) -> None:
+        """Refuse "not-found" the one entry of a list role that has no channel yet."""
+        if info.index is None and info.name in self._shapes:
+            raise BenchRefused("not-found", info.name)
+
+    def _resolve_channel(
+        self, kind: _Kind, kind_name: str, channel: object, besides: str | None
+    ) -> tuple[str, str | None]:
+        """The instrument and the channel (None for a whole instrument) `channel` names,
+        for a role of this kind; refused "unknown-channel", "wrong-kind", "in-run", or
+        "taken" (by a role other than `besides`). Caller holds the lock."""
+        if not isinstance(channel, str):
+            raise BenchRefused("unknown-channel", channel)
+        written, colon, rest = channel.strip().partition(":")
+        name = self._names().get(written.casefold())
+        item = self._file.get(name) if name else None
+        if item is None or self._hidden(item):
+            raise BenchRefused("unknown-channel", channel)
+        entry, _, _ = self._lookup(item.driver)
+        if entry is None:
+            raise BenchRefused("unknown-channel", channel)
+        if kind.whole:
+            if colon:
+                raise BenchRefused("unknown-channel", channel)
+            rest = None
+        else:
+            offer = self._declares(entry)
+            if offer is None or not colon or rest not in offer.channels:
+                raise BenchRefused("unknown-channel", channel)
+        offer = self._declares(entry)
+        if offer is None or (
+            offer.plays(None if kind.whole else rest, kind_name, ()) is not None
+        ):
+            raise BenchRefused("wrong-kind", name)
+        self._check_lent(name)
+        for other, target in self._bound().items():
+            if (
+                other != besides
+                and target.instrument == name
+                and target.channel == rest
+            ):
+                raise BenchRefused("taken", other)
+        return name, rest
+
+    def _store_limits(self, info: _RoleInfo, limits: dict[str, float]) -> None:
+        """Put `limits` on the role's entry, or on its channel in a list. Caller saves."""
+        if info.index is None:
+            current = self._project.get(info.name, ProjectRole())
+            self._project[info.name] = dataclasses.replace(current, limits=limits)
+            return
+        held = self._project[info.role]
+        items = list(held.channels)
+        items[info.index] = dataclasses.replace(items[info.index], limits=limits)
+        self._project[info.role] = dataclasses.replace(held, channels=tuple(items))
+
+    # list roles: the channels of a role that takes several
+
+    def _list_role(self, role: str) -> tuple[str, str]:
+        """The list role's name and kind; refused "not-found" for any other. Lock held."""
+        found = self._declared.get(role) if isinstance(role, str) else None
+        held = self._project.get(role) if found is not None else None
+        if found is None or (
+            role not in self._shapes and not (held is not None and held.channels)
+        ):
+            raise BenchRefused("not-found", role)
+        return role, found[0]
+
+    def _list_names(self, role: str) -> list[str]:
+        held = self._project.get(role)
+        return [f"{role}[{i}]" for i in range(len(held.channels) if held else 0)]
+
+    def _check_list_free(self, role: str) -> None:
+        """A list's channels shift places: refused "in-run" while any is on loan, "busy"
+        while zeroing or while one walks."""
+        loan = self._loan
+        if loan is not None and any(r.startswith(f"{role}[") for r in loan.roles):
+            raise BenchRefused("in-run", role)
+        if self._zero_state == "running":
+            raise BenchRefused("busy", "zeroing")
+        for name in self._list_names(role):
+            if self._walking(name):
+                raise BenchRefused("busy", name)
+
+    def add_channel(self, role: str, channel: str) -> None:
+        """Append `channel` ("instrument:channel") to a list role, saved at once.
+
+        Refused "not-found" for a role that is no list, "unknown-channel" and
+        "wrong-kind" as `bind`, "taken" when another role has the channel, "in-run" on
+        loan, "busy" while the list walks or zeroing goes on."""
+        with self._lock:
+            self._check_not_closed()
+            role, kind_name = self._list_role(role)
+            self._check_list_free(role)
+            name, rest = self._resolve_channel(
+                self._kinds.get(kind_name) or self._kind_declared(kind_name),
+                kind_name,
+                channel,
+                None,
+            )
+            text = name if rest is None else f"{name}:{rest}"
+            held = self._project.get(role, ProjectRole(is_list=True))
+            items = (*held.channels, bench_module.ProjectChannel(text))
+            self._set_list(role, items, {i: i for i in range(len(held.channels))})
+            wanted = self._agents.get(name)
+        if wanted is not None:
+            wanted.wake.set()
+            if self._state_of(name) is not State.CONNECTED:
+                self._want_connected(wanted)
+
+    def remove_channel(self, role: str, index: int) -> None:
+        """Remove channel number `index` of a list role, saved at once; the later ones
+        move up and keep their limits, outputs and holds.
+
+        Refused "not-found" for a role that is no list or a number it has no channel at,
+        "output-not-zero" while that channel is away from zero, "held" while a run left
+        it held, "in-run" and "busy" as `add_channel`."""
+        with self._lock:
+            self._check_not_closed()
+            role, _ = self._list_role(role)
+            names = self._list_names(role)
+            if type(index) is not int or not 0 <= index < len(names):
+                raise BenchRefused("not-found", f"{role}[{index}]")
+            self._check_list_free(role)
+            self._check_list_settled(role, names)
+            gone = names[index]
+            found = self._held_for(gone)
+            if found is not None and found.blocking:
+                target = self._target(gone)
+                raise BenchRefused("held", (gone, target.text, found.value, found.unit))
+            if self._away(gone):
+                raise BenchRefused("output-not-zero", (gone, self._away_value(gone)))
+            held = self._project[role]
+            items = held.channels[:index] + held.channels[index + 1 :]
+            moves = {i: i - (i > index) for i in range(len(names)) if i != index}
+            target = self._target(gone)
+            self._set_list(role, items, moves)
+            wanted = self._agents.get(target.instrument) if target else None
+        if wanted is not None:
+            wanted.wake.set()
+
+    def move_channel(self, role: str, source: int, target: int) -> None:
+        """Move channel number `source` of a list role to place `target`, saved at once;
+        its limits, output and hold go with it.
+
+        Refused "not-found" for a role that is no list or a number it has no channel at,
+        "in-run" and "busy" as `add_channel`."""
+        with self._lock:
+            self._check_not_closed()
+            role, _ = self._list_role(role)
+            names = self._list_names(role)
+            for number in (source, target):
+                if type(number) is not int or not 0 <= number < len(names):
+                    raise BenchRefused("not-found", f"{role}[{number}]")
+            if source == target:
+                return
+            self._check_list_free(role)
+            self._check_list_settled(role, names)
+            order = list(range(len(names)))
+            order.insert(target, order.pop(source))  # order[new] = old
+            held = self._project[role]
+            items = tuple(held.channels[old] for old in order)
+            self._set_list(role, items, {old: new for new, old in enumerate(order)})
+
+    def _check_list_settled(self, role: str, names: Sequence[str]) -> None:
+        """A channel the zero could not take to zero keeps its place: refused
+        "output-not-zero" while any channel of the list is one."""
+        for entry in self._zero_not_safe:
+            if entry.role in names:
+                raise BenchRefused("output-not-zero", (entry.role, entry.value))
+
+    def _set_list(
+        self,
+        role: str,
+        items: Sequence[bench_module.ProjectChannel],
+        moves: Mapping[int, int],
+    ) -> None:
+        """Save the list's new channels and carry what the bench knows of each channel
+        (`moves`: old place -> new place) to its new name. Caller holds the lock."""
+        before = dict(self._project)
+        held = self._project.get(role, ProjectRole(is_list=True))
+        self._project[role] = dataclasses.replace(
+            held, channel=None, channels=tuple(items), is_list=True
+        )
+        self._save_project(before)
+        old = {f"{role}[{i}]": f"{role}[{new}]" for i, new in moves.items()}
+
+        def carried(table: dict) -> dict:
+            kept = {k: v for k, v in table.items() if not k.startswith(f"{role}[")}
+            kept.update({old[k]: v for k, v in table.items() if k in old})
+            return kept
+
+        self._out = carried(self._out)
+        self._lost = carried(self._lost)
+        self._lost_why = carried(self._lost_why)
+        self._readings = carried(self._readings)
+        self._warned = carried(self._warned)
+        self._accepted = {
+            old.get(r, r)
+            for r in self._accepted
+            if r in old or not r.startswith(f"{role}[")
+        }
+        self._held = {
+            key: (dataclasses.replace(h, role=old[h.role]) if h.role in old else h)
+            for key, h in self._held.items()
+            if h.role in old or not h.role.startswith(f"{role}[")
+        }
+        for agent in self._agents.values():
+            with agent.plock:
+                for table in (agent.walk_errors, agent.zero_failed):
+                    for key in [k for k in table if k.startswith(f"{role}[")]:
+                        del table[key]
+        self._expand_roles()
+        self._mark("roles", "ready", "readings")
+
     # limits and the 10-second rule
 
     def set_limit(self, role: str, limit: str, text: str | None) -> None:
@@ -2951,8 +3211,7 @@ class LiveBench:
             self._check_not_closed()
             info = self._role_info(role)
             self._check_lent_role(role)
-            if info.index is not None:  # a list role's channels are edited in step 6
-                raise BenchRefused("not-found", role)
+            self._check_not_placeholder(info)
             names = [name for name, _ in self._kind_for(info.name).limits]
             if limit not in names:
                 raise BenchRefused("not-found", limit)
@@ -2973,14 +3232,13 @@ class LiveBench:
                 raise BenchRefused("output-not-zero", (role, out))
             if _below_output(self._kind_for(info.name), limit, value, out):
                 raise BenchRefused("below-output", out)
-            current = self._project.get(role, ProjectRole())
-            limits = dict(current.limits)
+            limits = dict((self._entry(role) or ProjectRole()).limits)
             if value is None:
                 limits.pop(limit, None)
             else:
                 limits[limit] = value
             before = dict(self._project)
-            self._project[role] = dataclasses.replace(current, limits=limits)
+            self._store_limits(info, limits)
             self._save_project(before)
             if self._limits_state(info)[1] == "set":
                 self._accepted.discard(role)

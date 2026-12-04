@@ -271,27 +271,27 @@ def _family_label(by: str, value: object, units: Mapping[str, str]) -> str:
     return f"{by} = {_number_text(value)}" + (f" {unit}" if unit else "")
 
 
-def _family_groups(
+def _families(
     values: Sequence[object], limit: int = _MAX_CURVES
 ) -> tuple[list[tuple[object, list[int]]], list[int]]:
     """Row indices by distinct value in order of first appearance, and the rest.
 
-    The first ``limit`` values get a group; the rows of every later value come back
-    together (in row order). Empty cells and NaN belong to no group.
+    The first ``limit`` values get a family of their own; the rows of every later value come back
+    together (in row order). Empty cells and NaN belong to no family.
     """
-    groups: dict[object, list[int]] = {}
+    families: dict[object, list[int]] = {}
     others: list[int] = []
     for index, value in enumerate(values):
         if value is None or (isinstance(value, float) and math.isnan(value)):
             continue
-        if value in groups:
-            groups[value].append(index)
-        elif len(groups) < limit:
-            groups[value] = [index]
+        if value in families:
+            families[value].append(index)
+        elif len(families) < limit:
+            families[value] = [index]
         else:
             others.append(index)
     # a value past the limit may repeat: its rows are in ``others``, none is lost
-    return list(groups.items()), others
+    return list(families.items()), others
 
 
 def _nearest(grid: Sequence[float], values: Sequence[float]) -> list[int]:
@@ -440,7 +440,7 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
             )
         elif xs:
             try:
-                groups, others = _family_groups(by_values)
+                families, others = _families(by_values)
             except TypeError:  # a value such as a list cannot tell curves apart
                 log.warning(
                     "Plot %s against %s skipped: column '%s' has values that cannot "
@@ -452,13 +452,13 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
                 return False
             colours = (
                 [
-                    colormaps["viridis"](0.95 * i / (len(groups) - 1))
-                    for i in range(len(groups))
+                    colormaps["viridis"](0.95 * i / (len(families) - 1))
+                    for i in range(len(families))
                 ]
-                if len(groups) > 10
-                else [None] * len(groups)
+                if len(families) > 10
+                else [None] * len(families)
             )
-            for (value, rows), colour in zip(groups, colours):
+            for (value, rows), colour in zip(families, colours):
                 curves.append(
                     (
                         _family_label(spec.by, value, units),

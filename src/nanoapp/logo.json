@@ -1,0 +1,43 @@
+{
+  "palette": {
+    "name": "ink",
+    "colors": {
+      "tile": "#12151c",
+      "dot": "#5eead4",
+      "splash": "#0a0c11",
+      "word": "#e8ecf2",
+      "wordMuted": "#8b95a5"
+    }
+  },
+  "mode": "scan",
+  "seed": 7,
+  "grid": 5,
+  "glyph": [[0, 4], [0, 3], [0, 2], [0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [4, 3], [4, 4]],
+  "geometry": {
+    "box": 130,
+    "pad": 25,
+    "tileRadius": 28,
+    "litRadius": 6.5,
+    "unlitRadius": 4,
+    "wordSize": 46,
+    "wordSpacing": -1,
+    "wordStrongWeight": 500,
+    "wordLightWeight": 300,
+    "splashMark": 96,
+    "settleOffset": 30
+  },
+  "font": "Space Grotesk",
+  "words": ["nano", "app"],
+  "timings": {
+    "loaderPeriod": 1800,
+    "settleMin": 1000,
+    "settleMax": 1500,
+    "settleDelay": 250,
+    "slideAt": 1650,
+    "slideDuration": 650,
+    "letterAt": 1800,
+    "letterStep": 60,
+    "letterDuration": 380,
+    "hold": 400
+  }
+}

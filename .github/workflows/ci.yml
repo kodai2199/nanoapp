@@ -237,6 +237,8 @@ jobs:
         run: uv run python scripts/translations.py --check
       - name: Bridge types are current
         run: uv run python scripts/bridge_types.py --check
+      - name: Logo files are current
+        run: uv run python scripts/logo.py --check
       # The guide: same pages and ids in both languages, every link and picture lands, nothing is loaded
       # from the network, every marked name is one the app shows. Needs no Qt, builds with Zensical alone.
       - name: Guide checks

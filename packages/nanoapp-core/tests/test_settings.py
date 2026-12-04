@@ -521,3 +521,30 @@ def test_a_bad_queue_notifications_loads_as_on_with_one_warning(
     with caplog.at_level(logging.WARNING):
         assert load_settings(tmp_path).queue_notifications is True
     assert len(caplog.records) == 1
+
+
+def test_intro_seen_defaults_to_false_is_saved_only_when_true_and_round_trips(
+    tmp_path: Path,
+) -> None:
+    assert AppSettings().intro_seen is False
+    save_settings(tmp_path, AppSettings())
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert "intro_seen" not in data
+    assert load_settings(tmp_path).intro_seen is False
+    save_settings(tmp_path, AppSettings(intro_seen=True))
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["intro_seen"] is True
+    assert load_settings(tmp_path) == AppSettings(intro_seen=True)
+
+
+@pytest.mark.parametrize("value", ["yes", 1, [True]])
+def test_a_bad_intro_seen_loads_as_false_with_one_warning(
+    tmp_path: Path, caplog, value: object
+) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"format": 1, "intro_seen": value}), encoding="utf-8"
+    )
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(tmp_path).intro_seen is False
+    assert len(caplog.records) == 1
+    assert "intro_seen" in caplog.records[0].getMessage()

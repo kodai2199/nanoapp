@@ -13,6 +13,7 @@ nanoapp_sdk.Aborted
 nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
 nanoapp_sdk.File
+nanoapp_sdk.Group
 nanoapp_sdk.Layout
 nanoapp_sdk.LayoutError
 nanoapp_sdk.LimitError
@@ -45,6 +46,7 @@ nanoapp_sdk.manifest.read
 nanoapp_sdk.manifest.render
 nanoapp_sdk.manifest.sync
 nanoapp_sdk.params.File
+nanoapp_sdk.params.Group
 nanoapp_sdk.params.Param
 nanoapp_sdk.params.Settings
 nanoapp_sdk.params.check_value

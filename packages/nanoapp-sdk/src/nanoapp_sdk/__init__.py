@@ -14,7 +14,7 @@ from nanoapp_sdk.experiment import (
     Roles,
     experiment,
 )
-from nanoapp_sdk.params import File, Param, Settings
+from nanoapp_sdk.params import File, Group, Param, Settings
 
 __version__ = "0.6.0"
 
@@ -23,6 +23,7 @@ __all__ = [
     "Column",
     "DeclarationError",
     "File",
+    "Group",
     "Layout",
     "LayoutError",
     "LimitError",

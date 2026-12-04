@@ -10,12 +10,14 @@ A parameter as plain data::
 
 Keys, in this order: ``name``, ``type`` (``"float"``, ``"int"``, ``"bool"`` or ``"str"``),
 ``unit``, ``default``, ``min``, ``max``, ``choices``, ``label``, ``help``, ``group``,
-``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
+``folded``, ``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
 when the author gave them. For a ``float`` parameter, ``default``, ``min``, ``max`` and
 ``choices`` are stored as floats.
 
 ``group`` is a heading (text, or one text per language) under which the form collects
-fields. ``when`` is ``{"name": other, "values": [...]}``: the field shows, and is checked
+fields; a ``Group(text, folded=True)`` also says the group starts folded, which adds
+``"folded": true`` right after ``group`` (the key is absent for any other group, which
+starts open). ``when`` is ``{"name": other, "values": [...]}``: the field shows, and is checked
 and recorded, only when the field called ``other`` has one of those values.
 
 A file parameter (annotation ``File``) has no default::
@@ -23,7 +25,7 @@ A file parameter (annotation ``File``) has no default::
     {"name": "voltages", "type": "file", "suffixes": [".csv"], "max_kb": 512}
 
 Keys, in this order: ``name``, ``type``, ``suffixes``, ``max_kb``, ``label``, ``help``,
-``group``, ``when``. Its value is a ``File``.
+``group`` (and ``folded``), ``when``. Its value is a ``File``.
 """
 
 from __future__ import annotations
@@ -35,10 +37,10 @@ import math
 import typing
 import unicodedata
 
-from ._text import check_text
+from ._text import check_text, plain
 from .errors import DeclarationError, ParameterError
 
-__all__ = ["File", "Param", "Settings", "check_value", "check_values"]
+__all__ = ["File", "Group", "Param", "Settings", "check_value", "check_values"]
 
 _MISSING = object()  # Param(...) written without a default
 DEFAULT_MAX_KB = (
@@ -140,6 +142,41 @@ def file_name_problem(name: str) -> str | None:
     return None
 
 
+class Group:
+    """A heading of the form that says whether its fields start folded.
+
+    ``Group(text, folded=False)``; ``text`` is the heading (text, or one text per
+    language, as ``Param(group=...)`` takes it). Give it as ``group=`` of a ``Param``
+    or of a role's settings. A group written as plain text starts open; a ``Group``
+    with ``folded=True`` starts folded, and the operator can open it. Every field of
+    one experiment that names the same group must agree on ``folded``.
+
+    Example:
+
+        >>> from nanoapp_sdk import Group, Param
+        >>> spec = Param(1.0, group=Group("Advanced", folded=True)).describe("x", float)
+        >>> spec["group"], spec["folded"]
+        ('Advanced', True)
+    """
+
+    __slots__ = ("text", "folded")
+
+    def __init__(self, text, folded: bool = False):
+        self.text = text
+        self.folded = folded
+
+    def __eq__(self, other):
+        if not isinstance(other, Group):
+            return NotImplemented
+        return (self.text, self.folded) == (other.text, other.folded)
+
+    def __hash__(self):
+        return hash(repr((self.text, self.folded)))
+
+    def __repr__(self):
+        return f"Group({self.text!r}, folded={self.folded!r})"
+
+
 TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 
 
@@ -150,7 +187,8 @@ class Param:
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
-    ``group`` is a heading the form puts the field under. ``when=(other, value)`` (or
+    ``group`` is a heading the form puts the field under: text, one text per language,
+    or a ``Group`` (which can say the group starts folded). ``when=(other, value)`` (or
     ``(other, [values])``) shows the field only when the field called ``other`` has
     that value; a hidden field is neither checked nor recorded.
 
@@ -218,7 +256,15 @@ class Param:
         def refuse(key, problem):
             raise DeclarationError(f"argument '{name}': {key} {problem}")
 
-        texts = {"label": self.label, "help": self.help, "group": self.group}
+        group, folded = self.group, False
+        if isinstance(group, Group):
+            if not isinstance(group.folded, bool):
+                refuse(
+                    "folded",
+                    f'must be True or False, for example Group("Advanced", folded=True); got {group.folded!r}',
+                )
+            group, folded = group.text, group.folded
+        texts = {"label": self.label, "help": self.help, "group": group}
         if self.unit is not None and not isinstance(self.unit, str):
             refuse("unit", f'must be text, for example unit="V"; got {self.unit!r}')
         for key in ("label", "help", "group"):
@@ -232,6 +278,7 @@ class Param:
             except DeclarationError as error:
                 raise DeclarationError(f"argument '{name}': {error}") from None
         when = self._when(name, refuse)
+        texts["folded"] = True if folded else None
 
         if kind == "file":
             return self._describe_file(name, texts, when, refuse)
@@ -281,6 +328,7 @@ class Param:
             ("label", texts["label"]),
             ("help", texts["help"]),
             ("group", texts["group"]),
+            ("folded", texts["folded"]),
             ("when", when),
         ):
             if value is not None:
@@ -366,6 +414,7 @@ class Param:
             ("label", texts["label"]),
             ("help", texts["help"]),
             ("group", texts["group"]),
+            ("folded", texts["folded"]),
             ("when", when),
         ):
             if value is not None:
@@ -612,6 +661,27 @@ def check_values(specs, given: dict | None) -> dict:
         if shown:
             result[spec["name"]] = value
     return result
+
+
+def _check_folding(specs: list, where: str) -> None:
+    """Refuse (``DeclarationError``) a group that ``specs`` write both folded and open.
+
+    Groups are told apart by their English text (the name the form uses); ``specs``
+    are the parameters and the roles' settings of one experiment. ``where`` starts the
+    message.
+    """
+    seen: dict[str, bool] = {}
+    for spec in specs:
+        group = spec.get("group")
+        if group is None:
+            continue
+        name = plain(group)
+        folded = bool(spec.get("folded"))
+        if seen.setdefault(name, folded) != folded:
+            raise DeclarationError(
+                f"{where}: group '{name}' is folded in some fields and open in others; "
+                f"write Group('{name}', folded=...) the same way on every field of the group"
+            )
 
 
 def _check_when(specs: list, where: str) -> list:

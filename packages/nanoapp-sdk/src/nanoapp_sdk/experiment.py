@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from . import kinds as _kinds
 from ._text import check_text
 from .errors import DeclarationError
-from .params import Param, Settings, _check_when
+from .params import Param, Settings, _check_folding, _check_when
 
 __all__ = [
     "Column",
@@ -554,6 +554,14 @@ def experiment(
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         _check_when_values(parameters, refuse)
+
+        try:
+            _check_folding(
+                [*parameters, *(s for role in roles for s in role.settings)],
+                where.rstrip(":"),
+            )
+        except DeclarationError as error:
+            refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         if isinstance(in_name, str) or not isinstance(in_name, (list, tuple)):
             refuse(
                 f'in_name must be a tuple of parameter names such as ("vds",); got {in_name!r}'

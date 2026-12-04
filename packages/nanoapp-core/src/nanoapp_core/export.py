@@ -295,7 +295,9 @@ def _families(
 
 
 def _nearest(grid: Sequence[float], values: Sequence[float]) -> list[int]:
-    """For each value the index of the closest grid value (the lower one on a tie)."""
+    """For each value the index of the closest grid value (the lower one on a tie). A value
+    the grid repeats counts once, at its first place."""
+    grid = list(dict.fromkeys(grid))
     order = sorted(range(len(grid)), key=grid.__getitem__)
     ordered = [grid[i] for i in order]
     found = []
@@ -317,6 +319,7 @@ def _within(grid: Sequence[float], values: Sequence[float]) -> list[int | None]:
     The gap is the spacing between the end value and its neighbour; a value between two
     grid values is always kept, and a one-value grid has no gap, so it keeps every value.
     """
+    grid = list(dict.fromkeys(grid))
     ordered = sorted(grid)
     if not ordered:
         return [None] * len(values)

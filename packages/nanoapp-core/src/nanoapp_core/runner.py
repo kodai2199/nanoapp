@@ -123,6 +123,8 @@ class RunResult:
     ] = ()  # {"field", "message"}: why the worker refused to start
     started: bool = True  # False: the experiment never ran, so no channel was touched
     safed: tuple[str, ...] = ()  # the instruments `safe` was asked of
+    # binding -> "instrument:channel" ("instrument" for a whole instrument): what the run bound
+    bound: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -1860,6 +1862,10 @@ class Runner:
                 problems=run.problems,
                 started=not run.unstarted(),
                 safed=tuple(run.safe_targets()),
+                bound={
+                    name: _channel_text(owner, channel)
+                    for name, (owner, channel) in run.roles.items()
+                },
             )
             try:
                 self._close_record(

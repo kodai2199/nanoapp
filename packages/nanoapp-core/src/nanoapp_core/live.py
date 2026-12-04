@@ -31,7 +31,7 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -118,6 +118,8 @@ class NotSafe:
     channel: str
     reason: str
     value: float | None = None
+    # the unit of the role's kind setting ("" when unknown); not part of the comparison
+    unit: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
@@ -244,6 +246,8 @@ class RoleView:
     hold_only: bool = False
     zero: float = 0.0  # the value the kind's declaration calls zero
     kind_label: str | dict | None = None  # the label the bound driver gives the kind
+    # the endings its kind declares, in order (empty: not known)
+    endings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -257,6 +261,9 @@ class ListView:
     needed_by: tuple[str, ...]
     count: int
     kind_label: str | dict | None = None
+    # the instruments that play the kind as a whole (a kind taken by a whole instrument,
+    # not by channels); `add_channel` takes the bare instrument name for them
+    whole: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -730,6 +737,7 @@ class LiveBench:
         needed: dict[str, list[str]] = {}
         conflicts: dict[str, list[str]] = {}
         shapes: dict[str, tuple[int, int | None]] = {}  # list roles: (min, max)
+        single: set[str] = set()  # roles an experiment asks as one channel
         for plugin in self._plugins:
             for entry in plugin.entries:
                 if entry.kind != "experiment":
@@ -752,6 +760,8 @@ class LiveBench:
                             else min(high, item.max)
                         )
                         shapes[name] = (max(low, item.min), ceiling)
+                    else:
+                        single.add(name)
                     users = needed.setdefault(name, [])
                     if plain_text(entry.name) not in users:
                         users.append(plain_text(entry.name))
@@ -759,9 +769,24 @@ class LiveBench:
             name: (kind, tuple(needed[name])) for name, kind in found.items()
         }
         self._shapes = shapes
+        # an old file's one channel is the list's first, unless one experiment asks it alone
+        for name in shapes.keys() - single:
+            held = self._project.get(name)
+            if held is not None and held.channel is not None and not held.channels:
+                self._project[name] = ProjectRole(
+                    channels=(bench_module.ProjectChannel(held.channel, held.limits),),
+                    is_list=True,
+                )
         self._expand_roles()
         for name, kinds in conflicts.items():
             self._problems.append(Problem("role-kind-conflict", (name, *kinds)))
+        for name, (low, high) in shapes.items():
+            if high is not None and low > high:
+                self._problems.append(
+                    Problem("list-shape-conflict", (name, str(low), str(high)))
+                )
+            if name in single:
+                self._problems.append(Problem("role-shape-conflict", (name,)))
 
     def _expand_roles(self) -> None:
         """The shown roles, from the declared ones and the project's: a list role with
@@ -1064,7 +1089,15 @@ class LiveBench:
                 continue
             target = self._target(role)
             text = target.text if target is not None else role
-            found.append(NotSafe(role, text, self._lost_why.get(role, "lost"), value))
+            found.append(
+                NotSafe(
+                    role,
+                    text,
+                    self._lost_why.get(role, "lost"),
+                    value,
+                    self._unit_of(role),
+                )
+            )
         return found
 
     def _build(self) -> BenchView:
@@ -1145,6 +1178,23 @@ class LiveBench:
         names = self._list_names(role)
         return self._kind_for(names[0] if names else role, kind).label
 
+    def _whole_players(self, role: str, kind: str) -> tuple[str, ...]:
+        """The instruments that play `kind` as a whole, when the kind is one a whole
+        instrument takes; none for a kind that channels play."""
+        names = self._list_names(role)
+        if not self._kind_for(names[0] if names else role, kind).whole:
+            return ()
+        found = []
+        for item in self._file.values():
+            offer = self._declares(self._lookup(item.driver)[0])
+            if (
+                not self._hidden(item)
+                and offer is not None
+                and offer.plays(None, kind, ()) is None
+            ):
+                found.append(item.name)
+        return tuple(found)
+
     def _list_views(self) -> tuple[ListView, ...]:
         """The list roles: those the experiments declare as lists, and any with channels."""
         found = []
@@ -1156,7 +1206,14 @@ class LiveBench:
             low, high = self._shapes.get(name, (0, None))
             found.append(
                 ListView(
-                    name, kind, low, high, needed, count, self._kind_label(name, kind)
+                    name,
+                    kind,
+                    low,
+                    high,
+                    needed,
+                    count,
+                    self._kind_label(name, kind),
+                    self._whole_players(name, kind),
                 )
             )
         return tuple(found)
@@ -1358,6 +1415,7 @@ class LiveBench:
             hold_only=self._hold_only(info.name),
             zero=kind.zero,
             kind_label=kind.label,
+            endings=tuple(kind.at_end or ()),
         )
 
     # telling the owner
@@ -1884,7 +1942,13 @@ class LiveBench:
             for role in self._bindings(a.name):
                 failed.setdefault(role, "no run could be begun on the instrument")
         report = [
-            NotSafe(role, self._channel_text(role, a), reason, self._out.get(role))
+            NotSafe(
+                role,
+                self._channel_text(role, a),
+                reason,
+                self._out.get(role),
+                self._unit_of(role),
+            )
             for role, reason in failed.items()
         ]
         self._zero_done(a.name, report)
@@ -1893,6 +1957,15 @@ class LiveBench:
         with self._lock:
             item = self._file.get(a.name)
         return item.call_timeout if item is not None else 30.0
+
+    def _unit_of(self, role: str) -> str:
+        """The unit of the role's kind setting; "" when it has none or the role is gone."""
+        with self._lock:
+            try:
+                kind = self._kind_for(role)
+            except BenchRefused:
+                return ""
+        return kind.setting[1] if kind.setting else ""
 
     def _channel_text(self, role: str, a: _Agent) -> str:
         with self._lock:
@@ -1923,7 +1996,13 @@ class LiveBench:
             else:
                 continue
             report.append(
-                NotSafe(role, self._channel_text(role, a), reason, values[role])
+                NotSafe(
+                    role,
+                    self._channel_text(role, a),
+                    reason,
+                    values[role],
+                    self._unit_of(role),
+                )
             )
         self._zero_done(a.name, report)
 
@@ -3086,12 +3165,14 @@ class LiveBench:
             text = name if rest is None else f"{name}:{rest}"
             held = self._project.get(role, ProjectRole(is_list=True))
             items = (*held.channels, bench_module.ProjectChannel(text))
-            self._set_list(role, items, {i: i for i in range(len(held.channels))})
+            woken = self._set_list(
+                role, items, {i: i for i in range(len(held.channels))}
+            )
             wanted = self._agents.get(name)
-        if wanted is not None:
-            wanted.wake.set()
-            if self._state_of(name) is not State.CONNECTED:
-                self._want_connected(wanted)
+        for agent in woken:
+            agent.wake.set()
+        if wanted is not None and self._state_of(name) is not State.CONNECTED:
+            self._want_connected(wanted)
 
     def remove_channel(self, role: str, index: int) -> None:
         """Remove channel number `index` of a list role, saved at once; the later ones
@@ -3118,11 +3199,9 @@ class LiveBench:
             held = self._project[role]
             items = held.channels[:index] + held.channels[index + 1 :]
             moves = {i: i - (i > index) for i in range(len(names)) if i != index}
-            target = self._target(gone)
-            self._set_list(role, items, moves)
-            wanted = self._agents.get(target.instrument) if target else None
-        if wanted is not None:
-            wanted.wake.set()
+            woken = self._set_list(role, items, moves)
+        for agent in woken:
+            agent.wake.set()
 
     def move_channel(self, role: str, source: int, target: int) -> None:
         """Move channel number `source` of a list role to place `target`, saved at once;
@@ -3145,7 +3224,11 @@ class LiveBench:
             order.insert(target, order.pop(source))  # order[new] = old
             held = self._project[role]
             items = tuple(held.channels[old] for old in order)
-            self._set_list(role, items, {old: new for new, old in enumerate(order)})
+            woken = self._set_list(
+                role, items, {old: new for new, old in enumerate(order)}
+            )
+        for agent in woken:
+            agent.wake.set()
 
     def _check_list_settled(self, role: str, names: Sequence[str]) -> None:
         """A channel the zero could not take to zero keeps its place: refused
@@ -3159,9 +3242,12 @@ class LiveBench:
         role: str,
         items: Sequence[bench_module.ProjectChannel],
         moves: Mapping[int, int],
-    ) -> None:
+    ) -> list[_Agent]:
         """Save the list's new channels and carry what the bench knows of each channel
-        (`moves`: old place -> new place) to its new name. Caller holds the lock."""
+        (`moves`: old place -> new place) to its new name. Caller holds the lock.
+
+        Returns the agents of every instrument the list had or has, for the caller to
+        wake once it lets go of the lock: they rebind to the new names."""
         before = dict(self._project)
         held = self._project.get(role, ProjectRole(is_list=True))
         self._project[role] = dataclasses.replace(
@@ -3197,6 +3283,8 @@ class LiveBench:
                         del table[key]
         self._expand_roles()
         self._mark("roles", "ready", "readings")
+        names = {c.channel.partition(":")[0] for c in (*held.channels, *items)}
+        return [a for n, a in self._agents.items() if n in names]
 
     # limits and the 10-second rule
 
@@ -3460,6 +3548,7 @@ class LiveBench:
                                 text,
                                 "did not finish in time",
                                 self._out.get(role),
+                                self._unit_of(role),
                             )
                         )
         for agent in agents:

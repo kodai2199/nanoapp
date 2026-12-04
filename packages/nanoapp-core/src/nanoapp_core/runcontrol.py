@@ -10,6 +10,7 @@ the command line. Standard library and `nanoapp_sdk` only; no Qt.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import logging
 import threading
@@ -1050,7 +1051,7 @@ class RunControl:
                 go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
                 go.simulated, go.exported, go.export_problems,
                 None if guard is None else guard.awake, go.busy, go.exporting,
-                go.layout, go.held,
+                copy.deepcopy(go.layout), go.held,
             )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
@@ -1272,7 +1273,9 @@ class RunControl:
                     "columns": list(data.get("columns") or []),
                     "plots": list(data.get("plots") or []),
                 }
-                go.layout = layout
+                go.layout = copy.deepcopy(
+                    layout
+                )  # the view and the listener each own theirs
                 changed = True
             elif kind == "progress":
                 go.done, go.total = data.get("done"), data.get("total")
@@ -1295,7 +1298,9 @@ class RunControl:
         if points is not None and self._on_points is not None:
             self._guarded("on_points", self._on_points, event.run, points)
         if layout is not None and self._on_layout is not None:
-            self._guarded("on_layout", self._on_layout, event.run, layout)
+            self._guarded(
+                "on_layout", self._on_layout, event.run, copy.deepcopy(layout)
+            )
         if log is not None and self._on_log is not None:
             self._guarded("on_log", self._on_log, event.run, log)
         if kind == "run" and event.run:
@@ -1305,23 +1310,13 @@ class RunControl:
 
     @staticmethod
     def _held_rows(go: _Go, result: RunResult) -> tuple:
-        """What the run left held, as `(role, channel, value, unit)`: the channel is the
-        `instrument:channel` text of the binding on the loan's bench ("" when not found)."""
-        bench = go.loan.bench if go.loan is not None else None
+        """What the run left held, `(role, channel, value, unit)`: the channel is
+        `instrument:channel` text of what the run bound (`result.bound`; "" when unknown)."""
         rows = []
         for binding, item in (result.held or {}).items():
             if not isinstance(item, Mapping):
                 continue
-            target = None
-            if bench is not None:
-                target = bench.roles.get(binding)
-                base, _, number = binding[:-1].rpartition("[")
-                if target is None and binding.endswith("]") and number.isdigit():
-                    have = bench.lists.get(base, ())
-                    target = have[int(number)] if int(number) < len(have) else None
-            channel = ""
-            if target is not None:
-                channel = target[0] if target[1] is None else f"{target[0]}:{target[1]}"
+            channel = (result.bound or {}).get(binding, "")
             value = item.get("value")
             rows.append(
                 (

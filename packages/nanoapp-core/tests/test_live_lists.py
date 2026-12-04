@@ -1,12 +1,14 @@
 """List roles on the bench (M6.4 D1): add, remove and move a channel, each saved at once
 in the project's bench.toml; a limit per channel; the kinds each channel plays."""
 
+import dataclasses
 import importlib.util
+import threading
 from pathlib import Path
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.live import BenchRefused
+from nanoapp_core.live import BenchRefused, NotSafe
 
 HERE = Path(__file__).resolve().parent
 
@@ -278,3 +280,254 @@ def test_kinds_carry_the_labels_their_driver_declares(make_rig):
     assert rig.role("sources[1]").kind_label == dc
     labels = dict(rig.instrument_view("lockin1").kind_labels)
     assert labels["DCSource"] == dc and labels["Voltmeter"]["en"] == "Voltmeter"
+
+
+# review fixes (step 6, batch B)
+
+REAL = fix3.roles_rig
+
+
+def lockin_plugins():
+    return REAL.found(
+        REAL.HERE / "plugins", REAL.REAL_PLUGINS, only=("lockin-sweep", "sim-lock-in")
+    )
+
+
+def old_format_rig(make_rig):
+    """Old bench.toml: `sources` is one channel with limits; the experiment asks a list."""
+    roles = bench.ProjectBench(
+        {
+            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": bench.ProjectRole("lockin1:aux1", dict(REAL.LIMITS)),
+        }
+    )
+    rig = make_rig(
+        instruments=[REAL.lockin()],
+        roles=roles,
+        simulated=True,
+        plugins_=lockin_plugins(),
+    ).open()
+    rig.connected("lockin1")
+    return rig
+
+
+def test_b1_a_single_channel_role_that_experiments_ask_as_a_list_is_a_list(make_rig):
+    rig = old_format_rig(make_rig)
+    assert names(rig) == ["sources[0]"] and channels(rig) == ["lockin1:aux1"]
+    (one,) = rig.view().lists
+    assert (one.role, one.count) == ("sources", 1)
+    assert [x.value for x in rig.role("sources[0]").limits][:1] == [5.0]
+    rig.live.add_channel("sources", "lockin1:aux2")
+    assert names(rig) == ["sources[0]", "sources[1]"]
+    kept = bench.load_project(rig.bench_path).roles["sources"]
+    assert kept.is_list and kept.channel is None and not kept.limits
+    assert [c.channel for c in kept.channels] == ["lockin1:aux1", "lockin1:aux2"]
+    assert dict(kept.channels[0].limits) == REAL.LIMITS
+    assert kept.channels[1].limits == {}
+
+
+def test_b1_an_old_role_that_loses_its_channel_is_saved_as_an_empty_list(make_rig):
+    rig = old_format_rig(make_rig)
+    rig.live.remove_channel("sources", 0)
+    assert (
+        saved(rig) == [] and bench.load_project(rig.bench_path).roles["sources"].is_list
+    )
+
+
+def test_b1_a_move_after_the_first_add_keeps_the_old_channels_limits(make_rig):
+    rig = old_format_rig(make_rig)
+    rig.live.add_channel("sources", "lockin1:aux2")
+    rig.live.move_channel("sources", 0, 1)
+    kept = bench.load_project(rig.bench_path).roles["sources"]
+    assert [c.channel for c in kept.channels] == ["lockin1:aux2", "lockin1:aux1"]
+    assert dict(kept.channels[1].limits) == REAL.LIMITS
+
+
+def test_b1_removing_the_old_channel_is_checked_like_any_list_removal(make_rig):
+    rig = old_format_rig(make_rig)
+    rig.live.set("sources[0]", "0.3")
+    until(lambda: rig.role("sources[0]").output == 0.3, "the set")
+    until(lambda: rig.role("sources[0]").walk is None, "the walk to end")
+    error = refused("output-not-zero", rig.live.remove_channel, "sources", 0)
+    assert error.detail[0] == "sources[0]"
+    # still the old file: nothing was saved
+    assert bench.load_project(rig.bench_path).roles["sources"].channel == "lockin1:aux1"
+
+
+def variant(**changes):
+    """The sweep plugin plus one more experiment that asks `sources` differently."""
+    base, *rest = lockin_plugins()
+    entry = base.entries[0]
+    roles = [
+        {**role, **changes} if role["name"] == "sources" else role
+        for role in entry.declared["roles"]
+    ]
+    other = dataclasses.replace(
+        entry, name="Odd", ref="odd", declared={**entry.declared, "roles": roles}
+    )
+    return [base, dataclasses.replace(base, name="zzz", entries=(other,)), *rest]
+
+
+def problems(rig, code):
+    return [p for p in rig.view().problems if p.code == code]
+
+
+def test_b3_a_minimum_above_another_experiments_maximum_is_a_problem(make_rig):
+    rig = make_rig(
+        instruments=[REAL.lockin()],
+        roles=None,
+        simulated=True,
+        plugins_=variant(min=8, max=None),
+    ).open()
+    (found,) = problems(rig, "list-shape-conflict")
+    assert found.detail == ("sources", "8", "6")
+
+
+def test_b3_shapes_that_agree_are_no_problem(make_rig):
+    rig = make_rig(
+        instruments=[REAL.lockin()],
+        roles=None,
+        simulated=True,
+        plugins_=variant(min=2),
+    ).open()
+    assert problems(rig, "list-shape-conflict") == []
+    assert (rig.view().lists[0].min, rig.view().lists[0].max) == (2, 6)
+
+
+def test_b3_a_role_asked_as_one_channel_and_as_a_list_is_a_problem(make_rig):
+    changes = {"shape": "one"}
+    rig = make_rig(
+        instruments=[REAL.lockin()],
+        roles=None,
+        simulated=True,
+        plugins_=variant(**changes),
+    ).open()
+    (found,) = problems(rig, "role-shape-conflict")
+    assert found.detail == ("sources",)
+
+
+def test_b1_an_old_single_channel_stays_single_while_an_experiment_asks_it_so(make_rig):
+    roles = bench.ProjectBench(
+        {
+            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
+            "sources": bench.ProjectRole("lockin1:aux1", dict(REAL.LIMITS)),
+        }
+    )
+    rig = make_rig(
+        instruments=[REAL.lockin()],
+        roles=roles,
+        simulated=True,
+        plugins_=variant(shape="one"),
+    ).open()
+    (found,) = problems(rig, "role-shape-conflict")
+    assert found.detail == ("sources",)
+    held = rig.live._project["sources"]
+    assert held.channel == "lockin1:aux1" and not held.is_list
+
+
+class Counting:
+    """Counts how often an agent's own wake event is set (the agent may already wait on it,
+    so the event itself must stay the same object)."""
+
+    def __init__(self, event: threading.Event) -> None:
+        self.sets = 0
+        self._set = event.set
+        event.set = self.set
+
+    def set(self) -> None:
+        self.sets += 1
+        self._set()
+
+
+def test_b4_every_instrument_on_a_list_is_woken_after_an_edit(make_rig):
+    rig = fix3.lock_rig(make_rig)
+    live = rig.live
+    agent = live._agents["lockin1"]
+    rig.waits.wait_for_rounds(1)  # the agent idles in its reading pause
+    woke = Counting(agent.wake)
+    for edit in (
+        lambda: live.move_channel("sources", 0, 2),
+        lambda: live.remove_channel("sources", 0),
+        lambda: live.add_channel("sources", "lockin1:aux4"),
+    ):
+        before = woke.sets
+        edit()
+        assert woke.sets > before
+        want = {
+            r.name: r.channel.partition(":")[2]
+            for r in rig.view().roles
+            if r.role == "sources"
+        }
+        # no tick is given: a woken agent rebinds, one left to its pause would not
+        until(
+            lambda: (
+                {k: v["channel"] for k, v in agent.bindings.items() if "[" in k} == want
+            ),
+            "the agent to rebind",
+            5.0,
+        )
+
+
+def raw_list_rig(make_rig, tmp_path):
+    """Two file meters and the `scenarios` experiment that takes a whole instrument,
+    asking it as a list."""
+    support = fix3.rig.support
+    plugins = support.all_plugins()
+    (scenarios,) = [p for p in plugins if p.name == "scenarios"]
+    (entry,) = [
+        e
+        for e in scenarios.entries
+        if e.kind == "experiment"
+        and any(r["name"] == "inst" for r in e.declared["roles"])
+    ]
+    roles = [
+        {**r, "shape": "list"} if r["name"] == "inst" else r
+        for r in entry.declared["roles"]
+    ]
+    changed = dataclasses.replace(entry, declared={**entry.declared, "roles": roles})
+    scenarios = dataclasses.replace(
+        scenarios,
+        entries=tuple(changed if e is entry else e for e in scenarios.entries),
+    )
+    return make_rig(
+        instruments=[support.instrument(tmp_path, n) for n in ("m1", "m2")],
+        roles=support.project(),
+        plugins_=[scenarios, *[p for p in plugins if p.name != "scenarios"]],
+    ).open()
+
+
+def test_b2_a_list_of_a_whole_instrument_kind_names_the_instruments_that_play_it(
+    make_rig, tmp_path
+):
+    rig = raw_list_rig(make_rig, tmp_path)
+    (one,) = [x for x in rig.view().lists if x.role == "inst"]
+    assert one.kind == "Raw" and one.whole == ("m1", "m2")
+    rig.live.add_channel("inst", "m2")
+    (one,) = [x for x in rig.view().lists if x.role == "inst"]
+    assert one.count == 1
+
+
+def test_b2_a_list_of_channels_has_no_whole_instruments(make_rig):
+    rig = fix3.lock_rig(make_rig)
+    assert rig.view().lists[0].whole == ()
+
+
+def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
+    rig = fix3.lock_rig(make_rig)
+    rig.live.set("sources[1]", "0.3")
+    until(lambda: rig.role("sources[1]").output == 0.3, "the set")
+    until(lambda: rig.role("sources[1]").walk is None, "the walk to end")
+    with rig.live._lock:
+        rig.live._lost["sources[1]"] = 0.3
+        shown = rig.live._not_safe()
+    (one,) = shown
+    assert (one.role, one.value, one.unit) == ("sources[1]", 0.3, "V")
+    assert one == NotSafe("sources[1]", one.channel, "lost", 0.3)  # the unit is no key
+    assert NotSafe("a", "b", "lost").unit == ""
+
+
+def test_a_role_view_carries_the_endings_its_kind_declares(make_rig):
+    rig = fix3.lock_rig(make_rig)
+    assert rig.role("sources[1]").endings == ("zero", "hold")
+    assert rig.role("lockin").endings == ("hold",)
+    assert rig.role("meter").endings == ("hold",)

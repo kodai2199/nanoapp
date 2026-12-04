@@ -81,8 +81,9 @@ def _offer_map(
 
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any
-) -> tuple[list, str]:
-    """The offers, and the experiment of the project's newest run, as a name ("" when none)."""
+) -> tuple[list, str, dict[str, Mapping]]:
+    """The offers, the experiment of the project's newest run, as a name ("" when none), and the
+    manifest block of each experiment that can be read (the form's roles, settings and groups)."""
     offers = list(control.offers())
     newest = ""
     if project_folder is not None:
@@ -91,7 +92,13 @@ def _read(
             newest = plain_text(
                 max(runs, key=lambda run: (run.started, run.folder.name)).experiment
             )
-    return offers, newest
+    declared: dict[str, Mapping] = {}
+    ask = getattr(control, "declared", None)
+    for offer in offers if ask is not None else ():
+        block = None if offer.problem else ask(offer.ref)
+        if block is not None:
+            declared[offer.ref] = block
+    return offers, newest, declared
 
 
 def _safely(action: str) -> Callable:
@@ -141,6 +148,7 @@ class Experiments(Bridge):
         self._hub = bench.hub
         self._offers: list[dict[str, Any]] = []
         self._found: dict[str, Offer] = {}
+        self._declared: dict[str, Mapping] = {}
         self._last_used = ""
         self._loading = False
         self._preparing: dict[str, float] = {}
@@ -182,6 +190,11 @@ class Experiments(Bridge):
     def offer(self, ref: str) -> Offer | None:
         """The core's offer for `ref` as last read (Python side, for the Run bridge)."""
         return self._found.get(ref)
+
+    def declared(self, ref: str) -> Mapping | None:
+        """The manifest block of the experiment `ref` as last read (None: unknown or unreadable;
+        Python side, for the Run bridge: the form's roles, settings and groups)."""
+        return self._declared.get(ref)
 
     # Following the bench.
 
@@ -291,7 +304,8 @@ class Experiments(Bridge):
                 log.error("The offers were not read: %s", job.error)
                 self.refused.emit("reload", "internal", _one_line(job.error))
             else:
-                offers, newest = job.outcome
+                offers, newest, declared = job.outcome
+                self._declared = declared
                 self._set_offers(offers, self._preparing, newest)
         if again:
             self._recompute()
@@ -398,4 +412,4 @@ class Experiments(Bridge):
         self._shut = True
         release_feed(self._feed)
         self.on_open = None
-        self._offers, self._found = [], {}
+        self._offers, self._found, self._declared = [], {}, {}

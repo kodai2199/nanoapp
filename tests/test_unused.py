@@ -57,6 +57,23 @@ for _member in ("unavailable runTitle noLimits simulated ended useValues").split
         "the experiment page and the leaving question use it (step 9)"
     )
 
+for _member in (
+    "Bench.lists Bench.held Bench.addChannel Bench.removeChannel Bench.moveChannel "
+    "Run.picks Run.hidden Run.pluginError Run.columns Run.files Run.confirmStart "
+    "Run.cancelConfirm Run.addPick Run.removePick Run.movePick Run.setPickChannel "
+    "Run.setPickSetting Run.setPickEnding Run.useValuesWithRoles Run.chooseFile "
+    "Run.readFileAgain Queue.busy Queue.seriesTargets PlotFeed.logX"
+).split():
+    MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
+
+for _member in (
+    "append clear flush cell at atFraction columns rows xs ys filled zRange hidden "
+    "skipped off dropped scale xName xUnit yName yUnit zName zUnit"
+).split():
+    MEMBERS[f"MapFeed.{_member}"] = (
+        "MapFeed is made in QML by the map item (M6.4 step 8); its members are read there"
+    )
+
 
 def words(text: str) -> set[str]:
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))

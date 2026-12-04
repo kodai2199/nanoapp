@@ -158,12 +158,12 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     # so no read still out can put the project's own offers back over it.
     real = experiments_module._read
 
-    def read(*args: Any) -> tuple[list, str]:
-        _, newest = real(*args)
+    def read(*args: Any) -> tuple[list, str, dict]:
+        _, newest, declared = real(*args)
         offer = make_offer(
             plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
         )
-        return [offer], newest
+        return [offer], newest, declared
 
     monkeypatch.setattr(experiments_module, "_read", read)
     screen = opened(runs_screen)

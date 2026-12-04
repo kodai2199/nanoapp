@@ -26,6 +26,7 @@ def test_a_hold_entry_has_kind_hold_and_no_title(queue_set: QueueSet) -> None:
         "title": "",
         "experiment": "",
         "differs": [],
+        "confirmation": [],
         "next": False,
     }
     assert entries[0]["kind"] == entries[2]["kind"] == "run"

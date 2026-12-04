@@ -144,6 +144,9 @@ VIEWS: dict[str, View | AppView] = {
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="needs"
     ),
     "bench-sim-off": AppView("full", ("enter",), bench="sim-off", simulated=False),
+    "bench-lists": AppView("full", ("enter",), bench="lists", height=800),
+    "bench-lists-empty": AppView("full", ("enter",), bench="lists-empty", height=800),
+    "bench-zero-kind": AppView("full", ("enter",), bench="zero-kind"),
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
     "runs-loading": AppView("full", ("enter", "3"), runs="loading"),

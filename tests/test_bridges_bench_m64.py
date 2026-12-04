@@ -1,0 +1,414 @@
+"""The bench bridge for M6.4: kinds from declarations, channels with their kinds, list roles,
+held channels and the Zero a held channel still allows."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from nanoapp import _bench_fake as fake
+from nanoapp.bridges.bench import DASH, convert
+from nanoapp_core.live import (
+    BenchRefused,
+    HeldChannel,
+    ListView,
+    NotSafe,
+    ReadingView,
+    SettingView,
+    ZeroView,
+)
+from tests.bridges_support import (
+    FakeFactory,
+    FakeLive,
+    Set,
+    blank_view,
+    enter_project,
+    until,
+)
+from tests.test_bridges_bench_view import instrument, role
+
+pytest_plugins = ("tests.bridges_support",)
+
+DC = {"en": "DC source", "it": "Sorgente DC"}
+
+
+def shown_roles(view: Any, language: str = "en") -> dict[str, dict[str, Any]]:
+    return {r["name"]: r for r in convert(view, {}, {}, language)["roles"]}
+
+
+def live_with(bench_set: Set, fake_live: FakeFactory, view: Any = None) -> FakeLive:
+    fake_live.setup = lambda live: setattr(live, "current", view or fake.lists_view())
+    enter_project(bench_set)
+    until(lambda: bench_set.bench.roles, what="the view")
+    return fake_live.live
+
+
+def seen(signal: Any) -> list[tuple[Any, ...]]:
+    found: list[tuple[Any, ...]] = []
+    signal.connect(lambda *args: found.append(args))
+    return found
+
+
+# the role dict
+
+
+def test_a_role_says_its_name_its_place_and_its_kind_label() -> None:
+    (single,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
+    assert single["role"] == "gate" and single["index"] == -1
+    assert single["kindLabel"] == "SourceMeter"  # no label declared: the name
+    assert single["held"] is None and single["holdOnly"] is False
+    assert single["zero"] == 0.0
+    shown = shown_roles(fake.lists_view())
+    assert (shown["sources[1]"]["role"], shown["sources[1]"]["index"]) == ("sources", 1)
+    assert (shown["lockin"]["role"], shown["lockin"]["index"]) == ("lockin", -1)
+
+
+def test_the_kind_label_is_in_the_apps_language_else_the_kinds_name() -> None:
+    view = blank_view(roles=(role(kind="DCSource", kind_label=DC),))
+    assert convert(view, {}, {}, "en")["roles"][0]["kindLabel"] == "DC source"
+    assert convert(view, {}, {}, "it")["roles"][0]["kindLabel"] == "Sorgente DC"
+    plain = blank_view(roles=(role(kind="DCSource", kind_label="Plain"),))
+    assert convert(plain, {}, {}, "it")["roles"][0]["kindLabel"] == "Plain"
+    odd = blank_view(roles=(role(kind="DCSource", kind_label={"de": "Quelle"}),))
+    assert convert(odd, {}, {}, "it")["roles"][0]["kindLabel"] in ("Quelle", "DCSource")
+
+
+def test_a_held_channel_says_what_it_was_left_at() -> None:
+    shown = shown_roles(fake.lists_view())
+    assert shown["sources[0]"]["held"] == {"value": "0.500", "unit": "V"}
+    assert shown["sources[1]"]["held"] is None
+    assert shown["lockin"]["holdOnly"] is True
+    assert shown["sources[0]"]["holdOnly"] is False
+    unknown = blank_view(roles=(role(held=(None, "V")),))
+    assert convert(unknown, {}, {})["roles"][0]["held"] == {"value": DASH, "unit": "V"}
+    hertz = blank_view(roles=(role(held=(1500.0, "Hz")),))
+    assert convert(hertz, {}, {})["roles"][0]["held"] == {
+        "value": "1.50",
+        "unit": "kHz",
+    }
+
+
+def test_away_is_judged_against_the_zero_the_kind_declares() -> None:
+    def away(**changes: Any) -> bool:
+        return convert(blank_view(roles=(role(**changes),)), {}, {})["roles"][0]["away"]
+
+    assert away(output=1.0) is True and away(output=0.0) is False
+    assert away(output=None) is False
+    assert away(output=-1.0, zero=-1.0) is False  # at its own zero
+    assert away(output=0.0, zero=-1.0) is True
+    assert (
+        convert(blank_view(roles=(role(zero=-1.0),)), {}, {})["roles"][0]["zero"]
+        == -1.0
+    )
+    picture = shown_roles(fake.zero_kind_view())["gate"]
+    assert (picture["away"], picture["zero"]) == (False, -1.0)
+
+
+def test_units_come_from_the_declaration_not_from_volts() -> None:
+    hertz = role(
+        setting=SettingView("frequency", "Hz"),
+        output=1500.0,
+        readings=(ReadingView("frequency", "Hz", 1500.0, None),),
+    )
+    (shown,) = convert(blank_view(roles=(hertz,)), {}, {})["roles"]
+    assert shown["output"] == {"value": "1.50", "unit": "kHz"}
+    assert shown["readings"][0]["unit"] == "kHz"
+    volts = role(output=0.5)
+    assert convert(blank_view(roles=(volts,)), {}, {})["roles"][0]["output"] == {
+        "value": "0.500",
+        "unit": "V",
+    }
+    none = role(setting=None, output=2.0)  # a kind that declares no unit: none shown
+    (bare,) = convert(blank_view(roles=(none,)), {}, {})["roles"]
+    assert bare["output"]["unit"] == ""
+
+
+def test_what_could_not_be_made_safe_is_shown_in_its_roles_unit() -> None:
+    hertz = role(setting=SettingView("frequency", "Hz"))
+    view = blank_view(
+        roles=(hertz,),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 1500.0),)),
+    )
+    (entry,) = convert(view, {}, {})["notSafe"]
+    assert (entry["value"], entry["unit"]) == ("1.50", "kHz")
+    view = blank_view(zero=ZeroView("failed", (NotSafe("gone", "x:a", "lost", 0.5),)))
+    (entry,) = convert(view, {}, {})["notSafe"]
+    assert (entry["value"], entry["unit"]) == ("0.500", "V")  # no such role: volts
+    bare = blank_view(
+        roles=(role(setting=None),),
+        zero=ZeroView("failed", (NotSafe("gate", "smu1:a", "lost", 2.0),)),
+    )
+    (entry,) = convert(bare, {}, {})["notSafe"]
+    assert entry["unit"] == ""  # a kind that declares no unit: none
+
+
+# list roles and instruments
+
+
+def test_each_list_role_is_one_block_with_its_facts() -> None:
+    lists = convert(fake.lists_view(), {}, {}, "it")["lists"]
+    assert set(lists) == {"sources"}
+    one = lists["sources"]
+    assert (one["kind"], one["kindLabel"]) == ("DCSource", "Sorgente DC")
+    assert (one["min"], one["max"], one["count"]) == (1, 6, 2)
+    assert one["neededBy"] == ["Lock-in sweep"]
+    open_ended = replace(
+        fake.lists_view(), lists=(ListView("s", "DCSource", 0, None, (), 0, None),)
+    )
+    block = convert(open_ended, {}, {})["lists"]["s"]
+    assert (block["max"], block["kindLabel"]) == (-1, "DCSource")  # no maximum: -1
+    assert convert(fake.view(), {}, {})["lists"] == {}
+
+
+def test_the_channels_a_list_offers_are_those_of_its_kind_that_no_role_uses() -> None:
+    one = convert(fake.lists_view(), {}, {})["lists"]["sources"]
+    assert [c["value"] for c in one["choices"]] == ["lockin1:aux3", "lockin1:aux4"]
+    assert all(c["instrument"] == "lockin1" and c["simulated"] for c in one["choices"])
+    assert [c["channel"] for c in one["choices"]] == ["aux3", "aux4"]
+    # a Voltmeter list takes the inputs, not the aux outputs
+    meters = replace(
+        fake.lists_view(), lists=(ListView("m", "Voltmeter", 0, None, (), 0, None),)
+    )
+    block = convert(meters, {}, {})["lists"]["m"]
+    assert [c["value"] for c in block["choices"]] == [
+        f"lockin1:in{n}" for n in range(1, 5)
+    ]
+    empty = convert(fake.lists_empty_view(), {}, {})["lists"]["sources"]
+    assert [c["channel"] for c in empty["choices"]] == ["aux1", "aux2", "aux3", "aux4"]
+    assert empty["count"] == 0
+
+
+def test_an_instrument_lists_its_channels_with_their_kinds() -> None:
+    (shown,) = convert(fake.lists_view(), {}, {}, "it")["instruments"]
+    assert shown["channels"][0] == "ref"  # the names stay as they were
+    kinds = {c["name"]: c["kinds"] for c in shown["channelKinds"]}
+    assert [c["name"] for c in shown["channelKinds"]] == shown["channels"]
+    assert kinds["ref"] == [
+        {"name": "LockIn", "label": "Lock-in"},
+        {"name": "FrequencySource", "label": "Sorgente di frequenza"},
+    ]
+    assert kinds["aux2"] == [{"name": "DCSource", "label": "Sorgente DC"}]
+    assert kinds["in4"] == [{"name": "Voltmeter", "label": "Voltmetro"}]
+    plain = instrument(channels=("a",), channel_kinds=(("a", ("SourceMeter",)),))
+    (shown,) = convert(blank_view(instruments=(plain,)), {}, {})["instruments"]
+    assert shown["channelKinds"] == [  # no label given: the kind's name
+        {"name": "a", "kinds": [{"name": "SourceMeter", "label": "SourceMeter"}]}
+    ]
+    (none,) = convert(blank_view(instruments=(instrument(channels=("a",)),)), {}, {})[
+        "instruments"
+    ]
+    assert none["channelKinds"] == []
+
+
+def test_an_empty_list_does_not_hold_the_set_up_back() -> None:
+    from nanoapp.bridges import bench as bench_module
+
+    wants = fake.lists_empty_view()  # the picture's list asks for one channel at least
+    assert "sources" in [r.name for r in bench_module._needed(wants)]
+    free = replace(
+        wants, lists=(ListView("sources", "DCSource", 0, 6, ("Lock-in sweep",), 0, DC),)
+    )
+    assert [r.name for r in bench_module._needed(free)] == ["lockin"]
+
+
+def test_the_new_pictures_build_and_convert() -> None:
+    for name in ("lists", "lists-empty", "zero-kind"):
+        data = convert(fake.STATES[name](), {}, {})
+        assert data["roles"], name
+    lists = fake.lists_view()
+    assert [r.name for r in lists.roles] == ["lockin", "sources[0]", "sources[1]"]
+    assert [r.hold_only for r in lists.roles] == [True, False, False]
+    assert lists.roles[1].held == (0.5, "V")
+    assert fake.zero_kind_view().roles[0].zero == -1.0
+    (box,) = lists.instruments
+    assert [name for name, _ in box.channel_kinds] == list(box.channels)
+    assert len(box.channels) == 9
+
+
+# slots
+
+
+@pytest.mark.parametrize(
+    ("slot", "args", "method", "expected"),
+    [
+        (
+            "addChannel",
+            ("sources", "lockin1:aux3"),
+            "add_channel",
+            ("sources", "lockin1:aux3"),
+        ),
+        ("removeChannel", ("sources", 1), "remove_channel", ("sources", 1)),
+        ("moveChannel", ("sources", 0, 1), "move_channel", ("sources", 0, 1)),
+    ],
+)
+def test_the_list_slots_call_the_core(
+    bench_set: Set,
+    fake_live: FakeFactory,
+    slot: str,
+    args: tuple,
+    method: str,
+    expected: tuple,
+) -> None:
+    live = live_with(bench_set, fake_live)
+    refused = seen(bench_set.bench.refused)
+    done = seen(bench_set.bench.done)
+    getattr(bench_set.bench, slot)(*args)
+    assert live.called(method) == [expected]
+    assert refused == [] and done == [(slot,)]
+
+
+@pytest.mark.parametrize(
+    ("slot", "args", "method"),
+    [
+        ("addChannel", ("sources", "lockin1:aux3"), "add_channel"),
+        ("removeChannel", ("sources", 1), "remove_channel"),
+        ("moveChannel", ("sources", 0, 1), "move_channel"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("code", "detail", "shown"),
+    [
+        ("not-found", "sources[7]", "sources[7]"),
+        ("unknown-channel", "lockin1:zz", "lockin1:zz"),
+        ("wrong-kind", "lockin1", "lockin1"),
+        ("taken", "sources[0]", "sources[0]"),
+        ("in-run", "sources", "sources"),
+        ("busy", "zeroing", "zeroing"),
+        (
+            "held",
+            ("sources[0]", "lockin1:aux1", 0.5, "V"),
+            "sources[0] lockin1:aux1 0.5 V",
+        ),
+        ("output-not-zero", ("sources[0]", 0.5), "sources[0] 0.5"),
+        ("not-saved", "disk full", "disk full"),
+    ],
+)
+def test_a_refused_list_change_reaches_refused_with_its_action(
+    bench_set: Set,
+    fake_live: FakeFactory,
+    slot: str,
+    args: tuple,
+    method: str,
+    code: str,
+    detail: object,
+    shown: str,
+) -> None:
+    live = live_with(bench_set, fake_live)
+    refused = seen(bench_set.bench.refused)
+    live.refuse[method] = BenchRefused(code, detail)
+    getattr(bench_set.bench, slot)(*args)
+    assert refused == [(slot, code, shown)]
+
+
+def test_a_changed_list_forgets_the_text_typed_in_its_fields(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    """The places move when a channel is added, removed or moved: what a refused field
+    still shows would then sit under another channel."""
+    live = live_with(bench_set, fake_live)
+    bench = bench_set.bench
+    live.refuse["set_limit"] = BenchRefused("invalid", "not-a-number")
+    bench.setLimit("sources[1]", "max_step", "abc")
+    bench.setLimit("lockin", "max_frequency", "abc")
+    assert bench.roles[2]["limits"][1]["text"] == "abc"
+    del live.refuse["set_limit"]
+    bench.removeChannel("sources", 0)
+    assert bench.roles[2]["limits"][1]["text"] != "abc"
+    assert bench.roles[0]["limits"][0]["text"] == "abc"  # another role: kept
+
+
+def test_the_list_slots_say_closed_when_there_is_no_bench(bench_set: Set) -> None:
+    refused = seen(bench_set.bench.refused)
+    bench_set.bench.addChannel("sources", "lockin1:aux3")
+    bench_set.bench.removeChannel("sources", 0)
+    bench_set.bench.moveChannel("sources", 0, 1)
+    assert [r[:2] for r in refused] == [
+        ("addChannel", "closed"),
+        ("removeChannel", "closed"),
+        ("moveChannel", "closed"),
+    ]
+
+
+# held channels and leaving
+
+
+def held(**changes: Any) -> HeldChannel:
+    base = HeldChannel("lockin1", "aux1", 0.5, "V", "r1", "sources[0]")
+    return replace(base, **changes)
+
+
+def test_the_held_channels_are_a_property_read_from_the_core(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    live = live_with(bench_set, fake_live)
+    bench = bench_set.bench
+    assert bench.held == []
+    changes = seen(bench.heldChanged)
+    live.held_channels = [
+        held(),
+        held(channel=None, value=None, unit="Hz", run="r2", role="x"),
+    ]
+    live.fire("roles")
+    until(lambda: bench.held, what="the held list")
+    assert bench.held == [
+        {
+            "instrument": "lockin1",
+            "channel": "aux1",
+            "role": "sources[0]",
+            "value": "0.500",
+            "unit": "V",
+            "run": "r1",
+        },
+        {
+            "instrument": "lockin1",
+            "channel": "",
+            "role": "x",
+            "value": DASH,
+            "unit": "Hz",
+            "run": "r2",
+        },
+    ]
+    assert changes
+    live.held_channels = []  # taken back (a Zero, or a hand set)
+    live.fire("roles")
+    until(lambda: bench.held == [], what="the list to empty")
+
+
+def test_a_zero_still_works_on_a_held_role(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    live = live_with(bench_set, fake_live)
+    refused = seen(bench_set.bench.refused)
+    bench_set.bench.zero()
+    assert live.called("zero") == [()] and refused == []
+    assert convert(fake.lists_view(), {}, {})["canZero"] is True
+
+
+def test_leaving_asks_while_a_channel_is_held(
+    bench_set: Set, fake_live: FakeFactory
+) -> None:
+    live = live_with(bench_set, fake_live)
+    bench = bench_set.bench
+    assert bench.held_now() == []
+    live.held_channels = [held()]
+    live.fire("roles")
+    until(lambda: bench.held, what="the held list")
+    (entry,) = bench.held_now()
+    assert (entry["role"], entry["value"], entry["unit"]) == (
+        "sources[0]",
+        "0.500",
+        "V",
+    )
+    assert bench.leaving_asks() is True
+    live.held_channels = []
+    live.fire("roles")
+    until(lambda: not bench.held, what="the held list to empty")
+    assert bench.held_now() == [] and bench.leaving_asks() is False
+
+
+def test_nothing_is_held_where_there_is_no_bench(bench_set: Set) -> None:
+    assert bench_set.bench.held == []
+    assert bench_set.bench.held_now() == []
+    assert bench_set.bench.leaving_asks() is False

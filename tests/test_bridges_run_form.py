@@ -50,9 +50,10 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
     experiment = run_set.run.experiment
     assert experiment["ref"] == REF and experiment["name"] == "Transfer curve"
     assert experiment["plugin"] == "plug"
-    assert experiment["roles"] == [
-        {"name": "gate", "kind": "SourceMeter"},
-        {"name": "drain", "kind": "SourceMeter"},
+    # the roles keep their name and kind and gain the M6.4 keys (test_bridges_run_roles.py)
+    assert [(r["name"], r["kind"]) for r in experiment["roles"]] == [
+        ("gate", "SourceMeter"),
+        ("drain", "SourceMeter"),
     ]
     assert experiment["plots"] == [{"x": "vg", "y": "ids"}]
     by_name = {p["name"]: p for p in experiment["parameters"]}
@@ -83,6 +84,8 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
         "max",
         "choices",
         "default",
+        "group",
+        "when",
     }
 
 

@@ -270,13 +270,18 @@ class Flow:
             SLOW,
         )
         self.shown.settle()
+        # The rows come in the order the plugins answered, which varies from run to
+        # run; only the source meter's SIM::1 can take the roles, so it is the one picked.
+        row = [f["address"] for f in self.bench.found].index("SIM::1")
         if keys:
             self.tab_to(lambda: self.focus_in("foundRow"), "the found row")
+            for _ in range(row):  # the rows take focus in the order they are listed
+                self.key(Qt.Key.Key_Tab)
             self.key(Qt.Key.Key_Space)
             self.tab_to(lambda: self.focus_in("instrumentNameInput"), "the name field")
             self.key(Qt.Key.Key_Return)
         else:
-            self.click("foundRow")
+            self.click("foundRow", row)
             self.click("addConfirm")
         self.wait(lambda: len(self.bench.instruments) == 1, "the instrument is added")
         self.wait(lambda: self.closed("addInstrumentSheet"), "the sheet closed")

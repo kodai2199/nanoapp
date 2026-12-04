@@ -16,6 +16,7 @@ from nanoapp_core.live import (
     Choice,
     InstrumentView,
     LimitView,
+    ListView,
     NotSafe,
     Problem,
     ReadingView,
@@ -39,6 +40,9 @@ ACTIONS = (
     "search",
     "cancel_search",
     "bind",
+    "add_channel",
+    "remove_channel",
+    "move_channel",
     "set_limit",
     "warn",
     "accept",
@@ -61,6 +65,7 @@ class StillLive:
         self.calls: list[tuple[Any, ...]] = []
         self.open_gate: threading.Event | None = None
         self.close_gate: threading.Event | None = None
+        self.held_channels: list[Any] = []  # what `held()` answers
         self.not_safe: tuple[Any, ...] = ()
         self.zero_not_safe: tuple[Any, ...] = ()
         self.zero_gate: threading.Event | None = (
@@ -88,6 +93,9 @@ class StillLive:
         self._zeroed = tuple(self.zero_not_safe)
         if "on_change" in self.kwargs:  # the core says so when a zero begins
             self.kwargs["on_change"](frozenset({"zero"}))
+
+    def held(self) -> list[Any]:
+        return list(self.held_channels)
 
     def view(self) -> BenchView:
         if self._zeroed is None or self.current.zero.state == "running":
@@ -539,6 +547,183 @@ def stuck_view() -> BenchView:
     return not_safe_view()
 
 
+# The simulated SR830 lock-in: one instrument, each channel with the kinds it plays.
+LOCKIN_KINDS = (
+    ("ref", ("LockIn", "FrequencySource")),
+    *((f"aux{n}", ("DCSource",)) for n in range(1, 5)),
+    *((f"in{n}", ("Voltmeter",)) for n in range(1, 5)),
+)
+KIND_LABELS = (
+    ("LockIn", {"en": "Lock-in", "it": "Lock-in"}),
+    ("FrequencySource", {"en": "Frequency source", "it": "Sorgente di frequenza"}),
+    ("DCSource", {"en": "DC source", "it": "Sorgente DC"}),
+    ("Voltmeter", {"en": "Voltmeter", "it": "Voltmetro"}),
+)
+DC = dict(KIND_LABELS)["DCSource"]
+SOURCE_LIMITS = (
+    LimitView("max_level", "V", 5.0),
+    LimitView("max_step", "V", 0.1),
+    LimitView("step_delay", "s", 0.05),
+)
+
+
+def lockin(**changes: Any) -> InstrumentView:
+    base = InstrumentView(
+        name="lockin1",
+        driver="sim-lock-in",
+        driver_name="SR830 lock-in (simulated)",
+        address="SIM830::1",
+        simulated=True,
+        state="connected",
+        reason=None,
+        identity=None,
+        channels=tuple(name for name, _ in LOCKIN_KINDS),
+        in_use=True,
+        problem=None,
+        channel_kinds=LOCKIN_KINDS,
+        kind_labels=KIND_LABELS,
+    )
+    return replace(base, **changes)
+
+
+def dc_choices(name: str, owners: dict[str, str]) -> tuple[Choice, ...]:
+    """The channels of the lock-in a DC source may take (`owners`: channel -> role)."""
+    return tuple(
+        Choice(
+            f"lockin1:aux{n}",
+            "lockin1",
+            f"aux{n}",
+            owners.get(f"lockin1:aux{n}")
+            if owners.get(f"lockin1:aux{n}") != name
+            else None,
+        )
+        for n in range(1, 5)
+    )
+
+
+def lockin_ref(**changes: Any) -> RoleView:
+    """The reference: a lock-in kind that only holds, so it never blocks anything."""
+    base = RoleView(
+        name="lockin",
+        kind="LockIn",
+        needed_by=("Lock-in sweep",),
+        channel="lockin1:ref",
+        choices=(Choice("lockin1:ref", "lockin1", "ref", None),),
+        missing=None,
+        limits=(LimitView("max_frequency", "Hz", 1000.0),),
+        limits_state="set",
+        accepted=False,
+        warning_remaining=None,
+        readings=(
+            ReadingView("x", "V", 0.0012, READ_AT),
+            ReadingView("y", "V", 0.0003, READ_AT),
+            ReadingView("r", "V", 0.0012, READ_AT),
+            ReadingView("phase", "deg", 14.0, READ_AT),
+        ),
+        setting=None,
+        can_set=False,
+        cannot_set_why="no-setting",
+        walk=None,
+        kind_methods=("read_x", "read_y", "read_r", "read_phase"),
+        role="lockin",
+        hold_only=True,
+        kind_label=dict(KIND_LABELS)["LockIn"],
+    )
+    return replace(base, **changes)
+
+
+def source(number: int, /, **changes: Any) -> RoleView:
+    """One channel of the `sources` list (sources[number], on aux<number + 1>)."""
+    owners = {"lockin1:aux1": "sources[0]", "lockin1:aux2": "sources[1]"}
+    name = f"sources[{number}]"
+    value = 0.0
+    base = RoleView(
+        name=name,
+        kind="DCSource",
+        needed_by=("Lock-in sweep",),
+        channel=f"lockin1:aux{number + 1}",
+        choices=dc_choices(name, owners),
+        missing=None,
+        limits=SOURCE_LIMITS,
+        limits_state="set",
+        accepted=False,
+        warning_remaining=None,
+        readings=(ReadingView("level", "V", value, READ_AT),),
+        setting=SettingView("level", "V"),
+        can_set=True,
+        cannot_set_why=None,
+        walk=None,
+        kind_methods=("set_level", "level"),
+        role="sources",
+        index=number,
+        kind_label=DC,
+    )
+    return replace(base, **changes)
+
+
+def lists_view() -> BenchView:
+    """A list role of two sources, the first left held at 0.50 V by a run (it blocks), and
+    a hold-only reference."""
+    held = source(
+        0,
+        output=0.5,
+        held=(0.5, "V"),
+        readings=(ReadingView("level", "V", 0.5, READ_AT),),
+    )
+    return view(
+        instruments=(lockin(),),
+        roles=(lockin_ref(), held, source(1)),
+        lists=(ListView("sources", "DCSource", 1, 6, ("Lock-in sweep",), 2, DC),),
+        drivers=(
+            driver(
+                plugin="sim-lock-in",
+                driver="sim-lock-in",
+                name="SR830 lock-in (simulated)",
+                channels=tuple(name for name, _ in LOCKIN_KINDS),
+                kinds=("LockIn", "FrequencySource", "DCSource", "Voltmeter"),
+            ),
+        ),
+    )
+
+
+def lists_empty_view() -> BenchView:
+    """The same list with no channel yet: the role stands alone, without a place."""
+    empty = source(
+        0,
+        name="sources",
+        channel=None,
+        index=None,
+        limits=tuple(LimitView(n.name, n.unit, None) for n in SOURCE_LIMITS),
+        limits_state="none",
+        readings=(ReadingView("level", "V", None, None),),
+        can_set=False,
+        cannot_set_why="not-bound",
+        choices=dc_choices("sources", {}),
+    )
+    return replace(
+        lists_view(),
+        roles=(lockin_ref(), empty),
+        lists=(ListView("sources", "DCSource", 1, 6, ("Lock-in sweep",), 0, DC),),
+    )
+
+
+def zero_kind_view() -> BenchView:
+    """A channel whose kind calls -1 V its zero: set there, it is not away from zero."""
+    return view(
+        roles=(
+            role(
+                "gate",
+                "smu1:a",
+                kind="BiasSource",
+                output=-1.0,
+                zero=-1.0,
+                readings=(ReadingView("voltage", "V", -1.0, READ_AT),),
+            ),
+            role("drain", "smu1:b"),
+        )
+    )
+
+
 # Every state of the bench screen, by name. The pictures, the focus and the language tests
 # all go through this list, so a state added here is drawn and tested everywhere, and
 # `tests/test_bench_fake.py` holds each to what the core can say.
@@ -561,4 +746,7 @@ STATES: dict[str, Callable[[], BenchView]] = {
     "back": back_view,
     "stuck": stuck_view,
     "problem": problem_view,
+    "lists": lists_view,
+    "lists-empty": lists_empty_view,
+    "zero-kind": zero_kind_view,
 }

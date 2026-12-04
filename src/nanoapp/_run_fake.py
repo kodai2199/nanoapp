@@ -11,6 +11,7 @@ bridge, not of a control: the scene says what the sheet should be (`leaving`), a
 asks the question the way a way out does, once the run and the queue were read.
 """
 
+import hashlib
 import math
 import time
 from collections.abc import Callable, Mapping
@@ -21,12 +22,15 @@ from typing import Any
 
 from nanoapp_core import names
 from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import Entry, QueueView, RunQueue
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
 RESISTANCE = "resistance-time:resistance:resistance"
+LOCKIN = "lockin-sweep:lockin_sweep:lockin_sweep"
+PULSES = "gate-pulses:gate_pulses:gate_pulses"
 RUN = "r12"
 TOTAL = 81
 FOLDER = Path(
@@ -110,6 +114,215 @@ def unreadable_offer() -> Offer:
         (), (), {}, (), (), (),
         'The manifest is not valid: line 14, expected "," or "}". This plugin cannot be opened.',
     )  # fmt: skip
+
+
+def lockin_declared() -> dict[str, Any]:
+    """The manifest block of a lock-in sweep, as the test plugin `lockin-sweep` declares it: one
+    lock-in, a list of sources (use, value, start, stop, points with `when`), an optional meter,
+    two parameter groups, and a layout the worker gives."""
+    when_fixed = {"name": "use", "values": ["fixed"]}
+    when_axis = {"name": "use", "values": ["inner", "outer"]}
+    return {
+        "entry": "lockin_sweep:lockin_sweep",
+        "kind": "experiment",
+        "format": 2,
+        "name": {"en": "Lock-in sweep", "it": "Sweep lock-in"},
+        "roles": [
+            {
+                "name": "lockin",
+                "kind": "LockIn",
+                "methods": ["read_x"],
+                "label": {"en": "Lock-in", "it": "Lock-in"},
+            },
+            {
+                "name": "sources",
+                "kind": "DCSource",
+                "methods": ["set_level"],
+                "shape": "list",
+                "max": 6,
+                "label": {"en": "Sources", "it": "Sorgenti"},
+                "settings": [
+                    {
+                        "name": "use",
+                        "type": "str",
+                        "default": "fixed",
+                        "choices": ["fixed", "inner", "outer"],
+                        "label": {"en": "Use", "it": "Uso"},
+                    },
+                    {
+                        "name": "value",
+                        "type": "float",
+                        "unit": "V",
+                        "default": 0.0,
+                        "label": {"en": "Value", "it": "Valore"},
+                        "when": when_fixed,
+                    },
+                    {
+                        "name": "start",
+                        "type": "float",
+                        "unit": "V",
+                        "default": 0.0,
+                        "label": {"en": "Start", "it": "Inizio"},
+                        "when": when_axis,
+                    },
+                    {
+                        "name": "stop",
+                        "type": "float",
+                        "unit": "V",
+                        "default": 1.0,
+                        "label": {"en": "Stop", "it": "Fine"},
+                        "when": when_axis,
+                    },
+                    {
+                        "name": "points",
+                        "type": "int",
+                        "default": 11,
+                        "min": 2,
+                        "max": 201,
+                        "label": {"en": "Points", "it": "Punti"},
+                        "when": when_axis,
+                    },
+                ],
+            },
+            {
+                "name": "meter",
+                "kind": "Voltmeter",
+                "methods": ["read_voltage"],
+                "shape": "optional",
+                "label": {"en": "Meter", "it": "Voltmetro"},
+            },
+        ],
+        "layout": True,
+        "check": True,
+        "confirm": True,
+        "parameters": list(lockin_parameters()),
+    }
+
+
+def lockin_parameters() -> tuple[dict[str, Any], ...]:
+    """The lock-in sweep's parameters: Reference (open) and Timing (folded)."""
+    return (
+        {
+            "name": "frequency",
+            "type": "float",
+            "unit": "Hz",
+            "default": 137.0,
+            "min": 0.001,
+            "max": 102000.0,
+            "group": "Reference",
+            "label": {"en": "Frequency", "it": "Frequenza"},
+        },
+        {
+            "name": "harmonic",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "max": 19999,
+            "group": "Reference",
+            "label": {"en": "Harmonic", "it": "Armonica"},
+        },
+        {
+            "name": "tau",
+            "type": "float",
+            "unit": "s",
+            "default": 0.1,
+            "min": 0.0,
+            "group": {"en": "Timing", "it": "Tempi"},
+            "folded": True,
+            "label": {"en": "Time constant", "it": "Costante di tempo"},
+        },
+        {
+            "name": "wait",
+            "type": "float",
+            "unit": "s",
+            "default": 0.0,
+            "min": 0.0,
+            "group": {"en": "Timing", "it": "Tempi"},
+            "folded": True,
+            "label": {"en": "Wait at each point", "it": "Attesa a ogni punto"},
+        },
+    )
+
+
+def lockin_layout() -> dict[str, Any]:
+    """The layout a lock-in sweep's worker gives: the columns the run writes."""
+    return {
+        "columns": [
+            {"name": "gate", "unit": "V"},
+            {"name": "X", "unit": "V", "label": {"en": "X", "it": "X"}},
+            {"name": "Y", "unit": "V"},
+        ],
+        "plots": [("gate", "X")],
+    }
+
+
+def lockin_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+    """A lock-in sweep: a lock-in, a list of sources, an optional meter."""
+    return Offer(
+        ref=LOCKIN,
+        name={"en": "Lock-in sweep", "it": "Sweep lock-in"},
+        plugin="lockin-sweep",
+        version="0.1.0",
+        folder=Path("/plugins/lockin-sweep"),
+        roles=(("lockin", "LockIn"), ("sources", "DCSource"), ("meter", "Voltmeter")),
+        parameters=lockin_parameters(),
+        columns={"gate": "V", "X": "V", "Y": "V"},
+        plots=(("gate", "X"),),
+        in_name=(),
+        blockers=blockers,
+    )
+
+
+PULSES_TEXT = b"-20\n-10\n0\n10\n20\n"
+PULSES_LINES = (
+    {"en": "Applies 412 gate values from gate-pulses.csv",
+     "it": "Applica 412 valori di gate da gate-pulses.csv"},
+    {"en": "Takes about 3 min", "it": "Dura circa 3 min"},
+    {"en": "Gate and drain outputs will be on",
+     "it": "Le uscite gate e drain saranno accese"},
+)  # fmt: skip
+
+
+def pulses_parameters() -> tuple[dict[str, Any], ...]:
+    """The gate pulses' parameters: a file of values to apply, and the wait after each."""
+    return (
+        {"name": "table", "type": "file", "suffixes": [".csv"], "max_kb": 64,
+         "label": {"en": "Gate values", "it": "Valori di gate"}},
+        {"name": "wait", "type": "float", "unit": "s", "default": 0.1, "min": 0.0,
+         "label": {"en": "Wait after each", "it": "Attesa dopo ciascuno"}},
+    )  # fmt: skip
+
+
+def pulses_declared() -> dict[str, Any]:
+    """The manifest block of the gate pulses: a file parameter, a check, and a `confirm`."""
+    return {
+        "entry": "gate_pulses:gate_pulses",
+        "kind": "experiment",
+        "format": 2,
+        "name": {"en": "Gate pulses", "it": "Impulsi di gate"},
+        "roles": [],
+        "layout": True,
+        "check": True,
+        "confirm": True,
+        "parameters": list(pulses_parameters()),
+    }  # fmt: skip
+
+
+def pulses_offer() -> Offer:
+    """Gate pulses from a file: one file parameter, and a summary to confirm."""
+    return Offer(
+        ref=PULSES,
+        name={"en": "Gate pulses", "it": "Impulsi di gate"},
+        plugin="gate-pulses",
+        version="0.1.0",
+        folder=Path("/plugins/gate-pulses"),
+        roles=(),
+        parameters=pulses_parameters(),
+        columns={"gate": "V", "ids": "A"},
+        plots=(("gate", "ids"),),
+        in_name=(),
+        blockers=(),
+    )
 
 
 def curve(count: int) -> tuple[dict[str, float], ...]:
@@ -238,6 +451,12 @@ class Scene:
     leaving: str = (
         ""  # what `Run.leaving` says after `Seams.drive`: asking, stopping, stuck
     )
+    declared: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    layout: Mapping[str, Any] | None = (
+        None  # what the worker's `form` gives, when asked
+    )
+    confirm: tuple = ()  # the lines the plugin's `confirm` gives (`StillControl.confirm`)
+    file: Mapping[str, Any] | None = None  # a file in the form, changed on disk
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
@@ -387,6 +606,20 @@ STATES: dict[str, Callable[[], Scene]] = {
         (transfer_offer((Blocker("preparing", ("transfer-curve",)),)),)
     ),
     "form": lambda: _form(),
+    "lockin-form": lambda: Scene(
+        (lockin_offer(), resistance_offer()),
+        opened=LOCKIN,
+        declared={LOCKIN: lockin_declared()},
+        layout=lockin_layout(),
+        bench="lists",  # the lock-in, a list of two sources (one held) and no meter yet
+    ),
+    "confirm-form": lambda: Scene(
+        (pulses_offer(), transfer_offer()),
+        opened=PULSES,
+        declared={PULSES: pulses_declared()},
+        confirm=PULSES_LINES,
+        file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
+    ),
     "form-wrong": lambda: _form(vds=2.0),
     "form-blocked": lambda: _form((Blocker("no-limits", ("gate",)),), bench="warning"),
     "form-away": lambda: _form(
@@ -519,6 +752,23 @@ class StillControl:
             if problem is not None:
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
+
+    def declared(self, ref: str) -> Mapping[str, Any] | None:
+        return self.scene.declared.get(ref)
+
+    def form(self, request: Request) -> FormResult:
+        """What the form shows: the problems `check` finds (one per field), and the scene's layout."""
+        _, problems, _ = self.check(request)
+        found = tuple(
+            {"field": name, "message": code, "code": code, "detail": detail}
+            for name, (code, detail) in problems.items()
+        )
+        return FormResult(found, self.scene.layout, None, request)
+
+    def confirm(self, request: Request) -> ConfirmResult:
+        """What Before this run shows: the scene's lines."""
+        self.calls.append(("confirm", request))
+        return ConfirmResult(tuple(self.scene.confirm), request=request)
 
     def folder_name(self, request: Request) -> str:
         found = self._find(request.experiment)
@@ -714,6 +964,8 @@ class Seams:
         does (`gate`, Leave, then, when the run will not end, the late "Leave anyway");
         wait for `driven(run)`. Call it once the run and the queue were read.
         Its clock is frozen, the stop taking 11 s of it."""
+        if self.scene.confirm:
+            self._ask(run)
         want = self.scene.leaving
         if not want:
             return
@@ -728,8 +980,27 @@ class Seams:
         if want == "stuck":
             run.leaveAnyway()
 
+    def _ask(self, run: Any) -> None:
+        """Before this run on `run`: the form holds the scene's file, read from a disk that has
+        changed since (no file is read or written here), and Start is pressed: the dialog asks
+        the control, which answers the scene's lines."""
+        form = run._form
+        if self.scene.file is not None and form is not None:
+            data = PULSES_TEXT
+            form.values["table"] = {
+                **self.scene.file,
+                "data": data,
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
+            form.disk["table"] = (0, len(data))
+            form.changed.add("table")
+            run._files_moved(form)
+        run.start()
+
     def driven(self, run: Any) -> bool:
         """True once `run` says what the scene's leaving state promises."""
+        if self.scene.confirm and not (run.confirming and run.confirmation):
+            return False
         want = self.scene.leaving
         if not want:
             return True

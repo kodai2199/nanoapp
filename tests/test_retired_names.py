@@ -150,6 +150,55 @@ ALLOWED: list[Allowed] = [
         r"USERPROFILE|userprofile|\bprofile\b",
         "Windows' own user profile folder (`USERPROFILE`), which holds Documents",
     ),
+    Allowed(
+        r"\.py$",
+        r"\.groups\(\)",
+        "the match method of the standard library's `re` (`match.groups()`)",
+    ),
+    Allowed(
+        r"^src/nanoapp/guide/(en|it)/",
+        r"dependency-groups|<code>dev</code> (group|del)|gruppo <code>dev</code>",
+        "uv's dependency groups (`[dependency-groups]`, the `dev` group): the tool's word, in the SDK pages",
+    ),
+    # A form's parameters sit under a heading, a "group" (M6.4 F10: `Param(group=...)`, `Group(text,
+    # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
+    # project sense of the word.
+    Allowed(
+        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|__init__)\.py|public_names\.txt|"
+        r"tests/test_(params|settings|file_param|group_folded)\.py)$",
+        r"(?i)group",
+        "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
+    ),
+    Allowed(
+        r"^packages/nanoapp-core/tests/plugins/lockin-sweep/(lockin_sweep\.py|pyproject\.toml)$",
+        r"\bgroup\s*=",
+        "a test plugin's parameter group: `Param(group=...)` and the manifest key `group` (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/_run_fake\.py$",
+        r"\"group\":|parameter groups",
+        "the manifest key `group` of a parameter, as the run fake's form gives it (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/bridges/run\.py$",
+        r"(?i)\bgroups?\b|_groups?\b|_group_name",
+        "the form's parameter groups and the key `group` the Run bridge sends to QML (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/bridges/experiments\.py$",
+        r"settings and groups",
+        "the form's parameter groups, part of the manifest block the bridge reads (M6.4 F10)",
+    ),
+    Allowed(
+        r"^tests/test_bridges_run_(roles|form)\.py$",
+        r"(?i)group",
+        "the form's parameter groups and the key `group` of a parameter (M6.4 F10)",
+    ),
+    Allowed(
+        r"^specs/(m6_4_[^/]*|roadmap)\.html$",
+        r"(?i)\bgroups?\b",
+        "M6.4's groups: headings a form collects its parameters under (F10), not a line of work",
+    ),
 ]
 
 

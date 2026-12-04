@@ -28,13 +28,13 @@ from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, U
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import column_label, in_language
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.plot import PlotFeed
+from nanoapp.plot import BuiltPlot, MapSpec, plot_spec
 
 log = logging.getLogger("nanoapp.runs")
 
@@ -333,6 +333,11 @@ def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
     return (x, y, log_y) if isinstance(x, str) and isinstance(y, str) else None
 
 
+def _values(table: Any, name: str) -> list[Any]:
+    """A column as it is stored (the values a family tells its curves apart by)."""
+    return table.column(name).to_pylist() if name in table.column_names else []
+
+
 def _numbers(table: Any, name: str) -> list[float]:
     """A column as floats; what is no number (text, missing) is NaN, which the plot leaves out."""
     if name not in table.column_names:
@@ -397,6 +402,27 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
                 "simulated": item.get("simulated") is True,
                 "noLimits": name in names_without_limits
                 or f"{name}:{channel}" in names_without_limits,
+            }
+        )
+    return found
+
+
+def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The record's roles in the run form's `picks` shape: role -> [{channel, settings,
+    atEnd}], a list role's items in order (`sources[0]`, `sources[1]` are `sources`)."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for row in record.get("roles") or ():
+        if not isinstance(row, Mapping) or not row.get("name"):
+            continue
+        owner, channel = row.get("instrument"), row.get("channel")
+        if not owner:
+            continue
+        settings = row.get("settings")
+        found.setdefault(str(row["name"]).partition("[")[0], []).append(
+            {
+                "channel": str(owner) if channel is None else f"{owner}:{channel}",
+                "settings": dict(settings) if isinstance(settings, Mapping) else {},
+                "atEnd": str(row.get("at_end") or ""),
             }
         )
     return found
@@ -502,21 +528,24 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
             )
     plots = []
     for plot in record.get("plots") or ():
-        spec = _plot_spec(plot)
+        spec = plot_spec(plot)
         if spec is None:
             continue
-        x, y, log_y = spec
+        if isinstance(spec, MapSpec):
+            names, by = [spec.x, spec.y, spec.z], None
+        else:
+            by = spec.by
+            names = [spec.x, *spec.ys, *([by] if by else [])]
         plots.append(
             {
-                "title": f"{y} / {x}",
-                "x": x,
-                "y": y,
-                "xUnit": units.get(x, ""),
-                "yUnit": units.get(y, ""),
+                "spec": spec,
+                "units": units,
                 "labels": labels,  # as recorded: a text or one per language
-                "logY": log_y,
-                "xs": _numbers(table, x),
-                "ys": _numbers(table, y),
+                "columns": {
+                    name: _values(table, name) if name == by else _numbers(table, name)
+                    for name in dict.fromkeys(names)
+                    if name in table.column_names
+                },
             }
         )
     error = _first_line(str(record.get("error") or ""))
@@ -677,6 +706,9 @@ class Runs(Bridge):
     valuesWanted = Signal(
         str, "QVariantMap", str
     )  # experiment, parameter values, sample
+    # the same and the record's picks: role -> [{channel, settings, atEnd}] (only when the
+    # record has roles; the plain signal comes first, always)
+    valuesWantedWithRoles = Signal(str, "QVariantMap", str, "QVariantMap")
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -699,7 +731,7 @@ class Runs(Bridge):
         self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_folder: Path | None = None
         self._opening: Path | None = None  # the run an open job in flight reads
-        self._plots: list[dict[str, Any]] = []
+        self._plots: list[BuiltPlot] = []
         self._log: list[dict[str, str]] = []
         self._epoch = 0
         self._tokens = {"list": 0, "open": 0}
@@ -764,10 +796,7 @@ class Runs(Bridge):
         return self._opened
 
     def _get_plots(self) -> list:
-        return [
-            {"title": plot["title"], "feed": plot["feed"], "logY": plot["logY"]}
-            for plot in self._plots
-        ]
+        return [built.entry() for built in self._plots]
 
     def _get_log(self) -> list:
         return self._log
@@ -1069,10 +1098,12 @@ class Runs(Bridge):
     def relabel(self) -> None:
         """The app's language changed: the list's and the open run's experiment names and the
         plots' column names in it."""
-        for plot in self._plots:
-            x, y, labels = plot["columns"]
-            plot["feed"].xName = column_label(labels, x, self._context.language)
-            plot["feed"].yName = column_label(labels, y, self._context.language)
+        if self._plots:
+            titles = [built.title() for built in self._plots]
+            for built in self._plots:
+                built.relabel(self._context.language)
+            if titles != [built.title() for built in self._plots]:
+                self.plotsChanged.emit()
         self._rebuild_rows()
         if self._opened and self._opened.get("title") != self._shown_title():
             self._opened = {**self._opened, "title": self._shown_title()}
@@ -1103,26 +1134,17 @@ class Runs(Bridge):
         if found["completed"]:  # the core completed it: its row is out of date
             self.reload()
 
-    def _feed(self, spec: dict[str, Any]) -> dict[str, Any]:
-        feed = PlotFeed(self)
-        feed.logY = spec["logY"]
-        language = self._context.language
-        feed.xName = column_label(spec["labels"], spec["x"], language)
-        feed.xUnit = spec["xUnit"]
-        feed.yName = column_label(spec["labels"], spec["y"], language)
-        feed.yUnit = spec["yUnit"]
-        feed.append(spec["xs"], spec["ys"])
-        feed.flush()
-        return {
-            "title": spec["title"],
-            "feed": feed,
-            "logY": spec["logY"],
-            "columns": (spec["x"], spec["y"], spec["labels"]),
-        }
+    def _feed(self, item: dict[str, Any]) -> BuiltPlot:
+        built = BuiltPlot(
+            item["spec"], item["labels"], item["units"], self._context.language, self
+        )
+        built.append_columns(item["columns"])
+        built.flush()  # a saved run is drawn at once
+        return built
 
     def _drop_plots(self) -> None:
-        for plot in self._plots:
-            plot["feed"].deleteLater()
+        for built in self._plots:
+            built.delete()
         self._plots = []
 
     def _clear_opened(self) -> None:
@@ -1320,7 +1342,11 @@ class Runs(Bridge):
             for item in record.get("parameters") or ()
             if isinstance(item, Mapping) and "name" in item
         }
-        self.valuesWanted.emit(ref, values, str(record.get("sample") or ""))
+        sample = str(record.get("sample") or "")
+        self.valuesWanted.emit(ref, values, sample)
+        roles = _picks_of(record)
+        if roles:
+            self.valuesWantedWithRoles.emit(ref, values, sample, roles)
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

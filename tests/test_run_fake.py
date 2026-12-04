@@ -15,7 +15,7 @@ from tests.queue_support import QueueSet
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
 PROMISED = (
-    "none list preparing form form-wrong form-blocked form-away starting running "
+    "none list preparing form lockin-form confirm-form form-wrong form-blocked form-away starting running "
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
     "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck"
@@ -26,7 +26,10 @@ FINAL = ("done", "aborted", "failed")
 # name: (the run's state, points drawn in each plot)
 RUNS: dict[str, tuple[str, int]] = {
     **{name: ("idle", 0) for name in "none list preparing form form-wrong".split()},
-    **{name: ("idle", 0) for name in "form-blocked form-away queue-idle".split()},
+    **{
+        name: ("idle", 0)
+        for name in "form-blocked form-away queue-idle lockin-form confirm-form".split()
+    },
     "starting": ("starting", 0),
     "running": ("running", 47),
     "running-noprogress": ("running", 47),
@@ -493,3 +496,29 @@ def test_the_fake_transfer_curve_carries_the_real_plugins_labels() -> None:
     assert labels["settle"]["it"] == "Tempo di assestamento"
     assert offer.name["it"] == "Curva di trasferimento"
     assert offer.column_labels["ids"] == {"en": "Ids", "it": "Ids"}
+
+
+def test_the_lockin_form_goes_with_a_bench_that_offers_its_roles() -> None:
+    scene = run_fake.STATES["lockin-form"]()
+    assert scene.bench == "lists"
+    bench = bench_fake.STATES[scene.bench]()
+    offered = {role.role or role.name for role in bench.roles}
+    wanted = {name for name, _ in scene.offers[0].roles if name != "meter"}  # optional
+    assert wanted <= offered and [lst.role for lst in bench.lists] == ["sources"]
+
+
+def test_the_confirm_form_shows_the_dialog_and_a_changed_file(
+    real_queue_set: QueueSet,
+) -> None:
+    seams = start("confirm-form", real_queue_set)
+    run = real_queue_set.rs.run
+    assert run.confirming is False and run.files == {}
+    seams.drive(run)
+    until(lambda: seams.driven(run), what="the dialog")
+    assert run.confirming is True and len(run.confirmation) == 3
+    assert run.confirmation[0] == "Applies 412 gate values from gate-pulses.csv"
+    entry = run.files["table"]
+    assert entry["name"] == "gate-pulses.csv" and entry["changed"] is True
+    assert run.values["table"] == entry
+    assert seams.controls[-1].calls[-1][0] == "confirm"
+    assert real_queue_set.rs.base.shell.project == "g"

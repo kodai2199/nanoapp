@@ -5,6 +5,7 @@ Nothing is imported or installed: a plugin is known by the ``[tool.nanoapp]`` ta
 """
 
 import dataclasses
+import hashlib
 import sys
 import threading
 import tomllib
@@ -25,9 +26,9 @@ _SYSTEMS = {
     "darwin": "macos",
 }
 _KINDS = ("experiment", "driver")
-# what `find` already read: (folder, system) -> ((mtime_ns, size) of its pyproject.toml, the
-# plugin or None when the folder is not one); a re-sync changes the file and so the stamp
-_cache: dict[tuple[Path, str], tuple[tuple[int, int], Plugin | None]] = {}
+# what `find` already read: (folder, system) -> ((mtime_ns, size, hash) of its pyproject.toml,
+# the plugin or None when the folder is not one); a re-sync changes the file and so the stamp
+_cache: dict[tuple[Path, str], tuple[tuple[int, int, bytes], Plugin | None]] = {}
 _cache_lock = threading.Lock()
 _SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated part.'
 
@@ -84,7 +85,7 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     A sub-folder is a plugin when its ``pyproject.toml`` has a ``[tool.nanoapp]`` table; a
     plugin that cannot be used is listed with its ``problem`` set. The plugin's code is
     never imported. What was read is kept until the folder's ``pyproject.toml`` changes (its
-    mtime or size), so calling this on every form costs a few stats.
+    mtime, size or a hash of its bytes), so calling this on every form parses nothing.
     """
     system = system or current_system()
     found: list[Plugin] = []
@@ -154,11 +155,14 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> Entry:
 def _cached(folder: Path, system: str) -> Plugin | None:
     """The plugin in ``folder`` (None: it is not one), read again only when its manifest file
     changed."""
+    path = folder / "pyproject.toml"
     try:
-        info = (folder / "pyproject.toml").stat()
+        info = path.stat()
+        # the hash sees a same-size rewrite within one mtime tick
+        digest = hashlib.sha1(path.read_bytes(), usedforsecurity=False).digest()
     except OSError:
         return None
-    stamp = (info.st_mtime_ns, info.st_size)
+    stamp = (info.st_mtime_ns, info.st_size, digest)
     with _cache_lock:
         kept = _cache.get((folder, system))
     if kept is not None and kept[0] == stamp:

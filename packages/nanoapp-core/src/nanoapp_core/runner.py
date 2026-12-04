@@ -23,7 +23,7 @@ from pathlib import Path
 
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk._form import _check_each
-from nanoapp_sdk.params import File, check_values
+from nanoapp_sdk.params import File, check_values, file_name_problem
 from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments, names, plugins, table
@@ -387,8 +387,11 @@ class _Run:
         return names
 
     def unstarted(self) -> bool:
-        """The experiment never began: its start was not accepted, or it said it did not."""
-        return not self.live or self.never_started
+        """The experiment never began: its start was not accepted, or it said it did not and
+        no call was routed and no point came (a worker cannot hide a run that did work)."""
+        if not self.live:
+            return True
+        return self.never_started and not self.routed and not self.points_seen
 
     def safe_targets(self) -> list[str]:
         """Instruments `safe` is asked of: every one that began, but for a run that never
@@ -701,8 +704,9 @@ class Runner:
             if _channel_text(instrument, channel) == text:
                 return name
         for name, targets in self._bench.lists.items():
-            if any(_channel_text(*target) == text for target in targets):
-                return name
+            for index, target in enumerate(targets):
+                if _channel_text(*target) == text:
+                    return f"{name}[{index}]"
         return None
 
     def _check(
@@ -753,9 +757,20 @@ class Runner:
                     t for t in offered[pick.role] if _channel_text(*t) == pick.channel
                 )
                 if item.shape == "list":  # the bench's own label of this channel
-                    self._refuse_absent(
-                        f"{item.name}[{offered[item.name].index(target)}]"
-                    )
+                    try:
+                        self._refuse_absent(
+                            f"{item.name}[{offered[item.name].index(target)}]"
+                        )
+                    except Refused as exc:
+                        raise _picks_refused(
+                            [
+                                {
+                                    "field": pick.binding,
+                                    "message": str(exc),
+                                    "code": "absent-instrument",
+                                }
+                            ]
+                        ) from None
                 self._check_pick(item, pick.binding, *target, warned)
                 roles[pick.binding] = target
                 chosen[pick.binding] = pick
@@ -1210,19 +1225,20 @@ class Runner:
             record["parameters"] = self._record_parameters(
                 declared, values, shown, folder
             )
-        except OSError as exc:
+            run.writer = RecordWriter(folder, record)
+        except BaseException as exc:
             # nothing else is in the folder this run made: take it away again
             shutil.rmtree(folder, ignore_errors=True)
             run.folder = None
-            raise Refused(
-                f"The run cannot be saved: could not write the input files in "
-                f"{folder}: {exc.strerror or exc}."
-            ) from None
-        try:
-            run.writer = RecordWriter(folder, record)
-        except RecordError as exc:
-            run.folder = None
-            raise Refused(f"The run cannot be saved: {exc}.") from None
+            run.writer = None
+            if isinstance(exc, RecordError):
+                raise Refused(f"The run cannot be saved: {exc}.") from None
+            if isinstance(exc, OSError):
+                raise Refused(
+                    f"The run cannot be saved: could not write the input files in "
+                    f"{folder}: {exc.strerror or exc}."
+                ) from None
+            raise
         with self._lock:
             self._folder = folder
         self._recording = run
@@ -1477,7 +1493,10 @@ class Runner:
                 f"{', '.join(run.roles) or 'none'}",
             )
         instrument = target[0]
-        run.routed.add(instrument)
+        with self._lock:
+            if run.ending:  # `safe` may be asked already: nothing may follow it
+                raise RemoteError("StaleRun", f"run {run.id!r} is ending")
+            run.routed.add(instrument)
         try:
             return self._instruments.request(
                 instrument,
@@ -2153,30 +2172,12 @@ def _shown_value(value: object) -> object:
     return value.name if isinstance(value, File) else value
 
 
-_RESERVED_FILES = frozenset(
-    {"CON", "PRN", "AUX", "NUL"}
-    | {f"COM{i}" for i in range(1, 10)}
-    | {f"LPT{i}" for i in range(1, 10)}
-)
-
-
-def _file_name_problem(name: str) -> str | None:
-    """Why `name` is not a file name every system takes, or None when it is."""
-    if name.split(".")[0].rstrip(" ").upper() in _RESERVED_FILES:
-        return "is a name Windows keeps for itself"
-    if any(c in '<>:"/\\|?*' or ord(c) < 32 or ord(c) == 127 for c in name):
-        return "has a character a file name cannot have"
-    if name.endswith((".", " ")):
-        return "ends in a dot or a space"
-    return None
-
-
 def _input_name(name: str, taken: set[str]) -> str:
     """The name a file gets in `inputs/`: its own, or `<stem> (2)<suffix>` (then 3, ...) when
     another parameter's file has it; never a path."""
     if name != Path(name).name or name in ("", ".", ".."):
         raise OSError(f"{name!r} is not a plain file name")
-    if (why := _file_name_problem(name)) is not None:
+    if (why := file_name_problem(name)) is not None:
         raise OSError(f"{name!r} {why}")
     stem, suffix = Path(name).stem, Path(name).suffix
     found, number = name, 1

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nanoapp_sdk.params import ParameterError, check_value
+from nanoapp_sdk.params import ParameterError, check_value, file_name_problem
 
 from nanoapp_core import environments, plugins
 from nanoapp_core.declared import role_decls
@@ -418,23 +418,6 @@ def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     return value, None
 
 
-_RESERVED = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])", re.IGNORECASE)
-
-
-def _bad_name(name: str) -> bool:
-    """A file name Windows or a folder path would not take as it stands: empty, a reserved
-    device name (with or without a suffix), one of `<>:"/\\|?*`, a control character, or a
-    trailing dot or space."""
-    return (
-        not name
-        or any(
-            char in '<>:"/\\|?*' or ord(char) < 32 or ord(char) == 127 for char in name
-        )
-        or name[-1] in ". "
-        or _RESERVED.fullmatch(name.partition(".")[0].rstrip(" ")) is not None
-    )
-
-
 def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     """A file parameter's value `{"name", "data", "sha256"}` (a `path` may come with it
     and is ignored): the converted value carries `data` as base64 text, as the worker takes it."""
@@ -447,7 +430,7 @@ def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     ):
         return None, ("wrong-type", ("file",))
     name, data = value["name"], bytes(value["data"])
-    if _bad_name(name):
+    if file_name_problem(name) is not None:
         return None, ("bad-name", (name,))
     suffixes = tuple(spec.get("suffixes") or ())
     if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):

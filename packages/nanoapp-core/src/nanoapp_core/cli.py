@@ -499,7 +499,9 @@ def _roles_of(entry, bench, picks, role_settings, endings):
         name, index = _place(where, "--setting")
         role = decls.get(name)
         if role is None:
-            raise _CliError(f"unknown role '{name}'")
+            raise _CliError(
+                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
+            )
         if role.shape == "list" and index is None:
             raise _CliError(
                 f"--setting: '{name}' takes several channels; give an index: {name}[0]"
@@ -516,8 +518,12 @@ def _roles_of(entry, bench, picks, role_settings, endings):
     for item in endings:
         where, equals, text = item.partition("=")
         name, index = _place(where, "--end")
-        if not (equals and text in ("zero", "hold")) or name not in decls:
+        if not (equals and text in ("zero", "hold")):
             raise _CliError(f"--end needs role[i]=zero|hold; got '{item}'")
+        if name not in decls:
+            raise _CliError(
+                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
+            )
         if decls[name].shape == "list" and index is None:
             raise _CliError(
                 f"--end: '{name}' takes several channels; give an index: {name}[0]"

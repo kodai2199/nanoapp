@@ -406,7 +406,14 @@ def test_points_off_a_declared_grid_are_counted_in_one_warning(
         {"x": 1.0, "y": 50.0, "r": 5.0},
         {"x": 2.4, "y": 0.0, "r": 6.0},  # within one spacing: the nearest cell
     ]
-    plot = {"map": True, "x": "x", "y": "y", "z": "r", "xs": [0, 1, 2], "ys": [0.0]}
+    plot = {
+        "map": True,
+        "x": "x",
+        "y": "y",
+        "z": "r",
+        "xs": [0, 1, 2],
+        "ys": [0.0, 1.0],
+    }
     run = make(tmp_path / "run", points, [plot])
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
         [path] = export(run, ["png"], tmp_path / "out")
@@ -533,3 +540,55 @@ def test_an_empty_cell_is_the_neutral_grey_and_a_full_map_has_none(
 
     assert count(set()) < 1000
     assert count({(1, 1)}) > 50_000
+
+
+# M6.4 fix 4: the off-grid rule, one-value axes, the cell cap
+
+
+def _kept(grid: list[float], xs: list[float]) -> list[int | None]:
+    return export_module._within(grid, xs)
+
+
+def test_a_point_goes_to_its_nearest_cell_on_an_uneven_grid() -> None:
+    assert _kept([0, 1, 10], [4]) == [1]
+    assert _kept([0, 1, 10], [6]) == [2]
+    assert _kept([10, 1, 0], [4]) == [1]  # indices follow the grid as given
+
+
+def test_a_point_past_an_end_is_kept_up_to_that_ends_own_gap() -> None:
+    grid = [0, 1, 10]
+    assert _kept(grid, [-1]) == [0]  # end gap 1
+    assert _kept(grid, [-1.5]) == [None]
+    assert _kept(grid, [19]) == [2]  # end gap 9
+    assert _kept(grid, [19.5]) == [None]
+
+
+def test_a_one_value_axis_keeps_every_point_in_its_cell() -> None:
+    assert _kept([0], [0.0001, -50.0, 3e6]) == [0, 0, 0]
+    _, _, cells, off = export_module._map_grid([0.0001], [0], [7.0], [0], [0])
+    assert cells == [[7.0]] and off == 0
+
+
+def test_a_five_hundred_by_ten_sweep_without_a_grid_still_draws(
+    tmp_path: Path,
+) -> None:
+    points = [
+        {"x": float(i), "y": float(j), "r": float(i + j)}
+        for i in range(500)
+        for j in range(10)
+    ]
+    plot = {"map": True, "x": "x", "y": "y", "z": "r"}
+    run = make(tmp_path / "run", points, [plot])
+    [path] = export(run, ["png"], tmp_path / "out")
+    assert png(path) is not None
+
+
+def test_a_map_past_the_cell_cap_without_a_grid_is_skipped(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    points = [{"x": float(i), "y": float(i), "r": 1.0} for i in range(401)]
+    plot = {"map": True, "x": "x", "y": "y", "z": "r"}
+    run = make(tmp_path / "run", points, [plot])
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
+        assert export(run, ["png"], tmp_path / "out") == []
+    assert any("declare the grid" in r.getMessage() for r in caplog.records)

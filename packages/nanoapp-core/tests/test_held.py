@@ -129,8 +129,9 @@ def test_a_failing_zero_walk_keeps_it_held(make_rig, tmp_path, run):
 def test_set_by_hand_clears_it(make_rig, tmp_path, run):
     bench, _ = held_gate(make_rig, tmp_path, run)
     bench.live.set("gate", "0.3")
-    assert bench.role("gate").held is None and bench.live.held() == []
+    # the hold clears at the walk's first real step, so a set that fails keeps it
     bench.wait_until(lambda v: bench.role("gate").walk is None, what="the walk to end")
+    assert bench.role("gate").held is None and bench.live.held() == []
     assert filemeter.last(tmp_path / "m")["a"] == 0.3
 
 

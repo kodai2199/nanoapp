@@ -425,6 +425,8 @@ class FormCheck:
         )  # guards `_slots` and what is in them, never held long
         self._slots: dict[str, _Slot] = {}
         self._closed = False
+        self._stop_event = threading.Event()  # set by `close`: ends a build in progress
+        self._builds: dict[Path, threading.Lock] = {}  # plugin folder -> its uv sync
 
     # the calls
 
@@ -478,6 +480,7 @@ class FormCheck:
         (it kills its own worker when it ends); later calls are refused with an error."""
         with self._small:
             self._closed = True
+            self._stop_event.set()
             workers = []
             for slot in self._slots.values():
                 if slot.held is not None:
@@ -489,14 +492,19 @@ class FormCheck:
             _stop(worker)
 
     def pids(self) -> list[int]:
-        """The pids of the workers alive now."""
+        """The pids of the workers alive now, one that is still starting included (it
+        is a process to be waited for or ended all the same)."""
         with self._small:
+            workers = []
+            for slot in self._slots.values():
+                if slot.held is not None:
+                    workers.append(slot.held.worker)
+                if slot.starting is not None:
+                    workers.append(slot.starting)
             return [
-                slot.held.worker.pid
-                for slot in self._slots.values()
-                if slot.held is not None
-                and slot.held.worker.alive
-                and slot.held.worker.pid is not None
+                worker.pid
+                for worker in workers
+                if worker.alive and worker.pid is not None
             ]
 
     # inside
@@ -581,6 +589,8 @@ class FormCheck:
                 raise WorkerDied("the form check is closed")
             slot = self._slots.setdefault(key, _Slot())
         with slot.lock:  # this entry only: another entry's start does not wait for it
+            if self._closed:  # closed while this call waited for the entry
+                raise WorkerDied("the form check is closed")
             stamp = environments._fingerprint(plugin.folder)
             held = slot.held
             if held is not None and held.worker.alive and held.stamp == stamp:
@@ -589,7 +599,14 @@ class FormCheck:
                 with self._small:  # gets an error and the next call starts anew
                     slot.held = None
                 _stop(held.worker)
-            python = environments.ensure(plugin.name, plugin.folder, **self._env)
+            with self._build_lock(plugin.folder):  # one uv sync per folder at a time
+                if self._closed:  # closed while this call waited its turn
+                    raise WorkerDied("the form check is closed")
+                python = environments.ensure(
+                    plugin.name,
+                    plugin.folder,
+                    **{**self._env, "stop": self._stop_event},
+                )
             worker = WorkerProcess(
                 "form-check",
                 worker_command(python, entry.ref),
@@ -618,6 +635,10 @@ class FormCheck:
                 _stop(worker)
                 raise WorkerDied("the form check is closed")
             return held
+
+    def _build_lock(self, folder: Path) -> threading.Lock:
+        with self._small:
+            return self._builds.setdefault(folder, threading.Lock())
 
     def _drop(self, key: str, held: _Held) -> None:
         with self._small:

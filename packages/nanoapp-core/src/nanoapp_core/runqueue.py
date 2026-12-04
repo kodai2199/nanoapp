@@ -231,24 +231,35 @@ class RunQueue:
                 f"it could not be made ({error})",
                 {"": ("confirm-failed", (str(error),))},
             ) from error
-        failure = getattr(answer, "error", None)
-        if failure:
-            kind, text = failure.get("type", ""), failure.get("message", "")
+        try:  # an answer that is not a ConfirmResult is a refusal, not a crash
+            failure = getattr(answer, "error", None)
+            if failure:
+                kind, text = failure.get("type", ""), failure.get("message", "")
+                raise _unconfirmed(
+                    f"it could not be made ({kind}: {text})",
+                    {"": ("confirm-error", (kind, text))},
+                )
+            found: dict[str, tuple] = {}
+            for item in getattr(answer, "problems", None) or ():
+                at = item.get("field") or ""
+                found[at] = (
+                    "confirm-problem",
+                    (*found.get(at, ("", ()))[1], _said(item)),
+                )
+            if found:
+                raise _unconfirmed(
+                    "it reports: "
+                    + "; ".join(t for _, (_, texts) in found.items() for t in texts),
+                    found,
+                )
+            return tuple(answer.lines)
+        except RunRefused:
+            raise
+        except Exception as error:
             raise _unconfirmed(
-                f"it could not be made ({kind}: {text})",
-                {"": ("confirm-error", (kind, text))},
-            )
-        found: dict[str, tuple] = {}
-        for item in getattr(answer, "problems", None) or ():
-            at = item.get("field") or ""
-            found[at] = ("confirm-problem", (*found.get(at, ("", ()))[1], _said(item)))
-        if found:
-            raise _unconfirmed(
-                "it reports: "
-                + "; ".join(t for _, (_, texts) in found.items() for t in texts),
-                found,
-            )
-        return tuple(answer.lines)
+                f"it could not be made (the answer is malformed: {error})",
+                {"": ("confirm-error", ("malformed", str(error)))},
+            ) from error
 
     def _setting_spec(
         self, request: Request, target: str

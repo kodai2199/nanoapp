@@ -186,7 +186,7 @@ _SCALES = ("linear", "log", "symmetric")
 _COLOURMAPS = {"linear": "viridis", "log": "viridis", "symmetric": "RdBu_r"}
 _MAX_TICKS = 10
 _MAX_LEGEND = 8  # more entries than this go outside the axes, so they cover no curve
-_MAX_AXIS = 400  # distinct values on an axis with no declared grid, past which no map
+_MAX_CELLS = 400 * 400  # cells of a map with an undeclared grid axis, past which no map
 _EMPTY = "#bdbdbd"  # an empty cell: no colormap used here is this neutral grey
 
 
@@ -312,20 +312,21 @@ def _nearest(grid: Sequence[float], values: Sequence[float]) -> list[int]:
 
 
 def _within(grid: Sequence[float], values: Sequence[float]) -> list[int | None]:
-    """`_nearest`, but None for a value more than one grid spacing from its cell.
+    """`_nearest`, but None for a value past an end of the grid by more than that end's gap.
 
-    The spacing is the larger gap from the nearest grid value to its neighbours.
+    The gap is the spacing between the end value and its neighbour; a value between two
+    grid values is always kept, and a one-value grid has no gap, so it keeps every value.
     """
     ordered = sorted(grid)
+    if not ordered:
+        return [None] * len(values)
+    low = ordered[1] - ordered[0] if len(ordered) > 1 else math.inf
+    high = ordered[-1] - ordered[-2] if len(ordered) > 1 else math.inf
     found: list[int | None] = []
     for value, pick in zip(values, _nearest(grid, values)):
-        here = grid[pick]
-        at = bisect.bisect_left(ordered, here)
-        gaps = [
-            abs(ordered[k] - here) for k in (at - 1, at + 1) if 0 <= k < len(ordered)
-        ]
-        room = max(gaps, default=0.0) + 1e-9 * max(1.0, abs(here))
-        found.append(pick if abs(value - here) <= room else None)
+        past_low = ordered[0] - value > low * (1 + 1e-9)
+        past_high = value - ordered[-1] > high * (1 + 1e-9)
+        found.append(None if past_low or past_high else pick)
     return found
 
 
@@ -362,8 +363,8 @@ def _map_cells(
     """The grid and its cells (rows are y, columns are x; NaN where nothing arrived).
 
     The grid is the one given (in the order given), else the sorted distinct x and y of the
-    points. A point off a given grid goes to the nearest cell, unless it is more than one
-    grid spacing away on an axis, and then it is left out; two points in one cell leave
+    points. A point off a given grid goes to the nearest cell, unless it lies past an end of
+    the grid by more than that end's gap, and then it is left out; two points in one cell leave
     the later one. Points with a NaN or infinite value are left out.
     """
     return _map_grid(xs, ys, zs, grid_x, grid_y)[:3]
@@ -544,27 +545,26 @@ def _draw_map(
             bad[0],
         )
         return False
-    for name, values, declared in (
-        (spec.x, columns[0], spec.xs),
-        (spec.y, columns[1], spec.ys),
-    ):
-        if (
-            declared is None
-            and len({v for v in values if math.isfinite(v)}) > _MAX_AXIS
-        ):
+    if not (spec.xs and spec.ys):
+        counts = [
+            len(declared) if declared else len({v for v in values if math.isfinite(v)})
+            for values, declared in ((columns[0], spec.xs), (columns[1], spec.ys))
+        ]
+        if counts[0] * counts[1] > _MAX_CELLS:
             log.warning(
-                "Map of %s skipped: %s has more than %d distinct values and no grid "
-                "is declared; declare the grid (xs and ys) for this map.",
+                "Map of %s skipped: %d x %d distinct values is more than %d cells and "
+                "no grid is declared; declare the grid (xs and ys) for this map.",
                 spec.z,
-                name,
-                _MAX_AXIS,
+                counts[0],
+                counts[1],
+                _MAX_CELLS,
             )
             return False
     grid_x, grid_y, cells, off = _map_grid(*columns, spec.xs, spec.ys)
     if off:
         log.warning(
-            "Map of %s: %d point(s) lie more than one grid spacing from the declared "
-            "grid and are left out.",
+            "Map of %s: %d point(s) lie past an end of the declared "
+            "grid by more than its end gap and are left out.",
             spec.z,
             off,
         )

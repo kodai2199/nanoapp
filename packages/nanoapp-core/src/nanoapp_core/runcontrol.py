@@ -610,10 +610,13 @@ class RunControl:
             code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
                 error.code, error.code
             )
-            if code == "held" and isinstance(error.detail, (tuple, list)):
-                detail = tuple(error.detail)  # (role, channel, value, unit)
+            if code == "bench-busy" or error.detail in (None, ""):
+                detail = ()
+            elif isinstance(error.detail, (tuple, list)):
+                # held (role, channel, value, unit), output-not-zero (role, value)
+                detail = tuple(error.detail)
             else:
-                detail = () if code == "bench-busy" else (str(error.args[-1]),)
+                detail = (error.detail,)
             blocker = Blocker(code, detail)
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
@@ -1382,18 +1385,21 @@ class RunControl:
 
     def _lend_names(self, entry, request: Request) -> list[str]:
         """The live bench's role names to lend: those the request's picks use (a list role's
-        channels are "role[i]"), or every one the bench has for the experiment's roles."""
+        channels are "role[i]"), or every one the bench has for the experiment's roles.
+        A list role's names come in PICK order: the run numbers its bindings in that order
+        (`check_roles`) and `LiveBench.lend` maps `role[i]` to the i-th name it is given."""
         view = self._live.view()
         seen = list(view.roles) if view is not None else []
         names: list[str] = []
         for decl in role_decls(entry.declared):
-            wanted = None
+            wanted = order = None
             if request.roles is not None and decl.name in request.roles:
                 given = request.roles[decl.name]
                 if given is None:
                     continue  # an optional role left out: nothing to lend
                 picks = given if isinstance(given, (tuple, list)) else (given,)
-                wanted = {pick.channel for pick in picks}
+                order = [pick.channel for pick in picks]
+                wanted = set(order)
             keep = [
                 item
                 for item in seen
@@ -1403,6 +1409,8 @@ class RunControl:
             ]
             if not keep and decl.shape == "one" and wanted is None:
                 names.append(decl.name)  # the bench says why it cannot be lent
+            if order is not None:  # the run numbers a list's bindings in pick order
+                keep.sort(key=lambda item: order.index(item.channel))
             names += [item.name for item in keep]
         return names
 

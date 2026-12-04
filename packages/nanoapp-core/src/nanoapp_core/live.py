@@ -22,6 +22,7 @@ pause) until it has been brought to zero.
 
 import dataclasses
 import itertools
+import logging
 import math
 import os
 import re
@@ -67,6 +68,8 @@ __all__ = [
     "WalkView",
     "ZeroView",
 ]
+
+log = logging.getLogger("nanoapp.core.live")
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
@@ -456,11 +459,15 @@ class _Walk:
         state: str,
         limits: Mapping[str, float],
         zero: bool = False,
+        takes_over: bool = False,
     ):
         self.target = target
         self.state = state  # "walking" | "stopping"
         self.limits = dict(limits)
         self.zero = zero  # a part of "outputs to zero"
+        # a hand set on a held channel: the hold ends at the walk's first real step, not
+        # before (a first step that fails keeps it)
+        self.takes_over = takes_over
         self.plan: list | None = None  # [start, delta, steps, done]
 
 
@@ -534,7 +541,12 @@ class LiveBench:
     an instrument), and, in the actions that edit a settings file (`add_instrument`,
     `rename_instrument`, `set_address`, `remove_instrument`, `bind`, `set_limit`), the write
     of that file (milliseconds, longer on a slow disk). `open()` reads the two files before it
-    returns. `close()` waits up to its `timeout`."""
+    returns. `close()` waits up to its `timeout`.
+
+    Lock order: the model's `_lock` first, then an agent's `plock`, never the reverse. A
+    section that holds a `plock` takes no `_lock`, directly or through a helper
+    (`_kind_for`, `_zero_of`, `_held_for`, `_set_out`, `_clear_held`, ...): what it needs
+    is computed before the `plock` is taken, or read from the agent, which its own thread owns."""
 
     def __init__(
         self,
@@ -1694,7 +1706,7 @@ class LiveBench:
         if delta == 0 and done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
             self._set_out(role, walk.target)
-            if walk.target == self._zero_of(role):
+            if walk.takes_over or walk.target == self._zero_of(role):
                 self._clear_held(role)
             return False
         done += 1
@@ -1704,8 +1716,9 @@ class LiveBench:
         a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
         self._set_out(role, value)
-        if done == steps and walk.target == self._zero_of(role):
-            self._clear_held(role)  # walked to zero: no longer held
+        if walk.takes_over or (done == steps and walk.target == self._zero_of(role)):
+            walk.takes_over = False
+            self._clear_held(role)  # the bench owns the value now, or it is at zero
         self._read_role(a, role)
         return done < steps
 
@@ -1746,15 +1759,17 @@ class LiveBench:
             a.zero_requested = False
         a.zero_active = True
         a.zero_failed = {}
+        walks = {}
+        for role, binding in list(a.bindings.items()):  # the model lock, then plock
+            if self._kind_for(role, binding["kind"]).setting is not None:
+                walks[role] = _Walk(
+                    self._zero_of(role, binding["kind"]),
+                    "stopping",
+                    binding["limits"],
+                    True,
+                )
         with a.plock:
-            for role, binding in a.bindings.items():
-                if self._kind_for(role, binding["kind"]).setting is not None:
-                    a.walks[role] = _Walk(
-                        self._zero_of(role, binding["kind"]),
-                        "stopping",
-                        binding["limits"],
-                        True,
-                    )
+            a.walks.update(walks)
             empty = not a.walks
         if empty:
             self._end_zero(a)
@@ -1777,11 +1792,13 @@ class LiveBench:
                     binding = a.bindings.get(role)
                     if message:
                         failed.setdefault(role, str(message))
-                    elif role not in failed and binding is not None:
+                    elif binding is not None:
                         if self._kind_for(role, binding["kind"]).setting is not None:
-                            zero = self._zero_of(role, binding["kind"])
-                            a.last_set[role] = zero
-                            self._set_out(role, zero)
+                            if role not in failed:  # a failed walk stays flagged
+                                zero = self._zero_of(role, binding["kind"])
+                                a.last_set[role] = zero
+                                self._set_out(role, zero)
+                            self._clear_held(role)  # the run's hold is over either way
                         a.due[role] = self._clock() + float(
                             binding["limits"].get("step_delay") or 0.0
                         )
@@ -2211,13 +2228,17 @@ class LiveBench:
                 del self._held[key]
         if not result.safe:
             return
+        matched, unmatched = set(), []
         for binding, item in (getattr(result, "held", None) or {}).items():
             role = loan.names.get(binding)  # the run's name: not the bench's
+            if role is None:
+                unmatched.append(binding)
             target = self._target(role) if role is not None else None
             if role is None or target is None or not isinstance(item, Mapping):
                 continue
             if only is not None and role not in only:
                 continue
+            matched.add(role)
             value = _number(item.get("value"))
             kind = self._kind_for(role)
             unit = str(item.get("unit") or (kind.setting[1] if kind.setting else ""))
@@ -2234,6 +2255,13 @@ class LiveBench:
                 self._lost[role] = self._out.get(role)
             else:
                 self._set_out(role, float(value))
+        if unmatched:
+            # a hold the loan cannot name: which channel it is on is not known, so no
+            # lent role it might be is believed at zero
+            log.warning("a run held %s, which no lent channel has", sorted(unmatched))
+            for role in loan.roles if only is None else only:
+                if role not in matched:
+                    self._lose_lent(role, None)
 
     def _lose_lent(self, role: str, why: str | None) -> None:
         """A lent role is not known to be at zero. Caller holds the lock."""
@@ -3032,9 +3060,8 @@ class LiveBench:
             with (
                 agent.plock
             ):  # under the model's lock: a zero or a rebind cannot slip in
-                agent.walks[role] = _Walk(value, "walking", limits)
+                agent.walks[role] = _Walk(value, "walking", limits, takes_over=True)
                 agent.walk_errors.pop(role, None)
-            self._clear_held(role)  # the bench owns the value now
         agent.wake.set()
         self._mark("roles", "problems")
 

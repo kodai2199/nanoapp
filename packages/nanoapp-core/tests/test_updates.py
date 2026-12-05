@@ -1,0 +1,402 @@
+"""Updates: versions, the daily release check, how an install updates, the outcome line."""
+
+from __future__ import annotations
+
+import json
+import tomllib
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+
+from nanoapp_core import updates
+from nanoapp_core.updates import (
+    Install,
+    Outcome,
+    Release,
+    UpdateError,
+    check,
+    dismiss,
+    how_to_update,
+    install_command,
+    newest,
+    parse_version,
+    prepare,
+    read_install,
+    read_outcome,
+)
+
+TODAY = date(2026, 12, 5)
+
+
+def _rel(tag: str, **extra: object) -> dict:
+    return {
+        "tag_name": tag,
+        "html_url": f"https://github.com/x/releases/tag/{tag}",
+        **extra,
+    }
+
+
+class Fetcher:
+    def __init__(self, releases: list[dict] | Exception) -> None:
+        self.releases = releases
+        self.calls = 0
+
+    def __call__(self) -> list[dict]:
+        self.calls += 1
+        if isinstance(self.releases, Exception):
+            raise self.releases
+        return self.releases
+
+
+# -- versions ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("v0.7.0", (0, 7, 0)),
+        ("0.7.0", (0, 7, 0)),
+        ("v1.10", (1, 10)),
+        ("v0.7.0rc1", None),
+        ("0.7.0-beta.1", None),
+        ("0.7.0.dev3", None),
+        ("sdk-v0.7.0", None),
+        ("v", None),
+        ("", None),
+        ("1..2", None),
+    ],
+)
+def test_parse_version(text: str, expected: tuple[int, ...] | None) -> None:
+    assert parse_version(text) == expected
+
+
+def test_versions_compare_as_numbers_not_text() -> None:
+    assert parse_version("v0.10.0") > parse_version("v0.9.0")
+
+
+# -- newest -----------------------------------------------------------------------------------
+
+
+def test_newest_takes_the_highest_plain_release() -> None:
+    releases = [_rel("v0.9.0"), _rel("v0.10.0"), _rel("v0.2.1")]
+    assert newest(releases) == Release("0.10.0", "v0.10.0", releases[1]["html_url"])
+
+
+def test_newest_skips_sdk_tags_drafts_and_prereleases() -> None:
+    releases = [
+        _rel("sdk-v9.0.0"),
+        _rel("v8.0.0", draft=True),
+        _rel("v7.0.0", prerelease=True),
+        _rel("v6.0.0rc1"),
+        _rel("v0.7.0"),
+    ]
+    found = newest(releases)
+    assert found is not None
+    assert found.tag == "v0.7.0"
+
+
+def test_newest_of_nothing_is_none() -> None:
+    assert newest([]) is None
+    assert newest([_rel("sdk-v1.0.0"), {"nope": 1}]) is None  # type: ignore[list-item]
+
+
+# -- check ------------------------------------------------------------------------------------
+
+
+def test_check_finds_a_newer_release_and_remembers_the_day(tmp_path: Path) -> None:
+    state = tmp_path / "settings" / "update.json"
+    fetch = Fetcher([_rel("v0.8.0"), _rel("v0.7.0")])
+    found = check(state, "0.7.0", today=TODAY, fetch=fetch)
+    assert found is not None
+    assert (found.version, found.tag) == ("0.8.0", "v0.8.0")
+    saved = json.loads(state.read_text(encoding="utf-8"))
+    assert saved["day"] == TODAY.isoformat()
+    assert saved["tag"] == "v0.8.0"
+
+
+def test_check_asks_once_a_day(tmp_path: Path) -> None:
+    state = tmp_path / "update.json"
+    fetch = Fetcher([_rel("v0.8.0")])
+    first = check(state, "0.7.0", today=TODAY, fetch=fetch)
+    again = check(state, "0.7.0", today=TODAY, fetch=fetch)
+    assert fetch.calls == 1
+    assert again == first
+    check(state, "0.7.0", today=TODAY + timedelta(days=1), fetch=fetch)
+    assert fetch.calls == 2
+
+
+def test_check_is_none_when_current_is_newest_or_newer(tmp_path: Path) -> None:
+    fetch = Fetcher([_rel("v0.7.0")])
+    assert check(tmp_path / "a.json", "0.7.0", today=TODAY, fetch=fetch) is None
+    assert check(tmp_path / "b.json", "0.8.0", today=TODAY, fetch=fetch) is None
+
+
+def test_check_is_none_for_a_current_it_cannot_read(tmp_path: Path) -> None:
+    fetch = Fetcher([_rel("v0.8.0")])
+    assert check(tmp_path / "a.json", "0.7.0.dev1", today=TODAY, fetch=fetch) is None
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        OSError("offline"),
+        TimeoutError(),
+        ValueError("bad json"),
+        json.JSONDecodeError("x", "", 0),
+    ],
+)
+def test_check_swallows_every_failure_and_still_records_the_day(
+    tmp_path: Path, failure: Exception
+) -> None:
+    state = tmp_path / "update.json"
+    fetch = Fetcher(failure)
+    assert check(state, "0.7.0", today=TODAY, fetch=fetch) is None
+    assert json.loads(state.read_text(encoding="utf-8"))["day"] == TODAY.isoformat()
+    check(state, "0.7.0", today=TODAY, fetch=fetch)
+    assert fetch.calls == 1
+
+
+def test_check_keeps_the_old_answer_when_the_next_fetch_fails(tmp_path: Path) -> None:
+    state = tmp_path / "update.json"
+    check(state, "0.7.0", today=TODAY, fetch=Fetcher([_rel("v0.8.0")]))
+    later = TODAY + timedelta(days=1)
+    found = check(state, "0.7.0", today=later, fetch=Fetcher(OSError("offline")))
+    assert found is not None
+    assert found.version == "0.8.0"
+    assert json.loads(state.read_text(encoding="utf-8"))["day"] == later.isoformat()
+
+
+@pytest.mark.parametrize("content", ["", "{not json", "[1, 2]", '"text"'])
+def test_check_treats_a_broken_state_file_as_empty(
+    tmp_path: Path, content: str
+) -> None:
+    state = tmp_path / "update.json"
+    state.write_text(content, encoding="utf-8")
+    fetch = Fetcher([_rel("v0.8.0")])
+    assert check(state, "0.7.0", today=TODAY, fetch=fetch) is not None
+    assert fetch.calls == 1
+
+
+def test_dismiss_hides_that_version_until_a_newer_one(tmp_path: Path) -> None:
+    state = tmp_path / "update.json"
+    fetch = Fetcher([_rel("v0.8.0")])
+    assert check(state, "0.7.0", today=TODAY, fetch=fetch) is not None
+    dismiss(state, "0.8.0")
+    assert check(state, "0.7.0", today=TODAY, fetch=fetch) is None
+    tomorrow = TODAY + timedelta(days=1)
+    assert check(state, "0.7.0", today=tomorrow, fetch=fetch) is None
+    newer = Fetcher([_rel("v0.9.0"), _rel("v0.8.0")])
+    found = check(state, "0.7.0", today=TODAY + timedelta(days=2), fetch=newer)
+    assert found is not None
+    assert found.version == "0.9.0"
+
+
+def test_dismiss_creates_the_file_and_leaves_no_temp(tmp_path: Path) -> None:
+    state = tmp_path / "deep" / "update.json"
+    dismiss(state, "0.8.0")
+    assert json.loads(state.read_text(encoding="utf-8"))["dismissed"] == "0.8.0"
+    assert [p.name for p in state.parent.iterdir()] == ["update.json"]
+
+
+def test_an_unwritable_state_folder_is_not_an_error(tmp_path: Path) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    state = blocker / "update.json"  # a file where a folder should be
+    assert (
+        check(state, "0.7.0", today=TODAY, fetch=Fetcher([_rel("v0.8.0")])) is not None
+    )
+    dismiss(state, "0.8.0")
+
+
+# -- how this install updates -----------------------------------------------------------------
+
+
+def test_read_install_defaults_to_tool(tmp_path: Path) -> None:
+    assert read_install(tmp_path / "prefix") == Install("tool")
+
+
+@pytest.mark.parametrize("kind", ["tool", "zip", "brew", "aur", "winget"])
+def test_read_install_reads_the_prefix_file(tmp_path: Path, kind: str) -> None:
+    (tmp_path / "install.toml").write_text(f'kind = "{kind}"\n', encoding="utf-8")
+    assert read_install(tmp_path) == Install(kind)
+
+
+def test_read_install_falls_back_to_the_parent(tmp_path: Path) -> None:
+    prefix = tmp_path / "app" / "venv"
+    prefix.mkdir(parents=True)
+    (prefix.parent / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
+    assert read_install(prefix) == Install("zip")
+    (prefix / "install.toml").write_text('kind = "brew"\n', encoding="utf-8")
+    assert read_install(prefix) == Install("brew")  # the prefix's own file wins
+
+
+@pytest.mark.parametrize("content", ['kind = "snap"\n', "kind = 3\n", "= broken", ""])
+def test_read_install_unknown_or_broken_is_tool(tmp_path: Path, content: str) -> None:
+    (tmp_path / "install.toml").write_text(content, encoding="utf-8")
+    assert read_install(tmp_path) == Install("tool")
+
+
+def test_how_to_update() -> None:
+    assert how_to_update(Install("tool")) == ("self", "")
+    assert how_to_update(Install("zip")) == ("page", "")
+    assert how_to_update(Install("brew")) == ("command", "brew upgrade nanoapp")
+    assert how_to_update(Install("aur")) == ("command", "yay -Syu nanoapp-bin")
+    assert how_to_update(Install("winget")) == (
+        "command",
+        f"winget upgrade {updates.WINGET_ID}",
+    )
+
+
+# -- prepare and the install command ----------------------------------------------------------
+
+
+def test_prepare_downloads_the_constraints_of_that_tag(tmp_path: Path) -> None:
+    asked: list[str] = []
+
+    def fetch_text(url: str) -> str:
+        asked.append(url)
+        return "pyside6==6.10.0\n"
+
+    release = Release("0.8.0", "v0.8.0", "https://example.test/page")
+    path = prepare(release, tmp_path / "work", fetch_text=fetch_text)
+    assert path == tmp_path / "work" / "constraints.txt"
+    assert path.read_text(encoding="utf-8") == "pyside6==6.10.0\n"
+    assert asked == [
+        "https://github.com/kodai2199/nanoapp/releases/download/v0.8.0/constraints.txt"
+    ]
+
+
+@pytest.mark.parametrize("failure", ["raise", "empty"])
+def test_prepare_failure_is_no_constraints(tmp_path: Path, failure: str) -> None:
+    def fetch_text(url: str) -> str:
+        if failure == "raise":
+            raise OSError("offline")
+        return "  \n"
+
+    with pytest.raises(UpdateError) as caught:
+        prepare(Release("0.8.0", "v0.8.0", ""), tmp_path, fetch_text=fetch_text)
+    assert caught.value.code == "no-constraints"
+    assert caught.value.detail
+    assert not (tmp_path / "constraints.txt").exists()
+
+
+def test_install_command(tmp_path: Path) -> None:
+    constraints = tmp_path / "constraints.txt"
+    assert install_command("uv", "v0.8.0", constraints) == [
+        "uv",
+        "tool",
+        "install",
+        "--python",
+        "3.14",
+        "--force",
+        "--constraints",
+        str(constraints),
+        "nanoapp @ git+https://github.com/kodai2199/nanoapp@v0.8.0",
+    ]
+
+
+# -- the script's text (every system, none run) -----------------------------------------------
+
+
+def _handover(tmp_path: Path, system: str, **over: object) -> str:
+    args: dict = {
+        "work": tmp_path / "work",
+        "pid": 4242,
+        "install": ["uv", "tool", "install", "nanoapp @ git+https://x/y@v1"],
+        "launch": ["nanoapp", "--flag"],
+        "logs": tmp_path / "logs",
+        "version": "0.8.0",
+        "system": system,
+    }
+    args.update(over)
+    script = updates.write_handover(**args)
+    return script.read_text(encoding="utf-8-sig")
+
+
+def test_the_shell_script_text(tmp_path: Path) -> None:
+    text = _handover(
+        tmp_path,
+        "linux",
+        install=["uv", "it's a path", "a b"],
+        logs=tmp_path / "lo gs",
+    )
+    assert (tmp_path / "work" / "update.sh").exists()
+    assert "kill -0 4242" in text
+    assert "'it'\"'\"'s a path'" in text
+    assert "'a b'" in text
+    assert "update-outcome.txt" in text
+    assert "ok 0.8.0" in text
+    assert "failed 0.8.0" in text
+
+
+def test_the_powershell_script_text(tmp_path: Path) -> None:
+    text = _handover(
+        tmp_path,
+        "windows",
+        install=["C:\\Program Files\\uv.exe", "it's"],
+        launch=["C:\\a b\\nanoapp.exe", "--x y"],
+    )
+    assert (tmp_path / "work" / "update.ps1").exists()
+    assert "Wait-Process -Id 4242" in text
+    assert "'C:\\Program Files\\uv.exe' 'it''s'" in text
+    assert (
+        "Start-Process -FilePath 'C:\\a b\\nanoapp.exe' -ArgumentList '\"--x y\"'"
+        in text
+    )
+    assert "update-outcome.txt" in text
+
+
+def test_the_powershell_script_has_a_bom_and_no_launch_arguments_when_none(
+    tmp_path: Path,
+) -> None:
+    updates.write_handover(
+        work=tmp_path,
+        pid=1,
+        install=["uv"],
+        launch=["nanoapp"],
+        logs=tmp_path / "logs",
+        version="1",
+        system="windows",
+    )
+    raw = (tmp_path / "update.ps1").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf")
+    assert b"-ArgumentList" not in raw
+
+
+# -- the outcome line -------------------------------------------------------------------------
+
+
+def test_read_outcome_none_when_missing_or_garbled(tmp_path: Path) -> None:
+    assert read_outcome(tmp_path) is None
+    (tmp_path / "update-outcome.txt").write_text("what is this\n", encoding="utf-8")
+    assert read_outcome(tmp_path) is None
+    assert read_outcome(tmp_path) is None
+
+
+def test_read_outcome_ok_is_told_once(tmp_path: Path) -> None:
+    (tmp_path / "update-outcome.txt").write_text("ok 0.8.0\n", encoding="utf-8")
+    assert read_outcome(tmp_path) == Outcome(True, "0.8.0", "")
+    assert not (tmp_path / "update-outcome.txt").exists()
+    assert (tmp_path / "update-outcome.read").exists()
+    assert read_outcome(tmp_path) is None
+
+
+def test_read_outcome_failed_carries_the_last_twenty_log_lines(tmp_path: Path) -> None:
+    (tmp_path / "update-outcome.txt").write_text("failed 0.8.0 3\r\n", encoding="utf-8")
+    (tmp_path / "update.log").write_text(
+        "".join(f"line {n}\n" for n in range(1, 31)), encoding="utf-8"
+    )
+    outcome = read_outcome(tmp_path)
+    assert outcome is not None
+    assert (outcome.ok, outcome.version) == (False, "0.8.0")
+    assert outcome.reason.splitlines() == [f"line {n}" for n in range(11, 31)]
+
+
+def test_read_outcome_failed_without_a_log(tmp_path: Path) -> None:
+    (tmp_path / "update-outcome.txt").write_text("failed 0.8.0 1\n", encoding="utf-8")
+    assert read_outcome(tmp_path) == Outcome(False, "0.8.0", "")
+
+
+def test_the_module_reads_toml_with_the_standard_library() -> None:
+    assert tomllib.loads('kind = "zip"') == {"kind": "zip"}

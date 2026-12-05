@@ -20,6 +20,19 @@ COMPONENTS: dict[str, str] = {}
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
 MEMBERS: dict[str, str] = {
+    "Plugins.items": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.busy": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.message": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.refresh": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.checkUpdates": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.addFolder": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.forget": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.remove": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.hide": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.showFolder": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.addGit": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.update": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "Plugins.prepare": "the Plugins screen of M7 step 6b calls it; remove this entry then",
     "PlotFeed.count": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.drawn": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.pending": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",

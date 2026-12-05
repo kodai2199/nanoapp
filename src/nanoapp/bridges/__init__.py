@@ -22,6 +22,7 @@ from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
 from nanoapp.bridges.notifier import Notifier
+from nanoapp.bridges.plugins import Plugins
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
@@ -36,6 +37,7 @@ __all__ = [
     "Bridges",
     "Experiments",
     "PlotFeed",
+    "Plugins",
     "Queue",
     "Run",
     "Runs",
@@ -73,10 +75,13 @@ class Bridges:
     run: Run
     queue: Queue
     notifier: Notifier | None = None
+    plugins: Plugins | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
         live bench and wait for it: no worker process outlives the app."""
+        if self.plugins is not None:
+            self.plugins.shutdown()
         self.runs.shutdown()
         if run_wait is None:
             self.bench.shutdown()
@@ -136,6 +141,7 @@ _NAMES = (
     "Run",
     "Queue",
     "Notifier",
+    "Plugins",
 )
 
 
@@ -184,6 +190,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     run = Run(context, shell, bench, experiments, runs)
     queue = Queue(context, shell, bench, experiments, run)
     notifier = Notifier(lambda: context.settings)
+    plugins = Plugins(context, bench, experiments)
     _follow_tidying(projects, runs, finder, language)
     language.engine = engine
     for shown in (bench, runs, experiments, run, queue):  # the author texts they show
@@ -201,6 +208,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         run,
         queue,
         notifier,
+        plugins,
     )
     if engine is not None:
         _register_types()
@@ -220,6 +228,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     run,
                     queue,
                     notifier,
+                    plugins,
                 ),
             )
         )

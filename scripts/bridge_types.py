@@ -122,6 +122,7 @@ def build() -> dict[str, str]:
         Language,
         Notifier,
         PlotFeed,
+        Plugins,
         Queue,
         Run,
         Runs,
@@ -150,6 +151,7 @@ def build() -> dict[str, str]:
         Experiments,
         Run,
         Queue,
+        Plugins,
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`

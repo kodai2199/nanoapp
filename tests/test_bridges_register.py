@@ -26,6 +26,7 @@ NAMES = (
     "Run",
     "Queue",
     "Notifier",
+    "Plugins",
 )
 
 

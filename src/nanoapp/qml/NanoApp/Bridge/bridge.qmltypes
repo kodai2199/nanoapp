@@ -879,6 +879,62 @@ Module {
         Method { name: "proceed" }
     }
     Component {
+        name: "Plugins"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Plugins 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "items"; type: "QVariantList"; notify: "itemsChanged"; index: 0; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 1; isReadonly: true }
+        Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
+        Signal { name: "itemsChanged" }
+        Signal { name: "busyChanged" }
+        Signal { name: "messageChanged" }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Method { name: "refresh" }
+        Method {
+            name: "addFolder"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "forget"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "remove"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "hide"
+            Parameter { name: "path"; type: "QString" }
+            Parameter { name: "hidden"; type: "bool" }
+        }
+        Method {
+            name: "showFolder"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "addGit"
+            Parameter { name: "url"; type: "QString" }
+            Parameter { name: "ref"; type: "QString" }
+        }
+        Method {
+            name: "update"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "prepare"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method { name: "checkUpdates" }
+    }
+    Component {
         name: "Notifier"
         accessSemantics: "reference"
         prototype: "QObject"

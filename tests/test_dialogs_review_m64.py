@@ -346,10 +346,10 @@ def test_the_lines_of_the_dialog_are_plain_text(experiments_screen: Make) -> Non
     control = page.screen.seams.controls[-1]
     control.confirm = lambda request: ConfirmResult(lines, request=request)
     page.screen.click(page.screen.one("startButton"))
+    # the lines are read top to bottom: wait for the layout to place them, not only to make them
     page.screen.shown.wait_until(
-        lambda: len(page.screen.items("confirmLine")) == 2, "the lines"
+        lambda: page.screen.texts("confirmLine") == list(lines), "the lines in order"
     )
-    assert page.screen.texts("confirmLine") == list(lines)
     assert all(plain(h) for h in page.screen.items("confirmLine"))
 
 

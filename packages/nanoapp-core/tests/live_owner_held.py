@@ -38,6 +38,16 @@ def until(predicate):
 live.open()
 until(lambda v: v.instruments and v.instruments[0].state == "connected")
 until(lambda v: all(r.can_set for r in v.roles if r.name in ("gate", "drain")))
+
+
+def settled(view):
+    # "connected" shows a moment before the connect is counted out; a lend then is refused
+    # "busy" (slow on Windows)
+    with live._lock:
+        return not live._agents["m1"].ops
+
+
+until(settled)
 loan = live.lend(["gate", "drain"])
 runner = Runner(
     [plugin_folder],

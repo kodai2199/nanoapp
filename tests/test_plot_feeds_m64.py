@@ -496,6 +496,11 @@ def test_the_run_bridge_builds_its_plots_from_the_runs_layout(run_set: RunSet) -
         control, "offer_list", [make_offer(plots=(["vg", "ids"],))]
     )
     control = ready(run_set)
+    # A second check may still be out (slow runner): its answer would replace the layout.
+    until(
+        lambda: not run_set.run._checking and not run_set.run._check_timer.isActive(),
+        what="the checks done",
+    )
     run_set.run.use_layout(REF, LAYOUT)
     begin(control, run_set)
     plots = run_set.run.plots

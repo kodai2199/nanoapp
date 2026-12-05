@@ -82,6 +82,15 @@ def lock_rig(make_rig):
         ),
     ).open()
     bench_.connected("lockin1")
+    # The state turns "connected" a moment before the connect operation is counted out,
+    # and a lend meanwhile is refused "busy": wait for it to end (slow on Windows).
+    agent = bench_.live._agents["lockin1"]
+
+    def settled():
+        with bench_.live._lock:
+            return not agent.ops
+
+    until(settled, "the connect to end")
     return bench_
 
 

@@ -231,7 +231,9 @@ def test_a_crashed_worker_is_started_again_on_the_next_call(make):
     request = sweep({"sources": (Pick(SRC[0]),)})
     assert check.form(request).ok
     (pid,) = check.pids()
-    os.kill(pid, signal.SIGKILL)
+    os.kill(
+        pid, getattr(signal, "SIGKILL", signal.SIGTERM)
+    )  # TerminateProcess on Windows
     deadline = time.monotonic() + 20
     while alive(pid) and time.monotonic() < deadline:
         time.sleep(0.05)

@@ -43,7 +43,7 @@ def opened(rs: RunSet) -> Any:
 
 
 def write(path: Path, text: str) -> Path:
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(text.encode("utf-8"))  # no CRLF from the platform
     return path
 
 

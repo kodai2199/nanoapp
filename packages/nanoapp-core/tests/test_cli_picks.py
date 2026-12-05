@@ -106,11 +106,7 @@ def inside(tmp_path, monkeypatch, capsys):
         out = capsys.readouterr()
         header, points = table(out.out) if out.out.strip() else ([], [])
         # a saved run also lists what it exported, a line each
-        points = [
-            r
-            for r in points
-            if len(r) > 1 and r[0] != "run" and not r[-1].startswith("/")
-        ]
+        points = [r for r in points if len(r) > 1 and r[0] not in ("run", "exported:")]
         return code, header, points, out.err
 
     return go

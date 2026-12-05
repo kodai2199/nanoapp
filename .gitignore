@@ -28,3 +28,6 @@ coverage-*.dat
 # The built guide (scripts/guide.py build) and the Pages build
 /src/nanoapp/guide/
 /_site/
+
+# The first-party plugins staged for the wheel (scripts/ship_plugins.py)
+/src/nanoapp/plugins/

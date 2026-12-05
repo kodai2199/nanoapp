@@ -1,0 +1,120 @@
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+
+// One plugin in a list: its name, where it comes from, its state (`status` as in AppStateDot) and, when
+// `updateText` is set, an Update button. The words are the caller's. The ⋯ button (or the Menu key, or
+// a right click) asks for the menu: the caller owns it. `hidden`: dimmed and tagged `hiddenText`.
+RowControl {
+    id: root
+
+    property string title
+    property string source
+    // Why it is not ready, in danger colour under the source ("" none).
+    property string why
+    property string status: "idle"
+    property string stateText
+    property bool hidden: false
+    property string hiddenText
+    // The Update button's words (empty: no button).
+    property string updateText
+
+    // The Update button was pressed.
+    signal updateRequested
+
+    hasMenu: true
+    accessibleTitle: [title, source, hidden ? hiddenText : "", stateText].filter(word => word !== "").join(", ")
+    implicitHeight: Math.max(Theme.controlHeightLarge, content.implicitHeight + Theme.space3 * 2)
+    leftPadding: Theme.space4
+    rightPadding: Theme.controlHeightSmall + Theme.space5
+    opacity: hidden ? 0.6 : 1
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+
+    background: Rectangle {
+        color: root.down ? Theme.surfacePressed : root.hot || root.focusShown ? Theme.surfaceHover : Theme.clear
+
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Theme.borderWidth
+            color: Theme.divider
+        }
+
+        FocusRing {
+            visible: root.focusShown
+            outside: false
+            controlRadius: 0
+        }
+    }
+
+    contentItem: RowLayout {
+        id: content
+        spacing: Theme.space4
+
+        ColumnLayout {
+            spacing: Theme.space1
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
+
+            RowLayout {
+                spacing: Theme.space2
+
+                AppLabel {
+                    objectName: "pluginName"
+                    text: root.title
+                    role: "name"
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: content.width / 2
+                }
+
+                AppTag {
+                    objectName: "pluginHidden"
+                    visible: root.hidden
+                    text: root.hiddenText
+                    tone: "neutral"
+                }
+            }
+
+            AppLabel {
+                objectName: "pluginSource"
+                text: root.source
+                role: "detail"
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
+
+            AppLabel {
+                objectName: "pluginWhy"
+                visible: root.why !== ""
+                text: root.why
+                role: "detail"
+                color: Theme.danger
+                wrap: true
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+            }
+        }
+
+        AppStateDot {
+            objectName: "pluginState"
+            status: root.status
+            text: root.stateText
+            Layout.preferredWidth: Math.min(naturalWidth, Theme.settingChoiceWidth)
+            Layout.alignment: Qt.AlignVCenter
+        }
+
+        AppButton {
+            objectName: "pluginUpdate"
+            visible: root.updateText !== ""
+            text: root.updateText
+            variant: "accent"
+            small: true
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: root.updateRequested()
+        }
+    }
+}

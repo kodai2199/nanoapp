@@ -255,3 +255,30 @@ def test_kind_label_prefers_the_sdk_label_and_gives_none_for_an_unknown_kind(tmp
     assert declared.kind_label("Bare", found) is None  # declared, but without a label
     assert declared.kind_label("Odd", found) is None
     assert declared.kind_label("Odd", []) is None
+
+
+def test_field_labels_are_read_from_a_kind_and_absent_ones_are_empty():
+    labelled = dict(
+        LOCKIN,
+        field_labels={"x": {"en": "In phase", "it": "In fase"}, "max_frequency": "Top"},
+    )
+    decl = declared.driver_decl(
+        _driver2(kinds=[sdk_kinds.SourceMeter.describe(), labelled])
+    )
+    assert decl.kinds["LockIn"].field_labels == {
+        "x": {"en": "In phase", "it": "In fase"},
+        "max_frequency": "Top",
+    }
+    plain = declared.driver_decl(_driver2())
+    assert plain.kinds["LockIn"].field_labels == {}
+    assert declared.KindDecl.named("X").field_labels == {}
+
+
+@pytest.mark.parametrize("bad", [["x"], {"x": 3}, "x"])
+def test_malformed_field_labels_are_refused(bad):
+    with pytest.raises(ValueError, match="field_labels"):
+        declared.driver_decl(
+            _driver2(
+                kinds=[sdk_kinds.SourceMeter.describe(), dict(LOCKIN, field_labels=bad)]
+            )
+        )

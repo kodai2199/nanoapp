@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import bench
+from nanoapp_core import live as live_module
 from nanoapp_core.live import BenchRefused, NotSafe, Reason
 
 HERE = Path(__file__).resolve().parent
@@ -553,3 +554,21 @@ def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
     monkeypatch.setitem(rig.live._shapes, "sources", (2, 6))
     rig.live.remove_channel("sources", 2)
     assert rig.view().ready
+
+
+def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
+    real = live_module.driver_decl
+
+    def labelled(block):
+        decl = real(block)
+        for kind in decl.kinds.values():
+            object.__setattr__(kind, "field_labels", {"x": {"en": "In phase"}})
+        return decl
+
+    monkeypatch.setattr(live_module, "driver_decl", labelled)
+    rig = fix3.lock_rig(make_rig)
+    assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}
+    assert (
+        live_module.RoleView.__dataclass_fields__["field_labels"].default_factory
+        is dict
+    )

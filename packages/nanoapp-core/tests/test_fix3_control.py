@@ -460,3 +460,32 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
     assert code != 0 and "sources[1]" in err
     code, err = run("--pick", "sources=lockin1:aux1")  # leaves it out
     assert "ghost" not in err and code == 0, err
+
+
+def test_one_instrument_is_not_a_whole_and_a_channel_in_one_run():
+    decls = [RoleDecl("s", "Source", ()), RoleDecl("t", "Source", ())]
+    offered = {"s": ["a", "a:1", "b:1"], "t": ["a", "a:1", "b:1"]}
+    for first, second in [("a", "a:1"), ("a:1", "a")]:
+        chosen, problems = check_roles(
+            decls, offered, {"s": Pick(first), "t": Pick(second)}
+        )
+        assert [(p["field"], p["code"]) for p in problems] == [("t", "used-twice")]
+        assert [c.channel for c in chosen] == [first]
+    _, problems = check_roles(decls, offered, {"s": Pick("a:1"), "t": Pick("b:1")})
+    assert problems == []
+
+
+def test_role_settings_given_as_text_or_a_whole_float_are_converted_as_parameters_are():
+    decl = _role(
+        settings=(
+            {"name": "level", "type": "float", "default": 0.0},
+            {"name": "count", "type": "int", "default": 1},
+        )
+    )
+    chosen, problems = check_roles(
+        [decl], {"s": ["a:1"]}, {"s": Pick("a:1", {"level": "1.5", "count": 3.0})}
+    )
+    assert problems == []
+    assert chosen[0].settings == {"level": 1.5, "count": 3}
+    assert isinstance(chosen[0].settings["count"], int)
+    assert _codes(decl, ["a:1"], Pick("a:1", {"count": "3.5"})) == ["not-an-integer"]

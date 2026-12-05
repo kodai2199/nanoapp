@@ -10,9 +10,9 @@ They never change the block: `worker.check_declared` compares the raw one.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from nanoapp_sdk import kinds as sdk_kinds
 
@@ -40,6 +40,8 @@ class KindDecl:
     at_end: tuple[str, ...] = ()
     whole_instrument: bool = False
     by_methods: bool = False
+    # a reading, limit or setting name -> its label (text, or one text per language)
+    field_labels: Mapping[str, Any] = field(default_factory=dict)
 
     @classmethod
     def named(cls, name: str) -> KindDecl:
@@ -174,6 +176,13 @@ def _kind_decl(block: dict, data: object) -> KindDecl:
     label = data.get("label")
     if label is not None and not isinstance(label, (str, dict)):
         raise ValueError(f"{_where(block)}: {where} label must be text or a table")
+    field_labels = data.get("field_labels", {})
+    if not isinstance(field_labels, dict) or not all(
+        isinstance(v, (str, dict)) for v in field_labels.values()
+    ):
+        raise ValueError(
+            f"{_where(block)}: {where} field_labels must be a table of text or tables"
+        )
     units = data.get("limit_units", {})
     if not isinstance(units, dict):
         raise ValueError(f"{_where(block)}: {where} limit_units must be a table")
@@ -198,6 +207,7 @@ def _kind_decl(block: dict, data: object) -> KindDecl:
         at_end=_strings(block, where, data.get("at_end", ()), "at_end"),
         whole_instrument=_flag(block, where, data, "whole_instrument"),
         by_methods=_flag(block, where, data, "by_methods"),
+        field_labels=dict(field_labels),
     )
 
 

@@ -47,15 +47,19 @@ def refused(
     gate.set_voltage(level)
 
 
-_layouts = []
+class _Unchecked(Layout):
+    """A layout whose ``check`` hands back what it was given, unchecked.
+
+    The start's check accepts it; the run, which reads the columns and plots again, refuses it
+    before the experiment function: a run accepted at the start that never ran.
+    """
+
+    def check(self):
+        return self
 
 
 def _flaky(form):
-    """Fine the first time (the start's check), raises the second (the run's own)."""
-    _layouts.append(1)
-    if len(_layouts) > 1:
-        raise ValueError("the layout changed its mind")
-    return Layout({"vg": "V"})
+    return _Unchecked({"vg": "V"}, plots=[("vg", "missing")])
 
 
 @experiment(name="Flaky layout", layout=_flaky)

@@ -149,7 +149,9 @@ class StoredRun:
     @property
     def units(self) -> dict[str, str]:
         """Each column's unit, from the record."""
-        return {c["name"]: c.get("unit") or "" for c in self.record["columns"]}
+        return {
+            c["name"]: c.get("unit") or "" for c in self.record.get("columns") or []
+        }
 
 
 def append_log(folder: Path, messages: Sequence[str]) -> None:

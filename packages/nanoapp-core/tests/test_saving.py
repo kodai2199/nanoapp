@@ -130,6 +130,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
             "channel": channel,
             "settings": {},
             "at_end": "zero",
+            "limit_units": {"max_voltage": "V", "max_step": "V", "step_delay": "s"},
             "held": None,
         }
         for name, channel in (("gate", "a"), ("drain", "b"))

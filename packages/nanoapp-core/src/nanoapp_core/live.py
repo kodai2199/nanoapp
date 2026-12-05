@@ -33,7 +33,7 @@ import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 
 from nanoapp_core import bench as bench_module
@@ -249,6 +249,8 @@ class RoleView:
     # the endings its kind declares, in order (empty: not known)
     endings: tuple[str, ...] = ()
     label: str | dict | None = None  # the label an experiment gives the role
+    # the kind's labels for its readings, limits and setting: name -> text or per language
+    field_labels: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -396,6 +398,7 @@ class _Kind:
     bound: str | None = None  # the limit a value set by hand may not exceed
     zero: float = 0.0
     at_end: tuple[str, ...] = ()
+    field_labels: Mapping[str, Any] = field(default_factory=dict)
 
 
 def _kind(decl: KindDecl) -> _Kind:
@@ -410,6 +413,7 @@ def _kind(decl: KindDecl) -> _Kind:
         decl.bound,
         decl.zero,
         decl.at_end,
+        decl.field_labels,
     )
 
 
@@ -1430,6 +1434,7 @@ class LiveBench:
             zero=kind.zero,
             kind_label=kind.label,
             endings=tuple(kind.at_end or ()),
+            field_labels=dict(kind.field_labels),
             label=self._labels.get(info.role or info.name),
         )
 
@@ -2390,12 +2395,13 @@ class LiveBench:
         self, loan: _Lent, result: "RunResult", only: Collection[str] | None = None
     ) -> None:
         """A run that began ended: its lent channels are held again only if its `safe`
-        reply said so, else clear. `only` limits it to those roles. Caller holds the lock."""
+        reply said so, else clear. A run not safe for some instruments still leaves the
+        channels of the others held. `only` limits it to those roles. Caller holds the lock."""
         for role in loan.roles if only is None else only:
             for key in [k for k, h in self._held.items() if h.role == role]:
                 del self._held[key]
-        if not result.safe:
-            return
+        # a run not safe: only the instruments it did not name are properly held
+        lost = set() if result.safe else self._unsafe_names(loan, result.not_safe)
         matched, unmatched = set(), []
         for binding, item in (getattr(result, "held", None) or {}).items():
             role = loan.names.get(binding)  # the run's name: not the bench's
@@ -2405,6 +2411,8 @@ class LiveBench:
             if role is None or target is None or not isinstance(item, Mapping):
                 continue
             if only is not None and role not in only:
+                continue
+            if target.instrument in lost:  # `_note_not_safe` has marked it
                 continue
             matched.add(role)
             value = _number(item.get("value"))
@@ -2460,14 +2468,9 @@ class LiveBench:
             finally:
                 self._mark("roles", "zero", "ready")
 
-    def _note_not_safe(
-        self, loan: _Lent, texts: Iterable[str], only: Collection[str] | None = None
-    ) -> None:
-        """A run ended not safe: say, as for an instrument lost with an output up, that
-        its channels are not known to be at zero. The value shown is the last one the
-        run's readings gave. `texts` name the instruments (`m: ...`, `gate (m:a): ...`);
-        one that names none of the lent ones counts for all of them. `only` limits it to
-        those roles. Caller holds the lock."""
+    @staticmethod
+    def _unsafe_names(loan: _Lent, texts: Iterable[str]) -> set[str]:
+        """The lent instruments a not-safe run names (all of them when it names none)."""
         names: set[str] = set()
         for text in texts:
             found = {
@@ -2479,7 +2482,17 @@ class LiveBench:
                 or f"({name})" in text
             }
             names |= found or loan.instruments
-        names = names or set(loan.instruments)
+        return names or set(loan.instruments)
+
+    def _note_not_safe(
+        self, loan: _Lent, texts: Iterable[str], only: Collection[str] | None = None
+    ) -> None:
+        """A run ended not safe: say, as for an instrument lost with an output up, that
+        its channels are not known to be at zero. The value shown is the last one the
+        run's readings gave. `texts` name the instruments (`m: ...`, `gate (m:a): ...`);
+        one that names none of the lent ones counts for all of them. `only` limits it to
+        those roles. Caller holds the lock."""
+        names = self._unsafe_names(loan, texts)
         for role in loan.roles if only is None else only:
             target = self._target(role)
             if target is not None and target.instrument in names:

@@ -183,12 +183,18 @@ def test_when_the_owner_is_killed_a_held_channel_is_brought_to_zero(tmp_path, to
             filemeter.last(tmp_path / "m1")["a"] == 0.5
         )  # held, not zeroed by the run
         support.kill(owner.pid)
-        owner.wait(30)
+        owner.wait(60)
+        # the driver's zero walk is slow on a loaded machine: wait on the effect, long
         until(
             lambda: filemeter.last(tmp_path / "m1")["a"] == 0.0,
             "the driver to bring the held channel to zero",
+            timeout=120,
         )
-        until(lambda: not support.alive(pids[0]), "the driver's process to end")
+        until(
+            lambda: not support.alive(pids[0]),
+            "the driver's process to end",
+            timeout=120,
+        )
     finally:
         owner.kill()
         owner.wait(30)

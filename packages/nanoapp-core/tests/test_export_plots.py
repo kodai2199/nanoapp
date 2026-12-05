@@ -596,3 +596,58 @@ def test_a_map_past_the_cell_cap_without_a_grid_is_skipped(
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
         assert export(run, ["png"], tmp_path / "out") == []
     assert any("declare the grid" in r.getMessage() for r in caplog.records)
+
+
+def test_a_plot_that_cannot_be_drawn_is_skipped_and_the_others_are_written(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    points = [{"vg": 0.0, "ids": 0.0, "igs": -1.0, "bias": 0.1, "tag": "a"}] * 3
+    plots = [
+        {"x": "vg", "y": "ids", "log_x": True, "log_y": True},
+        {"x": "vg", "y": "igs"},
+    ]
+    run = make(tmp_path / "run", points, plots)
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
+        paths = export(run, ["png"], tmp_path / "out")
+    assert [p.name for p in paths if p.name == "vg-igs.png"] == ["vg-igs.png"]
+    assert all(png(p) is not None for p in paths)
+
+
+def test_a_plot_whose_draw_raises_is_skipped_with_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = make(tmp_path / "run", sweep(), [["vg", "ids"], ["vg", "igs"]])
+    real = export_module._draw_lines
+    calls: list[int] = []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("Axis limits cannot be NaN or Inf")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(export_module, "_draw_lines", flaky)
+    with caplog.at_level(logging.WARNING, logger="nanoapp.core.export"):
+        paths = export(run, ["png"], tmp_path / "out")
+    assert [p.name for p in paths] == ["vg-igs.png"]
+    assert any("skipped" in r.getMessage() for r in caplog.records)
+
+
+def test_no_log_scale_is_set_when_no_point_survives(tmp_path: Path) -> None:
+    figure_module = pytest.importorskip("matplotlib.figure")
+    figure = figure_module.Figure()
+    axes = figure.subplots()
+    table = open_run(
+        make(tmp_path / "run", [{"vg": 0.0, "ids": 0.0}] * 2, []).folder
+    ).table()
+    spec = export_module._Lines(x="vg", ys=["ids"], log_x=True, log_y=True, by=None)
+    export_module._draw_lines(axes, table, {}, spec, {})
+    assert axes.get_xscale() == "linear"
+    assert axes.get_yscale() == "linear"
+
+
+def test_a_record_without_columns_still_exports(tmp_path: Path) -> None:
+    run = make(tmp_path / "run", sweep(), [["vg", "ids"]])
+    del run.record["columns"]
+    [path] = export(run, ["png"], tmp_path / "out")
+    assert png(path) is not None

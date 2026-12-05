@@ -10,6 +10,8 @@ Standard library and `nanoapp_sdk` only; no Qt, and no plugin code is imported.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -75,6 +77,19 @@ def _label(name: str, index: int | None) -> str:
     return name if index is None else f"{name}[{index}]"
 
 
+def _holder(taken: Mapping[str, str], channel: str) -> str | None:
+    """The field that already holds `channel`, or the instrument it is a part of (or a
+    channel of): one instrument is not a whole ("i") and a channel ("i:a") in one run."""
+    if channel in taken:
+        return taken[channel]
+    instrument, colon, _ = channel.partition(":")
+    for other, field_name in taken.items():
+        name, other_colon, _ = other.partition(":")
+        if name == instrument and (not colon or not other_colon):
+            return field_name
+    return None
+
+
 def _flaw(field_name: str, message: str, code: str = "") -> dict:
     return {"field": field_name, "message": message, "code": code}
 
@@ -132,11 +147,11 @@ def check_roles(
                 )
             )
             return
-        if pick.channel in taken:
+        if holder := _holder(taken, pick.channel):
             problems.append(
                 _flaw(
                     label,
-                    f"'{label}': {pick.channel} is already picked for '{taken[pick.channel]}'",
+                    f"'{label}': {pick.channel} is already picked for '{holder}'",
                     "used-twice",
                 )
             )
@@ -273,14 +288,11 @@ def _settings(role: RoleDecl, label: str, given: object) -> tuple[dict, list[dic
                 )
             ]
         return {}, []
-    values, found = _check_each(role.settings, dict(given))
-    codes = (
-        experiments.check_parameters(
-            SimpleNamespace(declared={"parameters": role.settings}), dict(given)
-        )[1]
-        if found
-        else {}
+    # settings are read as parameters are: text "1.5" or a whole float for an int is taken
+    converted, codes = experiments.check_parameters(
+        SimpleNamespace(declared={"parameters": role.settings}), dict(given)
     )
+    values, found = _check_each(role.settings, {**given, **converted})
     return dict(values), [
         _flaw(
             label if name not in names else f"{label}.{name}",
@@ -448,17 +460,9 @@ class FormCheck:
         layout = answer.get("layout")
         if layout is not None:
             self._keep(key, layout)
-        found_problems = tuple(answer.get("problems") or ())
-        if getattr(request, "roles", None) is None:
-            # no picks asked for: a role the bench leaves unbound is the bench's blocker to
-            # tell, not a flaw of the form that the worker would name
-            bound = {c.role for c in chosen}
-            unbound = {r.name for r in role_decls(entry.declared)} - bound
-            found_problems = tuple(
-                p
-                for p in found_problems
-                if str(p.get("field", "")).partition("[")[0] not in unbound
-            )
+        found_problems = self._without_unbound(
+            request, entry, chosen, tuple(answer.get("problems") or ())
+        )
         if layout is None and (found_problems or answer.get("error")):
             layout = self._kept(key, entry)
         return FormResult(found_problems, layout, answer.get("error"), request)
@@ -480,9 +484,26 @@ class FormCheck:
             return ConfirmResult((), (), error, request)
         return ConfirmResult(
             tuple(answer.get("lines") or ()),
-            tuple(answer.get("problems") or ()),
+            self._without_unbound(
+                request, entry, chosen, tuple(answer.get("problems") or ())
+            ),
             answer.get("error"),
             request,
+        )
+
+    @staticmethod
+    def _without_unbound(request, entry, chosen, problems: tuple) -> tuple:
+        """The worker's problems, less those on a role nobody picked when no picks were
+        asked for: the bench leaves it unbound, and the bench's blocker tells, not a flaw
+        the worker would name."""
+        if getattr(request, "roles", None) is not None:
+            return problems
+        bound = {c.role for c in chosen}
+        unbound = {r.name for r in role_decls(entry.declared)} - bound
+        return tuple(
+            p
+            for p in problems
+            if str(p.get("field", "")).partition("[")[0] not in unbound
         )
 
     def close(self) -> None:
@@ -601,7 +622,7 @@ class FormCheck:
         with slot.lock:  # this entry only: another entry's start does not wait for it
             if self._closed:  # closed while this call waited for the entry
                 raise WorkerDied("the form check is closed")
-            stamp = environments._fingerprint(plugin.folder)
+            stamp = _stamp(plugin.folder)
             held = slot.held
             if held is not None and held.worker.alive and held.stamp == stamp:
                 return held
@@ -668,6 +689,30 @@ class FormCheck:
             slot = self._slots.get(key)
             kept = slot.layout if slot is not None else None
         return kept if kept is not None else _fixed_layout(entry)
+
+
+def _stamp(folder: Path) -> str | None:
+    """What a form worker was started on: the environment's fingerprint (which holds the
+    manifest, in pyproject.toml) and the plugin's own `.py` files, so that an edited
+    check, layout or confirm is used by the next call and not after an app restart."""
+    base = environments._fingerprint(folder)
+    if base is None:
+        return None
+    digest = hashlib.sha256(base.encode())
+    for top, dirs, files in os.walk(folder):
+        dirs[:] = sorted(
+            d for d in dirs if not d.startswith(".") and d != "__pycache__"
+        )
+        for name in sorted(files):
+            if name.endswith(".py"):
+                try:
+                    info = (Path(top) / name).stat()
+                except OSError:
+                    continue
+                digest.update(
+                    f"{Path(top, name)}:{info.st_mtime_ns}:{info.st_size}".encode()
+                )
+    return digest.hexdigest()
 
 
 def _stop(worker: WorkerProcess) -> None:

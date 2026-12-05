@@ -261,3 +261,38 @@ def test_a_protocol_2_plugin_has_the_manifests_layout_and_no_confirm_lines(make)
 
 def test_unknown_experiments_are_a_problem_not_a_crash(make):
     assert make().form(Request("nope:x:y", {})).problems
+
+
+def test_confirm_leaves_an_unbound_role_to_the_benchs_blocker_as_the_form_does(make):
+    check = make(offered={"lockin": [], "sources": SRC, "meter": []})
+    result = check.confirm(sweep())
+    assert "lockin" not in fields(result.problems)
+
+
+def test_a_form_worker_is_stamped_with_the_plugins_python_files(tmp_path):
+    folder = tmp_path / "plug"
+    (folder / ".venv").mkdir(parents=True)
+    (folder / "pyproject.toml").write_text("[project]\nname='x'\n")
+    (folder / "uv.lock").write_text("")
+    code = folder / "x.py"
+    code.write_text("a = 1\n")
+    first = formcheck._stamp(folder)
+    assert first == formcheck._stamp(folder)
+    (folder / ".venv" / "lib.py").write_text("ignored = 1\n")
+    assert formcheck._stamp(folder) == first  # the environment is not the plugin's code
+    code.write_text("a = 22\n")
+    assert formcheck._stamp(folder) != first
+    (folder / "pyproject.toml").write_text("[project]\nname='y'\n")
+    assert formcheck._stamp(folder) is not None
+    (folder / "pyproject.toml").unlink()
+    assert formcheck._stamp(folder) is None
+
+
+def test_an_edited_plugin_file_gets_a_new_worker(make, monkeypatch):
+    check = make()
+    request = sweep({"sources": (Pick(SRC[0]),)})
+    assert check.form(request).ok
+    (pid,) = check.pids()
+    monkeypatch.setattr(formcheck, "_stamp", lambda folder: "edited")
+    assert check.form(request).ok
+    assert check.pids() != [pid] and len(check.pids()) == 1

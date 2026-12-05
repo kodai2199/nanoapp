@@ -1301,6 +1301,7 @@ class Runner:
                     "channel": channel,
                     "settings": settings,
                     "at_end": ending,
+                    "limit_units": dict(held[0].limit_units) if held else {},
                     "held": None,
                 }
             )

@@ -103,6 +103,11 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert second["at_end"] == "hold" and first["at_end"] == "zero"
     assert second["held"] == {"value": 0.5, "unit": "V"}
     assert first["held"] is None
+    assert first["limit_units"] == {
+        "max_level": "V",
+        "max_step": "V",
+        "step_delay": "s",
+    }
     assert not (folder / "inputs").exists()
     # the table and the export read the layout's record
     stored = table.open_run(folder)

@@ -518,15 +518,17 @@ def _draw_lines(
                     )
                 )
     dropped = 0
+    drawn = 0  # points that reach the axes
     for label, cx, cy, colour in curves:
         if spec.log_x or spec.log_y:  # absolute values; zero has no place on a log axis
             cx, cy, gone = _for_log(cx, cy, spec.log_x, spec.log_y)
             dropped += gone
+        drawn += len(cx)
         kwargs = {"color": colour} if colour is not None else {}
         axes.plot(cx, cy, marker="o", markersize=3, linewidth=1, label=label, **kwargs)
-    if spec.log_x:
+    if spec.log_x and drawn:  # a log axis with no point to show cannot be drawn
         axes.set_xscale("log")
-    if spec.log_y:
+    if spec.log_y and drawn:
         axes.set_yscale("log")
     if dropped:
         axes.text(
@@ -665,7 +667,7 @@ class _Png:
         units = run.units
         labels = {
             c["name"]: c["label"]
-            for c in run.record["columns"]
+            for c in run.record.get("columns") or []
             if isinstance(c, Mapping) and c.get("label")
         }
         title = _title(run.record)
@@ -685,18 +687,23 @@ class _Png:
             figure = Figure(figsize=_FIGURE_SIZE, layout="tight")
             FigureCanvasAgg(figure)
             axes = figure.subplots()
-            if isinstance(spec, _MapSpec):
-                if not _draw_map(figure, axes, table, units, spec):
-                    continue
-                shown = f"{spec.label} · {title}" if spec.label else title
-            else:
-                if not _draw_lines(axes, table, units, spec, labels):
-                    continue
-                shown = title
-            axes.set_title(shown)
-            path = free_path(out, _png_name(spec, shared_z) + ".png")
-            with _whole(path) as part:
-                figure.savefig(part, dpi=_DPI, format="png")
+            name = _png_name(spec, shared_z)
+            try:  # one plot that cannot be drawn must not lose the others
+                if isinstance(spec, _MapSpec):
+                    if not _draw_map(figure, axes, table, units, spec):
+                        continue
+                    shown = f"{spec.label} · {title}" if spec.label else title
+                else:
+                    if not _draw_lines(axes, table, units, spec, labels):
+                        continue
+                    shown = title
+                axes.set_title(shown)
+                path = free_path(out, name + ".png")
+                with _whole(path) as part:
+                    figure.savefig(part, dpi=_DPI, format="png")
+            except Exception as error:
+                log.warning("Plot %s skipped: it cannot be drawn (%s).", name, error)
+                continue
             written.append(path)
         return written
 

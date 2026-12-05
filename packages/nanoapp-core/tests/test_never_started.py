@@ -54,7 +54,7 @@ def test_a_run_whose_experiment_never_ran_makes_nothing_safe(
     assert out.refused is None
     result = out.result
     assert result.state is RunState.FAILED and not result.started
-    assert "changed its mind" in (result.error or "")
+    assert "missing" in (result.error or "")
     assert safe_calls(requests, first) == []
     assert bench.role("gate").held == (0.5, "V") and bench.role("gate").output == 0.5
     assert filemeter.last(tmp_path / "m")["a"] == 0.5

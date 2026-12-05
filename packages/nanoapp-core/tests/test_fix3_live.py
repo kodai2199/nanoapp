@@ -334,3 +334,18 @@ def test_a_never_started_result_changes_only_the_roles_of_the_instruments_it_mad
     outcome = dataclasses.replace(result({}), started=False, safed=safed)
     finish(bench_, loan, outcome)
     assert bench_.role("gate").held == gate_held
+
+
+def test_a_run_not_safe_for_one_instrument_still_holds_the_channels_of_another(
+    make_rig, tmp_path
+):
+    bench_ = rig.two_rig(make_rig, tmp_path)
+    loan = bench_.live.lend(["gate", "drain"])
+    outcome = dataclasses.replace(
+        result({"gate": {"value": 0.5, "unit": "V"}}, safe=False),
+        not_safe=("n: the output was left up",),
+    )
+    finish(bench_, loan, outcome)
+    assert [(h.instrument, h.channel) for h in bench_.live.held()] == [("m", "a")]
+    assert bench_.role("gate").held == (0.5, "V")
+    assert [n.role for n in bench_.view().zero.not_safe] == ["drain"]

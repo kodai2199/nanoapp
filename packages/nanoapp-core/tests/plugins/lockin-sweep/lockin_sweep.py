@@ -56,6 +56,11 @@ class Source(Settings):
     use: str = Param(
         "fixed",
         choices=("fixed", "inner", "outer"),
+        choice_labels={
+            "fixed": {"en": "Fixed", "it": "Fisso"},
+            "inner": {"en": "Inner axis", "it": "Asse interno"},
+            "outer": {"en": "Outer axis", "it": "Asse esterno"},
+        },
         label={"en": "Use", "it": "Uso"},
         help={
             "en": "Fixed: set once. Inner: swept fastest. Outer: stepped once per row.",
@@ -238,14 +243,14 @@ def lockin_sweep(
         min=0.001,
         max=102000,
         label={"en": "Frequency", "it": "Frequenza"},
-        group="Reference",
+        group={"en": "Reference", "it": "Riferimento"},
     ),
     harmonic: int = Param(
         1,
         min=1,
         max=19999,
         label={"en": "Harmonic", "it": "Armonica"},
-        group="Reference",
+        group={"en": "Reference", "it": "Riferimento"},
     ),
     tau: float = Param(
         0.1,

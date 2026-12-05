@@ -1111,7 +1111,7 @@ class Bench(Bridge):
         def work(job: _Job) -> Any:
             job.names = _file_names(names_path)
             found = plugins_module.find(
-                plugin_folders(context.folders.settings, context.app_root)
+                plugin_folders(context.folders.settings, context.app_root, shipped=None)
             )
             live = factory(
                 instruments_path=names_path,

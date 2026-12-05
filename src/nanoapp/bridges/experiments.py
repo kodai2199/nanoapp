@@ -219,7 +219,9 @@ class Experiments(Bridge):
     )
 
     def _plugin_places(self) -> list[str]:
-        folders = plugin_folders(self._context.folders.settings, self._context.app_root)
+        folders = plugin_folders(
+            self._context.folders.settings, self._context.app_root, shipped=None
+        )
         return [str(folder) for folder in folders]
 
     def offer(self, ref: str) -> Offer | None:

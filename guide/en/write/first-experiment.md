@@ -23,16 +23,13 @@ Put a file named `pyproject.toml` in it:
 name = "iv-curve"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.6,<0.7"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
 
 [tool.uv]
 package = false
-
-[tool.uv.sources]
-nanoapp-sdk = { path = "<the folder of the SDK>", editable = true }
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -45,15 +42,9 @@ What each part says:
 
 - `name` is the name of the plugin. The app lists plugins by it.
 - `requires-python` is the oldest Python the plugin runs on.
-- `dependencies` is what the plugin imports. Your code needs only the SDK, `nanoapp-sdk`.
+- `dependencies` is what the plugin imports. Your code needs only the SDK, `nanoapp-sdk`. `>=0.6,<0.7` takes it from PyPI, any release of the 0.6 line.
 - `dev` holds what only you need while you work: `pytest`.
 - `package = false` says this is a folder of scripts, not a package to install.
-- `[tool.uv.sources]` says where to find the SDK. It lives in the repository of the app, in
-  `packages/nanoapp-sdk`. Write the full path of that folder in place of `<the folder of the SDK>`,
-  for example `"/home/ada/nanoapp/packages/nanoapp-sdk"`. Use a full path, not one that starts with
-  `..`. You will copy the folder into the `plugins` folder of the settings folder, where `..`
-  leads somewhere else, and the app runs `uv sync --locked --no-dev --inexact --project <folder>`
-  there.
 - `pythonpath` lets `pytest` find your file.
 - `entries` names what the plugin offers: the function `iv_curve` in the file `iv_curve.py`.
 
@@ -64,8 +55,20 @@ Now make the environment. This writes `uv.lock` and a `.venv` folder, and instal
 uv sync
 ```
 
-`uv.lock` records the full path of the SDK, so until the SDK is published the folder works only on
-a computer that has the SDK at that path.
+`uv.lock` records the exact versions, so the same environment is built again on every computer: keep it with the plugin.
+
+### The SDK from a checkout {#sdk-checkout}
+
+To try the plugin against the SDK in a copy of the NanoApp repository (a newer one than the one published, say), do not change
+the `pyproject.toml`. Add the folder to a single command:
+
+```sh
+uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```
+
+The same works for `pytest` and for `run`. Nothing is written to `uv.lock`. The first-party plugins in the repository
+(`plugins/`) still take the SDK from a path in their `pyproject.toml`, until the SDK is published; do not copy that line
+into your own plugin.
 
 ## The experiment file {#code}
 
@@ -297,10 +300,10 @@ uv run python -m nanoapp_sdk run --set points=1
 error: parameter 'points' must be between 2 and 10000; got 1
 ```
 
-To see it in the app, copy the whole folder, without `.venv`, into the `plugins` folder inside the
-settings folder (see [Where the app looks](index.md#where)). Make sure `uv.lock` goes with it; it holds the SDK's full path, so
-the app can prepare the plugin only on a computer that has the SDK there. Open
-the **Experiments**{.ui} screen and press **Refresh**{.ui}. `IV curve` is in the list. The
+To see it in the app, open **Settings**{.ui}, **Plugins**{.ui}, press **Add from a folder…**{.ui} and choose the folder: the app uses
+it where it is, so you go on editing it in place (see [Plugins in Settings](../use/plugins.md#add-folder)). Or copy the whole folder,
+without `.venv`, into the `plugins` folder inside the settings folder (see [Where the app looks](index.md#where)), with its
+`uv.lock`. Open the **Experiments**{.ui} screen and press **Refresh**{.ui}. `IV curve` is in the list. The
 first time you open it, the app prepares the plugin's environment, which takes a moment. Then give
 the role `smu` a channel on the **Bench**{.ui} screen and run it like any other experiment: see
 [A run](../use/run.md).

@@ -37,6 +37,11 @@ lists software the plugin needs outside Python, such as a driver for the instrum
 a `name` and, if you like, a `why` and a `url`; the app shows them to the person who sets up the
 instrument. A misspelt key is refused.
 
+You do not have to put the plugin in a `plugins` folder: **Settings**{.ui}, **Plugins**{.ui}, **Add from a folder…**{.ui} adds it where it is, and
+**Add from Git…**{.ui} adds one from a repository (see [Plugins in Settings](../use/plugins.md)).
+To share a plugin, keep it in a Git repository with `pyproject.toml` and `uv.lock` at the top, and tag each release (`v0.2.1`).
+Others add it by its address, and **Update**{.ui} takes the newest tag.
+
 The first time the app uses a plugin, it builds the plugin's environment: a `.venv` folder inside
 the plugin folder, made from `pyproject.toml` and `uv.lock`. This takes a moment, once. The app
 shows that it is preparing the plugin while it works. It needs `uv.lock` for this:
@@ -46,7 +51,8 @@ and the next page shows when to run it.
 ### Install uv {#uv}
 
 `uv` is the tool that makes the environment. The app uses it too, so it must be installed on the
-computer where the app runs. Install it once, from [the uv installation page](https://docs.astral.sh/uv/getting-started/installation/),
+computer where the app runs. The one-line install of NanoApp installs it for you (see [Install and update](../use/install.md)); this is for
+the computer where you write plugins. Install it once, from [the uv installation page](https://docs.astral.sh/uv/getting-started/installation/),
 then open a new terminal and check:
 
 ```sh

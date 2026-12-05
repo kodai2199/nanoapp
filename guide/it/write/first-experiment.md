@@ -23,16 +23,13 @@ Mettici un file di nome `pyproject.toml`:
 name = "iv-curve"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.6,<0.7"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
 
 [tool.uv]
 package = false
-
-[tool.uv.sources]
-nanoapp-sdk = { path = "<the folder of the SDK>", editable = true }
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -45,15 +42,9 @@ Cosa dice ogni parte:
 
 - `name` è il nome del plugin. L'app elenca i plugin con questo nome.
 - `requires-python` è il Python più vecchio su cui il plugin funziona.
-- `dependencies` è ciò che il plugin importa. Al tuo codice serve solo l'SDK, `nanoapp-sdk`.
+- `dependencies` è ciò che il plugin importa. Al tuo codice serve solo l'SDK, `nanoapp-sdk`. `>=0.6,<0.7` lo prende da PyPI, una qualunque release della linea 0.6.
 - `dev` contiene ciò che serve solo a te mentre lavori: `pytest`.
 - `package = false` dice che è una cartella di script, non un pacchetto da installare.
-- `[tool.uv.sources]` dice dove trovare l'SDK. Sta nel repository dell'app, in
-  `packages/nanoapp-sdk`. Scrivi il percorso completo di quella cartella al posto di
-  `<the folder of the SDK>`, per esempio `"/home/ada/nanoapp/packages/nanoapp-sdk"`. Usa un
-  percorso completo, non uno che comincia con `..`. Copierai la cartella dentro la cartella
-  `plugins` della cartella delle impostazioni, dove `..` porta altrove, e l'app esegue lì
-  `uv sync --locked --no-dev --inexact --project <folder>`.
 - `pythonpath` fa trovare il tuo file a `pytest`.
 - `entries` dice cosa offre il plugin: la funzione `iv_curve` nel file `iv_curve.py`.
 
@@ -64,8 +55,20 @@ Ora crea l'ambiente. Questo scrive `uv.lock` e una cartella `.venv`, e ci instal
 uv sync
 ```
 
-`uv.lock` registra il percorso completo dell'SDK, quindi finché l'SDK non è pubblicato la cartella
-funziona solo su un computer che ha l'SDK in quel percorso.
+`uv.lock` registra le versioni esatte, quindi su ogni computer si costruisce lo stesso ambiente: tienilo insieme al plugin.
+
+### L'SDK da una copia del repository {#sdk-checkout}
+
+Per provare il plugin con l'SDK di una copia del repository di NanoApp (uno più nuovo di quello pubblicato, per esempio), non
+cambiare il `pyproject.toml`. Aggiungi la cartella a un solo comando:
+
+```sh
+uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```
+
+Lo stesso vale per `pytest` e per `run`. In `uv.lock` non viene scritto nulla. I plugin di prima parte nel repository (`plugins/`)
+prendono ancora l'SDK da un percorso nel loro `pyproject.toml`, finché l'SDK non è pubblicato; non copiare quella riga nel tuo
+plugin.
 
 ## Il file dell'esperimento {#code}
 
@@ -302,11 +305,11 @@ uv run python -m nanoapp_sdk run --set points=1
 error: parameter 'points' must be between 2 and 10000; got 1
 ```
 
-Per vederlo nell'app, copia l'intera cartella, senza `.venv`, dentro la cartella `plugins` che sta
-nella cartella delle impostazioni (vedi [Dove guarda l'app](index.md#where)). Assicurati che
-`uv.lock` vada con lei; contiene il percorso completo dell'SDK, quindi l'app può preparare il
-plugin solo su un computer che ha l'SDK in quel percorso. Apri la schermata **Esperimenti**{.ui} e
-premi **Aggiorna**{.ui}. `Curva IV` è nell'elenco. La prima volta che la apri, l'app prepara
+Per vederlo nell'app, apri **Impostazioni**{.ui}, **Plugin**{.ui}, premi **Aggiungi da una cartella…**{.ui} e scegli la cartella:
+l'app la usa dov'è, così continui a modificarla sul posto (vedi [I plugin nelle Impostazioni](../use/plugins.md#add-folder)).
+Oppure copia l'intera cartella, senza `.venv`, dentro la cartella `plugins` che sta nella cartella delle impostazioni (vedi
+[Dove guarda l'app](index.md#where)), con il suo `uv.lock`. Apri la schermata **Esperimenti**{.ui} e premi **Aggiorna**{.ui}.
+`Curva IV` è nell'elenco. La prima volta che la apri, l'app prepara
 l'ambiente del plugin, e ci vuole un momento. Poi dai al ruolo `smu` un canale nella schermata
 **Banco di misura**{.ui} e fai partire l'esperimento come ogni altro: vedi
 [Una misura](../use/run.md).

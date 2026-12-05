@@ -133,7 +133,10 @@ AppDialog {
             visible: root.stuck || root.waiting
             text: qsTr("Stay")
             variant: "quiet"
-            onClicked: Bench.cancelLeave()
+            onClicked: {
+                Bench.cancelLeave()
+                Updates.cancelUpdate()
+            }
         },
         AppButton {
             id: retry

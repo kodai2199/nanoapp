@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import re
+import shutil
+import stat
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -35,6 +38,26 @@ log = logging.getLogger("nanoapp.plugins")
 
 JOIN_WAIT = 5.0  # seconds closing the app waits for a job
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
+
+
+def clear_incoming(settings: Path) -> None:
+    """Remove what an add that never ended left in `<settings>/plugins/.incoming`, where the core
+    clones first (a half-made clone is never on record). Only that folder is touched."""
+    root = settings / "plugins"
+    incoming = root / ".incoming"
+    try:
+        if incoming.is_symlink() or not incoming.is_dir():
+            return
+        if incoming.resolve().parent != root.resolve():
+            return
+
+        def writable(function: Callable, path: str, error: BaseException) -> None:
+            os.chmod(path, stat.S_IWRITE)  # Git's pack files are read-only on Windows
+            function(path)
+
+        shutil.rmtree(incoming, onexc=writable)
+    except OSError:
+        log.exception("The leftovers of an unfinished add were not removed")
 
 
 def _one_line(text: object) -> str:
@@ -140,6 +163,7 @@ class Plugins(Bridge):
         self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
         self._feed = Feed(self._on_job, self)
+        clear_incoming(context.folders.settings)  # an add that was cut short by a quit
         if experiments is not None:
             experiments.done.connect(self._experiments_done)
         self._reload()

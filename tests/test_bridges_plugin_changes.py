@@ -314,3 +314,40 @@ def test_remove_asks_again_whether_the_plugin_is_in_use_when_the_job_runs(
     ps.settle()
     assert ps.seen[-1] == ("in-use", "delta")
     assert moved == [] and folder.is_dir()
+
+
+# --- item 9: an add cut short leaves nothing behind --------------------------------------------
+
+
+def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
+    plugins_set: PluginsSet,
+) -> None:
+    from nanoapp.bridges.plugins import Plugins
+
+    ps = plugins_set
+    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / "clone" / ".git"
+    half.mkdir(parents=True)
+    (half / "pack").write_text("x")
+    (half / "pack").chmod(0o444)
+    kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
+    rs = ps.rs
+    Plugins(rs.base.context, rs.base.bench, rs.experiments).release()
+    assert not (ps.settings / "plugins" / ".incoming").exists()
+    assert kept.is_dir()  # only .incoming is touched
+
+
+def test_a_linked_incoming_folder_is_not_followed(
+    plugins_set: PluginsSet, tmp_path: Path
+) -> None:
+    from nanoapp.bridges.plugins import clear_incoming
+
+    ps = plugins_set
+    outside = tmp_path / "precious"
+    outside.mkdir()
+    (outside / "file").write_text("x")
+    (ps.settings / "plugins").mkdir(parents=True, exist_ok=True)
+    (ps.settings / "plugins" / ".incoming").symlink_to(
+        outside, target_is_directory=True
+    )
+    clear_incoming(ps.settings)
+    assert (outside / "file").is_file()

@@ -957,6 +957,7 @@ Module {
             Parameter { name: "arg2"; type: "QString" }
         }
         Method { name: "checkAgain" }
+        Method { name: "makeShortcuts" }
         Method { name: "copyReport"; type: "QString" }
     }
     Component {

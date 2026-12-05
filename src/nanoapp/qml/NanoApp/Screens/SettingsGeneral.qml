@@ -1,0 +1,132 @@
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// General settings: language, appearance, font, simulated instruments, exports, queue. One hairline between
+// rows; each row has `Theme.space3` above and below it.
+ColumnLayout {
+    id: root
+
+    // The language choice: the sheet puts focus there first.
+    property Item firstFocus: languageChoice.field
+
+    objectName: "settingsGeneral"
+    spacing: 0
+    Layout.fillWidth: true
+
+    AppSettingRow {
+        title: qsTr("Language")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppComboBox {
+            id: languageChoice
+            objectName: "settingsLanguage"
+            accessibleName: qsTr("Language")
+            currentValue: Language.language
+            model: Language.languages.map(entry => ({ value: entry.code, text: entry.name }))
+            implicitWidth: Theme.settingChoiceWidth
+            onActivated: value => Language.setLanguage(value)
+        }
+    }
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppSettingRow {
+        title: qsTr("Appearance")
+        note: qsTr("Kept for each user.")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppSegmented {
+            objectName: "settingsAppearance"
+            label: qsTr("Appearance")
+            currentValue: Shell.scheme
+            model: [{ value: "system", text: qsTr("System") },  // lint-ok: system is a code or a format, not shown
+                    { value: "light", text: qsTr("Light") },  // lint-ok: light is a code or a format, not shown
+                    { value: "dark", text: qsTr("Dark") }]  // lint-ok: dark is a code or a format, not shown
+            implicitWidth: Theme.settingChoiceWidth
+            onActivated: value => Shell.setScheme(value)
+        }
+    }
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppSettingRow {
+        title: qsTr("Font")
+        note: qsTr("Inter looks the same on every computer.")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppSegmented {
+            objectName: "settingsFont"
+            label: qsTr("Font")
+            currentValue: Shell.font
+            model: [{ value: "inter", text: qsTr("Inter") }, { value: "system", text: qsTr("System") }]  // lint-ok: inter and system are codes or formats, not shown
+            implicitWidth: Theme.settingChoiceWidth
+            onActivated: value => Shell.setFont(value)
+        }
+    }
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppSettingRow {
+        title: qsTr("Simulated instruments")
+        note: qsTr("For training, and for trying an experiment before touching a sample. Always tagged Simulated.")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppSegmented {
+            objectName: "settingsSimulated"
+            label: qsTr("Simulated instruments")
+            currentValue: Settings.showSimulated ? "on" : "off"  // lint-ok: a code or a format, not shown
+            model: [{ value: "off", text: qsTr("Off") },  // lint-ok: off is a code or a format, not shown
+                    { value: "on", text: qsTr("On") }]  // lint-ok: on is a code or a format, not shown
+            implicitWidth: Theme.settingChoiceWidth
+            onActivated: value => Settings.setShowSimulated(value === "on")
+        }
+    }
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppSettingRow {
+        title: qsTr("After each run also write")
+        note: qsTr("Kept for each user.")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppSwitch {
+            objectName: "settingsExportCsv"
+            label: qsTr("CSV")
+            checked: Settings.exportCsv
+            onToggled: Settings.exportCsv = checked
+        }
+        AppSwitch {
+            objectName: "settingsExportPng"
+            label: qsTr("PNG")
+            checked: Settings.exportPng
+            onToggled: Settings.exportPng = checked
+        }
+    }
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppSettingRow {
+        title: qsTr("Queue")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppSwitch {
+            objectName: "queueNotificationsSwitch"
+            label: qsTr("Tell me when the queue holds or ends")
+            checked: Settings.queueNotifications
+            onToggled: Settings.setQueueNotifications(checked)
+        }
+    }
+}

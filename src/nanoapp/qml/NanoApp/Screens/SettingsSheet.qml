@@ -5,13 +5,16 @@ import NanoApp.Theme
 import NanoApp.Controls
 import NanoApp.Bridge
 
-// Language, appearance, font, the exports and the data folder, on a sheet over the frame. A choice applies at once.
+// Settings in sections, one page shown: General (language, appearance, font, exports), Data folder, Plugins,
+// Doctor and Updates, on a sheet over the frame. A choice applies at once.
 AppDialog {
     id: root
     objectName: "settingsSheet"
 
-    // A refusal or a failure, as a sentence.
+    // A refusal or a failure of the data folder, as a sentence.
     property string message
+    // The page shown: "general", "data", "plugins", "doctor" or "updates".
+    property string section: "general" // lint-ok: a section code, not shown
     // Another data folder is in use: the window starts again.
     signal folderChanged
 
@@ -33,8 +36,12 @@ AppDialog {
 
     title: qsTr("Settings")
     width: parent ? Math.min(Theme.finderWidth + Theme.space7 * 2, parent.width - Theme.space6 * 2) : Theme.finderWidth
-    initialFocus: languageChoice.field
-    onAboutToShow: root.message = ""
+    initialFocus: general.firstFocus
+    onAboutToShow: {
+        root.message = ""
+        root.section = "general" // lint-ok: a section code, not shown
+    }
+    onSectionChanged: root.message = ""
 
     // Help cannot open over this sheet: F1 here opens the guide's page for Settings, when a guide ships.
     Shortcut {
@@ -54,163 +61,44 @@ AppDialog {
         Layout.fillWidth: true
     }
 
-    // One hairline between rows; each row has `Theme.space3` above and below it.
-    ColumnLayout {
-        spacing: 0
+    AppSegmented {
+        id: sections
+        objectName: "settingsSections"
+        label: qsTr("Sections")
+        currentValue: root.section
+        model: [{ value: "general", text: qsTr("General") }, // lint-ok: section code, not shown
+            { value: "data", text: qsTr("Data folder") }, // lint-ok: section code, not shown
+            { value: "plugins", text: qsTr("Plugins") }, // lint-ok: section code, not shown
+            { value: "doctor", text: qsTr("Doctor") }, // lint-ok: section code, not shown
+            { value: "updates", text: qsTr("Updates") }] // lint-ok: section code, not shown
+        onActivated: value => root.section = value
         Layout.fillWidth: true
+    }
 
-        AppSettingRow {
-            title: qsTr("Language")
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
-            AppComboBox {
-                id: languageChoice
-                objectName: "settingsLanguage"
-                accessibleName: qsTr("Language")
-                currentValue: Language.language
-                model: Language.languages.map(entry => ({ value: entry.code, text: entry.name }))
-                implicitWidth: Theme.settingChoiceWidth
-                onActivated: value => Language.setLanguage(value)
-            }
-        }
-        Rectangle {
-            color: Theme.divider
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.borderWidth
-        }
-        AppSettingRow {
-            title: qsTr("Appearance")
-            note: qsTr("Kept for each user.")
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
-            AppSegmented {
-                objectName: "settingsAppearance"
-                label: qsTr("Appearance")
-                currentValue: Shell.scheme
-                model: [{ value: "system", text: qsTr("System") },  // lint-ok: system is a code or a format, not shown
-                        { value: "light", text: qsTr("Light") },  // lint-ok: light is a code or a format, not shown
-                        { value: "dark", text: qsTr("Dark") }]  // lint-ok: dark is a code or a format, not shown
-                implicitWidth: Theme.settingChoiceWidth
-                onActivated: value => Shell.setScheme(value)
-            }
-        }
-        Rectangle {
-            color: Theme.divider
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.borderWidth
-        }
-        AppSettingRow {
-            title: qsTr("Font")
-            note: qsTr("Inter looks the same on every computer.")
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
-            AppSegmented {
-                objectName: "settingsFont"
-                label: qsTr("Font")
-                currentValue: Shell.font
-                model: [{ value: "inter", text: qsTr("Inter") }, { value: "system", text: qsTr("System") }]  // lint-ok: inter and system are codes or formats, not shown
-                implicitWidth: Theme.settingChoiceWidth
-                onActivated: value => Shell.setFont(value)
-            }
-        }
-        Rectangle {
-            color: Theme.divider
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.borderWidth
-        }
-        AppSettingRow {
-            title: qsTr("Simulated instruments")
-            note: qsTr("For training, and for trying an experiment before touching a sample. Always tagged Simulated.")
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
-            AppSegmented {
-                objectName: "settingsSimulated"
-                label: qsTr("Simulated instruments")
-                currentValue: Settings.showSimulated ? "on" : "off"  // lint-ok: a code or a format, not shown
-                model: [{ value: "off", text: qsTr("Off") },  // lint-ok: off is a code or a format, not shown
-                        { value: "on", text: qsTr("On") }]  // lint-ok: on is a code or a format, not shown
-                implicitWidth: Theme.settingChoiceWidth
-                onActivated: value => Settings.setShowSimulated(value === "on")
-            }
-        }
-        Rectangle {
-            color: Theme.divider
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.borderWidth
-        }
-        AppSettingRow {
-            title: qsTr("After each run also write")
-            note: qsTr("Kept for each user.")
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
-            AppSwitch {
-                objectName: "settingsExportCsv"
-                label: qsTr("CSV")
-                checked: Settings.exportCsv
-                onToggled: Settings.exportCsv = checked
-            }
-            AppSwitch {
-                objectName: "settingsExportPng"
-                label: qsTr("PNG")
-                checked: Settings.exportPng
-                onToggled: Settings.exportPng = checked
-            }
-        }
-        Rectangle {
-            color: Theme.divider
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.borderWidth
-        }
-        AppSettingRow {
-            title: qsTr("Queue")
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
-            AppSwitch {
-                objectName: "queueNotificationsSwitch"
-                label: qsTr("Tell me when the queue holds or ends")
-                checked: Settings.queueNotifications
-                onToggled: Settings.setQueueNotifications(checked)
-            }
-        }
-        Rectangle {
-            color: Theme.divider
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.borderWidth
-        }
-        ColumnLayout {
-            spacing: Theme.space2
-            Layout.fillWidth: true
-            Layout.topMargin: Theme.space3
-            Layout.bottomMargin: Theme.space3
+    // One page shown; the others stay made (so they keep their state) and out of the layout.
+    SettingsGeneral {
+        id: general
+        visible: root.section === "general"
+    }
 
-            AppSettingRow {
-                title: qsTr("Data folder")
-                AppButton {
-                    objectName: "changeFolder"
-                    text: qsTr("Change…")
-                    onClicked: picker.open()
-                }
-                AppButton {
-                    objectName: "defaultFolder"
-                    text: qsTr("Use default")
-                    enabled: !Settings.isDefault
-                    onClicked: root.useDefault()
-                }
-                AppButton {
-                    objectName: "openFolder"
-                    text: qsTr("Show folder")
-                    onClicked: Settings.openDataFolder()
-                }
-            }
-            AppLabel {
-                objectName: "dataFolderPath"
-                text: Settings.dataFolder
-                role: "detail"
-                color: Theme.textMuted
-                elide: Text.ElideMiddle
-                Layout.fillWidth: true
-            }
-        }
+    SettingsData {
+        visible: root.section === "data"
+        onChange: picker.open()
+        onUseDefault: root.useDefault()
+    }
+
+    SettingsPlugins {
+        visible: root.section === "plugins"
+        active: root.opened && root.section === "plugins"
+    }
+
+    SettingsDoctor {
+        visible: root.section === "doctor"
+        active: root.opened && root.section === "doctor"
+    }
+
+    SettingsUpdates {
+        visible: root.section === "updates"
     }
 
     buttons: [

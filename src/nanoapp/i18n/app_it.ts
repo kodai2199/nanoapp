@@ -4756,15 +4756,65 @@
     </message>
 </context>
 <context>
-    <name>SettingsSheet</name>
+    <name>SettingsData</name>
     <message>
-        <source>Settings</source>
-        <translation>Impostazioni</translation>
+        <source>Data folder</source>
+        <translation>Cartella dei dati</translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation>Cambia…</translation>
+    </message>
+    <message>
+        <source>Use default</source>
+        <translation>Predefinita</translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsDoctor</name>
+    <message>
+        <source>NanoApp %1 · %2</source>
+        <translation>NanoApp %1 · %2</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Controllo in corso</translation>
+    </message>
+    <message>
+        <source>Copy the report</source>
+        <translation>Copia il resoconto</translation>
+    </message>
+    <message>
+        <source>Check again</source>
+        <translation>Controlla di nuovo</translation>
     </message>
     <message>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Controllo in corso…</translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation>Icone</translation>
+    </message>
+    <message>
+        <source>To start NanoApp from your applications menu.</source>
+        <translation>Per avviare NanoApp dal menu delle applicazioni.</translation>
+    </message>
+    <message>
+        <source>Make the icons</source>
+        <translation>Crea le icone</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsGeneral</name>
     <message>
         <source>Language</source>
         <translation>Lingua</translation>
@@ -4837,25 +4887,546 @@
         <source>Tell me when the queue holds or ends</source>
         <translation>Avvisami quando la coda si mette in attesa o finisce</translation>
     </message>
+</context>
+<context>
+    <name>SettingsGitDialog</name>
+    <message>
+        <source>Type an address first.</source>
+        <translation>Scrivi prima un indirizzo.</translation>
+    </message>
+    <message>
+        <source>Add a plugin from Git</source>
+        <translation>Aggiungi un plugin da Git</translation>
+    </message>
+    <message>
+        <source>NanoApp copies the repository into your plugins folder. Leave the tag or branch empty for the newest tag.</source>
+        <translation>NanoApp copia il repository nella tua cartella dei plugin. Lascia vuoti tag e ramo per usare il tag più recente.</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Indirizzo</translation>
+    </message>
+    <message>
+        <source>Tag or branch (optional)</source>
+        <translation>Tag o ramo (facoltativo)</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPlugins</name>
+    <message numerus="yes">
+        <source>%n plugin</source>
+        <translation>
+            <numerusform>%n plugin</numerusform>
+            <numerusform>%n plugin</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Working</source>
+        <translation>In corso</translation>
+    </message>
+    <message>
+        <source>Add from a folder…</source>
+        <translation>Aggiungi da una cartella…</translation>
+    </message>
+    <message>
+        <source>Add from Git…</source>
+        <translation>Aggiungi da Git…</translation>
+    </message>
+    <message>
+        <source>Look for updates</source>
+        <translation>Cerca aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>No plugins yet. Add one from a folder or from Git.</source>
+        <translation>Ancora nessun plugin. Aggiungine uno da una cartella o da Git.</translation>
+    </message>
+    <message>
+        <source>update: %1</source>
+        <translation>aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Nascosto</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>More about %1</source>
+        <translation>Altro su %1</translation>
+    </message>
+    <message>
+        <source>Choose the plugin’s folder</source>
+        <translation>Scegli la cartella del plugin</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsSheet</name>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Sezioni</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Generale</translation>
+    </message>
+    <message>
+        <source>Plugins</source>
+        <translation>Plugin</translation>
+    </message>
+    <message>
+        <source>Doctor</source>
+        <translation>Diagnostica</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aggiornamenti</translation>
+    </message>
     <message>
         <source>Data folder</source>
         <translation>Cartella dei dati</translation>
     </message>
     <message>
-        <source>Change…</source>
-        <translation>Cambia…</translation>
+        <source>Choose the data folder</source>
+        <translation>Scegli la cartella dei dati</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsUpdates</name>
+    <message>
+        <source>NanoApp %1</source>
+        <translation>NanoApp %1</translation>
     </message>
     <message>
-        <source>Use default</source>
-        <translation>Predefinita</translation>
+        <source>New versions</source>
+        <translation>Nuove versioni</translation>
+    </message>
+    <message>
+        <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
+        <translation>NanoApp interroga GitHub una volta al giorno e non dice nulla se non ci riesce. Non installa nulla senza un tuo clic.</translation>
+    </message>
+    <message>
+        <source>Look for a new version once a day</source>
+        <translation>Cerca una nuova versione una volta al giorno</translation>
+    </message>
+    <message>
+        <source>Looking for a new version…</source>
+        <translation>Cerco una nuova versione…</translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation>È uscito NanoApp %1. Hai la versione %2.</translation>
+    </message>
+    <message>
+        <source>NanoApp is up to date.</source>
+        <translation>NanoApp è aggiornato.</translation>
+    </message>
+    <message>
+        <source>Not looking for a new version.</source>
+        <translation>Non cerco nuove versioni.</translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation>Aggiorna alla %1</translation>
+    </message>
+    <message>
+        <source>Getting ready</source>
+        <translation>Preparazione</translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation>Apri la pagina della versione</translation>
+    </message>
+    <message>
+        <source>Update NanoApp with this command:</source>
+        <translation>Aggiorna NanoApp con questo comando:</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>Comando</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsWords</name>
+    <message>
+        <source>Windows</source>
+        <translation>Windows</translation>
+    </message>
+    <message>
+        <source>macOS</source>
+        <translation>macOS</translation>
+    </message>
+    <message>
+        <source>Linux</source>
+        <translation>Linux</translation>
+    </message>
+    <message>
+        <source>%1 only</source>
+        <translation>Solo %1</translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>With NanoApp</source>
+        <translation>Incluso in NanoApp</translation>
+    </message>
+    <message>
+        <source>In the checkout</source>
+        <translation>Nella copia del progetto</translation>
+    </message>
+    <message>
+        <source>Git</source>
+        <translation>Git</translation>
+    </message>
+    <message>
+        <source>Your plugins folder</source>
+        <translation>La tua cartella dei plugin</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Cartella</translation>
+    </message>
+    <message>
+        <source>Its manifest cannot be read</source>
+        <translation>Non si riesce a leggere il suo manifesto</translation>
+    </message>
+    <message>
+        <source>Preparing…</source>
+        <translation>Preparazione…</translation>
+    </message>
+    <message>
+        <source>Not made for %1</source>
+        <translation>Non fatto per %1</translation>
+    </message>
+    <message>
+        <source>Could not be prepared</source>
+        <translation>Non si è potuto preparare</translation>
+    </message>
+    <message>
+        <source>To prepare</source>
+        <translation>Da preparare</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Pronto</translation>
     </message>
     <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
     </message>
     <message>
-        <source>Choose the data folder</source>
-        <translation>Scegli la cartella dei dati</translation>
+        <source>Update</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Nascondi</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Dimentica</translation>
+    </message>
+    <message>
+        <source>Added the plugin in %1.</source>
+        <translation>Aggiunto il plugin in %1.</translation>
+    </message>
+    <message>
+        <source>Added the plugin from Git.</source>
+        <translation>Aggiunto il plugin da Git.</translation>
+    </message>
+    <message>
+        <source>Updated.</source>
+        <translation>Aggiornato.</translation>
+    </message>
+    <message>
+        <source>The plugin is out of the list. Its folder is in the trash.</source>
+        <translation>Il plugin non è più nell’elenco. La sua cartella è nel cestino.</translation>
+    </message>
+    <message>
+        <source>Forgotten. Its folder was not touched.</source>
+        <translation>Dimenticato. La sua cartella non è stata toccata.</translation>
+    </message>
+    <message>
+        <source>Hidden or shown again.</source>
+        <translation>Nascosto o mostrato di nuovo.</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>Pronto.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin can be updated.</source>
+        <translation>
+            <numerusform>%n plugin si può aggiornare.</numerusform>
+            <numerusform>%n plugin si possono aggiornare.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Every plugin from Git is up to date.</source>
+        <translation>Ogni plugin da Git è aggiornato.</translation>
+    </message>
+    <message>
+        <source>That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.</source>
+        <translation>Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp].</translation>
+    </message>
+    <message>
+        <source>The plugin’s manifest cannot be read: %1</source>
+        <translation>Non si riesce a leggere il manifesto del plugin: %1</translation>
+    </message>
+    <message>
+        <source>That plugin is in the list already.</source>
+        <translation>Quel plugin è già nell’elenco.</translation>
+    </message>
+    <message>
+        <source>That plugin is not in the list any more. Look for it again.</source>
+        <translation>Quel plugin non è più nell’elenco. Cercalo di nuovo.</translation>
+    </message>
+    <message>
+        <source>Git is not installed. Install it (the Doctor page says how), then try again.</source>
+        <translation>Git non è installato. Installalo (la pagina Diagnostica spiega come), poi riprova.</translation>
+    </message>
+    <message>
+        <source>Git could not do it: %1</source>
+        <translation>Git non ci è riuscito: %1</translation>
+    </message>
+    <message>
+        <source>This plugin did not come from Git, so it has nothing to update.</source>
+        <translation>Questo plugin non viene da Git, quindi non c’è nulla da aggiornare.</translation>
+    </message>
+    <message>
+        <source>This plugin was not added from a folder, so it cannot be forgotten.</source>
+        <translation>Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare.</translation>
+    </message>
+    <message>
+        <source>Its folder could not be moved to the trash, so it stays: %1</source>
+        <translation>Non si è potuta spostare la sua cartella nel cestino, quindi resta: %1</translation>
+    </message>
+    <message>
+        <source>A plugin that comes with NanoApp cannot be removed. Hide it instead.</source>
+        <translation>Un plugin incluso in NanoApp non si può rimuovere. Nascondilo.</translation>
+    </message>
+    <message>
+        <source>uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.</source>
+        <translation>uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo.</translation>
+    </message>
+    <message>
+        <source>The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.</source>
+        <translation>Il file di blocco del plugin non è aggiornato. Chiedine uno nuovo al suo autore, oppure esegui “uv lock” nella sua cartella, poi preparalo di nuovo.</translation>
+    </message>
+    <message>
+        <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
+        <translation>Il plugin non ha un file di blocco. Chiedilo al suo autore, oppure esegui “uv lock” nella sua cartella, poi preparalo di nuovo.</translation>
+    </message>
+    <message>
+        <source>The plugin’s environment could not be built: %1</source>
+        <translation>Non si è potuto costruire l’ambiente del plugin: %1</translation>
+    </message>
+    <message>
+        <source>Preparing was stopped.</source>
+        <translation>La preparazione è stata interrotta.</translation>
+    </message>
+    <message>
+        <source>Something else is still being done. Try again when it ends.</source>
+        <translation>Si sta ancora facendo altro. Riprova quando finisce.</translation>
+    </message>
+    <message>
+        <source>A run or the queue is using this plugin. Try again when it ends.</source>
+        <translation>Una misura o la coda sta usando questo plugin. Riprova quando finisce.</translation>
+    </message>
+    <message>
+        <source>Type an address first.</source>
+        <translation>Scrivi prima un indirizzo.</translation>
+    </message>
+    <message>
+        <source>That address or folder cannot be used.</source>
+        <translation>Quell’indirizzo o quella cartella non si può usare.</translation>
+    </message>
+    <message>
+        <source>NanoApp cannot write in its settings folder: %1</source>
+        <translation>NanoApp non può scrivere nella sua cartella delle impostazioni: %1</translation>
+    </message>
+    <message>
+        <source>The system refused: %1</source>
+        <translation>Il sistema ha rifiutato: %1</translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1</source>
+        <translation>Qualcosa è andato storto: %1</translation>
+    </message>
+    <message>
+        <source>Fine</source>
+        <translation>Va bene</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Attenzione</translation>
+    </message>
+    <message>
+        <source>Problem</source>
+        <translation>Problema</translation>
+    </message>
+    <message>
+        <source>Look yourself</source>
+        <translation>Verifica tu</translation>
+    </message>
+    <message>
+        <source>uv</source>
+        <translation>uv</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Versione %1</translation>
+    </message>
+    <message>
+        <source>It is not installed, or it does not run. NanoApp needs it to prepare plugins.</source>
+        <translation>Non è installato, oppure non parte. NanoApp ne ha bisogno per preparare i plugin.</translation>
+    </message>
+    <message>
+        <source>How to install it</source>
+        <translation>Come installarlo</translation>
+    </message>
+    <message>
+        <source>%1 · can be written</source>
+        <translation>%1 · si può scrivere</translation>
+    </message>
+    <message>
+        <source>%1 · cannot be written: %2</source>
+        <translation>%1 · non si può scrivere: %2</translation>
+    </message>
+    <message>
+        <source>Its environment is ready.</source>
+        <translation>Il suo ambiente è pronto.</translation>
+    </message>
+    <message>
+        <source>Its environment is not prepared yet. Open the Plugins page and prepare it.</source>
+        <translation>Il suo ambiente non è ancora preparato. Apri la pagina Plugin e preparalo.</translation>
+    </message>
+    <message>
+        <source>Its environment could not be built.</source>
+        <translation>Non si è potuto costruire il suo ambiente.</translation>
+    </message>
+    <message>
+        <source>Its environment cannot be told from here.</source>
+        <translation>Da qui non si capisce com’è il suo ambiente.</translation>
+    </message>
+    <message>
+        <source>It says it is made for %1.</source>
+        <translation>Dice di essere fatto per %1.</translation>
+    </message>
+    <message>
+        <source>It does not say it is made for %1; it says %2.</source>
+        <translation>Non dice di essere fatto per %1; dice %2.</translation>
+    </message>
+    <message>
+        <source>%1 needs it: “%2”</source>
+        <translation>%1 ne ha bisogno: “%2”</translation>
+    </message>
+    <message>
+        <source>%1 needs it.</source>
+        <translation>%1 ne ha bisogno.</translation>
+    </message>
+    <message>
+        <source>Open the page</source>
+        <translation>Apri la pagina</translation>
+    </message>
+    <message>
+        <source>A plugin comes from Git, and Git is not installed.</source>
+        <translation>Un plugin viene da Git e Git non è installato.</translation>
+    </message>
+    <message>
+        <source>GitHub</source>
+        <translation>GitHub</translation>
+    </message>
+    <message>
+        <source>It can be reached.</source>
+        <translation>Si raggiunge.</translation>
+    </message>
+    <message>
+        <source>It cannot be reached: plugins from Git and the look for a new version need it.</source>
+        <translation>Non si raggiunge: servirebbe ai plugin da Git e alla ricerca di una nuova versione.</translation>
+    </message>
+    <message>
+        <source>Data folder</source>
+        <translation>Cartella dei dati</translation>
+    </message>
+    <message>
+        <source>Settings folder</source>
+        <translation>Cartella delle impostazioni</translation>
+    </message>
+    <message>
+        <source>Log folder</source>
+        <translation>Cartella del registro</translation>
+    </message>
+    <message>
+        <source>The icons are made.</source>
+        <translation>Le icone sono state create.</translation>
+    </message>
+    <message>
+        <source>The report is copied.</source>
+        <translation>Il resoconto è stato copiato.</translation>
+    </message>
+    <message>
+        <source>This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.</source>
+        <translation>Questa copia di NanoApp parte da dove l’hai estratta, quindi non crea icone. Avviala da lì.</translation>
+    </message>
+    <message>
+        <source>The checks are still running. Try again when they end.</source>
+        <translation>I controlli sono ancora in corso. Riprova quando finiscono.</translation>
+    </message>
+    <message>
+        <source>The icons could not be made: %1</source>
+        <translation>Non si sono potute creare le icone: %1</translation>
+    </message>
+    <message>
+        <source>A run or the queue is going. Update when it ends.</source>
+        <translation>Una misura o la coda è in corso. Aggiorna quando finisce.</translation>
+    </message>
+    <message>
+        <source>There is no new version to update to.</source>
+        <translation>Non c’è una nuova versione a cui aggiornare.</translation>
+    </message>
+    <message>
+        <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
+        <translation>NanoApp qui non può aggiornarsi da solo. Usa il comando o la pagina indicati.</translation>
+    </message>
+    <message>
+        <source>NanoApp could not get what it needs to update safely: %1</source>
+        <translation>NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: %1</translation>
     </message>
 </context>
 <context>

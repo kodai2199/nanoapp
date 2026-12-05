@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.util
+import sys
 import typing
 from typing import Optional, Union
 
@@ -85,3 +87,29 @@ def test_an_unresolved_forward_reference_inside_optional_is_refused():
     assert message.startswith("test_experiment_annotations.py:")
     assert "'meter'" in message and "Nope" in message and "module level" in message
     assert "ForwardRef" not in message
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 14), reason="annotations are evaluated late only from 3.14"
+)
+def test_a_name_only_under_type_checking_is_refused_without_the_future_import(tmp_path):
+    source = (
+        "from typing import TYPE_CHECKING\n"
+        "from nanoapp_sdk import experiment\n"
+        "if TYPE_CHECKING:\n"
+        "    from decimal import Decimal\n"
+        "\n"
+        '@experiment(name="A", columns={"x": ""})\n'
+        "def one(run, gate: Decimal):\n"
+        "    pass\n"
+    )
+    path = tmp_path / "late_annotations.py"
+    path.write_text(source)
+    spec = importlib.util.spec_from_file_location("late_annotations", path)
+    module = importlib.util.module_from_spec(spec)
+    with pytest.raises(DeclarationError) as caught:
+        spec.loader.exec_module(module)
+    message = str(caught.value)
+    assert message.startswith("late_annotations.py:7:")
+    assert "'gate'" in message and "Decimal" in message
+    assert "module level" in message and "NameError" not in message

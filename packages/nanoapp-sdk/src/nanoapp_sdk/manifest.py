@@ -13,6 +13,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from nanoapp_sdk.errors import DeclarationError
 from nanoapp_sdk.experiment import Map, Plot
 
 __all__ = [
@@ -271,7 +272,7 @@ def describe(entry: str, obj) -> dict:
         "kind": "driver",
         "format": FORMAT,
         "name": spec.name,
-        "kinds": [copy.deepcopy(kind.describe()) for kind in spec.kinds],
+        "kinds": [_kind_block(entry, kind) for kind in spec.kinds],
         "channels": [
             {"name": str(channel), "kinds": [k.__name__ for k in kinds_of_channel]}
             for channel, kinds_of_channel in _channel_kinds(spec)
@@ -282,6 +283,14 @@ def describe(entry: str, obj) -> dict:
     if callable(getattr(spec.cls, "discover", None)):
         block["discover"] = True
     return block
+
+
+def _kind_block(entry, kind) -> dict:
+    """``kind.describe()``, its mistake told as a ``ManifestError`` naming the entry."""
+    try:
+        return copy.deepcopy(kind.describe())
+    except DeclarationError as error:
+        raise ManifestError(f"{entry}: {error}") from None
 
 
 def _channel_kinds(spec) -> list:

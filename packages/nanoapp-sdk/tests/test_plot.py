@@ -5,7 +5,15 @@ import tomllib
 
 import pytest
 
-from nanoapp_sdk import DeclarationError, Plot, experiment, manifest, testing
+from nanoapp_sdk import (
+    DeclarationError,
+    Layout,
+    Map,
+    Plot,
+    experiment,
+    manifest,
+    testing,
+)
 
 PYPROJECT = """\
 [project]
@@ -149,6 +157,31 @@ def test_a_log_axis_on_numbers_runs_and_a_text_column_off_the_log_axes_too():
         run.emit(x=1.0, y=2e-9, t="free text")
 
     assert testing.run(log).state == "done"
+
+
+@pytest.mark.parametrize(
+    "plots",
+    [
+        [Plot("x", ["a", "b"], log_y=True)],
+        [Map("x", "a", "b", scale="log")],
+    ],
+    ids=["a list y on a log axis", "a log map"],
+)
+def test_a_dynamic_layout_refuses_text_on_a_log_axis_like_a_static_declaration(plots):
+    columns = {"x": "V", "a": "V", "b": "V"}
+
+    @experiment(name="Dyn", layout=lambda form: Layout(columns, plots=plots))
+    def dynamic(run):
+        run.emit(x=1.0, a=2.0, b="text")
+
+    @experiment(name="Stat", columns=columns, plots=plots)
+    def static(run):
+        run.emit(x=1.0, a=2.0, b="text")
+
+    dyn, stat = testing.run(dynamic), testing.run(static)
+    assert stat.state == "failed" and stat.error.type == "TypeError"
+    assert dyn.state == "failed" and dyn.error.type == "TypeError"
+    assert dyn.error.message == stat.error.message
 
 
 # --- the manifest ----------------------------------------------------------------------

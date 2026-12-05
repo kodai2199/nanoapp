@@ -776,7 +776,8 @@ def _check_map(plot, columns, refuse):
         if any(after <= before for before, after in zip(grid, grid[1:])):
             refuse(
                 f"map {ids!r}: {axis} must increase strictly (no repeats, smallest "
-                f"first), for example {axis}=[0, 0.5, 1]; got {grid!r}"
+                f"first), for example {axis}=[0, 0.5, 1]; got {grid!r}. A downward "
+                f"sweep is drawn on an increasing axis: give {axis}=sorted(set(values))"
             )
     if plot.label is not None:
         try:
@@ -972,6 +973,15 @@ def _role(name, annotation, default, empty, refuse, namespace=None):
     )
 
 
+def _annotation_texts(func) -> dict:
+    """The annotations of ``func`` as written; from 3.14 reading them may itself raise NameError."""
+    try:
+        import annotationlib  # Python 3.14 and newer
+    except ImportError:
+        return getattr(func, "__annotations__", {})
+    return annotationlib.get_annotations(func, format=annotationlib.Format.STRING)
+
+
 def _unreadable(func, error) -> str:
     """The message for an annotation of ``func`` that ``eval_str`` could not evaluate."""
     hint = (
@@ -979,7 +989,7 @@ def _unreadable(func, error) -> str:
         "TYPE_CHECKING or inside a function"
     )
     namespace = dict(getattr(func, "__globals__", {}))
-    for argument, text in getattr(func, "__annotations__", {}).items():
+    for argument, text in _annotation_texts(func).items():
         if isinstance(text, str):
             try:
                 eval(text, namespace)

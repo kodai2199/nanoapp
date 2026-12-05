@@ -9,7 +9,38 @@ from .errors import DeclarationError, LimitError
 
 __all__ = ["Kind", "Raw", "SourceMeter", "by_name", "from_data"]
 
+_SENTINEL = 9.9e37  # SCPI's "infinity"; 9.91e37 is its "not a number"
 MAX_STEPS = 10_000  # the most steps one walk may take; more is refused before it starts
+
+
+class _TooManySteps(LimitError):
+    """A walk refused for its length: ``make_safe`` must not turn it into a jump."""
+
+
+def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
+    """A level read back from an instrument, as a float, or ``LimitError`` when it cannot
+    start a walk: not a number (a bool or a text is not one), not finite, an overload's
+    ``9.9e37``, or, given the ``largest`` the bound allows, more than 1 % beyond it (noise
+    on a channel parked at the bound is tolerated). ``who``, ``unit``, ``name`` and
+    ``bound`` only word the error. The one rule for the SDK's walks and the core's."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or abs(value) >= _SENTINEL  # what an overload reads, not a level
+    ):
+        raise LimitError(
+            f"{who}read back {value!r}, not a finite number "
+            f"in {unit}; check the instrument (an overload?) before setting the "
+            f"{name}"
+        )
+    if largest is not None and abs(value) > largest * 1.01:
+        raise LimitError(
+            f"{who}read back {value} {unit}, beyond the limit "
+            f"of {largest} {unit} ({bound}); check the instrument (an "
+            f"overload?) before setting the {name}"
+        )
+    return float(value)
 
 
 class Kind:
@@ -101,6 +132,7 @@ class Kind:
         The setting's setter goes through the walk when the kind has one; any other
         method goes straight to the driver.
         """
+        cls._refuse_unwalkable()
         if cls._walks() and method == cls.setting[2]:
             if len(args) != 1:
                 raise TypeError(
@@ -114,22 +146,27 @@ class Kind:
     def make_safe(cls, link):
         """Bring the channel to its safe state: walk to ``zero``, then call ``safe``.
 
-        ``safe`` is never skipped. When the walk fails (the read-back is unusable, the
-        setter raises), ``zero`` is sent once, directly, before ``safe``; the first error
-        is the one raised, after everything has been tried.
+        A kind whose ``at_end`` lacks ``"zero"`` is not walked to ``zero``: its zero may
+        be one its setter refuses. ``safe`` is never skipped. When the walk fails (the read-back is unusable, the
+        setter raises), ``zero`` is sent once, directly, before ``safe``; a walk refused
+        for needing more than ``MAX_STEPS`` steps is not sent as one jump: the channel
+        stays where it is. The first error is the one raised, after everything has
+        been tried.
         """
+        cls._refuse_unwalkable()
         first = None
-        if cls._walks():
+        if cls._walks() and "zero" in cls.at_end:  # a hold-only kind may refuse zero
             try:
                 cls._walk(link, cls.zero, bounded=False)
             except BaseException as error:
                 first = error
-                try:
-                    link.send(cls.setting[2], float(cls.zero))
-                except Exception:
-                    pass
-                else:
-                    link.state[cls.setting[0]] = float(cls.zero)
+                if not isinstance(error, _TooManySteps):  # that would be the jump
+                    try:
+                        link.send(cls.setting[2], float(cls.zero))
+                    except Exception:
+                        pass
+                    else:
+                        link.state[cls.setting[0]] = float(cls.zero)
         if cls.safe:
             try:
                 link.send(cls.safe)
@@ -139,33 +176,47 @@ class Kind:
             raise first
 
     @classmethod
+    def _refuse_unwalkable(cls):
+        """``DeclarationError`` for a setting with no ``level``: it could not walk."""
+        if cls.setting and not cls.level:
+            raise DeclarationError(
+                f"{cls._where()}kind {cls.__name__} declares a setting but no "
+                "level: add level = '<the method that reads it back>'"
+            )
+
+    @classmethod
+    def _where(cls) -> str:
+        """``file.py:line: `` of the kind's ``class`` statement; none for data."""
+        if issubclass(cls, _FromData):
+            return ""
+        from .driver import _where  # driver imports this module: late, one helper
+
+        return _where(cls) + " "
+
+    @classmethod
     def _walks(cls) -> bool:
         """True when the kind has a setting and a ``level`` to start a walk from."""
         return bool(cls.setting and cls.level)
 
     @classmethod
-    def _read_back(cls, link) -> float:
-        """The setting's present value, from ``level``; ``LimitError`` if unusable."""
+    def _read_back(cls, link, bounded=True) -> float:
+        """The setting's present value, from ``level``; ``LimitError`` if unusable.
+
+        The walk to safety (``bounded=False``) does not compare it with the bound: it
+        goes down from wherever the channel is. An ordinary walk tolerates 1 % over
+        the bound, for the noise of a channel parked at it.
+        """
         name, unit, _ = cls.setting
         value = link.send(cls.level)
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
-            raise LimitError(
-                f"{link.name}: {cls.level}() read back {value!r}, not a finite number "
-                f"in {unit}; check the instrument (an overload?) before setting the "
-                f"{name}"
-            )
-        largest = link.limits.get(cls.bound) if cls.bound else None
-        if largest is not None and abs(value) > largest:
-            raise LimitError(
-                f"{link.name}: {cls.level}() read back {value} {unit}, beyond the limit "
-                f"of {largest} {unit} ({cls.bound}); check the instrument (an "
-                f"overload?) before setting the {name}"
-            )
-        return float(value)
+        largest = link.limits.get(cls.bound) if cls.bound and bounded else None
+        return usable_level(
+            value,
+            largest,
+            who=f"{link.name}: {cls.level}() ",
+            unit=unit,
+            name=name,
+            bound=cls.bound,
+        )
 
     @classmethod
     def _walk(cls, link, value, bounded=True):
@@ -188,7 +239,7 @@ class Kind:
             )
         start = link.state.get(name)
         if start is None:
-            start = cls._read_back(link)
+            start = cls._read_back(link, bounded)
         delta = value - start
         biggest = link.limits.get("max_step")
         steps = 1
@@ -196,7 +247,7 @@ class Kind:
             ratio = abs(delta) / biggest - 1e-9
             if not ratio <= MAX_STEPS:
                 count = math.ceil(ratio) if math.isfinite(ratio) else "too many"
-                raise LimitError(
+                raise _TooManySteps(
                     f"{link.name}: going from {start} to {value} {unit} with max_step "
                     f"{biggest} {unit} takes {count} steps, more than the {MAX_STEPS} "
                     "allowed; raise max_step, or check the instrument's present level"
@@ -279,6 +330,8 @@ class Kind:
     def describe(cls) -> dict:
         """The kind as plain data, or ``DeclarationError`` naming the kind and the field.
 
+        The error starts with ``file.py:LINE:`` of the kind's ``class`` statement.
+
         Keys, in this order: ``name``, ``label``, ``methods``, ``limits``,
         ``limit_units``, ``readings``, ``setting``, ``level``, ``bound``, ``zero``,
         ``safe``, ``at_end``, ``whole_instrument``, ``by_methods``. Empty ones are
@@ -294,6 +347,13 @@ class Kind:
             >>> kinds.from_data(data).describe() == data
             True
         """
+        try:
+            return cls._describe()
+        except DeclarationError as error:
+            raise DeclarationError(f"{cls._where()}{error}") from None
+
+    @classmethod
+    def _describe(cls) -> dict:
         name = cls.__name__
 
         def refuse(field, problem):

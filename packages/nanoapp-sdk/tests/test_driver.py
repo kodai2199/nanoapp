@@ -367,3 +367,27 @@ def test_raw_follows_one_rule_in_both_forms_it_is_played_when_the_channel_lists_
     assert AsTuple.__nanoapp__.channel_kinds == {"a": (Reader, kinds.Raw)}
     assert AsDict.__nanoapp__.channel_kinds == {"a": (Reader,)}
     assert AsDictNamed.__nanoapp__.channel_kinds == AsTuple.__nanoapp__.channel_kinds
+
+
+def test_a_kind_that_cannot_walk_is_refused_when_the_driver_is_decorated():
+    class Hv(kinds.Kind):
+        methods = ("set_v", "get_v")
+        limits = ("max_v", "max_step")
+        setting = ("v", "V", "set_v")
+        bound = "max_v"  # no level: it could never walk
+
+    class Supply(Hv):
+        def connect(self, address):
+            pass
+
+        def set_v(self, channel, volts):
+            pass
+
+        def get_v(self, channel):
+            return 0.0
+
+    with pytest.raises(
+        DeclarationError,
+        match=r"^test_driver\.py:\d+: kind Hv declares a setting but no level",
+    ):
+        driver(name="Supply", channels=("a",))(Supply)

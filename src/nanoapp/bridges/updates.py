@@ -65,17 +65,19 @@ def _hand_over(
     launch: list[str],
     logs: Path,
 ) -> Path:
-    """Fetch what the install needs, for the release and for the running version (to put it
-    back), and write the hand-over script into `work`. The one place that knows how the core
+    """Fetch what the install needs (requirements and constraints), for the release and for the
+    running version (to put it back), and write the hand-over script into `work`. The one place that knows how the core
     prepares an install and builds its command."""
     more = {} if fetch_text is None else {"fetch_text": fetch_text}
-    constraints = updates.prepare(release, work, current=__version__, **more)
+    updates.prepare(release, work, current=__version__, **more)
     return updates.write_handover(
         work=work,
         pid=pid,
-        install=updates.install_command(uv, release.tag, constraints),
+        install=updates.install_command(
+            uv, work / "requirements.txt", work / "constraints.txt"
+        ),
         restore=updates.install_command(
-            uv, "v" + __version__, work / "previous-constraints.txt"
+            uv, work / "previous-requirements.txt", work / "previous-constraints.txt"
         ),
         launch=launch,
         logs=logs,

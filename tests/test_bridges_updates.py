@@ -53,6 +53,12 @@ class Net:
             assert self.gate.wait(20)
         if self.error is not None:
             raise self.error
+        if url.endswith("/install-requirements.txt"):
+            base = url.rsplit("/", 1)[0]
+            return "".join(
+                f"{name} @ {base}/{name.replace('-', '_')}-1.0-py3-none-any.whl\n"
+                for name in ("nanoapp", "nanoapp-core", "nanoapp-sdk")
+            )
         return "pkg==1\n"
 
 
@@ -377,22 +383,25 @@ def test_update_prepares_off_the_gui_thread_starts_the_hand_over_and_says_leave(
     until(lambda: kit.leave, what="the leave")
     assert busy == [True, False] and kit.bridge.busy is False
     assert kit.net.threads and set(kit.net.threads) != {threading.current_thread().name}
+    base = f"https://github.com/{core_updates.REPO}/releases/download"
     assert kit.net.asked == [
-        f"https://github.com/{core_updates.REPO}/releases/download/v0.7.0/constraints.txt",
-        f"https://github.com/{core_updates.REPO}/releases/download/v0.8.0/constraints.txt",
+        f"{base}/v0.7.0/install-requirements.txt",
+        f"{base}/v0.7.0/constraints.txt",
+        f"{base}/v0.8.0/install-requirements.txt",
+        f"{base}/v0.8.0/constraints.txt",
     ]
     (script,) = kit.handover.started
     assert script.parent == tmp_path / "work" and script.is_file()
     text = script.read_text()
     assert "4242" in text and "/fake/nanoapp-gui" in text and "ok 0.8.0" in text
-    assert "@v0.8.0" in text and "@v0.7.0" in text  # the install, and the way back
+    # the install (the release's wheels), then the way back (the running version's)
+    assert "/v0.8.0/nanoapp_core-1.0" in text and "/v0.7.0/nanoapp_core-1.0" in text
+    assert text.index("/v0.8.0/nanoapp_core") < text.index("/v0.7.0/nanoapp_core")
+    assert str(tmp_path / "work" / "constraints.txt") in text
+    assert str(tmp_path / "work" / "previous-constraints.txt") in text
     assert text.index("constraints.txt") < text.index("previous-constraints.txt")
     assert str(kit.logs / "update.log") in text
-    assert (
-        kit.seen == []
-        and kit.bridge.message == {"action": "update", "code": "busy", "detail": ""}[:0]
-        or True
-    )
+    assert kit.seen == [("busy", "")]  # only the second ask
 
 
 def test_update_is_refused_without_a_release_found(kit: Kit) -> None:
@@ -441,8 +450,8 @@ def test_what_could_not_be_fetched_is_a_code_and_nothing_starts(
     offered(kit)
     monkeypatch.setattr(updates_module, "__version__", version)
     if code == "no-constraints":
-        kit.net.fetch_text = lambda url: "" if "v0.8.0" in url else "x\n"  # type: ignore[method-assign]
-        kit.bridge.fetch_text = kit.net.fetch_text
+        real = kit.net.fetch_text
+        kit.bridge.fetch_text = lambda url: "" if "v0.8.0" in url else real(url)
     kit.bridge.update()
     until(lambda: kit.seen, what="the refusal")
     assert kit.seen[0][0] == code

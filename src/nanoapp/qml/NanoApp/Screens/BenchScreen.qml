@@ -51,6 +51,10 @@ FocusScope {
             if ((cardRepeater.itemAt(i) as BenchChannelCard)?.choosing)
                 return true
         }
+        for (let i = 0; i < listRepeater.count; i++) {
+            if ((listRepeater.itemAt(i) as BenchListRole)?.choosing)
+                return true
+        }
         return false
     }
     readonly property var hints: {
@@ -155,10 +159,11 @@ FocusScope {
         return null
     }
 
-    // The model follows the list of roles by name: a role that stays keeps its card (and what is typed
-    // in it), whatever appears, goes or moves around it.
+    // The model follows the roles that have a card of their own (not a list's channels: they are rows of its
+    // card) by name: a role that stays keeps its card (and what is typed in it), one that appears, goes or moves
+    // around it.
     function syncRoles() {
-        const roles = Bench.roles
+        const roles = Bench.roles.filter(entry => (entry.index ?? -1) < 0 && Bench.lists[entry.name] === undefined)
         const names = roles.map(entry => entry.name)
         for (let i = roleModel.count - 1; i >= 0; i--) {
             if (!names.includes(roleModel.get(i).entry.name))
@@ -178,6 +183,47 @@ FocusScope {
                 roleModel.set(i, { entry: roles[i] })
         }
     }
+
+    // The names of the list roles, kept in step with `Bench.lists`: a block stays (and keeps its focus) while
+    // its channels come and go.
+    function syncLists() {
+        const names = Object.keys(Bench.lists)
+        for (let i = listModel.count - 1; i >= 0; i--) {
+            if (!names.includes(listModel.get(i).name))
+                listModel.remove(i)
+        }
+        for (const name of names) {
+            let found = false
+            for (let i = 0; i < listModel.count; i++)
+                found = found || listModel.get(i).name === name
+            if (!found)
+                listModel.append({ name: name })
+        }
+    }
+
+    // The row of the channel of list role `role` at `place`, once the screen has drawn it.
+    function memberCard(role, place) {
+        for (let i = 0; i < listRepeater.count; i++) {
+            const block = listRepeater.itemAt(i) as BenchListRole
+            if (block && block.listRole === role)
+                return block.memberAt(place)
+        }
+        return null
+    }
+
+    // The box that adds a channel to the list role `role`.
+    function listBox(role) {
+        for (let i = 0; i < listRepeater.count; i++) {
+            const block = listRepeater.itemAt(i) as BenchListRole
+            if (block && block.listRole === role)
+                return block.addBox.field
+        }
+        return null
+    }
+
+    // Where focus goes once a list's channel has moved (`moveTarget`) or gone (`removedFrom`).
+    property var moveTarget: null
+    property string removedFrom
 
     // What a refusal can name: instruments and their states, channels and limits (not the readings).
     function world() {
@@ -237,6 +283,17 @@ FocusScope {
         grid.forceActiveFocus(Qt.TabFocusReason)
     }
 
+    // Down from the instruments: the first thing under them, a list role's card (they come first) or a role's.
+    function focusBelow() {
+        const block = listRepeater.count > 0 ? listRepeater.itemAt(0) as BenchListRole : null
+        const first = block ? block.stops().find(item => root.usable(item)) : null
+        if (first) {
+            first.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
+        root.focusCard(0)
+    }
+
     function focusCard(index, reason) {
         const card = cardRepeater.itemAt(index) as BenchChannelCard
         if (!card)
@@ -256,18 +313,55 @@ FocusScope {
     }
 
     function chooseChannels() {
-        const index = roleModel.count > 0 ? Bench.roles.findIndex(entry => entry.channel === "") : -1
-        if (!root.focusCard(index >= 0 ? index : 0))
-            root.focusMain()
+        const index = firstUnbound()
+        if (root.focusCard(index >= 0 ? index : 0))
+            return
+        // Only a list has none yet: its box.
+        const empty = Object.keys(Bench.lists).find(name => Bench.lists[name].count === 0)
+        if (empty !== undefined && root.listBox(empty)) {
+            root.listBox(empty).forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
+        root.focusMain()
+    }
+
+    // The place, among the cards, of the first role that has no channel; -1 when none lacks one.
+    function firstUnbound() {
+        for (let i = 0; i < roleModel.count; i++) {
+            if (roleModel.get(i).entry.channel === "")
+                return i
+        }
+        return -1
     }
 
     function limitsOf(role) {
-        const index = Bench.roles.findIndex(entry => entry.name === role)
-        const card = index >= 0 ? cardRepeater.itemAt(index) as BenchChannelCard : null
-        if (!card || !card.firstLimit)
+        for (let i = 0; i < cardRepeater.count; i++) {
+            const card = cardRepeater.itemAt(i) as BenchChannelCard
+            if (card && card.entry.name === role) {
+                if (!card.firstLimit)
+                    return false
+                card.firstLimit.field.forceActiveFocus(Qt.TabFocusReason)
+                return true
+            }
+        }
+        // A channel of a list: its row opens its limits.
+        const entry = Bench.roles.find(item => item.name === role)
+        const row = entry && (entry.index ?? -1) >= 0 ? root.memberCard(entry.role, entry.index) : null
+        if (!row)
             return false
-        card.firstLimit.field.forceActiveFocus(Qt.TabFocusReason)
+        row.asked = true
+        Qt.callLater(() => row.focusFirst())
         return true
+    }
+
+    // The screen asks to work without limits on `role`: the dialog opens unless the core refuses.
+    function warnFor(role) {
+        root.warnRole = role
+        warning.error = ""
+        root.warnRefused = false
+        Bench.warn(role) // the refusal comes back once (onRefused): nothing is read
+        if (!root.warnRefused)
+            warning.open()
     }
 
     function activate(index) {
@@ -304,6 +398,14 @@ FocusScope {
         for (let i = cardRepeater.count - 1; i >= 0; i--) {
             const card = cardRepeater.itemAt(i) as BenchChannelCard
             const stops = card ? card.stops() : []
+            for (let j = stops.length - 1; j >= 0; j--) {
+                if (root.usable(stops[j]))
+                    return stops[j]
+            }
+        }
+        for (let i = listRepeater.count - 1; i >= 0; i--) {
+            const block = listRepeater.itemAt(i) as BenchListRole
+            const stops = block ? block.stops() : []
             for (let j = stops.length - 1; j >= 0; j--) {
                 if (root.usable(stops[j]))
                     return stops[j]
@@ -346,6 +448,7 @@ FocusScope {
     }
     Component.onCompleted: {
         root.syncRoles()
+        root.syncLists()
         root.lastItem = root.findLast()
     }
 
@@ -384,15 +487,29 @@ FocusScope {
         id: roleModel
         dynamicRoles: true
     }
+    ListModel {
+        id: listModel
+    }
 
     Connections {
         target: Bench
         function onRolesChanged() { root.syncRoles(); root.checkMessage() }
+        function onListsChanged() { root.syncLists() }
         function onInstrumentsChanged() { root.checkMessage() }
         function onZeroingChanged() { root.checkMessage() }
         function onDone(action) {
             if (root.message !== "" && action === root.messageAction)
                 root.message = ""
+            if (action === "removeChannel" && root.removedFrom !== "") {
+                const role = root.removedFrom
+                root.removedFrom = ""
+                Qt.callLater(() => root.listBox(role)?.forceActiveFocus(Qt.TabFocusReason))
+            }
+            if (action === "moveChannel" && root.moveTarget) {
+                const target = root.moveTarget
+                root.moveTarget = null
+                Qt.callLater(() => root.memberCard(target.role, target.to)?.focusFirst())
+            }
         }
         function onActiveChanged() {
             root.message = ""
@@ -453,7 +570,7 @@ FocusScope {
             linkedCrumbs: [0]
             onCrumbPicked: Bench.leave()
             title: qsTr("Bench")
-            subtitle: BenchWords.nextText(Bench.todo)
+            subtitle: BenchWords.nextText(Bench.todo, Bench.roles)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 
@@ -466,17 +583,17 @@ FocusScope {
                         return qsTr("Opening the bench…")
                     if (Bench.ready || root.inRun) {
                         const bound = Bench.roles.filter(entry => entry.channel !== "")
-                            .map(entry => qsTr("%1 %2").arg(entry.name).arg(BenchWords.channelName(entry.channel))).join(", ")
-                        // Never a plain "Ready" while a channel is away from zero: the voltage comes first.
+                        // Never plain "Ready" while a channel is away from zero: the voltage comes first.
                         const parts = [BenchWords.readyWord(root.inRun)]
                         if (root.away.length > 0)
                             parts.push(root.away.join(", "))
-                        if (bound !== "") {
-                            parts.push(bound)
+                        const held = BenchWords.heldCount(Bench.roles)
+                        if (held > 0)
+                            parts.push(qsTr("%n channel(s) held", "", held))
+                        if (bound.length > 0) {
                             parts.push(root.unlimited.length === 0 ? qsTr("limits set")
-                                : root.unlimited.length === Bench.roles.filter(entry => entry.channel !== "").length
-                                ? qsTr("no limits, accepted")
-                                : qsTr("%1 without limits").arg(root.unlimited.map(entry => entry.name).join(", ")))
+                                : root.unlimited.length === bound.length ? qsTr("no limits, accepted")
+                                : qsTr("%1 without limits").arg(root.unlimited.map(entry => BenchWords.roleName(entry)).join(", ")))
                         }
                         return parts.join(" · ")
                     }
@@ -647,10 +764,9 @@ FocusScope {
                     label: qsTr("Instruments")
                     model: Bench.instruments
                     keyRole: "name"  // lint-ok: the name of a field of the instrument, not text
-                    readonly property int rows: Math.max(1, Math.ceil(count / columns))
                     Layout.fillWidth: true
                     minCardWidth: Theme.cardMinWidth - Theme.space4
-                    Layout.preferredHeight: rows * Theme.instrumentCardHeight + (rows - 1) * Theme.gridGap + margin * 2
+                    Layout.preferredHeight: contentHeight
                     Layout.leftMargin: -margin
                     Layout.rightMargin: -margin
                     Layout.topMargin: -margin
@@ -669,7 +785,7 @@ FocusScope {
                         dialogs.openMenu(Bench.instruments[index], grid.cardAt(index), where)
                     }
                     onLeftEdge: root.enterSidebar()
-                    onDownEdge: root.focusCard(0)
+                    onDownEdge: root.focusBelow()
                     delegate: AppInstrumentCard {
                         id: card
 
@@ -685,9 +801,16 @@ FocusScope {
                         statusText: BenchWords.instrumentStatus(modelData, root.now)
                         statusNote: modelData.needs.length > 0 && (modelData.status === "bad" || modelData.problem !== "")
                             ? BenchWords.needsText(modelData.needs) : ""
-                        channels: modelData.state === "connected" ? modelData.channels.map(item => item.split(":").pop()) : []
+                        channels: modelData.state === "connected" && modelData.channelKinds.length === 0 ? modelData.channels.map(item => item.split(":").pop()) : []
                         actionText: modelData.state === "not reachable" || modelData.state === "not responding" ? qsTr("Try again") : ""
                         hasMenu: !root.inRun
+                        fullWidth: modelData.state === "connected" && modelData.channelKinds.length > 0
+                        rows: Component {
+                            BenchChannelRows {
+                                instrument: card.modelData
+                                locked: root.inRun
+                            }
+                        }
                         enabled: !root.inRun
                         menuLabel: qsTr("Instrument menu")
                         onActionClicked: Bench.connectInstrument(modelData.name)
@@ -712,13 +835,14 @@ FocusScope {
                 AppLabel {
                     objectName: "rolesNeed"
                     visible: text !== ""
-                    text: BenchWords.rolesNeed(Bench.roles)
+                    text: BenchWords.rolesNeed(Bench.roles, Bench.lists)
                     role: "detail"
                     wrap: true
                     Layout.fillWidth: true
                 }
                 GridLayout {
                     id: cards
+
                     objectName: "channelCards"
                     visible: Bench.active
                     columns: width >= Theme.channelCardMinWidth * 2 + Theme.gridGap ? 2 : 1
@@ -727,8 +851,29 @@ FocusScope {
                     uniformCellWidths: true
                     Layout.fillWidth: true
 
+                    // A list role is one card as wide as two role cards.
+                    Repeater {
+                        id: listRepeater
+
+                        model: listModel
+
+                        BenchListRole {
+                            required property var model
+
+                            listRole: model.name
+                            locked: root.inRun
+                            Layout.fillWidth: true
+                            Layout.columnSpan: cards.columns
+                            Layout.alignment: Qt.AlignTop
+                            Layout.minimumWidth: 0
+                            onMoved: (role, to) => root.moveTarget = { role: role, to: to }
+                            onRemoved: role => root.removedFrom = role
+                            onWarnRequested: role => root.warnFor(role)
+                        }
+                    }
                     Repeater {
                         id: cardRepeater
+
                         model: roleModel
 
                         BenchChannelCard {
@@ -740,14 +885,7 @@ FocusScope {
                             Layout.fillHeight: true
                             Layout.alignment: Qt.AlignTop
                             Layout.minimumWidth: 0
-                            onWarnRequested: role => {
-                                root.warnRole = role
-                                warning.error = ""
-                                root.warnRefused = false
-                                Bench.warn(role)  // a refusal comes back at once (onRefused): then there is nothing to read
-                                if (!root.warnRefused)
-                                    warning.open()
-                            }
+                            onWarnRequested: role => root.warnFor(role)
                         }
                     }
                 }

@@ -55,6 +55,19 @@ Rectangle {
         }
         return count
     }
+    // The summary the run at `index` shows: the lines it was confirmed with, but a series has one summary for all
+    // its runs, so a run with the same lines as the run before it (hold points skipped) shows none.
+    function summaryOf(index) {
+        const lines = root.entries[index]?.confirmation ?? []
+        if (lines.length === 0)
+            return []
+        for (let i = index - 1; i >= 0; i--) {
+            if (root.entries[i].kind === "hold")
+                continue
+            return JSON.stringify(root.entries[i].confirmation ?? []) === JSON.stringify(lines) ? [] : lines
+        }
+        return lines
+    }
     // A row (or hold point) of entry `id` got or lost the focus.
     function rowFocus(item, id, index) {
         if (!item.activeFocus)
@@ -243,6 +256,7 @@ Rectangle {
                                 experiment: slot.modelData.title
                                 parameters: ExperimentWords.differs(slot.modelData.differs)
                                 tagText: slot.modelData.next ? qsTr("next") : ""
+                                confirmation: root.summaryOf(slot.index)
                                 // one Tab stop for the whole list: the row it
                                 activeFocusOnTab: slot.index === root.tabIndex
                                 onActiveFocusChanged: root.rowFocus(row, slot.modelData.id, slot.index)

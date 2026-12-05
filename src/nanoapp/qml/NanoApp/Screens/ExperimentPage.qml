@@ -33,14 +33,17 @@ FocusScope {
         if (result.state === undefined)
             return ""
         const parts = []
+        // a channel left held is not "at zero": the line says where it was left instead
+        const outputs = result.safe === true && (result.held ?? []).length > 0 ? RunWords.heldList(result.held)
+            : RunWords.outputsText(result.safe ?? null)
         if (root.failed) {
-            parts.push(RunWords.outputsText(result.safe ?? null))
+            parts.push(outputs)
             parts.push(RunWords.pointsSaved(result.points ?? 0))
         } else {
             parts.push(RunWords.pointsText(result.points ?? 0))
             if (root.outcome === "done")
                 parts.push(RunWords.duration(result.duration ?? 0))
-            parts.push(RunWords.outputsText(result.safe ?? null))
+            parts.push(outputs)
             const saved = RunWords.savedAs(result.exported ?? [])
             if (result.exporting === true)
                 parts.push(qsTr("Exporting…"))
@@ -91,7 +94,7 @@ FocusScope {
         const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
         return Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
-    readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened
+    readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
     readonly property alias body: body
     readonly property alias details: detailsCard
     readonly property alias plotCard: plotCard
@@ -200,7 +203,7 @@ FocusScope {
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has.
     function keepFocusInRun() {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(paramsCard, root.focused)))))
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(paramsCard, root.focused) || root.holds(rolesCard, root.focused)))))
             stopButton.forceActiveFocus(Qt.TabFocusReason)
     }
 
@@ -253,29 +256,40 @@ FocusScope {
         }
     }
 
+    // The bench's entries of a role: the role itself, or `sources[0]`, `sources[1]` for a list (none yet: the role).
+    function entriesOf(name) {
+        const found = Bench.roles.filter(item => item.role === name)
+        return found.length > 0 ? found.map(item => item.name) : [name]
+    }
+
+    // The bench entries of every role the experiment uses, in order.
+    function usedEntries() {
+        return Run.usedRoles.map(name => root.entriesOf(name)).reduce((all, names) => all.concat(names), [])
+    }
+
     // One role of the bench, as a row of the instruments card.
     function roleRow(name) {
         const entry = Bench.roles.find(item => item.name === name)
         if (!entry || entry.channel === "")
-            return { role: name, instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
+            return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
                 readings: "", problem: entry && entry.missingCode !== "" ? BenchWords.missingText(entry) : qsTr("no channel chosen") }
         const choice = entry.choices.find(item => item.value === entry.channel)
         const limits = entry.limitsState === "set" ? BenchWords.limitsLine(entry.limits) : ""
-        return { role: name, instrument: choice ? choice.instrument : entry.channel.split(":")[0],
+        return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],
             channel: choice ? choice.channel : "", limits: limits, simulated: choice ? choice.simulated : false,
             noLimits: entry.accepted, problem: "",
             readings: BenchWords.readingsLine(entry.readings) }
     }
 
     // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.
-    readonly property var heldRoles: Run.usedRoles.map(name => {
+    readonly property var heldRoles: root.usedEntries().map(name => {
         const entry = Bench.roles.find(item => item.name === name)
         const reading = entry ? entry.readings.find(item => !isNaN(parseFloat(item.value))) : undefined
-        return reading ? { role: name, value: reading.value, unit: reading.unit } : null
+        return reading ? { role: BenchWords.roleNameOf(Bench.roles, name), value: reading.value, unit: reading.unit } : null
     }).filter(item => item !== null)
 
     function syncRoles() {
-        const next = Run.usedRoles.map(name => root.roleRow(name))
+        const next = root.usedEntries().map(name => root.roleRow(name))
         if (JSON.stringify(next) !== JSON.stringify(root.roleRows))
             root.roleRows = next
     }
@@ -632,6 +646,21 @@ FocusScope {
                     Layout.minimumWidth: 0
                     Layout.alignment: Qt.AlignTop
 
+                    RunRolesCard {
+                        id: rolesCard
+                        roles: root.experiment.roles ?? []
+                        picks: Run.picks
+                        hidden: Run.hidden
+                        problems: Run.problems
+                        benchRoles: Bench.roles
+                        locked: Run.locked
+                        onAddRequested: (role, channel) => Run.addPick(role, channel)
+                        onRemoveRequested: (role, index) => Run.removePick(role, index)
+                        onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
+                        onChannelChosen: (role, index, channel) => Run.setPickChannel(role, index, channel)
+                        onSettingEdited: (role, index, name, value) => Run.setPickSetting(role, index, name, value)
+                        onEndingChosen: (role, index, ending) => Run.setPickEnding(role, index, ending)
+                    }
                     RunParametersCard {
                         id: paramsCard
                         editable: true
@@ -640,9 +669,26 @@ FocusScope {
                         parameters: root.parameters
                         values: Run.values
                         problems: root.problemTexts
+                        groups: root.experiment.groups ?? []
+                        hidden: Run.hidden
+                        files: Run.files
+                        ref: root.ref
+                        onFileChosen: (name, url) => Run.chooseFile(name, url)
+                        onFileAgain: name => Run.readFileAgain(name)
                         onValueEdited: (name, text) => Run.setValue(name, text)
                         onSwitchEdited: (name, on) => Run.setValue(name, on)
                         onDefaultsClicked: Run.defaults()
+                    }
+                    // What the run writes: the columns of its layout.
+                    AppLabel {
+                        objectName: "writesLine"
+                        visible: Run.columns.length > 0
+                        text: ExperimentWords.writes(Run.columns)
+                        role: "detail"
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        Layout.minimumWidth: 0
                     }
                     // More than one run: queue the form as it is, or make one run for each value of a parameter.
                     ColumnLayout {
@@ -755,7 +801,7 @@ FocusScope {
                         onNoteActivated: Run.showFolder()
                         onCopyDetails: Run.copyDetails()
                         plots: Run.plots.length > 0 ? Run.plots
-                            : (root.experiment.plots ?? []).map(item => ({ title: RunWords.plotTitle(root.experiment.columns?.[item.y] ?? item.y, root.experiment.columns?.[item.x] ?? item.x), feed: null, logY: false }))
+                            : (root.experiment.plots ?? []).map(item => ({ title: RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
                         AppButton {
                             id: exportButton
                             objectName: "exportButton"
@@ -813,6 +859,10 @@ FocusScope {
             { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" }  // lint-ok: the id png of a menu entry, not shown
         ]
         onTriggered: itemId => Run.export(itemId)
+    }
+
+    BeforeRunDialog {
+        id: beforeRunDialog
     }
 
     SeriesDialog {

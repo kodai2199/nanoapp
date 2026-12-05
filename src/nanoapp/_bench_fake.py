@@ -14,6 +14,7 @@ from typing import Any
 from nanoapp_core.live import (
     BenchView,
     Choice,
+    HeldChannel,
     InstrumentView,
     LimitView,
     ListView,
@@ -65,7 +66,12 @@ class StillLive:
         self.calls: list[tuple[Any, ...]] = []
         self.open_gate: threading.Event | None = None
         self.close_gate: threading.Event | None = None
-        self.held_channels: list[Any] = []  # what `held()` answers
+        # what `held()` answers: the roles the view shows as held, as the core remembers them
+        self.held_channels: list[Any] = [
+            HeldChannel(*role.channel.partition(":")[::2], *role.held, "r11", role.name)
+            for role in view.roles
+            if role.held is not None and role.channel
+        ]
         self.not_safe: tuple[Any, ...] = ()
         self.zero_not_safe: tuple[Any, ...] = ()
         self.zero_gate: threading.Event | None = (
@@ -626,6 +632,7 @@ def lockin_ref(**changes: Any) -> RoleView:
         walk=None,
         kind_methods=("read_x", "read_y", "read_r", "read_phase"),
         role="lockin",
+        label="Lock-in",
         hold_only=True,
         endings=("hold",),
         kind_label=dict(KIND_LABELS)["LockIn"],
@@ -656,6 +663,7 @@ def source(number: int, /, **changes: Any) -> RoleView:
         walk=None,
         kind_methods=("set_level", "level"),
         role="sources",
+        label="Sources",
         index=number,
         kind_label=DC,
     )
@@ -674,7 +682,11 @@ def lists_view() -> BenchView:
     return view(
         instruments=(lockin(),),
         roles=(lockin_ref(), held, source(1)),
-        lists=(ListView("sources", "DCSource", 1, 6, ("Lock-in sweep",), 2, DC),),
+        lists=(
+            ListView(
+                "sources", "DCSource", 1, 6, ("Lock-in sweep",), 2, DC, label="Sources"
+            ),
+        ),
         drivers=(
             driver(
                 plugin="sim-lock-in",
@@ -685,6 +697,41 @@ def lists_view() -> BenchView:
             ),
         ),
     )
+
+
+def voltmeter(**changes: Any) -> RoleView:
+    """The optional `meter` of the lock-in sweep: the lock-in's first voltmeter channel, which only reads."""
+    base = RoleView(
+        name="meter",
+        kind="Voltmeter",
+        needed_by=("Lock-in sweep",),
+        channel="lockin1:in1",
+        choices=(Choice("lockin1:in1", "lockin1", "in1", None),),
+        missing=None,
+        limits=(),
+        limits_state="set",
+        accepted=False,
+        warning_remaining=None,
+        readings=(ReadingView("voltage", "V", 0.031, READ_AT),),
+        setting=None,
+        can_set=False,
+        cannot_set_why="no-setting",
+        walk=None,
+        kind_methods=("read_voltage",),
+        role="meter",
+        label="Meter",
+        hold_only=True,
+        endings=("hold",),
+        kind_label=dict(KIND_LABELS)["Voltmeter"],
+    )
+    return replace(base, **changes)
+
+
+def lockin_form_view() -> BenchView:
+    """What the lock-in sweep's form is drawn against: the `lists` bench with the voltmeter its optional
+    meter may take."""
+    base = lists_view()
+    return replace(base, roles=(*base.roles, voltmeter()))
 
 
 def lists_empty_view() -> BenchView:
@@ -704,7 +751,11 @@ def lists_empty_view() -> BenchView:
     return replace(
         lists_view(),
         roles=(lockin_ref(), empty),
-        lists=(ListView("sources", "DCSource", 1, 6, ("Lock-in sweep",), 0, DC),),
+        lists=(
+            ListView(
+                "sources", "DCSource", 1, 6, ("Lock-in sweep",), 0, DC, label="Sources"
+            ),
+        ),
     )
 
 
@@ -749,5 +800,6 @@ STATES: dict[str, Callable[[], BenchView]] = {
     "problem": problem_view,
     "lists": lists_view,
     "lists-empty": lists_empty_view,
+    "lockin-form": lockin_form_view,
     "zero-kind": zero_kind_view,
 }

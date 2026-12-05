@@ -66,6 +66,20 @@ def test_a_role_says_its_name_its_place_and_its_kind_label() -> None:
     assert (shown["lockin"]["role"], shown["lockin"]["index"]) == ("lockin", -1)
 
 
+def test_a_role_and_a_list_carry_the_experiments_label_in_the_apps_language() -> None:
+    shown = shown_roles(fake.lists_view())
+    assert (
+        shown["sources[1]"]["label"] == "Sources"
+        and shown["lockin"]["label"] == "Lock-in"
+    )
+    assert convert(fake.lists_view(), {}, {})["lists"]["sources"]["label"] == "Sources"
+    view = blank_view(roles=(role(label={"en": "Gate", "it": "Porta"}),))
+    assert convert(view, {}, {}, "it")["roles"][0]["label"] == "Porta"
+    assert convert(view, {}, {}, "en")["roles"][0]["label"] == "Gate"
+    # no label declared: the role's own name, as before
+    assert convert(blank_view(roles=(role(),)), {}, {})["roles"][0]["label"] == "gate"
+
+
 def test_the_kind_label_is_in_the_apps_language_else_the_kinds_name() -> None:
     view = blank_view(roles=(role(kind="DCSource", kind_label=DC),))
     assert convert(view, {}, {}, "en")["roles"][0]["kindLabel"] == "DC source"

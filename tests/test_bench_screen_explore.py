@@ -227,16 +227,10 @@ def test_the_header_and_the_status_line_say_which_channel_is_away_and_where(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    assert (
-        screen.prop("benchStatus", "text")
-        == "Ready · gate smu1·a, drain smu1·b · limits set"
-    )
+    assert screen.prop("benchStatus", "text") == "Ready · limits set"
     assert screen.prop("benchStatus", "status") == "ok"
     screen.show(bench_fake.away_view())
-    assert (
-        screen.prop("benchStatus", "text")
-        == "Ready · gate at 2.000 V · gate smu1·a, drain smu1·b · limits set"
-    )
+    assert screen.prop("benchStatus", "text") == "Ready · gate at 2.000 V · limits set"
     assert screen.prop("benchStatus", "status") == "warn"
     assert ("warn", "gate at 2.000 V") in screen.entries()
     both = bench_fake.view(

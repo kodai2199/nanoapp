@@ -28,6 +28,7 @@ AppDialog {
     readonly property bool left: root.mode === "left"
     readonly property bool running: root.facts.running === true
     readonly property int waiting: root.facts.waiting ?? 0
+    readonly property var heldRows: root.facts.held ?? []
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
     // The roles the run uses that hold a channel, with the readings going down.
     readonly property var used: Run.usedRoles.map(name => Bench.roles.find(item => item.name === name)).filter(item => item !== undefined && item.channel !== "")
@@ -127,6 +128,26 @@ AppDialog {
         Layout.fillWidth: true
     }
     AppLabel {
+        objectName: "leavingHeld"
+        visible: root.asking && root.heldRows.length > 0
+        text: ExperimentWords.leaveHeld(root.heldRows.length)
+        wrap: true
+        Layout.fillWidth: true
+    }
+    Repeater {
+        model: root.asking ? root.heldRows : []
+
+        AppLabel {
+            required property var modelData
+
+            objectName: "leavingHeldRow"
+            text: ExperimentWords.leaveHeldRow(modelData)
+            color: Theme.textSecondary
+            font.features: Theme.tabularDigits
+            Layout.fillWidth: true
+        }
+    }
+    AppLabel {
         objectName: "leavingState"
         visible: root.stopping
         text: RunWords.going(Run.state)
@@ -151,7 +172,7 @@ AppDialog {
             Layout.fillWidth: true
             AppStateDot {
                 status: "idle"
-                text: row.modelData.name
+                text: BenchWords.roleName(row.modelData)
                 Layout.fillWidth: true
             }
             AppLabel {

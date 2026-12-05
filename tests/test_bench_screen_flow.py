@@ -275,8 +275,21 @@ class Flow:
         row = [f["address"] for f in self.bench.found].index("SIM::1")
         if keys:
             self.tab_to(lambda: self.focus_in("foundRow"), "the found row")
-            for _ in range(row):  # the rows take focus in the order they are listed
-                self.key(Qt.Key.Key_Tab)
+            # The focus stays on the row that had it when the search finds more rows above
+            # it, so it is not always on the first: count from the row that has it.
+            focused = [
+                i
+                for i, r in enumerate(self.visible("foundRow"))
+                if r.property("activeFocus")
+            ]
+            assert len(focused) == 1, focused
+            # the rows take focus in the order they are listed
+            back = row < focused[0]
+            for _ in range(abs(row - focused[0])):
+                if back:
+                    self.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+                else:
+                    self.key(Qt.Key.Key_Tab)
             self.key(Qt.Key.Key_Space)
             self.tab_to(lambda: self.focus_in("instrumentNameInput"), "the name field")
             self.key(Qt.Key.Key_Return)

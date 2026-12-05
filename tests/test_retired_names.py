@@ -199,6 +199,21 @@ ALLOWED: list[Allowed] = [
         r"(?i)\bgroups?\b",
         "M6.4's groups: headings a form collects its parameters under (F10), not a line of work",
     ),
+    Allowed(
+        r"^src/nanoapp/qml/NanoApp/Screens/(RunParametersCard|RunGroupHeading|ExperimentPage)\.qml$",
+        r"(?i)group|folds?\b",
+        "the form's parameter groups: the headings that fold, `Run.experiment.groups` (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/i18n/app_(en|it)\.ts$",
+        r"<name>RunGroupHeading</name>",
+        "the translation context of the file RunGroupHeading.qml (M6.4 F10)",
+    ),
+    Allowed(
+        r"^tests/test_experiment_page_params_m64\.py$",
+        r"(?i)group",
+        "the form's parameter groups and the key `group` of a parameter (M6.4 F10)",
+    ),
 ]
 
 

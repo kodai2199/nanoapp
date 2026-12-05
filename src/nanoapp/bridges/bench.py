@@ -95,10 +95,13 @@ def _prefixed(unit: str) -> bool:
     return len(unit) > 1 and unit[0] in "fpnµumkMG" and unit[1:] in _BASE_UNITS
 
 
-def format_reading(value: float | None, unit: str) -> tuple[str, str]:
+def format_reading(
+    value: float | None, unit: str, fixed_volts: bool = True
+) -> tuple[str, str]:
     """``(number, unit)`` as a person reads a reading; the decimal mark is always a point.
 
-    Volts are fixed, three decimals ("0.100"); anything else is engineering notation with
+    Volts are fixed, three decimals ("0.100"), unless `fixed_volts` is off (then they scale
+    like anything else: "1.20 mV"); anything else is engineering notation with
     three significant digits and an SI prefix from f to G on the unit ("48.3", "nA"); an
     exact zero is "0". A missing or not finite value is a dash with the plain unit. A unit
     that has a prefix already ("mV") keeps it and the number is not scaled.
@@ -106,7 +109,7 @@ def format_reading(value: float | None, unit: str) -> tuple[str, str]:
     if not _finite(value):
         return DASH, unit
     assert value is not None
-    if unit == "V":
+    if unit == "V" and fixed_volts:
         text = f"{value:.3f}"
         return ("0.000" if float(text) == 0 else text), unit
     if value == 0:
@@ -227,6 +230,10 @@ def _role(
         readings.append(
             {"name": item.name, "value": value, "unit": shown, "set": is_set}
         )
+    scaled = []
+    for item in role.readings:
+        value, shown = format_reading(item.value, item.unit, fixed_volts=False)
+        scaled.append({"name": item.name, "value": value, "unit": shown})
     stamps = [r.at for r in role.readings if r.at is not None and r.value is not None]
     limits = []
     for limit in role.limits:
@@ -249,6 +256,7 @@ def _role(
         "name": role.name,
         "role": role.role or role.name,
         "index": -1 if role.index is None else role.index,
+        "label": in_language(role.label, language) or role.role or role.name,
         "kind": role.kind,
         "kindLabel": _kind_label(role.kind_label, role.kind, language),
         "neededBy": list(role.needed_by),
@@ -270,6 +278,7 @@ def _role(
         "accepted": role.accepted,
         "warningRemaining": -1 if remaining is None else max(0, math.ceil(remaining)),
         "readings": readings,
+        "readingsSi": scaled,
         "readAt": (
             time.strftime("%H:%M:%S", time.localtime(max(stamps))) if stamps else ""
         ),
@@ -442,6 +451,7 @@ def _list(item: Any, view: BenchView, language: str) -> dict[str, Any]:
     return {
         "kind": item.kind,
         "kindLabel": _kind_label(item.kind_label, item.kind, language),
+        "label": in_language(item.label, language) or item.role,
         "min": item.min,
         "max": -1 if item.max is None else item.max,
         "neededBy": list(item.needed_by),

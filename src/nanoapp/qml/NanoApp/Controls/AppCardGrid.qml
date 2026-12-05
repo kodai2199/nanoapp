@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 import NanoApp.Theme
 
 // A grid of cards, as many columns as fit (never narrower than the card minimum). One Tab stop; the
@@ -29,6 +30,8 @@ Control {
         / (root.minCardWidth + Theme.gridGap))))
     readonly property real cellWidth: (width - margin * 2 - (columns - 1) * Theme.gridGap) / columns
     readonly property int modelCount: repeater.count
+    // What the cards need, margins included: a caller that sizes the grid to its cards reads this.
+    readonly property real contentHeight: grid.height + margin * 2
     readonly property int count: modelCount + (trailing ? 1 : 0)
     signal activated(int index)
     signal removeRequested(int index)
@@ -67,7 +70,13 @@ Control {
     function wire(card: Item): void {
         if (!card)
             return
-        card.width = Qt.binding(() => root.cellWidth)
+        // A card that sets `fullWidth` takes a whole row of its own, the others one cell.
+    const wide = () => card.fullWidth === true
+    card.Layout.fillWidth = true
+    card.Layout.minimumWidth = 0
+    card.Layout.alignment = Qt.AlignTop | Qt.AlignLeft
+    card.Layout.preferredWidth = Qt.binding(() => wide() ? root.width - root.margin * 2 : root.cellWidth)
+    card.Layout.columnSpan = Qt.binding(() => wide() ? root.columns : 1)
         if (card.selected !== undefined)
             card.selected = Qt.binding(() => root.layoutRevision >= 0 && root.currentIndex === root.indexOfCard(card))
         if (card.focusShown !== undefined)
@@ -99,6 +108,45 @@ Control {
             flick.contentY = Math.max(0, top)
         else if (bottom > flick.contentY + flick.height)
             flick.contentY = Math.min(maxY, bottom - flick.height)
+    }
+
+    // The cell `other` is on the same row as `index` (cards may span a row, so rows come from where they are).
+    function sameRow(index: int, other: int): bool {
+        if (index < 0 || other < 0 || other >= count)
+            return false
+        const a = cellAt(index)
+        const b = cellAt(other)
+        return !!a && !!b && Math.abs(a.y - b.y) < 1
+    }
+
+    // The cell nearest across, in the next row up (-1) or down (1); `none` when there is no such row.
+    function beside(index: int, step: int, none: int): int {
+        const from = cellAt(index)
+        if (!from)
+            return none
+        let rowY = null
+        for (let i = 0; i < count; i++) {
+            const cell = cellAt(i)
+            const gap = cell ? (cell.y - from.y) * step : 0
+            if (gap >= 1 && (rowY === null || (cell.y - rowY) * step < 0))
+                rowY = cell.y
+        }
+        if (rowY === null)
+            return none
+        const centre = from.x + from.width / 2
+        let best = none
+        let away = Infinity
+        for (let i = 0; i < count; i++) {
+            const cell = cellAt(i)
+            if (!cell || Math.abs(cell.y - rowY) >= 1)
+                continue
+            const far = Math.abs(cell.x + cell.width / 2 - centre)
+            if (far < away - 0.5) {
+                away = far
+                best = i
+            }
+        }
+        return best
     }
 
     function menuForCurrent(): void {
@@ -149,32 +197,29 @@ Control {
             return
         }
         const n = count
-        const columnCount = columns
-        const here = currentIndex
+            const here = currentIndex
         let to = here
         event.accepted = n > 0
         switch (event.key) {
         case Qt.Key_Left:
-            if (here % columnCount === 0)
-                leftEdge()
-            else
+            if (sameRow(here, here - 1))
                 to = here - 1
+            else
+                leftEdge()
             break
         case Qt.Key_Right:
-            if (here % columnCount < columnCount - 1 && here < n - 1)
+            if (sameRow(here, here + 1))
                 to = here + 1
             break
         case Qt.Key_Up:
-            if (here - columnCount >= 0)
-                to = here - columnCount
+            to = beside(here, -1, here)
             break
         case Qt.Key_Down:
-            if (here + columnCount < n)
-                to = here + columnCount
-            else if (Math.floor((n - 1) / columnCount) > Math.floor(here / columnCount))
-                to = n - 1
-            else
+            to = beside(here, 1, -1)
+            if (to < 0) {
+                to = here
                 downEdge()
+            }
             break
         case Qt.Key_Home:
             to = 0
@@ -212,17 +257,20 @@ Control {
 
         clip: true
         contentWidth: width
-        contentHeight: grid.height + root.margin * 2
+        contentHeight: root.contentHeight
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: AppScrollBar {}
 
-        Grid {
+        GridLayout {
             id: grid
 
             x: root.margin
             y: root.margin
+            width: root.width - root.margin * 2
             columns: root.columns
-            spacing: Theme.gridGap
+            columnSpacing: Theme.gridGap
+            rowSpacing: Theme.gridGap
+            uniformCellWidths: true
 
             Repeater {
                 id: repeater
@@ -238,8 +286,10 @@ Control {
 
                 visible: root.trailing !== null
                 sourceComponent: root.trailing
-                width: root.cellWidth
-                height: (item as Item)?.implicitHeight ?? 0
+                Layout.fillWidth: true
+                Layout.preferredWidth: root.cellWidth
+                Layout.alignment: Qt.AlignTop | Qt.AlignLeft
+                Layout.preferredHeight: (item as Item)?.implicitHeight ?? 0
                 onLoaded: root.wire(item)
             }
         }

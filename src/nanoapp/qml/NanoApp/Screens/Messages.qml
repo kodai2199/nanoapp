@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import NanoApp.Bridge
 
 // One translated sentence for every failure code of the bridges: what went wrong and what to do.
 QtObject {
@@ -50,6 +51,9 @@ QtObject {
             if (detail === "close-failed")
                 return qsTr("The bench did not close cleanly: check the instruments.")
             return detail !== "" ? qsTr("NanoApp could not confirm these channels at zero: %1. Check the instruments.").arg(detail) : qsTr("NanoApp could not confirm that the channels are at zero. Check the instruments.")
+        case "held":
+            // detail: the channel's role, its channel, and what a run left it at ("sources[0] lockin1:aux1 0.5 V")
+            return qsTr("%1 is held at %2 %3: zero it on the bench first.").arg(BenchWords.roleNameOf(Bench.roles, detail.split(" ")[0])).arg(detail.split(" ")[2] ?? "").arg(detail.split(" ")[3] ?? "")
         case "output-not-zero":
             return qsTr("Bring outputs to zero first.")
         case "below-output":
@@ -59,21 +63,21 @@ QtObject {
         case "wrong-kind":
             return qsTr("That instrument cannot do this role.")
         case "taken":
-            return qsTr("That channel is used by %1.").arg(detail)
+            return qsTr("That channel is used by %1.").arg(BenchWords.roleNameOf(Bench.roles, detail))
         case "limits-set":
-            return qsTr("%1 has limits already.").arg(detail)
+            return qsTr("%1 has limits already.").arg(BenchWords.roleNameOf(Bench.roles, detail))
         case "not-warned":
             return qsTr("Read the warning first.")
         case "too-early":
             return qsTr("Not yet: wait for the countdown.")
         case "not-bound":
-            return qsTr("Choose a channel for %1 first.").arg(detail)
+            return qsTr("Choose a channel for %1 first.").arg(BenchWords.roleNameOf(Bench.roles, detail))
         case "not-connected":
             return qsTr("%1 is not connected.").arg(detail)
         case "no-limits":
-            return qsTr("Set the limits of %1 first.").arg(detail)
+            return qsTr("Set the limits of %1 first.").arg(BenchWords.roleNameOf(Bench.roles, detail))
         case "no-setting":
-            return qsTr("%1 has nothing to set.").arg(detail)
+            return qsTr("%1 has nothing to set.").arg(BenchWords.roleNameOf(Bench.roles, detail))
         case "beyond-limit":
             return qsTr("Beyond the safety limit (%1).").arg(detail)
         case "not-saved":

@@ -13,6 +13,10 @@ RowControl {
     property string experiment
     property string parameters
     property string tagText
+    // The lines the person confirmed before the run (F9, Q4), in the app's language; empty: none shown. The
+    // first line shows, "Show more" opens the others.
+    property var confirmation: []
+    property bool summaryOpen: false
     // a hold point sits right above this run: H and the menu take it away instead of putting one
     property bool holdAbove: false
 
@@ -128,6 +132,41 @@ RowControl {
                 tone: "success"
             }
         }
+        ColumnLayout {
+            objectName: "summary"
+            visible: root.confirmation.length > 0
+            spacing: Theme.space1
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.leftMargin: position.Layout.preferredWidth + first.columnSpacing
+
+            Repeater {
+                model: root.summaryOpen ? root.confirmation : root.confirmation.slice(0, 1)
+
+                AppLabel {
+                    required property string modelData
+
+                    objectName: "summaryLine"
+                    text: modelData
+                    role: "detail"
+                    color: Theme.textSecondary
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+            }
+            AppLabel {
+                objectName: "summaryMore"
+                visible: root.confirmation.length > 1
+                text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more")
+                role: "detail"
+                color: Theme.accentText
+                font.weight: Theme.weightBold
+                TapHandler {
+                    onTapped: root.summaryOpen = !root.summaryOpen
+                }
+            }
+        }
         Flow {
             objectName: "keysLine"
             visible: root.focusShown
@@ -187,6 +226,7 @@ RowControl {
         id: menu
         objectName: "queueRowMenu"
         items: [
+            ...(root.confirmation.length > 1 ? [{ id: "summary", text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more") }, { separator: true }] : []), // lint-ok: id of menu entry, not shown
             { id: "edit", text: qsTr("Edit"), keys: [KeyLabels.enter], iconName: "pencil" }, // lint-ok: the id of a menu entry, not shown
             { id: "hold", text: root.holdAbove ? qsTr("Remove the hold before this run") : qsTr("Hold before this run"), keys: [KeyLabels.h] }, // lint-ok: the id of a menu entry, not shown
             { separator: true },
@@ -196,7 +236,9 @@ RowControl {
             { id: "remove", text: qsTr("Remove"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" } // lint-ok: the id of a menu entry, not shown
         ]
         onTriggered: itemId => {
-            if (itemId === "edit")
+            if (itemId === "summary")
+                root.summaryOpen = !root.summaryOpen
+            else if (itemId === "edit")
                 root.editRequested()
             else if (itemId === "hold")
                 root.holdRequested()

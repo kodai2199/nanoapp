@@ -27,6 +27,31 @@ AppChannelCard {
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The role asks to be set without limits (the screen opens its warning).
     signal warnRequested(string role)
+    // a channel of a list role is at its place `index`; Alt+Up and Alt+Down moved it to `to`.
+    signal moved(string role, int to)
+    // × asked to take this channel out of its list role.
+    signal removed(string role)
+    // one channel of a list role: its channel is shown, not chosen, and it has × and a place.
+    readonly property bool member: entry.index >= 0
+    // the empty list itself, with no channel yet: the list's own block shows it, not a card.
+    readonly property bool placeholder: entry.index < 0 && Bench.lists[entry.name] !== undefined
+
+    function move(delta: int): void {
+        const to = root.entry.index + delta
+        const block = Bench.lists[root.entry.role]
+        if (!root.member || root.locked || !block || to < 0 || to >= block.count)
+            return
+        root.moved(root.entry.role, to)
+        Bench.moveChannel(root.entry.role, root.entry.index, to)
+    }
+
+    visible: !placeholder
+    Keys.onPressed: event => {
+        if (root.member && (event.modifiers & Qt.AltModifier) && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+            root.move(event.key === Qt.Key_Up ? -1 : 1)
+            event.accepted = true
+        }
+    }
 
     // The controls that take the focus, in Tab order.
     function stops(): var {
@@ -35,6 +60,12 @@ AppChannelCard {
             found.push((limitRow.itemAt(i) as BenchLimitField).field)
         found.push(warnButton, setField.field, setButton)
         return found
+    }
+
+    // First control of a list channel (its channel is not a box): the limits, else Set to.
+    function focusFirst(): void {
+        const first = root.firstLimit ? root.firstLimit.field : setField.field
+        first.forceActiveFocus(Qt.TabFocusReason)
     }
 
     function limitAt(index: int): var {
@@ -66,7 +97,7 @@ AppChannelCard {
     function syncChoices(): void {
         const next = [{ value: "", text: qsTr("None") }]
         for (const item of root.entry.choices)
-            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name), lead: item.instrument,
+            next.push({ value: item.value, text: BenchWords.choiceText(item, root.entry.name, Bench.roles), lead: item.instrument,
                           taken: item.takenBy !== "" && item.takenBy !== root.entry.name })
         if (JSON.stringify(next) !== JSON.stringify(root.choices))
             root.choices = next
@@ -86,7 +117,7 @@ AppChannelCard {
     }
     Component.onCompleted: syncChoices()
 
-    title: entry.name
+    title: BenchWords.roleName(entry)
     subtitle: BenchWords.subtitle(entry)
     tag: BenchWords.limitsTag(entry)
     tagTone: BenchWords.limitsTone(entry)
@@ -102,8 +133,39 @@ AppChannelCard {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
+    AppLabel {
+        objectName: "kindLine"
+        text: root.entry.kindLabel
+        role: "detail"
+        Layout.fillWidth: true
+    }
+    RowLayout {
+        objectName: "memberLine"
+        visible: root.member
+        spacing: Theme.space2
+        Layout.fillWidth: true
+
+        AppLabel {
+            objectName: "memberChannel"
+            text: BenchWords.channelName(root.entry.channel)
+            role: "strong"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+        }
+        AppIconButton {
+            objectName: "removeChannel"
+            iconName: "x"
+            label: qsTr("Take %1 off").arg(BenchWords.roleName(root.entry))
+            enabled: !root.locked
+            onClicked: {
+                root.removed(root.entry.role)
+                Bench.removeChannel(root.entry.role, root.entry.index)
+            }
+        }
+    }
     AppComboBox {
         id: choice
+        visible: !root.member
         objectName: "channelChoice"
         field.objectName: "channelChoiceBox"
         label: qsTr("Channel")
@@ -111,7 +173,7 @@ AppChannelCard {
         currentValue: root.entry.channel
         enabled: !root.locked
         arrowsOpen: true
-        Accessible.name: qsTr("Channel of %1").arg(root.entry.name)
+        Accessible.name: qsTr("Channel of %1").arg(BenchWords.roleName(root.entry))
         // A step with the arrow keys onto a channel another role holds goes on to the next free one.
         onActivated: value => {
             const from = root.choices.findIndex(item => item.value === root.entry.channel)
@@ -237,7 +299,8 @@ AppChannelCard {
                 status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"
                 text: root.entry.walking ? (qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)
                         + (root.entry.walkRemaining > 0 ? " · " + BenchWords.estimate(root.entry.walkRemaining) : ""))
-                    : root.entry.away ? qsTr("set to %1 %2").arg(root.entry.output.value).arg(root.entry.output.unit)
+                    : root.entry.held ? BenchWords.heldText(root.entry.held)
+                : root.entry.away ? qsTr("set to %1 %2").arg(root.entry.output.value).arg(root.entry.output.unit)
                     : root.live ? qsTr("live · %1").arg(root.entry.readAt) : qsTr("not connected")
                 Layout.fillWidth: true
             }

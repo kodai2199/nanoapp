@@ -67,8 +67,8 @@ def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
     for index, tip in enumerate(("transfer-curve 0.3.1", "resistance-over-time 0.2.0")):
         assert screen.card(index).property("details") == tip
     assert screen.texts("experimentRoles") == [
-        "Needs a gate and a drain (source meters)",
-        "Needs a probe (source meter)",
+        "Needs a gate and a drain (Source meter)",
+        "Needs a probe (Source meter)",
     ]
     assert screen.status(0) == "Ready"
     assert screen.status(1) == "Needs probe: no channel chosen"
@@ -86,7 +86,7 @@ def test_the_roles_are_grouped_by_kind_in_the_order_declared(
     nothing = offer("Nothing", roles=())
     screen = experiments_screen((mixed, nothing))
     assert screen.texts("experimentRoles") == [
-        "Needs a gate and a drain (source meters); a scope (direct commands)",
+        "Needs a gate and a drain (Source meter); a scope (Raw)",
         "Needs no instrument",
     ]
 
@@ -405,7 +405,7 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
         (
             "wrong-kind",
             ("gate", "SourceMeter", "Raw"),
-            "gate needs this kind of instrument: source meter (not direct commands)",
+            "gate needs this kind of instrument: Source meter (not Raw)",
         ),
         ("not-connected", ("gate", "smu1"), "smu1 is not connected"),
         ("limits-incomplete", ("gate",), "gate has incomplete limits"),

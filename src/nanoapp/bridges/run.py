@@ -52,7 +52,7 @@ from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.experiments import Experiments, _plain
+from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -1767,7 +1767,14 @@ class Run(Bridge):
         if first is not None:
             blocker: dict[str, Any] = {"code": "field", "detail": [first]}
         elif blockers:
-            blocker = {"code": blockers[0].code, "detail": _plain(blockers[0].detail)}
+            blocker = {
+                "code": blockers[0].code,
+                "detail": blocker_detail(
+                    blockers[0],
+                    self._context.language,
+                    self._offer.kind_labels if self._offer else None,
+                ),
+            }
         else:
             blocker = {}
         error = result.error
@@ -2296,7 +2303,15 @@ class Run(Bridge):
         if isinstance(error, RunRefused):
             blocker = error.blockers[0] if error.blockers else None
             if blocker is not None:
-                self.refused.emit("start", blocker.code, _plain(blocker.detail))
+                self.refused.emit(
+                    "start",
+                    blocker.code,
+                    blocker_detail(
+                        blocker,
+                        self._context.language,
+                        self._offer.kind_labels if self._offer else None,
+                    ),
+                )
             elif error.problems:
                 self.refused.emit("start", "field", [next(iter(error.problems))])
             else:
@@ -2342,8 +2357,9 @@ class Run(Bridge):
         return True
 
     def _leave_facts(self) -> dict[str, Any] | None:
-        """`{running, title, waiting, queueOn}`, or None when nothing goes, nothing waits
-        and the queue is off (on between two runs it still feeds: it is asked about)."""
+        """`{running, title, waiting, queueOn}` (and `held`, the bench's held channels, only
+        while some are), or None when nothing goes, nothing waits, nothing is held and the
+        queue is off (on between two runs it still feeds: it is asked about)."""
         control = self._hub.control
         if control is None:
             return None
@@ -2358,14 +2374,27 @@ class Run(Bridge):
                 waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
         except Exception:
             log.exception("The run was not read for leaving")
-        if not running and not waiting and not queue_on:
+        held = self._held_channels()
+        if not running and not waiting and not queue_on and not held:
             return None
-        return {
+        facts: dict[str, Any] = {
             "running": running,
             "title": title if running else "",
             "waiting": waiting,
             "queueOn": queue_on,
         }
+        if held:
+            facts["held"] = held
+        return facts
+
+    def _held_channels(self) -> list[dict[str, str]]:
+        """The channels a run left held (the bench's `held_now`): leaving brings them to zero."""
+        held_now = getattr(self._bench, "held_now", None)
+        try:
+            return list(held_now()) if held_now is not None else []
+        except Exception:
+            log.exception("The held channels were not read for leaving")
+            return []
 
     @Slot()
     def leaveStay(self) -> None:

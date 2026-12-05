@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import environments
+from nanoapp_core.declared import sdk_kind_label
 from nanoapp_core.experiments import Blocker, Offer
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
@@ -44,22 +45,53 @@ def _plain(value: object) -> Any:
     return value
 
 
-def _blocker(blocker: Blocker) -> dict[str, Any]:
-    return {"code": blocker.code, "detail": _plain(blocker.detail)}
+def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> str:
+    """The words of a kind in the app's language: the SDK's label for a kind it ships, else
+    the label a driver plugin declares (`labels`, from the core's offer), else the name."""
+    return (
+        in_language(sdk_kind_label(kind) or (labels or {}).get(kind), language) or kind
+    )
+
+
+def blocker_detail(
+    blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
+) -> Any:
+    """A blocker's detail as plain data; a `wrong-kind` one (role, found, wanted) names the
+    kinds in words (`labels`: the offer's `kind_labels`)."""
+    detail = _plain(blocker.detail)
+    if blocker.code == "wrong-kind":
+        detail = [
+            detail[0],
+            *(_kind_label(str(k), language, labels) for k in detail[1:]),
+        ]
+    return detail
+
+
+def _blocker(
+    blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    return {"code": blocker.code, "detail": blocker_detail(blocker, language, labels)}
 
 
 def _offer_map(
     offer: Offer, preparing: Mapping[str, float], language: str
 ) -> dict[str, Any]:
     """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
-    blockers = [_blocker(b) for b in offer.blockers]
+    blockers = [_blocker(b, language, offer.kind_labels) for b in offer.blockers]
     building = offer.plugin in preparing
     return {
         "ref": offer.ref,
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "version": offer.version,
-        "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
+        "roles": [
+            {
+                "name": name,
+                "kind": kind,
+                "kindLabel": _kind_label(kind, language, offer.kind_labels),
+            }
+            for name, kind in offer.roles
+        ],
         # the declared labels, for a run of this experiment opened in Runs
         "parameters": [
             {

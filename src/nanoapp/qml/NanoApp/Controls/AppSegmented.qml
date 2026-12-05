@@ -4,8 +4,9 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// A row of mutually exclusive choices. `model`: `{value, text, iconName, keys}` (with an icon the text is the
-// accessible name and the tooltip; `keys` are key caps drawn after the text). One Tab stop; Left and Right choose the neighbour.
+// A row of mutually exclusive choices. `model`: `{value, text, iconName, keys, enabled, reason}` (with an icon the text is the
+// accessible name and the tooltip; `keys` are key caps drawn after the text; `enabled: false` leaves the choice off, and
+// `reason` is what its tooltip says). One Tab stop; Left and Right choose the neighbour.
 Control {
     id: root
 
@@ -26,8 +27,17 @@ Control {
     }
 
     function choose(index: int): void {
-        if (index >= 0 && index < model.length && index !== currentIndex)
+        if (index >= 0 && index < model.length && index !== currentIndex && (model[index].enabled ?? true))
             activated(model[index].value)
+    }
+
+    // the nearest choice that is on, from `index` in direction `step` (-1 or 1); -1 when there is none
+    function neighbour(index: int, step: int): int {
+        for (let i = index + step; i >= 0 && i < model.length; i += step) {
+            if (model[i].enabled ?? true)
+                return i
+        }
+        return -1
     }
 
     implicitHeight: stacked ? model.length * Theme.segmentedHeight + padding * 2 : Theme.segmentedHeight
@@ -38,8 +48,8 @@ Control {
     Accessible.name: label
     Accessible.description: currentIndex >= 0 ? model[currentIndex].text : ""
 
-    Keys.onLeftPressed: choose(currentIndex < 0 ? 0 : currentIndex - 1)
-    Keys.onRightPressed: choose(currentIndex + 1)
+    Keys.onLeftPressed: choose(currentIndex < 0 ? neighbour(-1, 1) : neighbour(currentIndex, -1))
+    Keys.onRightPressed: choose(neighbour(currentIndex, 1))
 
     background: Rectangle {
         radius: Theme.radiusMedium
@@ -68,6 +78,7 @@ Control {
                 required property var modelData
                 readonly property bool on: root.currentIndex === index
                 readonly property string icon: modelData.iconName ?? ""
+                readonly property bool available: modelData.enabled ?? true
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -83,7 +94,7 @@ Control {
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.radiusMedium
-                    color: segment.on ? Theme.segmentThumb : area.containsMouse ? Theme.surfaceHover : Theme.clear
+                    color: segment.on ? Theme.segmentThumb : area.containsMouse && segment.available ? Theme.surfaceHover : Theme.clear
                     border.width: segment.on && Theme.dark ? Theme.borderWidth : 0
                     border.color: Theme.dividerStrong
                 }
@@ -104,7 +115,7 @@ Control {
                         text: segment.modelData.text
                         role: "detail"
                         font.weight: Theme.weightBold
-                        color: segment.on ? Theme.text : Theme.textMuted
+                        color: !segment.available ? Theme.textDisabled : segment.on ? Theme.text : Theme.textMuted
                     }
                     AppKeys {
                         id: keyCaps
@@ -122,8 +133,8 @@ Control {
                     onClicked: root.choose(segment.index)
                 }
                 AppToolTip {
-                    text: segment.modelData.text
-                    visible: area.containsMouse && (segment.modelData.iconName ?? "") !== ""
+                    text: segment.available ? segment.modelData.text : (segment.modelData.reason ?? "")
+                    visible: area.containsMouse && (segment.available ? (segment.modelData.iconName ?? "") !== "" : text !== "")
                 }
             }
         }

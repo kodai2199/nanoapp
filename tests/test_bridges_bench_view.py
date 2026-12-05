@@ -204,6 +204,7 @@ def test_the_roles() -> None:
         "name": "gate",
         "role": "gate",
         "index": -1,
+        "label": "gate",
         "kind": "SourceMeter",
         "kindLabel": "SourceMeter",
         "neededBy": ["transfer-curve"],
@@ -251,6 +252,10 @@ def test_the_roles() -> None:
         "readings": [
             {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
             {"name": "current", "value": "48.3", "unit": "nA", "set": False},
+        ],
+        "readingsSi": [
+            {"name": "voltage", "value": "100", "unit": "mV"},
+            {"name": "current", "value": "48.3", "unit": "nA"},
         ],
         "readAt": stamp,
         "canSet": True,

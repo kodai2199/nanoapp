@@ -6,15 +6,64 @@ QtObject {
     // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
     readonly property var blankLimit: ({ name: "", unit: "", text: "", error: "", good: "", fromFile: false })
 
-    function kind(name) {
-        switch (name) {
-        case "SourceMeter":
-            return qsTr("Source meter")
-        case "Raw":
-            return qsTr("Direct commands")
-        default:
-            return name
-        }
+
+    // A role in a person's words, from the bench's entry (`label`, `index`): "Gate", or for the place of a
+    // list role "Sources 2" (counted from 1). Never the binding name ("sources[1]").
+    function roleName(entry) {
+        const label = entry.label || entry.role || entry.name
+        return (entry.index ?? -1) >= 0 ? qsTr("%1 %2").arg(label).arg(entry.index + 1) : label
+    }
+
+    // The same from a binding name and the bench's `roles` (a name the bench does not list: its base and place).
+    function roleNameOf(roles, name) {
+        const entry = (roles ?? []).find(item => item.name === name)
+        if (entry)
+            return roleName(entry)
+        // a role the bench no longer lists ("sources[1]"): its place from 1, never the brackets.
+        const place = /^(.+)\[(\d+)\]$/.exec(String(name))
+        return place ? qsTr("%1 %2").arg(place[1].charAt(0).toUpperCase() + place[1].slice(1)).arg(Number(place[2]) + 1) : name
+    }
+
+    // "1 to 6": how many channels a list role takes (`max` -1: no limit).
+    function listRange(list) {
+        return list.max < 0 ? qsTr("%1 or more").arg(list.min)
+            : list.min === list.max ? qsTr("exactly %1").arg(list.min)
+            : qsTr("%1 to %2").arg(list.min).arg(list.max)
+    }
+
+    // "DC source · 1 to 6": a list role's kind and its range (who uses it is a line of its own).
+    function listSubtitle(block) {
+        return [block.kindLabel, listRange(block)].join(" · ")
+    }
+
+    // Why the box that adds a channel is off, when it is ("" when it works).
+    function addReason(block, inRun) {
+        if (inRun)
+            return qsTr("In a run")
+        if (block.max >= 0 && block.count >= block.max)
+            return qsTr("Full: at most %1.").arg(block.max)
+        return block.choices.length === 0 ? qsTr("No free channel.") : ""
+    }
+
+    // The box that adds a channel: the kind in words.
+    function addText(list) {
+        return qsTr("Add a %1").arg(list.kindLabel)
+    }
+
+    // "held at 0.50 V": what a run left a channel at.
+    function heldText(held) {
+        return qsTr("held at %1").arg(held.unit !== "" ? held.value + " " + held.unit : held.value)
+    }
+
+    // "Lock-in · Frequency source": the kinds one channel plays, as the driver words them.
+    function kindsText(channel) {
+        return channel.kinds.map(item => item.label).join(" · ")
+    }
+
+    // "x 1.20 mV · y 0.30 mV": a channel's readings in a row.
+    function readingsRow(readings) {
+        return readings.filter(item => item.value !== "–")
+            .map(item => qsTr("%1 %2").arg(item.name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ")
     }
 
     // "gate and drain", "a, b and c": names in one phrase.
@@ -26,11 +75,12 @@ QtObject {
 
     // "Used by Transfer curve": the experiments that need the role (the kind in words when none does).
     function subtitle(entry) {
-        return entry.neededBy.length > 0 ? qsTr("Used by %1").arg(list(entry.neededBy)) : kind(entry.kind)
+        return entry.neededBy.length > 0 ? qsTr("Used by %1").arg(list(entry.neededBy)) : entry.kindLabel
     }
 
-    // "Transfer curve needs gate and drain: choose the channel for each.": from the roles' own facts.
-    function rolesNeed(roles) {
+    // "Transfer curve needs gate and drain: choose a channel for each.": only what is missing, from the roles' own
+    // facts (a role needed by an experiment with no channel, a list that has fewer than it asks); "" when nothing is.
+    function rolesNeed(roles, lists) {
         const experiments = []
         for (const role of roles) {
             for (const name of role.neededBy) {
@@ -40,14 +90,49 @@ QtObject {
         }
         if (experiments.length === 0)
             return ""
-        // An experiment can start: the unbound roles are for the other experiments only.
         const optional = roles.filter(role => (role.onlyFor || []).length > 0)
-        if (optional.length > 0)
-            return optional.map(role => qsTr("%1: only for %2").arg(role.name).arg(list(role.onlyFor))).join("; ") + "."
-        const names = roles.filter(role => role.neededBy.length > 0).map(role => role.name)
-        return experiments.length === 1
-            ? qsTr("%1 needs %2: choose the channel for each.").arg(experiments[0]).arg(list(names))
-            : qsTr("%1 need %2: choose the channel for each.").arg(list(experiments)).arg(list(names))
+        const open = roles.filter(role => role.neededBy.length > 0 && role.channel === "" && (role.onlyFor || []).length === 0)
+        const short = Object.keys(lists ?? ({})).map(key => lists[key]).filter(block => block.count > 0 && block.count < block.min)
+        const names = open.map(role => roleName(role)).concat(short.map(block => block.label))
+        if (names.length === 0)
+            return optional.map(role => qsTr("%1: only for %2").arg(roleName(role)).arg(list(role.onlyFor))).join("; ") + (optional.length > 0 ? "." : "")
+        const wanting = []
+        for (const role of open.concat(short)) {
+            for (const name of role.neededBy) {
+                if (!wanting.includes(name))
+                    wanting.push(name)
+            }
+        }
+        if (names.length === 1) {
+            return wanting.length === 1
+                ? qsTr("%1 needs %2: choose its channel.").arg(wanting[0]).arg(names[0])
+                : qsTr("%1 need %2: choose its channel.").arg(list(wanting)).arg(names[0])
+        }
+        return wanting.length === 1
+            ? qsTr("%1 needs %2: choose the channel for each.").arg(wanting[0]).arg(list(names))
+            : qsTr("%1 need %2: choose the channel for each.").arg(list(wanting)).arg(list(names))
+    }
+
+    // A reading in the SI form the channel rows use: "x 1.20 mV" (the quantity first, as the driver names it).
+    function readingSi(item) {
+        return qsTr("%1 %2").arg(item.name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
+    }
+
+    // The readings of a channel row, the ones that carry a value, the kind's primary reading first (the role's
+    // own order says it).
+    function readingsSi(readings) {
+        return (readings ?? []).filter(item => item.value !== "–").map(item => readingSi(item))
+    }
+
+    // How many held channels the status line counts that its voltages do not already say.
+    function heldCount(roles) {
+        return roles.filter(role => !!role.held && !role.away).length
+    }
+
+    // "5 V · 0.1 V · 0.05 s": a list member's limits, the values alone (the fields name them); "No limits" when none is set.
+    function limitsSummary(entry) {
+        const set = entry.limits.filter(item => item.text !== "")
+        return set.length > 0 ? set.map(item => item.unit !== "" ? item.text + " " + item.unit : item.text).join(" · ") : qsTr("No limits")
     }
 
     // Beside the address field: an address as the instrument's own standard writes it.
@@ -120,13 +205,13 @@ QtObject {
 
     // "smu1·a": the channel as the header says it.
     function channelName(value) {
-        return value.split(":").join("·")
+        return value.split(":").join(" · ")
     }
 
-    function choiceText(choice, role) {
+    function choiceText(choice, role, roles) {
         const where = choice.channel !== ""
             ? qsTr("%1 · channel %2").arg(choice.instrument).arg(choice.channel) : choice.instrument
-        const text = choice.takenBy !== "" && choice.takenBy !== role ? qsTr("%1 (%2)").arg(where).arg(choice.takenBy) : where
+        const text = choice.takenBy !== "" && choice.takenBy !== role ? qsTr("%1 (%2)").arg(where).arg(roleNameOf(roles, choice.takenBy)) : where
         return choice.simulated ? qsTr("%1 · Simulated").arg(text) : text
     }
 
@@ -142,7 +227,7 @@ QtObject {
         case "":
             return ""
         case "no-setting":
-            return qsTr("%1 has nothing to set").arg(entry.name)
+            return qsTr("%1 has nothing to set").arg(roleName(entry))
         case "not-bound":
             return entry.missingCode !== "" ? missingText(entry) : qsTr("no channel chosen")
         case "busy":
@@ -150,23 +235,23 @@ QtObject {
         case "not-connected":
             return qsTr("%1 is not connected").arg(entry.channel.split(":")[0])
         case "no-limits":
-            return qsTr("%1 has no limits").arg(entry.name)
+            return qsTr("%1 has no limits").arg(roleName(entry))
         default:
             return entry.cannotSetWhy
         }
     }
 
     // The line under the bench's title: what to do next (the bridge's `todo`: a code and the name it is about).
-    function nextText(todo) {
+    function nextText(todo, roles) {
         switch (todo.code) {
         case "add-instrument":
             return qsTr("Next: add an instrument.")
         case "connect":
             return qsTr("Next: connect %1.").arg(todo.name)
         case "choose-channel":
-            return todo.name !== "" ? qsTr("Next: choose the channel for %1.").arg(todo.name) : qsTr("Next: choose a channel for each role.")
+            return todo.name !== "" ? qsTr("Next: choose the channel for %1.").arg(roleNameOf(roles, todo.name)) : qsTr("Next: choose a channel for each role.")
         case "set-limits":
-            return qsTr("Next: set the safety limits for %1.").arg(todo.name)
+            return qsTr("Next: set the safety limits for %1.").arg(roleNameOf(roles, todo.name))
         case "experiments":
             return qsTr("Bench ready. Next: choose an experiment.")
         }
@@ -273,16 +358,16 @@ QtObject {
                 break
             case "missing":
                 const entry = roles.find(item => item.name === reason.role)
-            parts.push(qsTr("%1: %2").arg(reason.role).arg(missingText(entry ?? { missingCode: "", missingInstrument: reason.instrument })))
+            parts.push(qsTr("%1: %2").arg(roleNameOf(roles, reason.role)).arg(missingText(entry ?? { missingCode: "", missingInstrument: reason.instrument })))
                 break
             case "no-limits":
-                parts.push(qsTr("%1 has no limits").arg(reason.role))
+                parts.push(qsTr("%1 has no limits").arg(roleNameOf(roles, reason.role)))
                 break
             case "limits-incomplete":
-                parts.push(qsTr("%1: limits incomplete").arg(reason.role))
+                parts.push(qsTr("%1: limits incomplete").arg(roleNameOf(roles, reason.role)))
                 break
             case "not-safe":
-                parts.push(qsTr("%1 is not at zero").arg(reason.role))
+                parts.push(qsTr("%1 is not at zero").arg(roleNameOf(roles, reason.role)))
                 break
             case "zeroing":
                 parts.push(qsTr("bringing outputs to zero"))
@@ -343,6 +428,10 @@ QtObject {
             return qsTr("The list of instruments could not be read. A copy is kept in %1.").arg(item.detail[0])
         case "damaged-bench":
             return qsTr("The bench file of this project could not be read. A copy is kept in %1.").arg(item.detail[0])
+        case "list-shape-conflict":
+            return qsTr("Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.").arg(item.detail[0]).arg(item.detail[1]).arg(item.detail[2])
+        case "role-shape-conflict":
+            return qsTr("%1 is one channel in one experiment and a list in another. Change one of them.").arg(item.detail[0])
         case "role-kind-conflict":
             return qsTr("%1 is declared as two different kinds: %2.").arg(item.detail[0]).arg(item.detail.slice(1).join(", "))
         case "open-failed":
@@ -359,9 +448,9 @@ QtObject {
     }
 
     // A channel that could not be made safe, for the leaving sheet.
-    function notSafe(item) {
+    function notSafe(item, roles) {
         if (item.reason === "lost")
-            return qsTr("%1 was lost with %2 at %3 %4: check the instrument").arg(item.channel.split(":")[0]).arg(item.role).arg(item.value).arg(item.unit)
+            return qsTr("%1 was lost with %2 at %3 %4: check the instrument").arg(item.channel.split(":")[0]).arg(roleNameOf(roles, item.role)).arg(item.value).arg(item.unit)
         if (item.reason === "close-still-running" && item.role === "")
             return qsTr("The bench was still closing")
         if (item.reason === "close-failed")
@@ -370,9 +459,9 @@ QtObject {
         if (item.reason === "zero-failed")
             return item.detail !== "" ? qsTr("The outputs could not be brought to zero: %1").arg(item.detail) : qsTr("The outputs could not be brought to zero")
         if (item.reason === "did not finish in time")
-            return qsTr("%1 did not reach zero in time").arg(item.role)
+            return qsTr("%1 did not reach zero in time").arg(roleNameOf(roles, item.role))
         // The driver's own words follow, as it wrote them.
-        return item.reason !== "" ? qsTr("%1 could not be brought to zero: %2").arg(item.role).arg(item.reason) : qsTr("%1 could not be brought to zero").arg(item.role)
+        return item.reason !== "" ? qsTr("%1 could not be brought to zero: %2").arg(roleNameOf(roles, item.role)).arg(item.reason) : qsTr("%1 could not be brought to zero").arg(roleNameOf(roles, item.role))
     }
 
     // The right side of the status line: the instruments in use, then the roles that work without limits.
@@ -400,7 +489,7 @@ QtObject {
         })
         for (const role of roles) {
             if (role.accepted)
-                found.push({ text: qsTr("%1: no limits, accepted").arg(role.name), status: "warn" })
+                found.push({ text: qsTr("%1: no limits, accepted").arg(roleName(role)), status: "warn" })
         }
         // a role the core says could not be made safe is red, one only away from zero is amber
         const unsafe = (notSafe ?? []).map(item => item.role)
@@ -414,7 +503,7 @@ QtObject {
         return roles.filter(role => role.channel !== "" && role.away).map(role => awayText(role))
     }
     function awayText(role) {
-        return qsTr("%1 at %2 %3").arg(role.name).arg(role.output.value).arg(role.output.unit)
+        return qsTr("%1 at %2 %3").arg(roleName(role)).arg(role.output.value).arg(role.output.unit)
     }
 
     // "about 12 s": how long a zero or a walk still takes, at most.

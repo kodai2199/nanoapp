@@ -79,11 +79,16 @@ def _read(file):
     return values, {"en": f"{file.name}, {named}", "it": f"{file.name}, {named_it}"}
 
 
+# --8<-- [start:check]
 def check(form):
     _, problem = _read(form.voltages)
     return {form.field("voltages"): problem} if problem else None
 
 
+# --8<-- [end:check]
+
+
+# --8<-- [start:summary]
 def summary(form):
     values, problem = _read(form.voltages)
     name = form.voltages.name
@@ -106,6 +111,10 @@ def summary(form):
     ]
 
 
+# --8<-- [end:summary]
+
+
+# --8<-- [start:declaration]
 @experiment(
     name={"en": "Pulses", "it": "Impulsi"},
     columns={"gate": "V", "bias": "V", "current": "A"},
@@ -146,6 +155,7 @@ def pulses(
         0.0, unit="s", min=0.0, label={"en": "Settle time", "it": "Attesa"}
     ),
 ):
+    # --8<-- [end:declaration]
     values, problems = read_column(voltages.text)
     if problems:
         number, why, row = problems[0]

@@ -54,6 +54,7 @@ Inside a project, these work on every section:
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the instrument cards. |
 | <kbd>↵</kbd> | On the empty slot, add an instrument. On an instrument that answers, its menu. On one that does not, connect it. |
 | <kbd>Del</kbd> | Remove the instrument from this PC. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | On a channel in the list of a role, move it up or down. |
 | <kbd>Tab</kbd> | Next field, in the cards of the roles and in the sheets. |
 | <kbd>↵</kbd> | In a field, save the value. On a button, press it. |
 | <kbd>Esc</kbd> | Stop a channel that is going to a value. Otherwise close the sheet, or leave the project. |
@@ -82,11 +83,17 @@ In the list of channels of a role it is the same.
 | <kbd>Alt 1</kbd> to <kbd>Alt 9</kbd> | Show the first to ninth plot, when the experiment has more than one. |
 | <kbd>←</kbd> <kbd>→</kbd> | On the plot, read the previous or next point. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last. |
 | <kbd>L</kbd> | On the plot, logarithmic scale. |
+| <kbd>Shift L</kbd> | On a plot that offers it, logarithmic horizontal axis. |
+| <kbd>↑</kbd> <kbd>↓</kbd> | On a plot with several curves, move the reading to the previous or next curve. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | On a map, move the reading from cell to cell. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last column, <kbd>Esc</kbd> lets go. |
+| <kbd>Space</kbd> <kbd>↵</kbd> | On the legend, hide or show the curve (<kbd>↑</kbd> <kbd>↓</kbd> choose it). |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | In the queue, move the entry. <kbd>Del</kbd> removes it, <kbd>↵</kbd> takes it back into the form. |
 | <kbd>H</kbd> | On an entry of the queue, hold before it: put a hold point just above, or take it away. |
 | <kbd>Ctrl H</kbd> | While a queue runs, **Hold after this run**{.ui}; when it is set, **Undo**{.ui}. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Del</kbd> | On a hold point, move it up or down, or remove it. |
 | <kbd>Ctrl ↵</kbd> | In **Notes**{.ui}, save them and start. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Del</kbd> | On a channel block of a list in the form, move it up or down, or remove it. |
+| <kbd>Ctrl ↵</kbd> | In **Before this run**{.ui}, start the run. <kbd>↵</kbd> alone does not; <kbd>Esc</kbd> cancels. |
 | <kbd>End</kbd> | In the log, go to the last line. <kbd>Ctrl C</kbd> copies the selected lines, <kbd>Ctrl A</kbd> selects all. |
 
 ### The runs {#keys-runs}

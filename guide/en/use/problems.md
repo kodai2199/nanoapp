@@ -87,6 +87,9 @@ Other refusals:
 | "The project is closing" | You are leaving the project. |
 | "Could not start: something went wrong inside NanoApp" | A fault of NanoApp, not of your form. Try again; if it keeps happening, copy the message and tell whoever looks after NanoApp. |
 | "Could not start: %1" | The reason follows. |
+| "Sources 1 held at 0.500 V: zero it on the bench" | An earlier run left that channel on, and this run does not use it. Press **Zero**{.ui} on the bench, then start again. A queue waits for the same reason. See [A channel that is held](bench.md#held). |
+| "The summary could not be made: %1" / "The summary stopped with an error: %1" | The experiment's own program could not write its **Before this run**{.ui} summary. Nothing started. The reason follows; show it to whoever wrote the experiment. |
+| "The form changed while the summary was made: start again" | You changed a value while the summary was being made. Press **Start**{.ui} again. |
 
 ### A wrong value in the form {#wrong-value}
 
@@ -95,6 +98,10 @@ The message is under the field. **Start**{.ui} stays off until every field is ri
 - "enter a value", "not a number", "a whole number", "at least %1", "at most %1", "choose one of the list": the value does not fit the
   field. Correct it.
 - "%1 is not valid": the experiment's own check refused the value, and says why.
+- "choose a file", "must be a .csv file", "larger than 512 kB", "cannot be read: %1": the file field cannot take that file. Choose
+  another. "changed on disk: read it again" means the file changed after you chose it: press **Read again**{.ui}.
+- "choose a channel", "this channel is already used", "pick at least %1", "pick at most %1": a channel of the **Channels**{.ui} card is
+  missing, or used twice, or there are too few or too many in a list. See [The Channels card](experiments.md#roles-card).
 
 ### A wrong series {#wrong-series}
 

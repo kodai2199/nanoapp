@@ -122,6 +122,7 @@ CODE = """
 from nanoapp_sdk import Group, Param, experiment
 
 
+# --8<-- [start:folded]
 @experiment(name="Folded", columns={"x": ""})
 def folded(
     run,
@@ -129,6 +130,7 @@ def folded(
     b: float = Param(1.0, group="Basic"),
 ):
     pass
+# --8<-- [end:folded]
 """
 
 TOML = """[project]

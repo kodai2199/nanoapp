@@ -71,6 +71,25 @@ For the last two, the card has a **Try again**{.ui} button. Press <kbd>↵</kbd>
 deletes no data; runs and files stay where they are, but projects that used the instrument will ask for a channel again. You
 cannot change instruments while a run uses them.
 
+## What the channels of an instrument are {#channels}
+
+A source meter has channels that all do the same thing. Other instruments do not. A lock-in amplifier has an output that
+makes the reference signal, auxiliary outputs that put out a voltage, and inputs that read one. NanoApp calls what a channel
+can do its **kind**, and the instrument's card says it on each row.
+
+![An instrument with channels of several kinds, and the roles that use them](../assets/pictures/bench-lockin-form.png)
+
+Each channel is one row of the card:
+
+- its name, for example `ref`, `aux1` or `in1`;
+- its kind, for example **Voltmeter** or **DC source**. A channel can have more than one, and then the row lists
+  them, for example "Lock-in · Frequency source";
+- a tag with the role that uses the channel, for example **Lock-in** or **Meter**. A channel nobody uses has no tag;
+- on the right, what it does now: the readings of a lock-in, a "voltage 31.0 mV" of a meter, the "level 0 V" of an output.
+
+The kinds, and what the rows show, come from the instrument's driver, so a new instrument model brings its own. To write one,
+see [A driver](../write/driver.md#channel-kinds).
+
 ## Give roles their channels {#roles}
 
 Each card under **Roles · this project**{.ui} is a role. Its subtitle says who needs it, for example **Used by Transfer
@@ -91,6 +110,30 @@ first; see [All outputs to 0 V](#zero).
 
 If a role's instrument is not on this computer any more, or is simulated and you turned simulated instruments off, the card
 says so in amber.
+
+### A role that takes several channels {#list-roles}
+
+Some roles take more than one channel, or none. The lock-in sweep has a role **Sources**, a list of DC sources. Its card
+says what it holds ("DC source · 1 to 6": at least one, at most six) and who uses it.
+
+![A role with a list of channels: two sources, each with its own limits](../assets/pictures/bench-lists.png)
+
+Under the title, each channel of the list is a row: its place in the list, the channel (`lockin1 · aux1`), its limits in one
+line (for example "5 V · 0.1 V · 0.05 s"), what it does now, **Edit limits**{.ui} and a **×**.
+
+- **Add.** The box under the rows says **Add a DC source**. Open it and choose one of the free channels of that kind. When
+  the list is full it says so ("Full: at most 6."); when no channel is free it says **No free channel.**{.ui}. If the role needs at
+  least one, the card says "At least 1 needed." until it has it.
+- **Take off.** The **×** at the end of a row takes the channel out of
+  the list. The channel is free again, and the rows below move up.
+- **Move.** The order is the order the experiment sees. Press <kbd>Alt ↑</kbd> or <kbd>Alt ↓</kbd> on a row to move it.
+- **Limits for each channel.** **Edit limits**{.ui} opens the three safety limits of [that channel](#limits) in the row. A
+  channel has its own limits, so a second source can have lower ones than the first. The button reads **Done**{.ui}
+  while the fields are open. A channel that is added has no limits yet, so its row opens at once.
+
+As with a single role, none of this can be changed while a run uses the instruments.
+
+A role may also be optional: **None**{.ui} in its **Channel**{.ui} box leaves it empty, and the experiment runs without it.
 
 ## Set safety limits {#limits}
 
@@ -155,6 +198,25 @@ limits: a value beyond the maximum voltage is refused with **Beyond the safety l
 the channel moves, **Set**{.ui} becomes **Stop**{.ui} (or press <kbd>Esc</kbd>); the channel goes back to zero. The field
 is greyed when the channel cannot be set (no channel chosen, instrument not connected, no limits); point at it to read why.
 
+## A channel that is held {#held}
+
+An experiment can end a source in two ways: **Zero**{.ui}, which brings it back to 0 V, or **Hold**{.ui}, which leaves it where it
+is (see [the form](experiments.md#roles-card)). A held channel keeps its voltage and its output on, so you can look at the
+sample with the field still applied.
+
+The bench says so wherever the channel appears:
+
+- on the instrument's card the row reads **held at 0.500 V** in amber, with a **Zero**{.ui} button;
+- on the role's card the same, in the row of the channel;
+- the line under the title and the status line at the bottom name the channel, for example "Sources 1 at 0.500 V".
+
+**Zero**{.ui} brings that one channel back to 0 V, in steps no bigger than **Largest jump**{.ui}.
+**All outputs to 0 V**{.ui} does the same for every channel. Both are greyed during a run.
+
+A held channel belongs to the next run that picks it: that run starts from the held value, and its record says so. Any other
+run is refused until you zero the channel; the experiment's card says, for example, "Sources 1 held at 0.500 V: zero it on
+the bench". A queue waits for the same reason. Until then you cannot give the role another channel.
+
 ## All outputs to 0 V {#zero}
 
 **All outputs to 0 V**{.ui} (top right of the bench) brings every channel back to zero, in steps no bigger than **Largest jump**{.ui}. The button shows a time estimate while it works. It is greyed when nothing is connected or while a run has the
@@ -164,6 +226,12 @@ NanoApp also does this for you when you leave a project. If a channel is away fr
 lets go of the instruments, and a sheet says so (**Bringing outputs to zero…**{.ui}). If a channel cannot be made safe, the sheet
 says so, and you can **Stay**{.ui} on the bench, **Try again**{.ui}, or **Leave anyway**{.ui}. Leave anyway lets the instruments go
 as they are, each with one last try at zero. Do that only after you have looked at the instruments.
+
+A held channel is not a problem for the bench, but it is for leaving. If you leave the project while a run holds a channel,
+NanoApp asks first (**Leave now?**{.ui}): it says how many channels are held and that leaving brings them to zero. **Stay**{.ui}
+keeps the project open and the channel held. **Leave**{.ui} brings it to zero, as above, and goes.
+
+![Leaving a project while a channel is held](../assets/pictures/leaving-held.png)
 
 A banner **NOT safe** appears on every section of the project while any channel may still be live. See
 [When something goes wrong](problems.md#bench-problems).

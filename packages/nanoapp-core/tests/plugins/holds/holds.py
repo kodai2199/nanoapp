@@ -5,6 +5,7 @@ import time
 from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
 
 
+# --8<-- [start:ending]
 @experiment(name="Holds the gate", columns={"vg": "V"})
 def holds_gate(
     run,
@@ -15,6 +16,9 @@ def holds_gate(
     drain.set_voltage(0.1)
     gate.set_voltage(level)
     run.emit(vg=level)
+
+
+# --8<-- [end:ending]
 
 
 @experiment(name="Uses the drain only", columns={"vd": "V"})

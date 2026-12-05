@@ -37,6 +37,7 @@ _AUX_WEIGHTS = (1.0, 0.5, 0.25, 0.125)
 _MAX_FREQUENCY = 102_000.0
 
 
+# --8<-- [start:kind-lockin]
 class LockIn(kinds.Kind):
     """Reads X, Y, R and phase of a signal against a reference."""
 
@@ -60,6 +61,9 @@ class LockIn(kinds.Kind):
     at_end = ("hold",)
 
 
+# --8<-- [end:kind-lockin]
+
+
 class FrequencySource(kinds.Kind):
     """An oscillator: a frequency and an amplitude."""
 
@@ -74,6 +78,7 @@ class FrequencySource(kinds.Kind):
     at_end = ("hold",)
 
 
+# --8<-- [start:kind-dc]
 class DCSource(kinds.Kind):
     """A DC output: sets a level and reads it back."""
 
@@ -88,6 +93,9 @@ class DCSource(kinds.Kind):
     at_end = ("zero", "hold")
 
 
+# --8<-- [end:kind-dc]
+
+
 class Voltmeter(kinds.Kind):
     """A DC input: reads a voltage."""
 
@@ -97,6 +105,7 @@ class Voltmeter(kinds.Kind):
     at_end = ("hold",)
 
 
+# --8<-- [start:driver]
 @driver(
     name={"en": "SR830 lock-in (simulated)", "it": "Lock-in SR830 (simulato)"},
     channels={
@@ -108,6 +117,8 @@ class Voltmeter(kinds.Kind):
 )
 class SimLockIn(LockIn, FrequencySource, DCSource, Voltmeter):
     """The simulated lock-in, seeded by its address ``SIM830::<n>`` (``n`` from 1 to 4)."""
+
+    # --8<-- [end:driver]
 
     def __init__(self, seed=0, noise=1e-9):
         self.noise = noise

@@ -17,6 +17,7 @@ _MAX_FREQUENCY = 102000  # Hz: the highest the lock-in follows, harmonic times f
 _RESERVED = ("X", "Y", "R", "phase", "meter", "elapsed")
 
 
+# --8<-- [start:kinds]
 class LockIn(kinds.Kind):
     label = {"en": "Lock-in", "it": "Lock-in"}
     methods = (
@@ -47,6 +48,10 @@ class Voltmeter(kinds.Kind):
     at_end = ("hold",)
 
 
+# --8<-- [end:kinds]
+
+
+# --8<-- [start:settings]
 class Source(Settings):
     use: str = Param(
         "fixed",
@@ -81,6 +86,9 @@ class Source(Settings):
     )
 
 
+# --8<-- [end:settings]
+
+
 # -- what the form and the run share ---------------------------------------------------
 
 
@@ -110,6 +118,7 @@ def _values(settings):
 # -- check, layout, confirm: run in the worker, on the form -------------------------
 
 
+# --8<-- [start:check-axes]
 def check(form):
     problems = {}
     inner = [s for s in form.sources if s.settings.use == "inner"]
@@ -119,6 +128,7 @@ def check(form):
             "en": "Only one source can be the inner axis",
             "it": "Solo una sorgente può essere l'asse interno",
         }
+    # --8<-- [end:check-axes]
     if len(outer) > 1:
         problems[outer[1].field("use")] = {
             "en": "Only one source can be the outer axis",
@@ -148,6 +158,7 @@ def check(form):
     return problems
 
 
+# --8<-- [start:layout]
 def layout(form):
     names = dict(zip(map(id, form.sources), _names([s.channel for s in form.sources])))
     columns = {names[id(s)]: "V" for s in form.sources}
@@ -169,6 +180,9 @@ def layout(form):
             Map(x, y, "X", scale="symmetric", xs=xs, ys=ys),
         ],
     )
+
+
+# --8<-- [end:layout]
 
 
 def summary(form):
@@ -206,6 +220,7 @@ def summary(form):
 # -- the experiment ------------------------------------------------------------------
 
 
+# --8<-- [start:declaration]
 @experiment(
     name={"en": "Lock-in sweep", "it": "Sweep lock-in"},
     layout=layout,
@@ -247,6 +262,7 @@ def lockin_sweep(
         group="Timing",
     ),
 ):
+    # --8<-- [end:declaration]
     names = dict(zip(map(id, sources), _names([s.channel for s in sources])))
     inner, outer = _axes(sources)
     if outer is not None and inner is None:
@@ -254,10 +270,12 @@ def lockin_sweep(
     lockin.set_reference(frequency, harmonic)
     lockin.set_time_constant(tau)
     levels = {}
+    # --8<-- [start:settings-read]
     for source in sources:
         if source.settings.use == "fixed":
             levels[id(source)] = source.settings.value
             source.set_level(source.settings.value)
+    # --8<-- [end:settings-read]
     rows = [None] if outer is None else _values(outer.settings)
     across = [None] if inner is None else _values(inner.settings)
     total = len(rows) * len(across)

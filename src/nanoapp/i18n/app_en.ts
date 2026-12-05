@@ -2960,6 +2960,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>NanoApp %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Open guide</source>
         <translation type="unfinished"></translation>
     </message>

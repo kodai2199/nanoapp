@@ -10,7 +10,7 @@ from nanoapp_core.settings import FONTS
 from nanoapp_core.datafolder import THEMES, SettingsDamaged, User
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from nanoapp import fonts
+from nanoapp import __version__, fonts
 from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 
@@ -200,6 +200,7 @@ class Shell(Bridge):
     windowHeight = Property(int, _get_height, notify=windowSizeChanged)
     dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
     guideFile = Property(str, lambda self: self._get_guide_file(), constant=True)
+    version = Property(str, lambda self: __version__, constant=True)
     settingsProblem = Property(
         str, lambda self: self._context.settings_problem, constant=True
     )

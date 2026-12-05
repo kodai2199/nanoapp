@@ -388,9 +388,70 @@ def create(
     return running
 
 
+def _fail(text: str) -> int:
+    print(text, file=sys.stderr)
+    return 1
+
+
+def _shortcuts(rest: list[str]) -> int:
+    """`--shortcuts [remove]`: make the icons of this install, or take them away."""
+    from nanoapp import shortcuts
+
+    if rest not in ([], ["remove"]):
+        return _fail("usage: nanoapp --shortcuts [remove]")
+    system = shortcuts.system_name()
+    try:
+        if rest:
+            for path in shortcuts.remove(
+                system=system, folders=shortcuts.default_folders(system)
+            ):
+                print(f"removed {path}")
+            return 0
+        reason = shortcuts.refusal()
+        if reason:
+            return _fail(reason)
+        for path in shortcuts.make(
+            system=system,
+            launcher=shortcuts.launcher(),
+            folders=shortcuts.default_folders(system),
+        ):
+            print(f"wrote {path}")
+    except (OSError, ValueError) as error:
+        return _fail(f"shortcuts: {error}")
+    return 0
+
+
+def _commands(args: list[str]) -> int | None:
+    """The commands that need no window, run before any is made; None when `args` has none."""
+    if "--version" in args:
+        from nanoapp import __version__
+
+        print(f"NanoApp {__version__}")
+        return 0
+    if "--self-test" in args:
+        from nanoapp import selftest
+
+        def say(line: str) -> None:
+            failed = line.startswith("self-test failed")
+            print(line, file=sys.stderr if failed else sys.stdout, flush=True)
+
+        return selftest.run(out=say)
+    if "--shortcuts" in args:
+        at = args.index("--shortcuts")
+        return _shortcuts(args[at + 1 :])
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the app. `--check` loads the window and returns at once, without an event loop."""
+    """Run the app. `--check` loads the window and returns at once, without an event loop.
+
+    `--version`, `--shortcuts [remove]` and `--self-test` do their one thing and return 0, or 1 with a
+    line on stderr, before any window or application exists.
+    """
     args = list(sys.argv[1:] if argv is None else argv)
+    done = _commands(args)
+    if done is not None:
+        return done
     check = "--check" in args
     if check:
         args.remove("--check")

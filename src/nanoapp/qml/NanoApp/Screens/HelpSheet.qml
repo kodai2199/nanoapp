@@ -111,6 +111,14 @@ AppDialog {
         }
     }
 
+    AppLabel {
+        objectName: "helpVersion"
+        text: qsTr("NanoApp %1").arg(Shell.version)
+        color: Theme.textMuted
+        Layout.topMargin: Theme.space2
+        Layout.fillWidth: true
+    }
+
     buttons: [
         AppButton {
             objectName: "openGuide"

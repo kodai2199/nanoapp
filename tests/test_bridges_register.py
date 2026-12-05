@@ -462,6 +462,14 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # The writability probe makes a file with its own unique name inside the data folder and removes
     # only that file.
     ("bridges/settings.py", "_prove_writable"): {"unlink", "open-write"},
+    # `--shortcuts` makes and takes away the icon files NanoApp itself made (M7, Q7 a): they are
+    # the app's own files, not the user's data, so they do not go to the trash.
+    ("shortcuts.py", ""): {"shutil"},
+    ("shortcuts.py", "_text"): {"write_text"},
+    ("shortcuts.py", "_make_macos"): {"write_bytes"},
+    ("shortcuts.py", "remove"): {"rmtree", "os.remove"},
+    # the self-test writes its bench into a temporary folder it removes itself.
+    ("selftest.py", "_execute"): {"write_text"},
 }
 # shots.py needs no allowance: it saves pictures with QImage.save and the sample data with the core's
 # `write_json`, neither of which is flagged. A flagged call there would be reported.

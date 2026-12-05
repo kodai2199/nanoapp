@@ -33,6 +33,8 @@ MEMBERS: dict[str, str] = {
     "Plugins.addGit": "the Plugins screen of M7 step 6b calls it; remove this entry then",
     "Plugins.update": "the Plugins screen of M7 step 6b calls it; remove this entry then",
     "Plugins.prepare": "the Plugins screen of M7 step 6b calls it; remove this entry then",
+    "PlotFeed.paths": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.setHeight": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.count": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.drawn": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.pending": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",

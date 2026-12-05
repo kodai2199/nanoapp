@@ -188,6 +188,23 @@ def test_the_sheet_tells_how_things_fit_together_in_two_languages(
     assert "User" in texts(app, "helpChain")[0] and "Runs" in texts(app, "helpChain")[0]
 
 
+def test_the_sheet_names_the_version_in_both_languages(
+    start_app: Start, tmp_path: Path
+) -> None:
+    from nanoapp import __version__
+
+    Key, _ = keys()
+    app = alice(start_app, tmp_path)
+    assert app.bridges.shell.version == __version__
+    for code in ("en", "it"):
+        app.bridges.language.setLanguage(code)
+        app.settle()
+        open_help(app)
+        assert texts(app, "helpVersion") == [f"NanoApp {__version__}"], code
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda: help_gone(app), "closed")
+
+
 def test_the_keys_come_from_the_status_line_of_the_screen_you_are_on(
     start_app: Start, tmp_path: Path
 ) -> None:

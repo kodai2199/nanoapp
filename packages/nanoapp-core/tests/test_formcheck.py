@@ -268,9 +268,12 @@ def test_a_crashed_worker_is_started_again_on_the_next_call(make):
         pid, getattr(signal, "SIGKILL", signal.SIGTERM)
     )  # TerminateProcess on Windows
     deadline = time.monotonic() + 20
-    while alive(pid) and time.monotonic() < deadline:
+    # the worker's own view too: on Windows the exit code shows before the handle is signalled,
+    # and a call that still finds the worker "alive" gets the died-while-waiting error
+    while (alive(pid) or pid in check.pids()) and time.monotonic() < deadline:
         time.sleep(0.05)
-    assert check.form(request).ok
+    result = check.form(request)
+    assert result.ok, result.error
     assert check.pids() != [pid] and len(check.pids()) == 1
 
 

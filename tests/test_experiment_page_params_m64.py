@@ -341,7 +341,7 @@ def csv(
     tmp_path: Path, name: str = "gate-pulses.csv", text: str = "-5\n0\n5\n"
 ) -> Path:
     path = tmp_path / name
-    path.write_text(text)
+    path.write_bytes(text.encode())  # bytes: no CRLF on Windows
     return path
 
 
@@ -420,7 +420,7 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     page.run.chooseFile("table", str(path))
     until(lambda: "table" in page.run.files, what="the file")
     form = page.run._form
-    path.write_text("1\n2\n3\n4\n")
+    path.write_bytes(b"1\n2\n3\n4\n")
     form.changed.add("table")
     page.run._files_moved(form)
     until(lambda: page.run.files["table"]["changed"] is True, what="changed")

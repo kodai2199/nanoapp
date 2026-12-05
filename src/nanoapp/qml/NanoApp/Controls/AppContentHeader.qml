@@ -108,7 +108,7 @@ Item {
                         Layout.maximumWidth: Math.ceil(implicitWidth)
                         // A crumb that goes somewhere is a button: it keeps its text (up to a quarter of the head) and the
                         // crumbs after it give way.
-                        Layout.minimumWidth: linkedHere ? Math.min(Math.ceil(implicitWidth), Math.round(root.width / 4)) : 0
+                        Layout.minimumWidth: linkedHere ? Math.min(Math.ceil(implicitWidth), Math.round(root.width * 0.25)) : 0
 
                         Icon {
                             visible: crumb.index > 0

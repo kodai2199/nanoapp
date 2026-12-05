@@ -1,0 +1,165 @@
+"""The hand-over script run for real on the system the tests run on."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from nanoapp_core import updates
+
+pytestmark = pytest.mark.xdist_group("handover")
+
+_DEADLINE = 30.0
+
+
+def _wait_for(condition, what: str) -> None:
+    end = time.monotonic() + _DEADLINE
+    while not condition():
+        if time.monotonic() > end:
+            pytest.fail(f"timed out waiting for {what}")
+        time.sleep(0.05)
+
+
+def _python(code: str) -> list[str]:
+    return [sys.executable, "-c", code]
+
+
+def _run_handover(
+    tmp_path: Path, install_code: str, restore_code: str = "pass"
+) -> tuple[Path, Path, float, float]:
+    """Start the script behind a sleeper; return (logs, marker, sleeper end, install time)."""
+    logs = tmp_path / "logs"
+    marker = tmp_path / "launched.txt"
+    ended = tmp_path / "sleeper-ended.txt"
+    installed = tmp_path / "install-ran.txt"
+    restored = tmp_path / "restore-ran.txt"
+    sleeper = subprocess.Popen(
+        _python(
+            "import time, pathlib; time.sleep(1.5); "
+            f"pathlib.Path({str(ended)!r}).write_text(str(time.time()))"
+        )
+    )
+    # The script waits on the pid; a child nobody has waited for stays a zombie that still
+    # "exists", so reap it as soon as it ends.
+    reaper = threading.Thread(target=sleeper.wait, daemon=True)
+    reaper.start()
+    script = updates.write_handover(
+        work=tmp_path / "work",
+        pid=sleeper.pid,
+        install=_python(
+            "import time, pathlib; "
+            f"pathlib.Path({str(installed)!r}).write_text(str(time.time())); "
+            f"{install_code}"
+        ),
+        restore=_python(
+            "import pathlib; "
+            f"pathlib.Path({str(restored)!r}).write_text('back'); print('restoring'); "
+            f"{restore_code}"
+        ),
+        launch=_python(
+            f"import pathlib; pathlib.Path({str(marker)!r}).write_text('up')"
+        ),
+        logs=logs,
+        version="0.8.0",
+    )
+    updates.start_handover(script)
+    outcome = logs / "update-outcome.txt"
+    _wait_for(
+        lambda: outcome.exists() and marker.exists(), "the outcome and the launch"
+    )
+    reaper.join(timeout=_DEADLINE)
+    assert not reaper.is_alive()
+    return (
+        logs,
+        marker,
+        float(ended.read_text(encoding="utf-8")),
+        float(installed.read_text(encoding="utf-8")),
+    )
+
+
+def test_a_good_install_waits_for_the_app_then_says_ok_and_launches(
+    tmp_path: Path,
+) -> None:
+    logs, marker, ended, installed = _run_handover(
+        tmp_path, "print('installing nanoapp 0.8.0')"
+    )
+    assert installed >= ended  # the installer began only after the app had ended
+    assert (logs / "update-outcome.txt").read_text(
+        encoding="utf-8-sig"
+    ).splitlines() == ["ok 0.8.0"]
+    assert "installing nanoapp 0.8.0" in (logs / "update.log").read_text(
+        encoding="utf-8-sig"
+    )
+    assert marker.read_text(encoding="utf-8") == "up"
+
+
+def test_a_failed_install_says_so_with_its_exit_code_and_still_launches(
+    tmp_path: Path,
+) -> None:
+    logs, marker, ended, installed = _run_handover(
+        tmp_path, "print('no such package'); raise SystemExit(3)"
+    )
+    assert installed >= ended
+    assert (logs / "update-outcome.txt").read_text(
+        encoding="utf-8-sig"
+    ).splitlines() == ["failed 0.8.0 3 restored"]
+    assert "no such package" in (logs / "update.log").read_text(encoding="utf-8-sig")
+    assert marker.exists()
+    outcome = updates.read_outcome(logs)
+    assert outcome is not None
+    assert not outcome.ok
+    assert "no such package" in outcome.reason
+
+
+def test_an_ended_pid_does_not_hold_the_script_back(tmp_path: Path) -> None:
+    logs = tmp_path / "logs"
+    marker = tmp_path / "launched.txt"
+    script = updates.write_handover(
+        work=tmp_path / "work",
+        pid=2**22 + 12345,  # no such process
+        install=_python("print('x')"),
+        restore=_python("print('never')"),
+        launch=_python(
+            f"import pathlib; pathlib.Path({str(marker)!r}).write_text('up')"
+        ),
+        logs=logs,
+        version="1.0.0",
+    )
+    updates.start_handover(script)
+    _wait_for(marker.exists, "the launch")
+    assert (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").split() == [
+        "ok",
+        "1.0.0",
+    ]
+
+
+def test_a_failed_install_runs_restore_and_says_restored(tmp_path: Path) -> None:
+    logs, marker, _, _ = _run_handover(tmp_path, "raise SystemExit(3)", "pass")
+    line = (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").splitlines()
+    assert line == ["failed 0.8.0 3 restored"]
+    assert (tmp_path / "restore-ran.txt").read_text(encoding="utf-8") == "back"
+    assert "restoring" in (logs / "update.log").read_text(encoding="utf-8-sig")
+    assert marker.exists()
+    outcome = updates.read_outcome(logs)
+    assert outcome is not None
+    assert (outcome.ok, outcome.restored) == (False, True)
+
+
+def test_a_failed_restore_says_not_restored_and_still_launches(tmp_path: Path) -> None:
+    logs, marker, _, _ = _run_handover(
+        tmp_path, "raise SystemExit(3)", "raise SystemExit(4)"
+    )
+    line = (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").splitlines()
+    assert line == ["failed 0.8.0 3 not-restored"]
+    assert (tmp_path / "restore-ran.txt").exists()
+    assert marker.exists()
+
+
+def test_a_good_install_does_not_run_restore(tmp_path: Path) -> None:
+    _run_handover(tmp_path, "pass")
+    assert not (tmp_path / "restore-ran.txt").exists()

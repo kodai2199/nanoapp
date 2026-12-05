@@ -27,6 +27,7 @@ what the app imports and stops if that touches the deny list.
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import platform
 import re
@@ -192,18 +193,53 @@ def megabytes(size: int) -> str:
 # -- the Qt trim ---------------------------------------------------------------------------------
 
 
+def python_qt_modules(source: str) -> set[str]:
+    """The Qt modules a Python source imports from PySide6, as ``Core`` for ``QtCore``.
+
+    Read with ``ast``: ``import PySide6.QtCore``, ``from PySide6.QtCore import X`` and
+    ``from PySide6 import QtCore, QtGui`` (also parenthesised, over several lines, aliased).
+    """
+    found: set[str] = set()
+
+    def add(name: str) -> None:
+        if name.startswith("Qt") and len(name) > 2:
+            found.add(name[2:])
+
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return found
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                parts = alias.name.split(".")
+                if parts[0] == "PySide6" and len(parts) > 1:
+                    add(parts[1])
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            parts = node.module.split(".")
+            if parts[0] != "PySide6":
+                continue
+            if len(parts) > 1:
+                add(parts[1])
+            else:
+                for alias in node.names:
+                    add(alias.name)
+    return found
+
+
 def imported_qt_modules(root: Path) -> set[str]:
-    """The Qt modules the app names: `import Qt...` in its QML and `PySide6.Qt...` in its Python."""
+    """The Qt modules the app names: `import Qt...` in its QML and PySide6's in its Python."""
     found: set[str] = set()
     qml = re.compile(r"^\s*import\s+Qt(\w*)", re.MULTILINE)
-    py = re.compile(r"PySide6(?:\.|\s+import\s+)Qt(\w+)")
     for base in (root / "src" / "nanoapp", root / "packages" / "nanoapp-core" / "src"):
         for path in base.rglob("*"):
             if path.suffix not in (".qml", ".py") or not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
-            pattern = qml if path.suffix == ".qml" else py
-            found.update(match for match in pattern.findall(text) if match)
+            if path.suffix == ".qml":
+                found.update(match for match in qml.findall(text) if match)
+            else:
+                found.update(python_qt_modules(text))
     return found
 
 

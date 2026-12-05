@@ -224,13 +224,124 @@ def test_relocate_makes_a_venv_survive_a_move(tmp_path: Path):
         assert lines[1:] == ["import os", "/elsewhere"]
 
 
-def test_stale_paths_finds_a_file_that_names_the_build_folder(tmp_path: Path):
-    (tmp_path / "app").mkdir()
-    (tmp_path / "app" / "pyvenv.cfg").write_text("x\n")
-    _touch(tmp_path / "app" / "bin" / "tool").write_text(
-        f"#!{tmp_path}/app/bin/python\n"
+# -- the Windows launchers ---------------------------------------------------------------------------
+
+
+def _fake_trampoline(python: str, script: bytes = b"PK-script-data") -> bytes:
+    """A minimal PE file with the three resources of uv's trampolines, laid out as there."""
+    import struct
+
+    def name(text: str) -> bytes:
+        return struct.pack("<H", len(text)) + text.encode("utf-16-le")
+
+    def directory(
+        named: list[tuple[int, int]], numbered: list[tuple[int, int]]
+    ) -> bytes:
+        head = struct.pack("<IIHHHH", 0, 0, 0, 0, len(named), len(numbered))
+        return head + b"".join(struct.pack("<II", *e) for e in named + numbered)
+
+    high = 0x80000000
+    names = {"UV_PYTHON_PATH": 136, "UV_SCRIPT_DATA": 168}
+    path_bytes = python.encode()
+    data_at = 200
+    rva = 0x1000
+    tree = (
+        directory([], [(10, high | 24)])
+        + directory(
+            [
+                (high | names["UV_PYTHON_PATH"], high | 56),
+                (high | names["UV_SCRIPT_DATA"], high | 80),
+            ],
+            [],
+        )
+        + directory([], [(0, 104)])
+        + directory([], [(0, 120)])
+        + struct.pack("<IIII", rva + data_at, len(path_bytes), 0, 0)
+        + struct.pack("<IIII", rva + data_at + len(path_bytes), len(script), 0, 0)
     )
-    (tmp_path / "app" / "direct_url.json").write_text(str(tmp_path))
+    tree = tree.ljust(136, b"\0") + name("UV_PYTHON_PATH")
+    tree = tree.ljust(168, b"\0") + name("UV_SCRIPT_DATA")
+    tree = tree.ljust(data_at, b"\0") + path_bytes + script
+    header = bytearray(0x200)
+    header[:2] = b"MZ"
+    struct.pack_into("<I", header, 0x3C, 0x40)
+    header[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<H", header, 0x40 + 6, 1)  # sections
+    struct.pack_into("<H", header, 0x40 + 20, 240)  # optional header size
+    struct.pack_into("<H", header, 0x40 + 24, 0x20B)
+    struct.pack_into("<II", header, 0x40 + 24 + 112 + 16, rva, len(tree))
+    struct.pack_into(
+        "<8sIIII", header, 0x40 + 24 + 240, b".rsrc", len(tree), rva, len(tree), 0x200
+    )
+    return bytes(header) + tree
+
+
+def test_a_trampolines_python_path_is_read_and_rewritten_in_place(tmp_path: Path):
+    exe = tmp_path / "gui.exe"
+    script = b"PK\x03\x04 the script"
+    exe.write_bytes(_fake_trampoline("C:\\build\\zip\\python\\pythonw.exe", script))
+    assert build_zip.trampoline_python(exe) == "C:\\build\\zip\\python\\pythonw.exe"
+    before = exe.stat().st_size
+    build_zip.point_trampoline(exe, "..\\pythonw.exe")
+    assert build_zip.trampoline_python(exe) == "..\\pythonw.exe"
+    assert exe.stat().st_size == before
+    assert script in exe.read_bytes()
+    assert b"build" not in exe.read_bytes()
+
+
+def test_a_path_longer_than_the_stored_one_is_refused(tmp_path: Path):
+    exe = tmp_path / "gui.exe"
+    exe.write_bytes(_fake_trampoline("python.exe"))
+    with pytest.raises(ValueError, match="longer"):
+        build_zip.point_trampoline(exe, "some\\other\\python.exe")
+
+
+def test_a_file_that_is_no_trampoline_is_left_out(tmp_path: Path):
+    for content in (b"", b"MZ" + bytes(100), b"#!/bin/sh\n"):
+        exe = tmp_path / "other.exe"
+        exe.write_bytes(content)
+        assert build_zip.trampoline_python(exe) is None
+        with pytest.raises(ValueError, match="not a uv trampoline"):
+            build_zip.point_trampoline(exe, "x")
+
+
+def test_the_launchers_find_the_bundled_python_from_their_own_folder(tmp_path: Path):
+    scripts = tmp_path / "python" / "Scripts"
+    scripts.mkdir(parents=True)
+    root = "C:\\build\\NanoApp\\python\\"
+    (scripts / "nanoapp-gui.exe").write_bytes(_fake_trampoline(root + "pythonw.exe"))
+    (scripts / "nanoapp.exe").write_bytes(_fake_trampoline(root + "python.exe"))
+    (scripts / "pip.exe").write_bytes(b"MZ not a uv trampoline")
+    build_zip.point_launchers(tmp_path)
+    assert (
+        build_zip.trampoline_python(tmp_path / "NanoApp.exe") == "python\\pythonw.exe"
+    )
+    assert build_zip.trampoline_python(scripts / "nanoapp-gui.exe") == "..\\pythonw.exe"
+    assert build_zip.trampoline_python(scripts / "nanoapp.exe") == "..\\python.exe"
+    assert (scripts / "pip.exe").read_bytes() == b"MZ not a uv trampoline"
+
+
+def test_stale_paths_leaves_launchers_and_a_windows_home_to_their_own_mending(
+    tmp_path: Path,
+):
+    app = build_zip.app_folder(tmp_path)
+    app.mkdir()
+    (app / "pyvenv.cfg").write_text(f"home = {tmp_path}\n")
+    _touch(app / "tool.exe").write_bytes(str(tmp_path).encode())
+    _touch(app / "tool.py").write_text(f"#!{tmp_path}\n")
+    names = lambda windows: sorted(  # noqa: E731
+        p.name for p in build_zip.stale_paths(tmp_path, windows=windows)
+    )
+    assert names(True) == ["tool.py"]
+    assert names(False) == ["pyvenv.cfg", "tool.py"]
+
+
+def test_stale_paths_finds_a_file_that_names_the_build_folder(tmp_path: Path):
+    app = build_zip.app_folder(tmp_path)
+    app.mkdir()
+    (app / "pyvenv.cfg").write_text("x\n")
+    _touch(app / "bin" / "tool").write_text(f"#!{app}/bin/python\n")
+    (app / "direct_url.json").write_text(str(tmp_path))
     assert [p.name for p in build_zip.stale_paths(tmp_path)] == ["tool"]
 
 
@@ -360,12 +471,15 @@ def _launcher(folder: Path) -> Path:
 
 
 def _app_python(folder: Path) -> Path:
-    return build_zip.venv_python(folder / "app")
+    return build_zip.app_interpreter(folder)
 
 
 def _snapshot(folder: Path) -> dict[str, int]:
+    # on Windows the app mends the `home` of an environment after a move: its size follows the path
     return {
-        p.relative_to(folder).as_posix(): p.lstat().st_size
+        p.relative_to(folder).as_posix(): 0
+        if WINDOWS and p.name == "pyvenv.cfg"
+        else p.lstat().st_size
         for p in folder.rglob("*")
         if p.is_file() or p.is_symlink()
     }
@@ -418,7 +532,7 @@ def test_the_zip_has_its_parts_and_says_it_is_a_zip(zipped, moved: Path):
 
 @needs_zip
 def test_the_trim_took_the_denied_modules_out_of_the_zip(moved: Path):
-    (pyside,) = list((moved / "app").glob("**/site-packages/PySide6"))
+    (pyside,) = list(build_zip.app_folder(moved).glob("**/site-packages/PySide6"))
     names = [p.name for p in pyside.rglob("*")]
     for denied in (
         "QtPdf",
@@ -441,7 +555,7 @@ def test_it_starts_offline_after_a_move_and_writes_nothing_into_its_folder(
     before = _snapshot(moved)
     text = "\n".join(
         p.read_text(encoding="utf-8")
-        for p in (moved / "app").glob("**/site-packages/nanoapp/app.py")
+        for p in build_zip.app_folder(moved).glob("**/site-packages/nanoapp/app.py")
     )
     flag = "--self-test" if "--self-test" in text else "--check"
     command, env = _offline([str(_launcher(moved)), flag], _env())
@@ -466,7 +580,7 @@ def test_the_shipped_plugins_use_the_prepared_environments(moved: Path, tmp_path
     root = moved.resolve()
     assert Path(info["root"]).resolve() == root
     assert Path(info["envs"]).resolve() == root / "envs"
-    assert Path(info["shipped"]).resolve().is_relative_to(root / "app")
+    assert Path(info["shipped"]).resolve().is_relative_to(build_zip.app_folder(root))
     assert sorted(info["plugins"]) == SHIPPED
     for name, (current, interpreter) in info["plugins"].items():
         assert current, name

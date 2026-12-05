@@ -188,10 +188,13 @@ class Experiments(Bridge):
         self._token = 0
         self._running = False  # a job reads the offers
         self._again = False  # the offers changed again meanwhile
+        self._listed = False  # the offers of this control were read once
         self._jobs: set[Job] = set()
         self._shut = False
         # Set by the Run bridge: called with the offer that `open` chose.
         self.on_open: Callable[[Offer], None] | None = None
+        # Set by the Run bridge: called when a read of the offers ends, changed or not.
+        self.on_listed: Callable[[], None] | None = None
         self.clock: Callable[[], float] = time.time
         self._feed = Feed(self._on_job, self)
         self._timer = QTimer(self)
@@ -231,6 +234,7 @@ class Experiments(Bridge):
     # Following the bench.
 
     def _control_moved(self, *unused: object) -> None:
+        self._listed = False
         if self._hub.control is None:
             self._token += 1
             self._set_offers([], {}, "")
@@ -282,7 +286,9 @@ class Experiments(Bridge):
         data_folder = self._context.data_folder
         self._token += 1
         self._running = True
-        self._set_loading(not self._offers)
+        # "Reading" shows only until the first read: a later one (the bench changed) keeps the
+        # empty state, which would otherwise flicker away under the user's click
+        self._set_loading(not self._offers and not self._listed)
         self._jobs.add(
             launch(
                 self._feed,
@@ -344,11 +350,14 @@ class Experiments(Bridge):
                 self.refused.emit("reload", "internal", _one_line(job.error))
             else:
                 offers, newest, declared = job.outcome
+                self._listed = True
                 moved = declared != self._declared
                 self._declared = declared
                 self._set_offers(offers, self._preparing, newest, moved)
             # loading ends once the offers are in: a listener told of the end finds them
             self._set_loading(False)
+            if self.on_listed is not None:
+                self.on_listed()  # a later read leaves `loading` as it was
         if again:
             self._recompute()
 
@@ -454,4 +463,5 @@ class Experiments(Bridge):
         self._shut = True
         release_feed(self._feed)
         self.on_open = None
+        self.on_listed = None
         self._offers, self._found, self._declared = [], {}, {}

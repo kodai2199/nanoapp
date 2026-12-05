@@ -523,7 +523,8 @@ def _local_path(text: str) -> str:
     """A path or a `file:` URL (what a dialog gives) as a local path; "" for a URL that names no
     local file."""
     if text.startswith("file:"):
-        return QUrl(text).toLocalFile()
+        local = QUrl(text).toLocalFile()  # Qt gives "C:/x" on Windows
+        return str(Path(local)) if local else ""
     return "" if _URL.match(text) else text
 
 
@@ -878,6 +879,8 @@ class Run(Bridge):
         self._file_seq: dict[tuple[str, str], int] = {}  # newest read of a file field
         self._watching = False  # a look at the files is out
         self._checking = False  # a check job is out
+        self._epoch = 0  # grows when a run's end makes the checks in flight stale
+        self._sent_epoch = 0  # the epoch the check job out was sent in
         self._last_bench_key: object = (
             None  # what the last bench change left that matters
         )
@@ -936,6 +939,7 @@ class Run(Bridge):
             self.gate
         )  # every way out of a project asks here first, then the bench
         experiments.on_open = self._open
+        experiments.on_listed = self._resolve_wanted
         experiments.offersChanged.connect(self._offers_changed)
         experiments.loadingChanged.connect(self._loading_moved)
         runs.valuesWantedWithRoles.connect(self.useValuesWithRoles)
@@ -1708,6 +1712,7 @@ class Run(Bridge):
             self._check_again = True
             return
         self._checking = True
+        self._sent_epoch = self._epoch
         self._jobs.add(
             launch(
                 self._feed,
@@ -1721,7 +1726,9 @@ class Run(Bridge):
         self._checking = False
         again, self._check_again = self._check_again, False
         offer = self._offer
-        if (
+        if self._sent_epoch != self._epoch:
+            again = True  # asked before the run ended: its answer is stale, ask again
+        elif (
             job.key == (self._token, offer.ref if offer is not None else None)
             and self._hub.control is not None
         ):
@@ -2704,6 +2711,7 @@ class Run(Bridge):
         rather than coming on for a moment and being refused `run-active`."""
         if self._d["busy"] and not busy:
             self._form_ok = False
+            self._epoch += 1  # a check already out was asked before the end
             self._schedule()
 
     def _new_run(self, view: Any) -> None:

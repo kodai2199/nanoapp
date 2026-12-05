@@ -60,6 +60,12 @@ Item {
     Accessible.name: title
     Accessible.description: subtitle
 
+    // The crumb row's band: an empty stretch of the title bar (declared first, so the crumbs
+    // and the action keep their clicks). The room above the head is the window's (Main).
+    AppDragArea {
+        width: root.width
+        height: Theme.avatarSizeSmall + Theme.space2
+    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.space4
@@ -74,6 +80,8 @@ Item {
 
             RowLayout {
                 visible: root.keepCrumbRow || root.initials !== "" || root.crumbs.length > 0
+                // The window buttons may stand over this row (the action is lower, clear of them).
+                Layout.rightMargin: Theme.titleInsetRight
                 Layout.minimumHeight: Theme.avatarSizeSmall
                 spacing: Theme.space2
                 Layout.fillWidth: true
@@ -93,11 +101,14 @@ Item {
 
                         required property int index
                         required property string modelData
+                        readonly property bool linkedHere: crumb.index === root.linkedCrumb || root.linkedCrumbs.indexOf(crumb.index) >= 0
 
                         spacing: Theme.space2
                         Layout.fillWidth: true
                         Layout.maximumWidth: Math.ceil(implicitWidth)
-                        Layout.minimumWidth: 0
+                        // A crumb that goes somewhere is a button: it keeps its text (up to a quarter of the head) and the
+                        // crumbs after it give way.
+                        Layout.minimumWidth: linkedHere ? Math.min(Math.ceil(implicitWidth), Math.round(root.width * 0.25)) : 0
 
                         Icon {
                             visible: crumb.index > 0

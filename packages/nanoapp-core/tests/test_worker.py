@@ -224,7 +224,8 @@ def test_an_old_protocol_is_refused_and_the_process_killed(make):
     with pytest.raises(WorkerRefused) as info:
         worker.start(hello_timeout=WAIT)
     text = str(info.value)
-    assert "fake" in text and "1" in text and "2" in text and "9.9.9" in text
+    assert "fake" in text and "9.9.9" in text
+    assert "protocol 1" in text and f"protocol {_protocol.PROTOCOL}" in text
     assert not worker.alive and worker.exit_code is not None
     assert worker.hello is None
 

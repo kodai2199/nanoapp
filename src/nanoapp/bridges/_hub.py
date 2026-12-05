@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import threading
 import weakref
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -66,13 +66,15 @@ def _nothing(*args: Any) -> None:
 class Feed(QObject):
     """Carries what happens on other threads to the GUI thread (queued signals).
 
-    `changed` (the run view changed), `points(run, [point])`, `lines(run, line)` (the control's
-    callbacks) and `job(job)` (a job ended, handed to `on_job`).
+    `changed` (the run view changed), `points(run, [point])`, `lines(run, line)`,
+    `layout(run, layout)`
+    (the control's callbacks) and `job(job)` (a job ended, handed to `on_job`).
     """
 
     changed = Signal()
     points = Signal(str, object)
     lines = Signal(str, object)
+    layout = Signal(str, object)
     job = Signal(object)
     queue = Signal()
 
@@ -130,6 +132,13 @@ class Pipe:
         for feed in self._each():
             try:
                 feed.lines.emit(run or "", line)
+            except RuntimeError:
+                pass
+
+    def layout(self, run: str | None, layout: Mapping) -> None:
+        for feed in self._each():
+            try:
+                feed.layout.emit(run or "", layout)
             except RuntimeError:
                 pass
 
@@ -323,6 +332,7 @@ class RunHub:
                 on_change=_through(gate, self.pipe.changed),
                 on_points=_through(gate, self.pipe.points),
                 on_log=_through(gate, self.pipe.log),
+                on_layout=_through(gate, self.pipe.layout),
             )
         except Exception as error:
             log.exception("The run control could not be made")

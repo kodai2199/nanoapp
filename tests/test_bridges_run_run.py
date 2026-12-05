@@ -163,6 +163,7 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
             {"kind": "csv", "name": "r1.csv", "path": native("/d/exports/r1.csv")}
         ],
         "exportProblems": ["png: no plot"],
+        "held": [],
         "exporting": False,
     }
     until(lambda: len(control.called("offers")) > before, what="offers again")

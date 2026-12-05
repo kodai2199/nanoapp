@@ -43,6 +43,9 @@ COMPONENTS: dict[str, str] = {
         " AppShadow { target: r } } }"
     ),
     "AppMark": "AppMark { }",
+    "AppWindowButtons": "AppWindowButtons { x: 400 }",
+    "AppDragArea": "AppDragArea { anchors.fill: parent }",
+    "AppResizeFrame": "AppResizeFrame { }",
     "AppSplash": "AppSplash { full: false; ready: false }",
     "AppAvatar": 'AppAvatar { initials: "AR"; tone: "accent" }',
     "AppKey": 'AppKey { text: "Ctrl" }',
@@ -120,6 +123,11 @@ COMPONENTS: dict[str, str] = {
         'rolesText: "Needs gate, drain: source meters"; statusText: "Ready"; status: "ready" }'
     ),
     "AppPlot": 'AppPlot { width: 400; height: 300; emptyText: "No points" }',
+    "AppMap": 'AppMap { width: 600; height: 360; emptyText: "No points" }',
+    "AppLegend": (
+        'AppLegend { othersText: "Others"; entries: [{ label: "Vg 0 V", slot: 0 }, '
+        '{ label: "Vg 1 V", slot: 1 }] }'
+    ),
     "AppScrollBar": (
         "Flickable { width: 200; height: 100; contentHeight: 400\n"
         "    ScrollBar.vertical: AppScrollBar { } }"
@@ -356,7 +364,7 @@ COMBO = """
             property var picked: []
             model: [{ value: "en", text: "English" }, { value: "it", text: "Italiano" },
                     { value: "de", text: "Deutsch" }]
-            onActivated: value => picked = picked.concat([value])
+            onActivated: value => { currentValue = value; picked = picked.concat([value]) }
         }
     }
     property bool popupOpen: combo.field.popup.visible

@@ -5,20 +5,22 @@ properties what its name promises."""
 from typing import Any
 
 import pytest
+from nanoapp_core.live import HeldChannel
 from nanoapp_core.runcontrol import Request
 
 from nanoapp import _bench_fake as bench_fake
 from nanoapp import _run_fake as run_fake
-from tests.bridges_support import enter_project, until
+from tests.bridges_support import FakeFactory, enter_project, until
 from tests.queue_support import QueueSet
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
 PROMISED = (
-    "none list preparing form form-wrong form-blocked form-away starting running "
+    "none list preparing form lockin-form confirm-form form-wrong form-blocked form-away starting running "
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
-    "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck"
+    "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck "
+    "done-held queue-confirm leaving-held family curves map map-symmetric"
 ).split()
 GOING = ("starting", "running", "paused", "stopping", "making safe")
 FINAL = ("done", "aborted", "failed")
@@ -26,7 +28,10 @@ FINAL = ("done", "aborted", "failed")
 # name: (the run's state, points drawn in each plot)
 RUNS: dict[str, tuple[str, int]] = {
     **{name: ("idle", 0) for name in "none list preparing form form-wrong".split()},
-    **{name: ("idle", 0) for name in "form-blocked form-away queue-idle".split()},
+    **{
+        name: ("idle", 0)
+        for name in "form-blocked form-away queue-idle lockin-form confirm-form".split()
+    },
     "starting": ("starting", 0),
     "running": ("running", 47),
     "running-noprogress": ("running", 47),
@@ -51,6 +56,13 @@ RUNS: dict[str, tuple[str, int]] = {
     "leaving-queue": ("idle", 0),
     "leaving-stopping": ("stopping", 47),
     "leaving-stuck": ("stopping", 47),
+    "done-held": ("done", 81),
+    "queue-confirm": ("idle", 0),
+    "leaving-held": ("idle", 0),
+    "family": ("running", 130),
+    "curves": ("done", 81),
+    "map": ("running", 231),
+    "map-symmetric": ("running", 231),
 }
 HELD = {
     "queue-held-stopped": "stopped",
@@ -181,9 +193,18 @@ def test_the_bridges_say_what_the_state_promises(
 
     until(lambda: run.state == state, what=f"the run to say {state}")
     until(lambda: run.log.rowCount() == len(scene.log), what="the log lines")
+    counts = (
+        [41, drawn] if name == "family" else [drawn, drawn]
+    )  # a family: its first curve
     if drawn:
         until(
-            lambda: [p["feed"].count for p in run.plots] == [drawn, drawn],
+            lambda: (
+                [
+                    p["feed"].count if p["kind"] == "lines" else p["feed"].filled
+                    for p in run.plots
+                ]
+                == counts
+            ),
             what="the points",
         )
     until(
@@ -193,7 +214,7 @@ def test_the_bridges_say_what_the_state_promises(
     assert refusals == []
     assert [o["ref"] for o in experiments.offers] == [o.ref for o in scene.offers]
     assert run.busy == view.busy and run.points == view.points
-    assert len(run.plots) == (2 if drawn or state == "starting" else 0)
+    assert len(run.plots) == (len(counts) if drawn or state == "starting" else 0)
     assert run.log.rowCount() == len(scene.log)
     assert queue.total == (held.total or 0) and queue.position == (held.position or 0)
     assert queue.holdAfter == held.hold_after
@@ -410,15 +431,22 @@ LEAVING = {
     "leaving-queue": "asking",
     "leaving-stopping": "stopping",
     "leaving-stuck": "stuck",
+    "leaving-held": "asking",
 }
 
 
 @pytest.mark.parametrize("name", sorted(LEAVING))
 def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
-    name: str, real_queue_set: QueueSet
+    name: str, real_queue_set: QueueSet, fake_live: FakeFactory
 ) -> None:
     seams = start(name, real_queue_set)
     run, queue = real_queue_set.rs.run, real_queue_set.queue
+    if name == "leaving-held":  # the bench remembers what its first source was left at
+        fake_live.live.held_channels = [
+            HeldChannel("lockin1", "aux1", 0.5, "V", "r1", "sources[0]")
+        ]
+        fake_live.live.fire("roles")
+        until(lambda: real_queue_set.rs.base.bench.held, what="the held channel")
     until(lambda: queue.waiting == seams.scene.queue.waiting, what="the queue")
     assert run.leaving == ""  # nothing asked until the way out is
     seams.drive(run)
@@ -434,6 +462,13 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
         }
     if name == "leaving-queue":
         assert facts == {"running": False, "title": "", "waiting": 3, "queueOn": False}
+    if name == "leaving-held":
+        assert facts["running"] is False and facts["waiting"] == 0
+        assert [(h["role"], h["value"], h["unit"]) for h in facts["held"]] == [
+            ("sources[0]", "0.500", "V")
+        ]
+    else:
+        assert "held" not in facts
     if name == "leaving-stopping":
         assert run.leaveCanForce and run.leaveReason == ""
     if name == "leaving-stuck":
@@ -493,3 +528,31 @@ def test_the_fake_transfer_curve_carries_the_real_plugins_labels() -> None:
     assert labels["settle"]["it"] == "Tempo di assestamento"
     assert offer.name["it"] == "Curva di trasferimento"
     assert offer.column_labels["ids"] == {"en": "Ids", "it": "Ids"}
+
+
+def test_the_lockin_form_goes_with_a_bench_that_offers_its_roles() -> None:
+    scene = run_fake.STATES["lockin-form"]()
+    assert (
+        scene.bench == "lockin-form"
+    )  # the `lists` bench and the voltmeter of the optional meter
+    bench = bench_fake.STATES[scene.bench]()
+    offered = {role.role or role.name for role in bench.roles}
+    wanted = {name for name, _ in scene.offers[0].roles if name != "meter"}  # optional
+    assert wanted <= offered and [lst.role for lst in bench.lists] == ["sources"]
+
+
+def test_the_confirm_form_shows_the_dialog_and_a_changed_file(
+    real_queue_set: QueueSet,
+) -> None:
+    seams = start("confirm-form", real_queue_set)
+    run = real_queue_set.rs.run
+    assert run.confirming is False and run.files == {}
+    seams.drive(run)
+    until(lambda: seams.driven(run), what="the dialog")
+    assert run.confirming is True and len(run.confirmation) == 3
+    assert run.confirmation[0] == "Applies 412 gate values from gate-pulses.csv"
+    entry = run.files["table"]
+    assert entry["name"] == "gate-pulses.csv" and entry["changed"] is True
+    assert run.values["table"] == entry
+    assert seams.controls[-1].calls[-1][0] == "confirm"
+    assert real_queue_set.rs.base.shell.project == "g"

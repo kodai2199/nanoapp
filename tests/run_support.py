@@ -19,6 +19,7 @@ from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused, RunView
 
 from tests.bridges_support import FakeFactory, Set
@@ -119,6 +120,18 @@ class FakeControl:
         self.threads: dict[str, str] = {}
         self.closed_with: list[float | None] = []
         self.ended_listeners: list[Callable[[Any], None]] = []
+        # the form's answer (step 6a): the manifest blocks `declared` gives, the plugin's own problems
+        # (`{"field", "message"}`), its layout and error; `form_hook` replaces the whole answer
+        self.declared_blocks: dict[str, dict[str, Any]] = {}
+        self.plugin_problems: list[dict[str, Any]] = []
+        self.layout: dict[str, Any] | None = None
+        self.form_error: dict[str, Any] | None = None
+        self.form_hook: Callable[[Request], FormResult] | None = None
+        # confirm's answer (step 6e2): the lines it gives (text or per language), `confirm_hook`
+        # replaces it, `confirm_gate` holds the answer back
+        self.confirm_lines: tuple = ("Will apply 3 points",)
+        self.confirm_hook: Callable[[Request], ConfirmResult] | None = None
+        self.confirm_gate: threading.Event | None = None
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -136,6 +149,32 @@ class FakeControl:
     def check(self, request: Request) -> tuple[Any, Any, Any]:
         self._do("check", request)
         return dict(request.values), dict(self.problems), tuple(self.blockers)
+
+    def declared(self, ref: str) -> dict[str, Any] | None:
+        return self.declared_blocks.get(ref)
+
+    def form(self, request: Request) -> FormResult:
+        self._do("form", request)
+        if self.form_hook is not None:
+            return self.form_hook(request)
+        core = [
+            {"field": name, "message": code, "code": code, "detail": detail}
+            for name, (code, detail) in self.problems.items()
+        ]
+        return FormResult(
+            tuple(core) or tuple(self.plugin_problems),
+            self.layout,
+            self.form_error,
+            request,
+        )
+
+    def confirm(self, request: Request) -> ConfirmResult:
+        self._do("confirm", request)
+        if self.confirm_gate is not None:
+            assert self.confirm_gate.wait(30)
+        if self.confirm_hook is not None:
+            return self.confirm_hook(request)
+        return ConfirmResult(tuple(self.confirm_lines), request=request)
 
     def folder_name(self, request: Request) -> str:
         self._do("folder_name", request)
@@ -333,3 +372,63 @@ def collect_pairs(signal: Any, arity: int = 2) -> list[tuple[Any, ...]]:
     seen: list[tuple[Any, ...]] = []
     signal.connect(lambda *args: seen.append(tuple(args[:arity])))
     return seen
+
+
+def bench_role(
+    name: str,
+    channel: str,
+    kind: str = "SourceMeter",
+    *,
+    hold_only: bool = False,
+    label: str | None = None,
+    missing: str = "",
+    endings: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """One entry of the Bench bridge's `roles`, as the form reads it (`name` "sources[1]" is the
+    role `sources`, place 1)."""
+    role, _, rest = name.partition("[")
+    return {
+        "name": name,
+        "role": role,
+        "index": int(rest.rstrip("]")) if rest else -1,
+        "kind": kind,
+        "kindLabel": label or kind,
+        "channel": channel,
+        "missingCode": missing,
+        "holdOnly": hold_only,
+        "endings": list(endings),
+    }
+
+
+LOCKIN_BENCH = (
+    bench_role("lockin", "sr830:ref", "LockIn", hold_only=True, label="Lock-in"),
+    bench_role("sources[0]", "smu1:a", "DCSource", label="DC source"),
+    bench_role("sources[1]", "sr830:aux1", "DCSource", label="DC source"),
+    bench_role("meter", "dmm:v", "Voltmeter", hold_only=True, label="Voltmeter"),
+)
+
+
+def set_bench_roles(rs: RunSet, roles: tuple[dict[str, Any], ...]) -> None:
+    """Make the form see these bench roles (the Bench bridge's `roles` entries) and tell it."""
+    rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]
+    rs.run._bench_moved()
+
+
+def open_lockin(
+    rs: RunSet, roles: tuple[dict[str, Any], ...] = LOCKIN_BENCH
+) -> FakeControl:
+    """A project whose control offers the lock-in sweep, the bench as given; its form open and
+    first checked."""
+    from nanoapp import _run_fake
+    from tests.bridges_support import until
+
+    def setup(control: FakeControl) -> None:
+        control.offer_list = [_run_fake.lockin_offer()]
+        control.declared_blocks[_run_fake.LOCKIN] = _run_fake.lockin_declared()
+
+    rs.controls.setup = setup
+    rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]
+    control = open_project(rs)
+    rs.experiments.open(_run_fake.LOCKIN)
+    until(lambda: rs.run.experiment.get("roles") and rs.run.folderName, what="the form")
+    return control

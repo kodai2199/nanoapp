@@ -17,7 +17,7 @@ from tests.test_screens import box
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
 
-READY = "Ready · gate smu1·a, drain smu1·b · limits set"
+READY = "Ready · limits set"
 SMU1 = ("ok", "smu1 connected · Simulated")
 
 
@@ -73,7 +73,7 @@ STATES = [
     (
         "accepted",
         bench_fake.accepted_view,
-        "Ready · gate smu1·a, drain smu1·b · gate without limits",
+        "Ready · gate without limits",
         "Choose experiment",
         True,
         [SMU1, ("warn", "gate: no limits, accepted")],
@@ -81,7 +81,7 @@ STATES = [
     (
         "walking",
         bench_fake.walking_view,
-        "Ready · gate at 0.800 V · gate smu1·a, drain smu1·b · limits set",
+        "Ready · gate at 0.800 V · limits set",
         "Choose experiment",
         True,
         [SMU1, ("warn", "gate at 0.800 V")],

@@ -4,28 +4,60 @@ import QtQuick.Controls.Basic
 import QtGraphs
 import NanoApp.Theme
 
-// The content of a plot card: the curve (Qt Graphs draws the line and nothing else) and our own axes,
-// grid, ticks, titles and reading laid over its plot area. `feed` is a PlotFeed: it holds the points,
-// thins them for the width and says what the axes show. The reading of the nearest point shows on hover
-// and with the arrow keys (Left, Right, Home, End) while the plot has focus; L toggles the log axis.
-// `emptyText` is shown while the feed has no point. One Tab stop.
+// A plot card: the curves (Qt Graphs draws the lines and nothing else) and our own axes, grid,
+// ticks, titles and reading laid over its plot area. `feed` is a PlotFeed: it holds the points,
+// thins them to the width and says what the axes show. `curves`, the plot's `series`, gives each
+// curve of a plot with several its own feed and colour (without it `feed` is the one curve); from two
+// curves on a legend sits right of the plot, and a click on an entry (or Space and Enter) hides the
+// curve or shows it again. The reading of the nearest point shows on hover and on the arrow keys (Left,
+// Right, Home, End; Up and Down change curve) while the plot has focus; L toggles the log y axis,
+// Shift+L the log x axis (`logXAllowed`). `emptyText` shows while no curve has a point. One Tab stop.
 Control {
     id: root
 
+    // the first curve's feed: the axes, the ticks and the log scales are read from it
     property var feed: null
+    // `{label, colour, feed, value, others}` of each curve
+    property var curves: []
     property string emptyText
-    // Name for a screen reader; "<y> against <x>" when empty.
+    // names the folded curve of a family
+    property string othersText
+    // Name for screen reader; "<y> against <x>" when empty.
     property string accessibleTitle
-    readonly property int count: feed ? feed.count : 0
-    // The reading under the cursor or the keys: {index, xText, yText, xAt, yAt}; index -1 for none.
-    property var reading: ({ index: -1, xText: "", yText: "", xAt: 0, yAt: 0 })
+    // whether Shift+L turns the x axis log
+    property bool logXAllowed: false
+    // the `colour` of the curves not drawn: true (view state only, kept until another plot shows)
+    property var hidden: ({})
+    readonly property var drawn: curves.length > 0 ? curves
+        : feed ? [{ label: "", colour: 0, feed: feed, value: null, others: false }] : []
+    readonly property bool legendShown: curves.length >= 2
+    readonly property int count: {
+        let total = 0
+        for (const entry of drawn)
+            total += entry.feed ? entry.feed.count : 0
+        return total
+    }
+    // reading under cursor or keys: {index, xText, yText, xAt, yAt, feed}; index -1 none.
+    property var reading: ({ index: -1, xText: "", yText: "", xAt: 0, yAt: 0, feed: null })
+    readonly property var readingEntry: {
+        for (const entry of drawn) {
+            if (entry.feed === reading.feed)
+                return entry
+        }
+        return null
+    }
     readonly property bool readingShown: reading.index >= 0 && (hover.hovered || pinned)
     property bool pinned: false
     readonly property rect area: Qt.rect(graph.marginLeft, graph.marginTop,
-                                         Math.max(1, width - graph.marginLeft - graph.marginRight),
-                                         Math.max(1, height - graph.marginTop - graph.marginBottom))
+        Math.max(1, width - graph.marginLeft - graph.marginRight),
+        Math.max(1, height - graph.marginTop - graph.marginBottom))
     readonly property real markX: area.x + reading.xAt * area.width
     readonly property real markY: area.y + (1 - reading.yAt) * area.height
+    // the lines Qt Graphs draws: `{feed, series}` for each curve
+    property var lines: []
+    // series of curves that went, ready for the ones that come
+    property var spare: []
+    property bool ready: false
 
     implicitWidth: Theme.cardHeight * 2 * 2
     implicitHeight: Theme.cardHeight * 2 + Theme.space7 + Theme.space6
@@ -34,45 +66,146 @@ Control {
 
     Accessible.role: Accessible.Graphic
     Accessible.name: accessibleTitle !== "" ? accessibleTitle
-                     : feed ? qsTr("%1 against %2").arg(feed.yTitle).arg(feed.xTitle) : ""
+        : feed ? qsTr("%1 against %2").arg(feed.yTitle).arg(feed.xTitle) : ""
     Accessible.description: readingShown ? reading.xText + ", " + reading.yText
-                            : qsTr("%1 points").arg(count)
+        : qsTr("%1 points").arg(count)
     Accessible.focusable: true
 
-    function show(index: int): void {
-        if (feed)
-            reading = feed.reading(index)
+    function colourOf(entry): color {
+        return Theme.curveColor(entry.colour)
+    }
+    function isHidden(entry): bool {
+        return hidden[entry.colour] === true
+    }
+    function shownCurves(): var {
+        return drawn.filter(entry => !isHidden(entry) && entry.feed && entry.feed.count > 0)
+    }
+    function none(): var {
+        return { index: -1, xText: "", yText: "", xAt: 0, yAt: 0, feed: null }
+    }
+    function show(index: int, entry): void {
+        const on = entry ?? readingEntry
+        if (!on || !on.feed)
+            return
+        const found = on.feed.reading(index)
+        found.feed = on.feed
+        reading = found
     }
 
     function step(by: int): void {
-        if (!feed || count === 0)
+        const entry = readingEntry ?? shownCurves()[0] ?? null
+        if (!entry)
             return
+        const total = entry.feed.count
         pinned = true
-        const from = reading.index >= 0 ? reading.index : count - 1
-        show(Math.max(0, Math.min(count - 1, from + by)))
+        const from = reading.index >= 0 && readingEntry ? reading.index : total - 1
+        show(Math.max(0, Math.min(total - 1, from + by)), entry)
     }
 
-    onFeedChanged: {
-        reading = ({ index: -1, xText: "", yText: "", xAt: 0, yAt: 0 })
-        attach()
+    // another curve, at the same place on the x axis
+    function changeCurve(by: int): void {
+        const shown = shownCurves()
+        if (shown.length < 2)
+            return
+        let at = shown.findIndex(entry => entry.feed === reading.feed)
+        at = at < 0 ? 0 : (at + by + shown.length) % shown.length
+        const found = shown[at].feed.nearestIndex(reading.index >= 0 ? reading.xAt : 1)
+        found.feed = shown[at].feed
+        pinned = true
+        reading = found
     }
-    onActiveFocusChanged: if (!activeFocus) pinned = false
-    Component.onCompleted: attach()
-    Component.onDestruction: if (feed) feed.attach(null)
 
-    function attach(): void {
-        if (feed) {
-            feed.attach(line)
-            feed.setWidth(Math.round(area.width))
+    // the reading goes to the point nearest to the cursor, of all the curves shown
+    function hoverAt(px: real, py: real): void {
+        let best = null
+        let near = Infinity
+        for (const entry of shownCurves()) {
+            const found = entry.feed.nearestIndex(px / pad.width)
+            if (found.index < 0)
+                continue
+            const dx = found.xAt * pad.width - px
+            const dy = (1 - found.yAt) * pad.height - py
+            if (dx * dx + dy * dy < near) {
+                near = dx * dx + dy * dy
+                found.feed = entry.feed
+                best = found
+            }
+        }
+        if (best)
+            reading = best
+    }
+
+    function toggleCurve(entry): void {
+        const key = entry.colour
+        const next = Object.assign({}, hidden)
+        if (next[key] === true)
+            delete next[key]
+        else
+            next[key] = true
+        hidden = next
+        if (reading.feed === entry.feed && next[key] === true) {
+            reading = none()
+            pinned = false
         }
     }
 
+    onFeedChanged: {
+        reading = none()
+        hidden = ({})
+    }
+    onDrawnChanged: syncLines()
+    onActiveFocusChanged: if (!activeFocus) pinned = false
+    Component.onCompleted: {
+        ready = true
+        syncLines()
+    }
+    Component.onDestruction: {
+        for (const line of lines) {
+            if (line.feed)
+                line.feed.attach(null)
+        }
+    }
+
+    // One line series for each curve; a curve that arrives adds one, and the lines of the others are
+    // left as they are (their points, their feeds). The series of a curve that goes is emptied and kept.
+    function syncLines(): void {
+        if (!ready)
+            return
+        const kept = []
+        for (const line of lines) {
+            if (line.feed && drawn.some(entry => entry.feed === line.feed)) {
+                kept.push(line)
+                continue
+            }
+            if (line.feed)
+                line.feed.attach(null)
+            line.series.visible = false  // kept for the next curve: Qt Graphs does not take a series
+            line.series.clear()          // out of its view safely while it lays itself out
+            spare.push(line.series)
+        }
+        for (const entry of drawn) {
+            if (kept.some(line => line.feed === entry.feed))
+                continue
+            let series = spare.pop()
+            if (!series) {
+                series = lineComponent.createObject(graph)
+                graph.addSeries(series)
+            }
+            series.color = Qt.binding(() => root.colourOf(entry))
+            series.visible = Qt.binding(() => !root.isHidden(entry))
+            kept.push({ feed: entry.feed, series: series })
+            entry.feed.attach(series)
+            entry.feed.setWidth(Math.round(area.width))
+        }
+        lines = kept
+    }
+
     Connections {
-        target: root.feed ? root.feed : null
+        target: root.readingEntry ? root.readingEntry.feed : null
         ignoreUnknownSignals: true
         function onAxesChanged() {
             if (root.reading.index >= 0)
-                root.show(root.reading.index)
+                root.show(root.reading.index, root.readingEntry)
         }
     }
 
@@ -80,15 +213,27 @@ Control {
     Keys.onRightPressed: step(1)
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Home && count > 0) {
-            pinned = true
-            show(0)
+            const entry = readingEntry ?? shownCurves()[0] ?? null
+            if (entry) {
+                pinned = true
+                show(0, entry)
+            }
             event.accepted = true
         } else if (event.key === Qt.Key_End && count > 0) {
-            pinned = true
-            show(count - 1)
+            const entry = readingEntry ?? shownCurves()[0] ?? null
+            if (entry) {
+                pinned = true
+                show(entry.feed.count - 1, entry)
+            }
+            event.accepted = true
+        } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && shownCurves().length >= 2) {
+            changeCurve(event.key === Qt.Key_Up ? -1 : 1)
             event.accepted = true
         } else if (event.key === Qt.Key_L && feed && event.modifiers === Qt.NoModifier) {
             feed.logY = !feed.logY
+            event.accepted = true
+        } else if (event.key === Qt.Key_L && feed && logXAllowed && event.modifiers === Qt.ShiftModifier) {
+            feed.logX = !feed.logX
             event.accepted = true
         } else if (event.key === Qt.Key_Escape && pinned) {
             pinned = false
@@ -97,15 +242,24 @@ Control {
     }
 
     contentItem: Item {
+        Component {
+            id: lineComponent
+            LineSeries {
+                width: 1.5
+            }
+        }
+
         GraphsView {
             id: graph
             objectName: "graph"
             anchors.fill: parent
-            marginLeft: Theme.space7 + Theme.space2
-            marginRight: Theme.space4
+            // the widest y label and the rotated title (its right edge at space3 + half its height) side by side
+            marginLeft: Math.max(Theme.space7 + Theme.space2,
+                Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
+            marginRight: root.legendShown ? legend.width + Theme.space5 : Theme.space4
             marginTop: Theme.space3
             marginBottom: Theme.space7
-            // Qt Graphs makes (hidden) axis texts of its own: they take the app's family too.
+            // Qt Graphs makes (hidden) axis texts of its own: take the app's family too.
             axisX: ValueAxis {
                 min: root.feed ? root.feed.xRange[0] : 0
                 max: root.feed ? root.feed.xRange[1] : 1
@@ -138,12 +292,11 @@ Control {
                 backgroundColor: Theme.clear
                 seriesColors: [Theme.accent]
             }
-            LineSeries {
-                id: line
-                objectName: "line"
-                color: Theme.accent
-                width: 1
-            }
+        }
+
+        TickProbe {
+            id: yProbe
+            labels: root.feed ? root.feed.yTicks : []
         }
 
         // grid and ticks
@@ -185,6 +338,7 @@ Control {
                     color: Theme.divider
                 }
                 Text {
+                    objectName: "yLabel"
                     x: root.area.x - width - Theme.space2
                     y: yTick.at - height / 2
                     text: yTick.modelData.label
@@ -196,7 +350,7 @@ Control {
             }
         }
 
-        // the two axis lines
+        // two axis lines
         Rectangle {
             objectName: "axisY"
             x: root.area.x
@@ -224,6 +378,7 @@ Control {
             font.pixelSize: Theme.textDetail
         }
         Text {
+            id: yTitle
             objectName: "yTitle"
             x: Theme.space3 - width / 2
             y: root.area.y + (root.area.height - height) / 2
@@ -236,19 +391,27 @@ Control {
 
         // a mark on each point, while few are drawn
         Repeater {
-            model: root.feed ? root.feed.marks : []
-            delegate: Rectangle {
+            model: root.drawn
+            delegate: Item {
+                id: markSet
                 required property var modelData
-                x: root.area.x + modelData.x * root.area.width - width / 2
-                y: root.area.y + (1 - modelData.y) * root.area.height - height / 2
-                width: Theme.space1 + Theme.borderWidth
-                height: width
-                radius: width / 2
-                color: Theme.accent
+                visible: !root.isHidden(modelData)
+                Repeater {
+                    model: markSet.modelData.feed ? markSet.modelData.feed.marks : []
+                    delegate: Rectangle {
+                        required property var modelData
+                        x: root.area.x + modelData.x * root.area.width - width / 2
+                        y: root.area.y + (1 - modelData.y) * root.area.height - height / 2
+                        width: Theme.space1 + Theme.borderWidth
+                        height: width
+                        radius: width / 2
+                        color: root.colourOf(markSet.modelData)
+                    }
+                }
             }
         }
 
-        // the empty state
+        // empty state
         Text {
             objectName: "emptyText"
             visible: root.count === 0 && root.emptyText !== ""
@@ -263,7 +426,7 @@ Control {
             font.pixelSize: Theme.textBody
         }
 
-        // the reading: a line down to the axis, a mark on the point and a small label
+        // reading: a line down the axis, a mark on the point and a small label
         Rectangle {
             objectName: "cursorLine"
             visible: root.readingShown
@@ -271,7 +434,7 @@ Control {
             y: root.area.y
             width: Theme.borderWidth
             height: root.area.height
-            color: Theme.accent
+            color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.accent
             opacity: 0.5
         }
         Rectangle {
@@ -282,7 +445,7 @@ Control {
             width: Theme.space2 + Theme.focusWidth
             height: width
             radius: width / 2
-            color: Theme.accent
+            color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.accent
             border.width: Theme.focusWidth
             border.color: Theme.markStroke
         }
@@ -293,7 +456,7 @@ Control {
             readonly property bool flip: root.markX + Theme.space3 + width > root.area.x + root.area.width
             x: flip ? root.markX - Theme.space3 - width : root.markX + Theme.space3
             y: Math.max(root.area.y, Math.min(root.area.y + root.area.height - height,
-                                              root.markY - height / 2))
+                root.markY - height / 2))
             width: tipText.implicitWidth + Theme.space3 * 2
             height: tipText.implicitHeight + Theme.space2 * 2
             radius: Theme.radiusMedium
@@ -304,6 +467,17 @@ Control {
                 id: tipText
                 x: Theme.space3
                 y: Theme.space2
+                // which curve, when the plot has several of one column (a family)
+                Text {
+                    objectName: "readingCurve"
+                    visible: root.legendShown && root.readingEntry !== null && root.readingEntry.value !== null
+                    text: root.readingEntry ? (root.readingEntry.others ? root.othersText : root.readingEntry.label) : ""
+                    color: root.readingEntry ? root.colourOf(root.readingEntry) : Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.textCaps
+                    font.weight: Theme.weightBold
+                    font.features: Theme.tabularDigits
+                }
                 Text {
                     objectName: "readingX"
                     text: root.reading.xText
@@ -331,13 +505,30 @@ Control {
             y: root.area.y
             width: root.area.width
             height: root.area.height
+            // a click gives the plot the keys
+            TapHandler {
+                onTapped: root.forceActiveFocus(Qt.MouseFocusReason)
+            }
             HoverHandler {
                 id: hover
                 onPointChanged: {
-                    if (hovered && root.feed)
-                        root.reading = root.feed.nearestIndex(point.position.x / pad.width)
+                    if (hovered)
+                        root.hoverAt(point.position.x, point.position.y)
                 }
             }
+        }
+
+        AppLegend {
+            id: legend
+            visible: root.legendShown
+            x: parent.width - width - Theme.space1
+            y: root.area.y
+            entries: root.curves
+            hidden: root.hidden
+            othersText: root.othersText
+            maximumWidth: Math.max(Theme.cardMinWidth / 2, root.width * 0.3)
+            maximumHeight: root.area.height
+            onToggled: entry => root.toggleCurve(entry)
         }
 
         FocusRing {
@@ -347,5 +538,10 @@ Control {
         }
     }
 
-    onAreaChanged: if (feed) feed.setWidth(Math.round(area.width))
+    onAreaChanged: {
+        for (const line of lines) {
+            if (line.feed)
+                line.feed.setWidth(Math.round(area.width))
+        }
+    }
 }

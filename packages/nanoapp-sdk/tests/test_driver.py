@@ -146,3 +146,248 @@ def test_simulated_must_be_a_bool_and_the_message_names_the_driver(value):
 
     message = refused(Odd, simulated=value)
     assert "Odd" in message and "simulated" in message and "True" in message
+
+
+# M6.4 F2: kinds per channel ---------------------------------------------------------
+
+
+class Reader(kinds.Kind):
+    methods = ("read_x",)
+
+
+class Output(kinds.Kind):
+    methods = ("set_y",)
+
+
+class Both(Reader, Output):
+    def connect(self, address):
+        pass
+
+    def read_x(self, channel):
+        return 0.0
+
+    def set_y(self, channel, value):
+        pass
+
+
+def test_a_tuple_of_channels_plays_every_kind_on_every_channel():
+    driver(name="Both", channels=("a", "b"))(Both)
+    spec = Both.__nanoapp__
+    assert spec.channels == ("a", "b")
+    assert spec.channel_kinds == {"a": spec.kinds, "b": spec.kinds}
+    assert set(spec.kinds) == {Reader, Output}
+
+
+def test_channels_may_be_a_dict_of_kinds_per_channel():
+    class Split(Both):
+        pass
+
+    driver(
+        name="Split", channels={"in1": Reader, "out1": (Output,), "x": (Reader, Output)}
+    )(Split)
+    spec = Split.__nanoapp__
+    assert spec.channels == ("in1", "out1", "x")
+    assert spec.channel_kinds == {
+        "in1": (Reader,),
+        "out1": (Output,),
+        "x": (Reader, Output),
+    }
+
+
+def test_a_channel_kind_the_class_does_not_build_on_is_refused():
+    class Lonely(Reader):
+        def connect(self, address):
+            pass
+
+        def read_x(self, channel):
+            return 0.0
+
+    with pytest.raises(DeclarationError) as caught:
+        driver(name="Lonely", channels={"aux1": Output, "m": Reader})(Lonely)
+    assert (
+        "channel 'aux1': Output is not a kind Lonely builds on; "
+        "add it to the class's bases" in str(caught.value)
+    )
+
+
+def test_a_kind_no_channel_plays_is_refused():
+    class Idle(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="Output.*no channel"):
+        driver(name="Idle", channels={"a": Reader})(Idle)
+
+
+def test_raw_need_not_be_played_by_a_channel():
+    class Chatty(Reader):
+        def connect(self, address):
+            pass
+
+        def read_x(self, channel):
+            return 0.0
+
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    driver(name="Chatty", channels={"a": Reader})(Chatty)
+    assert Chatty.__nanoapp__.channel_kinds == {"a": (Reader,)}
+    assert kinds.Raw in Chatty.__nanoapp__.kinds
+
+
+@pytest.mark.parametrize(
+    "channels",
+    [
+        {},
+        {"": Reader},
+        {3: Reader},
+        {"a": ()},
+        {"a": "Reader"},
+        {"a": (Reader, Reader)},
+        {"a": [3]},
+    ],
+)
+def test_wrong_channel_dicts_are_refused(channels):
+    class Any(Both):
+        pass
+
+    with pytest.raises(DeclarationError):
+        driver(name="Any", channels=channels)(Any)
+
+
+# M6.4 review: a kind that only overrides declarations, bad members, Raw -------------
+
+
+class Gentle(kinds.SourceMeter):
+    at_end = ("hold",)
+
+
+class GentleMeter(Gentle):
+    def connect(self, address):
+        pass
+
+    def set_voltage(self, channel, volts):
+        pass
+
+    def measure_voltage(self, channel):
+        return 0.0
+
+    def measure_current(self, channel):
+        return 0.0
+
+
+def test_a_kind_that_only_overrides_declarations_is_a_kind_of_its_own():
+    class Plain(GentleMeter):
+        pass
+
+    driver(name="Gentle", channels=("a",))(Plain)
+    spec = Plain.__nanoapp__
+    assert spec.kinds == (Gentle,)
+    assert spec.channel_kinds == {"a": (Gentle,)}
+
+
+def test_a_dict_of_channels_may_name_such_a_kind():
+    class Named(GentleMeter):
+        pass
+
+    driver(name="Gentle", channels={"a": Gentle})(Named)
+    assert Named.__nanoapp__.channel_kinds == {"a": (Gentle,)}
+
+
+def test_a_driver_on_a_kind_that_overrides_raw_does_not_play_raw_twice():
+    class Quiet(kinds.Raw):
+        at_end = ("hold",)
+
+    @driver(name="Quiet", channels=("a",))
+    class QuietBox(Quiet):
+        def connect(self, address):
+            pass
+
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    assert QuietBox.__nanoapp__.kinds == (Quiet,)
+
+
+@pytest.mark.parametrize("member", [[Reader], {"x": 1}, 3, "Reader", None])
+def test_a_member_that_is_not_a_kind_is_a_declaration_error(member):
+    class Odd(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="channel 'a'"):
+        driver(name="Odd", channels={"a": (Reader, member)})(Odd)
+    with pytest.raises(DeclarationError, match="channel 'a'"):
+        driver(name="Odd", channels={"a": [member]})(Odd)
+
+
+def test_the_channels_error_mentions_the_dict_form():
+    class Odd(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="dict"):
+        driver(name="Odd", channels=())(Odd)
+    with pytest.raises(DeclarationError, match="dict"):
+        driver(name="Odd", channels=3)(Odd)
+
+
+class Voice(Reader):
+    def connect(self, address):
+        pass
+
+    def read_x(self, channel):
+        return 0.0
+
+    def write(self, command):
+        pass
+
+    def query(self, command):
+        return ""
+
+
+def test_raw_follows_one_rule_in_both_forms_it_is_played_when_the_channel_lists_all():
+    class AsTuple(Voice):
+        pass
+
+    class AsDict(Voice):
+        pass
+
+    class AsDictNamed(Voice):
+        pass
+
+    driver(name="Voice", channels=("a",))(AsTuple)
+    driver(name="Voice", channels={"a": Reader})(AsDict)
+    driver(name="Voice", channels={"a": (Reader, kinds.Raw)})(AsDictNamed)
+    # the tuple form means "every kind the class plays", so Raw is there; the dict
+    # form means "what is named", so Raw is there when named and only then
+    assert AsTuple.__nanoapp__.channel_kinds == {"a": (Reader, kinds.Raw)}
+    assert AsDict.__nanoapp__.channel_kinds == {"a": (Reader,)}
+    assert AsDictNamed.__nanoapp__.channel_kinds == AsTuple.__nanoapp__.channel_kinds
+
+
+def test_a_kind_that_cannot_walk_is_refused_when_the_driver_is_decorated():
+    class Hv(kinds.Kind):
+        methods = ("set_v", "get_v")
+        limits = ("max_v", "max_step")
+        setting = ("v", "V", "set_v")
+        bound = "max_v"  # no level: it could never walk
+
+    class Supply(Hv):
+        def connect(self, address):
+            pass
+
+        def set_v(self, channel, volts):
+            pass
+
+        def get_v(self, channel):
+            return 0.0
+
+    with pytest.raises(
+        DeclarationError,
+        match=r"^test_driver\.py:\d+: kind Hv declares a setting but no level",
+    ):
+        driver(name="Supply", channels=("a",))(Supply)

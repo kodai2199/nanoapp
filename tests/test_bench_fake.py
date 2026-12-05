@@ -79,6 +79,11 @@ def broken_rules(view: BenchView) -> list[str]:
     if view.next != want_next:
         found.append(f"next is {view.next!r}, the first unmet need is {want_next!r}")
 
+    # a list role below its minimum keeps the bench from being ready
+    for block in view.lists:
+        below = block.count < block.min
+        if says("short", block.role) != below:
+            found.append(f"{block.role}: waiting for short should be {below}")
     # roles
     for item in view.roles:
         live = item.channel is not None and states.get(

@@ -4,6 +4,9 @@ AppLabel 1.0 AppLabel.qml
 Icon 1.0 Icon.qml
 AppButton 1.0 AppButton.qml
 AppIconButton 1.0 AppIconButton.qml
+AppDragArea 1.0 AppDragArea.qml
+AppWindowButtons 1.0 AppWindowButtons.qml
+AppResizeFrame 1.0 AppResizeFrame.qml
 AppTextField 1.0 AppTextField.qml
 AppSearchField 1.0 AppSearchField.qml
 AppComboBox 1.0 AppComboBox.qml
@@ -15,6 +18,7 @@ AppBusy 1.0 AppBusy.qml
 AppToolTip 1.0 AppToolTip.qml
 AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
+internal TickProbe TickProbe.qml
 AppScrollBar 1.0 AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
 AppMark 1.0 AppMark.qml
@@ -46,6 +50,8 @@ AppReading 1.0 AppReading.qml
 AppInstrumentCard 1.0 AppInstrumentCard.qml
 AppChannelCard 1.0 AppChannelCard.qml
 AppPlot 1.0 AppPlot.qml
+AppMap 1.0 AppMap.qml
+AppLegend 1.0 AppLegend.qml
 AppProgress 1.0 AppProgress.qml
 AppLogView 1.0 AppLogView.qml
 AppResultLine 1.0 AppResultLine.qml

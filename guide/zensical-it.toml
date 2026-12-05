@@ -23,6 +23,9 @@ nav = [
       { "Un plugin è una cartella" = "write/index.md" },
       { "Il tuo primo esperimento" = "write/first-experiment.md" },
       { "Un driver" = "write/driver.md" },
+      { "Ruoli e relative impostazioni" = "write/roles.md" },
+      { "Il modulo" = "write/form.md" },
+      { "Colonne e grafici dai parametri" = "write/layout.md" },
       { "Collaudo" = "write/testing.md" },
       { "Etichette in più lingue" = "write/languages.md" },
       { "Riferimento" = "write/reference.md" },
@@ -51,3 +54,4 @@ pymdownx.superfences = {}
 # Code samples come from the example plugin's files; a missing file or section fails the build.
 pymdownx.snippets.base_path = ['@REPO@']
 pymdownx.snippets.check_paths = true
+pymdownx.snippets.dedent_subsections = true

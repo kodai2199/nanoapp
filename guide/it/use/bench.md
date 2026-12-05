@@ -74,6 +74,25 @@ menu: **Connetti**{.ui} o **Disconnetti**{.ui}, **Rinomina…**{.ui}, **Cambia i
 Rimuovere non cancella dati; le misure e i file restano dove sono, ma i progetti che usavano lo strumento ti chiederanno di
 nuovo un canale. Non puoi cambiare gli strumenti mentre una misura li usa.
 
+## Che cosa sono i canali di uno strumento {#channels}
+
+Un source meter ha canali che fanno tutti la stessa cosa. Gli altri strumenti no. Un amplificatore lock-in ha un'uscita che
+genera il segnale di riferimento, uscite ausiliarie che danno una tensione e ingressi che ne leggono una. NanoApp chiama **tipo**
+quello che un canale sa fare, e la scheda dello strumento lo scrive su ogni riga.
+
+![Uno strumento con canali di tipi diversi, e i ruoli che li usano](../assets/pictures/bench-lockin-form.png)
+
+Ogni canale è una riga della scheda:
+
+- il suo nome, per esempio `ref`, `aux1` o `in1`;
+- il suo tipo, per esempio **Voltmetro** o **Sorgente DC**. Un canale può averne più di uno, e allora la riga li elenca, per
+  esempio "Lock-in · Sorgente di frequenza";
+- un'etichetta con il ruolo che usa il canale. Un canale che nessuno usa non ha etichetta;
+- a destra, che cosa fa adesso: le letture di un lock-in, la "voltage 31.0 mV" di un voltmetro, il "level 0 V" di un'uscita.
+
+I tipi, e quello che le righe mostrano, vengono dal driver dello strumento: un nuovo modello di strumento porta i suoi. Per
+scriverne uno, vedi [Un driver](../write/driver.md#channel-kinds).
+
 ## Dare un canale ai ruoli {#roles}
 
 Ogni scheda sotto **Ruoli · questo progetto**{.ui} è un ruolo. Il suo sottotitolo dice chi ne ha bisogno, per esempio **Usato da
@@ -94,6 +113,29 @@ l'uscita a zero; vedi [Tutte le uscite a 0 V](#zero).
 
 Se lo strumento di un ruolo non è più su questo computer, oppure è simulato e hai spento gli strumenti simulati, la scheda lo
 dice in ambra.
+
+### Un ruolo che prende più canali {#list-roles}
+
+Alcuni ruoli prendono più di un canale, o nessuno. Lo sweep lock-in ha un ruolo di sorgenti, una lista di sorgenti DC. La sua
+scheda dice che cosa contiene ("Sorgente DC · da 1 a 6": almeno una, al massimo sei) e chi lo usa.
+
+![Un ruolo con una lista di canali: due sorgenti, ciascuna con i suoi limiti](../assets/pictures/bench-lists.png)
+
+Sotto il titolo, ogni canale della lista è una riga: il suo posto nella lista, il canale (`lockin1 · aux1`), i suoi limiti su
+una riga (per esempio "5 V · 0.1 V · 0.05 s"), che cosa fa adesso, **Modifica limiti**{.ui} e una **×**.
+
+- **Aggiungere.** La casella sotto le righe dice **Aggiungi Sorgente DC**. Aprila e scegli uno dei canali liberi di quel tipo.
+  Quando la lista è piena lo dice ("Pieno: al massimo 6."); quando non c'è nessun canale libero dice **Nessun canale libero.**{.ui}.
+  Se il ruolo ne vuole almeno uno, la scheda dice "Servono almeno 1." finché non c'è.
+- **Togliere.** La **×** in fondo alla riga toglie il canale dalla lista. Il canale torna libero e le righe sotto salgono.
+- **Spostare.** L'ordine è quello che vede l'esperimento. Premi <kbd>Alt ↑</kbd> o <kbd>Alt ↓</kbd> su una riga per spostarla.
+- **Limiti per ogni canale.** **Modifica limiti**{.ui} apre nella riga i tre limiti di sicurezza [di quel canale](#limits). Ogni canale ha i
+  suoi limiti, quindi una seconda sorgente può averne di più bassi della prima. Mentre i campi sono aperti il pulsante dice
+  **Fatto**{.ui}. Un canale appena aggiunto non ha ancora limiti, quindi la sua riga si apre subito.
+
+Come per un ruolo singolo, niente di questo si può cambiare mentre una misura usa gli strumenti.
+
+Un ruolo può anche essere facoltativo: **Nessuno**{.ui} nella sua casella **Canale**{.ui} lo lascia vuoto, e l'esperimento parte senza.
 
 ## Impostare i limiti di sicurezza {#limits}
 
@@ -162,6 +204,26 @@ viene fatta a passi. Mentre il canale si muove, **Imposta**{.ui} diventa **Ferma
 torna a zero. Il campo è grigio quando il canale non si può impostare (nessun canale scelto, strumento non connesso, nessun
 limite); mettici sopra il puntatore per leggere il motivo.
 
+## Un canale mantenuto {#held}
+
+Un esperimento può finire una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Mantieni**{.ui}, che la lascia
+dov'è (vedi [il modulo](experiments.md#roles-card)). Un canale mantenuto tiene la sua tensione e l'uscita accesa, così puoi guardare
+il campione con il campo ancora applicato.
+
+Il banco lo dice ovunque compaia il canale:
+
+- sulla scheda dello strumento la riga dice **mantenuto a 0.500 V**, in ambra, con un pulsante **Azzera**{.ui};
+- sulla scheda del ruolo lo stesso, nella riga del canale;
+- la riga sotto il titolo e la riga di stato in basso nominano il canale, per esempio "Sources 1 a 0.500 V".
+
+**Azzera**{.ui} riporta quel solo canale a 0 V, a passi non più grandi del **Salto massimo**{.ui}. **Tutte le uscite a 0 V**{.ui} lo fa per
+ogni canale. Entrambi sono grigi durante una misura.
+
+Un canale mantenuto appartiene alla prima misura che lo sceglie: quella misura parte dal valore mantenuto, e la sua registrazione lo
+dice. Ogni altra misura viene rifiutata finché non azzeri il canale; la scheda dell'esperimento dice, per esempio, "Sources 1
+mantenuto a 0.500 V: azzeralo dal banco". Una coda aspetta per lo stesso motivo. Finché non lo azzeri non puoi dare al ruolo un altro
+canale.
+
 ## Tutte le uscite a 0 V {#zero}
 
 **Tutte le uscite a 0 V**{.ui} (in alto a destra nel banco) riporta ogni canale a zero, a passi non più grandi del
@@ -173,6 +235,12 @@ gli strumenti, e un pannello lo dice (**Uscite a zero in corso…**{.ui}). Se un
 pannello lo dice e puoi scegliere **Resta**{.ui} per restare sul banco, **Riprova**{.ui} per riprovare oppure
 **Esci comunque**{.ui}. Esci comunque lascia gli strumenti come sono, ciascuno con un ultimo tentativo di andare a zero. Fallo
 solo dopo aver guardato gli strumenti.
+
+Un canale mantenuto non è un problema per il banco, ma lo è per l'uscita. Se lasci il progetto mentre una misura mantiene un
+canale, NanoApp chiede prima (**Uscire adesso?**{.ui}): dice quanti canali sono mantenuti e che uscendo vanno a zero. **Resta**{.ui} lascia
+il progetto aperto e il canale mantenuto. **Esci**{.ui} lo porta a zero, come sopra, ed esce.
+
+![Uscire da un progetto mentre un canale è mantenuto](../assets/pictures/leaving-held.png)
 
 Un avviso **NON in sicurezza** compare in ogni sezione del progetto finché un canale può essere ancora sotto tensione. Vedi
 [Quando qualcosa va storto](problems.md#bench-problems).

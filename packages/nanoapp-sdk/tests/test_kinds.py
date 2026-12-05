@@ -507,7 +507,11 @@ def test_a_new_role_gets_ports_limits_and_a_safe_state():
 
 
 def sdk_kinds():
-    return [getattr(kinds, name) for name in kinds.__all__ if name != "by_name"]
+    return [
+        item
+        for item in (getattr(kinds, name) for name in kinds.__all__)
+        if isinstance(item, type)
+    ]
 
 
 @pytest.mark.parametrize("kind", sdk_kinds(), ids=lambda kind: kind.__name__)

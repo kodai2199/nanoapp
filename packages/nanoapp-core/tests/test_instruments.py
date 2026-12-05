@@ -648,7 +648,10 @@ def test_replace_of_a_not_reachable_instrument_starts_afresh(make):
 def test_a_rename_keeps_a_live_connection(make):
     rig = make({"a": {}})
     rig.connected("a")
-    (pid,) = rig.pids
+    # A slow first connect (Windows) may have been tried again: count what is live and
+    # what was started, not what the rig recorded.
+    (pid,) = rig.instruments.pids()
+    started, connects = len(rig.pids), filemeter.connects(rig.directory("a"))
     status = rig.instruments.replace(
         "a", rig.instrument("z", address=str(rig.directory("a")))
     )
@@ -660,8 +663,8 @@ def test_a_rename_keeps_a_live_connection(make):
         rig.instruments.request("a", "identify")
     assert rig.states("a") == [State.CONNECTING, State.CONNECTED]
     assert rig.history["z"][-1].name == "z"  # the change is told under the new name
-    assert len(rig.pids) == 1
-    assert filemeter.connects(rig.directory("a")) == 1
+    assert len(rig.pids) == started  # no new worker
+    assert filemeter.connects(rig.directory("a")) == connects
 
 
 def test_new_limits_keep_a_live_connection_silently(make):

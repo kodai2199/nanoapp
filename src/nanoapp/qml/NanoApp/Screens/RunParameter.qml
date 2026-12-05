@@ -1,0 +1,194 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+// One parameter of the card: its label, the value as it ran (a read-only card) or the field by kind
+// (an editable one: number, text, a choice of up to four as a segmented row and of more as a list, a
+// switch, a file), the reason it is wrong and its help. What the field holds comes from `value` by the
+// card, never from `param`, which stays as it is while the user types.
+ColumnLayout {
+    id: item
+
+    // `{name, label, kind, unit, choices, help, ...}`; a read-only card's also `value`
+    required property var param
+    // what the form holds for it (text; true or false for a switch)
+    property var held
+    // why it is wrong (a sentence; none when right)
+    property string problem
+    // a file parameter's `Run.files[name]`
+    property var entry: ({})
+    property bool editable: false
+    property bool locked: false
+    // how many columns of the card's grid it takes (a file field takes the row)
+    property int span: 1
+    readonly property string current: String(item.held ?? "")
+    // the most options a choice draws as a segmented row; more are a list
+    readonly property int segments: 4
+
+    signal valueEdited(string name, string text)
+    signal switchEdited(string name, bool on)
+    signal fileChosen(string name, string url)
+    signal fileAgain(string name)
+
+    objectName: "runParameter"
+    spacing: Theme.space1
+    Layout.columnSpan: item.span
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    Layout.alignment: Qt.AlignTop
+
+    AppLabel {
+        objectName: "parameterLabel"
+        // A switch carries its label itself: this line stays (blank) so the switch is level
+        // with the fields beside it.
+        readonly property bool blank: item.param.kind === "switch" && item.editable
+        text: blank ? " " : item.param.label
+        Accessible.ignored: blank
+        role: "muted"
+        wrap: true  // a long label takes a second line, never cut
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    Rectangle {
+        visible: !item.editable
+        implicitHeight: Theme.controlHeight
+        radius: Theme.radiusMedium
+        color: Theme.surfaceSide
+        border.width: Theme.borderWidth
+        border.color: Theme.divider
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.space3
+            anchors.rightMargin: Theme.space3
+            spacing: Theme.space2
+
+            AppLabel {
+                objectName: "parameterValue"
+                text: String(item.param.value)
+                font.features: Theme.tabularDigits
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppLabel {
+                objectName: "parameterUnit"
+                visible: item.param.unit !== ""
+                text: item.param.unit
+                role: "muted"
+            }
+        }
+    }
+    // made only when edited: a read-only page does not carry fields it never shows. One
+    // control by kind.
+    Loader {
+        id: fieldLoader
+        active: item.editable
+        visible: active
+        sourceComponent: item.param.kind === "choice" ? (item.param.choices.length <= item.segments ? segmentedField : choiceField)
+            : item.param.kind === "switch" ? switchField
+            : item.param.kind === "text" ? textField
+            : item.param.kind === "file" ? fileField : numberField
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppLabel {
+        objectName: "errorLine"
+        visible: item.editable && item.problem !== "" && item.param.kind !== "number"
+            && item.param.kind !== "integer" && item.param.kind !== "text"
+        text: item.problem
+        role: "small"
+        color: Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppLabel {
+        objectName: "parameterHelp"
+        visible: item.editable && (item.param.help ?? "") !== ""
+        text: item.param.help ?? ""
+        role: "small"
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    Component {
+        id: numberField
+
+        AppNumberField {
+            enabled: !item.locked
+            text: item.current
+            unit: item.param.unit
+            errorText: item.problem
+            field.objectName: "parameterInput"
+            field.onTextEdited: item.valueEdited(item.param.name, field.text)
+        }
+    }
+    Component {
+        id: textField
+
+        AppTextField {
+            enabled: !item.locked
+            text: item.current
+            errorText: item.problem
+            field.objectName: "parameterInput"
+            field.onTextEdited: item.valueEdited(item.param.name, field.text)
+        }
+    }
+    Component {
+        id: choiceField
+
+        AppComboBox {
+            enabled: !item.locked
+            model: item.param.choices.map((choice, at) => ({ value: String(choice), text: item.param.choiceLabels?.[at] ?? String(choice) }))
+            currentValue: item.current
+            field.objectName: "parameterInput"
+            Accessible.name: item.param.label
+            onActivated: value => item.valueEdited(item.param.name, String(value))
+        }
+    }
+    // Choices are text: they match the held value as text.
+    Component {
+        id: segmentedField
+
+        AppSegmented {
+            enabled: !item.locked
+            objectName: "parameterInput"
+            label: item.param.label
+            model: item.param.choices.map((choice, at) => ({ value: String(choice), text: item.param.choiceLabels?.[at] ?? String(choice) }))
+            currentValue: item.current
+            onActivated: value => item.valueEdited(item.param.name, String(value))
+        }
+    }
+    Component {
+        id: switchField
+
+        AppSwitch {
+            enabled: !item.locked
+            label: item.param.label
+            checked: item.held === true
+            objectName: "parameterInput"
+            onToggled: {
+                item.switchEdited(item.param.name, checked)
+                checked = Qt.binding(() => item.held === true)
+            }
+        }
+    }
+    Component {
+        id: fileField
+
+        RunFileField {
+            objectName: "fileField"
+            enabled: !item.locked
+            entry: item.entry
+            suffixes: item.param.suffixes ?? []
+            label: item.param.label
+            field.objectName: "parameterInput"
+            onChosen: url => item.fileChosen(item.param.name, url)
+            onReadAgain: item.fileAgain(item.param.name)
+        }
+    }
+}

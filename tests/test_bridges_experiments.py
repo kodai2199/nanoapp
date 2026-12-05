@@ -7,6 +7,8 @@ import pytest
 from nanoapp_core import environments
 from nanoapp_core.experiments import Blocker
 
+from nanoapp.bridges.experiments import _offer_map, blocker_detail
+
 from tests.bridges_support import until
 from tests.run_support import (
     RunSet,
@@ -29,8 +31,8 @@ def test_an_offer_is_a_map_the_screen_can_read(run_set: RunSet) -> None:
         "plugin": "plug",
         "version": "1.0",
         "roles": [
-            {"name": "gate", "kind": "SourceMeter"},
-            {"name": "drain", "kind": "SourceMeter"},
+            {"name": "gate", "kind": "SourceMeter", "kindLabel": "Source meter"},
+            {"name": "drain", "kind": "SourceMeter", "kindLabel": "Source meter"},
         ],
         # the declared labels (a parameter with none is named by its name)
         "parameters": [
@@ -289,3 +291,41 @@ def test_shutdown_stops_a_build_and_leaves_no_thread(
     assert not [
         t for t in threading.enumerate() if t.name.startswith("nanoapp-run-prepare")
     ]
+
+
+DC = {"en": "DC source", "it": "Sorgente DC"}
+
+
+def test_a_role_of_a_plugin_kind_has_the_label_its_driver_declares(
+    run_set: RunSet,
+) -> None:
+    run_set.controls.setup = lambda control: setattr(
+        control,
+        "offer_list",
+        [
+            make_offer(
+                roles=(("sources", "DCSource"), ("gate", "SourceMeter")),
+                kind_labels={"DCSource": DC},
+                blockers=(Blocker("wrong-kind", ("sources", "Voltmeter", "DCSource")),),
+            )
+        ],
+    )
+    open_project(run_set)
+    (offer,) = run_set.experiments.offers
+    assert [r["kindLabel"] for r in offer["roles"]] == ["DC source", "Source meter"]
+    assert offer["blocker"]["detail"] == ["sources", "Voltmeter", "DC source"]
+
+
+def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() -> None:
+    offer = make_offer(
+        roles=(("sources", "DCSource"), ("x", "Odd")), kind_labels={"DCSource": DC}
+    )
+    roles = _offer_map(offer, {}, "it")["roles"]
+    assert [r["kindLabel"] for r in roles] == ["Sorgente DC", "Odd"]
+    blocker = Blocker("wrong-kind", ("sources", "Odd", "DCSource"))
+    assert blocker_detail(blocker, "it", offer.kind_labels) == [
+        "sources",
+        "Odd",
+        "Sorgente DC",
+    ]
+    assert blocker_detail(blocker, "it") == ["sources", "Odd", "DCSource"]

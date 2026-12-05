@@ -21,6 +21,38 @@ AppDialog {
     // The name of the instrument that was added: the screen puts the focus on its card.
     signal added(string name)
 
+    // The rows found, kept in step with `Bench.found` by identity (driver and address): a row that stays is
+    // the same item, so a search that finds more never takes the focus from the row that has it.
+    function foundKey(item) {
+        return item.driver + "\n" + item.address
+    }
+
+    function syncFound() {
+        const found = Bench.found
+        const keys = found.map(item => root.foundKey(item))
+        const wasEmpty = foundModel.count === 0
+        for (let i = foundModel.count - 1; i >= 0; i--) {
+            if (!keys.includes(root.foundKey(foundModel.get(i).entry)))
+                foundModel.remove(i)
+        }
+        for (let i = 0; i < found.length; i++) {
+            let at = -1
+            for (let j = i; j < foundModel.count && at < 0; j++) {
+                if (root.foundKey(foundModel.get(j).entry) === keys[i])
+                    at = j
+            }
+            if (at < 0)
+                foundModel.insert(i, { entry: found[i] })
+            else if (at !== i)
+                foundModel.move(at, i, 1)
+            else
+                foundModel.set(i, { entry: found[i] })
+        }
+        // First focus only when the first row appears, and only if nothing was typed or chosen yet.
+        if (wasEmpty && foundModel.count > 0 && root.opened && addressField.field.activeFocus && addressField.text === "")
+            Qt.callLater(() => foundList.itemAt(0)?.forceActiveFocus(Qt.TabFocusReason))
+    }
+
     // The driver chosen: the sheet says what it needs, in the plugin's own words.
     readonly property var chosen: Bench.drivers.find(item => item.driver === driver)
     readonly property var choosable: Bench.drivers.filter(item => item.problem === "")
@@ -61,11 +93,22 @@ AppDialog {
         }
     }
 
+    ListModel {
+        id: foundModel
+        dynamicRoles: true
+    }
+    Connections {
+        target: Bench
+        function onFoundChanged() { root.syncFound() }
+    }
+
     title: qsTr("Add instrument")
     width: parent ? Math.min(Theme.finderWidth + Theme.space7, parent.width - Theme.space6 * 2) : Theme.finderWidth
     initialFocus: Bench.found.length > 0 ? foundList.itemAt(0) : addressField.field
 
+    Component.onCompleted: syncFound()
     onAboutToShow: {
+        syncFound()
         refusedCode = ""
         nameEdited = false
         addressField.text = ""
@@ -98,12 +141,13 @@ AppDialog {
 
             Repeater {
                 id: foundList
-                model: Bench.found
+                model: foundModel
 
                 AbstractButton {
                     id: row
 
-                    required property var modelData
+                    required property var model
+                    readonly property var modelData: model.entry
                     readonly property bool chosen: root.driver === modelData.driver && addressField.text === modelData.address
 
                     objectName: "foundRow"
@@ -237,8 +281,6 @@ AppDialog {
                         root.refusedCode = ""
                     root.driver = value
                     root.suggest()
-                } else {
-                    driverChoice.currentValue = root.driver
                 }
             }
         }

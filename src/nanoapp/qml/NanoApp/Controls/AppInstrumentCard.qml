@@ -23,9 +23,13 @@ RowControl {
     property string statusNote
     property var channels: []
     property string actionText
+    // True: the card takes a whole row of its grid and shows `rows` (a component, the instrument's channels) below its
+    // header, as the card's own height decides; false: the compact card.
+    property bool fullWidth: false
+    property Component rows
     signal actionClicked
 
-    implicitHeight: Theme.instrumentCardHeight
+    implicitHeight: fullWidth ? implicitContentHeight + topPadding + bottomPadding : Theme.instrumentCardHeight
     implicitWidth: Theme.cardMinWidth
     moreAtTop: true
     accessibleTitle: name
@@ -38,7 +42,7 @@ RowControl {
 
     background: Rectangle {
         radius: Theme.radiusLarge
-        color: root.selected ? Theme.accentSoft
+        color: root.selected && !root.fullWidth ? Theme.accentSoft
             : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.surfaceCard
         border.width: Theme.borderWidth
         border.color: root.selected || root.focusShown ? Theme.accent
@@ -63,6 +67,8 @@ RowControl {
         spacing: Theme.space1 / 2
 
         RowLayout {
+            id: headerRow
+
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.controlHeightSmall
@@ -95,12 +101,14 @@ RowControl {
             }
         }
         AppLabel {
-            text: root.description
+            objectName: "instrumentDescription"
+            text: root.fullWidth ? [root.description, root.address].filter(part => part !== "").join(" · ") : root.description
             color: root.enabled ? Theme.textMuted : Theme.textDisabled
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.tagHeight
         }
         AppLabel {
+            visible: !root.fullWidth
             text: root.address
             role: "detail"
             color: root.enabled ? Theme.textMuted : Theme.textDisabled
@@ -108,19 +116,25 @@ RowControl {
             Layout.fillWidth: true
         }
         Item {
+            visible: !root.fullWidth
             Layout.fillHeight: true
         }
         RowLayout {
+            id: statusRow
+
+            visible: !root.fullWidth || root.actionText !== ""
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumHeight: Theme.space5
 
             AppStateDot {
                 objectName: "instrumentStatus"
+                // A full-width card has its state at the right of its first line.
+                parent: root.fullWidth ? headerRow : statusRow
                 tooltip: false
                 status: root.status
                 text: root.statusText
-                Layout.fillWidth: true
+                Layout.fillWidth: !root.fullWidth
                 Layout.leftMargin: -Theme.stateDotHalo
                 Layout.alignment: Qt.AlignVCenter
 
@@ -187,6 +201,22 @@ RowControl {
                 Layout.alignment: Qt.AlignBottom
                 onClicked: root.actionClicked()
             }
+        }
+
+        Rectangle {
+            objectName: "instrumentRowsDivider"
+            visible: root.fullWidth && root.rows !== null
+            color: Theme.divider
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.space2
+            Layout.preferredHeight: Theme.borderWidth
+        }
+        Loader {
+            objectName: "instrumentRows"
+            active: root.fullWidth && root.rows !== null
+            visible: active
+            sourceComponent: root.rows
+            Layout.fillWidth: true
         }
     }
 }

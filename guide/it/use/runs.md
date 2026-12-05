@@ -24,6 +24,8 @@ La pagina di una misura finita mostra che cosa hai chiesto e che cosa hai ottenu
   Puoi ancora modificare le note; vengono salvate quando esci dal campo, e la scheda dice **Salvato**{.ui}.
 - **Strumenti**{.ui}: quale strumento e quale canale hanno fatto ogni ruolo, con i limiti che valevano.
 - Il grafico, con la riga del risultato, e il **Registro**{.ui} della misura.
+  Il grafico è quello che la misura ha disegnato: più curve con una legenda, una famiglia, una mappa e una scheda per ogni grafico, come
+  nella [pagina della misura](run.md#plot). Se un canale è stato mantenuto alla fine, la riga del risultato lo dice.
 
 Premi **Tutte le misure**{.ui} (oppure <kbd>Esc</kbd>) per tornare alla lista. Una misura finita **NON in sicurezza** ha un avviso
 in alto.
@@ -50,6 +52,7 @@ Apri la misura e premi **Esporta…**{.ui} (<kbd>Ctrl E</kbd>). Scegli una di qu
   in fretta.
 - **Esporta come PNG**{.ui}: un'immagine per ogni grafico, a 300 punti per pollice, con il nome preso dai suoi assi, per esempio
   `vg-ids.png`.
+  Anche una mappa viene esportata, con la sua barra dei colori; le curve multiple hanno una legenda.
 
 I file vanno nella cartella `exports` dentro la cartella della misura. Un messaggio dice **Esportato:** e il nome, con un pulsante
 **Mostra**{.ui} che apre la cartella. NanoApp non sovrascrive mai un file: una seconda esportazione fa `points (2).csv`.

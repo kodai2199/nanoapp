@@ -18,7 +18,7 @@ import signal
 import threading
 import time
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -26,7 +26,13 @@ from typing import Any
 from nanoapp_core import bench as bench_module
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core.live import _MAX_STEP_DELAY as STEP_DELAY_MAX
-from nanoapp_core.live import BenchRefused, BenchView, LiveBench, RoleView
+from nanoapp_core.live import (
+    BenchRefused,
+    BenchView,
+    HeldChannel,
+    LiveBench,
+    RoleView,
+)
 from nanoapp_core.settings import instruments_path, plugin_folders
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 
@@ -72,7 +78,7 @@ def _monotonic() -> float:
 
 
 _URL_END = re.compile(r" \((\S+://\S+)\)$")
-_ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe")
+_ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe", "short")
 _INSTRUMENT_WAITS = ("not-connected", "connecting")
 
 
@@ -89,10 +95,13 @@ def _prefixed(unit: str) -> bool:
     return len(unit) > 1 and unit[0] in "fpnµumkMG" and unit[1:] in _BASE_UNITS
 
 
-def format_reading(value: float | None, unit: str) -> tuple[str, str]:
+def format_reading(
+    value: float | None, unit: str, fixed_volts: bool = True
+) -> tuple[str, str]:
     """``(number, unit)`` as a person reads a reading; the decimal mark is always a point.
 
-    Volts are fixed, three decimals ("0.100"); anything else is engineering notation with
+    Volts are fixed, three decimals ("0.100"), unless `fixed_volts` is off (then they scale
+    like anything else: "1.20 mV"); anything else is engineering notation with
     three significant digits and an SI prefix from f to G on the unit ("48.3", "nA"); an
     exact zero is "0". A missing or not finite value is a dash with the plain unit. A unit
     that has a prefix already ("mV") keeps it and the number is not scaled.
@@ -100,7 +109,7 @@ def format_reading(value: float | None, unit: str) -> tuple[str, str]:
     if not _finite(value):
         return DASH, unit
     assert value is not None
-    if unit == "V":
+    if unit == "V" and fixed_volts:
         text = f"{value:.3f}"
         return ("0.000" if float(text) == 0 else text), unit
     if value == 0:
@@ -141,6 +150,13 @@ def _detail(detail: object) -> str:
     return str(detail)
 
 
+def _held_parts(detail: object) -> list[Any]:
+    """The detail of the refusal `held` as `[role, channel, value, unit]`: the screen words it."""
+    role, channel, value, unit = (list(detail) + [None] * 4)[:4]  # type: ignore[call-overload]
+    number = float(value) if _finite(value) else None
+    return [str(role or ""), str(channel or ""), number, str(unit or "")]
+
+
 def _needs(texts: Any) -> list[dict[str, str]]:
     """What a plugin says must be installed, as `{name, why, url}` maps.
 
@@ -176,13 +192,35 @@ def _empty() -> dict[str, Any]:
         "notSafe": [],
         "canZero": False,
         "lent": False,
+        "lists": {},
+        "held": [],
     }
 
 
 def _output(role: RoleView, unit: str) -> dict[str, str]:
-    """What this bench last set by hand on the channel, shown like a reading."""
-    value, shown = format_reading(role.output, unit or "V")
+    """What the bench last set by hand on the channel, shown like a reading; the unit is
+    the declaration's (none shown for a kind that declares none)."""
+    value, shown = format_reading(role.output, unit)
     return {"value": value, "unit": shown}
+
+
+def _kind_label(label: Any, name: str, language: str) -> str:
+    """A kind's label in the app's language, else the kind's own name."""
+    return in_language(label, language) or name
+
+
+def _field_label(role: RoleView, name: str, language: str) -> str:
+    """The label the role's kind gives a reading or a limit, in the app's language; "" when it
+    gives none (QML then uses its own words, then the name)."""
+    return in_language(role.field_labels.get(name), language)
+
+
+def _held(found: tuple[float | None, str] | None) -> dict[str, str] | None:
+    """What a run left a channel at, shown like a reading; None when it is not held."""
+    if found is None:
+        return None
+    value, unit = format_reading(found[0], found[1])
+    return {"value": value, "unit": unit}
 
 
 def _seconds_left(seconds: float | None) -> int:
@@ -195,6 +233,7 @@ def _role(
     typed_limits: dict[tuple[str, str], tuple[str, str]],
     typed_set: tuple[str, str] | None,
     simulated: frozenset[str] = frozenset(),
+    language: str = "en",
 ) -> dict[str, Any]:
     unit = role.setting.unit if role.setting is not None else ""
     readings = []
@@ -204,6 +243,17 @@ def _role(
         readings.append(
             {"name": item.name, "value": value, "unit": shown, "set": is_set}
         )
+    scaled = []
+    for item in role.readings:
+        value, shown = format_reading(item.value, item.unit, fixed_volts=False)
+        scaled.append(
+            {
+                "name": item.name,
+                "value": value,
+                "unit": shown,
+                "label": _field_label(role, item.name, language),
+            }
+        )
     stamps = [r.at for r in role.readings if r.at is not None and r.value is not None]
     limits = []
     for limit in role.limits:
@@ -212,6 +262,7 @@ def _role(
             {
                 "name": limit.name,
                 "unit": limit.unit,
+                "label": _field_label(role, limit.name, language),
                 "text": typed[0] if typed else short_number(limit.value),
                 "error": typed[1] if typed else ("invalid" if limit.error else ""),
                 # what the core holds, which Esc brings back; a value the FILE holds that
@@ -224,7 +275,11 @@ def _role(
     remaining = role.warning_remaining
     return {
         "name": role.name,
+        "role": role.role or role.name,
+        "index": -1 if role.index is None else role.index,
+        "label": in_language(role.label, language) or role.role or role.name,
         "kind": role.kind,
+        "kindLabel": _kind_label(role.kind_label, role.kind, language),
         "neededBy": list(role.needed_by),
         "channel": role.channel or "",
         "choices": [
@@ -244,6 +299,7 @@ def _role(
         "accepted": role.accepted,
         "warningRemaining": -1 if remaining is None else max(0, math.ceil(remaining)),
         "readings": readings,
+        "readingsSi": scaled,
         "readAt": (
             time.strftime("%H:%M:%S", time.localtime(max(stamps))) if stamps else ""
         ),
@@ -256,7 +312,14 @@ def _role(
             role.walk.remaining_seconds if role.walk else None
         ),
         "output": _output(role, unit),
-        "away": role.output is not None and role.output != 0.0,
+        # a hold-only kind has no way back to zero: never away, as the core's check has it
+        "away": (
+            not role.hold_only and role.output is not None and role.output != role.zero
+        ),
+        "zero": role.zero,
+        "held": _held(role.held),
+        "holdOnly": role.hold_only,
+        "endings": list(role.endings),
         "walkTarget": (short_number(role.walk.target) if role.walk is not None else ""),
     }
 
@@ -266,8 +329,10 @@ def convert(
     typed_limits: dict[tuple[str, str], tuple[str, str]],
     typed_sets: dict[str, tuple[str, str]],
     language: str = "en",
+    held: Sequence[HeldChannel] = (),
 ) -> dict[str, Any]:
-    """Everything QML reads, as plain data, from one view of the core."""
+    """Everything QML reads, as plain data, from one view of the core (`held`: the
+    channels a run left held, from `LiveBench.held()`)."""
     known = {(i.driver, i.address) for i in view.instruments}
     simulated = frozenset(i.name for i in view.instruments if i.simulated)
     instruments = [
@@ -281,6 +346,7 @@ def convert(
             "reason": i.reason or "",
             "identity": i.identity or "",
             "channels": list(i.channels),
+            "channelKinds": _channel_kinds(i, language),
             "inUse": i.in_use,
             "problem": i.problem or "",
             "needs": _needs(i.needs),
@@ -297,7 +363,7 @@ def convert(
         "problems": [{"code": p.code, "detail": list(p.detail)} for p in view.problems],
         "instruments": instruments,
         "roles": [
-            _role(r, typed_limits, typed_sets.get(r.name), simulated)
+            _role(r, typed_limits, typed_sets.get(r.name), simulated, language)
             | {"onlyFor": list(r.needed_by) if r in optional else []}
             for r in view.roles
         ],
@@ -321,7 +387,13 @@ def convert(
                 "simulated": f.simulated,
                 "known": (f.driver, f.address) in known,
             }
-            for f in view.search.found
+            for f in sorted(
+                view.search.found,
+                key=lambda f: (
+                    in_language(f.driver_name, language).casefold(),
+                    f.address,
+                ),
+            )
         ],
         "searched": [
             {
@@ -329,7 +401,13 @@ def convert(
                 "outcome": s.outcome,
                 "detail": s.detail,
             }
-            for s in view.search.searched
+            for s in sorted(
+                view.search.searched,
+                key=lambda s: (
+                    in_language(s.driver_name, language).casefold(),
+                    s.driver,
+                ),
+            )
         ],
         "drivers": [
             {
@@ -347,6 +425,78 @@ def convert(
         "notSafe": _not_safe(view.zero.not_safe, view),
         "canZero": _can_zero(view),
         "lent": view.lent,
+        "lists": {
+            item.role: _list(item, view, language) | {"order": place}
+            for place, item in enumerate(view.lists)
+        },
+        "held": [_held_channel(item) for item in held],
+    }
+
+
+def _channel_kinds(item: Any, language: str) -> list[dict[str, Any]]:
+    """The instrument's channels, each with the kinds its driver says it plays."""
+    labels = dict(item.kind_labels)
+    return [
+        {
+            "name": name,
+            "kinds": [
+                {"name": kind, "label": _kind_label(labels.get(kind), kind, language)}
+                for kind in kinds
+            ],
+        }
+        for name, kinds in item.channel_kinds
+    ]
+
+
+def _list(item: Any, view: BenchView, language: str) -> dict[str, Any]:
+    """One list role, shown as one block: its kind, how many channels the experiments ask
+    for (`max` -1: no limit) and it has, and the channels it may still take."""
+    used = {r.channel for r in view.roles if r.channel is not None}
+    choices = []
+    for instrument in view.instruments:
+        for name, kinds in instrument.channel_kinds:
+            value = f"{instrument.name}:{name}"
+            if item.kind in kinds and value not in used:
+                choices.append(
+                    {
+                        "value": value,
+                        "instrument": instrument.name,
+                        "channel": name,
+                        "simulated": instrument.simulated,
+                    }
+                )
+    for instrument in view.instruments:  # a whole instrument plays the kind itself
+        if instrument.name in item.whole and instrument.name not in used:
+            choices.append(
+                {
+                    "value": instrument.name,
+                    "instrument": instrument.name,
+                    "channel": "",
+                    "simulated": instrument.simulated,
+                }
+            )
+    return {
+        "kind": item.kind,
+        "kindLabel": _kind_label(item.kind_label, item.kind, language),
+        "label": in_language(item.label, language) or item.role,
+        "min": item.min,
+        "max": -1 if item.max is None else item.max,
+        "neededBy": list(item.needed_by),
+        "count": item.count,
+        "choices": choices,
+    }
+
+
+def _held_channel(item: HeldChannel) -> dict[str, str]:
+    """One channel a run left held, for the question asked when leaving."""
+    value, unit = format_reading(item.value, item.unit)
+    return {
+        "instrument": item.instrument,
+        "channel": item.channel or "",
+        "role": item.role,
+        "value": value,
+        "unit": unit,
+        "run": item.run,
     }
 
 
@@ -361,9 +511,14 @@ def _owner(role: RoleView) -> str:
 
 
 def _can_zero(view: BenchView) -> bool:
-    """Whether some bound channel is on an instrument connected (so zero can act)."""
+    """Whether some bound channel is on an instrument connected (so zero can act); a hold-only
+    kind is never zeroed, so it does not count."""
     connected = {i.name for i in view.instruments if i.state == "connected"}
-    return any(_owner(role) in connected for role in view.roles if role.channel)
+    return any(
+        _owner(role) in connected
+        for role in view.roles
+        if role.channel and not role.hold_only
+    )
 
 
 def _bound_ok(role: RoleView) -> bool:
@@ -377,17 +532,24 @@ def _limits_ok(role: RoleView) -> bool:
 def _needed(view: BenchView) -> tuple[RoleView, ...]:
     """The roles the next step looks at: those of the experiments with every role bound.
 
-    A role only an unfinished experiment needs waits until that experiment is chosen; with no
-    experiment finished (or none declared) every role counts."""
-    names = {name for role in view.roles for name in role.needed_by}
+    A role only an unfinished experiment needs waits until that experiment is chosen; if no
+    experiment is finished (or none declared) every role counts. A list role with no
+    channel yet counts only when the experiments ask for one (its `min`)."""
+    asks = {item.role: item.min for item in view.lists}
+    roles = tuple(
+        r
+        for r in view.roles
+        if not (r.index is None and r.channel is None and not asks.get(r.name, 1))
+    )
+    names = {name for role in roles for name in role.needed_by}
     done = {
         name
         for name in names
-        if all(_bound_ok(r) for r in view.roles if name in r.needed_by)
+        if all(_bound_ok(r) for r in roles if name in r.needed_by)
     }
     if not done:
-        return view.roles
-    return tuple(r for r in view.roles if done.intersection(r.needed_by))
+        return roles
+    return tuple(r for r in roles if done.intersection(r.needed_by))
 
 
 def _steps(view: BenchView) -> list[dict[str, Any]]:
@@ -453,7 +615,7 @@ def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]
     """
     found = []
     for n in items:
-        value, unit = ("", "") if n.value is None else format_reading(n.value, "V")
+        value, unit = ("", "") if n.value is None else format_reading(n.value, n.unit)
         found.append(
             {
                 "role": n.role,
@@ -694,10 +856,13 @@ class Bench(Bridge):
     notSafeChanged = Signal()
     canZeroChanged = Signal()
     lentChanged = Signal()
+    listsChanged = Signal()
+    heldChanged = Signal()
     zeroRemainingChanged = Signal()
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
     done = Signal(str)
-    refused = Signal(str, str, str)  # action, code, detail
+    # action, code, detail (text; a list for `held`: role, channel, value or None, unit)
+    refused = Signal(str, str, "QVariant")
     left = Signal()
     leaveStuck = Signal()
     stuckChanged = Signal()
@@ -815,6 +980,16 @@ class Bench(Bridge):
     # The instruments are on loan to a run (the core view's `lent`): the screen shows what the
     # core would refuse "in-run" as disabled.
     lent = Property(bool, lambda self: self._data["lent"], notify=lentChanged)
+    # The list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
+    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
+    # its channels are the `roles` entries
+    # with that `role` and an `index` from 0.
+    lists = Property(
+        "QVariantMap", lambda self: self._data["lists"], notify=listsChanged
+    )
+    # The channels a run left held and the bench has not taken back, for the question asked
+    # when leaving: [{instrument, channel, role, value, unit, run}].
+    held = Property("QVariantList", lambda self: self._data["held"], notify=heldChanged)
     # About how many seconds the zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = Property(
         int, lambda self: self._data["zeroRemaining"], notify=zeroRemainingChanged
@@ -1199,6 +1374,16 @@ class Bench(Bridge):
             self._refresh()
             self.hub.renew()  # an abandoned run control is closed for good
 
+    def held_now(self) -> list[dict[str, str]]:
+        """The channels a run left held, as `held` shows them ([] with no bench open)."""
+        return list(self._data["held"])
+
+    def leaving_asks(self) -> bool:
+        """Whether leaving the project must ask first because of the bench: a channel a run
+        left held would be brought to zero (the window's leaving question reads this next
+        to a run going or a queue on)."""
+        return bool(self._data["held"])
+
     def way_out(self) -> bool:
         """A way out is under way: the bench zeroes or closes, or a change waits for that.
         Nothing may start a run from here on (the run bridge and the queue ask)."""
@@ -1311,7 +1496,11 @@ class Bench(Bridge):
         try:
             view = live.view()
             data = convert(
-                view, self._typed_limits, self._typed_sets, self._context.language
+                view,
+                self._typed_limits,
+                self._typed_sets,
+                self._context.language,
+                live.held(),
             )
         except Exception as error:
             self._internal_error("view", error, view=True)
@@ -1360,14 +1549,17 @@ class Bench(Bridge):
 
     # Slots: each returns at once.
 
-    def _try(self, method: str, *args: Any) -> tuple[str, str] | None:
-        """Call the core; None when it worked, else ``(code, detail)`` of why not."""
+    def _try(self, method: str, *args: Any) -> tuple[str, str | list[Any]] | None:
+        """Call the core; None when it worked, else ``(code, detail)`` of why not (the detail
+        is text; for `held` a list, see `_held_parts`)."""
         live = self._live
         if live is None or self._closing:
             return "closed", ""
         try:
             getattr(live, method)(*args)
         except BenchRefused as error:
+            if error.code == "held" and isinstance(error.detail, (tuple, list)):
+                return error.code, _held_parts(error.detail)
             return error.code, _detail(error.detail)
         except OSError as error:
             log.warning("Bench %s failed: %s", method, error, exc_info=error)
@@ -1482,6 +1674,54 @@ class Bench(Bridge):
             "bind", "bind", role, channel or None, done=lambda: self._clear_set(role)
         )
 
+    @Slot(str, str)
+    @_safely()
+    def addChannel(self, role: str, channel: str) -> None:
+        """Add a channel ("instrument:channel") to the end of a list role."""
+        self._act(
+            "addChannel",
+            "add_channel",
+            role,
+            channel,
+            done=lambda: self._clear_list(role),
+        )
+
+    @Slot(str, int)
+    @_safely()
+    def removeChannel(self, role: str, index: int) -> None:
+        """Remove the channel at `index` of a list role; the later ones move up."""
+        self._act(
+            "removeChannel",
+            "remove_channel",
+            role,
+            index,
+            done=lambda: self._clear_list(role),
+        )
+
+    @Slot(str, int, int)
+    @_safely()
+    def moveChannel(self, role: str, source: int, target: int) -> None:
+        """Move the channel at `source` of a list role to place `target`."""
+        self._act(
+            "moveChannel",
+            "move_channel",
+            role,
+            source,
+            target,
+            done=lambda: self._clear_list(role),
+        )
+
+    def _clear_list(self, role: str) -> None:
+        """The places of a list's channels moved: what was typed and refused under their
+        old names is forgotten (the fields show the saved values again)."""
+        mine = f"{role}["
+        for key in [k for k in self._typed_limits if k[0].startswith(mine)]:
+            del self._typed_limits[key]
+        for key in [k for k in self._error_details if k[0].startswith(mine)]:
+            del self._error_details[key]
+        for name in [n for n in self._typed_sets if n.startswith(mine)]:
+            del self._typed_sets[name]
+
     @Slot(str, str, str)
     @_safely()
     def setLimit(self, role: str, limit: str, text: str) -> None:
@@ -1492,7 +1732,7 @@ class Bench(Bridge):
             self.done.emit("setLimit")
         else:
             self._typed_limits[(role, limit)] = (text, failure[0])
-            self._error_details[(role, limit)] = failure[1]
+            self._error_details[(role, limit)] = _detail(failure[1])
         self._refresh()
 
     @Slot(str)
@@ -1519,7 +1759,7 @@ class Bench(Bridge):
             self.done.emit("setValue")
         else:
             self._typed_sets[role] = (text, failure[0])
-            self._error_details[(role, "")] = failure[1]
+            self._error_details[(role, "")] = _detail(failure[1])
         self._refresh()
 
     @Slot(str, str, result=str)

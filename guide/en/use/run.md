@@ -33,6 +33,12 @@ the same as <kbd>Ctrl ↵</kbd> anywhere else on the page does.
 Right after the page opens, **Start**{.ui} stays inactive for a moment while NanoApp checks the form; it lights up when the
 values are fine.
 
+Some experiments ask you to confirm first. **Start**{.ui} then opens **Before this run**{.ui}: <kbd>Ctrl ↵</kbd> starts, <kbd>↵</kbd> alone does
+not, <kbd>Esc</kbd> cancels. See [Before this run](experiments.md#before-run).
+
+A run can be refused because an earlier one left a channel [held](bench.md#held). The line under **Start**{.ui} then says, for
+example, "Sources 1 held at 0.500 V: zero it on the bench". Go to the bench, press **Zero**{.ui} on the channel and start again.
+
 The tag beside the title goes through **Starting**{.ui} to **Running**{.ui}. While it runs:
 
 - The form is locked. Its card says **Locked while measuring**{.ui}. Only the notes stay editable (**Notes stay editable**{.ui}).
@@ -70,12 +76,62 @@ The plot draws the run as it measures, one point at a time. Above it, while the 
 - **Reading a point.** Point at the curve, or click the plot and press <kbd>←</kbd> and <kbd>→</kbd>. The point nearest shows its
   two values. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last point. <kbd>Esc</kbd> ends a reading you started with the keys.
 - **Logarithmic scale**{.ui} (<kbd>L</kbd>) draws the vertical axis in logarithms. Useful for currents that change by orders of
-  magnitude.
+  magnitude. A plot that offers a logarithmic horizontal axis too says **Logarithmic y axis**{.ui} and **Logarithmic x axis**{.ui}
+  (<kbd>Shift L</kbd>).
 - **Several plots.** Some experiments draw more than one, for example current against gate voltage and gate current against gate
-  voltage. A chooser above the plot lists them. Press <kbd>Alt 1</kbd>, <kbd>Alt 2</kbd> and so on to switch.
+  voltage. A chooser above the plot lists them. Press <kbd>Alt 1</kbd>, <kbd>Alt 2</kbd> and so on to switch; see [Several plots](#tabs).
 
 The plot has no zoom. When the run ends, a line under the chooser says how: **Done**{.ui}, **Stopped**{.ui} or
 **Stopped by an error**{.ui}, with the number of points, the time and whether the outputs are at zero.
+
+### Several curves on one plot {#curves}
+
+An experiment can draw more than one curve on the same axes, for example the current of the drain and of the gate against the
+gate voltage. Each curve has its own colour, and a **legend** to the right lists them: a line and a name.
+
+![Two curves on a logarithmic axis, with the legend on the right](../assets/pictures/run-curves.png)
+
+- Click a name, or move to it with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Space</kbd> or <kbd>↵</kbd>, to **hide** its curve. The
+  name fades. Do it again to show the curve.
+- Hiding a curve changes only what you see. The data of every curve is still measured and saved.
+- When the legend is too long for the card, its last line says how many more there are ("+3 more").
+- With two or more curves shown, <kbd>↑</kbd> <kbd>↓</kbd> on the plot move the reading from one curve to the next, and the reading
+  says which curve it is.
+
+### A family of curves {#families}
+
+A family is one curve for each value of another column: the output characteristic of a transistor is the drain current against
+the drain voltage, one curve for each gate voltage. The experiment says which column; NanoApp draws one curve for each value it meets, and the legend names them ("Vg -10 V", "Vg -5 V", …).
+
+![An output characteristic: one curve for each gate voltage, drawn as the run goes](../assets/pictures/run-family.png)
+
+The curve being measured grows while you watch, and the finished ones stay. Colours repeat after eight, a little darker and then lighter. A family
+shows at most 24 curves; the rest are folded into one grey curve called **Others**, so a long series stays readable.
+
+### A map {#maps}
+
+Some experiments measure a value over a grid: the signal of a lock-in as the gate and the bias are swept. The plot is then a **map**:
+one cell for each pair of values, painted with the colour of the value. A cell stays empty until its point arrives, so you watch the
+map fill in the order the experiment measures, row by row or back and forth.
+
+![A map filling in: the colour bar on the right, the colour scale above](../assets/pictures/run-map.png)
+
+- **The colour bar** at the right gives the range of the values, with its title and unit.
+- **Colour scale**: **Linear**{.ui}, **Log**{.ui} or **Symmetric**{.ui}. Linear maps the range evenly. Log helps when the values span
+  orders of magnitude; it is off ("Needs a value above zero") until at least one value is above zero, and cells that are zero or
+  negative are shown grey, with a note that counts them. Symmetric puts zero in the middle of the bar, which suits values with a
+  sign, such as X, Y or a phase.
+- **Reading a cell.** Point at a cell: the plot says its two coordinates and its value, or "No value yet" if the point has not come. Or click the map
+  and press <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> to move from cell to cell. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and the last
+  column of the row; <kbd>Esc</kbd> lets go of a reading you started with the keys.
+- A grid of more than 400 by 400 cells is not drawn; the plot says so, and the data is still saved.
+
+A map goes into **Export as PNG**{.ui} like a line plot (see [Export](runs.md#export)).
+
+### Several plots, as tabs {#tabs}
+
+An experiment may draw several plots, for example X, Y, R and the phase as four maps. A row of tabs above the plot
+names them, and <kbd>Alt 1</kbd> to <kbd>Alt 9</kbd> pick the first to the ninth. Everything on this page works on the plot you are looking at.
 
 ## The log {#log}
 
@@ -142,6 +198,12 @@ To make several runs one after another, line them up.
 
 Each time a run ends as **Done**, NanoApp starts the next entry. The status line says where you are, for example "Run 2 of 5". While
 the queue is on, **Start**{.ui} is hidden; **Add to queue**{.ui} says **Adds to the running queue**, and you can still add entries.
+
+When the experiment asks for a confirmation (see [Before this run](experiments.md#before-run)), the queue does not stop to ask for each
+entry. It keeps the summary that was made when you added the entry, and shows it under the entry: the first line, and **Show more**{.ui}
+opens the rest (**Show less**{.ui} closes them). A series has one summary for all its runs, shown once. The same lines go into the run's record.
+
+![A queue whose entries keep their summaries](../assets/pictures/queue-confirm.png)
 
 Each entry in the list has keys: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it, <kbd>Del</kbd> removes it, and <kbd>↵</kbd> (or
 **Edit**{.ui}) takes it out of the queue and back into the form, to change and add again. You cannot edit while a run goes.

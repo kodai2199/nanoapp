@@ -55,6 +55,11 @@ Rectangle {
         }
         return count
     }
+    // The summary the run at `index` shows: the lines it was confirmed with. A series is confirmed per value, so
+    // each run shows its own, whatever the run before it said.
+    function summaryOf(index) {
+        return root.entries[index]?.confirmation ?? []
+    }
     // A row (or hold point) of entry `id` got or lost the focus.
     function rowFocus(item, id, index) {
         if (!item.activeFocus)
@@ -178,6 +183,22 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
+            // What a changed summary differs by, line by line (only for `confirm-changed`).
+            Repeater {
+                model: root.held ? ExperimentWords.changedLines(Queue.held) : []
+
+                AppLabel {
+                    required property string modelData
+                    objectName: "queueHeldLine"
+                    text: modelData
+                    textFormat: Text.PlainText // plugin's words, not markup
+                    role: "detail"
+                    color: Theme.textSecondary
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+            }
             Flow {
                 spacing: Theme.space2
                 Layout.fillWidth: true
@@ -243,6 +264,7 @@ Rectangle {
                                 experiment: slot.modelData.title
                                 parameters: ExperimentWords.differs(slot.modelData.differs)
                                 tagText: slot.modelData.next ? qsTr("next") : ""
+                                confirmation: root.summaryOf(slot.index)
                                 // one Tab stop for the whole list: the row it
                                 activeFocusOnTab: slot.index === root.tabIndex
                                 onActiveFocusChanged: root.rowFocus(row, slot.modelData.id, slot.index)

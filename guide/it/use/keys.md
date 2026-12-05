@@ -56,6 +56,7 @@ Dentro un progetto, questi funzionano in ogni sezione:
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede degli strumenti. |
 | <kbd>↵</kbd> | Sul posto vuoto, aggiunge uno strumento. Su uno strumento che risponde, il suo menu. Su uno che non risponde, lo connette. |
 | <kbd>Canc</kbd> | Rimuove lo strumento da questo PC. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Su un canale nella lista di un ruolo, lo spostano in su o in giù. |
 | <kbd>Tab</kbd> | Campo successivo, nelle schede dei ruoli e nei pannelli. |
 | <kbd>↵</kbd> | In un campo, salva il valore. Su un pulsante, lo preme. |
 | <kbd>Esc</kbd> | Ferma un canale che sta andando a un valore. Altrimenti chiude il pannello, o lascia il progetto. |
@@ -84,11 +85,17 @@ Nella lista dei canali di un ruolo è lo stesso.
 | <kbd>Alt 1</kbd> fino a <kbd>Alt 9</kbd> | Mostrano dal primo al nono grafico, quando l'esperimento ne ha più di uno. |
 | <kbd>←</kbd> <kbd>→</kbd> | Sul grafico, leggono il punto precedente o successivo. <kbd>Home</kbd> e <kbd>End</kbd> vanno al primo e all'ultimo. |
 | <kbd>L</kbd> | Sul grafico, scala logaritmica. |
+| <kbd>Shift L</kbd> | Su un grafico che lo offre, asse orizzontale logaritmico. |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Su un grafico con più curve, spostano la lettura alla curva precedente o successiva. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Su una mappa, spostano la lettura di cella in cella. <kbd>Home</kbd> e <kbd>End</kbd> vanno alla prima e all'ultima colonna, <kbd>Esc</kbd> la lascia. |
+| <kbd>Spazio</kbd> <kbd>↵</kbd> | Sulla legenda, nascondono o mostrano la curva (<kbd>↑</kbd> <kbd>↓</kbd> la scelgono). |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Nella coda, spostano la voce. <kbd>Canc</kbd> la toglie, <kbd>↵</kbd> la riporta nel modulo. |
 | <kbd>H</kbd> | Su una voce della coda, attendi prima di essa: mette un punto di attesa subito sopra, o lo toglie. |
 | <kbd>Ctrl H</kbd> | Mentre una coda va, **Attendi dopo questa misura**{.ui}; quando è impostata, **Annulla**{.ui}. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Canc</kbd> | Su un punto di attesa, lo spostano in su o in giù, o lo tolgono. |
 | <kbd>Ctrl ↵</kbd> | In **Note**{.ui}, le salva e avvia. |
+| <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> <kbd>Canc</kbd> | Su un blocco canale di una lista nel modulo, lo spostano in su o in giù, o lo tolgono. |
+| <kbd>Ctrl ↵</kbd> | In **Prima di questa misura**{.ui}, avvia la misura. <kbd>↵</kbd> da solo no; <kbd>Esc</kbd> annulla. |
 | <kbd>End</kbd> | Nel registro, va all'ultima riga. <kbd>Ctrl C</kbd> copia le righe selezionate, <kbd>Ctrl A</kbd> le seleziona tutte. |
 
 ### Le misure {#keys-runs}

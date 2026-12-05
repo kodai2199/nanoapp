@@ -34,6 +34,7 @@ I motivi che puoi incontrare, e che cosa fare:
 | **smu1 non è connesso** | Connetti lo strumento sul banco. |
 | **gate non ha limiti** oppure **ha limiti incompleti** | Imposta i tre limiti di sicurezza, oppure accetta di lavorare senza limiti. |
 | **gate è a 2.000 V: porta prima le uscite a zero** | Premi **Tutte le uscite a 0 V**{.ui}. |
+| **Sources 1 mantenuto a 0.500 V: azzeralo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premi **Azzera**{.ui} sul banco (vedi [Un canale mantenuto](bench.md#held)). |
 | **Una misura è in corso: Curva di trasferimento** | Aspetta che finisca, oppure vai alla misura con **Vai alla misura**{.ui}. |
 | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Guarda lo strumento e portalo a zero sul banco. |
 | **Plugin non ancora preparato (solo la prima volta)** | Premi **Prepara**{.ui}; vedi sotto. |
@@ -84,6 +85,91 @@ modulo dice perché sotto il campo:
 | **al massimo 100 V** | Il valore è sopra il più alto che accetta. |
 
 Finché un campo è sbagliato, **Avvia**{.ui} è spento e una riga sotto dice quale campo non è valido.
+
+### La scheda Canali {#roles-card}
+
+Un esperimento che lavora con strumenti di più tipi, come lo sweep lock-in, ha una seconda scheda sopra **Parametri**{.ui}:
+**Canali**{.ui}. Contiene un blocco per ogni ruolo dell'esperimento. I canali che offre sono quelli che hai dato al ruolo sul
+[banco](bench.md#roles), con i loro limiti; qui scegli quali di essi usa questa misura.
+
+![Il modulo dello sweep lock-in: la scheda Canali sopra i parametri](../assets/pictures/run-lockin-form.png)
+
+Un ruolo ha tre forme:
+
+- **Un canale.** Una casella con il canale, per esempio `lockin1 · ref`. C'è sempre.
+- **Un canale, oppure nessuno.** La stessa casella, con **Nessuno**{.ui} per primo nella lista. Scegli **Nessuno**{.ui} per far
+  partire la misura senza quello strumento; l'esperimento lascia fuori le sue colonne.
+- **Una lista.** Un titolo con quanti canali prende, per esempio **Sorgenti (da 0 a 6)**, e un blocco per ogni canale scelto.
+  Premi il pulsante tratteggiato **Aggiungi Sorgente DC** per aggiungere il prossimo canale libero, e la **×** su un blocco per
+  toglierlo. Premi <kbd>Alt ↑</kbd> o <kbd>Alt ↓</kbd> su un blocco per spostarlo, <kbd>Canc</kbd> per rimuoverlo. Quando tutti i canali di quel
+  tipo sono in uso, una riga sotto dice **Nessun canale libero.**{.ui}. Un canale non serve mai due ruoli, quindi un canale preso da un altro
+  ruolo non viene offerto.
+
+Un blocco può avere **impostazioni sue**, in una riga sotto il canale. Nell'immagine ogni sorgente ha **Uso**
+(**fixed**, **inner** o **outer**) e poi i campi che ci vanno insieme: un **Valore** per una sorgente fissa, **Inizio**, **Fine** e
+**Punti** per un asse (vedi [Campi che compaiono quando servono](#when)). Ogni blocco ha i suoi valori, quindi due sorgenti possono fare
+cose diverse. La coda, una serie e la registrazione della misura li conservano come ogni altro valore.
+
+Quando l'esperimento ti lascia scegliere che cosa succede a un canale alla fine, il blocco ha **Alla fine**{.ui} con
+**Azzera**{.ui} e **Mantieni**{.ui}. **Azzera**{.ui} riporta il canale a 0 V quando la misura finisce, come sempre. **Mantieni**{.ui} lo
+lascia alla sua tensione con l'uscita accesa; la riga del risultato lo dice ("gate mantenuto a 1.200 V") e il banco mostra il canale come
+[mantenuto](bench.md#held). Quando un canale può solo essere mantenuto, come il riferimento di un lock-in, non c'è niente da scegliere.
+Sotto un canale mantenuto adesso, il blocco dice "mantenuto a 0.500 V".
+
+![Una misura finita che ha mantenuto il suo gate](../assets/pictures/run-done-held.png)
+
+### Gruppi {#groups}
+
+Un modulo lungo è diviso in gruppi, ognuno con un titolo: nell'immagine, **Reference** e **Tempi**. Un gruppo che parte chiuso mostra solo il
+titolo e **Mostra altro**{.ui}; premilo per aprire i campi, e **Mostra meno**{.ui} li richiude. Serve per le impostazioni che tocchi di rado.
+NanoApp ricorda come hai lasciato ogni gruppo finché il programma resta aperto. Un gruppo chiuso si apre da solo quando uno dei suoi
+campi è sbagliato, così non ti sfugge mai il motivo per cui **Avvia**{.ui} è spento.
+
+### Campi che compaiono quando servono {#when}
+
+Alcuni campi servono solo per certi valori di un altro campo. Compaiono quando servono e spariscono quando non servono: un
+**Valore** per una sorgente fissa, **Inizio**, **Fine** e **Punti** per una che fa un sweep. Cambia **Uso** e i campi cambiano. Un campo che non vedi
+non viene controllato, non viene salvato con la misura e non viene offerto a una [serie](run.md#series).
+
+### Un file {#file}
+
+Un parametro può essere un file, per esempio un elenco di valori di gate. Il campo ha **Scegli…**{.ui} e, dopo che hai scelto, il nome del
+file e la sua dimensione. NanoApp legge il file in quel momento, così l'esperimento può controllare che cosa contiene; il modulo dice se
+non riesce a leggerlo, se è troppo grande o di un tipo sbagliato.
+
+Se il file cambia sul disco dopo che l'hai scelto, il campo dice "cambiato sul disco" e offre **Rileggi**{.ui}. Non cambia niente finché
+non lo premi: la misura usa esattamente quello che il modulo ha controllato. Quando la misura parte, NanoApp tiene una copia del file nella
+cartella della misura, così puoi sempre vedere che cosa ha usato.
+
+![Un modulo con un file, e il riepilogo che chiede di confermare](../assets/pictures/run-confirm-form.png)
+
+### Che cosa scriverà la misura {#writes}
+
+Sotto il modulo una riga che comincia con "Scrive:" elenca le colonne della tabella della misura, per esempio "Scrive: gate, X, Y". Segue
+il modulo: lascia fuori uno strumento facoltativo, o trasforma una sorgente in un asse, e le colonne cambiano. È quello che troverai nel
+CSV e nei grafici.
+
+### I problemi dell'esperimento {#own-problems}
+
+Oltre ai limiti di ogni campo, un esperimento può controllare il modulo nel suo insieme: per esempio che l'armonica per la frequenza
+resti sotto quello che il lock-in sa fare. Un problema che trova compare sotto il campo che riguarda, in rosso, come gli altri (vedi la
+tabella sopra), e **Avvia**{.ui} resta spento finché non sparisce. Il controllo gira nel programma dell'esperimento mentre scrivi, quindi il
+messaggio può arrivare un attimo dopo che ti sei fermato.
+
+### Prima di questa misura {#before-run}
+
+Alcuni esperimenti ti chiedono di guardare ancora una volta prima di partire. Premi **Avvia**{.ui} (o <kbd>Ctrl ↵</kbd>) e una finestra,
+**Prima di questa misura**{.ui}, elenca che cosa sta per succedere: il campione, quanti punti, quanto durerà, che le uscite saranno accese.
+
+- <kbd>Ctrl ↵</kbd> o **Avvia**{.ui} fa partire la misura. <kbd>↵</kbd> da solo no: il cursore parte su **Annulla**{.ui}, così un tocco veloce su
+  <kbd>↵</kbd> non può avviare una misura.
+- **Annulla**{.ui} o <kbd>Esc</kbd> chiude la finestra e non avvia niente.
+- Il riepilogo lo prepara l'esperimento mentre aspetti; se ci mette un attimo, la finestra lo dice.
+
+Quando invece aggiungi la misura alla coda, o [una serie](run.md#series), il riepilogo resta con ogni voce e la coda non si ferma a
+chiedere. Vedi [La coda](run.md#queue).
+
+Se l'esperimento non ha un riepilogo, **Avvia**{.ui} parte subito, come prima.
 
 Sotto il modulo, **Dettagli (facoltativi)**{.ui} ti lascia dare un nome alla misura; vedi [Una misura](run.md#details).
 

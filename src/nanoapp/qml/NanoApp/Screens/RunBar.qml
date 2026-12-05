@@ -29,6 +29,10 @@ Rectangle {
     Accessible.role: Accessible.ToolBar
     Accessible.name: qsTr("Run going")
 
+    // The bar's empty stretches are part of the title bar (under the controls).
+    AppDragArea {
+        anchors.fill: parent
+    }
     Rectangle {
         anchors.bottom: parent.bottom
         width: parent.width
@@ -38,8 +42,8 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.space4
-        anchors.rightMargin: Theme.space4
+        anchors.leftMargin: Theme.space4 + Theme.titleInsetLeft
+        anchors.rightMargin: Theme.space4 + Theme.titleInsetRight
         spacing: Theme.space4
 
         AppLabel {

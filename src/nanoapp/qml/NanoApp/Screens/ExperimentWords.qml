@@ -5,18 +5,6 @@ import QtQuick
 // refused action was), as sentences people read, and the way out each one has. One word per state,
 // wherever it is shown: the list, the page and the queue use these (the pages extend this file).
 QtObject {
-    // A kind of role in words, singular or plural: "source meter".
-    function kind(name, count) {
-        switch (name) {
-        case "SourceMeter":
-            return count === 1 ? qsTr("source meter") : qsTr("source meters")
-        case "Raw":
-            return qsTr("direct commands")
-        default:
-            return name
-        }
-    }
-
     // "Needs a gate and a drain (source meters)": the roles grouped by kind, in the order declared.
     function needs(roles) {
         if (roles.length === 0)
@@ -24,13 +12,13 @@ QtObject {
         const kinds = []
         const names = {}
         for (const role of roles) {
-            if (!names[role.kind]) {
-                names[role.kind] = []
-                kinds.push(role.kind)
+            if (!names[role.kindLabel]) {
+                names[role.kindLabel] = []
+                kinds.push(role.kindLabel)
             }
-            names[role.kind].push(qsTr("a %1").arg(role.name))
+            names[role.kindLabel].push(qsTr("a %1").arg(role.name))
         }
-        const parts = kinds.map(item => qsTr("%1 (%2)").arg(list(names[item])).arg(kind(item, names[item].length)))
+        const parts = kinds.map(item => qsTr("%1 (%2)").arg(list(names[item])).arg(item))
         return qsTr("Needs %1").arg(parts.join("; "))
     }
 
@@ -93,7 +81,7 @@ QtObject {
         case "missing-role":
             return qsTr("Needs %1: no channel chosen").arg(detail[0])
         case "wrong-kind":
-            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(kind(detail[1], 1)).arg(kind(detail[2], 1))
+            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(detail[1]).arg(detail[2])
         case "not-connected":
             return qsTr("%1 is not connected").arg(detail[1])
         case "limits-incomplete":
@@ -102,6 +90,10 @@ QtObject {
             return qsTr("%1 has no limits").arg(detail[0])
         case "output-not-zero":
             return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Number(detail[1]).toFixed(3))
+        case "held":
+            return typeof detail[2] === "number"
+                ? qsTr("%1 held at %2: zero it on the bench").arg(RunWords.heldName(detail[0])).arg(RunWords.reading(detail[2], detail[3] ?? ""))
+                : qsTr("%1 is held: zero it on the bench").arg(RunWords.heldName(detail[0]))
         case "bench-busy":
             return qsTr("The bench is busy")
         case "unknown-experiment":
@@ -126,6 +118,7 @@ QtObject {
         case "limits-incomplete":
         case "no-limits":
         case "output-not-zero":
+        case "held":
         case "bench-busy":
             return "bench" // lint-ok: a code, not shown
         case "run-active":
@@ -219,8 +212,146 @@ QtObject {
             return qsTr("choose one of the list")
         case "unknown-parameter":
             return qsTr("not a parameter of this experiment")
+        case "missing-file":
+            return qsTr("choose a file")
+        case "bad-name":
+            return qsTr("the file name cannot be used")
+        case "wrong-suffix":
+        case "bad-suffix":
+            return qsTr("must be a %1 file").arg(Array.from(detail).join(qsTr(" or ")))
+        case "too-large":
+        case "too-big":
+            return qsTr("larger than %1 kB").arg(String(detail[0]))
+        case "unreadable":
+            return qsTr("cannot be read: %1").arg(String(detail[0] ?? ""))
+        case "not-local":
+            return qsTr("not a file on this computer")
+        case "changed":
+            return qsTr("changed on disk: read it again")
+        case "confirm-problem":  // a field the plugin's summary refused: its own words
+            return Array.from(detail).join(", ")
         default:
             return qsTr("not a valid value")
+        }
+    }
+
+    // A chosen file's size, beside its name: "8 bytes", "2.5 kB", "1.2 MB".
+    function fileSize(bytes) {
+        if (bytes < 1024)
+            return bytes === 1 ? qsTr("1 byte") : qsTr("%1 bytes").arg(String(bytes))
+        if (bytes < 1024 * 1024)
+            return qsTr("%1 kB").arg((bytes / 1024).toFixed(1))
+        return qsTr("%1 MB").arg((bytes / 1024 / 1024).toFixed(1))
+    }
+
+    // The file dialog's filter line for the suffixes a file parameter takes: "Files (*.csv *.txt)".
+    function fileFilter(suffixes) {
+        return qsTr("Files (%1)").arg(Array.from(suffixes ?? []).map(s => "*" + s).join(" "))
+    }
+
+    // ---- the form's roles (Run.experiment.roles, Run.picks): channels, picks, endings.
+
+    // "lockin1 · ref": a channel ("instrument:channel") as people read it.
+    function channelText(channel) {
+        const at = String(channel ?? "").indexOf(":")
+        return at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
+    }
+
+    // The heading of a list role: "Sources (0 to 6)"; no largest count: "Sources (2 or more)".
+    function listHeading(role) {
+        const max = role.max ?? -1
+        if (max < 0)
+            return qsTr("%1 (%2 or more)").arg(role.label).arg(role.min)
+        if (role.min === max)
+            return qsTr("%1 (%2)").arg(role.label).arg(max)
+        return qsTr("%1 (%2 to %3)").arg(role.label).arg(role.min).arg(max)
+    }
+
+    // The row that adds one more pick of a list role: "Add a DC source".
+    function addPick(role) {
+        return qsTr("Add a %1").arg(role.kindLabel)
+    }
+
+    // Under "Add a DC source" while the bench has no channel of the role left.
+    function noFreeChannel() {
+        return qsTr("No free channel.")
+    }
+
+    // The choice that leaves an optional role out.
+    function noPick() {
+        return qsTr("None")
+    }
+
+    function removePick() {
+        return qsTr("Take off")
+    }
+
+    function atEnd() {
+        return qsTr("At the end")
+    }
+
+    // How a pick ends: its channel's endings, "zero" or "hold".
+    function ending(code) {
+        switch (code) {
+        case "zero":
+            return qsTr("Zero")
+        case "hold":
+            return qsTr("Hold")
+        default:
+            return String(code)
+        }
+    }
+
+    // A channel a run left held, on the bench: "held at 0.50 V".
+    function heldAt(held) {
+        return (held.unit ?? "") !== "" ? qsTr("held at %1 %2").arg(held.value).arg(held.unit) : qsTr("held at %1").arg(held.value)
+    }
+
+    // The columns a run writes, under the form: "Writes: gate, X, Y".
+    function writes(columns) {
+        return qsTr("Writes: %1").arg(columns.map(item => item.label).join(", "))
+    }
+
+    // Why a role or one of its picks is wrong, under it; `issue` {code, detail} of `Run.problems`, `role` its
+    // declaration (the counts). Setting codes ("below-min") are the parameters' words.
+    function roleProblem(issue, role) {
+        const detail = issue.detail ?? []
+        switch (issue.code) {
+        case "plugin":
+            return String(detail[0] ?? "")
+        case "not-on-bench":
+            return detail.length > 0 ? qsTr("%1 is not on the bench").arg(Array.from(detail).map(channelText).join(", ")) : qsTr("not on the bench")
+        case "used-twice":
+            return qsTr("this channel is already used")
+        case "too-few":
+            return qsTr("pick at least %1").arg(role.min)
+        case "too-many":
+            return qsTr("pick at most %1").arg(role.max)
+        case "bad-ending":
+            return qsTr("this channel cannot end that way")
+        case "not-picked":
+        case "no-bench-channel":
+            return qsTr("choose a channel")
+        default:
+            return problem(issue)
+        }
+    }
+
+    // A pick slot refused, one sentence (`pageRefusal` hands the role slots here).
+    function pickRefusal(code, detail) {
+        switch (code) {
+        case "not-on-bench":
+            return qsTr("%1 is not on the bench").arg(channelText(Array.isArray(detail) ? detail[0] : detail))
+        case "full":
+            return qsTr("That instrument has its channel already")
+        case "not-optional":
+            return qsTr("That instrument cannot be left out")
+        case "bad-ending":
+            return qsTr("That channel cannot end that way")
+        case "locked":
+            return qsTr("The form cannot be changed while a run goes")
+        default:
+            return qsTr("Something went wrong inside NanoApp")
         }
     }
 
@@ -241,6 +372,24 @@ QtObject {
             return qsTr("No experiment is open")
         case "no-bench":
             return qsTr("The bench is not open")
+        case "confirm-failed":
+            return qsTr("The summary could not be made: %1").arg(detail[0])
+        case "confirm-error":
+            return qsTr("The summary stopped with an error: %1").arg(detail[1] !== "" && detail[1] !== undefined ? detail[1] : detail[0])
+        case "confirm-problem": {
+            // {field, messages} from a refused Start; a hold at the turn gives the messages alone
+            const found = (detail ?? []).map(item => typeof item === "string" ? item
+                : (item.field !== "" ? labelOf(parameters, item.field) + ": " : "") + (item.messages ?? []).join(", "))
+            return qsTr("The summary was refused: %1").arg(found.join("; "))
+        }
+        case "confirm-changed":
+            return qsTr("What it would run changed since it was queued")
+        case "confirming":
+            return qsTr("A summary is already waiting for your answer")
+        case "stale":
+            return qsTr("The form changed while the summary was made: start again")
+        case "no-confirmation":
+            return qsTr("There is no summary to confirm")
         default:
             return ExperimentWords.blocker(blocker)
         }
@@ -253,8 +402,8 @@ QtObject {
 
     // A refusal of the page, as one sentence; `action` the slot refused, `detail` a list or text.
     function pageRefusal(action, code, detail, parameters) {
-        if (action === "start") {
-            const list = Array.isArray(detail) ? detail : [String(detail ?? "")]
+        if (action === "start" || action === "confirmStart") {
+            const list = Array.isArray(detail) ? detail : listOf(detail)
             switch (code) {
             case "run-active":
                 return qsTr("Could not start: a run is going")
@@ -266,6 +415,8 @@ QtObject {
         }
         if (["export", "showFolder", "copyDetails"].includes(action) && code !== "locked")  // lint-ok: actions, not shown
             return RunWords.refusal(action, code, Array.isArray(detail) ? detail.join(" ") : String(detail ?? ""))
+        if (["addPick", "removePick", "movePick", "setPickChannel", "setPickSetting", "setPickEnding"].includes(action)) // lint-ok: actions, not shown
+            return pickRefusal(code, detail)
         if (code === "locked")
             return qsTr("The form cannot be changed while a run goes")
         return qsTr("Something went wrong inside NanoApp")
@@ -409,6 +560,9 @@ QtObject {
         case "failed":
             return qsTr("Failed: %1").arg(held.sentence ?? "")
         case "refused":
+            // a summary that changed is no failure to start: it stands as its own sentence
+            if (held.confirm?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
+                return startLine(held.confirm, parameters)
             return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
         case "not-safe":
             return blocker({ code: "not-safe", detail: [(held.notSafe ?? []).join(", ")] }) // lint-ok: a code, not shown
@@ -419,7 +573,8 @@ QtObject {
         }
     }
 
-    // What stopped a queued run from starting: the blocker, else the first wrong field, else the core's sentence.
+    // What stopped a queued run from starting: the blocker, else the first wrong field, else the summary
+    // (`held.confirm`, worded from its code), else the core's sentence.
     function heldCause(held, parameters) {
         const blockers = held.blockers ?? []
         if (blockers.length > 0)
@@ -427,7 +582,31 @@ QtObject {
         const names = Object.keys(held.problems ?? {})
         if (names.length > 0)
             return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(problem(held.problems[names[0]]))
+        if (held.confirm?.code !== undefined)
+            return startLine(held.confirm, parameters)
         return held.sentence ?? qsTr("Cannot start")
+    }
+
+    // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the
+    // lines only one of the two summaries has, in pairs, at most 6, then "and %n more". `held` is `Queue.held`;
+    // nothing for any other hold.
+    function changedLines(held) {
+        const detail = held.confirm?.detail ?? []
+        if (held.confirm?.code !== "confirm-changed" || detail.length < 2)
+            return []
+        const was = detail[0].filter(line => !detail[1].includes(line))
+        const now = detail[1].filter(line => !detail[0].includes(line))
+        const all = []
+        for (let i = 0; i < Math.max(was.length, now.length); i++) {
+            if (i < was.length)
+                all.push(qsTr("Was: %1").arg(was[i]))
+            if (i < now.length)
+                all.push(qsTr("Now: %1").arg(now[i]))
+        }
+        const shown = all.slice(0, 6)
+        if (all.length > shown.length)
+            shown.push(qsTr("and %n more", "", all.length - shown.length))
+        return shown
     }
 
     // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `leaveReason`).
@@ -441,6 +620,23 @@ QtObject {
 
     function leaveQueueOn() {
         return qsTr("The queue is on; leaving switches it off.")
+    }
+
+    // Channels a run left held (`Run.leaveFacts.held`): leaving closes the bench, which brings every output to zero.
+    function leaveHeld(count) {
+        return qsTr("%n channel(s) are held by a run. Leaving brings them to zero.", "", count)
+    }
+
+    // One of them, as the bench words it: "gate held at 1.200 V" (`item` from `Bench.held`, its value already text).
+    function leaveHeldRow(item) {
+        const name = RunWords.heldName(item.role)
+        return item.value !== "\u2013" ? qsTr("%1 held at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
+            : qsTr("%1 held").arg(name)
+    }
+
+    // The summary of Before this run when the plugin gave no lines.
+    function nothingToConfirm() {
+        return qsTr("Nothing to confirm")
     }
 
     // What "Leave anyway" will do: while stopping it ends the program; once stuck (that did not work) it closes the project regardless.

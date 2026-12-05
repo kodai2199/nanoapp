@@ -158,12 +158,12 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     # so no read still out can put the project's own offers back over it.
     real = experiments_module._read
 
-    def read(*args: Any) -> tuple[list, str]:
-        _, newest = real(*args)
+    def read(*args: Any) -> tuple[list, str, dict]:
+        _, newest, declared = real(*args)
         offer = make_offer(
             plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
         )
-        return [offer], newest
+        return [offer], newest, declared
 
     monkeypatch.setattr(experiments_module, "_read", read)
     screen = opened(runs_screen)
@@ -226,6 +226,24 @@ def test_the_plot_is_drawn_from_the_saved_points(runs_screen: Make) -> None:
     assert screen.prop("runResult", "text") == "Done"
     assert screen.prop("runResult", "detail") == "5 points · 01:04 · safe"
     assert screen.prop("runResult", "tone") == "done"
+
+
+def test_alt_digits_choose_a_plot_from_anywhere_in_the_run_view(
+    runs_screen: Make,
+) -> None:
+    screen = opened(runs_screen)
+    screen.one("backButton").forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    screen.wait(lambda: screen.focus_name() == "backButton", "the back button")
+    screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
+    screen.wait(
+        lambda: screen.prop("runPlot", "accessibleTitle") == "elapsed against vg",
+        "second plot",
+    )
+    screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
+    screen.wait(
+        lambda: screen.prop("runPlot", "accessibleTitle") == "i against vg",
+        "first plot",
+    )
 
 
 def test_with_several_plots_a_chooser_picks_one_and_the_log_switch_follows_it(

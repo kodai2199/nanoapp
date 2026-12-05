@@ -165,7 +165,11 @@ def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
     assert stored.record["state"] == "aborted"
     assert not stored.interrupted_now
     # exactly one safe path: every call once, in order, and the experiment's process is gone
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
+    # an experiment that never started has nothing to make safe: only its `run.end`
+    unstarted = where == "ensure" and how != "stop"
+    assert calls == [("m", "run.begin")] + ([] if unstarted else [("m", "safe")]) + [
+        ("m", "run.end")
+    ]
     assert result.error is None
     assert_no_experiment(rig)
 
@@ -318,7 +322,7 @@ def test_a_ctrl_c_between_two_begins_makes_only_the_first_safe(
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     assert not result.not_safe
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
+    assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
     assert filemeter.voltages(tmp_path / "n") == []
     assert rig.runner._starting is False
 
@@ -333,7 +337,7 @@ def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
     )
     with pytest.raises(Refused, match="n has no limits today"):
         rig.runner.start(exp("sweep"))
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
+    assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
     assert rig.runner.wait(0.1) is None  # no run is left behind
     rig.wait_final()
     assert rig.states() == ["starting", "making safe", "failed"]
@@ -355,19 +359,19 @@ def test_a_refusal_by_the_second_instrument_is_not_a_failure_to_be_safe(make, tm
     assert calls == [
         ("m", "run.begin"),
         ("n", "run.begin"),  # asked, and it said no: it never began
-        ("m", "safe"),
-        ("m", "run.end"),
+        ("m", "run.end"),  # the experiment never started: no `safe`
     ]
     rig.wait_final()
     assert rig.states()[-1] == "failed"
 
 
 @pytest.mark.parametrize("when", ["before", "after"])
-def test_a_ctrl_c_during_the_second_begin_asks_it_to_be_safe_without_blame(
+def test_a_ctrl_c_during_the_second_begin_ends_both_runs_without_safe_or_blame(
     make, tmp_path, when
 ):
     # "before": the request never left, so n has no run: its StaleRun is no failure.
-    # "after": n began and its answer was lost to the Ctrl+C: n is made safe like any other.
+    # "after": n began and its answer was lost to the Ctrl+C: its run ends like the other's.
+    # The experiment never started, so neither is asked to be safe.
     rig = two(make, tmp_path)
     fire = once(raise_ctrl_c)
 
@@ -386,8 +390,6 @@ def test_a_ctrl_c_during_the_second_begin_asks_it_to_be_safe_without_blame(
     assert calls == [
         ("m", "run.begin"),
         ("n", "run.begin"),
-        ("m", "safe"),
-        ("n", "safe"),
         ("m", "run.end"),
         ("n", "run.end"),
     ]
@@ -436,6 +438,16 @@ def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
     def request(self, method, /, **params):
         if method == "start":
             real(self, method, **params)  # the experiment did start ...
+            # ... and moved the gate before the answer was lost
+            self._on_request(
+                "kind.call",
+                {
+                    "run": params["run"],
+                    "name": "gate",
+                    "method": "set_voltage",
+                    "args": [0.0],
+                },
+            )
             raise runner_module.WorkerTimeout(
                 "no answer to start"
             )  # ... we never heard
@@ -451,7 +463,7 @@ def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
     assert rig.states()[-1] == "failed"
 
 
-def test_a_worker_that_dies_during_start_ends_safe(make, tmp_path, monkeypatch):
+def test_a_worker_that_dies_during_start_ends_without_safe(make, tmp_path, monkeypatch):
     rig = make(bench_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
     real = WorkerProcess.check_declared
@@ -464,7 +476,7 @@ def test_a_worker_that_dies_during_start_ends_safe(make, tmp_path, monkeypatch):
     monkeypatch.setattr(WorkerProcess, "check_declared", check_declared)
     with pytest.raises(Refused):
         rig.runner.start(exp("sweep"))
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
+    assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
     rig.wait_final()
     assert rig.states()[-1] == "failed"
     assert rig.runner.wait(0.1) is None and rig.runner._starting is False

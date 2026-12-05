@@ -29,3 +29,10 @@ def test_the_translation_files_are_current() -> None:
         check=False,
     )
     assert done.returncode == 0, done.stderr
+
+
+def test_adding_a_channel_is_worded_with_the_kind_after_a_colon() -> None:
+    """ "Add a %1" takes the kind's label, which keeps its own capitals: Italian says it after a colon."""
+    text = (REPO / "src" / "nanoapp" / "i18n" / "app_it.ts").read_text("utf-8")
+    assert "<translation>Aggiungi: %1</translation>" in text
+    assert "<translation>Aggiungi %1</translation>" not in text

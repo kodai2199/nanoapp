@@ -381,7 +381,9 @@ def test_the_composed_bench_goes_through_the_m2_code_path():
     )
     result = compose({"smu1": meter()}, project).bench
     assert isinstance(result, Bench)
-    assert result.without_limits(["gate", "drain", "nobody"]) == ["smu1:b"]
+    assert result.without_limits_at([result.roles["gate"], result.roles["drain"]]) == [
+        "smu1:b"
+    ]
     assert result.instruments["smu1"].limits_for("a") == {"max_voltage": 25.0}
 
 

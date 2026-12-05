@@ -113,7 +113,16 @@ def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
 def drawn(page_: PageScreen) -> bool:
     plots = page_.run.plots
     want = page_.screen.seams.scene.view.points
-    return all(p["feed"].count == want for p in plots)
+
+    def has(plot: Any) -> bool:  # a family's curves hold the points between them
+        series = plot["series"]
+        if series and all(c["value"] is not None or c["others"] for c in series):
+            return sum(c["feed"].count for c in series) == want
+        if plot["kind"] == "map":  # one cell for each point
+            return plot["feed"].filled == want
+        return plot["feed"].count == want
+
+    return all(has(p) for p in plots)
 
 
 def open_run(make: Make, state: str, **more: Any) -> PageScreen:

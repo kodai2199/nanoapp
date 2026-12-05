@@ -517,6 +517,7 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     wanted = []
     project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
     project.runs.useValues(str(folder))
+    until(lambda: wanted, what="the values")
     assert wanted == [
         (
             "scenarios:scenarios:tagged",
@@ -545,3 +546,34 @@ def test_the_helpers_make_runs_with_the_cores_own_writer(rig) -> None:
         "points.parquet",
         "run.json",
     ]
+
+
+def _record_of_roles(limit_units: dict | None) -> dict:
+    row = {"name": "source", "instrument": "m", "channel": "a"}
+    if limit_units is not None:
+        row["limit_units"] = limit_units
+    limits = {
+        "source": {"max_level": 5.0, "max_voltage": 10.0, "max_frequency": 1000.0}
+    }
+    return {
+        "roles": [row],
+        "instruments": [{"name": "m", "simulated": False, "limits": limits}],
+    }
+
+
+def test_a_limit_takes_its_unit_from_the_record() -> None:
+    from nanoapp.bridges.runs import _roles
+
+    [role] = _roles(_record_of_roles({"max_level": "V", "max_frequency": "Hz"}), set())
+    assert [(i["name"], i["unit"]) for i in role["limitItems"]] == [
+        ("max_level", "V"),
+        ("max_voltage", "V"),  # not in the record: the table of the first-party kinds
+        ("max_frequency", "Hz"),
+    ]
+
+
+def test_an_old_record_without_limit_units_falls_back_to_the_table() -> None:
+    from nanoapp.bridges.runs import _roles
+
+    [role] = _roles(_record_of_roles(None), set())
+    assert [i["unit"] for i in role["limitItems"]] == ["", "V", ""]

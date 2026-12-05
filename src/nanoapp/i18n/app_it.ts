@@ -61,6 +61,20 @@
     </message>
 </context>
 <context>
+    <name>AppLegend</name>
+    <message>
+        <source>Curves</source>
+        <translation>Curve</translation>
+    </message>
+    <message numerus="yes">
+        <source>+%n more</source>
+        <translation>
+            <numerusform>+%n altra</numerusform>
+            <numerusform>+%n altre</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>AppLogView</name>
     <message>
         <source>Log</source>
@@ -76,6 +90,48 @@
     <message>
         <source>Only warnings and errors</source>
         <translation>Solo avvisi ed errori</translation>
+    </message>
+</context>
+<context>
+    <name>AppMap</name>
+    <message>
+        <source>%1 of %2 cells</source>
+        <translation>%1 di %2 celle</translation>
+    </message>
+    <message>
+        <source>Colour scale</source>
+        <translation>Scala dei colori</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Lineare</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>Needs a value above zero</source>
+        <translation>Serve un valore sopra zero</translation>
+    </message>
+    <message>
+        <source>Symmetric</source>
+        <translation>Simmetrica</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n cell(s) not above zero, shown grey</source>
+        <translation>
+            <numerusform>%n cella non sopra zero, mostrata in grigio</numerusform>
+            <numerusform>%n celle non sopra zero, mostrate in grigio</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>This grid has too many cells to draw</source>
+        <translation>Questa griglia ha troppe celle da disegnare</translation>
+    </message>
+    <message>
+        <source>No value yet</source>
+        <translation>Ancora nessun valore</translation>
     </message>
 </context>
 <context>
@@ -115,6 +171,14 @@
         <translation>Altre azioni per questa misura</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Mostra meno</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Mostra altro</translation>
+    </message>
+    <message>
         <source>move</source>
         <translation>sposta</translation>
     </message>
@@ -152,10 +216,56 @@
     </message>
 </context>
 <context>
+    <name>AppWindowButtons</name>
+    <message>
+        <source>Minimize</source>
+        <translation>Riduci a icona</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Ripristina</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>Ingrandisci</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>BeforeRunDialog</name>
+    <message>
+        <source>Before this run</source>
+        <translation>Prima di questa misura</translation>
+    </message>
+    <message>
+        <source>Sample: %1</source>
+        <translation>Campione: %1</translation>
+    </message>
+    <message>
+        <source>Preparing the summary…</source>
+        <translation>Preparazione del riepilogo…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Avvia</translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
         <translation>Nessuno</translation>
+    </message>
+    <message>
+        <source>Take %1 off</source>
+        <translation>Togli %1</translation>
     </message>
     <message>
         <source>Channel</source>
@@ -200,6 +310,79 @@
     <message>
         <source>Set</source>
         <translation>Imposta</translation>
+    </message>
+</context>
+<context>
+    <name>BenchChannelRows</name>
+    <message>
+        <source>Zero</source>
+        <translation>Azzera</translation>
+    </message>
+    <message>
+        <source>+%1</source>
+        <translation>+%1</translation>
+    </message>
+    <message>
+        <source>Zero %1</source>
+        <translation>Azzera %1</translation>
+    </message>
+</context>
+<context>
+    <name>BenchListMember</name>
+    <message>
+        <source>Zero</source>
+        <translation>Azzera</translation>
+    </message>
+    <message>
+        <source>Zero %1</source>
+        <translation>Azzera %1</translation>
+    </message>
+    <message>
+        <source>Move %1 up</source>
+        <translation>Sposta %1 su</translation>
+    </message>
+    <message>
+        <source>Move %1 down</source>
+        <translation>Sposta %1 giù</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fatto</translation>
+    </message>
+    <message>
+        <source>Edit limits</source>
+        <translation>Modifica limiti</translation>
+    </message>
+    <message>
+        <source>Limits of %1</source>
+        <translation>Limiti di %1</translation>
+    </message>
+    <message>
+        <source>Take %1 off</source>
+        <translation>Togli %1</translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation>Lavora senza limiti…</translation>
+    </message>
+</context>
+<context>
+    <name>BenchListRole</name>
+    <message>
+        <source>Used by %1</source>
+        <translation>Usato da %1</translation>
+    </message>
+    <message>
+        <source>At least %1 needed.</source>
+        <translation>Servono almeno %1.</translation>
+    </message>
+    <message>
+        <source>No channel yet.</source>
+        <translation>Nessun canale.</translation>
+    </message>
+    <message>
+        <source>Add channel to %1</source>
+        <translation>Aggiungi un canale a %1</translation>
     </message>
 </context>
 <context>
@@ -287,6 +470,13 @@
     <message>
         <source>search</source>
         <translation>cerca</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) held</source>
+        <translation>
+            <numerusform>%n&#xa0;canale tenuto</numerusform>
+            <numerusform>%n&#xa0;canali tenuti</numerusform>
+        </translation>
     </message>
     <message>
         <source>limits set</source>
@@ -392,14 +582,6 @@
 <context>
     <name>BenchWords</name>
     <message>
-        <source>Source meter</source>
-        <translation>Source meter</translation>
-    </message>
-    <message>
-        <source>Direct commands</source>
-        <translation>Comandi diretti</translation>
-    </message>
-    <message>
         <source>Maximum voltage</source>
         <translation>Tensione massima</translation>
     </message>
@@ -500,12 +682,48 @@
         <translation>%1 e %2</translation>
     </message>
     <message>
+        <source>%1 or more</source>
+        <translation>%1 o più</translation>
+    </message>
+    <message>
+        <source>exactly %1</source>
+        <translation>esattamente %1</translation>
+    </message>
+    <message>
+        <source>%1 to %2</source>
+        <translation>da %1 a %2</translation>
+    </message>
+    <message>
         <source>Used by %1</source>
         <translation>Usato da %1</translation>
     </message>
     <message>
+        <source>Add a %1</source>
+        <translation>Aggiungi: %1</translation>
+    </message>
+    <message>
+        <source>Full: at most %1.</source>
+        <translation>Pieno: al massimo %1.</translation>
+    </message>
+    <message>
+        <source>No free channel.</source>
+        <translation>Nessun canale libero.</translation>
+    </message>
+    <message>
+        <source>held at %1</source>
+        <translation>mantenuto a %1</translation>
+    </message>
+    <message>
         <source>%1: only for %2</source>
         <translation>%1: solo per %2</translation>
+    </message>
+    <message>
+        <source>%1 needs %2: choose its channel.</source>
+        <translation>%1 richiede %2: scegli il suo canale.</translation>
+    </message>
+    <message>
+        <source>%1 need %2: choose its channel.</source>
+        <translation>%1 richiedono %2: scegli il suo canale.</translation>
     </message>
     <message>
         <source>%1 needs %2: choose the channel for each.</source>
@@ -620,6 +838,10 @@
         <translation>%1 non è a zero</translation>
     </message>
     <message>
+        <source>%1 needs at least %2</source>
+        <translation>%1 richiede almeno %2</translation>
+    </message>
+    <message>
         <source>bringing outputs to zero</source>
         <translation>uscite a zero in corso</translation>
     </message>
@@ -684,6 +906,14 @@
     <message>
         <source>The list of instruments could not be read. A copy is kept in %1.</source>
         <translation>Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1.</translation>
+    </message>
+    <message>
+        <source>Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.</source>
+        <translation>Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambia uno dei due.</translation>
+    </message>
+    <message>
+        <source>%1 is one channel in one experiment and a list in another. Change one of them.</source>
+        <translation>%1 è un canale in un esperimento e un elenco in un altro. Cambia uno dei due.</translation>
     </message>
     <message>
         <source>%1 is declared as two different kinds: %2.</source>
@@ -1039,18 +1269,6 @@
 <context>
     <name>ExperimentWords</name>
     <message>
-        <source>source meter</source>
-        <translation>source meter</translation>
-    </message>
-    <message>
-        <source>source meters</source>
-        <translation>source meter</translation>
-    </message>
-    <message>
-        <source>direct commands</source>
-        <translation>comandi diretti</translation>
-    </message>
-    <message>
         <source>Needs no instrument</source>
         <translation>Non serve nessuno strumento</translation>
     </message>
@@ -1127,6 +1345,14 @@
     <message>
         <source>%1 is at %2 V: bring outputs to zero first</source>
         <translation>%1 è a %2 V: porta prima le uscite a zero</translation>
+    </message>
+    <message>
+        <source>%1 held at %2: zero it on the bench</source>
+        <translation>%1 mantenuto a %2: azzeralo dal banco</translation>
+    </message>
+    <message>
+        <source>%1 is held: zero it on the bench</source>
+        <translation>%1 è mantenuto: azzeralo dal banco</translation>
     </message>
     <message>
         <source>The bench is busy</source>
@@ -1245,8 +1471,144 @@
         <translation>non è un parametro di questo esperimento</translation>
     </message>
     <message>
+        <source>choose a file</source>
+        <translation>scegli un file</translation>
+    </message>
+    <message>
+        <source>the file name cannot be used</source>
+        <translation>il nome del file non può essere usato</translation>
+    </message>
+    <message>
+        <source>must be a %1 file</source>
+        <translation>deve essere un file %1</translation>
+    </message>
+    <message>
+        <source> or </source>
+        <translation> o </translation>
+    </message>
+    <message>
+        <source>larger than %1 kB</source>
+        <translation>più grande di %1 kB</translation>
+    </message>
+    <message>
+        <source>cannot be read: %1</source>
+        <translation>non si può leggere: %1</translation>
+    </message>
+    <message>
+        <source>not a file on this computer</source>
+        <translation>non è un file su questo PC</translation>
+    </message>
+    <message>
+        <source>changed on disk: read it again</source>
+        <translation>cambiato sul disco: rileggilo</translation>
+    </message>
+    <message>
         <source>not a valid value</source>
         <translation>non è un valore valido</translation>
+    </message>
+    <message>
+        <source>1 byte</source>
+        <translation>1 byte</translation>
+    </message>
+    <message>
+        <source>%1 bytes</source>
+        <translation>%1 byte</translation>
+    </message>
+    <message>
+        <source>%1 kB</source>
+        <translation>%1 kB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>Files (%1)</source>
+        <translation>File (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (%2 or more)</source>
+        <translation>%1 (%2 o più)</translation>
+    </message>
+    <message>
+        <source>%1 (%2 to %3)</source>
+        <translation>%1 (da %2 a %3)</translation>
+    </message>
+    <message>
+        <source>Add a %1</source>
+        <translation>Aggiungi: %1</translation>
+    </message>
+    <message>
+        <source>No free channel.</source>
+        <translation>Nessun canale libero.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nessuno</translation>
+    </message>
+    <message>
+        <source>At the end</source>
+        <translation>Alla fine</translation>
+    </message>
+    <message>
+        <source>Zero</source>
+        <translation>Azzera</translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation>Mantieni</translation>
+    </message>
+    <message>
+        <source>held at %1 %2</source>
+        <translation>mantenuto a %1 %2</translation>
+    </message>
+    <message>
+        <source>held at %1</source>
+        <translation>mantenuto a %1</translation>
+    </message>
+    <message>
+        <source>Writes: %1</source>
+        <translation>Scrive: %1</translation>
+    </message>
+    <message>
+        <source>%1 is not on the bench</source>
+        <translation>%1 non è sul banco</translation>
+    </message>
+    <message>
+        <source>not on the bench</source>
+        <translation>non è sul banco</translation>
+    </message>
+    <message>
+        <source>this channel is already used</source>
+        <translation>questo canale è già usato</translation>
+    </message>
+    <message>
+        <source>pick at least %1</source>
+        <translation>scegline almeno %1</translation>
+    </message>
+    <message>
+        <source>pick at most %1</source>
+        <translation>scegline al massimo %1</translation>
+    </message>
+    <message>
+        <source>this channel cannot end that way</source>
+        <translation>questo canale non può finire così</translation>
+    </message>
+    <message>
+        <source>choose a channel</source>
+        <translation>scegli un canale</translation>
+    </message>
+    <message>
+        <source>That instrument has its channel already</source>
+        <translation>Quello strumento ha già il suo canale</translation>
+    </message>
+    <message>
+        <source>That instrument cannot be left out</source>
+        <translation>Quello strumento non può essere escluso</translation>
+    </message>
+    <message>
+        <source>That channel cannot end that way</source>
+        <translation>Quel canale non può finire così</translation>
     </message>
     <message>
         <source>%1 is not valid</source>
@@ -1259,6 +1621,34 @@
     <message>
         <source>The bench is not open</source>
         <translation>Il banco di misura non è aperto</translation>
+    </message>
+    <message>
+        <source>The summary could not be made: %1</source>
+        <translation>Non è stato possibile preparare il riepilogo: %1</translation>
+    </message>
+    <message>
+        <source>The summary stopped with an error: %1</source>
+        <translation>Il riepilogo si è fermato con un errore: %1</translation>
+    </message>
+    <message>
+        <source>The summary was refused: %1</source>
+        <translation>Il riepilogo è stato rifiutato: %1</translation>
+    </message>
+    <message>
+        <source>What it would run changed since it was queued</source>
+        <translation>Quello che eseguirebbe è cambiato da quando è in coda</translation>
+    </message>
+    <message>
+        <source>A summary is already waiting for your answer</source>
+        <translation>Un riepilogo aspetta già la tua risposta</translation>
+    </message>
+    <message>
+        <source>The form changed while the summary was made: start again</source>
+        <translation>Il modulo è cambiato mentre si preparava il riepilogo: ricomincia</translation>
+    </message>
+    <message>
+        <source>There is no summary to confirm</source>
+        <translation>Non c’è nessun riepilogo da confermare</translation>
     </message>
     <message>
         <source>Could not start: a run is going</source>
@@ -1405,6 +1795,10 @@
         <translation>Quell&apos;esperimento non c&apos;è più: aggiorna</translation>
     </message>
     <message>
+        <source>Take off</source>
+        <translation>Togli</translation>
+    </message>
+    <message>
         <source>Could not add to the queue: %1</source>
         <translation>Non è stato possibile aggiungere alla coda: %1</translation>
     </message>
@@ -1445,6 +1839,21 @@
         <translation>Non si può avviare: %1</translation>
     </message>
     <message>
+        <source>Was: %1</source>
+        <translation>Prima: %1</translation>
+    </message>
+    <message>
+        <source>Now: %1</source>
+        <translation>Ora: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more</source>
+        <translation>
+            <numerusform>e %n riga in più</numerusform>
+            <numerusform>e %n righe in più</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>A run is going: %1. Stop it and leave?</source>
         <translation>Una misura è in corso: %1. Fermarla e uscire?</translation>
     </message>
@@ -1458,6 +1867,25 @@
     <message>
         <source>The queue is on; leaving switches it off.</source>
         <translation>La coda è attiva; uscendo viene disattivata.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) are held by a run. Leaving brings them to zero.</source>
+        <translation>
+            <numerusform>%n&#xa0;canale è mantenuto da una misura. Uscendo viene azzerato.</numerusform>
+            <numerusform>%n&#xa0;canali sono mantenuti da una misura. Uscendo vengono azzerati.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 held at %2</source>
+        <translation>%1 mantenuto a %2</translation>
+    </message>
+    <message>
+        <source>%1 held</source>
+        <translation>%1 mantenuto</translation>
+    </message>
+    <message>
+        <source>Nothing to confirm</source>
+        <translation>Niente da confermare</translation>
     </message>
     <message>
         <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
@@ -3126,6 +3554,14 @@
         <translation>Scegli prima un modello.</translation>
     </message>
     <message>
+        <source>%1 is held at %2: zero it on the bench first.</source>
+        <translation>%1 è mantenuto a %2: azzeralo prima dal banco.</translation>
+    </message>
+    <message>
+        <source>%1 is held: zero it on the bench first.</source>
+        <translation>%1 è mantenuto: azzeralo prima dal banco.</translation>
+    </message>
+    <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
         <translation>Il numero di misure è cambiato mentre decidevi (ora %1). Non è stato rimosso nulla: controlla di nuovo e conferma ancora.</translation>
     </message>
@@ -3479,6 +3915,40 @@
     </message>
 </context>
 <context>
+    <name>RunFileField</name>
+    <message>
+        <source>Choose…</source>
+        <translation>Scegli…</translation>
+    </message>
+    <message>
+        <source>No file chosen</source>
+        <translation>Nessun file scelto</translation>
+    </message>
+    <message>
+        <source>%1 changed on disk</source>
+        <translation>%1 è cambiato sul disco</translation>
+    </message>
+    <message>
+        <source>Read again</source>
+        <translation>Rileggi</translation>
+    </message>
+    <message>
+        <source>Choose a file</source>
+        <translation>Scegli un file</translation>
+    </message>
+</context>
+<context>
+    <name>RunGroupHeading</name>
+    <message>
+        <source>Show less</source>
+        <translation>Mostra meno</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Mostra altro</translation>
+    </message>
+</context>
+<context>
     <name>RunInstrumentsCard</name>
     <message>
         <source>Instruments</source>
@@ -3542,8 +4012,16 @@
         <translation>Grafico</translation>
     </message>
     <message>
+        <source>Logarithmic x axis</source>
+        <translation>Asse x logaritmico</translation>
+    </message>
+    <message>
         <source>Logarithmic scale</source>
         <translation>Scala logaritmica</translation>
+    </message>
+    <message>
+        <source>Logarithmic y axis</source>
+        <translation>Asse y logaritmico</translation>
     </message>
     <message>
         <source>Details</source>
@@ -3552,6 +4030,13 @@
     <message>
         <source>Copy details</source>
         <translation>Copia i dettagli</translation>
+    </message>
+</context>
+<context>
+    <name>RunRolesCard</name>
+    <message>
+        <source>Channels</source>
+        <translation>Canali</translation>
     </message>
 </context>
 <context>
@@ -3769,6 +4254,18 @@
         </translation>
     </message>
     <message>
+        <source>%1, %2</source>
+        <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>Others</source>
+        <translation>Altri</translation>
+    </message>
+    <message>
+        <source>%1 against %2 and %3</source>
+        <translation>%1 in funzione di %2 e %3</translation>
+    </message>
+    <message>
         <source>open the run</source>
         <translation>aprire la misura</translation>
     </message>
@@ -3959,6 +4456,14 @@
     <message>
         <source>Exit code</source>
         <translation>Codice di uscita</translation>
+    </message>
+    <message>
+        <source>%1 held at %2</source>
+        <translation>%1 mantenuto a %2</translation>
+    </message>
+    <message>
+        <source>%1 held</source>
+        <translation>%1 mantenuto</translation>
     </message>
     <message>
         <source>Exported: %1</source>

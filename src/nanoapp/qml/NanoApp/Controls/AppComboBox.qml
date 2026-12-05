@@ -80,9 +80,12 @@ ColumnLayout {
         Accessible.name: root.accessibleName !== "" ? root.accessibleName : displayText
         Accessible.description: displayText
 
+        // The owner's `currentValue` binding drives what shows (not assigned here, that
+        // would cut it): a value the owner takes arrives through it, one it refuses or
+        // reverts goes back to what it holds.
         onActivated: index => {
-            root.currentValue = valueAt(index)
-            root.activated(root.currentValue)
+            root.activated(valueAt(index))
+            Qt.callLater(root.syncIndex)
         }
 
         // Alt+Down opens the list (so do Up and Down, with `arrowsOpen`).

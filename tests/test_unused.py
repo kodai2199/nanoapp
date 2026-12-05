@@ -37,6 +37,7 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.yName": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.yUnit": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.logY": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.logX": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.clear": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.autoXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.flush": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
@@ -56,6 +57,30 @@ for _member in ("unavailable runTitle noLimits simulated ended useValues").split
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"
     )
+
+for _member in (
+    "Run.pluginError Run.useValuesWithRoles Queue.busy Queue.seriesTargets"
+).split():
+    MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
+
+for _member in (
+    "append clear flush cell at atFraction columns rows xs ys filled zRange hidden "
+    "skipped off dropped scale xName xUnit yName yUnit zName zUnit"
+).split():
+    MEMBERS[f"MapFeed.{_member}"] = (
+        "MapFeed is made in QML by the map item (M6.4 step 8); its members are read there"
+    )
+
+for _member in (
+    "feed colourScale dark xTicks yTicks zTicks zRange xTitle yTitle zTitle render "
+    "reading readingAt drawn"
+).split():
+    MEMBERS[f"MapItem.{_member}"] = (
+        "MapItem is made in QML by AppMap, which reads it through its id (M6.4 step 8)"
+    )
+MEMBERS["MapBar.colourScale"] = (
+    "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
+)
 
 
 def words(text: str) -> set[str]:

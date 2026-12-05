@@ -264,7 +264,7 @@ def test_the_warning_asks_in_words_with_cancel_focused(bench_screen: Make) -> No
     assert "whatever voltage an experiment asks, in one jump" in dialog.property(
         "message"
     )
-    assert "smu1·a" in dialog.property("message")
+    assert "smu1 · a" in dialog.property("message")
     assert screen.shown.focus_item().property("text") == "Cancel"
     confirm = screen.one("confirmButton")
     assert confirm.property("text") == "Available in 7 s"

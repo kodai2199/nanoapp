@@ -69,8 +69,10 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
                     "value": 0.1,
                     "unit": "V",
                     "text": "0.1",
+                    "kind": "parameter",
                 }
             ],
+            "confirmation": [],
             "next": True,
         },
         {
@@ -85,8 +87,10 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
                     "value": 0.25,
                     "unit": "V",
                     "text": "0.25",
+                    "kind": "parameter",
                 }
             ],
+            "confirmation": [],
             "next": False,
         },
     ]

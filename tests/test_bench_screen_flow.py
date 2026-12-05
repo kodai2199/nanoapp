@@ -255,6 +255,12 @@ class Flow:
             self.click("closeSettings")
         self.wait(lambda: self.closed("settingsSheet"), "the settings closed")
 
+    def rows_in_order(self) -> bool:
+        """Whether the found rows, top to bottom, are the ones `Bench.found` lists, in its order."""
+        wanted = [(f["driver"], f["address"]) for f in self.bench.found]
+        shown = [r.property("modelData") for r in self.visible("foundRow")]
+        return wanted == [(m["driver"], m["address"]) for m in shown]
+
     def add_instrument(self, keys: bool) -> None:
         if keys:
             self.ctrl(Qt.Key.Key_I)
@@ -270,13 +276,35 @@ class Flow:
             SLOW,
         )
         self.shown.settle()
+        # The rows are counted and clicked by where they sit, so wait until they sit in the order
+        # found: rows that came in above one that was laid out are placed a frame later, and on a
+        # slow machine a count taken before that sends the keys to the wrong control (Cancel).
+        self.wait(self.rows_in_order, "the found rows laid out in the order found")
+        # The rows come in the order the plugins answered, which varies from run to
+        # run; only the source meter's SIM::1 can take the roles, so it is the one picked.
+        row = [f["address"] for f in self.bench.found].index("SIM::1")
         if keys:
             self.tab_to(lambda: self.focus_in("foundRow"), "the found row")
+            # The focus stays on the row that had it when the search finds more rows above
+            # it, so it is not always on the first: count from the row that has it.
+            focused = [
+                i
+                for i, r in enumerate(self.visible("foundRow"))
+                if r.property("activeFocus")
+            ]
+            assert len(focused) == 1, focused
+            # the rows take focus in the order they are listed
+            back = row < focused[0]
+            for _ in range(abs(row - focused[0])):
+                if back:
+                    self.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+                else:
+                    self.key(Qt.Key.Key_Tab)
             self.key(Qt.Key.Key_Space)
             self.tab_to(lambda: self.focus_in("instrumentNameInput"), "the name field")
             self.key(Qt.Key.Key_Return)
         else:
-            self.click("foundRow")
+            self.click("foundRow", row)
             self.click("addConfirm")
         self.wait(lambda: len(self.bench.instruments) == 1, "the instrument is added")
         self.wait(lambda: self.closed("addInstrumentSheet"), "the sheet closed")

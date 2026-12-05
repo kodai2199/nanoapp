@@ -1,0 +1,47 @@
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+// The heading of a group of parameters: its name, and "Show more" while it is folded or "Show less"
+// while it is open. Space or Enter on the button (or a click) asks for the change; the card folds.
+ColumnLayout {
+    id: root
+
+    property string label
+    property bool open: true
+
+    signal foldAsked
+
+    objectName: "groupHeader"
+    spacing: Theme.space2
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+
+    Rectangle {
+        implicitHeight: Theme.borderWidth
+        color: Theme.divider
+        Layout.fillWidth: true
+    }
+    RowLayout {
+        spacing: Theme.space2
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+
+        AppLabel {
+            objectName: "groupHeading"
+            text: root.label
+            role: "strong"
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+        }
+        AppButton {
+            objectName: "groupToggle"
+            text: root.open ? qsTr("Show less") : qsTr("Show more")
+            Accessible.description: root.label
+            variant: "quiet"
+            small: true
+            onClicked: root.foldAsked()
+        }
+    }
+}

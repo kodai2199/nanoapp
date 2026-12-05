@@ -606,6 +606,13 @@ if os.environ["EARLY_CTRL_C"] == "unsafe":
     def ask(self, run, name):
         raise RemoteError("Broken", "the output cannot be set to zero")
     runner.Runner._ask_safe = ask
+    # an experiment that never started has nothing to make safe, but an instrument it
+    # routed a call to: let the run have routed one before its start failed
+    real_init = runner._Run.__init__
+    def init(self, *args, **kwargs):
+        real_init(self, *args, **kwargs)
+        self.routed.add("m")
+    runner._Run.__init__ = init
 real = environments.ensure
 environments.ensure = lambda name, *a, **k: ensure(name) if name == "scenarios" else real(name, *a, **k)
 sys.exit(cli.main())

@@ -63,6 +63,9 @@ _SAME_MESSAGE = "the sheet shows the refusal of the data folder already, and the
 # dialog open over the window, which the off-screen platform cannot show or close.
 NOT_CLICKED: dict[str, str] = {
     "changeFolder": "opens the system's folder dialog",
+    "windowMinimize": "would minimize the test window",
+    "windowMaximize": "would change the test window's size",
+    "windowClose": "would close the test window",
 }
 
 # (view or "*", object name) -> why a click on it shows nothing the test can see.
@@ -74,7 +77,7 @@ EXEMPT: dict[tuple[str, str], str] = {
     ("settings-message", "openFolder"): _SAME_MESSAGE,
 }
 for _view in (
-    "run-form run-form-blocked run-form-away queue-idle queue-held-stopped queue-held-refused queue-held-failed queue-held-notsafe queue-held-point"
+    "run-form run-form-blocked run-form-away run-lockin-form run-confirm-form queue-idle queue-confirm queue-held-stopped queue-held-refused queue-held-failed queue-held-notsafe queue-held-point"
 ).split():
     EXEMPT[(_view, "defaultsButton")] = (
         "the form of this view already holds the defaults: there is nothing to put back"
@@ -145,6 +148,31 @@ def _topmost(item: QQuickItem, point: QPointF) -> QQuickItem | None:
     return None
 
 
+def _shown_by_hover(item: QQuickItem) -> bool:
+    """True for the "more" button of a row or card: it is enabled only while the pointer or the
+    keyboard is on its row, so whether it is enabled when listed depends on where the pointer
+    last was. A user hovers the row first; the walk does the same (`_hover`)."""
+    row = item.parentItem()
+    return (
+        item.objectName() == "moreButton"
+        and row is not None
+        and row.property("hasMenu") is True
+    )
+
+
+def _hover(window: Any, item: QQuickItem) -> None:
+    """Move the pointer onto the row of a "more" button, until the button is enabled."""
+    if item.isEnabled() or not _shown_by_hover(item):
+        return
+    row = item.parentItem()
+    centre = row.mapToScene(QPointF(row.width() / 2, row.height() / 2)).toPoint()
+    QTest.mouseMove(window, centre)
+    deadline = time.monotonic() + EFFECT_SECONDS
+    while not item.isEnabled() and time.monotonic() < deadline:
+        QGuiApplication.processEvents()
+        time.sleep(0.02)
+
+
 def _candidates(window: Any) -> list[tuple[Candidate, QQuickItem]]:
     """Every visible, enabled item with a click handler, in tree order, with a key that lasts a run."""
     seen: dict[str, int] = {}
@@ -156,7 +184,7 @@ def _candidates(window: Any) -> list[tuple[Candidate, QQuickItem]]:
         ordinal = seen[name] = seen.get(name, -1) + 1
         if (
             item.isVisible()
-            and item.isEnabled()
+            and (item.isEnabled() or _shown_by_hover(item))
             and item.width() > 0
             and item.height() > 0
         ):
@@ -365,6 +393,7 @@ class Visit:
             item = _locate(window, key)
             if item is None:
                 continue
+            _hover(window, item)
             point = _spot(window, item)
             if isinstance(point, str):
                 _reveal(item)
@@ -372,6 +401,7 @@ class Visit:
                 item = _locate(window, key)
                 if item is None:
                     continue
+                _hover(window, item)
                 point = _spot(window, item)
             if isinstance(point, str):
                 if (

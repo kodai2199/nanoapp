@@ -801,3 +801,17 @@ def test_settings_other_language_round_trips_and_falls_back_alone(
     settings = Settings.from_json(data, name="a")
     assert settings == Settings(name="a", language="fr")
     assert "other_language" in caplog.records[-1].getMessage()
+
+
+def test_a_run_summary_names_the_experiment_entry_of_its_record(
+    datafolder: DataFolder,
+) -> None:
+    user = datafolder.create_user("Giulio")
+    _make_run(
+        user.folder / "a",
+        experiment={"entry": "tc:tc:curve", "name": "Transfer curve"},
+    )
+    _make_run(user.folder / "b")  # a record with no entry
+    by_folder = {s.folder.name: s for s in datafolder.runs(user.folder)}
+    assert by_folder["a"].entry == "tc:tc:curve"
+    assert by_folder["b"].entry == ""

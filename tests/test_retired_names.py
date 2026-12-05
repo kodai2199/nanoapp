@@ -74,6 +74,8 @@ SKIPPED_FOLDERS = {
     "build",
     "dist",
 }
+# Built output, gitignored and absent on a clean checkout: its words come from `guide/`, which is searched.
+GENERATED = ("src/nanoapp/guide",)
 # The pages that list the retired names are the one place they are written on purpose.
 LISTS_THEM = {
     "specs/m6_words.html": "the glossary: it names every retired name to retire it",
@@ -150,6 +152,80 @@ ALLOWED: list[Allowed] = [
         r"USERPROFILE|userprofile|\bprofile\b",
         "Windows' own user profile folder (`USERPROFILE`), which holds Documents",
     ),
+    Allowed(
+        r"\.py$",
+        r"\.groups\(\)",
+        "the match method of the standard library's `re` (`match.groups()`)",
+    ),
+    Allowed(
+        r"^guide/(en|it)/write/",
+        r"dependency-groups|`dev` group|gruppo `dev`",
+        "uv's dependency groups (`[dependency-groups]`, the `dev` group): the tool's word, in the SDK pages",
+    ),
+    # A form's parameters sit under a heading, a "group" (M6.4 F10: `Param(group=...)`, `Group(text,
+    # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
+    # project sense of the word.
+    Allowed(
+        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|__init__)\.py|public_names\.txt|"
+        r"tests/test_(params|settings|file_param|group_folded)\.py)$",
+        r"(?i)group",
+        "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
+    ),
+    Allowed(
+        r"^guide/(en|it)/(use/experiments|write/(form|reference))\.md$",
+        r"(?i)group|gruppo|gruppi",
+        "a form's parameter group in the guide's form pages (M6.4 F10), not the retired project sense",
+    ),
+    Allowed(
+        r"^packages/nanoapp-core/tests/plugins/lockin-sweep/(lockin_sweep\.py|pyproject\.toml)$",
+        r"\bgroup\s*=",
+        "a test plugin's parameter group: `Param(group=...)` and the manifest key `group` (M6.4 F10)",
+    ),
+    Allowed(
+        r"^packages/nanoapp-core/tests/test_lockin_sweep_labels\.py$",
+        r"(?i)group",
+        "the lock-in sweep's parameter group and the manifest key `group` (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/_run_fake\.py$",
+        r"\"group\":|parameter groups",
+        "the manifest key `group` of a parameter, as the run fake's form gives it (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/bridges/run\.py$",
+        r"(?i)\bgroups?\b|_groups?\b|_group_name",
+        "the form's parameter groups and the key `group` the Run bridge sends to QML (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/bridges/experiments\.py$",
+        r"settings and groups",
+        "the form's parameter groups, part of the manifest block the bridge reads (M6.4 F10)",
+    ),
+    Allowed(
+        r"^tests/test_bridges_run_(roles|form)\.py$",
+        r"(?i)group",
+        "the form's parameter groups and the key `group` of a parameter (M6.4 F10)",
+    ),
+    Allowed(
+        r"^specs/(m6_4_[^/]*|roadmap)\.html$",
+        r"(?i)\bgroups?\b",
+        "M6.4's groups: headings a form collects its parameters under (F10), not a line of work",
+    ),
+    Allowed(
+        r"^src/nanoapp/qml/NanoApp/Screens/(RunParametersCard|RunGroupHeading|ExperimentPage)\.qml$",
+        r"(?i)group|folds?\b",
+        "the form's parameter groups: the headings that fold, `Run.experiment.groups` (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/i18n/app_(en|it)\.ts$",
+        r"<name>RunGroupHeading</name>",
+        "the translation context of the file RunGroupHeading.qml (M6.4 F10)",
+    ),
+    Allowed(
+        r"^tests/test_experiment_page_params_m64\.py$",
+        r"(?i)group",
+        "the form's parameter groups and the key `group` of a parameter (M6.4 F10)",
+    ),
 ]
 
 
@@ -168,6 +244,7 @@ def _files(root: Path) -> list[Path]:
         root / "packages",
         root / "plugins",
         root / "tests",
+        root / "guide",
         root / "README.md",
         root / "bench.example.toml",
         root / ".github",
@@ -181,6 +258,8 @@ def _files(root: Path) -> list[Path]:
             for path in sorted(spot.rglob("*")):
                 parts = set(path.relative_to(spot).parts)
                 if parts & SKIPPED_FOLDERS or not path.is_file():
+                    continue
+                if path.relative_to(root).as_posix().startswith(GENERATED):
                     continue
                 if path.suffix in SOURCE_SUFFIXES or path.suffix == ".yml":
                     found.append(path)

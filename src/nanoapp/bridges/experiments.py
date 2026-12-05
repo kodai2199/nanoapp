@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import environments
+from nanoapp_core.declared import sdk_kind_label
 from nanoapp_core.experiments import Blocker, Offer
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
@@ -44,22 +45,53 @@ def _plain(value: object) -> Any:
     return value
 
 
-def _blocker(blocker: Blocker) -> dict[str, Any]:
-    return {"code": blocker.code, "detail": _plain(blocker.detail)}
+def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> str:
+    """The words of a kind in the app's language: the SDK's label for a kind it ships, else
+    the label a driver plugin declares (`labels`, from the core's offer), else the name."""
+    return (
+        in_language(sdk_kind_label(kind) or (labels or {}).get(kind), language) or kind
+    )
+
+
+def blocker_detail(
+    blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
+) -> Any:
+    """A blocker's detail as plain data; a `wrong-kind` one (role, found, wanted) names the
+    kinds in words (`labels`: the offer's `kind_labels`)."""
+    detail = _plain(blocker.detail)
+    if blocker.code == "wrong-kind":
+        detail = [
+            detail[0],
+            *(_kind_label(str(k), language, labels) for k in detail[1:]),
+        ]
+    return detail
+
+
+def _blocker(
+    blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    return {"code": blocker.code, "detail": blocker_detail(blocker, language, labels)}
 
 
 def _offer_map(
     offer: Offer, preparing: Mapping[str, float], language: str
 ) -> dict[str, Any]:
     """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
-    blockers = [_blocker(b) for b in offer.blockers]
+    blockers = [_blocker(b, language, offer.kind_labels) for b in offer.blockers]
     building = offer.plugin in preparing
     return {
         "ref": offer.ref,
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "version": offer.version,
-        "roles": [{"name": name, "kind": kind} for name, kind in offer.roles],
+        "roles": [
+            {
+                "name": name,
+                "kind": kind,
+                "kindLabel": _kind_label(kind, language, offer.kind_labels),
+            }
+            for name, kind in offer.roles
+        ],
         # the declared labels, for a run of this experiment opened in Runs
         "parameters": [
             {
@@ -81,8 +113,9 @@ def _offer_map(
 
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any
-) -> tuple[list, str]:
-    """The offers, and the experiment of the project's newest run, as a name ("" when none)."""
+) -> tuple[list, str, dict[str, Mapping]]:
+    """The offers, the experiment of the project's newest run, as a name ("" when none), and the
+    manifest block of each experiment that can be read (the form's roles, settings and groups)."""
     offers = list(control.offers())
     newest = ""
     if project_folder is not None:
@@ -91,7 +124,13 @@ def _read(
             newest = plain_text(
                 max(runs, key=lambda run: (run.started, run.folder.name)).experiment
             )
-    return offers, newest
+    declared: dict[str, Mapping] = {}
+    ask = getattr(control, "declared", None)
+    for offer in offers if ask is not None else ():
+        block = None if offer.problem else ask(offer.ref)
+        if block is not None:
+            declared[offer.ref] = block
+    return offers, newest, declared
 
 
 def _safely(action: str) -> Callable:
@@ -141,6 +180,7 @@ class Experiments(Bridge):
         self._hub = bench.hub
         self._offers: list[dict[str, Any]] = []
         self._found: dict[str, Offer] = {}
+        self._declared: dict[str, Mapping] = {}
         self._last_used = ""
         self._loading = False
         self._preparing: dict[str, float] = {}
@@ -148,10 +188,13 @@ class Experiments(Bridge):
         self._token = 0
         self._running = False  # a job reads the offers
         self._again = False  # the offers changed again meanwhile
+        self._listed = False  # the offers of this control were read once
         self._jobs: set[Job] = set()
         self._shut = False
         # Set by the Run bridge: called with the offer that `open` chose.
         self.on_open: Callable[[Offer], None] | None = None
+        # Set by the Run bridge: called when a read of the offers ends, changed or not.
+        self.on_listed: Callable[[], None] | None = None
         self.clock: Callable[[], float] = time.time
         self._feed = Feed(self._on_job, self)
         self._timer = QTimer(self)
@@ -183,9 +226,15 @@ class Experiments(Bridge):
         """The core's offer for `ref` as last read (Python side, for the Run bridge)."""
         return self._found.get(ref)
 
+    def declared(self, ref: str) -> Mapping | None:
+        """The manifest block of the experiment `ref` as last read (None: unknown or unreadable;
+        Python side, for the Run bridge: the form's roles, settings and groups)."""
+        return self._declared.get(ref)
+
     # Following the bench.
 
     def _control_moved(self, *unused: object) -> None:
+        self._listed = False
         if self._hub.control is None:
             self._token += 1
             self._set_offers([], {}, "")
@@ -237,7 +286,9 @@ class Experiments(Bridge):
         data_folder = self._context.data_folder
         self._token += 1
         self._running = True
-        self._set_loading(not self._offers)
+        # "Reading" shows only until the first read: a later one (the bench changed) keeps the
+        # empty state, which would otherwise flicker away under the user's click
+        self._set_loading(not self._offers and not self._listed)
         self._jobs.add(
             launch(
                 self._feed,
@@ -259,11 +310,19 @@ class Experiments(Bridge):
             self.loadingChanged.emit()
 
     def _set_offers(
-        self, found: list[Offer], preparing: Mapping[str, float], newest: str
+        self,
+        found: list[Offer],
+        preparing: Mapping[str, float],
+        newest: str,
+        declared_moved: bool = False,
     ) -> None:
         maps = [_offer_map(offer, preparing, self._context.language) for offer in found]
-        self._found = {offer.ref: offer for offer in found}
-        if maps != self._offers:
+        fresh = {offer.ref: offer for offer in found}
+        # the map holds a few of an offer's fields: a change in the rest (a range, a default, a
+        # role's settings, `confirm`) is a change too, for the form open on it
+        moved = declared_moved or fresh != self._found
+        self._found = fresh
+        if maps != self._offers or moved:
             self._offers = maps
             self.offersChanged.emit()
         last = next(
@@ -286,13 +345,19 @@ class Experiments(Bridge):
         self._running = False
         again, self._again = self._again, False
         if self._hub.control is not None and job.key == self._token:
-            self._set_loading(False)
             if job.error is not None:
                 log.error("The offers were not read: %s", job.error)
                 self.refused.emit("reload", "internal", _one_line(job.error))
             else:
-                offers, newest = job.outcome
-                self._set_offers(offers, self._preparing, newest)
+                offers, newest, declared = job.outcome
+                self._listed = True
+                moved = declared != self._declared
+                self._declared = declared
+                self._set_offers(offers, self._preparing, newest, moved)
+            # loading ends once the offers are in: a listener told of the end finds them
+            self._set_loading(False)
+            if self.on_listed is not None:
+                self.on_listed()  # a later read leaves `loading` as it was
         if again:
             self._recompute()
 
@@ -398,4 +463,5 @@ class Experiments(Bridge):
         self._shut = True
         release_feed(self._feed)
         self.on_open = None
-        self._offers, self._found = [], {}
+        self.on_listed = None
+        self._offers, self._found, self._declared = [], {}, {}

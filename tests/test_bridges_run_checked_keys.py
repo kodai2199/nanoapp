@@ -11,6 +11,13 @@ from nanoapp.bridges.run import _CHECKED_ROLE_KEYS
 # until it is added here and to `_CHECKED_ROLE_KEYS`.
 CARRIED_BY = {
     "name": ("name",),
+    "role": ("role",),
+    "index": ("index",),
+    "held": ("held",),
+    "kind_methods": (
+        "channel",
+    ),  # the methods of the bound driver's kind: bound with the channel
+    "hold_only": ("holdOnly",),
     "kind": ("kind",),
     "channel": ("channel",),
     "choices": ("choices",),
@@ -18,6 +25,7 @@ CARRIED_BY = {
     "limits_state": ("limitsState",),
     "accepted": ("accepted",),
     "output": ("output", "away"),
+    "zero": ("zero",),
     "walk": ("walking",),
 }
 
@@ -37,6 +45,11 @@ class Watched:
 def role(seen: set[str], **changes: object) -> Watched:
     facts: dict[str, object] = {
         "name": "gate",
+        "role": "gate",
+        "index": None,
+        "held": None,
+        "kind_methods": None,
+        "hold_only": False,
         "kind": "SourceMeter",
         "channel": "smu1:a",
         "choices": (SimpleNamespace(value="smu1:a", instrument="smu1"),),
@@ -44,6 +57,7 @@ def role(seen: set[str], **changes: object) -> Watched:
         "limits_state": "set",
         "accepted": False,
         "output": 0.0,
+        "zero": 0.0,
         "walk": None,
     }
     facts.update(changes)

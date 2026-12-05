@@ -105,7 +105,7 @@ $script:Step = 'version'
 $Tag = ''
 if ($env:NANOAPP_SOURCE) {
     $Requirement = $env:NANOAPP_SOURCE
-    $Label = $env:NANOAPP_SOURCE
+    $Label = 'from NANOAPP_SOURCE'
 } else {
     if ($env:NANOAPP_VERSION) {
         $Tag = 'v' + $env:NANOAPP_VERSION.TrimStart('v')

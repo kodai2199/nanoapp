@@ -104,7 +104,7 @@ STEP="version"
 TAG=
 if [ -n "${NANOAPP_SOURCE:-}" ]; then
     REQUIREMENT=$NANOAPP_SOURCE
-    LABEL=$NANOAPP_SOURCE
+    LABEL="from NANOAPP_SOURCE"
 else
     if [ -n "${NANOAPP_VERSION:-}" ]; then
         TAG=v${NANOAPP_VERSION#v}

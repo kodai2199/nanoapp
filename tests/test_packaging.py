@@ -39,7 +39,7 @@ def wheel(tmp_path_factory: pytest.TempPathFactory) -> zipfile.ZipFile:
     copy.mkdir()
     for name in ("pyproject.toml", "README.md", "LICENSE"):
         shutil.copy(REPO / name, copy / name)
-    ignore = shutil.ignore_patterns("__pycache__", "guide", "plugins")
+    ignore = shutil.ignore_patterns("__pycache__", "guide", "plugins", "packages")
     shutil.copytree(REPO / "src", copy / "src", ignore=ignore)
     _script().stage(copy / "src" / "nanoapp" / "plugins", REPO / "plugins")
     out = work / "dist"
@@ -134,3 +134,22 @@ def test_the_wheel_has_the_console_and_the_gui_entry(wheel: zipfile.ZipFile):
     assert "nanoapp = nanoapp.app:main" in text
     assert "[gui_scripts]" in text
     assert "nanoapp-gui = nanoapp.app:main" in text
+
+
+def test_the_wheel_holds_the_sdk_where_the_plugins_lock_files_point(
+    wheel: zipfile.ZipFile,
+):
+    names = set(wheel.namelist())
+    # Each plugin's lock file takes the SDK from `../../packages/nanoapp-sdk`.
+    for name in SHIPPED:
+        assert "../../packages/nanoapp-sdk" in wheel.read(
+            f"nanoapp/plugins/{name}/uv.lock"
+        ).decode("utf-8")
+    sdk = "nanoapp/packages/nanoapp-sdk/"
+    for needed in ("pyproject.toml", "LICENSE", "src/nanoapp_sdk/__init__.py"):
+        assert sdk + needed in names
+    for name in names:
+        if name.startswith(sdk):
+            parts = name.split("/")
+            assert not set(parts) & set(LEFT_OUT), name
+            assert not parts[-1].endswith(".pyc"), name

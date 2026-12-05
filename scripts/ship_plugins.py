@@ -1,10 +1,13 @@
-"""Stage the first-party plugins where the wheel picks them up: `src/nanoapp/plugins/<name>/`.
+"""Stage the first-party plugins where the wheel picks them up: `src/nanoapp/plugins/<name>/`, and the SDK
+beside them at `src/nanoapp/packages/nanoapp-sdk/`.
 
 uv run python scripts/ship_plugins.py [--out DIR]   # default src/nanoapp/plugins/
 
 uv_build packs a package's folder only, and `plugins/` sits beside `src/`, so the plugins are copied in before
 `uv build` (as the guide is built before it). What is copied is what a plugin needs to run: its project file,
-its lock file, its licence and its sources; not its environment, caches or tests. The folder is gitignored.
+its lock file, its licence and its sources; not its environment, caches or tests. The folders are gitignored.
+The SDK is staged because each plugin's lock file takes it from the path `../../packages/nanoapp-sdk`, which
+inside the wheel is `nanoapp/packages/nanoapp-sdk`; this lasts until the plugins take the SDK from PyPI (D1).
 """
 
 from __future__ import annotations
@@ -28,6 +31,9 @@ SKIPPED = shutil.ignore_patterns(
     "*_test.py",
     "conftest.py",
 )
+SDK_SKIPPED = shutil.ignore_patterns(
+    ".*", "__pycache__", "*.pyc", "*.pyo", "tests", "*.egg-info", "dist", "build"
+)
 
 
 def plugin_folders(plugins: Path = PLUGINS) -> list[Path]:
@@ -37,10 +43,23 @@ def plugin_folders(plugins: Path = PLUGINS) -> list[Path]:
     )
 
 
-def stage(out: Path = DEFAULT_OUT, plugins: Path = PLUGINS) -> list[str]:
-    """Copy every plugin into `out` (emptied first); the names staged."""
+def sdk_folder(out: Path) -> Path:
+    """Where the SDK is staged for the plugins in `out`: where their `../../packages/nanoapp-sdk` points."""
+    return out.parent / "packages" / "nanoapp-sdk"
+
+
+def stage(
+    out: Path = DEFAULT_OUT, plugins: Path = PLUGINS, sdk: Path | None = None
+) -> list[str]:
+    """Copy every plugin into `out` and the SDK beside it (both emptied first); the plugin names staged.
+
+    `sdk` is the SDK's source folder, by default the one next to `plugins`.
+    """
+    sdk = plugins.parent / "packages" / "nanoapp-sdk" if sdk is None else sdk
     shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(sdk_folder(out), ignore_errors=True)
     out.mkdir(parents=True)
+    shutil.copytree(sdk, sdk_folder(out), ignore=SDK_SKIPPED)
     names = []
     for folder in plugin_folders(plugins):
         shutil.copytree(folder, out / folder.name, ignore=SKIPPED)
@@ -55,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     names = stage(args.out.resolve())
-    print(f"plugins staged into {args.out}: {', '.join(names)}")
+    print(f"plugins and the SDK staged into {args.out.parent}: {', '.join(names)}")
     return 0
 
 

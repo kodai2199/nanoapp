@@ -42,9 +42,10 @@ def _no() -> bool:
     return False
 
 
-def _held(held: tuple[str, tuple] | None) -> dict[str, Any]:
+def _held(held: tuple[str, tuple] | None, language: str = "en") -> dict[str, Any]:
     """The queue's hold as the screen reads it: `{}` or `{code, sentence, blockers, problems,
-    notSafe}` (only what the hold has; `point` has nothing but its code)."""
+    notSafe}` (only what the hold has; `point` has nothing but its code); the lines of a
+    `confirm-changed` are in `language`."""
     if held is None:
         return {}
     code, detail = held
@@ -52,11 +53,11 @@ def _held(held: tuple[str, tuple] | None) -> dict[str, Any]:
     if code == "failed":
         found["sentence"] = str(detail[0]) if detail else ""
     elif code in ("refused", "not-safe"):
-        found.update(_checked(code, detail))
+        found.update(_checked(code, detail, language))
     return found
 
 
-def _checked(code: str, detail: tuple) -> dict[str, Any]:
+def _checked(code: str, detail: tuple, language: str = "en") -> dict[str, Any]:
     """The detail of a hold from a check at the turn (blockers, problems) or from a run that
     ended not safe (the names left)."""
     if len(detail) == 2 and isinstance(detail[1], dict):
@@ -67,7 +68,12 @@ def _checked(code: str, detail: tuple) -> dict[str, Any]:
             if name == UNEXPECTED and str(problem).startswith("confirm-"):
                 # the summary at the turn: `confirm-changed` (old lines, new lines) or why it
                 # could not be made; QML words it from the code, `sentence` stays for old readers
-                found["confirm"] = {"code": str(problem), "detail": _plain(more)}
+                found["confirm"] = {
+                    "code": str(problem),
+                    "detail": _lines_in(more, language)
+                    if problem == "confirm-changed"
+                    else _plain(more),
+                }
                 found["sentence"] = str(more[0]) if more else ""
             elif name == UNEXPECTED:
                 found["sentence"] = str(more[0]) if more else ""
@@ -84,6 +90,13 @@ def _checked(code: str, detail: tuple) -> dict[str, Any]:
             ]
         return found
     return {"notSafe": [str(name) for name in detail]} if code == "not-safe" else {}
+
+
+def _lines_in(pair: Any, language: str) -> list[list[str]]:
+    """`[old lines, new lines]` of a `confirm-changed`, each line as text of `language`."""
+    return [
+        [keep_units(in_language(line, language)) for line in lines] for lines in pair
+    ]
 
 
 def _confirm_refusal(error: RunRefused) -> tuple[str, Any] | None:
@@ -172,12 +185,14 @@ class Queue(Bridge):
     """Several runs in a row. Properties: `entries` (`{id, kind, title, experiment, differs:
     [{name, label, value, unit, text, kind, ...}], confirmation, next}`: `kind` "run" or "hold",
     a hold point has no title, experiment, differs or confirmation, and `next` marks the first
-    run; `confirmation` is the lines the user confirmed, in the app's language; a `differs` row's
+    run; `confirmation` is the lines the user confirmed, in the app's language (a series is
+    confirmed per value: each of its entries has its own); a `differs` row's
     `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
     channels), "setting" or "ending" (these three also carry `role`, `roleLabel`, `index` (null
     for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
     `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,
-    notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`), `holdAfter`,
+    notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`; `confirm`
+    of a `confirm-changed` has `detail` [old lines, new lines], as text in the app's language), `holdAfter`,
     `busy` (an add, a series, a run or a proceed is going or waits its turn). `seriesTargets()`
     lists the numeric fields of the open form a series can step: `[{target, label, unit, role,
     roleLabel, index}]`, hidden fields left out; `target` is a parameter name or
@@ -312,7 +327,7 @@ class Queue(Bridge):
             on=bool(view.on),
             position=view.position or 0,
             total=view.total or 0,
-            held=_held(view.held),
+            held=_held(view.held, self._context.language),
             holdAfter=bool(view.hold_after),
         )
 

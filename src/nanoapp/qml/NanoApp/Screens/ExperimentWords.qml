@@ -228,6 +228,8 @@ QtObject {
             return qsTr("not a file on this computer")
         case "changed":
             return qsTr("changed on disk: read it again")
+        case "confirm-problem":  // a field the plugin's summary refused: its own words
+            return Array.from(detail).join(", ")
         default:
             return qsTr("not a valid value")
         }
@@ -375,9 +377,13 @@ QtObject {
         case "confirm-error":
             return qsTr("The summary stopped with an error: %1").arg(detail[1] !== "" && detail[1] !== undefined ? detail[1] : detail[0])
         case "confirm-problem": {
-            const found = (detail ?? []).map(item => (item.field !== "" ? labelOf(parameters, item.field) + ": " : "") + (item.messages ?? []).join(", "))
+            // {field, messages} from a refused Start; a hold at the turn gives the messages alone
+            const found = (detail ?? []).map(item => typeof item === "string" ? item
+                : (item.field !== "" ? labelOf(parameters, item.field) + ": " : "") + (item.messages ?? []).join(", "))
             return qsTr("The summary was refused: %1").arg(found.join("; "))
         }
+        case "confirm-changed":
+            return qsTr("What it would run changed since it was queued")
         case "confirming":
             return qsTr("A summary is already waiting for your answer")
         case "stale":
@@ -554,6 +560,9 @@ QtObject {
         case "failed":
             return qsTr("Failed: %1").arg(held.sentence ?? "")
         case "refused":
+            // a summary that changed is no failure to start: it stands as its own sentence
+            if (held.confirm?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
+                return startLine(held.confirm, parameters)
             return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
         case "not-safe":
             return blocker({ code: "not-safe", detail: [(held.notSafe ?? []).join(", ")] }) // lint-ok: a code, not shown
@@ -564,7 +573,8 @@ QtObject {
         }
     }
 
-    // What stopped a queued run from starting: the blocker, else the first wrong field, else the core's sentence.
+    // What stopped a queued run from starting: the blocker, else the first wrong field, else the summary
+    // (`held.confirm`, worded from its code), else the core's sentence.
     function heldCause(held, parameters) {
         const blockers = held.blockers ?? []
         if (blockers.length > 0)
@@ -572,7 +582,31 @@ QtObject {
         const names = Object.keys(held.problems ?? {})
         if (names.length > 0)
             return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(problem(held.problems[names[0]]))
+        if (held.confirm?.code !== undefined)
+            return startLine(held.confirm, parameters)
         return held.sentence ?? qsTr("Cannot start")
+    }
+
+    // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the
+    // lines only one of the two summaries has, in pairs, at most 6, then "and %n more". `held` is `Queue.held`;
+    // nothing for any other hold.
+    function changedLines(held) {
+        const detail = held.confirm?.detail ?? []
+        if (held.confirm?.code !== "confirm-changed" || detail.length < 2)
+            return []
+        const was = detail[0].filter(line => !detail[1].includes(line))
+        const now = detail[1].filter(line => !detail[0].includes(line))
+        const all = []
+        for (let i = 0; i < Math.max(was.length, now.length); i++) {
+            if (i < was.length)
+                all.push(qsTr("Was: %1").arg(was[i]))
+            if (i < now.length)
+                all.push(qsTr("Now: %1").arg(now[i]))
+        }
+        const shown = all.slice(0, 6)
+        if (all.length > shown.length)
+            shown.push(qsTr("and %n more", "", all.length - shown.length))
+        return shown
     }
 
     // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `leaveReason`).

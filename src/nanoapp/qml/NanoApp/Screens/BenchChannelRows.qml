@@ -193,7 +193,7 @@ ColumnLayout {
                         id: zeroHeld
 
                         objectName: "zeroHeld"
-                        visible: !!line.held
+                        visible: !!line.held && !line.bound.holdOnly // a kind that only holds has no way back to zero
                         text: qsTr("Zero")
                         small: true
                         enabled: !root.locked && !Bench.zeroing

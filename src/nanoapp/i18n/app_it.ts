@@ -1635,6 +1635,10 @@
         <translation>Il riepilogo è stato rifiutato: %1</translation>
     </message>
     <message>
+        <source>What it would run changed since it was queued</source>
+        <translation>Quello che eseguirebbe è cambiato da quando è in coda</translation>
+    </message>
+    <message>
         <source>A summary is already waiting for your answer</source>
         <translation>Un riepilogo aspetta già la tua risposta</translation>
     </message>
@@ -1833,6 +1837,21 @@
     <message>
         <source>Cannot start: %1</source>
         <translation>Non si può avviare: %1</translation>
+    </message>
+    <message>
+        <source>Was: %1</source>
+        <translation>Prima: %1</translation>
+    </message>
+    <message>
+        <source>Now: %1</source>
+        <translation>Ora: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more</source>
+        <translation>
+            <numerusform>e %n riga in più</numerusform>
+            <numerusform>e %n righe in più</numerusform>
+        </translation>
     </message>
     <message>
         <source>A run is going: %1. Stop it and leave?</source>

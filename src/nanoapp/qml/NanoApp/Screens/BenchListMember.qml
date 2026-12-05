@@ -159,7 +159,7 @@ ColumnLayout {
                 id: zeroButton
 
                 objectName: "memberZero"
-                visible: !!root.entry.held
+                visible: !!root.entry.held && !root.entry.holdOnly // a kind that only holds has no way back to zero
                 text: qsTr("Zero")
                 small: true
                 enabled: !root.locked && !Bench.zeroing

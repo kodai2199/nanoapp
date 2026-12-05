@@ -638,6 +638,11 @@ TRANSFER_LINES = (
     {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
     {"en": "Gate and drain outputs will be on", "it": "Le uscite gate e drain saranno accese"},
 )  # fmt: skip
+TRANSFER_LINES_SECOND = (
+    {"en": "Drain 0.5 V, gate swept from -1 V to 2 V", "it": "Drain 0,5 V, gate da -1 V a 2 V"},
+    {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
+    {"en": "Gate and drain outputs will be on", "it": "Le uscite gate e drain saranno accese"},
+)  # fmt: skip
 TRANSFER_LINES_LONG = (
     {"en": "Drain 1 V, gate swept from -1 V to 2 V", "it": "Drain 1 V, gate da -1 V a 2 V"},
     {"en": "Takes about 2 min", "it": "Dura circa 2 min"},
@@ -645,13 +650,13 @@ TRANSFER_LINES_LONG = (
 
 
 def _confirmed() -> Scene:
-    """Waiting runs with the summary each was added with (Q4): a series of two shares one, the last has its own."""
+    """Waiting runs with the summary each was added with (Q4): a series of two, each value confirmed on its own, then a third run."""
     first, second, third = entries(0.2, 0.5, 1.0)
     return replace(
         Scene(_listed(transfer_offer()), opened=REF),
         queue=queue_view(entries=(
             replace(first, confirmation=TRANSFER_LINES),
-            replace(second, confirmation=TRANSFER_LINES),
+            replace(second, confirmation=TRANSFER_LINES_SECOND),
             replace(third, confirmation=TRANSFER_LINES_LONG),
         )),
     )  # fmt: skip

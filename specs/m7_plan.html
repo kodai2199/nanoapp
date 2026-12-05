@@ -13,14 +13,14 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
 
 <header class="space-y-4">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft, for approval</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-warning">Version 0.2</span><span class="badge badge-outline">Draft, for approval</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl font-bold">M7 · The plan</h1>
-  <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m7_install.html">M7 Install and updates</a> (version 0.3, answered) gets built: nine steps on <code>m7-install</code>, one pull request into <code>master</code> once M6.4 (PR #15) is merged and this branch is moved onto it.</p>
+  <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m7_install.html">M7 Install and updates</a> (version 0.3, answered) gets built: ten steps on <code>m7-install</code>, one pull request into <code>master</code> once M6.4 (PR #15) is merged and this branch is moved onto it.</p>
 </header>
 
 <section class="space-y-3" id="summary">
   <h2 class="text-2xl font-bold">In one paragraph</h2>
-  <p class="max-w-3xl">First the packaging, which everything else stands on: the licences, the smaller Qt, the SDK from PyPI for the plugins, and the shipped plugins inside the app's wheel. Then three core pieces side by side, each in its own files: where plugins come from and where their environments live, Doctor's checks, and the update check with its hand-over. Beside them, the app's command-line pieces: the icons and the self-test. Then the two Settings sections and the update line on top of those. Then the scripts with the CI install and release jobs, and the guide. A review of the whole branch closes it.</p>
+  <p class="max-w-3xl">First the packaging, which everything else stands on: the licences, the smaller Qt, the SDK from PyPI for the plugins, and the shipped plugins inside the app's wheel. Then three core pieces side by side, each in its own files: where plugins come from and where their environments live, Doctor's checks, and the update check with its hand-over. Beside them, the app's command-line pieces: the icons and the self-test. Then the two Settings sections and the update line on top of those. Then the scripts with the CI install and release jobs, then the two downloads every release brings (an installer to double-click and a self-contained zip), and the guide. A review of the whole branch closes it.</p>
 </section>
 
 <section class="space-y-3" id="who">
@@ -35,27 +35,28 @@
 
 <section class="space-y-3" id="order">
   <h2 class="text-2xl font-bold">The order</h2>
-  <svg class="fig" viewBox="0 0 980 200" width="100%" role="img" aria-labelledby="ot"><title id="ot">Step 1; then 2, 3, 4 and 5 side by side; then 6; then 7 beside 8; then 9</title>
+  <svg class="fig" viewBox="0 0 1000 200" width="100%" role="img" aria-labelledby="ot"><title id="ot">Step 1; then 2, 3, 4 and 5 side by side; then 6; then 7, then 8; 9 beside 7 and 8; then 10</title>
     <g font-size="13" text-anchor="middle">
-      <rect class="box" x="10" y="77" width="110" height="46" rx="8"/><text class="lbl" x="65" y="105">1 Packaging</text>
-      <rect class="box" x="150" y="5" width="170" height="40" rx="8"/><text class="lbl" x="235" y="30">2 Core: plugin sources</text>
-      <rect class="box" x="150" y="55" width="170" height="40" rx="8"/><text class="lbl" x="235" y="80">3 Core: Doctor</text>
-      <rect class="box" x="150" y="105" width="170" height="40" rx="8"/><text class="lbl" x="235" y="130">4 Core: updates</text>
-      <rect class="box" x="150" y="155" width="170" height="40" rx="8"/><text class="lbl" x="235" y="180">5 Icons, self-test</text>
-      <rect class="box" x="355" y="77" width="170" height="46" rx="8"/><text class="lbl" x="440" y="105">6 Settings: Plugins, Doctor</text>
-      <rect class="box" x="560" y="30" width="190" height="46" rx="8"/><text class="lbl" x="655" y="58">7 Scripts, CI install, release</text>
-      <rect class="box" x="560" y="125" width="190" height="46" rx="8"/><text class="lbl" x="655" y="153">8 Guide, README</text>
-      <rect class="box" x="790" y="77" width="170" height="46" rx="8"/><text class="lbl" x="875" y="105">9 Review, as built</text>
+      <rect class="box" x="5" y="77" width="100" height="46" rx="8"/><text class="lbl" x="55" y="105">1 Packaging</text>
+      <rect class="box" x="130" y="5" width="160" height="40" rx="8"/><text class="lbl" x="210" y="30">2 Core: plugin sources</text>
+      <rect class="box" x="130" y="55" width="160" height="40" rx="8"/><text class="lbl" x="210" y="80">3 Core: Doctor</text>
+      <rect class="box" x="130" y="105" width="160" height="40" rx="8"/><text class="lbl" x="210" y="130">4 Core: updates</text>
+      <rect class="box" x="130" y="155" width="160" height="40" rx="8"/><text class="lbl" x="210" y="180">5 Icons, self-test</text>
+      <rect class="box" x="315" y="77" width="160" height="46" rx="8"/><text class="lbl" x="395" y="105">6 Settings sections</text>
+      <rect class="box" x="500" y="20" width="150" height="46" rx="8"/><text class="lbl" x="575" y="48">7 Scripts, CI, release</text>
+      <rect class="box" x="670" y="20" width="150" height="46" rx="8"/><text class="lbl" x="745" y="48">8 Installer exe, zip</text>
+      <rect class="box" x="500" y="130" width="150" height="46" rx="8"/><text class="lbl" x="575" y="158">9 Guide, README</text>
+      <rect class="box" x="845" y="77" width="150" height="46" rx="8"/><text class="lbl" x="920" y="105">10 Review, as built</text>
     </g>
     <g stroke="currentColor" stroke-opacity=".5" fill="none" stroke-width="1.5">
-      <path d="M120 100 C135 100 135 25 150 25"/><path d="M120 100 C135 100 135 75 150 75"/><path d="M120 100 C135 100 135 125 150 125"/><path d="M120 100 C135 100 135 175 150 175"/>
-      <path d="M320 25 C338 25 338 100 355 100"/><path d="M320 75 C338 75 338 100 355 100"/><path d="M320 125 C338 125 338 100 355 100"/>
-      <path d="M320 175 C440 175 540 53 560 53"/>
-      <path d="M525 100 C542 100 542 148 560 148"/>
-      <path d="M750 53 C770 53 770 100 790 100"/><path d="M750 148 C770 148 770 100 790 100"/>
+      <path d="M105 100 C118 100 118 25 130 25"/><path d="M105 100 C118 100 118 75 130 75"/><path d="M105 100 C118 100 118 125 130 125"/><path d="M105 100 C118 100 118 175 130 175"/>
+      <path d="M290 25 C302 25 302 100 315 100"/><path d="M290 75 C302 75 302 100 315 100"/><path d="M290 125 C302 125 302 100 315 100"/>
+      <path d="M290 175 C420 175 480 43 500 43"/><path d="M650 43 H670"/>
+      <path d="M475 100 C488 100 488 153 500 153"/>
+      <path d="M820 43 C832 43 832 100 845 100"/><path d="M650 153 C760 153 820 100 845 100"/>
     </g>
   </svg>
-  <p class="text-sm opacity-75 max-w-3xl">Steps 2 to 5 touch separate files and run at once. Step 6 is written against the bridges' shapes with fakes, so it may start while 2 to 4 finish. Step 7 needs step 1's packaging and step 5's commands.</p>
+  <p class="text-sm opacity-75 max-w-3xl">Steps 2 to 5 touch separate files and run at once. Step 6 is written against the bridges' shapes with fakes, so it may start while 2 to 4 finish. Step 7 needs step 1's packaging and step 5's commands; step 8 builds on step 7's scripts and release job.</p>
 </section>
 
 <section class="space-y-3" id="decisions">
@@ -74,6 +75,8 @@
       <tr><th>D8</th><td><b>Release source:</b> the script installs <code>nanoapp @ git+https://github.com/kodai2199/nanoapp@vX.Y.Z</code> with the release's <code>constraints.txt</code> (from <code>uv export --frozen --no-dev</code>); <code>NANOAPP_VERSION</code> picks a tag, <code>NANOAPP_SOURCE</code> (CI only) a commit.</td><td>The spike, 5 Dec; A11</td></tr>
       <tr><th>D9</th><td><b>Update hand-over:</b> Update writes a small script to the temporary folder (the installer's update step for the chosen tag, then start the app), starts it detached, and closes the app through the leaving question; the script waits for the app's process to end before it installs. Its output goes to the log folder, which the next start reads to say whether the update worked.</td><td>Spec F; Windows cannot replace a running program</td></tr>
       <tr><th>D10</th><td><b>Versions:</b> app and core move together from 0.1.0 to <b>0.7.0</b> at the first release, the shipped plugins with them; the SDK keeps 0.6.0. The app reads its version from its package metadata, the one place it is written.</td><td>Spec G</td></tr>
+      <tr><th>D11</th><td><b>The installer to double-click</b> is the install script with the release's version written into it. Windows: <code>NanoApp-Setup.exe</code> made by IExpress, which every Windows has, so the build needs nothing new; it runs the PowerShell script with no window but the script's own. macOS: <code>Install NanoApp.command</code>. Linux: <code>install-nanoapp.sh</code> (executable). Built by the release job and attached to the release.</td><td>Your note in the plan review; no new build tool</td></tr>
+      <tr><th>D12</th><td><b>The zip</b>, built by the release job on each system: a Python from uv's standalone builds, a relocatable environment (<code>uv venv --relocatable</code>) with the app installed from the release's wheel and the locked versions, the uv binary, and the shipped plugins' environments already prepared inside it (<code>envs/</code>, relocatable too). A file <code>portable.toml</code> beside them tells the app it is a zip: environments live inside it, the update line links to the release page, <code>--shortcuts</code> is refused. The app gains <code>[project.gui-scripts]</code> so Windows starts it with no console (<code>NanoApp.exe</code> at the zip's top level).</td><td>Your note; runs with no network and no install rights</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -90,8 +93,9 @@
 <tr id="s5"><th>5</th><td class="font-semibold">App: icons and self-test</td><td><code>nanoapp --shortcuts [remove]</code> per system (Q7 a); <code>nanoapp --self-test</code>: prepares the simulated source meter and the transfer curve, runs it headless, exits 0; the version in Help</td><td>Tests per system for the files written (in a temporary home); the self-test in CI on the three systems (R3, R4)</td></tr>
 <tr id="s6"><th>6</th><td class="font-semibold">App: Settings sections and the update line</td><td>Bridges and screens for Plugins and Doctor in Settings (Q6 b), the update line on the home screen and in Settings with its switch (Q4 a), words in both languages, pictures</td><td>Bridge and screen tests, every-button, translations, the pictures read (R5, R7, R8, R10)</td></tr>
 <tr id="s7"><th>7</th><td class="font-semibold">Scripts, CI install, release</td><td><code>install.ps1</code>, <code>install.sh</code>, their uninstall lines; CI job <i>Install</i> on the three systems from the pull request's commit; job <i>Release</i> on <code>v*</code> tags (release, notes, <code>constraints.txt</code>) and on <code>sdk-v*</code> (PyPI)</td><td>The install job green on the three systems, twice in a row (R1, R2); a dry run of the release on a test tag in a fork or with publishing off</td></tr>
-<tr id="s8"><th>8</th><td class="font-semibold">Guide and README</td><td>Use pages: Install (the three lines, what they do, uninstall), Plugins, Doctor; the author pages say how a plugin depends on the SDK from PyPI; README's install section</td><td>Guide checks, the walk with drawing, both languages</td></tr>
-<tr id="s9"><th>9</th><td class="font-semibold">Review and as built</td><td>An adversarial review of the branch in batches; fixes; the spec and this plan marked as built</td><td>Every finding fixed or decided; CI green on the three systems</td></tr>
+<tr id="s8"><th>8</th><td class="font-semibold">Installer executables and zips</td><td>D11 and D12 in the release job, on the three systems; the app's portable mode (<code>portable.toml</code>); the update line's link to the download in a zip</td><td>A CI check per system: the installer run unattended installs that version (R11); the zip, moved to another folder and run with the network blocked, opens the app and passes <code>--self-test</code> (R12)</td></tr>
+<tr id="s9"><th>9</th><td class="font-semibold">Guide and README</td><td>Use pages: Install (the three lines, the installer and the zip, what each does, the system's warnings for unsigned files, uninstall), Plugins, Doctor; the author pages say how a plugin depends on the SDK from PyPI; README's install section</td><td>Guide checks, the walk with drawing, both languages</td></tr>
+<tr id="s10"><th>10</th><td class="font-semibold">Review and as built</td><td>An adversarial review of the branch in batches; fixes; the spec and this plan marked as built</td><td>Every finding fixed or decided; CI green on the three systems</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -110,6 +114,7 @@
   <ul class="list-disc pl-5 space-y-1 max-w-3xl">
     <li><b>Windows and macOS install</b> are seen only in CI: step 7 comes before the screens are finished so there is time for what it finds.</li>
     <li><b>The plugins' locks move from a path to PyPI</b> before the SDK is on PyPI: until it is, step 1 resolves them from a locally built wheel in a scratch index, and the switch happens once you have published 0.6.0.</li>
+    <li><b>The zip's size and the systems' warnings:</b> with Qt and the prepared environments a zip is several hundred MB, measured in step 8; unsigned files make Windows and macOS warn on first open, which the install page explains (signing is <i>Not in this milestone</i>).</li>
     <li><b>The update hand-over</b> touches the user's install: its tests use a fake installer step, and the CI install job checks a real update from the previous commit.</li>
   </ul>
 </section>
@@ -118,7 +123,7 @@
   <h2 class="text-2xl font-bold">Approval</h2>
   <form data-lavish-question="approve" class="card bg-base-200 p-5 space-y-3">
     <h3 class="font-semibold text-lg">Start M7 with this plan?</h3>
-    <label class="flex gap-2"><input type="radio" name="approve" value="start" class="radio radio-sm"><span><b>Start</b>: steps 1 to 9 as written.</span></label>
+    <label class="flex gap-2"><input type="radio" name="approve" value="start" class="radio radio-sm"><span><b>Start</b>: steps 1 to 10 as written.</span></label>
     <label class="flex gap-2"><input type="radio" name="approve" value="change" class="radio radio-sm"><span><b>Change first</b>: say what in the note, or annotate the page.</span></label>
     <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
     <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>

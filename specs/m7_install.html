@@ -30,7 +30,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Answered</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 0.4</span><span class="badge badge-outline">Answered</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · Install and updates</h1>
   <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> section adds, updates and removes plugins from a folder or a Git address; <b>Doctor</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
   <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. All eight questions answered on 5 Dec; see <a class="link" href="#decisions">Decisions</a>.</p>
@@ -83,6 +83,11 @@ curl -LsSf https://raw.githubusercontent.com/kodai2199/nanoapp/master/install.sh
     </div>
   </div>
 
+  <div class="card bg-base-200 p-5 space-y-2 max-w-3xl">
+    <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">H</span>Two downloads in each release</h3>
+    <p><b>An installer to double-click</b>, for whoever would rather not paste a line: <code>NanoApp-Setup.exe</code> on Windows, <code>Install NanoApp.command</code> on macOS, <code>install-nanoapp.sh</code> on Linux. Each is the same install script, wrapped so it runs from the file manager, and it installs that release's version. They are not signed: Windows shows “Windows protected your PC” (More info, Run anyway) and macOS asks to confirm the first open; the install page shows both.</p>
+    <p><b>A self-contained zip</b> per system: <code>NanoApp-0.7.0-windows.zip</code>, <code>-macos.zip</code>, <code>-linux.zip</code>. Unzip it anywhere (a USB stick, a folder with no rights to install) and start <code>NanoApp</code>: it carries its own Python, the app, uv and the shipped plugins with their environments already prepared, so it runs with no network. It makes no icon and keeps its settings in the user's folders as usual. A new version is a new zip: the update line links to the download instead of updating in place; a plugin added from Git still needs Git and the network.</p>
+  </div>
   <div class="card bg-base-200 p-5 space-y-2 max-w-3xl">
     <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">G</span>Releases</h3>
     <p>A version is a Git tag <code>vX.Y.Z</code> on <code>master</code>. A release job, on the tag, runs the whole CI, then the install check on the three systems from that tag, then makes the GitHub release with its notes. The app's version, the core's and the shipped plugins' move together; the SDK keeps its own version (0.6 today), since plugins outside this repository depend on it.</p>
@@ -150,6 +155,8 @@ Starting NanoApp…</code>
       <tr><th>R8</th><td>The update check asks at most once a day, times out in 5 s, never blocks start, says nothing when offline, and can be switched off in Settings.</td><td>Tests with a fake release source</td></tr>
       <tr><th>R9</th><td>Update is refused while a run or a queue goes; otherwise it closes the app through the leaving question, updates, and starts the new version; a failed update leaves the old one working and says why at next start.</td><td>Tests with a fake installer step; CI install job from the previous tag</td></tr>
       <tr><th>R10</th><td>Every new text in English and Italian; every new screen usable from the keyboard; the guide gets an Install page and a Plugins page in both languages.</td><td>Existing guards (translations, every button, guide checks)</td></tr>
+      <tr><th>R11</th><td>The installer executable, double-clicked on a clean machine, does what the one line does for its release's version.</td><td>CI release check on the three systems, run unattended</td></tr>
+      <tr><th>R12</th><td>The zip, unzipped on a clean machine with the network off, opens the app and runs the transfer curve on the simulated source meter; moved to another folder, it still runs.</td><td>CI zip check on the three systems, with the network blocked for the run and the folder moved first</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -171,10 +178,10 @@ Starting NanoApp…</code>
 <section class="space-y-4" id="not">
   <h2 class="text-2xl font-bold">Not in this milestone</h2>
   <ul class="list-disc pl-6 max-w-3xl space-y-1">
-    <li>Native installers (<code>.msi</code>, <code>.dmg</code>, packages): later, once the one line has proved itself (roadmap, “Deliberately later”).</li>
+    <li>Native installers (<code>.msi</code>, <code>.dmg</code>, packages) beyond H's wrappers and zips: later (roadmap, “Deliberately later”).</li>
     <li>A plugin index to browse: later; this milestone adds plugins by folder or Git address.</li>
     <li>Installing vendor drivers (NI-VISA, Keysight IO): Doctor says what is missing and links to it.</li>
-    <li>Offline install from a USB stick, proxies beyond what uv honours (<code>HTTPS_PROXY</code>), signed apps.</li>
+    <li>Signed installers and apps (a code-signing certificate costs money and needs a company identity), proxies beyond what uv honours (<code>HTTPS_PROXY</code>).</li>
     <li>Plugins that update by themselves: each is updated when you press Update.</li>
   </ul>
 </section>
@@ -318,6 +325,7 @@ Starting NanoApp…</code>
     <tbody>
       <tr><td>5 Dec</td><td>Draft 0.1 written while PR #15 (M6.4 with the title bar) waits for review; the plan follows the answers.</td><td>Giulio: “move forward with the next phase of the plan”</td></tr>
       <tr><td>5 Dec</td><td>Q1: <b>a</b>, the SDK from PyPI. Note: is publishing free, and does it need some sort of auth? Free; publishing needs a PyPI account and a project, and the release job uses PyPI's trusted publishing (GitHub proves who it is, no token stored); installing from PyPI needs no account or login.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>H: each release also brings an installer to double-click (a wrapper of the install script) and a self-contained zip per system.</td><td>Giulio, plan review in Lavish: “an executable for the install … a simple wrapper for the install script. And a self contained zip version?”</td></tr>
       <tr><td>5 Dec</td><td>Q2: <b>a</b>, MIT for the SDK; the app under the GNU GPL, its latest version (GPL-3.0-or-later). A plugin imports only the SDK and runs in its own process, so a plugin's author may choose any licence; PySide6 (LGPL) fits under the GPL.</td><td>Giulio, in Lavish: “GPL latest version”</td></tr>
       <tr><td>5 Dec</td><td>Q3: <b>a</b>, Git is needed; Doctor says so and links to Git for Windows.</td><td>Giulio, in Lavish</td></tr>
       <tr><td>5 Dec</td><td>Q4: <b>a</b>, once a day at start, with a switch in Settings.</td><td>Giulio, in Lavish</td></tr>

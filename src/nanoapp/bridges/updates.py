@@ -4,8 +4,10 @@ It holds no visible text: a refusal or a failure is a code and a detail (`messag
 screen words them. Which release is newer, the daily check, the install command and the hand-over
 script are the core's (`nanoapp_core.updates`); this bridge asks at start-up (when the setting
 allows), off the GUI thread and silent when offline, keeps what was found, and on `update()` has
-the core prepare the hand-over and start it. It does not quit: it says `readyToLeave()`, and the
-screen goes through the same leaving question as any other way out.
+the core prepare the hand-over. Nothing starts until the user has been through the same leaving
+question as for any other way out: `update()` says `readyToLeave()`, the screen calls `askToLeave()`
+(the Run bridge's gate: a run, a queue, held channels), and only when the user goes on does `leave()`
+start the hand-over and quit. A "stay" calls `cancelUpdate()`: the prepared script is forgotten.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from typing import Any
 
 from nanoapp_core import environments, updates
 from nanoapp_core.settings import save_settings
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp import __version__
@@ -43,6 +45,11 @@ def _one_line(text: object) -> str:
 def open_url(url: str) -> bool:
     """Show `url` in the system's browser. Tests replace this."""
     return QDesktopServices.openUrl(QUrl(url))
+
+
+def quit_app() -> None:
+    """End the event loop; the app closes what it holds after it (`app.main`). Tests replace this."""
+    QCoreApplication.quit()
 
 
 def gui_launcher() -> list[str]:
@@ -101,10 +108,15 @@ class Updates(Bridge):
     app can update itself now. `message`: the last refusal or failure, `{action, code, detail}`.
 
     Slots: `start()` (the app calls it once, after the window is made), `setEnabled(bool)`,
-    `dismiss()`, `openPage()`, `update()`. `update()` is refused with `busy` while a run goes or
+    `dismiss()`, `openPage()`, `update()`, `askToLeave()`, `leave()`, `cancelUpdate()`,
+    `showLog()` and `dismissOutcome()`. `update()` is refused with `busy` while a run goes or
     a queue holds entries (or a job runs), `no-update` without an available release, `not-self`
     unless `how` is `"self"`; the core's `no-previous` and `no-constraints` and `os-error` say
-    why it could not be prepared. When the hand-over is started `readyToLeave()` is emitted.
+    why it could not be prepared. When it is prepared `readyToLeave()` is emitted and nothing
+    is started. `askToLeave()` puts the leaving question (`gate`, set by `register`; without one,
+    or when nothing is open, it leaves at once). `leave()` starts the prepared hand-over and quits
+    the app; it is refused with `busy` when a run or a queue began since, `not-prepared` without a
+    prepared script. `cancelUpdate()` forgets the prepared script.
     """
 
     availableChanged = Signal()
@@ -128,6 +140,9 @@ class Updates(Bridge):
         self._message: dict[str, str] = {}
         self._action = ""
         self._job: Job | None = None
+        self._script: Path | None = (
+            None  # the prepared hand-over, until leave() or cancelUpdate()
+        )
         self._shut = False
         # What touches the outside; tests replace them.
         self.fetch: Callable[[], list[dict]] = updates.fetch_releases
@@ -136,6 +151,10 @@ class Updates(Bridge):
         )
         self.today: Callable[[], date] = date.today
         self.starter: Callable[[Path], None] = updates.start_handover
+        self.quitter: Callable[[], None] = quit_app
+        # The leaving question (the Run bridge's `gate`): `gate(change, hold)` is True when
+        # `change` will be made later, False when nothing is open and the caller makes it.
+        self.gate: Callable[[Callable[[], None], bool], bool] | None = None
         self.prefix: Path = Path(sys.prefix)
         self.launcher: Callable[[], list[str]] = gui_launcher
         self.find_uv: Callable[[], str] = environments.find_uv
@@ -251,8 +270,9 @@ class Updates(Bridge):
     @Slot()
     @guarded()
     def update(self) -> None:
-        """Prepare the hand-over for the release found, in a job, and start it; then say
-        `readyToLeave()`. Refused (see the class) while a run goes or a queue holds entries."""
+        """Prepare the hand-over for the release found, in a job, and keep the script; then say
+        `readyToLeave()`. Nothing is started (see `leave`). Refused (see the class) while a run
+        goes or a queue holds entries."""
         self._begin("update")
         if self._shut or self._job is not None or self._hub.has_work():
             self._fail("busy", "")
@@ -283,6 +303,63 @@ class Updates(Bridge):
 
         self._job = launch(self._feed, "update", "", work)
         self._set_busy(True)
+
+    @Slot()
+    @guarded()
+    def askToLeave(self) -> None:
+        """The answer to `readyToLeave()`: ask the app's leaving question (a run or entries
+        waiting, channels a run left held, the bench's own zero), then `leave()`. With nothing
+        open it leaves at once. A way out asked after this one replaces it: nothing is started."""
+        self._begin("askToLeave")
+        if self._script is None:
+            self._fail("not-prepared", "")
+            return
+        gate = self.gate
+        if gate is None or not gate(self.leave, True):
+            self.leave()
+
+    @Slot()
+    @guarded()
+    def leave(self) -> None:
+        """The user went on: start the prepared hand-over, which waits for this process to end,
+        and quit. Refused with `busy` when a run began (or a queue holds entries) since it was
+        prepared, with `not-prepared` without a script; the script stays for another try."""
+        self._begin("leave")
+        script = self._script
+        if script is None or self._shut:
+            self._fail("not-prepared", "")
+            return
+        if self._hub.has_work():
+            self._fail("busy", "")
+            return
+        try:
+            self.starter(script)
+        except OSError as error:
+            self._os_failed(error)
+            return
+        self._script = None
+        self.quitter()
+
+    @Slot()
+    def cancelUpdate(self) -> None:
+        """The user stayed: forget the prepared script. Nothing was started."""
+        self._script = None
+
+    @Slot()
+    @guarded()
+    def showLog(self) -> None:
+        """Open the log folder (where the hand-over wrote what happened)."""
+        self._begin("showLog")
+        folder = self._context.folders.logs
+        if not open_url(QUrl.fromLocalFile(str(folder)).toString()):
+            self._fail("os-error", str(folder))
+
+    @Slot()
+    def dismissOutcome(self) -> None:
+        """Close the note of the last hand-over (it is told once; the file was renamed at read)."""
+        if self._outcome:
+            self._outcome = {}
+            self.outcomeChanged.emit()
 
     # --- jobs -----------------------------------------------------------------------
 
@@ -325,11 +402,7 @@ class Updates(Bridge):
         if self._hub.has_work():  # a run began while the files were being fetched
             self._fail("busy", "")
             return
-        try:
-            self.starter(job.outcome)
-        except OSError as error:
-            self._os_failed(error)
-            return
+        self._script = job.outcome
         self.readyToLeave.emit()
 
     # --- state ----------------------------------------------------------------------
@@ -381,3 +454,5 @@ class Updates(Bridge):
         self._shut = True
         release_feed(self._feed)
         self._available = {}
+        self._script = None
+        self.gate = None

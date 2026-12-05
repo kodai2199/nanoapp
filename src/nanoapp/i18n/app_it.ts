@@ -4982,6 +4982,93 @@
     </message>
 </context>
 <context>
+    <name>UpdateLine</name>
+    <message>
+        <source>Updated to %1.</source>
+        <translation>Aggiornato alla versione %1.</translation>
+    </message>
+    <message>
+        <source>see the log</source>
+        <translation>vedi il registro</translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2. %3 is still here.</source>
+        <translation>L’aggiornamento alla %1 non è riuscito: %2. La %3 è ancora qui.</translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2, and %3 could not be put back: run the install line again.</source>
+        <translation>L’aggiornamento alla %1 non è riuscito: %2, e la %3 non è stata rimessa: esegui di nuovo la riga di installazione.</translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2.</source>
+        <translation>L’aggiornamento alla %1 non è riuscito: %2.</translation>
+    </message>
+    <message>
+        <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
+        <translation>Non ora: un aggiornamento è in preparazione, oppure una misura o una coda è in corso. Riprova quando ha finito.</translation>
+    </message>
+    <message>
+        <source>There is no update to install.</source>
+        <translation>Non c’è nessun aggiornamento da installare.</translation>
+    </message>
+    <message>
+        <source>This install is updated another way. Use the page or the command shown.</source>
+        <translation>Questa installazione si aggiorna in un altro modo. Usa la pagina o il comando indicato.</translation>
+    </message>
+    <message>
+        <source>No update was ready to start. Press Update again.</source>
+        <translation>Nessun aggiornamento era pronto. Premi di nuovo Aggiorna.</translation>
+    </message>
+    <message>
+        <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
+        <translation>Questa versione non è una release, quindi un aggiornamento non si potrebbe annullare. Non è stato cambiato nulla.</translation>
+    </message>
+    <message>
+        <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
+        <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controlla la connessione e riprova.</translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1. Nothing was changed.</source>
+        <translation>Qualcosa è andato storto: %1. Non è stato cambiato nulla.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Show the log</source>
+        <translation>Mostra il registro</translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation>È uscito NanoApp %1. Hai la versione %2.</translation>
+    </message>
+    <message>
+        <source>The command that updates NanoApp</source>
+        <translation>Il comando che aggiorna NanoApp</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Scarica</translation>
+    </message>
+    <message>
+        <source>Not while a run goes or entries wait: an update would end them.</source>
+        <translation>Non mentre una misura è in corso o ci sono voci in attesa: un aggiornamento le interromperebbe.</translation>
+    </message>
+    <message>
+        <source>What is new</source>
+        <translation>Le novità</translation>
+    </message>
+    <message>
+        <source>Hide until the next version</source>
+        <translation>Nascondi fino alla prossima versione</translation>
+    </message>
+</context>
+<context>
     <name>ZeroingSheet</name>
     <message>
         <source>Some outputs are not at zero</source>

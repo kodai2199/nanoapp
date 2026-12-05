@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PySide6.QtCore import QUrl
 from nanoapp_core import updates as core_updates
 from nanoapp_core.settings import SETTINGS_FILE, load_settings
 
@@ -77,6 +78,7 @@ class Kit:
     def __init__(self, ps: PluginsSet, bridge: Updates, net: Net, handover: Handover):
         self.ps, self.bridge, self.net, self.handover = ps, bridge, net, handover
         self.seen: list[tuple[str, str]] = []
+        self.quit = kit_quits
         self.leave: list[int] = []
         bridge.failed.connect(lambda code, detail: self.seen.append((code, detail)))
         bridge.readyToLeave.connect(lambda: self.leave.append(1))
@@ -93,12 +95,16 @@ class Kit:
         until(lambda: not self.bridge.checking and not self.bridge.busy, what="the job")
 
 
+kit_quits: list[int] = []  # what the fake quitter saw; the kit fixture empties it
+
+
 def make_bridge(ps: PluginsSet, net: Net, handover: Handover, tmp: Path) -> Updates:
     bridge = Updates(ps.rs.base.context, ps.rs.base.bench)
     bridge.fetch = net.fetch
     bridge.fetch_text = net.fetch_text
     bridge.today = lambda: TODAY
     bridge.starter = handover
+    bridge.quitter = lambda: kit_quits.append(1)
     bridge.prefix = tmp / "prefix"
     bridge.launcher = lambda: ["/fake/nanoapp-gui"]
     bridge.find_uv = lambda: "/fake/uv"
@@ -112,6 +118,7 @@ def kit(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Any:
     monkeypatch.setattr(updates_module, "__version__", "0.7.0")
+    kit_quits.clear()
     net, handover = Net(), Handover()
     bridge = make_bridge(plugins_set, net, handover, tmp_path)
     made = Kit(plugins_set, bridge, net, handover)
@@ -367,7 +374,7 @@ def offered(kit: Kit) -> None:
     assert kit.bridge.available
 
 
-def test_update_prepares_off_the_gui_thread_starts_the_hand_over_and_says_leave(
+def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     kit: Kit, tmp_path: Path
 ) -> None:
     offered(kit)
@@ -390,8 +397,11 @@ def test_update_prepares_off_the_gui_thread_starts_the_hand_over_and_says_leave(
         f"{base}/v0.8.0/install-requirements.txt",
         f"{base}/v0.8.0/constraints.txt",
     ]
-    (script,) = kit.handover.started
-    assert script.parent == tmp_path / "work" and script.is_file()
+    assert kit.handover.started == [] and kit.quit == []  # nothing runs before leave()
+    script = kit.bridge._script
+    assert (
+        script is not None and script.parent == tmp_path / "work" and script.is_file()
+    )
     text = script.read_text()
     assert "4242" in text and "/fake/nanoapp-gui" in text and "ok 0.8.0" in text
     # the install (the release's wheels), then the way back (the running version's)
@@ -461,14 +471,146 @@ def test_what_could_not_be_fetched_is_a_code_and_nothing_starts(
     assert kit.handover.started == [] and kit.leave == [] and kit.bridge.busy is False
 
 
+def prepared(kit: Kit) -> Path:
+    """An update prepared and waiting for the answer of the leaving question."""
+    offered(kit)
+    kit.bridge.update()
+    until(lambda: kit.leave, what="the leave")
+    assert kit.seen == []
+    script = kit.bridge._script
+    assert script is not None
+    return script
+
+
 def test_a_hand_over_that_cannot_be_started_is_an_error_and_the_app_stays(
     kit: Kit,
 ) -> None:
-    offered(kit)
+    prepared(kit)
     kit.handover.error = PermissionError(13, "Permission denied")
-    kit.bridge.update()
-    until(lambda: kit.seen, what="the failure")
-    assert kit.seen == [("not-writable", "Permission denied")] and kit.leave == []
+    kit.bridge.leave()
+    assert kit.seen == [("not-writable", "Permission denied")] and kit.quit == []
+    kit.handover.error = None  # the script is kept: a second try works
+    kit.bridge.leave()
+    assert len(kit.handover.started) == 1 and kit.quit == [1]
+
+
+def test_leave_starts_the_prepared_hand_over_once_and_quits(kit: Kit) -> None:
+    script = prepared(kit)
+    assert kit.handover.started == [] and kit.quit == []
+    kit.bridge.leave()
+    assert kit.handover.started == [script] and kit.quit == [1] and kit.seen == []
+    kit.bridge.leave()  # the script is spent
+    assert kit.handover.started == [script] and kit.quit == [1]
+    assert kit.seen == [("not-prepared", "")]
+
+
+def test_leave_without_an_update_prepared_is_refused(kit: Kit) -> None:
+    offered(kit)
+    kit.bridge.leave()
+    assert kit.seen == [("not-prepared", "")] and kit.quit == []
+    assert kit.bridge.message["action"] == "leave"
+
+
+def test_cancel_update_forgets_the_script_and_starts_nothing(kit: Kit) -> None:
+    prepared(kit)
+    kit.bridge.cancelUpdate()
+    kit.bridge.leave()
+    assert kit.seen == [("not-prepared", "")]
+    assert kit.handover.started == [] and kit.quit == []
+    kit.bridge.cancelUpdate()  # nothing prepared: nothing happens, nothing says
+    assert kit.seen == [("not-prepared", "")]
+    kit.bridge.update()  # the user may ask again
+    until(lambda: len(kit.leave) == 2, what="the second leave")
+    kit.bridge.leave()
+    assert len(kit.handover.started) == 1
+
+
+def test_a_run_started_between_prepare_and_leave_refuses_leave(kit: Kit) -> None:
+    from tests.run_support import open_project
+
+    script = prepared(kit)
+    open_project(kit.ps.rs)
+    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    use(kit.ps.rs, "plug:mod:exp")
+    kit.bridge.leave()
+    assert kit.seen == [("busy", "")] and kit.bridge.message["code"] == "busy"
+    assert kit.handover.started == [] and kit.quit == []
+    assert kit.bridge._script == script  # kept, for when the run has ended
+
+
+def test_a_queue_waiting_between_prepare_and_leave_refuses_leave(kit: Kit) -> None:
+    from tests.run_support import open_project
+
+    prepared(kit)
+    open_project(kit.ps.rs)
+    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    use(kit.ps.rs, "plug:mod:exp", queued=True)
+    kit.bridge.leave()
+    assert kit.seen == [("busy", "")] and kit.quit == []
+
+
+class Gate:
+    """Stands for the Run bridge's gate: keeps the change like a question waiting for an answer."""
+
+    def __init__(self, asks: bool) -> None:
+        self.asks, self.kept = asks, []
+
+    def __call__(self, change: Any, hold: bool = False) -> bool:
+        self.kept.append((change, hold))
+        return self.asks
+
+
+def test_ask_to_leave_goes_through_the_gate_and_leaves_when_it_says_so(
+    kit: Kit,
+) -> None:
+    prepared(kit)
+    gate = Gate(asks=True)
+    kit.bridge.gate = gate
+    kit.bridge.askToLeave()
+    assert [hold for _, hold in gate.kept] == [True]
+    assert kit.handover.started == [] and kit.quit == []  # the question is open
+    gate.kept[0][0]()  # the user went on: the gate makes its change
+    assert len(kit.handover.started) == 1 and kit.quit == [1]
+
+
+def test_ask_to_leave_with_nothing_open_leaves_at_once(kit: Kit) -> None:
+    prepared(kit)
+    kit.bridge.gate = Gate(asks=False)
+    kit.bridge.askToLeave()
+    assert len(kit.handover.started) == 1 and kit.quit == [1]
+
+
+def test_a_stay_after_the_question_leaves_nothing_to_start(kit: Kit) -> None:
+    prepared(kit)
+    gate = Gate(asks=True)
+    kit.bridge.gate = gate
+    kit.bridge.askToLeave()
+    kit.bridge.cancelUpdate()  # the sheet's Stay
+    gate.kept[0][0]()  # a change the gate still held is made: it finds nothing prepared
+    assert kit.handover.started == [] and kit.quit == []
+
+
+def test_ask_to_leave_without_a_prepared_update_is_refused(kit: Kit) -> None:
+    kit.bridge.gate = Gate(asks=True)
+    kit.bridge.askToLeave()
+    assert kit.seen == [("not-prepared", "")] and kit.bridge.gate.kept == []
+
+
+def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
+    """The bridges' own wiring (`register`): with a run going, the question is asked."""
+    from tests.run_support import open_project
+
+    prepared(kit)
+    run = kit.ps.rs.run
+    kit.bridge.gate = run.gate
+    open_project(kit.ps.rs)
+    until(lambda: kit.ps.rs.base.bench.hub.queue is not None, what="the queue")
+    use(kit.ps.rs, "plug:mod:exp")
+    kit.bridge.askToLeave()
+    assert run.leaving == "asking" and kit.quit == []
+    run.leaveStay()
+    kit.bridge.cancelUpdate()
+    assert run.leaving == "" and kit.quit == [] and kit.handover.started == []
 
 
 def test_a_job_that_breaks_says_internal(kit: Kit) -> None:
@@ -485,6 +627,33 @@ def test_a_job_that_breaks_says_internal(kit: Kit) -> None:
 
 
 # --- end ------------------------------------------------------------------------------------------------
+
+
+def test_show_log_opens_the_log_folder(
+    kit: Kit, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr(
+        updates_module, "open_url", lambda url: opened.append(url) or True
+    )
+    kit.bridge.showLog()
+    assert opened == [QUrl.fromLocalFile(str(kit.logs)).toString()] and kit.seen == []
+    monkeypatch.setattr(updates_module, "open_url", lambda url: False)
+    kit.bridge.showLog()
+    assert kit.seen == [("os-error", str(kit.logs))]
+
+
+def test_dismiss_outcome_closes_the_note(kit: Kit) -> None:
+    kit.logs.mkdir(parents=True, exist_ok=True)
+    (kit.logs / "update-outcome.txt").write_text("ok 0.8.0\n")
+    kit.net.releases = []
+    kit.bridge.start()
+    changed: list[int] = []
+    kit.bridge.outcomeChanged.connect(lambda: changed.append(1))
+    kit.bridge.dismissOutcome()
+    assert kit.bridge.outcome == {} and changed == [1]
+    kit.bridge.dismissOutcome()
+    assert changed == [1]
 
 
 def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:

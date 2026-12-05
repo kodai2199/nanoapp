@@ -205,6 +205,9 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     plugins = Plugins(context, bench, experiments)
     doctor = Doctor(context, plugins)
     updates = Updates(context, bench)
+    updates.gate = (
+        run.gate
+    )  # the update leaves through the same question as any way out
     _follow_tidying(projects, runs, finder, language)
     language.engine = engine
     for shown in (bench, runs, experiments, run, queue):  # the author texts they show

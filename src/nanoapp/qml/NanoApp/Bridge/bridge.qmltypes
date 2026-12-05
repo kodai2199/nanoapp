@@ -992,6 +992,11 @@ Module {
         Method { name: "dismiss" }
         Method { name: "openPage" }
         Method { name: "update" }
+        Method { name: "askToLeave" }
+        Method { name: "leave" }
+        Method { name: "cancelUpdate" }
+        Method { name: "showLog" }
+        Method { name: "dismissOutcome" }
     }
     Component {
         name: "Notifier"

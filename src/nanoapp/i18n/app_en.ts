@@ -4982,6 +4982,93 @@
     </message>
 </context>
 <context>
+    <name>UpdateLine</name>
+    <message>
+        <source>Updated to %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>see the log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2. %3 is still here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2, and %3 could not be put back: run the install line again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no update to install.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This install is updated another way. Use the page or the command shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No update was ready to start. Press Update again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1. Nothing was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The command that updates NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not while a run goes or entries wait: an update would end them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What is new</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide until the next version</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ZeroingSheet</name>
     <message>
         <source>Some outputs are not at zero</source>

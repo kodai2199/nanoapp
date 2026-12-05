@@ -56,6 +56,7 @@ class AppView:
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
     )
+    update: str = ""  # a state of the Updates bridge (`_UPDATES`): the line, the note
 
 
 VIEWS: dict[str, View | AppView] = {
@@ -214,7 +215,83 @@ VIEWS: dict[str, View | AppView] = {
         "full", ("enter", "3", "row:5", "open"), runs="list", height=800
     ),
     "sections": AppView("full", ("enter", "3", "left"), runs="list"),
+    "update": AppView("full", update="available"),
+    "update-page": AppView("full", update="page"),
+    "update-command": AppView("full", update="command"),
+    "update-done": AppView("full", update="updated"),
+    "update-failed": AppView("full", update="failed"),
+    "update-lost": AppView("full", update="lost"),
 }
+
+
+# What the Updates bridge holds in a view (`AppView.update`): the release found, how the install
+# updates, the note of the last hand-over.
+_UPDATES: dict[str, dict[str, Any]] = {
+    "available": {"found": True},
+    "page": {"found": True, "install": "zip"},
+    "command": {"found": True, "install": "brew"},
+    "updated": {
+        "outcome": {"ok": True, "version": "0.8.0", "reason": "", "restored": None}
+    },
+    "failed": {
+        "outcome": {
+            "ok": False,
+            "version": "0.8.0",
+            "reason": "error: no solution found\nthe resolver gave up",
+            "restored": True,
+        }
+    },
+    "lost": {
+        "outcome": {
+            "ok": False,
+            "version": "0.8.0",
+            "reason": "error: no solution found",
+            "restored": False,
+        }
+    },
+}
+
+
+def _install_as(state: str) -> Callable[[], None]:
+    """Make the app made next think it was installed the way `state` says (`Updates.how` is read once,
+    when the bridge is made); returns what puts it back."""
+    from nanoapp_core import updates as core_updates
+
+    real = core_updates.read_install
+    kind = _UPDATES[state].get("install", "tool")
+    core_updates.read_install = lambda prefix: core_updates.Install(kind)
+
+    def undo() -> None:
+        core_updates.read_install = real
+
+    return undo
+
+
+def _show_update(bridge: Any, state: str, work: Path) -> None:
+    """Put the Updates bridge in `state`, with nothing outside it: no network, no hand-over."""
+    from nanoapp_core import updates as core_updates
+
+    want = _UPDATES[state]
+    bridge.fetch_text = lambda url: (
+        "".join(
+            f"{name} @ https://example.org/{name}.whl\n"
+            for name in ("nanoapp", "nanoapp-core", "nanoapp-sdk")
+        )
+        if url.endswith("/install-requirements.txt")
+        else "pkg==1\n"
+    )
+    bridge.work_folder = lambda: work / "update"
+    bridge.find_uv = lambda: "uv"
+    bridge.starter = lambda script: None  # the hand-over is not started
+    bridge.quitter = lambda: None  # nor is the app quit
+    if want.get("found"):
+        found = core_updates.Release("0.8.0", "v0.8.0", "https://example.org/v0.8.0")
+        bridge._set_available(
+            {"version": found.version, "tag": found.tag, "url": found.url}
+        )
+    if "outcome" in want:
+        bridge._outcome = want["outcome"]
+        bridge.outcomeChanged.emit()
 
 
 def _run_views() -> dict[str, AppView]:
@@ -717,8 +794,15 @@ def _draw_steps(
     qml_dir = (
         Path(os.environ["NANOAPP_QML_DIR"]) if "NANOAPP_QML_DIR" in os.environ else None
     )
-    running = create(context, qml_dir=qml_dir, i18n_dir=I18N_DIR)
+    undo_install = _install_as(view.update) if view.update else None
+    try:
+        running = create(context, qml_dir=qml_dir, i18n_dir=I18N_DIR)
+    finally:
+        if undo_install is not None:
+            undo_install()
     running_bench.append(running.bridges.bench)
+    if view.update:
+        _show_update(running.bridges.updates, view.update, work)
     undo_runs = _runs_fake.install(view.runs) if view.runs else None
     try:
         window = running.window

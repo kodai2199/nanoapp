@@ -83,12 +83,18 @@ AppDialog {
             root.focusFirst()
         }
     }
+    // Stay: the project stays as it is, and so does an update that waited for the answer.
+    function stay() {
+        Run.leaveStay()
+        Updates.cancelUpdate()
+    }
+
     // Esc closes the sheet while it asks: that is Stay.
     Connections {
         target: root
         function onAboutToHide() {
             if (Run.leaving === "asking")
-                Run.leaveStay()
+                root.stay()
         }
         function onClosed() {
             root.behindOpen = false
@@ -233,7 +239,7 @@ AppDialog {
             objectName: "leavingStay"
             visible: root.asking
             text: qsTr("Stay")
-            onClicked: Run.leaveStay()
+            onClicked: root.stay()
         },
         AppButton {
             objectName: "leavingConfirm"

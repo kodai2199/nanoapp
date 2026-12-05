@@ -80,17 +80,17 @@ QtObject {
 
     // The ⋯ menu of a plugin.
     function menuFor(item) {
-        const entries = [{ id: "folder", text: qsTr("Show folder"), iconName: "folder-open" }] // lint-ok: id of a menu entry, not shown
+        const entries = [{ id: "folder", text: qsTr("Show folder"), iconName: "folder-open" }] // lint-ok: folder, the id of a menu entry, not shown
         if (item.sourceKind === "git")
-            entries.push({ id: "update", text: qsTr("Update"), iconName: "external-link" }) // lint-ok: id of a menu entry, not shown
+            entries.push({ id: "update", text: qsTr("Update"), iconName: "external-link" }) // lint-ok: update, the id of a menu entry, not shown
         if (item.problem === "")
-            entries.push({ id: "prepare", text: qsTr("Prepare again") }) // lint-ok: id of a menu entry, not shown
+            entries.push({ id: "prepare", text: qsTr("Prepare again") }) // lint-ok: prepare, the id of a menu entry, not shown
         if (item.sourceKind === "shipped" || item.sourceKind === "checkout")
-            entries.push({ id: item.hidden ? "show" : "hide", text: item.hidden ? qsTr("Show") : qsTr("Hide") }) // lint-ok: id of a menu entry, not shown
+            entries.push({ id: item.hidden ? "show" : "hide", text: item.hidden ? qsTr("Show") : qsTr("Hide") }) // lint-ok: hide, the id of a menu entry, not shown
         if (item.sourceKind === "git")
-            entries.push({ separator: true }, { id: "remove", text: qsTr("Remove"), iconName: "trash-2", danger: true }) // lint-ok: id of a menu entry, not shown
+            entries.push({ separator: true }, { id: "remove", text: qsTr("Remove"), iconName: "trash-2", danger: true }) // lint-ok: remove, the id of a menu entry, not shown
         if (item.sourceKind === "folder")
-            entries.push({ separator: true }, { id: "forget", text: qsTr("Forget"), iconName: "x" }) // lint-ok: id of a menu entry, not shown
+            entries.push({ separator: true }, { id: "forget", text: qsTr("Forget"), iconName: "x" }) // lint-ok: forget, the id of a menu entry, not shown
         return entries
     }
 
@@ -199,7 +199,7 @@ QtObject {
             return { title: qsTr("uv"), text: qsTr("Version %1").arg(details[0]) }
         case "uv-missing":
             return { title: qsTr("uv"), text: qsTr("It is not installed, or it does not run. NanoApp needs it to prepare plugins."),
-                action: "open", actionText: qsTr("How to install it"), url: uvPage } // lint-ok: an action code, not shown
+                action: "open", actionText: qsTr("How to install it"), url: uvPage } // lint-ok: open, an action code, not shown
         case "folder-writable":
             return { title: folderTitle(parts[1]), text: qsTr("%1 · can be written").arg(details[0]) }
         case "not-writable":
@@ -219,12 +219,12 @@ QtObject {
                 .arg(details.slice(1).map(code => systemName(code)).join(", ")) }
         case "requires-look":
             return { title: details[0], text: details[1] !== "" ? qsTr("%1 needs it: “%2”").arg(plugin).arg(details[1]) : qsTr("%1 needs it.").arg(plugin),
-                action: details[2] !== "" ? "open" : "", actionText: qsTr("Open the page"), url: details[2] } // lint-ok: an action code, not shown
+                action: details[2] !== "" ? "open" : "", actionText: qsTr("Open the page"), url: details[2] } // lint-ok: open, an action code, not shown
         case "git-found":
             return { title: qsTr("Git"), text: details[0] }
         case "git-missing":
             return { title: qsTr("Git"), text: qsTr("A plugin comes from Git, and Git is not installed."),
-                action: "open", actionText: qsTr("How to install it"), url: gitPage } // lint-ok: an action code, not shown
+                action: "open", actionText: qsTr("How to install it"), url: gitPage } // lint-ok: open, an action code, not shown
         case "github-reachable":
             return { title: qsTr("GitHub"), text: qsTr("It can be reached.") }
         case "github-unreachable":

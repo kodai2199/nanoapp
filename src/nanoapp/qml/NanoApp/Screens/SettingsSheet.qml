@@ -66,11 +66,11 @@ AppDialog {
         objectName: "settingsSections"
         label: qsTr("Sections")
         currentValue: root.section
-        model: [{ value: "general", text: qsTr("General") }, // lint-ok: section code, not shown
-            { value: "data", text: qsTr("Data folder") }, // lint-ok: section code, not shown
-            { value: "plugins", text: qsTr("Plugins") }, // lint-ok: section code, not shown
-            { value: "doctor", text: qsTr("Doctor") }, // lint-ok: section code, not shown
-            { value: "updates", text: qsTr("Updates") }] // lint-ok: section code, not shown
+        model: [{ value: "general", text: qsTr("General") }, // lint-ok: general, a section code, not shown
+            { value: "data", text: qsTr("Data folder") }, // lint-ok: data, a section code, not shown
+            { value: "plugins", text: qsTr("Plugins") }, // lint-ok: plugins, a section code, not shown
+            { value: "doctor", text: qsTr("Doctor") }, // lint-ok: doctor, a section code, not shown
+            { value: "updates", text: qsTr("Updates") }] // lint-ok: updates, a section code, not shown
         onActivated: value => root.section = value
         Layout.fillWidth: true
     }

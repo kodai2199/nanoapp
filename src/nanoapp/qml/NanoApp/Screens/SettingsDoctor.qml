@@ -114,7 +114,7 @@ ColumnLayout {
 
         Repeater {
             // A plugin made for this system is no news (the report still says it).
-            model: Doctor.checks.filter(entry => entry.code !== "system-declared") // lint-ok: a check code, not shown
+            model: Doctor.checks.filter(entry => entry.code !== "system-declared")
 
             RowLayout {
                 id: line

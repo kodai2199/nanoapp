@@ -1713,6 +1713,7 @@ class Run(Bridge):
             self._check_again = True
             return
         self._checking = True
+        self._hub.checking = request  # a plugin is not changed meanwhile
         self._sent_epoch = self._epoch
         self._jobs.add(
             launch(
@@ -1725,6 +1726,7 @@ class Run(Bridge):
 
     def _checked(self, job: Job) -> None:
         self._checking = False
+        self._hub.checking = None
         again, self._check_again = self._check_again, False
         offer = self._offer
         if self._sent_epoch != self._epoch:
@@ -1867,6 +1869,10 @@ class Run(Bridge):
             return None
         if self._starting:
             self.refused.emit(action, "run-active", [""])
+            return None
+        changing = self._hub.changing_for(request)
+        if changing:
+            self.refused.emit(action, "plugin-changing", [changing])
             return None
         return request, control
 
@@ -2616,6 +2622,7 @@ class Run(Bridge):
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+        self._hub.idle()
 
     def _release_awaited(self) -> bool:
         """The last check named a run still holding the control, and the view says it is over:
@@ -3123,6 +3130,7 @@ class Run(Bridge):
     def shutdown(self) -> None:
         """Wait for the jobs (the app is quitting; a start ends when the control closed)."""
         self._shut = True
+        self._hub.checking = None
         for timer in (
             self._check_timer,
             self._slow_timer,

@@ -235,7 +235,7 @@ def test_an_update_that_fails_leaves_the_plugin_as_it_was(
 
 
 @needs_git
-def test_an_update_whose_environment_fails_is_done_and_says_so(
+def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ps = plugins_set
@@ -250,7 +250,7 @@ def test_an_update_whose_environment_fails_is_done_and_says_so(
     remote.release("v1.1", "1.1.0")
     ps.plugins.update(path)
     ps.settle()
-    assert ps.done[-1] == ("update", path)  # the plugin did move
+    assert ("update", path) not in ps.done  # no "Updated." banner over the failure
     assert ps.item("remote-plugin")["version"] == "1.1.0"
     assert ps.seen == [("lock-outdated", "The lock file is out of date.")]
     assert ps.plugins.message["action"] == "prepare"

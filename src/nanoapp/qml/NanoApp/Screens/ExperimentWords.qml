@@ -100,6 +100,8 @@ QtObject {
             return qsTr("This experiment is not there any more")
         case "closed":
             return qsTr("The project is closing")
+        case "plugin-changing":
+            return qsTr("%1 is being changed in Settings; try again when it is done").arg(detail[0])
         case "unavailable":
             return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Runs are not available")
         default:
@@ -176,6 +178,8 @@ QtObject {
             return qsTr("That experiment is not there any more: refresh")
         case "unreadable":
             return damaged()
+        case "plugin-changing":
+            return qsTr("That plugin is being changed in Settings; try again when it is done")
         case "uv-missing":
             return qsTr("The plugin cannot be prepared: uv is not installed")
         case "lock-outdated":

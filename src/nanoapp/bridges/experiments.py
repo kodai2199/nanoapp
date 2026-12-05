@@ -396,8 +396,12 @@ class Experiments(Bridge):
         plugin, folder = offer.plugin, Path(offer.folder)
         if plugin in self._preparing:
             return
+        if self._hub.changing(plugin):
+            self.refused.emit("prepare", "plugin-changing", plugin)
+            return
         stop = threading.Event()
         self._stops[plugin] = stop
+        self._hub.set_building(plugin, True)
         self._preparing[plugin] = self.clock()
         self._set_offers(
             list(self._found.values()), self._preparing, self._last_used_name()
@@ -430,6 +434,7 @@ class Experiments(Bridge):
         plugin, ref = job.key  # type: ignore[misc]
         cancelled = self._stops.pop(plugin, None)
         self._preparing.pop(plugin, None)
+        self._hub.set_building(plugin, False)
         error = job.error
         cause = getattr(error, "cause", "")
         if error is None:
@@ -452,8 +457,9 @@ class Experiments(Bridge):
         """Stop the builds and wait for the jobs (the app is quitting)."""
         self._shut = True
         self._timer.stop()
-        for stop in self._stops.values():
+        for plugin, stop in self._stops.items():
             stop.set()
+            self._hub.set_building(plugin, False)
         for job in list(self._jobs):
             job.thread.join(JOIN_WAIT)
             if job.thread.is_alive():

@@ -192,9 +192,10 @@ Control {
             series.lineColour = Qt.binding(() => root.colourOf(entry))
             series.visible = Qt.binding(() => !root.isHidden(entry))
             kept.push({ feed: entry.feed, series: series })
-            entry.feed.attach(series)
+            // the size first: attach draws the points already held, and the first frame maps with it
             entry.feed.setWidth(Math.round(area.width))
             entry.feed.setHeight(Math.round(area.height))
+            entry.feed.attach(series)
         }
         lines = kept
     }

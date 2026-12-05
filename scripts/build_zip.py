@@ -1,0 +1,710 @@
+"""Build the self-contained zip of one system (M7 R12; plan D12).
+
+uv run python scripts/build_zip.py --out DIR [--wheels DIR] [--constraints FILE] [--no-trim]
+
+Writes `DIR/NanoApp-<version>-<windows|macos|linux>-<arch>.zip`. Unzipped anywhere, it runs with no network
+and no install rights, and still runs after its folder is moved. At the top of the zip:
+
+    python/       a Python 3.14 from uv's standalone builds
+    app/          a venv on that Python with the release's wheels, locked versions (`install-requirements.txt`
+                  and `constraints.txt`, as the install scripts use them), Qt trimmed (below)
+    uv(.exe)      the uv that built it, for plugin environments added later
+    envs/         the shipped plugins' environments, built here, named as `nanoapp_core.environments.env_path`
+    install.toml  `kind = "zip"`: environments inside, the update line links the release page
+    launcher      Windows `NanoApp.exe`, macOS `NanoApp.command`, Linux `nanoapp`
+
+A venv holds absolute paths: `home` in `pyvenv.cfg`, the interpreter symlinks and the editable `.pth` lines.
+`relocate` rewrites them so the folder can move (see there for what each system needs). The wheels come from
+`scripts/build_release.py` unless `--wheels` names a folder that already holds them.
+
+Qt trim: PySide6 keeps its parts except `DENY`, which the app never loads (modules, their QML modules, Python
+bindings and plugins, Qt's tool executables, translations other than English and Italian). The script reads
+what the app imports and stops if that touches the deny list.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import platform
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tomllib
+import zipfile
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_release  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+WINDOWS = sys.platform == "win32"
+PYTHON_REQUEST = "3.14"
+KEEP_LANGUAGES = ("en", "it")
+
+# Qt module names (after `Qt`/`Qt6`) the app never loads; a name matches by prefix, so `Pdf` takes
+# `PdfQuick` and `PdfWidgets`, `3D` takes `3DCore`, `Quick3D` takes `Quick3DRuntimeRender`.
+DENY = (
+    "3D",
+    "Quick3D",
+    "WebEngine",
+    "WebView",
+    "Designer",
+    "Multimedia",
+    "Pdf",
+    "Location",
+    "Positioning",
+    "Charts",
+    "DataVisualization",
+    "Graphs",
+    "VirtualKeyboard",
+    "WaylandCompositor",
+    "Sensors",
+    "SerialBus",
+    "SerialPort",
+    "RemoteObjects",
+    "Scxml",
+    "StateMachine",
+    "TextToSpeech",
+    "Lottie",
+    "Help",
+    "SpatialAudio",
+    "Bluetooth",
+    "Nfc",
+    "NetworkAuth",
+    "HttpServer",
+    "WebSockets",
+)
+# QML modules that sit inside a kept one (`QtQuick/VirtualKeyboard`) or carry no `Qt` prefix.
+DENY_QML_NESTED = ("VirtualKeyboard", "Pdf", "Scene2D", "Scene3D", "StateMachine")
+# Plugin folders (`Qt/plugins/<name>`) of the denied modules.
+DENY_PLUGIN_FOLDERS = (
+    "multimedia",
+    "position",
+    "sensors",
+    "sensorgestures",
+    "sceneparsers",
+    "geometryloaders",
+    "renderers",
+    "renderplugins",
+    "texttospeech",
+    "virtualkeyboard",
+    "webview",
+    "designer",
+    "canbus",
+    "assetimporters",
+    "scxmldatamodel",
+)
+# Qt's tool executables and their `pyside6-*` entry points: the app compiles no `.ui`, resource or QML at run time.
+DENY_TOOLS = (
+    "designer",
+    "linguist",
+    "assistant",
+    "lupdate",
+    "lrelease",
+    "qmlls",
+    "qmllint",
+    "qmlformat",
+    "qmlimportscanner",
+    "qmltyperegistrar",
+    "qmlcachegen",
+    "balsam",
+    "balsamui",
+    "svgtoqml",
+    "qtdiag",
+)
+
+_MODULE = re.compile(r"^(?:lib)?qt6?(?P<module>[a-z0-9]+?)(?:[._].*)?$", re.IGNORECASE)
+_MODULE_JSON = re.compile(r"^(?:qt6?)?(?P<module>[a-z0-9]+)\.json$", re.IGNORECASE)
+_TRANSLATION = re.compile(r"_(?P<lang>[a-z]{2,3})(?:_[A-Za-z]+)?\.qm$")
+_SYSTEMS = {"win32": "windows", "darwin": "macos"}
+_ARCHES = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}
+
+
+def _run(
+    command: Sequence[str | Path],
+    what: str,
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> None:
+    done = subprocess.run(
+        [str(part) for part in command], cwd=cwd, env=env, check=False
+    )
+    if done.returncode != 0:
+        raise SystemExit(f"{what} failed (exit {done.returncode})")
+
+
+def system() -> str:
+    return _SYSTEMS.get(sys.platform, "linux")
+
+
+def arch() -> str:
+    machine = platform.machine().lower()
+    return _ARCHES.get(machine, machine)
+
+
+def zip_name(version: str) -> str:
+    return f"NanoApp-{version}-{system()}-{arch()}.zip"
+
+
+def venv_python(venv: Path) -> Path:
+    return venv / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def folder_size(path: Path) -> int:
+    """Bytes of the files under ``path`` (a symlink counts as itself)."""
+    if path.is_symlink() or path.is_file():
+        return path.lstat().st_size
+    total = 0
+    for root, _, names in os.walk(path):
+        for name in names:
+            try:
+                total += (Path(root) / name).lstat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def megabytes(size: int) -> str:
+    return f"{size / 1_000_000:.1f} MB"
+
+
+# -- the Qt trim ---------------------------------------------------------------------------------
+
+
+def imported_qt_modules(root: Path) -> set[str]:
+    """The Qt modules the app names: `import Qt...` in its QML and `PySide6.Qt...` in its Python."""
+    found: set[str] = set()
+    qml = re.compile(r"^\s*import\s+Qt(\w*)", re.MULTILINE)
+    py = re.compile(r"PySide6(?:\.|\s+import\s+)Qt(\w+)")
+    for base in (root / "src" / "nanoapp", root / "packages" / "nanoapp-core" / "src"):
+        for path in base.rglob("*"):
+            if path.suffix not in (".qml", ".py") or not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            pattern = qml if path.suffix == ".qml" else py
+            found.update(match for match in pattern.findall(text) if match)
+    return found
+
+
+def check_imports(modules: set[str]) -> None:
+    """Stop when the app names a module the deny list would remove."""
+    clash = sorted(m for m in modules if denied(m))
+    if clash:
+        raise SystemExit(
+            f"the app imports Qt modules the zip would trim: {', '.join(clash)}"
+        )
+
+
+def denied(module: str) -> bool:
+    low = module.lower()
+    return any(low.startswith(name.lower()) for name in DENY)
+
+
+def _module_of(name: str) -> str | None:
+    match = _MODULE.match(name) or _MODULE_JSON.match(name)
+    return match.group("module") if match else None
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
+def _qt_trim_reason(path: Path, parent_names: tuple[str, ...]) -> str | None:
+    """Why ``path`` goes (a group name for the report), None when it stays."""
+    name = path.name
+    low = name.lower()
+    if parent_names and parent_names[-1] == "plugins" and low in DENY_PLUGIN_FOLDERS:
+        return f"plugins/{low}"
+    if "qml" in parent_names and (
+        name in DENY_QML_NESTED or (path.is_dir() and _qt_prefixed_denied(name))
+    ):
+        return f"qml/{name}"
+    if "platforminputcontexts" in parent_names and "virtualkeyboard" in low:
+        return "VirtualKeyboard"
+    stem = low[:-4] if low.endswith(".exe") else low
+    if stem in DENY_TOOLS or (stem.startswith("pyside6-") and stem[8:] in DENY_TOOLS):
+        return f"tool {stem}"
+    if low.endswith(".qm"):
+        match = _TRANSLATION.search(name)
+        if match and match.group("lang") not in KEEP_LANGUAGES:
+            return "translations"
+        return None
+    module = _module_of(name)
+    if module is not None and denied(module):
+        return f"Qt{module.split('_')[0]}"
+    return None
+
+
+def _qt_prefixed_denied(name: str) -> bool:
+    return name.startswith("Qt") and denied(name[2:])
+
+
+def _walk(root: Path) -> Iterator[tuple[Path, tuple[str, ...]]]:
+    """Every entry under ``root`` with the names of the folders it is in (``root`` included); a folder
+    the caller removed after it was yielded is not entered."""
+    pending = [(root, (root.name,))]
+    while pending:
+        folder, names = pending.pop()
+        for entry in sorted(folder.iterdir()):
+            yield entry, names
+            if entry.is_dir() and not entry.is_symlink() and entry.exists():
+                pending.append((entry, (*names, entry.name)))
+
+
+def trim_qt(pyside: Path, *, dry_run: bool = False) -> dict[str, int]:
+    """Remove the denied parts of the PySide6 folder ``pyside``; returns bytes removed per group."""
+    removed: dict[str, int] = {}
+    walker = _walk(pyside)
+    for path, parents in walker:
+        if not path.exists() and not path.is_symlink():
+            continue
+        reason = _qt_trim_reason(path, parents)
+        if reason is None:
+            continue
+        removed[reason] = removed.get(reason, 0) + folder_size(path)
+        if not dry_run:
+            _remove(path)
+    return removed
+
+
+def trim_environment(app: Path) -> dict[str, int]:
+    """Trim the PySide6 of the venv ``app`` and its `pyside6-*` tool entry points."""
+    removed: dict[str, int] = {}
+    for pyside in sorted(app.glob("**/site-packages/PySide6")):
+        for key, size in trim_qt(pyside).items():
+            removed[key] = removed.get(key, 0) + size
+    scripts = app / ("Scripts" if WINDOWS else "bin")
+    for path in sorted(scripts.glob("pyside6-*")) if scripts.is_dir() else []:
+        stem = path.stem if WINDOWS else path.name
+        if stem[len("pyside6-") :] in DENY_TOOLS:
+            removed[f"tool {stem}"] = removed.get(f"tool {stem}", 0) + folder_size(path)
+            _remove(path)
+    return removed
+
+
+# -- relocation -----------------------------------------------------------------------------------
+
+
+def _venvs(root: Path) -> list[Path]:
+    """The environments of the zip: `app` and each folder of `envs`."""
+    found = [root / "app"]
+    envs = root / "envs"
+    if envs.is_dir():
+        found += sorted(
+            path for path in envs.iterdir() if (path / "pyvenv.cfg").is_file()
+        )
+    return found
+
+
+def _relative_links(venv: Path) -> None:
+    """Symlinks of a venv (`bin/python`, `lib64`) point by relative path, so a moved folder keeps them."""
+    for path in sorted(venv.rglob("*")):
+        if not path.is_symlink():
+            continue
+        target = Path(os.readlink(path))
+        if not target.is_absolute():
+            continue
+        path.unlink()
+        path.symlink_to(os.path.relpath(target, path.parent))
+
+
+def _relative_pth(venv: Path, build_root: Path) -> None:
+    """In `.pth` files a line naming a folder inside the build root is rewritten relative to its
+    `site-packages` (`site` joins a relative line to that folder), as the editable SDK of a plugin has."""
+    for pth in venv.glob("**/site-packages/*.pth"):
+        lines = pth.read_text(encoding="utf-8").splitlines()
+        out = []
+        for line in lines:
+            if (
+                line
+                and not line.startswith(("import ", "#"))
+                and Path(line).is_absolute()
+            ):
+                try:
+                    Path(line).relative_to(build_root)
+                except ValueError:
+                    pass
+                else:
+                    line = os.path.relpath(line, pth.parent)
+            out.append(line)
+        pth.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
+
+
+def relocate(root: Path) -> list[str]:
+    """Make the venvs of ``root`` survive a move; returns what could not be made so.
+
+    Linux and macOS: the interpreter symlinks go relative, `home` leaves `pyvenv.cfg` (Python then finds
+    its standard library through the symlink, and uv still reads the venv), editable `.pth` lines go
+    relative. Windows: `.pth` lines go relative, but a venv's `python.exe` is the venv launcher, which
+    reads an absolute `home` (a relative one resolves against the current folder, checked with wine), so
+    a Windows venv keeps it and the report says so.
+    """
+    build_root = root.resolve()
+    problems: list[str] = []
+    for venv in _venvs(root):
+        _relative_pth(venv, build_root)
+        if WINDOWS:
+            problems.append(f"{venv.name}: pyvenv.cfg home is absolute (venv launcher)")
+            continue
+        _relative_links(venv)
+        cfg = venv / "pyvenv.cfg"
+        kept = [
+            line
+            for line in cfg.read_text(encoding="utf-8").splitlines()
+            if not line.startswith("home")
+        ]
+        cfg.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
+    return problems
+
+
+_STALE_SUFFIXES = (
+    ".pth",
+    ".cfg",
+    ".py",
+    ".toml",
+    ".json",
+    ".txt",
+    ".csv",
+    ".yaml",
+    ".sh",
+    "",
+)
+
+
+def stale_paths(root: Path) -> list[Path]:
+    """Files under the venvs naming the build folder, outside what is harmless (records of how a
+    package was installed, activation scripts, bytecode)."""
+    needle = str(root.resolve()).encode()
+    harmless = {"direct_url.json", "RECORD", "INSTALLER", "REQUESTED"}
+    found: list[Path] = []
+    for venv in _venvs(root):
+        for path in venv.rglob("*"):
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or path.name in harmless
+                or path.name.startswith("activate")
+                or path.suffix == ".pyc"
+                or "__pycache__" in path.parts
+                or path.stat().st_size > 1_000_000
+            ):
+                continue
+            if needle in path.read_bytes():
+                found.append(path)
+    return found
+
+
+# -- the zip --------------------------------------------------------------------------------------
+
+
+# Run by the zip's own Python: the shipped plugins' environments, named and stamped by the app's own
+# code, so what the app looks for is what is there. Each is made relocatable first (a venv made by
+# `uv venv --relocatable`), then `uv sync --locked` fills it.
+_ENVS_SCRIPT = """
+import subprocess, sys
+from nanoapp._shipped import envs_folder, shipped_plugins
+from nanoapp_core.environments import ensure, env_path, is_current, keep_outside
+
+uv, python = sys.argv[1], sys.argv[2]
+shipped = shipped_plugins()
+keep_outside(shipped, envs_folder())
+for folder in sorted(p for p in shipped.iterdir() if (p / "pyproject.toml").is_file()):
+    target = env_path(folder)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([uv, "venv", "--relocatable", "--python", python, str(target)], check=True)
+    ensure(folder.name, folder, uv=uv, python=python)
+    assert is_current(folder), folder
+    print("env", target.name)
+"""
+
+
+def _clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
+    }
+    env.update(extra or {})
+    return env
+
+
+def _standalone_python(store: Path, uv: str) -> Path:
+    """Install uv's standalone Python 3.14 into ``store``; returns the folder it made."""
+    _run(
+        [uv, "python", "install", "--install-dir", store, "--no-bin", PYTHON_REQUEST],
+        "uv python install",
+    )
+    found = [p for p in store.glob("cpython-*") if p.is_dir() and not p.is_symlink()]
+    if len(found) != 1:
+        raise SystemExit(f"expected one Python in {store}, found {len(found)}")
+    return found[0]
+
+
+def _interpreter(python: Path) -> Path:
+    return python / "python.exe" if WINDOWS else python / "bin" / "python3"
+
+
+def _compile(python: Path, *folders: Path) -> None:
+    """Bytecode that is never checked against its source: an unzipped file's time differs from the
+    built one, and a checked `.pyc` would be thrown away and rewritten into a folder that may be read-only."""
+    for folder in folders:
+        if folder.is_dir():
+            subprocess.run(
+                [
+                    str(python),
+                    "-m",
+                    "compileall",
+                    "-q",
+                    "-f",
+                    "-j",
+                    "0",
+                    "--invalidation-mode",
+                    "unchecked-hash",
+                    str(folder),
+                ],
+                check=False,
+                stdout=subprocess.DEVNULL,
+            )
+
+
+def _launcher(root: Path) -> None:
+    """The top-level start file of this system."""
+    if WINDOWS:
+        source = root / "app" / "Scripts" / "nanoapp-gui.exe"
+        shutil.copy2(source, root / "NanoApp.exe")
+        return
+    name = "NanoApp.command" if sys.platform == "darwin" else "nanoapp"
+    text = """#!/bin/sh
+# NanoApp from its unzipped folder; the folder may be moved or renamed.
+self=$0
+while [ -h "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=$(dirname "$self")/$link ;;
+    esac
+done
+here=$(cd "$(dirname "$self")" && pwd -P) || exit 1
+UV="$here/uv"
+export UV
+exec "$here/app/bin/python" -m nanoapp "$@"
+"""
+    path = root / name
+    path.write_text(text, encoding="utf-8", newline="\n")
+    path.chmod(0o755)
+
+
+def build_tree(
+    stage: Path,
+    requirements: Path,
+    constraints: Path,
+    *,
+    root: Path = REPO,
+    trim: bool = True,
+    uv: str = "uv",
+) -> dict[str, object]:
+    """Make the zip's folder ``stage``; returns the sizes and what was trimmed."""
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir(parents=True)
+    store = stage.parent / (stage.name + "-python")
+    shutil.rmtree(store, ignore_errors=True)
+    standalone = _standalone_python(store, uv)
+    shutil.copytree(standalone, stage / "python", symlinks=True)
+    python = _interpreter(stage / "python")
+    _run([uv, "venv", "--relocatable", "--python", python, stage / "app"], "uv venv")
+    app_python = venv_python(stage / "app")
+    _run(
+        [
+            uv,
+            "pip",
+            "install",
+            "--python",
+            app_python,
+            "-r",
+            requirements,
+            "-c",
+            constraints,
+        ],
+        "installing the release's wheels",
+    )
+    (stage / "install.toml").write_text(
+        'kind = "zip"\n', encoding="utf-8", newline="\n"
+    )
+    shutil.copy2(shutil.which(uv) or uv, stage / ("uv.exe" if WINDOWS else "uv"))
+    sizes: dict[str, object] = {"before": folder_size(stage)}
+    removed: dict[str, int] = {}
+    if trim:
+        check_imports(imported_qt_modules(root))
+        removed = trim_environment(stage / "app")
+    sizes["after"] = folder_size(stage)
+    sizes["removed"] = removed
+    _run(
+        [
+            app_python,
+            "-c",
+            _ENVS_SCRIPT,
+            stage / ("uv.exe" if WINDOWS else "uv"),
+            python,
+        ],
+        "preparing the plugin environments",
+        env=_clean_env({"UV_COMPILE_BYTECODE": "0"}),
+    )
+    _compile(app_python, stage / "app", stage / "envs")
+    _compile(python, stage / "python")
+    problems = relocate(stage)
+    leftovers = stale_paths(stage)
+    if leftovers:
+        raise SystemExit(
+            "files still name the build folder:\n"
+            + "\n".join(f"  {p}" for p in leftovers[:20])
+        )
+    _launcher(stage)
+    shutil.rmtree(store, ignore_errors=True)
+    sizes["problems"] = problems
+    sizes["unzipped"] = folder_size(stage)
+    return sizes
+
+
+def make_zip(stage: Path, target: Path) -> None:
+    """Zip the content of ``stage`` (no folder around it); symlinks and the executable bit are kept."""
+    target.unlink(missing_ok=True)
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for path in sorted(stage.rglob("*")):
+            name = path.relative_to(stage).as_posix()
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                info = zipfile.ZipInfo(name)
+                info.create_system = 3
+                info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                archive.writestr(info, os.readlink(path))
+            elif path.is_dir():
+                info = zipfile.ZipInfo(name + "/")
+                info.create_system = 3
+                info.external_attr = (stat.S_IFDIR | (mode & 0o777)) << 16 | 0x10
+                archive.writestr(info, b"")
+            else:
+                info = zipfile.ZipInfo.from_file(path, name)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with path.open("rb") as source, archive.open(info, "w") as out:
+                    shutil.copyfileobj(source, out, 1 << 20)
+
+
+def extract(archive: Path, folder: Path) -> None:
+    """Unzip ``archive`` into ``folder`` keeping symlinks and the executable bit (the way `unzip` does)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as zf:
+        for info in zf.infolist():
+            target = folder / info.filename
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.symlink_to(zf.read(info).decode("utf-8"))
+            elif info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as source, target.open("wb") as out:
+                    shutil.copyfileobj(source, out, 1 << 20)
+                if mode & 0o111:
+                    target.chmod(target.stat().st_mode | (mode & 0o111))
+
+
+def build(
+    out: Path,
+    *,
+    root: Path = REPO,
+    wheels: Path | None = None,
+    constraints: Path | None = None,
+    trim: bool = True,
+    uv: str = "uv",
+    log: Callable[[str], None] = print,
+) -> tuple[Path, dict[str, object]]:
+    """Build the zip of this system in ``out``; returns the zip and the sizes."""
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))[
+        "project"
+    ]["version"]
+    if wheels is None:
+        wheels = out / "wheels"
+        build_release.build(wheels, root=root, uv=uv)
+    requirements = wheels / build_release.REQUIREMENTS
+    if constraints is None:
+        constraints = out / "constraints.txt"
+        _run(
+            [
+                uv,
+                "export",
+                "--frozen",
+                "--no-dev",
+                "--no-emit-workspace",
+                "--no-hashes",
+                "-q",
+                "-o",
+                constraints,
+            ],
+            "uv export",
+            cwd=root,
+        )
+    stage = out / f"NanoApp-{version}-{system()}-{arch()}"
+    sizes = build_tree(stage, requirements, constraints, root=root, trim=trim, uv=uv)
+    target = out / zip_name(version)
+    make_zip(stage, target)
+    sizes["zipped"] = target.stat().st_size
+    removed = sizes["removed"]
+    assert isinstance(removed, dict)
+    for key, size in sorted(removed.items(), key=lambda item: -item[1]):
+        log(f"  trimmed {key}: {megabytes(size)}")
+    log(
+        f"unzipped {megabytes(int(sizes['before']))} -> {megabytes(int(sizes['after']))} after the trim"
+    )  # type: ignore[call-overload]
+    log(f"zip {megabytes(int(sizes['zipped']))}")  # type: ignore[call-overload]
+    for problem in sizes["problems"]:  # type: ignore[attr-defined]
+        log(f"NOT relocatable: {problem}")
+    return target, sizes
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="folder for the zip and its scratch files",
+    )
+    parser.add_argument(
+        "--wheels",
+        type=Path,
+        help="folder holding the release's wheels and install-requirements.txt",
+    )
+    parser.add_argument(
+        "--constraints",
+        type=Path,
+        help="constraints.txt (default: uv export of the lock file)",
+    )
+    parser.add_argument("--root", type=Path, default=REPO, help="checkout to build")
+    parser.add_argument("--no-trim", action="store_true", help="keep every Qt part")
+    parser.add_argument("--uv", default=shutil.which("uv") or "uv")
+    args = parser.parse_args(argv)
+    target, _ = build(
+        args.out,
+        root=args.root,
+        wheels=args.wheels,
+        constraints=args.constraints,
+        trim=not args.no_trim,
+        uv=args.uv,
+    )
+    print(target)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

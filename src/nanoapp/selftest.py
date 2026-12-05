@@ -48,7 +48,7 @@ def _line(text: str) -> str:
 
 def _plugin_folders(settings: Path) -> list[Path]:
     """The folders the app finds plugins in, the way its bridges ask for them."""
-    from nanoapp._shipped import envs_folder, shipped_plugins
+    from nanoapp._shipped import envs_folder, repair_zip_envs, shipped_plugins
     from nanoapp.bridges.context import checkout_root
     from nanoapp_core.environments import keep_outside
     from nanoapp_core.settings import plugin_folders
@@ -57,6 +57,7 @@ def _plugin_folders(settings: Path) -> list[Path]:
     shipped = shipped_plugins()
     if shipped is not None:
         keep_outside(shipped, envs_folder())
+        repair_zip_envs(shipped)
     return plugin_folders(settings, checkout_root(), shipped=shipped)
 
 

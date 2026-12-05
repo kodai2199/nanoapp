@@ -2,6 +2,7 @@
 
 import importlib
 import importlib.metadata
+import sys
 from pathlib import Path
 
 import pytest
@@ -110,3 +111,55 @@ def test_the_environments_folder_reads_the_process_environment(
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     assert _shipped.envs_folder() == tmp_path / "nanoapp" / "envs"
+
+
+def _zip_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, Path, Path]:
+    """A zip folder with a shipped plugin whose prepared environment names a Python that is gone."""
+    from nanoapp_core import environments
+
+    root = tmp_path / "unzipped"
+    (root / "python").mkdir(parents=True)
+    (root / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
+    shipped = root / "app" / "nanoapp" / "plugins"
+    folder = shipped / "iv-curve"
+    folder.mkdir(parents=True)
+    (folder / "pyproject.toml").write_text("[project]\nname = 'iv'\n", encoding="utf-8")
+    monkeypatch.setattr("sys.prefix", str(root / "python"))
+    environments.reset_outside()
+    environments.keep_outside(shipped, root / "envs")
+    env = environments.env_path(folder)
+    env.mkdir(parents=True)
+    cfg = env / "pyvenv.cfg"
+    cfg.write_text(f"home = {tmp_path / 'old' / 'python'}\n", encoding="utf-8")
+    return shipped, root, cfg
+
+
+def test_a_zip_install_points_the_prepared_environments_at_its_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from nanoapp_core import environments
+
+    shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
+    try:
+        _shipped.repair_zip_envs(shipped)
+    finally:
+        environments.reset_outside()
+    home = root / "python" if sys.platform == "win32" else root / "python" / "bin"
+    assert cfg.read_text(encoding="utf-8") == f"home = {home}\n"
+
+
+def test_outside_a_zip_install_the_environments_are_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from nanoapp_core import environments
+
+    shipped, root, cfg = _zip_install(tmp_path, monkeypatch)
+    (root / "install.toml").unlink()
+    before = cfg.read_text(encoding="utf-8")
+    try:
+        _shipped.repair_zip_envs(shipped)
+    finally:
+        environments.reset_outside()
+    assert cfg.read_text(encoding="utf-8") == before

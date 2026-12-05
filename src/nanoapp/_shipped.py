@@ -7,6 +7,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from nanoapp_core.environments import env_path, repair_home
 from nanoapp_core.updates import read_install
 
 
@@ -61,3 +62,21 @@ def envs_folder(
         Path(data) if data and Path(data).is_absolute() else home / ".local" / "share"
     )
     return base / "nanoapp" / "envs"
+
+
+def repair_zip_envs(shipped: Path) -> None:
+    """In a zip install, point each shipped plugin's prepared environment at the zip's Python.
+
+    An environment's ``pyvenv.cfg`` names the folder of the Python it was made from, and the
+    folder the zip was unzipped to may have moved since. Call after `keep_outside`, before any
+    worker starts; nothing happens outside a zip install.
+    """
+    root = zip_root()
+    if root is None:
+        return
+    python = root / "python"
+    if sys.platform != "win32":
+        python = python / "bin"
+    for folder in sorted(shipped.iterdir()):
+        if (folder / "pyproject.toml").is_file():
+            repair_home(env_path(folder), python)

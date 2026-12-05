@@ -20,7 +20,7 @@ from nanoapp_core.environments import keep_outside
 from nanoapp_core.names import system_folders
 from nanoapp_core.settings import setup_app_log
 
-from nanoapp._shipped import envs_folder, shipped_plugins
+from nanoapp._shipped import envs_folder, repair_zip_envs, shipped_plugins
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -394,6 +394,7 @@ def create(
     shipped = shipped_plugins()
     if shipped is not None:
         keep_outside(shipped, envs_folder())
+        repair_zip_envs(shipped)
     collector = _Collector()  # before anything makes a thread
     try:
         running = _create(context, qml_dir=qml_dir, i18n_dir=i18n_dir, splash=splash)

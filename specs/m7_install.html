@@ -33,7 +33,7 @@
   <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft, for review</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · Install and updates</h1>
   <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> page adds, updates and removes plugins from a folder or a Git address; a <b>check-up</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
-  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. Seven questions at the <a class="link" href="#questions">end</a>; each has my recommendation first.</p>
+  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. Eight questions at the <a class="link" href="#questions">end</a>; each has my recommendation first.</p>
 </header>
 
 <section class="space-y-4" id="today">
@@ -157,7 +157,7 @@ Starting NanoApp…</code>
 <section class="space-y-4" id="under">
   <h2 class="text-2xl font-bold">Under the hood</h2>
   <h3 class="text-lg font-semibold">Installer scripts: <code>install.ps1</code>, <code>install.sh</code></h3>
-  <p class="max-w-3xl">Small and readable, so a careful user can read them before piping them to a shell. Steps: find or install uv (uv's own installer, into the user's bin folder); <code>uv tool install --python 3.14 --force "nanoapp @ &lt;release source&gt;"</code>; <code>nanoapp --shortcuts</code>; start the app detached. Each step prints one line; a failure prints the step and the line to run again. An uninstall line removes the shortcuts, then <code>uv tool uninstall nanoapp</code>; it never touches the data folder.</p>
+  <p class="max-w-3xl">Small and readable, so a careful user can read them before piping them to a shell. Steps: find or install uv (uv's own installer, into the user's bin folder); <code>uv tool install --python 3.14 --force --constraints &lt;the release's locked versions&gt; "nanoapp @ &lt;release source&gt;"</code>; <code>nanoapp --shortcuts</code>; start the app detached. Each step prints one line; a failure prints the step and the line to run again. An uninstall line removes the shortcuts, then <code>uv tool uninstall nanoapp</code>; it never touches the data folder.</p>
   <h3 class="text-lg font-semibold">Shipped plugins and where environments live (core)</h3>
   <p class="max-w-3xl">The wheel carries <code>plugins/</code> and, for their path sources, the SDK at the same relative place, so their lock files hold unchanged (subject to Q1). <code>plugin_folders</code> gains the shipped folder, found from the installed package rather than the checkout. <code>environments</code> gains one rule: a plugin in a folder the app may not write (shipped, or read-only) gets its environment in <code>&lt;local app data&gt;/NanoApp/envs/&lt;name&gt;-&lt;stamp&gt;</code> through <code>UV_PROJECT_ENVIRONMENT</code>; a user's plugin keeps <code>.venv</code> beside it, as authors expect. The uv found is the one beside the app's tool environment first, then the PATH.</p>
   <h3 class="text-lg font-semibold">Plugin sources (core)</h3>
@@ -184,10 +184,11 @@ Starting NanoApp…</code>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
     <thead><tr><th>Risk</th><th>What we do</th></tr></thead>
     <tbody>
-      <tr><td>The app is three packages built together (app, core, SDK): installing it as one tool from a tag may not resolve the two it depends on.</td><td>The plan's first step is a spike on the three systems; if it fails, the release job builds the three wheels and the script installs from them.</td></tr>
+      <tr><td>The app is three packages built together (app, core, SDK): installing it as one tool from a tag may not resolve the two it depends on.</td><td><b>Checked on Linux, 5 Dec</b>: <code>uv tool install "nanoapp @ git+https://github.com/kodai2199/nanoapp@&lt;branch&gt;"</code> installs all three and <code>nanoapp --check</code> passes. Windows and macOS are checked by the CI install job; if one fails, the release job builds the three wheels and the script installs from them.</td></tr>
+      <tr><td><b>Found by the same check</b>: <code>uv tool install</code> ignores <code>uv.lock</code>. It installed PySide6 6.12.1 where the lock says 6.11.1, so the lab would run versions no test ran (A11: environments are built from lock files).</td><td>The release job exports the locked versions (<code>uv export --frozen --no-dev</code>) as a file attached to the release; the script installs with it as constraints, so an install matches the tested lock exactly.</td></tr>
       <tr><td>Windows locks a running program's files, so the app cannot update itself in place.</td><td>Update runs after the app closes, from a detached helper; tested in CI from the previous tag.</td></tr>
       <tr><td>macOS refuses an app it considers downloaded.</td><td>The <code>~/Applications</code> entry is made on the machine by the script, which macOS does not quarantine; checked on the CI runner.</td></tr>
-      <tr><td>PySide6 is a large download (about 200 MB).</td><td>The script says what it downloads; uv's cache makes a repair or update fast.</td></tr>
+      <tr><td><b>Found by the same check</b>: the <code>pyside6</code> package brings all of Qt, WebEngine and PDF included: the installed app took <b>986 MB</b>. The app uses QtCore, QtGui, QtQml, QtQuick (Controls, Layouts, Dialogs, Shapes), QtSvg, QtWidgets and QtGraphs.</td><td>Q8: depend on <code>pyside6-essentials</code> and <code>pyside6-addons</code> (QtGraphs lives there) instead, which leaves out WebEngine and PDF. The script says what it downloads; uv's cache makes a repair or update fast.</td></tr>
       <tr><td>A lab network blocks GitHub or needs a proxy.</td><td>uv honours <code>HTTPS_PROXY</code>; the check-up shows whether GitHub can be reached; the update check says nothing when it cannot.</td></tr>
     </tbody>
   </table></div>
@@ -256,6 +257,14 @@ Starting NanoApp…</code>
     <label class="flex gap-2"><input type="radio" name="q7" value="a" class="radio radio-sm"><span><b>a. Desktop and app menu on Windows; app menu only on macOS and Linux</b> (recommended): what each system's users expect.</span></label>
     <label class="flex gap-2"><input type="radio" name="q7" value="b" class="radio radio-sm"><span><b>b. Desktop and app menu everywhere.</b></span></label>
     <label class="flex gap-2"><input type="radio" name="q7" value="c" class="radio radio-sm"><span><b>c. App menu only</b>, everywhere.</span></label>
+    <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+  <form data-lavish-question="q8" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q8. A smaller Qt</h3>
+    <p class="text-sm opacity-85">A change of dependency, so yours to decide. The full <code>pyside6</code> made the installed app 986 MB.</p>
+    <label class="flex gap-2"><input type="radio" name="q8" value="a" class="radio radio-sm"><span><b>a. <code>pyside6-essentials</code> and <code>pyside6-addons</code></b> (recommended): everything the app imports, without WebEngine and PDF; the size is measured in the plan's first step and written here.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q8" value="b" class="radio radio-sm"><span><b>b. Keep <code>pyside6</code></b>: the whole of Qt, in case a later screen wants a web view or PDF.</span></label>
     <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
     <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
   </form>

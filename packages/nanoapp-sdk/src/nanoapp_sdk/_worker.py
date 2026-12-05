@@ -935,8 +935,14 @@ class _DriverWorker(_Worker):
                     if (
                         link.at_end == "hold"
                     ):  # only the core remembers a hold, and it is gone
+                        zeroed = "zero" in kind.at_end
                         _complain(
-                            f"input ended: '{name}' was to be held; made safe instead"
+                            f"input ended: '{name}' was to be held; "
+                            + (
+                                "made safe instead"
+                                if zeroed
+                                else "its safe method is asked, nothing is zeroed"
+                            )
                         )
                     try:
                         kind.make_safe(link)

@@ -97,7 +97,18 @@ def test_compose_gives_each_list_channel_its_limits(tmp_path):
     assert built.lists == {"sources": (("lockin1", "aux1"), ("smu1", "a"))}
     assert built.instruments["lockin1"].limits_for("aux1")["max_level"] == 5.0
     assert built.instruments["smu1"].limits_for("a") == {"max_voltage": 2.0}
-    assert built.without_limits(["sources", "lockin"]) == ["lockin1:ref"]
+    assert built.without_limits_at(
+        [*built.lists["sources"], built.roles["lockin"]]
+    ) == ["lockin1:ref"]
+
+
+def test_without_limits_at_judges_the_pairs_it_is_given_in_any_order(tmp_path):
+    composed = bench.compose(instruments(), project(tmp_path, LIST))
+    built = composed.bench
+    pairs = [("smu1", "a"), ("lockin1", "ref"), ("smu1", "a")]
+    assert built.without_limits_at(pairs) == ["lockin1:ref"]
+    assert built.without_limits_at([("lockin1", "aux1"), ("smu1", "a")]) == []
+    assert built.without_limits_at([]) == []
 
 
 def test_compose_refuses_one_channel_in_two_roles_by_alias(tmp_path):

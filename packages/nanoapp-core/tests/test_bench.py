@@ -117,9 +117,12 @@ def test_channel_without_instrument_limits():
 def test_without_limits():
     bench = parse(example())
     # smu1 has instrument-wide limits, so only the whole-instrument role of dmm lacks them.
-    assert bench.without_limits(["gate", "drain", "meter"]) == ["dmm"]
-    assert bench.without_limits(["gate", "drain"]) == []
-    assert bench.without_limits([]) == []
+    roles = bench.roles
+    assert bench.without_limits_at([roles["gate"], roles["drain"], roles["meter"]]) == [
+        "dmm"
+    ]
+    assert bench.without_limits_at([roles["gate"], roles["drain"]]) == []
+    assert bench.without_limits_at([]) == []
 
 
 def test_without_limits_lists_channel_texts_sorted_without_duplicates():
@@ -137,12 +140,12 @@ def test_without_limits_lists_channel_texts_sorted_without_duplicates():
         },
     }
     bench = parse(data)
-    assert bench.without_limits(["r1", "r2", "r3", "r4", "r5"]) == [
+    assert bench.without_limits_at(bench.roles.values()) == [
         "smu1:c",
         "smu2:a",
         "smu2:b",
     ]
-    assert bench.without_limits(iter(["r4"])) == []
+    assert bench.without_limits_at(iter([bench.roles["r4"]])) == []
 
 
 def test_non_ascii_address(tmp_path: Path):

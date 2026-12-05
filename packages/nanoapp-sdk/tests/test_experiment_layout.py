@@ -175,6 +175,13 @@ def test_a_wrong_map_is_refused(grid, word):
     assert word in message
 
 
+@pytest.mark.parametrize("grid", [[1, 0.5, 0], [0, 0, 1]], ids=["downward", "flat"])
+def test_a_map_grid_that_does_not_increase_says_to_sort_the_values(grid):
+    message = refused(lambda: make(plots=[Map("x", "y", "z", xs=grid)]))
+    assert "xs" in message and "sorted(set(" in message
+    assert "increasing axis" in message and "test_experiment_layout.py:" in message
+
+
 def test_a_triple_in_plots_says_to_write_map():
     message = refused(lambda: make(plots=[("x", "y", "z")]))
     assert "Map(x, y, z)" in message

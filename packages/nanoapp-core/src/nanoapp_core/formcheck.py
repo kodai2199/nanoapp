@@ -612,6 +612,9 @@ class FormCheck:
             except (WorkerTimeout, WorkerDied) as exc:
                 self._drop(key, held)  # restarted by the next call
                 return {}, {"type": type(exc).__name__, "message": str(exc)}
+            error = answer.get("error") if isinstance(answer, dict) else None
+            if isinstance(error, dict) and error.get("type") in ("Timeout", "Busy"):
+                self._drop(key, held)  # the SDK gave up on a check still running in it
         return (answer if isinstance(answer, dict) else {}), None
 
     def _worker(self, key: str, plugin, entry) -> _Held:

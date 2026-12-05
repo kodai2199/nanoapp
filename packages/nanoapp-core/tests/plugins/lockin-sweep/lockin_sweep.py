@@ -120,6 +120,11 @@ def _values(settings):
     return [a + (b - a) * i / (n - 1) for i in range(n - 1)] + [b]
 
 
+def _grid(settings):
+    """The values of a swept source, smallest first: a map is drawn on an increasing axis."""
+    return sorted(set(_values(settings)))
+
+
 # -- check, layout, confirm: run in the worker, on the form -------------------------
 
 
@@ -144,6 +149,20 @@ def check(form):
             "en": "An outer axis needs an inner axis: set another source to Inner",
             "it": "Un asse esterno richiede un asse interno: imposta un'altra sorgente su Interno",
         }
+    for source in form.sources:
+        swept = source.settings.use in ("inner", "outer")
+        if (
+            swept
+            and source.settings.points > 1
+            and source.settings.start == source.settings.stop
+        ):
+            problems.setdefault(
+                source.field("stop"),
+                {
+                    "en": "Start and stop are the same: the sweep has one value, not several points",
+                    "it": "Inizio e fine coincidono: lo sweep ha un solo valore, non più punti",
+                },
+            )
     top = form.harmonic * form.frequency
     if top > _MAX_FREQUENCY:
         problems[form.field("harmonic")] = {
@@ -177,7 +196,7 @@ def layout(form):
     if outer is None:
         return Layout(columns, plots=[Plot(x, ["X", "Y"]), Plot(x, "R")])
     y = names[id(outer)]
-    xs, ys = _values(inner.settings), _values(outer.settings)
+    xs, ys = _grid(inner.settings), _grid(outer.settings)
     return Layout(
         columns,
         plots=[

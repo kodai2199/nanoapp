@@ -131,9 +131,9 @@ def test_a_missing_list_item_keeps_its_place():
     assert composed.missing == {"src[0]": "ghost"}
     assert built.absent == {"src[0]": "ghost"}
     # the limits of src[1] are smu:a's, not those of the shifted neighbour
-    assert built.without_limits(["src[1]"]) == []
-    assert built.without_limits(["src[2]"]) == ["smu:b"]
-    assert built.without_limits(["src[0]"]) == []
+    assert built.without_limits_at([built.lists["src"][1]]) == []
+    assert built.without_limits_at([built.lists["src"][2]]) == ["smu:b"]
+    assert built.without_limits_at([built.lists["src"][0]]) == []  # the absent one
 
 
 def test_a_list_with_nothing_missing_has_no_absent():

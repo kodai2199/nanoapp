@@ -25,6 +25,7 @@ CARRIED_BY = {
     "limits_state": ("limitsState",),
     "accepted": ("accepted",),
     "output": ("output", "away"),
+    "zero": ("zero",),
     "walk": ("walking",),
 }
 
@@ -56,6 +57,7 @@ def role(seen: set[str], **changes: object) -> Watched:
         "limits_state": "set",
         "accepted": False,
         "output": 0.0,
+        "zero": 0.0,
         "walk": None,
     }
     facts.update(changes)

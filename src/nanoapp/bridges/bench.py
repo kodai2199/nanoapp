@@ -312,7 +312,10 @@ def _role(
             role.walk.remaining_seconds if role.walk else None
         ),
         "output": _output(role, unit),
-        "away": role.output is not None and role.output != role.zero,
+        # a hold-only kind has no way back to zero: never away, as the core's check has it
+        "away": (
+            not role.hold_only and role.output is not None and role.output != role.zero
+        ),
         "zero": role.zero,
         "held": _held(role.held),
         "holdOnly": role.hold_only,

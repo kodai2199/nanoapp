@@ -171,9 +171,9 @@ class RunQueue:
         *,
         wait_between: bool = False,
     ) -> tuple[Entry, ...]:
-        """One entry per value, in order, each a copy of `request` with it: all or
-        none. With `wait_between`, a hold point sits between each two runs. Returns
-        the run entries only. RunRefused (`problems` names the parameter) for what
+        """One entry per value, in order, each a copy of `request` with it, checked and
+        confirmed on its own: all or none. With `wait_between`, a hold point sits
+        between each two runs. Returns the run entries only. RunRefused (`problems` names the parameter) for what
         `series_values` reports, or for the other values of the request."""
         values, problem = self.series_values(request, parameter, text)
         if problem is not None:
@@ -186,11 +186,19 @@ class RunQueue:
                 "The series is empty.", problems={parameter: ("empty", ())}
             )
         requests = [_series_request(request, parameter, value) for value in values]
-        self._accept(requests[0])
-        lines = self._confirm(
-            requests[0]
-        )  # once: the first run's, shown for the series
-        requests = [replace(each, confirmation=lines) for each in requests]
+        for i, (value, each) in enumerate(zip(values, requests)):
+            try:  # all checked before any is confirmed; the offers rescanned once
+                self._accept(each, fresh=i == 0)
+            except RunRefused as error:
+                raise RunRefused(
+                    f"The series cannot be added: {parameter} = {value}: "
+                    + str(error).removeprefix("The run cannot be added: "),
+                    error.blockers,
+                    error.problems,
+                ) from error
+        requests = [
+            replace(each, confirmation=self._confirm(each)) for each in requests
+        ]
         last = self._control.view().request
         with self._lock:
             runs = []
@@ -203,7 +211,7 @@ class RunQueue:
         self._changed()
         return entries
 
-    def _accept(self, request: Request) -> None:
+    def _accept(self, request: Request, *, fresh: bool = True) -> None:
         _, problems, blockers = self._control.check(request)
         unknown = tuple(b for b in blockers if b.code == "unknown-experiment")
         if problems or unknown:
@@ -214,7 +222,7 @@ class RunQueue:
                 unknown,
                 problems,
             )
-        self._spec_of(request.experiment, fresh=True)
+        self._spec_of(request.experiment, fresh=fresh)
 
     def _confirm(self, request: Request) -> tuple:
         """The lines `RunControl.confirm` gives for `request`, asked once; () without asking
@@ -588,6 +596,13 @@ class RunQueue:
                 return "busy"
             if problems or blockers:
                 return _refusal(blockers, problems)
+            if item.request.confirmation:  # the summary the user saw must still hold
+                lines = self._confirm(item.request)
+                if lines != item.request.confirmation:
+                    return _refusal(
+                        (),
+                        {"": ("confirm-changed", (item.request.confirmation, lines))},
+                    )
             with self._lock:
                 if self._dropped:
                     return "dropped"

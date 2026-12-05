@@ -29,7 +29,13 @@ import inspect
 
 from ._text import check_text
 from .errors import DeclarationError, ParameterError
-from .experiment import Layout, LayoutError, Plot, _check_columns, _check_plots
+from .experiment import (
+    Layout,
+    LayoutError,
+    _check_columns,
+    _check_plots,
+    log_columns_of,
+)
 from .params import _matches, check_value
 
 
@@ -485,14 +491,3 @@ def layout_parts(layout: Layout) -> tuple:
     units, labels = _check_columns(layout.columns, refuse)
     plots = _check_plots(layout.plots, units, refuse)
     return units, labels, plots, log_columns_of(plots)
-
-
-def log_columns_of(plots) -> frozenset:
-    """The names of the columns a plot draws on a log axis."""
-    return frozenset(
-        column
-        for plot in plots
-        if isinstance(plot, Plot)
-        for column, log in ((plot.x, plot.log_x), (plot.y, plot.log_y))
-        if log and isinstance(column, str)
-    )

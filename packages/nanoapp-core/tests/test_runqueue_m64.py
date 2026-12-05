@@ -119,11 +119,75 @@ def test_a_confirm_that_fails_refuses_the_add_and_adds_nothing(control, queue):
     assert queue.view().entries == ()
 
 
-def test_a_series_confirms_once_and_its_runs_show_the_first_ones_lines(control, queue):
+def test_a_series_confirms_each_value_and_stores_that_runs_own_request(control, queue):
     entries = queue.add_series(request("fixed", "fixed"), "sources[0].value", "0:1:0.5")
-    assert len(entries) == 3 and len(control.confirmed) == 1
-    assert control.confirmed[0].roles["sources"][0].settings["value"] == 0.0
+    assert len(entries) == 3 and len(control.confirmed) == 3
+    asked = [r.roles["sources"][0].settings["value"] for r in control.confirmed]
+    assert asked == [0.0, 0.5, 1.0]
     assert {e.confirmation for e in entries} == {("Sources go to 1 V",)}
+
+
+class ValueControl(Control):
+    """The author's check refuses a source above 0.75; the lines name the value."""
+
+    @staticmethod
+    def _value(request):
+        return request.roles["sources"][0].settings.get("value")
+
+    def check(self, request):
+        converted, problems, blockers = super().check(request)
+        if self._value(request) is not None and self._value(request) > 0.75:
+            problems = {"sources[0].value": ("above-max", (0.75,))}
+        return converted, problems, blockers
+
+    def confirm(self, request):
+        self.confirmed.append(request)
+        return type("Confirmed", (), {"lines": (f"value {self._value(request)}",)})()
+
+
+def test_a_series_whose_last_value_is_refused_adds_nothing_and_names_it():
+    control = ValueControl()
+    queue = base.RunQueue(control)
+    try:
+        with pytest.raises(RunRefused, match=r"= 1\.0") as refused:
+            queue.add_series(request("fixed"), "sources[0].value", "0:1:0.5")
+        assert refused.value.problems == {"sources[0].value": ("above-max", (0.75,))}
+        assert queue.view().entries == () and control.confirmed == []
+    finally:
+        queue.close()
+
+
+def test_a_series_stores_each_runs_own_confirmation_lines():
+    control = ValueControl()
+    queue = base.RunQueue(control)
+    try:
+        entries = queue.add_series(request("fixed"), "sources[0].value", "0:0.5:0.25")
+        assert [e.confirmation for e in entries] == [
+            ("value 0.0",),
+            ("value 0.25",),
+            ("value 0.5",),
+        ]
+        assert [e.request.confirmation for e in entries] == [
+            e.confirmation for e in entries
+        ]
+    finally:
+        queue.close()
+
+
+def test_a_series_whose_confirm_refuses_one_value_adds_nothing():
+    class Picky(ValueControl):
+        def confirm(self, request):
+            if self._value(request) == 0.5:
+                raise RuntimeError("worker gone")
+            return super().confirm(request)
+
+    queue = base.RunQueue(Picky())
+    try:
+        with pytest.raises(RunRefused, match="worker gone"):
+            queue.add_series(request("fixed"), "sources[0].value", "0:0.5:0.25")
+        assert queue.view().entries == ()
+    finally:
+        queue.close()
 
 
 def test_a_taken_entry_comes_back_without_the_lines(queue):
@@ -233,3 +297,11 @@ def test_the_control_gives_the_manifest_the_queue_reads_roles_from():
         assert control.declared("nothing:nothing:nothing") is None
     finally:
         control.close()
+
+
+def test_a_series_rescans_the_offers_not_once_per_value(control, queue):
+    scans = []
+    offers = control.offers
+    control.offers = lambda: scans.append(1) or offers()
+    queue.add_series(request("fixed", "fixed"), "sources[0].value", "0:1:0.25")
+    assert len(scans) <= 2  # reading the values, and the first value's fresh look

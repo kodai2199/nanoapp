@@ -1,5 +1,8 @@
 """M6.4 F1/F8/D11: a kind's safety and words as declarations, and a kind as plain data."""
 
+import inspect
+import re
+
 import pytest
 
 from nanoapp_sdk import DeclarationError, LimitError, kinds
@@ -152,16 +155,18 @@ def test_another_method_goes_straight_to_the_driver():
     assert link.sent == [("get_level",)]
 
 
-def test_a_kind_without_a_level_has_no_walk():
+def test_a_kind_without_a_level_refuses_to_run():
     class NoLevel(kinds.Kind):
         methods = ("set_x",)
         setting = ("x", "V", "set_x")
 
     link = FakeLink()
-    NoLevel.call(link, "set_x", 1.0, 2.0)  # not checked, not walked
-    assert link.sent == [("set_x", 1.0, 2.0)]
-    NoLevel.make_safe(link)
-    assert link.sent == [("set_x", 1.0, 2.0)]
+    # nothing is sent unbounded: the call and the walk to safety both refuse
+    with pytest.raises(DeclarationError, match="declares a setting but no level"):
+        NoLevel.call(link, "set_x", 1.0, 2.0)
+    with pytest.raises(DeclarationError, match="declares a setting but no level"):
+        NoLevel.make_safe(link)
+    assert link.sent == []
     # such a kind is a mistake, and describe() says so
     with pytest.raises(DeclarationError, match="declares a setting but no level"):
         NoLevel.describe()
@@ -416,3 +421,22 @@ def test_a_class_written_on_a_kind_from_data_is_found_by_name():
     assert kinds.by_name("OnBuilt") is OnBuilt
     with pytest.raises(LookupError):
         kinds.by_name("BuiltBase")
+
+
+# kind errors point at the author's line ------------------------------------------
+
+
+def test_a_kind_error_starts_with_the_file_and_line_of_the_kind_class():
+    class Odd(kinds.Kind):
+        methods = ("read_x",)
+        level = "read_y"
+
+    line = inspect.getsourcelines(Odd)[1]
+    with pytest.raises(DeclarationError) as caught:
+        Odd.describe()
+    assert re.match(rf"test_kinds_data\.py:{line}: kind Odd: level ", str(caught.value))
+
+
+def test_a_kind_built_from_data_keeps_its_plain_message():
+    with pytest.raises(ValueError, match=r"^kind Odd: level "):
+        kinds.from_data({"name": "Odd", "methods": ["read_x"], "level": "read_y"})

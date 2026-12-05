@@ -363,6 +363,7 @@ _CHECKED_ROLE_KEYS = (
     "limitsState",
     "accepted",
     "output",
+    "zero",
     "away",
     "walking",
 )

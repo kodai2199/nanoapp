@@ -231,6 +231,7 @@ def driver(*, name: str, channels, simulated: bool = False):
                 f"{cls.__name__} has no connect(address): add 'def connect(self, address)'"
             )
         for kind in played:
+            kind.describe()  # a kind that cannot walk must not run unbounded
             for method in kind.methods:
                 if not callable(getattr(cls, method, None)):
                     refuse(

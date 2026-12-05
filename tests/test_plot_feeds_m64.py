@@ -663,3 +663,50 @@ def test_the_history_still_draws_an_old_record_with_a_pair_and_a_log_y_mapping(
     assert first["feed"].xUnit == "V" and first["feed"].yName == "i"
     # a saved run is drawn at once, not at the next tick
     assert first["feed"].drawn == 7
+
+
+def _painted_as_read(feed: MapFeed) -> bool:
+    return all(feed.cell(i, j) == z for i, j, z in feed.filled_cells())
+
+
+def test_painted_cells_stay_on_their_row_when_an_off_grid_point_grows_the_other_axis(
+    qapp: Any,
+) -> None:
+    feed = MapFeed(xs=[0, 1, 2])
+    fill(feed, [(0.0, 5.0, 1.0)])
+    assert feed.filled_cells() == [(0, 0, 1.0)]
+    fill(feed, [(100.0, 3.0, 9.0)])  # past the declared end: left out, yet a row is new
+    assert feed.ys == [3.0, 5.0] and feed.off == 1
+    assert feed.filled_cells() == [(0, 1, 1.0)]
+    assert _painted_as_read(feed)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_painted_cells_agree_with_the_cell_read_whatever_order_points_arrive_in(
+    qapp: Any, seed: int
+) -> None:
+    rng = random.Random(seed)
+    feed = MapFeed(xs=[0, 1, 2, 3])
+    for _ in range(40):
+        batch = [
+            (
+                rng.choice([-9.0, 0.0, 1.0, 2.0, 3.0, 40.0]),
+                float(rng.randint(0, 9)),
+                1.0,
+            )
+            for _ in range(rng.randint(1, 3))
+        ]
+        fill(feed, [(x, y, x + y) for x, y, _ in batch])
+        assert _painted_as_read(feed)
+
+
+def test_a_cell_is_read_back_by_cell_at_and_filled_cells_until_clear(qapp: Any) -> None:
+    feed = MapFeed()
+    feed.setProperty("xName", "gate")
+    fill(feed, [(1.0, 2.0, 3.0), (4.0, 2.0, 5.0)])
+    assert sorted(feed.filled_cells()) == [(0, 0, 3.0), (1, 0, 5.0)]
+    found = feed.at(1, 0)
+    assert (found["x"], found["y"], found["z"]) == (4.0, 2.0, 5.0)
+    assert feed.at(0, 7) == {}
+    feed.clear()
+    assert feed.filled_cells() == [] and feed.columns == 0 and feed.at(0, 0) == {}

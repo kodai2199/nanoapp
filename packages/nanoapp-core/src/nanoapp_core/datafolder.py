@@ -182,6 +182,7 @@ class RunSummary:
     not_safe: tuple[str, ...] = ()
     in_name: tuple[str, ...] = ()
     duration: float | None = None
+    entry: str = ""  # the experiment entry the record names ("" if none)
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -268,7 +269,13 @@ def _summary(folder: Path, record: object) -> RunSummary:
         not_safe=_names(record.get("not_safe")),
         in_name=_names(record.get("in_name")),
         duration=_seconds(started, ended),
+        entry=_entry(experiment),
     )
+
+
+def _entry(experiment: object) -> str:
+    ref = experiment.get("entry") if isinstance(experiment, dict) else None
+    return ref if isinstance(ref, str) else ""
 
 
 def _seconds(started: str, ended: object) -> float | None:

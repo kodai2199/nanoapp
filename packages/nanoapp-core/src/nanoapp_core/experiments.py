@@ -297,7 +297,7 @@ def _pick_blockers(wanted, role, view: BenchView | None) -> list[Blocker]:
         elif role.limits_state == "none":
             found.append(Blocker("no-limits", (name,)))
     taken = role.held is not None or role.hold_only  # a held channel is taken over
-    if role.output is not None and role.output != 0.0 and not taken:
+    if role.output is not None and role.output != role.zero and not taken:
         found.append(Blocker("output-not-zero", (name, role.output)))
     return found
 

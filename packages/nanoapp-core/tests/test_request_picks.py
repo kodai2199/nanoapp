@@ -7,10 +7,10 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, plugins
+from nanoapp_core import bench, plugins, table
 from nanoapp_core.declared import RoleDecl, role_decls
 from nanoapp_core.formcheck import Pick, check_roles, roles_payload
-from nanoapp_core.runner import Refused
+from nanoapp_core.runner import Refused, SaveTo
 from nanoapp_core.runstate import RunState
 
 HERE = Path(__file__).resolve().parent
@@ -272,3 +272,58 @@ def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
         (g, b) for b in (0.0, 0.1) for g in (0.0, 1.0, 2.0)
     ]
     assert all(list(p) == ["gate", "bias", "current"] for p in points)
+
+
+# the no-limits gate judges the channels picked, not the bench's list order
+
+
+def gated_bench(unlimited):
+    """The sweep's bench with `unlimited` (channel texts) given no limits."""
+    instrument = bench.Instrument(
+        "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
+    )
+    roles = {
+        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": bench.ProjectRole(
+            channels=tuple(
+                bench.ProjectChannel(c, {} if c in unlimited else SRC_LIMITS)
+                for c in SRC
+            )
+        ),
+    }
+    return rigs.compose({"lockin1": instrument}, roles)
+
+
+def test_an_unlimited_channel_picked_first_is_refused_whatever_its_place_on_the_bench(
+    rig_for,
+):
+    rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
+    with pytest.raises(Refused, match="No limits are set for lockin1:aux3"):
+        rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
+    assert rig.experiment_pids() == []
+
+
+def test_a_pick_with_limits_is_not_refused_for_an_unpicked_channel_without(rig_for):
+    rig = rig_for(gated_bench({SRC[0]}), FOLDERS, env={"offline": False})
+    result = rig.run(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
+    assert result.state == RunState.DONE and result.safe, result
+
+
+def test_the_record_names_the_picked_channels_accepted_without_limits(
+    rig_for, tmp_path
+):
+    rig = rig_for(gated_bench({SRC[0], SRC[2]}), FOLDERS, env={"offline": False})
+    result = rig.run(
+        SWEEP,
+        {"tau": 0.01},
+        roles={"sources": (Pick(SRC[2]), Pick(SRC[1]))},
+        accept_no_limits=True,
+        save=SaveTo(
+            tmp_path / "data" / "Project",
+            user={"folder": "Giulio", "name": "Giulio"},
+            project_name="Project",
+        ),
+    )
+    assert result.state == RunState.DONE, result
+    record = table.open_run(result.folder).record
+    assert record["no_limits"]["instruments"] == [SRC[2]]

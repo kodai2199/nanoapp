@@ -43,7 +43,8 @@ def test_one_use_values_fills_the_form_once(run_set: RunSet) -> None:
     calls = _spy(run_set)
     folder = _record(run_set, "r1", _run_fake.LOCKIN, "S9")
     run_set.runs.useValues(str(folder))
-    until(lambda: run_set.run.sample == "S9", what="the values")
+    # the form's own read of the newest run may set the sample first: wait for the fill itself
+    until(lambda: calls and run_set.run.sample == "S9", what="the values")
     assert len(calls) == 1
 
 

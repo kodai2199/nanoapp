@@ -74,6 +74,8 @@ SKIPPED_FOLDERS = {
     "build",
     "dist",
 }
+# Built output, gitignored and absent on a clean checkout: its words come from `guide/`, which is searched.
+GENERATED = ("src/nanoapp/guide",)
 # The pages that list the retired names are the one place they are written on purpose.
 LISTS_THEM = {
     "specs/m6_words.html": "the glossary: it names every retired name to retire it",
@@ -156,8 +158,8 @@ ALLOWED: list[Allowed] = [
         "the match method of the standard library's `re` (`match.groups()`)",
     ),
     Allowed(
-        r"^src/nanoapp/guide/(en|it)/",
-        r"dependency-groups|<code>dev</code> (group|del)|gruppo <code>dev</code>",
+        r"^guide/(en|it)/write/",
+        r"dependency-groups|`dev` group|gruppo `dev`",
         "uv's dependency groups (`[dependency-groups]`, the `dev` group): the tool's word, in the SDK pages",
     ),
     # A form's parameters sit under a heading, a "group" (M6.4 F10: `Param(group=...)`, `Group(text,
@@ -168,6 +170,11 @@ ALLOWED: list[Allowed] = [
         r"tests/test_(params|settings|file_param|group_folded)\.py)$",
         r"(?i)group",
         "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
+    ),
+    Allowed(
+        r"^guide/(en|it)/(use/experiments|write/(form|reference))\.md$",
+        r"(?i)group|gruppo|gruppi",
+        "a form's parameter group in the guide's form pages (M6.4 F10), not the retired project sense",
     ),
     Allowed(
         r"^packages/nanoapp-core/tests/plugins/lockin-sweep/(lockin_sweep\.py|pyproject\.toml)$",
@@ -237,6 +244,7 @@ def _files(root: Path) -> list[Path]:
         root / "packages",
         root / "plugins",
         root / "tests",
+        root / "guide",
         root / "README.md",
         root / "bench.example.toml",
         root / ".github",
@@ -250,6 +258,8 @@ def _files(root: Path) -> list[Path]:
             for path in sorted(spot.rglob("*")):
                 parts = set(path.relative_to(spot).parts)
                 if parts & SKIPPED_FOLDERS or not path.is_file():
+                    continue
+                if path.relative_to(root).as_posix().startswith(GENERATED):
                     continue
                 if path.suffix in SOURCE_SUFFIXES or path.suffix == ".yml":
                     found.append(path)

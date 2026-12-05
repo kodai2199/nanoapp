@@ -18,8 +18,14 @@ class DC(kinds.Kind):
 
 
 class Sine(kinds.Kind):
-    methods = ("set_frequency",)
+    methods = ("set_frequency", "read_frequency")
     setting = ("frequency", "Hz", "set_frequency")
+    level = "read_frequency"
+    at_end = ("hold",)
+
+
+class Beacon(kinds.Kind):
+    methods = ("flash",)
     at_end = ("hold",)
 
 
@@ -58,6 +64,18 @@ class Gen(Sine):
 
     def set_frequency(self, channel, hertz):
         self.frequency = hertz
+
+    def read_frequency(self, channel):
+        return self.frequency or 0.0
+
+
+@driver(name="Lamp", channels=("l",))
+class Lamp(Beacon):
+    def connect(self, address=None):
+        pass
+
+    def flash(self, channel):
+        pass
 
 
 @driver(name="Reader", channels=("r",))
@@ -162,7 +180,7 @@ def test_a_held_channel_never_set_is_read_with_the_kinds_level():
     assert rack.reads == ["c1"]
 
 
-def test_a_kind_without_level_reports_what_the_run_set_and_otherwise_none():
+def test_a_hold_only_kind_reports_what_the_run_set_and_otherwise_its_read_back():
     gen = Gen()
 
     @experiment(name="Tone", columns={"n": ""})
@@ -177,8 +195,17 @@ def test_a_kind_without_level_reports_what_the_run_set_and_otherwise_none():
     def silent(run, out: Sine):
         pass
 
-    result = testing.run(silent, roles={"out": (gen, "g")})
-    assert result.held == {"out": {"value": None, "unit": "Hz"}}
+    result = testing.run(silent, roles={"out": (Gen(), "g")})
+    assert result.held == {"out": {"value": 0.0, "unit": "Hz"}}
+
+
+def test_a_hold_only_kind_with_no_setting_reports_nothing_held():
+    @experiment(name="Blink", columns={"n": ""})
+    def blink(run, out: Beacon):
+        out.flash()
+
+    result = testing.run(blink, roles={"out": (Lamp(), "l")})
+    assert result.held == {}
 
 
 # --- the driver worker -----------------------------------------------------------------------

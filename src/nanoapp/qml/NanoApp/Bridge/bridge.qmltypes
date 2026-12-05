@@ -1013,29 +1013,31 @@ Module {
         exports: ["NanoApp.Bridge/PlotFeed 1.0"]
         exportMetaObjectRevisions: [256]
         Property { name: "count"; type: "int"; notify: "countChanged"; index: 0; isReadonly: true }
-        Property { name: "drawn"; type: "int"; notify: "axesChanged"; index: 1; isReadonly: true }
-        Property { name: "pending"; type: "int"; notify: "axesChanged"; index: 2; isReadonly: true }
-        Property { name: "worstMs"; type: "double"; notify: "axesChanged"; index: 3; isReadonly: true }
-        Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 4; isReadonly: true }
-        Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 5; isReadonly: true }
-        Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 6; isReadonly: true }
-        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 7; isReadonly: true }
-        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 8; isReadonly: true }
-        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 9; isReadonly: true }
-        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 10; isReadonly: true }
-        Property { name: "marks"; type: "QVariantList"; notify: "axesChanged"; index: 11; isReadonly: true }
-        Property { name: "xName"; type: "QString"; notify: "namesChanged"; index: 12 }
-        Property { name: "xUnit"; type: "QString"; notify: "namesChanged"; index: 13 }
-        Property { name: "yName"; type: "QString"; notify: "namesChanged"; index: 14 }
-        Property { name: "yUnit"; type: "QString"; notify: "namesChanged"; index: 15 }
-        Property { name: "logY"; type: "bool"; notify: "logYChanged"; index: 16 }
-        Property { name: "logX"; type: "bool"; notify: "logXChanged"; index: 17 }
+        Property { name: "paths"; type: "QVariantList"; notify: "pathsChanged"; index: 1; isReadonly: true }
+        Property { name: "drawn"; type: "int"; notify: "axesChanged"; index: 2; isReadonly: true }
+        Property { name: "pending"; type: "int"; notify: "axesChanged"; index: 3; isReadonly: true }
+        Property { name: "worstMs"; type: "double"; notify: "axesChanged"; index: 4; isReadonly: true }
+        Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 5; isReadonly: true }
+        Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 6; isReadonly: true }
+        Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 7; isReadonly: true }
+        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 8; isReadonly: true }
+        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 9; isReadonly: true }
+        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 10; isReadonly: true }
+        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 11; isReadonly: true }
+        Property { name: "marks"; type: "QVariantList"; notify: "axesChanged"; index: 12; isReadonly: true }
+        Property { name: "xName"; type: "QString"; notify: "namesChanged"; index: 13 }
+        Property { name: "xUnit"; type: "QString"; notify: "namesChanged"; index: 14 }
+        Property { name: "yName"; type: "QString"; notify: "namesChanged"; index: 15 }
+        Property { name: "yUnit"; type: "QString"; notify: "namesChanged"; index: 16 }
+        Property { name: "logY"; type: "bool"; notify: "logYChanged"; index: 17 }
+        Property { name: "logX"; type: "bool"; notify: "logXChanged"; index: 18 }
         Signal { name: "countChanged" }
         Signal { name: "namesChanged" }
         Signal { name: "axesChanged" }
         Signal { name: "logYChanged" }
         Signal { name: "logXChanged" }
         Signal { name: "droppedChanged" }
+        Signal { name: "pathsChanged" }
         Method {
             name: "append"
             Parameter { name: "xs"; type: "QVariantList" }
@@ -1044,10 +1046,14 @@ Module {
         Method { name: "clear" }
         Method {
             name: "attach"
-            Parameter { name: "series"; type: "QLineSeries*" }
+            Parameter { name: "series"; type: "QObject*" }
         }
         Method {
             name: "setWidth"
+            Parameter { name: "pixels"; type: "int" }
+        }
+        Method {
+            name: "setHeight"
             Parameter { name: "pixels"; type: "int" }
         }
         Method {

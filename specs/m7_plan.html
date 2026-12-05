@@ -13,14 +13,14 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
 
 <header class="space-y-4">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-warning">Version 0.2</span><span class="badge badge-outline">Draft, for approval</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-warning">Version 0.3</span><span class="badge badge-outline">Draft, for approval</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl font-bold">M7 · The plan</h1>
   <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m7_install.html">M7 Install and updates</a> (version 0.3, answered) gets built: ten steps on <code>m7-install</code>, one pull request into <code>master</code> once M6.4 (PR #15) is merged and this branch is moved onto it.</p>
 </header>
 
 <section class="space-y-3" id="summary">
   <h2 class="text-2xl font-bold">In one paragraph</h2>
-  <p class="max-w-3xl">First the packaging, which everything else stands on: the licences, the smaller Qt, the SDK from PyPI for the plugins, and the shipped plugins inside the app's wheel. Then three core pieces side by side, each in its own files: where plugins come from and where their environments live, Doctor's checks, and the update check with its hand-over. Beside them, the app's command-line pieces: the icons and the self-test. Then the two Settings sections and the update line on top of those. Then the scripts with the CI install and release jobs, then the two downloads every release brings (an installer to double-click and a self-contained zip), and the guide. A review of the whole branch closes it.</p>
+  <p class="max-w-3xl">First the packaging, which everything else stands on: the licences, the smaller Qt, the SDK from PyPI for the plugins, and the shipped plugins inside the app's wheel. Then three core pieces side by side, each in its own files: where plugins come from and where their environments live, Doctor's checks, and the update check with its hand-over. Beside them, the app's command-line pieces: the icons and the self-test. Then the two Settings sections and the update line on top of those. Then the scripts with the CI install and release jobs, then what every release brings besides (an installer to double-click, a self-contained zip, a Homebrew formula and an AUR package), and the guide. A review of the whole branch closes it.</p>
 </section>
 
 <section class="space-y-3" id="who">
@@ -29,7 +29,7 @@
     <li><b>Me:</b> each step's contract (interfaces and failing tests in <code>/var/tmp/nanoapp-m7/step*.md</code>), the review of each step, the Italian, the commits.</li>
     <li><b>Sonnet implementers:</b> one step each, with a status file; a fresh agent past about 150k tokens.</li>
     <li><b>Sonnet reviewers:</b> after the core (steps 2–4) and the whole branch at the end, in batches.</li>
-    <li><b>You:</b> three things only you can do, listed <a class="link" href="#you">below</a>. At most four agents at once.</li>
+    <li><b>You:</b> four things only you can do, listed <a class="link" href="#you">below</a>. At most four agents at once.</li>
   </ul>
 </section>
 
@@ -44,7 +44,7 @@
       <rect class="box" x="130" y="155" width="160" height="40" rx="8"/><text class="lbl" x="210" y="180">5 Icons, self-test</text>
       <rect class="box" x="315" y="77" width="160" height="46" rx="8"/><text class="lbl" x="395" y="105">6 Settings sections</text>
       <rect class="box" x="500" y="20" width="150" height="46" rx="8"/><text class="lbl" x="575" y="48">7 Scripts, CI, release</text>
-      <rect class="box" x="670" y="20" width="150" height="46" rx="8"/><text class="lbl" x="745" y="48">8 Installer exe, zip</text>
+      <rect class="box" x="670" y="20" width="150" height="46" rx="8"/><text class="lbl" x="745" y="48">8 Exe, zip, brew, AUR</text>
       <rect class="box" x="500" y="130" width="150" height="46" rx="8"/><text class="lbl" x="575" y="158">9 Guide, README</text>
       <rect class="box" x="845" y="77" width="150" height="46" rx="8"/><text class="lbl" x="920" y="105">10 Review, as built</text>
     </g>
@@ -76,7 +76,10 @@
       <tr><th>D9</th><td><b>Update hand-over:</b> Update writes a small script to the temporary folder (the installer's update step for the chosen tag, then start the app), starts it detached, and closes the app through the leaving question; the script waits for the app's process to end before it installs. Its output goes to the log folder, which the next start reads to say whether the update worked.</td><td>Spec F; Windows cannot replace a running program</td></tr>
       <tr><th>D10</th><td><b>Versions:</b> app and core move together from 0.1.0 to <b>0.7.0</b> at the first release, the shipped plugins with them; the SDK keeps 0.6.0. The app reads its version from its package metadata, the one place it is written.</td><td>Spec G</td></tr>
       <tr><th>D11</th><td><b>The installer to double-click</b> is the install script with the release's version written into it. Windows: <code>NanoApp-Setup.exe</code> made by IExpress, which every Windows has, so the build needs nothing new; it runs the PowerShell script with no window but the script's own. macOS: <code>Install NanoApp.command</code>. Linux: <code>install-nanoapp.sh</code> (executable). Built by the release job and attached to the release.</td><td>Your note in the plan review; no new build tool</td></tr>
-      <tr><th>D12</th><td><b>The zip</b>, built by the release job on each system: a Python from uv's standalone builds, a relocatable environment (<code>uv venv --relocatable</code>) with the app installed from the release's wheel and the locked versions, the uv binary, and the shipped plugins' environments already prepared inside it (<code>envs/</code>, relocatable too). A file <code>portable.toml</code> beside them tells the app it is a zip: environments live inside it, the update line links to the release page, <code>--shortcuts</code> is refused. The app gains <code>[project.gui-scripts]</code> so Windows starts it with no console (<code>NanoApp.exe</code> at the zip's top level).</td><td>Your note; runs with no network and no install rights</td></tr>
+      <tr><th>D12</th><td><b>The zip</b>, built by the release job on each system: a Python from uv's standalone builds, a relocatable environment (<code>uv venv --relocatable</code>) with the app installed from the release's wheel and the locked versions, the uv binary, and the shipped plugins' environments already prepared inside it (<code>envs/</code>, relocatable too). A file <code>install.toml</code> beside them says how the app was installed (<code>kind = "zip"</code>): environments live inside it, the update line links to the release page, <code>--shortcuts</code> is refused. The app gains <code>[project.gui-scripts]</code> so Windows starts it with no console (<code>NanoApp.exe</code> at the zip's top level).</td><td>Your note; runs with no network and no install rights</td></tr>
+      <tr><th>D13</th><td><b>Homebrew:</b> a tap repository <code>kodai2199/homebrew-nanoapp</code> with a formula <code>nanoapp</code> that installs the macOS zip into its prefix and links <code>nanoapp</code>; its caveats say to run <code>nanoapp --shortcuts</code> once for the app in <code>~/Applications</code>. The release job rewrites the formula's version and checksum and pushes it with a token you give it. <code>install.toml</code> says <code>kind = "brew"</code>: the update line says <code>brew upgrade nanoapp</code>.</td><td>Your note; a formula is not quarantined, unlike a cask of an unsigned app</td></tr>
+      <tr><th>D14</th><td><b>AUR:</b> a package <code>nanoapp-bin</code> whose PKGBUILD installs the Linux zip into <code>/opt/nanoapp</code>, with <code>/usr/bin/nanoapp</code>, a desktop entry and the icon. The release job updates <code>pkgver</code> and the checksum, regenerates <code>.SRCINFO</code> and pushes to the AUR with an SSH key you give it. <code>kind = "aur"</code>: the update line says to update with the AUR helper.</td><td>Your note; <code>-bin</code> is the AUR's name for a package of a built release</td></tr>
+      <tr><th>D15</th><td><b>Signing:</b> nothing is signed in M7; the release job keeps one step where Windows signing goes later.</td><td>Q9, your answer</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -93,7 +96,7 @@
 <tr id="s5"><th>5</th><td class="font-semibold">App: icons and self-test</td><td><code>nanoapp --shortcuts [remove]</code> per system (Q7 a); <code>nanoapp --self-test</code>: prepares the simulated source meter and the transfer curve, runs it headless, exits 0; the version in Help</td><td>Tests per system for the files written (in a temporary home); the self-test in CI on the three systems (R3, R4)</td></tr>
 <tr id="s6"><th>6</th><td class="font-semibold">App: Settings sections and the update line</td><td>Bridges and screens for Plugins and Doctor in Settings (Q6 b), the update line on the home screen and in Settings with its switch (Q4 a), words in both languages, pictures</td><td>Bridge and screen tests, every-button, translations, the pictures read (R5, R7, R8, R10)</td></tr>
 <tr id="s7"><th>7</th><td class="font-semibold">Scripts, CI install, release</td><td><code>install.ps1</code>, <code>install.sh</code>, their uninstall lines; CI job <i>Install</i> on the three systems from the pull request's commit; job <i>Release</i> on <code>v*</code> tags (release, notes, <code>constraints.txt</code>) and on <code>sdk-v*</code> (PyPI)</td><td>The install job green on the three systems, twice in a row (R1, R2); a dry run of the release on a test tag in a fork or with publishing off</td></tr>
-<tr id="s8"><th>8</th><td class="font-semibold">Installer executables and zips</td><td>D11 and D12 in the release job, on the three systems; the app's portable mode (<code>portable.toml</code>); the update line's link to the download in a zip</td><td>A CI check per system: the installer run unattended installs that version (R11); the zip, moved to another folder and run with the network blocked, opens the app and passes <code>--self-test</code> (R12)</td></tr>
+<tr id="s8"><th>8</th><td class="font-semibold">Installer, zip, Homebrew, AUR</td><td>D11 to D14 in the release job, on the three systems; <code>install.toml</code> and what each kind changes (environments, the update line, <code>--shortcuts</code>)</td><td>A CI check per system: the installer run unattended installs that version (R11); the zip, moved and run with the network blocked, passes <code>--self-test</code> (R12); <code>brew install</code> from a test tap on macOS and <code>makepkg</code> in an Arch container (R13)</td></tr>
 <tr id="s9"><th>9</th><td class="font-semibold">Guide and README</td><td>Use pages: Install (the three lines, the installer and the zip, what each does, the system's warnings for unsigned files, uninstall), Plugins, Doctor; the author pages say how a plugin depends on the SDK from PyPI; README's install section</td><td>Guide checks, the walk with drawing, both languages</td></tr>
 <tr id="s10"><th>10</th><td class="font-semibold">Review and as built</td><td>An adversarial review of the branch in batches; fixes; the spec and this plan marked as built</td><td>Every finding fixed or decided; CI green on the three systems</td></tr>
 </tbody>
@@ -105,6 +108,7 @@
   <ol class="list-decimal pl-6 space-y-1 max-w-3xl">
     <li><b>PyPI:</b> an account (free) and, under it, a “pending trusted publisher” for project <code>nanoapp-sdk</code>, repository <code>kodai2199/nanoapp</code>, workflow <code>ci.yml</code>, environment <code>pypi</code>. I will give the exact fields when step 7 needs them; nothing is published before you say so.</li>
     <li><b>Merge PR #15</b> when you are happy with it, so this branch can move onto <code>master</code>.</li>
+    <li><b>Homebrew and the AUR:</b> create the empty repository <code>kodai2199/homebrew-nanoapp</code> and a token that may push to it; an AUR account with an SSH key. Both go into the repository's secrets; I give the exact names in step 8.</li>
     <li><b>The first release tag</b> (<code>v0.7.0</code>, <code>sdk-v0.6.0</code>): pushing a tag publishes, so it is yours to push or to tell me to.</li>
   </ol>
 </section>

@@ -9,11 +9,15 @@ install job runs it real on Windows. Nothing starts the app or makes an icon.
 
 from __future__ import annotations
 
+import hashlib
+import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import threading
 import zipfile
 from pathlib import Path
 
@@ -54,6 +58,14 @@ def test_script_names_its_line_and_the_uninstall_lines(script: Path) -> None:
         assert line in header
     # Windows PowerShell 5.1 reads a script fetched without a byte-order mark as the ANSI code page.
     text.encode("ascii")
+
+
+def test_ps1_is_ascii_and_never_hides_the_app_window() -> None:
+    raw = PS1.read_bytes()
+    raw.decode(
+        "ascii"
+    )  # Windows PowerShell 5.1 reads a file without a byte-order mark as ANSI
+    assert b"WindowStyle" not in raw
 
 
 @pytest.mark.parametrize("script", [SH, PS1], ids=lambda path: path.name)
@@ -138,7 +150,13 @@ def _isolated_env(home: Path) -> dict[str, str]:
     uv keeps its real cache and Pythons (conftest.py sets them) so PySide6 is not downloaded again.
     """
     env = dict(os.environ)
-    for key in ("UV", "NANOAPP_VERSION", "NANOAPP_REQUIREMENTS", "NANOAPP_CONSTRAINTS"):
+    for key in (
+        "UV",
+        "NANOAPP_VERSION",
+        "NANOAPP_REQUIREMENTS",
+        "NANOAPP_CONSTRAINTS",
+        "NANOAPP_RELEASES",
+    ):
         env.pop(key, None)
     env.update(
         HOME=str(home),
@@ -150,6 +168,8 @@ def _isolated_env(home: Path) -> dict[str, str]:
         UV_TOOL_DIR=str(home / "tools"),
         UV_TOOL_BIN_DIR=str(home / "bin"),
         TMPDIR=str(home / "tmp"),
+        TEMP=str(home / "tmp"),
+        TMP=str(home / "tmp"),
         NANOAPP_NO_START="1",
         NANOAPP_NO_SHORTCUTS="1",
         QT_QPA_PLATFORM="offscreen",
@@ -205,9 +225,11 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     names = [row.split(" @ ")[0] for row in rows.splitlines()]
     assert names == ["nanoapp", "nanoapp-core", "nanoapp-sdk"]
     for row in rows.splitlines():
-        url = row.split(" @ ")[1]
+        url, _, fragment = row.split(" @ ")[1].partition("#")
         assert url.startswith(release_files.resolve().as_uri() + "/")
-        assert (release_files / url.rsplit("/", 1)[1]).is_file()
+        wheel = release_files / url.rsplit("/", 1)[1]
+        assert wheel.is_file()
+        assert fragment == f"sha256={hashlib.sha256(wheel.read_bytes()).hexdigest()}"
     (app,) = release_files.glob("nanoapp-*.whl")
     with zipfile.ZipFile(app) as wheel:
         files = set(wheel.namelist())
@@ -240,7 +262,26 @@ def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
     assert len(rows) == 3
     for row, prefix in zip(rows, ("nanoapp-", "nanoapp_core-", "nanoapp_sdk-")):
         assert row.split(" @ ")[1].startswith(f"{base}/{prefix}")
-        assert row.endswith("-py3-none-any.whl")
+        assert re.search(r"-py3-none-any\.whl#sha256=[0-9a-f]{64}$", row)
+
+
+@pytest.mark.xdist_group("install")
+def test_uv_checks_the_sha256_fragment_of_a_wheel_url(
+    tmp_path: Path, release_files: Path
+) -> None:
+    """uv takes `<url>#sha256=<hex>` and refuses a wheel whose hash differs (the SDK has no dependencies)."""
+    rows = (release_files / "install-requirements.txt").read_text(encoding="utf-8")
+    (line,) = [row for row in rows.splitlines() if row.startswith("nanoapp-sdk @ ")]
+    home = tmp_path / "home"
+    home.mkdir()
+    env = _isolated_env(home)
+    target = ["uv", "pip", "install", "--target"]
+    done = _run([*target, str(tmp_path / "good"), line], env=env, timeout=300)
+    assert done.returncode == 0, done.stdout + done.stderr
+    bad = line.rsplit("=", 1)[0] + "=" + "0" * 64
+    done = _run([*target, str(tmp_path / "bad"), bad], env=env, timeout=300)
+    assert done.returncode != 0
+    assert "hash" in (done.stdout + done.stderr).lower()
 
 
 @NOT_ON_WINDOWS
@@ -352,3 +393,207 @@ def test_sh_says_it_when_the_requirements_lack_a_wheel(tmp_path: Path) -> None:
     assert done.returncode == 1
     assert "FAILED" in done.stderr
     assert "nanoapp-sdk" in done.stderr
+
+
+# -- the real download path: a fake release folder over local http --------------------------------
+
+FAKE_TAG = "v9.9.9"
+
+
+def _fake_wheel(folder: Path, package: str, entry: str | None = None) -> Path:
+    """A wheel with one module and, when ``entry`` is given, a ``nanoapp`` console script."""
+    name = package.replace("_", "-")
+    info = f"{package}-9.9.9.dist-info"
+    files = {
+        f"{package}/__init__.py": "def main():\n    print('fake nanoapp 9.9.9')\n",
+        f"{info}/METADATA": f"Metadata-Version: 2.1\nName: {name}\nVersion: 9.9.9\n",
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+    }
+    if entry:
+        files[f"{info}/entry_points.txt"] = f"[console_scripts]\nnanoapp = {entry}\n"
+    files[f"{info}/RECORD"] = (
+        "".join(f"{path},,\n" for path in files) + f"{info}/RECORD,,\n"
+    )
+    wheel = folder / f"{package}-9.9.9-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for path, text in files.items():
+            archive.writestr(path, text)
+    return wheel
+
+
+class _FakeReleases:
+    """``<base>/latest`` answers 302 to ``/tag/v9.9.9``; ``<base>/download/v9.9.9/`` serves the files."""
+
+    def __init__(self, root: Path) -> None:
+        self.folder = root / "download" / FAKE_TAG
+        self.folder.mkdir(parents=True)
+        self.seen: list[str] = []
+        seen, directory = self.seen, str(root)
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args: object, **kwargs: object) -> None:
+                super().__init__(*args, directory=directory, **kwargs)  # type: ignore[arg-type]
+
+            def do_GET(self) -> None:
+                seen.append(self.path)
+                if self.path == "/latest":
+                    self.send_response(302)
+                    self.send_header("Location", f"/tag/{FAKE_TAG}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                super().do_GET()
+
+            def log_message(self, *args: object) -> None:
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self) -> _FakeReleases:
+        # The wheels are served from here: install-requirements.txt names their URLs.
+        rows = []
+        for name, package, entry in (
+            ("nanoapp", "nanoapp", "nanoapp:main"),
+            ("nanoapp-core", "nanoapp_core", None),
+            ("nanoapp-sdk", "nanoapp_sdk", None),
+        ):
+            wheel = _fake_wheel(self.folder, package, entry)
+            digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+            rows.append(
+                f"{name} @ {self.url}/download/{FAKE_TAG}/{wheel.name}#sha256={digest}"
+            )
+        (self.folder / "install-requirements.txt").write_text(
+            "\n".join(rows) + "\n", encoding="utf-8", newline="\n"
+        )
+        (self.folder / "constraints.txt").write_text("# no pins\n", encoding="utf-8")
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=10)
+
+
+def _check_the_fake_release_install(
+    command: list[str], home: Path, releases: _FakeReleases, version: str | None
+) -> None:
+    env = _isolated_env(home)
+    env["NANOAPP_RELEASES"] = releases.url + "/"
+    if version:
+        env["NANOAPP_VERSION"] = version
+    done = _run(command, env=env, timeout=600)
+    assert done.returncode == 0, f"{done.stdout}\n{done.stderr}"
+    assert f"ok   NanoApp {FAKE_TAG[1:]}" in done.stdout
+    seen = releases.seen
+    assert ("/latest" in seen) == (version is None)
+    assert f"/download/{FAKE_TAG}/install-requirements.txt" in seen
+    assert f"/download/{FAKE_TAG}/constraints.txt" in seen
+    for wheel in ("nanoapp", "nanoapp_core", "nanoapp_sdk"):
+        assert f"/download/{FAKE_TAG}/{wheel}-9.9.9-py3-none-any.whl" in seen
+    program = home / "bin" / ("nanoapp.exe" if sys.platform == "win32" else "nanoapp")
+    assert program.exists(), done.stdout
+    ran = _run([str(program)], env=env)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "fake nanoapp 9.9.9" in ran.stdout
+    assert not list((home / "tmp").glob("nanoapp-install*"))
+
+
+@NOT_ON_WINDOWS
+@pytest.mark.parametrize("version", [None, "9.9.9", "v9.9.9"])
+def test_sh_resolves_downloads_and_installs_from_a_release_folder(
+    tmp_path: Path, version: str | None
+) -> None:
+    if shutil.which("uv") is None:
+        pytest.skip("uv is needed")
+    home = tmp_path / "home"
+    home.mkdir()
+    with _FakeReleases(tmp_path / "releases") as releases:
+        _check_the_fake_release_install(["sh", str(SH)], home, releases, version)
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32", reason="install.ps1 runs for real on Windows"
+)
+@pytest.mark.parametrize("how", ["file", "iex"])
+@pytest.mark.parametrize("version", [None, "9.9.9", "v9.9.9"])
+def test_ps1_resolves_downloads_and_installs_from_a_release_folder(
+    tmp_path: Path, version: str | None, how: str
+) -> None:
+    shell = _powershell()
+    if shell is None or shutil.which("uv") is None:
+        pytest.skip("PowerShell and uv are needed")
+    home = tmp_path / "home"
+    home.mkdir()
+    if how == "file":
+        command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PS1)]
+    else:
+        command = [
+            shell,
+            "-NoProfile",
+            "-Command",
+            f"Get-Content -Raw -LiteralPath '{PS1}' | Invoke-Expression",
+        ]
+    with _FakeReleases(tmp_path / "releases") as releases:
+        _check_the_fake_release_install(command, home, releases, version)
+
+
+@NOT_ON_WINDOWS
+def test_sh_cleans_up_on_exit_and_stops_on_a_signal() -> None:
+    text = SH.read_text(encoding="utf-8")
+    assert "trap cleanup EXIT\n" in text
+    assert "trap 'exit 130' INT HUP TERM\n" in text
+
+
+@NOT_ON_WINDOWS
+def test_sh_says_where_nanoapp_is_when_uvs_folder_is_not_on_path(
+    tmp_path: Path,
+) -> None:
+    if shutil.which("uv") is None:
+        pytest.skip("uv is needed")
+    home = tmp_path / "home"
+    home.mkdir()
+    with _FakeReleases(tmp_path / "releases") as releases:
+        env = _isolated_env(home)
+        env["NANOAPP_RELEASES"] = releases.url
+        env["NANOAPP_VERSION"] = "9.9.9"
+        done = _run(["sh", str(SH)], env=env, timeout=600)
+        assert done.returncode == 0, done.stdout + done.stderr
+        bin_dir = home / "bin"
+        assert f"nanoapp is in {bin_dir}, which is not on your PATH" in done.stdout
+        assert f"{bin_dir}/nanoapp --shortcuts remove" in done.stdout
+        # on PATH: the line is not printed
+        env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+        done = _run(["sh", str(SH)], env=env, timeout=600)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "not on your PATH" not in done.stdout
+
+
+@NOT_ON_WINDOWS
+def test_sh_installs_its_own_uv_when_the_one_found_is_older_than_0_9(
+    tmp_path: Path,
+) -> None:
+    old = tmp_path / "old" / "uv"
+    old.parent.mkdir()
+    old.write_text("#!/bin/sh\necho 'uv 0.8.22 (fake)'\n", encoding="utf-8")
+    old.chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir()
+    env = _isolated_env(home)
+    env["UV"] = str(old)
+    # A path with the basic tools but no curl: the script must get as far as wanting uv's own
+    # installer, then fail there.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for tool in ("mktemp", "cut", "rm", "dirname", "sed", "tail", "tr", "cat"):
+        found = shutil.which(tool)
+        if found is None:
+            pytest.skip(f"{tool} is needed")
+        (tools / tool).symlink_to(found)
+    env["PATH"] = str(tools)
+    done = _run(["/bin/sh", str(SH)], env=env)
+    assert done.returncode == 1
+    assert f"{old} is older than uv 0.9" in done.stdout
+    assert "curl is needed" in done.stderr

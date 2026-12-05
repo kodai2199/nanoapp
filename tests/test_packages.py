@@ -129,6 +129,7 @@ def test_command_installer_is_install_sh_with_the_version() -> None:
     lines = out.splitlines()
     assert lines[0] == "#!/bin/sh"
     assert "NANOAPP_VERSION=${NANOAPP_VERSION:-1.2.3}" in lines[:6]
+    assert "# This file installs release 1.2.3, not the newest" in lines[1]
     assert "export NANOAPP_VERSION" in lines[:6]
     assert out.endswith(text.split("\n", 1)[1])
 
@@ -191,7 +192,7 @@ esac
     (stubs / "uv").write_text(
         f"""#!/bin/sh
 case $1 in
-    --version) echo "uv 0.0.0" ;;
+    --version) echo "uv 0.9.0" ;;
     tool)
         case $2 in
             dir) echo '{bin_dir}' ;;
@@ -235,6 +236,7 @@ def test_windows_script_is_install_ps1_with_the_version() -> None:
     text = (REPO / "install.ps1").read_text(encoding="utf-8")
     out = installers.render_windows_script(text, "1.2.3")
     first = out.splitlines()[:2]
+    assert first[0].startswith("# This file installs release 1.2.3, not the newest")
     assert (
         first[1] == "if (-not $env:NANOAPP_VERSION) { $env:NANOAPP_VERSION = '1.2.3' }"
     )

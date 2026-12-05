@@ -8,7 +8,8 @@ pkgdesc='Desktop app for lab work: instruments, experiments and analyses as plug
 arch=('x86_64')
 url='https://github.com/kodai2199/nanoapp'
 license=('GPL-3.0-or-later')
-depends=('glibc' 'libglvnd' 'libxkbcommon' 'fontconfig' 'dbus')
+depends=('glibc' 'libglvnd' 'libxkbcommon' 'fontconfig' 'dbus' 'libx11' 'libxcb' 'xcb-util-cursor'
+         'xcb-util-image' 'xcb-util-keysyms' 'xcb-util-renderutil' 'xcb-util-wm' 'wayland')
 # The zip holds its own Python and Qt; stripping them would only break them.
 options=('!strip' '!debug' '!emptydirs')
 source=("nanoapp-${pkgver}.zip::@URL@"

@@ -184,6 +184,36 @@ def test_the_trim_never_touches_what_the_app_imports():
     assert not any(build_zip.denied(m) for m in modules)
 
 
+def test_python_imports_are_read_with_ast_every_name():
+    source = (
+        "import PySide6.QtPdf\n"
+        "import PySide6.QtSvg as svg\n"
+        "from PySide6.QtCore import Signal, Slot\n"
+        "from PySide6 import (\n"
+        "    QtGui,\n"
+        "    QtQuickControls2 as qc,\n"
+        "    QtWidgets,\n"
+        ")\n"
+        "from PySide6 import QtQml, QtNetwork\n"
+        "# from PySide6 import QtWebEngineCore\n"
+        'text = "from PySide6 import QtCharts"\n'
+        "import PySide6\n"
+        "from other import QtOpenGL\n"
+    )
+    assert build_zip.python_qt_modules(source) == {
+        "Pdf",
+        "Svg",
+        "Core",
+        "Gui",
+        "QuickControls2",
+        "Widgets",
+        "Qml",
+        "Network",
+    }
+    with pytest.raises(SystemExit, match="Pdf"):
+        build_zip.check_imports(build_zip.python_qt_modules(source))
+
+
 def test_the_script_stops_when_the_app_imports_a_trimmed_module():
     with pytest.raises(SystemExit, match="Pdf"):
         build_zip.check_imports({"Quick", "Pdf"})

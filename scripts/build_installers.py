@@ -66,7 +66,7 @@ def render_command(install_sh: str, version: str) -> str:
     if not lines or not lines[0].startswith("#!"):
         raise ValueError("install.sh does not start with a shebang line")
     default = (
-        f"# Release {version}: the version this file installs unless NANOAPP_VERSION says otherwise.\n"
+        f"# This file installs release {version}, not the newest (unless NANOAPP_VERSION says otherwise).\n"
         f"NANOAPP_VERSION=${{NANOAPP_VERSION:-{version}}}\n"
         "export NANOAPP_VERSION\n"
     )
@@ -76,7 +76,7 @@ def render_command(install_sh: str, version: str) -> str:
 def render_windows_script(install_ps1: str, version: str) -> str:
     """install.ps1 with ``version`` as its default (``$env:NANOAPP_VERSION`` wins)."""
     default = (
-        f"# Release {version}: the version this file installs unless NANOAPP_VERSION says otherwise.\n"
+        f"# This file installs release {version}, not the newest (unless NANOAPP_VERSION says otherwise).\n"
         f"if (-not $env:NANOAPP_VERSION) {{ $env:NANOAPP_VERSION = '{version}' }}\n"
     )
     return default + install_ps1

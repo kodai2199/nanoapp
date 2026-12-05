@@ -362,7 +362,7 @@ def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
     if "GIT_SSH_COMMAND" not in env and "GIT_SSH" not in env:
         env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
-    group: dict = (
+    apart: dict = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
         if sys.platform == "win32"
         else {"start_new_session": True}
@@ -377,7 +377,7 @@ def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:
             stderr=subprocess.PIPE,
             encoding="utf-8",
             errors="replace",
-            **group,
+            **apart,
         )
     except FileNotFoundError as error:
         raise SourceError(

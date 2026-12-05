@@ -112,7 +112,7 @@ ALLOWED: list[Allowed] = [
         "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
     ),
     Allowed(
-        r"^packages/nanoapp-core/src/nanoapp_core/updates\.py$",
+        r"^packages/nanoapp-core/(src/nanoapp_core/(updates|sources)|tests/test_updates)\.py$",
         r"CREATE_NEW_PROCESS_GROUP",
         "Windows' own name for a process started apart from the app's",
     ),

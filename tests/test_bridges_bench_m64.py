@@ -107,6 +107,13 @@ def test_away_is_judged_against_the_zero_the_kind_declares() -> None:
     assert (picture["away"], picture["zero"]) == (False, -1.0)
 
 
+def test_a_hold_only_channel_is_never_away_from_zero() -> None:
+    shown = convert(
+        blank_view(roles=(role(hold_only=True, output=500.0, zero=0.0),)), {}, {}
+    )["roles"][0]
+    assert shown["holdOnly"] is True and shown["away"] is False
+
+
 def test_units_come_from_the_declaration_not_from_volts() -> None:
     hertz = role(
         setting=SettingView("frequency", "Hz"),

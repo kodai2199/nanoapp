@@ -517,6 +517,7 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     wanted = []
     project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
     project.runs.useValues(str(folder))
+    until(lambda: wanted, what="the values")
     assert wanted == [
         (
             "scenarios:scenarios:tagged",

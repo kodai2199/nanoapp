@@ -308,7 +308,12 @@ def _read_list(
     language: str,
     declared: Mapping[str, Mapping[str, str]],
     user: User | None = None,
-) -> tuple[list[RunSummary], list[dict[str, Any]], list[tuple[str, ...]]]:
+) -> tuple[
+    list[RunSummary],
+    list[dict[str, Any]],
+    list[tuple[str, ...]],
+    dict[str, str],
+]:
     """The runs directly in `folder`, newest first (with `user`: every run of every project
     of that user): summaries, rows and filter words."""
     if user is None:
@@ -319,7 +324,23 @@ def _read_list(
         summaries,
         [_row(summary, active, language, declared) for summary in summaries],
         [_haystack(summary, language, declared) for summary in summaries],
+        _refs_of(summaries, folder),
     )
+
+
+def _refs_of(summaries: list[RunSummary], project: Path) -> dict[str, str]:
+    """The experiment entry each run of another project names (folder -> entry): what
+    `useBlocked` answers from, without a read on the GUI thread."""
+    return {
+        str(summary.folder): summary.entry
+        for summary in summaries
+        if summary.entry and summary.folder.parent != project
+    }
+
+
+def _read_record(path: Path) -> dict[str, Any] | None:
+    """A run's record, None when `path` is no run (any more)."""
+    return read_json(path / RUN_FILE) if is_run(path) else None
 
 
 def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
@@ -720,6 +741,7 @@ class Runs(Bridge):
         self._project_folder: Path | None = None
         self._summaries: list[RunSummary] = []
         self._all: list[dict[str, Any]] = []
+        self._refs: dict[str, str] = {}  # folder -> entry, runs of other projects
         self._haystacks: list[str] = []
         self._shown: list[int] = []
         self._rows: list[dict[str, Any]] = []
@@ -735,7 +757,7 @@ class Runs(Bridge):
         self._plots: list[BuiltPlot] = []
         self._log: list[dict[str, str]] = []
         self._epoch = 0
-        self._tokens = {"list": 0, "open": 0}
+        self._tokens = {"list": 0, "open": 0, "useValues": 0}
         self._jobs: set[_Job] = set()
         self._shut = False
         self._relay = _Relay(self._on_job, self)
@@ -1013,10 +1035,11 @@ class Runs(Bridge):
             return
         self._set_loading(False)
         if job.error is not None:
+            self._refs = {}
             self._set_list([], [], [])
             self.refused.emit("reload", _code_of(job.error), _one_line(job.error))
             return
-        summaries, rows, haystacks = job.outcome
+        summaries, rows, haystacks, self._refs = job.outcome
         self._set_list(summaries, rows, haystacks)
 
     # One run.
@@ -1024,19 +1047,23 @@ class Runs(Bridge):
     def _run_folder(self, text: str) -> Path | None:
         """The folder of the run named by `text`: directly in the open project, or (scope
         ``all``) directly in any project of the user; or None."""
+        folder = self._run_place(text)
+        return folder if folder is not None and is_run(folder) else None
+
+    def _run_place(self, text: str) -> Path | None:
+        """`_run_folder` for where `text` may name a run, not asking the disk whether it is one."""
         project = self._project_folder
         if project is None or not text:
             return None
         folder = Path(text)
         if folder.parent == project:
-            return folder if is_run(folder) else None
+            return folder
         user = self._shell.current_user() if self._scope == "all" else None
         if (
             user is not None
             and folder.parent.parent == user.folder
             and not folder.parent.name.startswith(".")
             and folder.parent.name in self._context.data_folder.projects(user)
-            and is_run(folder)
         ):
             return folder
         return None
@@ -1324,11 +1351,22 @@ class Runs(Bridge):
     def useValues(self, folder: str) -> None:
         """Ask the form for the run's experiment to start from its values and sample; for a
         run of another project the open project must offer its experiment (else `not-here`)."""
-        path = self._run_folder(folder)
+        path = self._run_place(folder)
         if path is None:
             self.refused.emit("useValues", "not-found", folder)
             return
-        record = read_json(path / RUN_FILE)
+        self._launch("useValues", lambda: (path, folder, _read_record(path)))
+
+    def _done_useValues(self, job: _Job) -> None:
+        if not self._current(job):  # a newer request supersedes this one
+            return
+        if job.error is not None:
+            self.refused.emit("useValues", _code_of(job.error), _one_line(job.error))
+            return
+        path, folder, record = job.outcome
+        if record is None:  # not a run any more
+            self.refused.emit("useValues", "not-found", folder)
+            return
         ref = _entry_ref(record)
         if ref is None:
             self.refused.emit("useValues", "unreadable", folder)
@@ -1348,15 +1386,12 @@ class Runs(Bridge):
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:
         """Whether `useValues` would say `not-here` for the run in `folder`: a run of
-        another project whose experiment this project does not offer."""
-        path = self._run_folder(folder)
-        if path is None or path.parent == self._project_folder:
+        another project whose experiment this project does not offer. Answered from what
+        the list read, not from the disk."""
+        ref = self._refs.get(folder)
+        if ref is None or Path(folder).parent == self._project_folder:
             return False
-        try:
-            ref = _entry_ref(read_json(path / RUN_FILE))
-        except OSError, ValueError:
-            return False
-        return ref is not None and not self._offered(ref)
+        return not self._offered(ref)
 
     def _offered(self, ref: str) -> bool:
         """Whether the experiments on offer now include `ref`."""
@@ -1382,6 +1417,8 @@ class Runs(Bridge):
             new = moves.get(summary.folder)
             if new is not None:
                 changed = replace(summary, folder=new, **fields)
+                if str(summary.folder) in self._refs:
+                    self._refs[str(new)] = self._refs.pop(str(summary.folder))
                 self._summaries[index] = changed
                 self._all[index] = _row(changed, active, language, declared)
                 self._haystacks[index] = _haystack(changed, language, declared)

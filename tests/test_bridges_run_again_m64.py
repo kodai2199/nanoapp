@@ -186,6 +186,7 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     project.runs.valuesWanted.connect(lambda *a: old.append(a))
     project.runs.valuesWantedWithRoles.connect(lambda *a: new.append(a))
     project.runs.useValues(str(folder))
+    until(lambda: new, what="the values")
     assert len(old) == 1 and len(new) == 1
     assert new[0][:3] == old[0]
     assert new[0][3] == {
@@ -213,6 +214,7 @@ def test_an_old_record_without_roles_says_empty_roles(rig) -> None:
     project.runs.valuesWanted.connect(lambda *a: old.append(a))
     project.runs.valuesWantedWithRoles.connect(lambda *a: new.append(a))
     project.runs.useValues(str(folder))
+    until(lambda: new, what="the values")
     assert len(old) == 1 and len(new) == 1
     assert new[0] == (*old[0], {})
 

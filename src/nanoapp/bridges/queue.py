@@ -64,7 +64,12 @@ def _checked(code: str, detail: tuple) -> dict[str, Any]:
         problems = {}
         found: dict[str, Any] = {}
         for name, (problem, more) in detail[1].items():
-            if name == UNEXPECTED:
+            if name == UNEXPECTED and str(problem).startswith("confirm-"):
+                # the summary at the turn: `confirm-changed` (old lines, new lines) or why it
+                # could not be made; QML words it from the code, `sentence` stays for old readers
+                found["confirm"] = {"code": str(problem), "detail": _plain(more)}
+                found["sentence"] = str(more[0]) if more else ""
+            elif name == UNEXPECTED:
                 found["sentence"] = str(more[0]) if more else ""
             else:
                 problems[str(name)] = {"code": problem, "detail": _plain(more)}
@@ -113,12 +118,17 @@ def _row(
     setting or its ending. The roles' labels come from the entry's own declaration,
     whichever form is open (the core's differs does not carry them)."""
     name = str(name)
+    text = None
+    if isinstance(value, dict) and isinstance(value.get("data"), (bytes, bytearray)):
+        # a file parameter: its name, not its bytes, reaches the row
+        text = str(value.get("name", ""))
+        value = {"name": text, "sha256": value.get("sha256", "")}
     row: dict[str, Any] = {
         "name": name,
         "label": labels.get(name, name),
         "value": value,
         "unit": unit or "",
-        "text": _text(value),
+        "text": _text(value) if text is None else text,
         "kind": "parameter",
     }
     picked = _PICKED.match(name)
@@ -161,7 +171,7 @@ class Queue(Bridge):
     `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
     channels), "setting" or "ending" (these three also carry `role`, `roleLabel`, `index` (null
     for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
-    `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, blockers, problems,
+    `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,
     notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`), `holdAfter`,
     `busy` (an add, a series, a run or a proceed is going or waits its turn). `seriesTargets()`
     lists the numeric fields of the open form a series can step: `[{target, label, unit, role,

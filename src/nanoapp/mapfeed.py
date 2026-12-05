@@ -136,15 +136,16 @@ class MapFeed(QObject):
                 continue
             before = len(gx.values), len(gy.values)
             px, py = gx.place(x), gy.place(y)
-            if px is None or py is None:
-                self._off += 1
-                continue
-            cells[(px, py)] = z
+            # an off-grid point can still have grown the other, growing axis
             if before != (len(gx.values), len(gy.values)):
                 grown = True
                 if self._too_big():
                     self._skip()
                     break
+            if px is None or py is None:
+                self._off += 1
+                continue
+            cells[(px, py)] = z
         if grown:
             self._index = None
         self._range = None

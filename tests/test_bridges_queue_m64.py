@@ -465,3 +465,39 @@ def test_edit_gives_the_form_the_whole_request_picks_included(
     assert filled[0].roles == {"gate": Pick("k:a", {"level": 2.0}, "hold")}
     assert ("edit", REF) in seen
     until(lambda: queue_set.queue.waiting == 0, what="the entry taken")
+
+
+def test_a_queued_file_parameter_shows_its_name_and_carries_no_bytes() -> None:
+    from nanoapp.bridges.queue import _row
+
+    file = {"name": "a.csv", "data": b"x" * 2_000_000, "sha256": "ab"}
+    row = _row("table", file, None, {}, set(), {}, "en")
+    assert row["text"] == "a.csv"
+    assert row["value"] == {"name": "a.csv", "sha256": "ab"}
+    assert row["kind"] == "parameter"
+    other = _row("gain", {"data": 1}, "V", {}, set(), {}, "en")
+    assert other["value"] == {"data": 1}
+
+
+@pytest.mark.parametrize(
+    ("code", "detail", "shown"),
+    [
+        ("confirm-changed", (("old",), ("new", "lines")), [["old"], ["new", "lines"]]),
+        ("confirm-error", ("ValueError", "bad"), ["ValueError", "bad"]),
+        ("confirm-failed", ("it broke",), ["it broke"]),
+        ("confirm-problem", ("too hot",), ["too hot"]),
+    ],
+)
+def test_an_entry_refused_at_its_turn_for_its_summary_holds_with_a_code_and_detail(
+    queue_set: QueueSet, code: str, detail: tuple, shown: list
+) -> None:
+    ready(queue_set)
+    queue_set.fake.show(
+        entries=(make_entry(1),),
+        on=False,
+        held=("refused", ((), {"": (code, detail)})),
+    )
+    until(lambda: queue_set.queue.held, what="the hold")
+    held = queue_set.queue.held
+    assert held["confirm"] == {"code": code, "detail": shown}
+    assert held["sentence"] == str(detail[0]) and held["problems"] == {}

@@ -81,12 +81,14 @@ jobs:
           --ignore=tests/test_author_flow.py
           --ignore=tests/test_tidy_flow.py
           --ignore=tests/test_guide_walk.py
+      # -v names each test as it starts; a test still going after 4 minutes prints every thread's
+      # stack (pytest's faulthandler), so a hang says where it is before the job's time runs out.
       - name: Tests with real plugin processes
         if: matrix.shard == 1
         env:
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
-          uv run pytest -rs
+          uv run pytest -rs -v --tb=short -o faulthandler_timeout=240
           ${{ runner.os == 'Linux' && '--cov --cov-append --cov-report= --cov-fail-under=0' || '' }}
           tests/test_experiment_page_real.py
           tests/test_experiment_page_queue_real.py

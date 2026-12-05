@@ -9,8 +9,10 @@ install job runs it real on Windows. Nothing starts the app or makes an icon.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -205,9 +207,11 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     names = [row.split(" @ ")[0] for row in rows.splitlines()]
     assert names == ["nanoapp", "nanoapp-core", "nanoapp-sdk"]
     for row in rows.splitlines():
-        url = row.split(" @ ")[1]
+        url, _, fragment = row.split(" @ ")[1].partition("#")
         assert url.startswith(release_files.resolve().as_uri() + "/")
-        assert (release_files / url.rsplit("/", 1)[1]).is_file()
+        wheel = release_files / url.rsplit("/", 1)[1]
+        assert wheel.is_file()
+        assert fragment == f"sha256={hashlib.sha256(wheel.read_bytes()).hexdigest()}"
     (app,) = release_files.glob("nanoapp-*.whl")
     with zipfile.ZipFile(app) as wheel:
         files = set(wheel.namelist())
@@ -240,7 +244,26 @@ def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
     assert len(rows) == 3
     for row, prefix in zip(rows, ("nanoapp-", "nanoapp_core-", "nanoapp_sdk-")):
         assert row.split(" @ ")[1].startswith(f"{base}/{prefix}")
-        assert row.endswith("-py3-none-any.whl")
+        assert re.search(r"-py3-none-any\.whl#sha256=[0-9a-f]{64}$", row)
+
+
+@pytest.mark.xdist_group("install")
+def test_uv_checks_the_sha256_fragment_of_a_wheel_url(
+    tmp_path: Path, release_files: Path
+) -> None:
+    """uv takes `<url>#sha256=<hex>` and refuses a wheel whose hash differs (the SDK has no dependencies)."""
+    rows = (release_files / "install-requirements.txt").read_text(encoding="utf-8")
+    (line,) = [row for row in rows.splitlines() if row.startswith("nanoapp-sdk @ ")]
+    home = tmp_path / "home"
+    home.mkdir()
+    env = _isolated_env(home)
+    target = ["uv", "pip", "install", "--target"]
+    done = _run([*target, str(tmp_path / "good"), line], env=env, timeout=300)
+    assert done.returncode == 0, done.stdout + done.stderr
+    bad = line.rsplit("=", 1)[0] + "=" + "0" * 64
+    done = _run([*target, str(tmp_path / "bad"), bad], env=env, timeout=300)
+    assert done.returncode != 0
+    assert "hash" in (done.stdout + done.stderr).lower()
 
 
 @NOT_ON_WINDOWS

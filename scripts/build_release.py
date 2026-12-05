@@ -4,7 +4,7 @@ A release installs its own built wheels (plan 1.3), not a Git source: uv_build p
 package's own folder, so the first-party plugins (with the SDK they need) and the guide are staged
 into `src/nanoapp/` before the build, and neither is in Git. Steps: stage the plugins, build the
 guide, `uv build` the three wheels into DIR, and write `install-requirements.txt` there, three
-lines `nanoapp @ <base>/<wheel>`, `nanoapp-core @ ...`, `nanoapp-sdk @ ...`. `--base-url` is where
+lines `nanoapp @ <base>/<wheel>#sha256=<hex>`, `nanoapp-core @ ...`, `nanoapp-sdk @ ...`. `--base-url` is where
 the files will be (the release's download URL); the default is DIR itself as a file:// URL, for CI
 and tests. `--root` is the checkout to build (default: this one); `--plain` skips the plugins and
 the guide (an older commit CI only needs to run). The package and release jobs both call it.
@@ -13,6 +13,7 @@ the guide (an older commit CI only needs to run). The package and release jobs b
 from __future__ import annotations
 
 import argparse
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,10 @@ WHEELS = (
     ("nanoapp-core", "nanoapp_core-"),
     ("nanoapp-sdk", "nanoapp_sdk-"),
 )
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _run(command: list[str], cwd: Path, what: str) -> None:
@@ -74,7 +79,7 @@ def build(
         found = sorted(out.glob(f"{prefix}*.whl"))
         if len(found) != 1:
             raise SystemExit(f"expected one {prefix}*.whl in {out}, found {len(found)}")
-        lines.append(f"{name} @ {base}/{found[0].name}")
+        lines.append(f"{name} @ {base}/{found[0].name}#sha256={_sha256(found[0])}")
     requirements = out / REQUIREMENTS
     requirements.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return requirements

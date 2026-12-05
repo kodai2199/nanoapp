@@ -765,3 +765,58 @@ def test_every_new_page_has_italian_words(pages: Pages, tmp_path: Path) -> None:
 def test_plugins_bridge_is_the_one_the_page_talks_to(pages: Pages) -> None:
     app = pages.open()
     assert isinstance(app.bridges.plugins, Plugins)
+
+
+def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
+    pages: Pages,
+) -> None:
+    Key = keys()[0]
+    app = pages.open()
+    section(app, "plugins")
+    app.click(app.find("addGit"))
+    app.wait_until(lambda: open_state(app, "gitDialog"), "the dialog")
+    app.type("https://example.org/lab/plugin.git")
+    app.key(Key.Key_Tab)
+    app.type("v2")
+    plugins = app.bridges.plugins
+    plugins._job = object()  # something else is being done: addGit is refused as busy
+    app.key(Key.Key_Return)
+    app.settle()
+    assert open_state(app, "gitDialog")
+    assert text_of(app, "gitAddress") == "https://example.org/lab/plugin.git"
+    assert text_of(app, "gitRef") == "v2"
+    assert app.find("gitAddress").property("errorText") != ""
+    plugins._job = None
+
+
+@needs_git
+def test_an_update_whose_environment_fails_shows_the_failure_and_not_updated(
+    pages: Pages, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp_core import environments
+
+    from tests.plugins_support import fake_ensure
+
+    remote = Remote(pages.tmp / "remote", "remote-plugin", "v1.0")
+    app = pages.open()
+    app.bridges.plugins.git = "git"
+    section(app, "plugins")
+    app.bridges.plugins.addGit(remote.url, "")
+    app.wait_until(lambda: list(rows(app)) == ["Remote plugin"], "cloned")
+    fake_ensure(
+        monkeypatch,
+        error=environments.EnvironmentProblem(
+            "remote-plugin", "lock-outdated", "The lock file is out of date."
+        ),
+    )
+    remote.release("v1.1", "1.1.0")
+    pick(app, "Remote plugin", "Update")
+    app.wait_until(
+        lambda: rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0"),
+        "updated",
+    )
+    app.wait_until(lambda: shown(app, "pluginsMessage"), "the failure")
+    assert (
+        not shown(app, "pluginsNotice") or text_of(app, "pluginsNotice") != "Updated."
+    )
+    assert "lock file" in text_of(app, "pluginsMessage")

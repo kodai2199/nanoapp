@@ -935,21 +935,33 @@ class _DriverWorker(_Worker):
                     if (
                         link.at_end == "hold"
                     ):  # only the core remembers a hold, and it is gone
-                        print(
-                            f"input ended: '{name}' was to be held; made safe instead",
-                            file=sys.stderr,
+                        _complain(
+                            f"input ended: '{name}' was to be held; made safe instead"
                         )
                     try:
                         kind.make_safe(link)
                     except BaseException:
-                        print(f"safe state failed: {name}", file=sys.stderr)
-                        traceback.print_exc()
+                        _complain(f"safe state failed: {name}", trace=True)
             if run is not None:
                 run.readings.close()  # the pipe may be dead: nothing is left running
             self._release()
         finally:
             if got:
                 self._busy.release()
+
+
+def _complain(message: str, trace: bool = False) -> None:
+    """Say ``message`` (and the exception being handled) on stderr, if anyone still reads it.
+
+    When the core's process dies, the stderr pipe goes with its input: a worker that has
+    to make an instrument safe then must not be stopped by the complaint itself.
+    """
+    try:
+        print(message, file=sys.stderr)
+        if trace:
+            traceback.print_exc()
+    except (OSError, ValueError):
+        pass
 
 
 def _real(value):

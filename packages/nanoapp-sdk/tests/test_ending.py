@@ -270,3 +270,21 @@ def test_the_end_of_input_makes_a_held_channel_safe_too(monkeypatch, capsys):
     made._end_of_input()
     assert made._driver.levels == {"c1": 0.0, "c2": 0.0}
     assert "'b'" in capsys.readouterr().err
+
+
+class _DeadPipe(io.TextIOBase):
+    """A stderr whose reader is gone, as when the process that started the worker died."""
+
+    def write(self, text):
+        raise BrokenPipeError(32, "Broken pipe")
+
+
+def test_the_end_of_input_makes_a_held_channel_safe_with_stderr_gone(monkeypatch):
+    # the owner died: its pipes close together, and the complaint must not stop the walk
+    monkeypatch.setattr(_worker, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(_worker.sys, "stderr", _DeadPipe())
+    made = worker(Rack)
+    made._begin({"run": 1, "bindings": [item("b", channel="c2", at_end="hold")]})
+    call(made, "b", "set_level", 2.0)
+    made._end_of_input()
+    assert made._driver.levels == {"c1": 0.0, "c2": 0.0}

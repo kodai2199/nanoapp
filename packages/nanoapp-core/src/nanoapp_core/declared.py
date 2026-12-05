@@ -12,8 +12,12 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from nanoapp_sdk import kinds as sdk_kinds
+
+if TYPE_CHECKING:
+    from nanoapp_core.plugins import Plugin
 
 _SHAPES = ("one", "optional", "list")
 
@@ -203,6 +207,35 @@ def _sdk_kind(name: str) -> KindDecl:
         return _kind_decl({}, sdk_kinds.by_name(name).describe())
     except LookupError, ValueError:
         return KindDecl.named(name)
+
+
+def sdk_kind_label(name: str) -> str | dict | None:
+    """The label of a kind the SDK ships (as written: a text or one text per language), else None."""
+    return _sdk_kind(name).label
+
+
+def driver_kind_labels(plugins: Iterable[Plugin]) -> dict[str, str | dict]:
+    """The label each kind a found driver declares has, by kind name (the first
+    driver, in the order of `plugins`, that gives one wins); damaged blocks add none."""
+    labels: dict[str, str | dict] = {}
+    for plugin in plugins:
+        for entry in plugin.entries:
+            if entry.kind != "driver":
+                continue
+            try:
+                kinds = driver_decl(entry.declared).kinds
+            except ValueError:
+                continue
+            for name, decl in kinds.items():
+                if decl.label and name not in labels:
+                    labels[name] = decl.label
+    return labels
+
+
+def kind_label(name: str, plugins: Iterable[Plugin]) -> str | dict | None:
+    """The label of kind `name`: the SDK's for a kind it ships, else the one a driver
+    in `plugins` declares for it, else None (the caller shows the name)."""
+    return sdk_kind_label(name) or driver_kind_labels(plugins).get(name)
 
 
 def driver_decl(block: dict) -> DriverDecl:

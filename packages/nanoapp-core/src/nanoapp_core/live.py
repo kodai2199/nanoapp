@@ -248,6 +248,7 @@ class RoleView:
     kind_label: str | dict | None = None  # the label the bound driver gives the kind
     # the endings its kind declares, in order (empty: not known)
     endings: tuple[str, ...] = ()
+    label: str | dict | None = None  # the label an experiment gives the role
 
 
 @dataclass(frozen=True)
@@ -264,6 +265,7 @@ class ListView:
     # the instruments that play the kind as a whole (a kind taken by a whole instrument,
     # not by channels); `add_channel` takes the bare instrument name for them
     whole: tuple[str, ...] = ()
+    label: str | dict | None = None  # the label an experiment gives the list role
 
 
 @dataclass(frozen=True)
@@ -620,6 +622,9 @@ class LiveBench:
         self._declared: dict[
             str, tuple[str, tuple[str, ...]]
         ] = {}  # role -> kind, needed_by
+        self._labels: dict[
+            str, str | dict
+        ] = {}  # role -> the label an experiment gives it
         self._shapes: dict[str, tuple[int, int | None]] = {}  # list role -> (min, max)
         self._kinds: dict[str, _Kind] = {}
         self._status: dict[str, Status] = {}
@@ -737,6 +742,7 @@ class LiveBench:
         needed: dict[str, list[str]] = {}
         conflicts: dict[str, list[str]] = {}
         shapes: dict[str, tuple[int, int | None]] = {}  # list roles: (min, max)
+        labels: dict[str, str | dict] = {}
         single: set[str] = set()  # roles an experiment asks as one channel
         for plugin in self._plugins:
             for entry in plugin.entries:
@@ -744,6 +750,8 @@ class LiveBench:
                     continue
                 for item in role_decls(entry.declared):
                     name, kind = item.name, item.kind
+                    if item.label and name not in labels:
+                        labels[name] = item.label
                     if name not in found:
                         found[name] = kind
                     elif found[name] != kind:
@@ -769,6 +777,7 @@ class LiveBench:
             name: (kind, tuple(needed[name])) for name, kind in found.items()
         }
         self._shapes = shapes
+        self._labels = labels
         # an old file's one channel is the list's first, unless one experiment asks it alone
         for name in shapes.keys() - single:
             held = self._project.get(name)
@@ -1214,6 +1223,7 @@ class LiveBench:
                     count,
                     self._kind_label(name, kind),
                     self._whole_players(name, kind),
+                    self._labels.get(name),
                 )
             )
         return tuple(found)
@@ -1416,6 +1426,7 @@ class LiveBench:
             zero=kind.zero,
             kind_label=kind.label,
             endings=tuple(kind.at_end or ()),
+            label=self._labels.get(info.role or info.name),
         )
 
     # telling the owner

@@ -2,8 +2,9 @@
 
 import pytest
 from nanoapp_sdk import kinds as sdk_kinds
+from nanoapp_sdk import manifest
 
-from nanoapp_core import declared
+from nanoapp_core import declared, plugins
 
 LOCKIN = {
     "name": "LockIn",
@@ -198,3 +199,59 @@ def test_malformed_roles_name_the_field(role, field):
     with pytest.raises(ValueError, match=field) as info:
         declared.role_decls(block)
     assert "m:e" in str(info.value)
+
+
+def test_sdk_kind_label_gives_the_label_of_a_shipped_kind_else_none():
+    assert declared.sdk_kind_label("SourceMeter") == {
+        "en": "Source meter",
+        "it": "Source meter",
+    }
+    assert declared.sdk_kind_label("Odd") is None
+
+
+def driver_plugins(tmp_path, kinds):
+    """A found driver plugin declaring `kinds` (format 2), written into `tmp_path`."""
+    block = {
+        "entry": "drv:Drv",
+        "kind": "driver",
+        "format": 2,
+        "name": "Drv",
+        "kinds": kinds,
+        "channels": [{"name": "a", "kinds": [k["name"] for k in kinds]}],
+    }
+    folder = tmp_path / "drv"
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text(
+        '[project]\nname = "drv"\nversion = "1.0"\n\n[tool.nanoapp]\n'
+        f'entries = ["drv:Drv"]\n\n{manifest.render([block])}'
+    )
+    return plugins.find([tmp_path])
+
+
+DC = {"en": "DC source", "it": "Sorgente DC"}
+
+
+def test_kind_label_finds_the_label_a_driver_plugin_declares_for_its_own_kind(tmp_path):
+    found = driver_plugins(
+        tmp_path, [{"name": "DCSource", "label": DC, "methods": ["level"]}]
+    )
+    assert declared.sdk_kind_label("DCSource") is None
+    assert declared.kind_label("DCSource", found) == DC
+    assert declared.driver_kind_labels(found) == {"DCSource": DC}
+
+
+def test_kind_label_prefers_the_sdk_label_and_gives_none_for_an_unknown_kind(tmp_path):
+    other = {"en": "Mine", "it": "Mio"}
+    found = driver_plugins(
+        tmp_path,
+        [
+            {"name": "SourceMeter", "label": other, "methods": ["measure"]},
+            {"name": "Bare", "methods": ["go"]},
+        ],
+    )
+    assert declared.kind_label("SourceMeter", found) == declared.sdk_kind_label(
+        "SourceMeter"
+    )
+    assert declared.kind_label("Bare", found) is None  # declared, but without a label
+    assert declared.kind_label("Odd", found) is None
+    assert declared.kind_label("Odd", []) is None

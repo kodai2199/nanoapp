@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from nanoapp_sdk.params import ParameterError, check_value, file_name_problem
 
 from nanoapp_core import environments, plugins
-from nanoapp_core.declared import role_decls
+from nanoapp_core.declared import driver_kind_labels, role_decls
 from nanoapp_core.instruments import State
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.plugins import Entry
@@ -92,6 +92,9 @@ class Offer:
     # column name -> the label people read, as written (a text or one per language); only those
     # that have one
     column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
+    # kind name -> label a driver plugin gives it (a text or one per language); the
+    # SDK's own kinds are not listed (`declared.kind_label` has them)
+    kind_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
 
 
 def offers(
@@ -109,7 +112,9 @@ def offers(
     the plugin's folder with `environments.is_ready`).
     """
     found: list[Offer] = []
-    for plugin in plugins.find(plugin_folders):
+    every = plugins.find(plugin_folders)
+    labels = driver_kind_labels(every)
+    for plugin in every:
         if plugin.problem is not None:
             found.append(
                 Offer(
@@ -154,6 +159,7 @@ def offers(
                         for c in declared.get("columns", ())
                         if c.get("label")
                     },
+                    kind_labels=labels,
                 )
             )
     return found

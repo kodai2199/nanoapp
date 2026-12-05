@@ -30,10 +30,10 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 0.4</span><span class="badge badge-outline">Answered</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-warning">Version 0.5</span><span class="badge badge-outline">Q9 open</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · Install and updates</h1>
   <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> section adds, updates and removes plugins from a folder or a Git address; <b>Doctor</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
-  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. All eight questions answered on 5 Dec; see <a class="link" href="#decisions">Decisions</a>.</p>
+  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. Q1 to Q8 answered on 5 Dec (<a class="link" href="#decisions">Decisions</a>); <a class="link" href="#questions">Q9</a>, signing, is open.</p>
 </header>
 
 <section class="space-y-4" id="today">
@@ -181,7 +181,7 @@ Starting NanoApp…</code>
     <li>Native installers (<code>.msi</code>, <code>.dmg</code>, packages) beyond H's wrappers and zips: later (roadmap, “Deliberately later”).</li>
     <li>A plugin index to browse: later; this milestone adds plugins by folder or Git address.</li>
     <li>Installing vendor drivers (NI-VISA, Keysight IO): Doctor says what is missing and links to it.</li>
-    <li>Signed installers and apps (a code-signing certificate costs money and needs a company identity), proxies beyond what uv honours (<code>HTTPS_PROXY</code>).</li>
+    <li>Signing beyond what Q9 decides, proxies beyond what uv honours (<code>HTTPS_PROXY</code>).</li>
     <li>Plugins that update by themselves: each is updated when you press Update.</li>
   </ul>
 </section>
@@ -273,6 +273,16 @@ Starting NanoApp…</code>
     <label class="flex gap-2"><input type="radio" name="q8" value="a" class="radio radio-sm"><span><b>a. <code>pyside6-essentials</code> and <code>pyside6-addons</code></b> (recommended): everything the app imports, without WebEngine and PDF; the size is measured in the plan's first step and written here.</span></label>
     <label class="flex gap-2"><input type="radio" name="q8" value="b" class="radio radio-sm"><span><b>b. Keep <code>pyside6</code></b>: the whole of Qt, in case a later screen wants a web view or PDF.</span></label>
     <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+  <form data-lavish-question="q9" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q9. Signing the installer and the zip</h3>
+    <p class="text-sm opacity-85">Signed files open without the “Windows protected your PC” or macOS warning. Windows and macOS sign differently; Linux needs no signing (each release gets checksums and GitHub's free build attestations either way). Whichever you pick, the release job signs in CI with secrets you add; nothing is signed on this computer.</p>
+    <label class="flex gap-2"><input type="radio" name="q9" value="a" class="radio radio-sm"><span><b>a. Windows through SignPath Foundation, free</b> (recommended): its open-source programme signs from GitHub Actions; NanoApp qualifies with the GPL and a public repository. The certificate names <i>SignPath Foundation</i> as publisher, the project applies and is reviewed, everyone with access uses two-factor login, and the docs carry their credit line. macOS stays unsigned for now.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q9" value="b" class="radio radio-sm"><span><b>b. Windows with your university's certificate</b>: institutions on the GARR network get code-signing certificates through GARR's certificate service (now from HARICA, at a discount), in the institution's name; your registration officer requests it. macOS stays unsigned for now.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q9" value="c" class="radio radio-sm"><span><b>c. a or b, and macOS too</b>: an Apple Developer account (99 USD a year) to sign and notarise the macOS zip and installer.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q9" value="d" class="radio radio-sm"><span><b>d. Not now</b>: unsigned, with the warnings explained on the install page; the release job keeps a place for signing.</span></label>
+    <textarea class="textarea w-full" placeholder="Note: does your institution already have a code-signing certificate, or a Microsoft Azure agreement (its Artifact Signing service is another paid way)?"></textarea>
     <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
   </form>
 </section>

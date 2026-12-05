@@ -117,7 +117,9 @@ def test_two_y_columns_are_two_curves_with_a_legend(
     feeds = [e["feed"] for e in bundle.series()]
     assert len(lines(shown)) == 2
     assert all(f._series is not None and f.drawn == 10 for f in feeds)
-    assert feeds[0]._series.color() != feeds[1]._series.color()
+    assert feeds[0]._series.property("lineColour") != feeds[1]._series.property(
+        "lineColour"
+    )
     assert words(shown) == ["Ids", "Ig"]
     assert child_named(shown.find("plot"), "plotLegend").isVisible()
     assert feeds[0].yTitle.startswith("Ids, Ig")  # one axis for both
@@ -171,7 +173,7 @@ def test_a_family_is_a_curve_for_each_value_in_arrival_order(
     assert [e["label"] for e in bundle.series()] == ["Vg 1 V", "Vg 0.5 V", "Vg -2 V"]
     assert words(shown) == ["Vg 1 V", "Vg 0.5 V", "Vg -2 V"]
     assert len(lines(shown)) == 3
-    colours = {e["feed"]._series.color().name() for e in bundle.series()}
+    colours = {e["feed"]._series.property("lineColour").name() for e in bundle.series()}
     assert len(colours) == 3
     assert shown.find("plot").property("count") == 15
     assert shown.warnings == []
@@ -189,8 +191,10 @@ def test_past_24_curves_the_rest_fold_into_others_in_a_neutral_colour(
     texts = words(shown)
     assert len(texts) == MAX_CURVES + 1 and texts[-1] == "Others"
     assert texts[0] == "Vg 0 V" and texts[MAX_CURVES - 1] == f"Vg {MAX_CURVES - 1} V"
-    neutral = found[-1]["feed"]._series.color().name()
-    assert neutral not in {e["feed"]._series.color().name() for e in found[:-1]}
+    neutral = found[-1]["feed"]._series.property("lineColour").name()
+    assert neutral not in {
+        e["feed"]._series.property("lineColour").name() for e in found[:-1]
+    }
     assert shown.warnings == []
 
 
@@ -202,7 +206,9 @@ def test_the_colours_differ_in_light_and_dark_and_stay_apart(show_window: Any) -
         bundle = curves_of(["ids"], by="vg")
         bundle.append_rows(family_rows([float(v) for v in range(8)], points=3))
         shown = show(show_window, bundle, scheme)
-        seen[scheme] = [e["feed"]._series.color().name() for e in bundle.series()]
+        seen[scheme] = [
+            e["feed"]._series.property("lineColour").name() for e in bundle.series()
+        ]
         assert len(set(seen[scheme])) == 8, scheme
         shown.window.close()
     assert seen["light"] != seen["dark"]

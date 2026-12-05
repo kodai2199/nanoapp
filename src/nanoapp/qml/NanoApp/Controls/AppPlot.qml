@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
-import QtGraphs
+import QtQuick.Shapes
 import NanoApp.Theme
 
-// A plot card: the curves (Qt Graphs draws the lines and nothing else) and our own axes, grid,
+// A plot card: the curves (Qt Quick Shapes, one path each) and our own axes, grid,
 // ticks, titles and reading laid over its plot area. `feed` is a PlotFeed: it holds the points,
 // thins them to the width and says what the axes show. `curves`, the plot's `series`, gives each
 // curve of a plot with several its own feed and colour (without it `feed` is the one curve); from two
@@ -48,15 +48,19 @@ Control {
     }
     readonly property bool readingShown: reading.index >= 0 && (hover.hovered || pinned)
     property bool pinned: false
-    readonly property rect area: Qt.rect(graph.marginLeft, graph.marginTop,
-        Math.max(1, width - graph.marginLeft - graph.marginRight),
-        Math.max(1, height - graph.marginTop - graph.marginBottom))
+    // the widest y label and the rotated title (its right edge at space3 + half its height) side by side
+    readonly property real marginLeft: Math.max(Theme.space7 + Theme.space2,
+        Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
+    readonly property real marginRight: legendShown ? legend.width + Theme.space5 : Theme.space4
+    readonly property real marginTop: Theme.space3
+    readonly property real marginBottom: Theme.space7
+    readonly property rect area: Qt.rect(marginLeft, marginTop,
+        Math.max(1, width - marginLeft - marginRight),
+        Math.max(1, height - marginTop - marginBottom))
     readonly property real markX: area.x + reading.xAt * area.width
     readonly property real markY: area.y + (1 - reading.yAt) * area.height
-    // the lines Qt Graphs draws: `{feed, series}` for each curve
+    // the shapes that draw the lines: `{feed, series}` for each curve
     property var lines: []
-    // series of curves that went, ready for the ones that come
-    property var spare: []
     property bool ready: false
 
     implicitWidth: Theme.cardHeight * 2 * 2
@@ -166,8 +170,8 @@ Control {
         }
     }
 
-    // One line series for each curve; a curve that arrives adds one, and the lines of the others are
-    // left as they are (their points, their feeds). The series of a curve that goes is emptied and kept.
+    // One shape for each curve; a curve that arrives adds one, and the lines of the others are
+    // left as they are (their points, their feeds). The shape of a curve that goes is destroyed.
     function syncLines(): void {
         if (!ready)
             return
@@ -179,23 +183,18 @@ Control {
             }
             if (line.feed)
                 line.feed.attach(null)
-            line.series.visible = false  // kept for the next curve: Qt Graphs does not take a series
-            line.series.clear()          // out of its view safely while it lays itself out
-            spare.push(line.series)
+            line.series.destroy()
         }
         for (const entry of drawn) {
             if (kept.some(line => line.feed === entry.feed))
                 continue
-            let series = spare.pop()
-            if (!series) {
-                series = lineComponent.createObject(graph)
-                graph.addSeries(series)
-            }
-            series.color = Qt.binding(() => root.colourOf(entry))
+            const series = lineComponent.createObject(curveLayer, { feed: entry.feed })
+            series.lineColour = Qt.binding(() => root.colourOf(entry))
             series.visible = Qt.binding(() => !root.isHidden(entry))
             kept.push({ feed: entry.feed, series: series })
             entry.feed.attach(series)
             entry.feed.setWidth(Math.round(area.width))
+            entry.feed.setHeight(Math.round(area.height))
         }
         lines = kept
     }
@@ -244,54 +243,32 @@ Control {
     contentItem: Item {
         Component {
             id: lineComponent
-            LineSeries {
-                width: 1.5
+            Shape {
+                id: shape
+                property var feed: null
+                property color lineColour
+                anchors.fill: parent
+                antialiasing: true
+                ShapePath {
+                    strokeWidth: 1.5
+                    strokeColor: shape.lineColour
+                    fillColor: Theme.clear
+                    capStyle: ShapePath.FlatCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathMultiline {
+                        paths: shape.feed ? shape.feed.paths : []
+                    }
+                }
             }
         }
 
-        GraphsView {
-            id: graph
-            objectName: "graph"
-            anchors.fill: parent
-            // the widest y label and the rotated title (its right edge at space3 + half its height) side by side
-            marginLeft: Math.max(Theme.space7 + Theme.space2,
-                Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
-            marginRight: root.legendShown ? legend.width + Theme.space5 : Theme.space4
-            marginTop: Theme.space3
-            marginBottom: Theme.space7
-            // Qt Graphs makes (hidden) axis texts of its own: take the app's family too.
-            axisX: ValueAxis {
-                min: root.feed ? root.feed.xRange[0] : 0
-                max: root.feed ? root.feed.xRange[1] : 1
-                labelsVisible: false
-                titleFont.family: Theme.fontFamily
-                labelDelegate: Text {
-                    font.family: Theme.fontFamily
-                }
-                gridVisible: false
-                subGridVisible: false
-                visible: false
-            }
-            axisY: ValueAxis {
-                min: root.feed ? root.feed.yRange[0] : 0
-                max: root.feed ? root.feed.yRange[1] : 1
-                labelsVisible: false
-                titleFont.family: Theme.fontFamily
-                labelDelegate: Text {
-                    font.family: Theme.fontFamily
-                }
-                gridVisible: false
-                subGridVisible: false
-                visible: false
-            }
-            theme: GraphsTheme {
-                theme: GraphsTheme.Theme.UserDefined
-                backgroundVisible: false
-                plotAreaBackgroundVisible: false
-                gridVisible: false
-                backgroundColor: Theme.clear
-                seriesColors: [Theme.accent]
-            }
+        // the curves are drawn over the plot area, in its pixels
+        Item {
+            id: curveLayer
+            x: root.area.x
+            y: root.area.y
+            width: root.area.width
+            height: root.area.height
         }
 
         TickProbe {
@@ -540,8 +517,10 @@ Control {
 
     onAreaChanged: {
         for (const line of lines) {
-            if (line.feed)
+            if (line.feed) {
                 line.feed.setWidth(Math.round(area.width))
+                line.feed.setHeight(Math.round(area.height))
+            }
         }
     }
 }

@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
 
 <header class="space-y-4">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4 plan</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">Approved, D11 added</span><span class="badge badge-outline">2026-12-03</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4 plan</span><span class="badge badge-success">Version 1.2</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl font-bold">M6.4 · The plan</h1>
   <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m6_4_flexible_plugins.html">M6.4 Flexible plugins</a> (version 1.0, answered) gets built: ten steps on <code>m6-4-flexible-plugins</code>, one pull request.</p>
 </header>
@@ -103,7 +103,7 @@
   <ul class="list-disc pl-5 space-y-1 max-w-3xl">
     <li>A simulated SR830 on the bench, with four DC sources and four voltmeters, and the two test experiments to try in the app: a lock-in sweep that draws its map as it fills, and pulses from a CSV with a confirmation.</li>
     <li>An SDK 0.6 whose guide pages show every new piece with a working example.</li>
-    <li>The two first-party plugins unchanged except for their manifest’s format line.</li>
+    <li>The two first-party plugins unchanged except for their manifest’s format line. As built: their regenerated manifests also list each role’s methods and the kinds’ full declarations (D3, D11); their code is untouched.</li>
   </ul>
 </section>
 
@@ -119,6 +119,16 @@
       <tr><td>Windows and macOS</td><td>CI only, as before</td></tr>
     </tbody>
   </table></div>
+</section>
+
+<section class="space-y-3" id="built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li>All ten steps done on <code class="p">m6-4-flexible-plugins</code>. Steps 6 and 7–8 each had a four-batch adversarial review with every finding fixed or decided; step 10 traced F1–F10 and R1–R14 to code and tests (SDK, core, app, guide and CI) and its findings were fixed.</li>
+    <li>Contracts ran as up to four Sonnet agents at once, as planned; several stopped at their turn limit and fresh agents finished from status files.</li>
+    <li>Beyond the plan: the SDK’s <code class="p">Group(folded=True)</code> (decided 4 Dec); kinds may label readings, limits and setting, and parameters their choices, in both languages; a core palette module shared by the screen and the PNG export; the bench redrawn after review (instrument cards with channel rows, a list role as one card).</li>
+    <li>Tests run in parallel with pytest-xdist, as CI does; the guide walk runs with drawing (<code class="p">NANOAPP_REQUIRE_DRAW=1</code>), locally too.</li>
+  </ul>
 </section>
 
 <section class="space-y-3" id="approval">
@@ -147,7 +157,8 @@
 <script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-03T13:00:00Z", "summary": "First draft, for approval" },
  { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-03T14:00:00Z", "summary": "Approved: Start" },
- { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-03T15:00:00Z", "summary": "D11: kinds' safety as data, one generic walk" }]
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-03T15:00:00Z", "summary": "D11: kinds' safety as data, one generic walk" },
+ { "id": "r4", "label": "Version 1.2", "timestamp": "2026-12-05T12:00:00Z", "summary": "As built: the steps done, the reviews, what grew beyond the plan" }]
 </script>
 </body>
 </html>

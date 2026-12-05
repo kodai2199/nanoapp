@@ -34,7 +34,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Answered</span><span class="badge badge-outline">2026-12-03</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.4 · Flexible plugins</h1>
   <p class="text-xl opacity-90 max-w-3xl">The lab switches to the new app only when it also does the <b>lock-in</b> and <b>pulse</b> work of NanoAppBase2 (roadmap P1). Today a plugin can define a source meter and a fixed experiment, nothing more. This milestone gives plugin authors what those two need, so that <b>M9.1 and M9.2 only write drivers and experiments</b>, with no change to the SDK or the core.</p>
   <p class="opacity-75 max-w-3xl">The features are the roadmap’s list (<a class="link" href="roadmap_production.html">roadmap_production</a>, “M6.4 Flexible plugins”), checked against the old code: every feature below cites what in <code>FET_lockin.py</code>, <code>LockinPanel.py</code> or <code>FET_pulses.py</code> needs it.</p>
@@ -314,20 +314,20 @@ def summary(p):
 
 <section class="space-y-4" id="italian">
   <h2 class="text-2xl font-bold">The Italian</h2>
-  <p class="max-w-3xl">The new words, kept close to what the app already says (a run is a <i>misura</i>). The plan checks every one in the pictures.</p>
+  <p class="max-w-3xl">The new words, kept close to what the app already says (a run is a <i>misura</i>). The plan checks every one in the pictures. As built: numbers keep a decimal point in both languages (M5’s rule), so the values below read “1.20 V”.</p>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
     <thead><tr><th>Where</th><th>English</th><th>Italiano</th></tr></thead>
     <tbody>
       <tr><td>Optional role</td><td>None</td><td>Nessuno</td></tr>
-      <tr><td>List role</td><td>Add a source</td><td>Aggiungi una sorgente (the kind’s label, as the plugin gives it)</td></tr>
+      <tr><td>List role</td><td>Add a source</td><td>Aggiungi: Sorgente DC (the kind’s label, as the plugin gives it; as built, since the label’s gender is unknown)</td></tr>
       <tr><td>Ending</td><td>At the end: Zero | Hold</td><td>Alla fine: Azzera | Mantieni</td></tr>
-      <tr><td>Result</td><td>gate held at 1.20 V</td><td>gate mantenuto a 1,20 V</td></tr>
-      <tr><td>Bench</td><td>held at 0.50 V · Zero</td><td>mantenuto a 0,50 V · Azzera</td></tr>
+      <tr><td>Result</td><td>gate held at 1.20 V</td><td>gate mantenuto a 1.20 V</td></tr>
+      <tr><td>Bench</td><td>held at 0.50 V · Zero</td><td>mantenuto a 0.50 V · Azzera</td></tr>
       <tr><td>File</td><td>Choose… · 412 values</td><td>Scegli… (the count is the plugin’s text)</td></tr>
       <tr><td>Confirmation</td><td>Before this run · Start · Cancel</td><td>Prima di questa misura · Avvia · Annulla</td></tr>
       <tr><td>Columns</td><td>Writes: gate, X, Y</td><td>Scrive: gate, X, Y</td></tr>
       <tr><td>File</td><td>gate-pulses.csv changed on disk · Read again</td><td>gate-pulses.csv è cambiato sul disco · Rileggi</td></tr>
-      <tr><td>Start refused</td><td>aux1 held at 0.50 V: zero it on the bench</td><td>aux1 mantenuto a 0,50 V: azzeralo dal banco</td></tr>
+      <tr><td>Start refused</td><td>aux1 held at 0.50 V: zero it on the bench</td><td>aux1 mantenuto a 0.50 V: azzeralo dal banco</td></tr>
       <tr><td>Form</td><td>Show more · Show less (a folded group)</td><td>Mostra altro · Mostra meno</td></tr>
     </tbody>
   </table></div>
@@ -362,6 +362,21 @@ def summary(p):
 
 </section>
 
+<section class="space-y-4" id="built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <p class="max-w-3xl">Built on <code class="p">m6-4-flexible-plugins</code> as in the <a class="link" href="m6_4_plan.html">plan</a>, in ten steps, each followed by an adversarial review whose findings were fixed; then a whole-branch review against this spec. What changed from the text above, and the known limits:</p>
+  <ul class="list-disc pl-6 space-y-1 max-w-3xl">
+    <li><b>Groups</b>: a group starts open; the author folds one with <code class="p">Group(text, folded=True)</code> (decided 4 Dec).</li>
+    <li><b>Words a plugin gives</b>: besides a kind’s label, a kind may label its readings, limits and setting (<code class="p">Kind.field_labels</code>) and a parameter its choices (<code class="p">Param(choice_labels=…)</code>), each in both languages, so the bench and the form show no plugin identifier in Italian (R2, R12); without them the app shows the names.</li>
+    <li><b>The bench</b>: an instrument whose driver gives kinds per channel is one wide card with its channels as rows (kinds, the role using each, readings, held and Zero); a list role is one card with its channels in order (limits per channel, move, take off, add). A list below its minimum keeps the bench from Ready.</li>
+    <li><b>Numbers</b> keep a decimal point in Italian too (M5); the Italian table above says so.</li>
+    <li><b>The PNG export</b> draws with the screen’s palette and map colours (one core module); it keeps the declared colour scale, since a scale picked on screen is view state; its folded curve says <code class="p">others (N)</code> in either language.</li>
+    <li><b>Checks</b>: a check’s problem on a field the form hides is dropped (R14); the layout is computed once per run; an edited check, layout or confirm is used without restarting the app.</li>
+    <li><b>Checked by</b>: SDK tests on Python 3.11–3.14, core, bridge and screen tests, the picture tool’s views, the plugins in their own environments in CI on the three systems, the guide check and the guide walk.</li>
+    <li><b>Known limits</b>: held channels are kept in memory: closing the app brings them to zero (the leaving question says so), and after a crash the driver’s own safe state applies; a map’s repaint runs on the window’s thread (changed cells only); the Italian “Aggiungi: %1” carries no article.</li>
+  </ul>
+</section>
+
 <section class="space-y-3" id="decisions">
   <h2 class="text-2xl font-bold">Decisions</h2>
   <ul class="list-disc pl-5 space-y-1 max-w-3xl">
@@ -369,6 +384,8 @@ def summary(p):
     <li><b>2026-12-03</b>: draft 0.1. Every feature is general, none names a lock-in; safety stays in the driver; conversions, serpentine order and CSV reading stay plugin code.</li>
     <li><b>2026-12-03</b>: Q3 <b>c</b>, Q4 <b>a</b>, Q5 <b>a</b> (asked again with comparisons). Version 1.0.</li>
     <li><b>2026-12-03</b>: Q1, Q2, Q6, Q7 <b>a</b>. Following the Q6 note, F10 (groups, fields shown when needed) and wider plots (several curves, families by a column, several maps, log and symmetric colour scales) join M6.4; 3D plots stay unplanned until a plugin needs them.</li>
+    <li><b>2026-12-04</b>: a group can start folded, by the author’s flag; groups without it start open (Giulio).</li>
+    <li><b>2026-12-05</b>: the bench redrawn after review (“this looks awful”); numbers keep M5’s decimal point; plugins may label readings, limits and choices in both languages. Version 1.1, as built.</li>
   </ul>
 </section>
 

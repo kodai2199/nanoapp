@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NanoApp
+Comment=Lab work: instruments, experiments and analyses
+Exec=nanoapp
+Icon=nanoapp
+Categories=Science;Education;
+Terminal=false

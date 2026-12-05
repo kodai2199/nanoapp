@@ -1,0 +1,26 @@
+pkgbase = nanoapp-bin
+	pkgdesc = Desktop app for lab work: instruments, experiments and analyses as plugins (prebuilt)
+	pkgver = @VERSION@
+	pkgrel = 1
+	url = https://github.com/kodai2199/nanoapp
+	arch = x86_64
+	license = GPL-3.0-or-later
+	depends = glibc
+	depends = libglvnd
+	depends = libxkbcommon
+	depends = fontconfig
+	depends = dbus
+	noextract = nanoapp-@VERSION@.zip
+	options = !strip
+	options = !debug
+	options = !emptydirs
+	source = nanoapp-@VERSION@.zip::@URL@
+	source = nanoapp.desktop
+	source = nanoapp.svg
+	source = LICENSE
+	sha256sums = @SHA256@
+	sha256sums = @DESKTOP_SHA256@
+	sha256sums = @ICON_SHA256@
+	sha256sums = @LICENSE_SHA256@
+
+pkgname = nanoapp-bin

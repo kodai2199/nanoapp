@@ -16,6 +16,7 @@ from typing import NamedTuple, Protocol
 import pyarrow as pa
 import pyarrow.feather as feather
 
+from nanoapp_core import palette
 from nanoapp_core.names import folder_name, plain_text
 from nanoapp_core.table import StoredRun, append_log, open_run
 
@@ -183,11 +184,10 @@ def _simulated(record: Mapping) -> bool:
 
 _MAX_CURVES = 24  # a family past this folds its other curves into one grey one
 _SCALES = ("linear", "log", "symmetric")
-_COLOURMAPS = {"linear": "viridis", "log": "viridis", "symmetric": "RdBu_r"}
 _MAX_TICKS = 10
 _MAX_LEGEND = 8  # more entries than this go outside the axes, so they cover no curve
 _MAX_CELLS = 400 * 400  # cells of a map with an undeclared grid axis, past which no map
-_EMPTY = "#bdbdbd"  # an empty cell: no colormap used here is this neutral grey
+_EMPTY = palette.EMPTY[False]  # an empty cell: the screen's, on the light theme
 
 
 class _Lines(NamedTuple):
@@ -265,10 +265,19 @@ def _number_text(value: object) -> str:
     return str(value)
 
 
-def _family_label(by: str, value: object, units: Mapping[str, str]) -> str:
-    """The legend text of one curve of a family: ``gate = 1.2 V``."""
+def _family_label(
+    by: str,
+    value: object,
+    units: Mapping[str, str],
+    labels: Mapping[str, object] | None = None,
+) -> str:
+    """The legend text of one curve of a family, as on the screen: ``Gate 1.2 V``.
+
+    The column's label (its English text) stands for its id when the record has one.
+    """
+    name = plain_text((labels or {}).get(by)) or by
     unit = units.get(by)
-    return f"{by} = {_number_text(value)}" + (f" {unit}" if unit else "")
+    return f"{name} {_number_text(value)}" + (f" {unit}" if unit else "")
 
 
 def _families(
@@ -373,21 +382,28 @@ def _map_cells(
     return _map_grid(xs, ys, zs, grid_x, grid_y)[:3]
 
 
+def _cmap(scale: str):
+    """The colour map of ``scale``: the screen's stops (``palette.STOPS``), a cell with no
+    value clear so the axes background, the screen's empty colour, shows."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    return LinearSegmentedColormap.from_list(
+        scale, palette.STOPS[scale], N=256
+    ).with_extremes(bad=(0.0, 0.0, 0.0, 0.0))
+
+
 def _map_scale(scale: str, cells: Sequence[Sequence[float]]):
     """(norm, colormap, cells hidden) for a map, or None when nothing can be drawn.
 
     ``log`` hides the cells that are not positive; ``symmetric`` runs from -max|z|
     to +max|z| around zero with a diverging colormap.
     """
-    import matplotlib
     from matplotlib.colors import LogNorm, Normalize
 
     finite = [v for row in cells for v in row if math.isfinite(v)]
     if not finite:
         return None
-    cmap = matplotlib.colormaps[_COLOURMAPS[scale]].with_extremes(
-        bad=(0.0, 0.0, 0.0, 0.0)  # an empty cell shows the axes background
-    )
+    cmap = _cmap(scale)
     if scale == "log":
         positive = [v for v in finite if v > 0]
         if not positive:
@@ -409,13 +425,17 @@ def _ticks(axis_set, grid: Sequence[float], set_labels) -> None:
     set_labels([_number_text(grid[i]) for i in at])
 
 
-def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -> bool:
+def _draw_lines(
+    axes,
+    table: pa.Table,
+    units: Mapping[str, str],
+    spec: _Lines,
+    labels: Mapping[str, object] | None = None,
+) -> bool:
     """The curves of ``spec`` on ``axes``; a column missing or text is a warning.
 
     False (and a warning) when the plot is skipped: a family value that cannot be hashed.
     """
-    from matplotlib import colormaps
-
     xs = _numbers(table, spec.x)
     if xs is None:
         log.warning(
@@ -426,7 +446,7 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
         )
         xs = []
     curves: list[tuple[str, list[float], list[float], object]] = []
-    # label, x, y, colour (None: the default cycle)
+    # label, x, y, colour (the screen's palette, in order)
     if spec.by is not None:
         y = spec.ys[0]
         ys = _numbers(table, y)
@@ -453,18 +473,11 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
                     spec.by,
                 )
                 return False
-            colours = (
-                [
-                    colormaps["viridis"](0.95 * i / (len(families) - 1))
-                    for i in range(len(families))
-                ]
-                if len(families) > 10
-                else [None] * len(families)
-            )
+            colours = [palette.curve_colour(i) for i in range(len(families))]
             for (value, rows), colour in zip(families, colours):
                 curves.append(
                     (
-                        _family_label(spec.by, value, units),
+                        _family_label(spec.by, value, units, labels),
                         [xs[i] for i in rows],
                         [ys[i] for i in rows],
                         colour,
@@ -478,7 +491,12 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
                 for n, rows in enumerate(rest.values()):
                     label = f"others ({len(rest)})" if n == 0 else ""
                     curves.append(
-                        (label, [xs[i] for i in rows], [ys[i] for i in rows], "grey")
+                        (
+                            label,
+                            [xs[i] for i in rows],
+                            [ys[i] for i in rows],
+                            palette.OTHERS[False],
+                        )
                     )
     else:
         for y in spec.ys:
@@ -491,7 +509,14 @@ def _draw_lines(axes, table: pa.Table, units: Mapping[str, str], spec: _Lines) -
                     y,
                 )
             elif xs:
-                curves.append((_label(y, units, spec.log_y), xs, ys, None))
+                curves.append(
+                    (
+                        _label(y, units, spec.log_y),
+                        xs,
+                        ys,
+                        palette.curve_colour(len(curves)),
+                    )
+                )
     dropped = 0
     for label, cx, cy, colour in curves:
         if spec.log_x or spec.log_y:  # absolute values; zero has no place on a log axis
@@ -627,12 +652,22 @@ class _Png:
         Line plots are ``x-y.png`` (``x-a-b.png``, ``x-y-by-g.png``); a map is
         ``map-z.png``, or ``map-z-x-y.png`` when two maps share their z. No window
         is opened.
+
+        The drawing is the screen's, on the light theme: its curve palette, its map colour
+        stops (``nanoapp_core.palette``), its empty-cell colour, and a family's legend
+        names the column's label. A map keeps the colour scale the plot declares: a scale
+        picked on the screen is a view state, and is not saved with the run.
         """
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
 
         table = run.table()
         units = run.units
+        labels = {
+            c["name"]: c["label"]
+            for c in run.record["columns"]
+            if isinstance(c, Mapping) and c.get("label")
+        }
         title = _title(run.record)
         specs: list[_Lines | _MapSpec] = []
         for plot in run.record.get("plots") or []:
@@ -655,7 +690,7 @@ class _Png:
                     continue
                 shown = f"{spec.label} · {title}" if spec.label else title
             else:
-                if not _draw_lines(axes, table, units, spec):
+                if not _draw_lines(axes, table, units, spec, labels):
                     continue
                 shown = title
             axes.set_title(shown)

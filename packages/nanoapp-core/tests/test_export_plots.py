@@ -11,6 +11,7 @@ import matplotlib.image
 import numpy as np
 import pytest
 from nanoapp_core import export as export_module
+from nanoapp_core import palette
 from nanoapp_core.export import export
 from nanoapp_core.record import RecordWriter
 from nanoapp_core.table import StoredRun, open_run, seal
@@ -142,9 +143,12 @@ def test_family_of_thirty_values_exports(tmp_path: Path) -> None:
 
 def test_family_label_has_value_and_unit() -> None:
     units = {"bias": "V"}
-    assert export_module._family_label("bias", 1.2, units) == "bias = 1.2 V"
-    assert export_module._family_label("bias", 0.1 + 0.2, units) == "bias = 0.3 V"
-    assert export_module._family_label("tag", "a", {}) == "tag = a"
+    # as on the screen: the column's label, the value, the unit (M6.4 fix 78d)
+    assert export_module._family_label("bias", 1.2, units) == "bias 1.2 V"
+    assert export_module._family_label("bias", 0.1 + 0.2, units) == "bias 0.3 V"
+    assert export_module._family_label("tag", "a", {}) == "tag a"
+    labels = {"bias": {"en": "Vg", "it": "Tensione"}}
+    assert export_module._family_label("bias", -10.0, units, labels) == "Vg -10 V"
 
 
 def test_family_with_several_y_is_an_unknown_shape(
@@ -236,7 +240,7 @@ def test_map_png_for_each_scale(tmp_path: Path, scale: str | None) -> None:
     [path] = export(run, ["png"], tmp_path / "out")
     assert path.name == "map-r.png"
     image = png(path)
-    cmap = matplotlib.colormaps["RdBu_r" if scale == "symmetric" else "viridis"]
+    cmap = export_module._cmap(scale or "linear")
     # the smallest cell has the bottom colour (log: the smallest positive one); the
     # largest has the top one, but for a symmetric map cell -4 of 4 is the extreme
     assert near(image, cmap(0.0)) > 20_000
@@ -346,7 +350,7 @@ def test_csv_export_is_unchanged_with_new_plots(tmp_path: Path) -> None:
 
 
 def test_an_empty_cell_of_a_symmetric_map_is_grey_not_a_value(tmp_path: Path) -> None:
-    grey = 0xBD / 255
+    grey = 0xF2 / 255, 0xF4 / 255, 0xF7 / 255
 
     def greys(skip: set[tuple[int, int]]) -> int:
         points = grid_points(3, 3, skip=skip)
@@ -356,7 +360,7 @@ def test_an_empty_cell_of_a_symmetric_map_is_grey_not_a_value(tmp_path: Path) ->
         folder = tmp_path / f"run{len(skip)}"
         [path] = export(make(folder, points, [plot]), ["png"], folder / "out")
         rgb = png(path)[..., :3]
-        return int((np.abs(rgb - grey) < 0.01).all(axis=2).sum())
+        return int((np.abs(rgb - grey) < 0.004).all(axis=2).sum())
 
     assert greys(set()) < 1000  # only anti-aliased text edges
     assert greys({(1, 1)}) > 10_000  # one cell of nine, at 300 dpi
@@ -493,12 +497,12 @@ def test_two_curves_have_two_colours(tmp_path: Path) -> None:
     run = make(tmp_path / "run", sweep(), [{"x": "vg", "y": ["ids", "igs"]}])
     [path] = export(run, ["png"], tmp_path / "out")
     image = png(path)
-    first, second = (matplotlib.colors.to_rgb(c) for c in ("C0", "C1"))
+    first, second = (matplotlib.colors.to_rgb(palette.curve_colour(i)) for i in (0, 1))
     assert near(image, first, 0.02) > 200 and near(image, second, 0.02) > 200
 
 
 def test_the_others_curve_of_a_family_is_grey(tmp_path: Path) -> None:
-    grey = matplotlib.colors.to_rgb("grey")
+    grey = matplotlib.colors.to_rgb(palette.OTHERS[False])
 
     def greys(values: int) -> int:
         points = [
@@ -522,14 +526,14 @@ def test_the_zero_cell_of_a_symmetric_map_has_the_centre_colour(tmp_path: Path) 
         p["r"] = p["x"] + p["y"] - 2  # zero on the anti-diagonal: three cells of nine
     plot = {"map": True, "x": "x", "y": "y", "z": "r", "scale": "symmetric"}
     [path] = export(make(tmp_path / "run", points, [plot]), ["png"], tmp_path / "out")
-    centre = matplotlib.colormaps["RdBu_r"](0.5)
-    assert near(png(path), centre, 0.004) > 100_000
+    centre = matplotlib.colors.to_rgb(palette.DIVERGING[2])
+    assert near(png(path), centre, 0.01) > 100_000
 
 
 def test_an_empty_cell_is_the_neutral_grey_and_a_full_map_has_none(
     tmp_path: Path,
 ) -> None:
-    neutral = (0xBD / 255,) * 3
+    neutral = matplotlib.colors.to_rgb(palette.EMPTY[False])
 
     def count(skip: set[tuple[int, int]]) -> int:
         points = grid_points(3, 3, skip=skip)

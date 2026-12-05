@@ -1,0 +1,85 @@
+"""The colours of curves and maps, drawn alike on the screen and in the PNG export (M6.4).
+
+The app's `Theme.curveColor`, `nanoapp.mapitem` and the PNG export all take their values from here
+(`tests/test_palette_fix78d.py` holds the app's QML literals to it). Plain data and a little
+arithmetic: no Qt, no matplotlib.
+"""
+
+from __future__ import annotations
+
+import colorsys
+
+# Eight hues apart, per theme; past eight the same hues come again darker, then lighter.
+CURVE_HUES = {
+    False: (
+        "#2563eb",
+        "#e8590c",
+        "#12926a",
+        "#8b3fd9",
+        "#d6336c",
+        "#0c8fa8",
+        "#a87a00",
+        "#5f9a0a",
+    ),
+    True: (
+        "#5b8cff",
+        "#ff9248",
+        "#3ddc97",
+        "#c08bff",
+        "#ff7ab0",
+        "#4fd1e8",
+        "#e6c229",
+        "#a3e635",
+    ),
+}
+# A family's folded "others" curve.
+OTHERS = {False: "#7d8799", True: "#8a94a6"}
+# `Qt.darker(hue, 1.35)` in the second round, `Qt.lighter(hue, 1.45)` from the third.
+DARKER = 1.35
+LIGHTER = 1.45
+
+# Viridis at 0, 1/8 .. 1: the linear and the log colour scale.
+VIRIDIS = (
+    "#440154",
+    "#472d7b",
+    "#3b528b",
+    "#2c728e",
+    "#21908c",
+    "#27ad81",
+    "#5dc863",
+    "#aadc32",
+    "#fde725",
+)
+# Blue, grey, red, evenly: the symmetric scale, zero in the middle.
+DIVERGING = ("#1f4e9c", "#6fa3d8", "#dcdad4", "#e8896b", "#a8201a")
+STOPS = {"linear": VIRIDIS, "log": VIRIDIS, "symmetric": DIVERGING}
+# A cell with no value yet: the card's sunken surface, light and dark.
+EMPTY = {False: "#f2f4f7", True: "#0b0e14"}
+
+
+def _hex(rgb: tuple[float, float, float]) -> str:
+    return "#" + "".join(f"{round(max(0.0, min(1.0, c)) * 255):02x}" for c in rgb)
+
+
+def _shade(colour: str, factor: float) -> str:
+    """`colour` darker (`factor` above 1) or lighter (below 1) as Qt does it: value in HSV,
+    saturation giving way once value is at its top."""
+    r, g, b = (int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    v *= factor
+    if v > 1.0:
+        s = max(0.0, s - (v - 1.0))
+        v = 1.0
+    return _hex(colorsys.hsv_to_rgb(h, s, v))
+
+
+def curve_colour(slot: int, dark: bool = False) -> str:
+    """The colour of curve number `slot` of a plot with several, `#rrggbb`; -1 is "others"."""
+    if slot < 0:
+        return OTHERS[dark]
+    hues = CURVE_HUES[dark]
+    base = hues[slot % len(hues)]
+    round_ = slot // len(hues)
+    if round_ == 0:
+        return base
+    return _shade(base, 1 / DARKER) if round_ == 1 else _shade(base, LIGHTER)

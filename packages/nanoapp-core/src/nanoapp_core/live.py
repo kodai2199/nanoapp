@@ -1140,6 +1140,10 @@ class LiveBench:
                 waiting.append(Reason("no-limits", view.name))
             elif view.limits_state == "incomplete":
                 waiting.append(Reason("limits-incomplete", view.name))
+        lists = self._list_views()
+        for item in lists:
+            if item.count < item.min:
+                waiting.append(Reason("short", item.role))
         not_safe = self._not_safe()
         for entry in not_safe:
             waiting.append(Reason("not-safe", entry.role))
@@ -1178,7 +1182,7 @@ class LiveBench:
             problems=tuple(self._problems) + tuple(self._live_problems()),
             paused=self._paused and self._loan is None,
             lent=self._loan is not None,
-            lists=self._list_views(),
+            lists=lists,
         )
 
     def _kind_label(self, role: str, kind: str) -> str | dict | None:

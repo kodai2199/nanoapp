@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.live import BenchRefused, NotSafe
+from nanoapp_core.live import BenchRefused, NotSafe, Reason
 
 HERE = Path(__file__).resolve().parent
 
@@ -531,3 +531,25 @@ def test_a_role_view_carries_the_endings_its_kind_declares(make_rig):
     assert rig.role("sources[1]").endings == ("zero", "hold")
     assert rig.role("lockin").endings == ("hold",)
     assert rig.role("meter").endings == ("hold",)
+
+
+def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
+    make_rig, monkeypatch
+):
+    rig = fix3.lock_rig(make_rig)
+    monkeypatch.setitem(rig.live._shapes, "sources", (2, 6))
+    assert rig.view().ready and not [w for w in rig.view().waiting if w.code == "short"]
+    rig.live.remove_channel("sources", 2)
+    rig.live.remove_channel("sources", 1)
+    view = rig.view()
+    assert not view.ready
+    assert Reason("short", "sources") in view.waiting
+    rig.live.remove_channel("sources", 0)  # none at all is below it too
+    assert Reason("short", "sources") in rig.view().waiting
+
+
+def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
+    rig = fix3.lock_rig(make_rig)
+    monkeypatch.setitem(rig.live._shapes, "sources", (2, 6))
+    rig.live.remove_channel("sources", 2)
+    assert rig.view().ready

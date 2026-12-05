@@ -296,7 +296,9 @@ class RunHub:
         if user is None or not project:
             return
         self.unavailable = ""
-        folders = plugin_folders(self._context.folders.settings, self._context.app_root)
+        folders = plugin_folders(
+            self._context.folders.settings, self._context.app_root, shipped=None
+        )
         project_folder = user.folder / project
         who = {"folder": user.folder.name, "name": user.settings.name}
 

@@ -136,14 +136,29 @@ def instruments_path(folder: Path) -> Path:
     return folder / INSTRUMENTS_FILE
 
 
-def plugin_folders(settings_folder: Path, app_root: Path | None) -> list[Path]:
-    """The folders plugins are looked for in: ``<app_root>/plugins``, then ``<settings>/plugins``.
+def plugin_folders(
+    settings_folder: Path, app_root: Path | None, shipped: Path | None = None
+) -> list[Path]:
+    """The folders plugins are looked in, in order.
 
-    Existing folders only, in that order, each once.
+    ``<app_root>/plugins`` (a checkout), ``shipped`` (the installed app's, only when there is no
+    ``app_root``), ``<settings>/plugins``, then each ``folder`` source of ``plugins.toml``.
+    Existing folders only, each once.
     """
-    candidates = [settings_folder / "plugins"]
+    # here: this module stays free of the plugin reader
+    from nanoapp_core import sources
+
+    candidates: list[Path] = []
     if app_root is not None:
-        candidates.insert(0, app_root / "plugins")
+        candidates.append(app_root / "plugins")
+    elif shipped is not None:
+        candidates.append(shipped)
+    candidates.append(settings_folder / "plugins")
+    candidates += [
+        source.path
+        for source in sources.read(settings_folder)
+        if source.kind == "folder"
+    ]
     found: list[Path] = []
     seen: set[Path] = set()
     for folder in candidates:

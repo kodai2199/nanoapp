@@ -1,6 +1,8 @@
 [project]
 name = "nanoapp"
 version = "0.1.0"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 description = "NanoApp: a desktop app for lab work, built around instrument, experiment and analysis plugins"
 readme = "README.md"
 requires-python = ">=3.14"

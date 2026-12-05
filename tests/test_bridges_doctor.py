@@ -307,3 +307,36 @@ def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
             "folders": shortcuts.Folders(tmp_path),
         }
     ]
+
+
+@pytest.mark.parametrize(
+    "url, kept",
+    [
+        ("https://ni.com/visa", True),
+        ("http://example.org/x", True),
+        ("file:///etc/passwd", False),
+        ("javascript:alert(1)", False),
+        ("ms-settings:network", False),
+        ("//host/share", False),
+        ("", False),
+    ],
+)
+def test_only_web_addresses_reach_open_page(
+    doctor: Doctor, plugins_set: PluginsSet, url: str, kept: bool
+) -> None:
+    ps = plugins_set
+    make_plugin(ps.shipped / "quiet", "quiet")
+    path = ps.shipped / "quiet" / "pyproject.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "[tool.nanoapp]\n",
+            f'[tool.nanoapp]\nrequires = [{{ name = "X", why = "y", url = "{url}" }}]\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    ps.plugins.refresh()
+    doctor.checkAgain()
+    until(lambda: doctor.checks, what="the checks")
+    (info,) = doctor.checker.calls[0]["plugins"]  # type: ignore[attr-defined]
+    assert info.requires == (("X", "y", url if kept else ""),)

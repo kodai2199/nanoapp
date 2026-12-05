@@ -1616,6 +1616,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>What it would run changed since it was queued</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A summary is already waiting for your answer</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1814,6 +1818,21 @@
     <message>
         <source>Cannot start: %1</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Was: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Now: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more</source>
+        <translation>
+            <numerusform>and %n more</numerusform>
+            <numerusform>and %n more</numerusform>
+        </translation>
     </message>
     <message>
         <source>A run is going: %1. Stop it and leave?</source>

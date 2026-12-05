@@ -55,18 +55,10 @@ Rectangle {
         }
         return count
     }
-    // The summary the run at `index` shows: the lines it was confirmed with, but a series has one summary for all
-    // its runs, so a run with the same lines as the run before it (hold points skipped) shows none.
+    // The summary the run at `index` shows: the lines it was confirmed with. A series is confirmed per value, so
+    // each run shows its own, whatever the run before it said.
     function summaryOf(index) {
-        const lines = root.entries[index]?.confirmation ?? []
-        if (lines.length === 0)
-            return []
-        for (let i = index - 1; i >= 0; i--) {
-            if (root.entries[i].kind === "hold")
-                continue
-            return JSON.stringify(root.entries[i].confirmation ?? []) === JSON.stringify(lines) ? [] : lines
-        }
-        return lines
+        return root.entries[index]?.confirmation ?? []
     }
     // A row (or hold point) of entry `id` got or lost the focus.
     function rowFocus(item, id, index) {
@@ -190,6 +182,22 @@ Rectangle {
                 wrap: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+            }
+            // What a changed summary differs by, line by line (only for `confirm-changed`).
+            Repeater {
+                model: root.held ? ExperimentWords.changedLines(Queue.held) : []
+
+                AppLabel {
+                    required property string modelData
+                    objectName: "queueHeldLine"
+                    text: modelData
+                    textFormat: Text.PlainText // plugin's words, not markup
+                    role: "detail"
+                    color: Theme.textSecondary
+                    wrap: true
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
             }
             Flow {
                 spacing: Theme.space2

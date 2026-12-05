@@ -126,7 +126,7 @@ QtObject {
 
     // How many held channels the status line counts that its voltages do not already say.
     function heldCount(roles) {
-        return roles.filter(role => !!role.held && !role.away).length
+        return roles.filter(role => !!role.held && !role.away && !role.holdOnly).length
     }
 
     // "5 V · 0.1 V · 0.05 s": a list member's limits, the values alone (the fields name them); "No limits" when none is set.

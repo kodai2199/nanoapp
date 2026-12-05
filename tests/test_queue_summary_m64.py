@@ -1,11 +1,12 @@
 """The queue's summary (M6.4 Q4, step 7c): an entry that was confirmed before its run
 (F9) shows the lines it was confirmed with, folded to the first one under "Show more";
-a series shares one summary (the runs that repeat the lines before them show none).
-Fake state `queue-confirm`: three waiting entries, the first two with the same three
-lines, the third with its own two."""
+a series is confirmed per value, so each of its runs shows the lines of its own value.
+Fake state `queue-confirm`: three waiting entries, the first two a series of two values
+(three lines each, the value in the first), the third with its own two."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -30,6 +31,7 @@ pytest_plugins = (
 )
 
 FIRST = [line["en"] for line in run_fake.TRANSFER_LINES]
+SECOND = [line["en"] for line in run_fake.TRANSFER_LINES_SECOND]
 THIRD = [line["en"] for line in run_fake.TRANSFER_LINES_LONG]
 
 
@@ -53,15 +55,16 @@ def queue_page(make: Make) -> Any:
     return page
 
 
-def test_the_first_of_a_series_shows_its_summary_folded_and_the_others_none(
+def test_each_run_of_a_series_shows_the_summary_of_its_own_value(
     experiments_screen: Make,
 ) -> None:
     page = queue_page(experiments_screen)
     assert shown(page, 1) == FIRST[:1]
     assert more(page, 1).item().property("text") == "Show more"
-    assert shown(page, 2) == []  # the same lines as the run before: one summary
-    assert page.screen.items("summaryMore") != []
-    assert shown(page, 3) == THIRD[:1]  # its lines differ: its own summary
+    assert shown(page, 2) == SECOND[:1]  # confirmed on its own, not the first's
+    assert shown(page, 2) != shown(page, 1)
+    assert more(page, 2).item().property("text") == "Show more"
+    assert shown(page, 3) == THIRD[:1]
 
 
 def test_an_entry_without_confirmation_shows_no_summary(
@@ -104,12 +107,21 @@ def test_the_menu_of_an_entry_without_a_summary_has_no_show_more(
     experiments_screen: Make,
 ) -> None:
     page = queue_page(experiments_screen)
+    still = page.screen.seams.queues[-1]
+    first, second, third = still.scene.queue.entries
+    view = run_fake.queue_view(
+        **{
+            **still.scene.queue.__dict__,
+            "entries": (first, replace(second, confirmation=()), third),
+        }
+    )
+    still.scene = replace(still.scene, queue=view)
+    still.on_change()
+    until(lambda: shown(page, 2) == [], what="the second without a summary")
     assert "Show more" not in open_row_menu(page, 2)
 
 
 def test_the_summary_follows_the_queue(experiments_screen: Make) -> None:
-    from dataclasses import replace
-
     page = queue_page(experiments_screen)
     still = page.screen.seams.queues[-1]
     first, second, third = still.scene.queue.entries
@@ -120,5 +132,5 @@ def test_the_summary_follows_the_queue(experiments_screen: Make) -> None:
     still.scene = replace(still.scene, queue=view)
     still.on_change()
     until(lambda: len(rows(page)) == 2, what="two entries")
-    until(lambda: shown(page, 1) == FIRST[:1], what="the second's summary")
+    until(lambda: shown(page, 1) == SECOND[:1], what="the second's summary")
     assert shown(page, 2) == THIRD[:1]

@@ -511,9 +511,14 @@ def _owner(role: RoleView) -> str:
 
 
 def _can_zero(view: BenchView) -> bool:
-    """Whether some bound channel is on an instrument connected (so zero can act)."""
+    """Whether some bound channel is on an instrument connected (so zero can act); a hold-only
+    kind is never zeroed, so it does not count."""
     connected = {i.name for i in view.instruments if i.state == "connected"}
-    return any(_owner(role) in connected for role in view.roles if role.channel)
+    return any(
+        _owner(role) in connected
+        for role in view.roles
+        if role.channel and not role.hold_only
+    )
 
 
 def _bound_ok(role: RoleView) -> bool:

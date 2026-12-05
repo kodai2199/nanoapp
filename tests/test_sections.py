@@ -165,7 +165,15 @@ def test_the_status_line_hints_follow_the_section(runs_screen: Make) -> None:
     ]
     screen.key(Qt.Key.Key_3)
     screen.wait(lambda: screen.section() == "runs", "runs")
-    runs = [h["label"] for h in screen.find("statusLine").property("hints").toVariant()]
+
+    def hints() -> list[str]:
+        return [
+            h["label"] for h in screen.find("statusLine").property("hints").toVariant()
+        ]
+
+    # the list's hints come once the runs are read (they are filter and sections before)
+    screen.wait(lambda: "open" in hints(), "the list's hints")
+    runs = hints()
     assert bench != runs
     assert "open" in runs and "filter" in runs
 

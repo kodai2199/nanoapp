@@ -3,6 +3,7 @@ resize handles, the insets, and the app window's flags. Off-screen, on Linux: ou
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -17,6 +18,9 @@ from tests.experiments_screen_support import Make
 
 pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
 
+# macOS keeps the system's title bar over our content (traffic lights; specs/title_bar.html):
+# no frame, no window buttons, no drag area of ours; the left of the top band is kept free instead.
+ON_MAC = sys.platform == "darwin"
 OWN_FRAME = "Item { Component.onCompleted: Theme.ownFrame = true }"
 
 
@@ -278,9 +282,9 @@ def test_the_insets_are_zero_by_default_and_the_window_binds_them(
 ) -> None:
     shown = start_app(tmp_path)
     window = shown.running.window
-    assert window.property("ownFrame") is True
+    assert window.property("ownFrame") is (not ON_MAC)
     buttons = shown.find("windowButtons")
-    assert buttons.isVisible() and buttons.width() == 46 * 3
+    assert buttons.isVisible() is (not ON_MAC) and buttons.width() == 46 * 3
     component = QQmlComponent(qmlEngine(window))
     component.setData(
         b"import QtQml\nimport NanoApp.Theme\n"
@@ -290,15 +294,20 @@ def test_the_insets_are_zero_by_default_and_the_window_binds_them(
     )
     probe = component.create()
     assert probe is not None, component.errorString()
-    assert probe.property("right") == buttons.width()
-    assert probe.property("left") == 0
-    assert probe.property("own") is True
+    assert probe.property("right") == (0 if ON_MAC else buttons.width())
+    assert probe.property("left") == (72 if ON_MAC else 0)
+    assert probe.property("own") is (not ON_MAC)
 
 
 def test_the_app_window_is_frameless_on_linux(start_app: Any, tmp_path: Any) -> None:
     shown = start_app(tmp_path)
     flags = shown.running.window.flags()
-    assert flags & Qt.WindowType.FramelessWindowHint
+    if ON_MAC:
+        assert not flags & Qt.WindowType.FramelessWindowHint
+        assert flags & Qt.WindowType.ExpandedClientAreaHint
+        assert flags & Qt.WindowType.NoTitleBarBackgroundHint
+    else:
+        assert flags & Qt.WindowType.FramelessWindowHint
     assert flags & Qt.WindowType.Window
 
 
@@ -309,7 +318,10 @@ def test_the_close_button_still_goes_through_the_run_gate(
     experiments_screen: Make,
 ) -> None:
     screen = going(experiments_screen, "running")
-    screen.shown.click(screen.shown.find("windowClose"))
+    if ON_MAC:  # the system's close button does just this
+        screen.shown.window.close()
+    else:
+        screen.shown.click(screen.shown.find("windowClose"))
     shown_sheet(screen)
     assert run_of(screen).leaving == "asking"
     assert screen.shown.window.isVisible()
@@ -317,6 +329,7 @@ def test_the_close_button_still_goes_through_the_run_gate(
 
 # --- nothing under the buttons -------------------------------------------------------------
 
+TRAFFIC_LIGHTS = 72
 MOUSE = ("QQuickMouseArea", "QQuickAbstractButton")
 
 
@@ -326,6 +339,8 @@ def _under_buttons(screen: Any) -> list[str]:
     shown.window.grabWindow()
     bar = shown.find("windowButtons")
     zone = bar.mapRectToScene(QRectF(0, 0, bar.width(), bar.height()))
+    if ON_MAC:  # the traffic lights, at the top left
+        zone = QRectF(0, 0, TRAFFIC_LIGHTS, bar.height())
     found: list[str] = []
     for item in walk(shown.window.contentItem(), "the controls under the buttons"):
         if not any(item.inherits(kind) for kind in MOUSE):
@@ -365,6 +380,7 @@ def test_no_control_sits_under_the_buttons(
 # --- the drag areas of the app ---------------------------------------------------------------
 
 
+@pytest.mark.skipif(ON_MAC, reason="the system's title bar does it")
 def test_a_double_click_on_the_side_bar_brand_row_maximizes_the_window(
     start_app: Any, tmp_path: Any
 ) -> None:

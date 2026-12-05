@@ -257,8 +257,13 @@ FocusScope {
     }
 
     // The bench's entries of a role: the role itself, or `sources[0]`, `sources[1]` for a list (none yet: the role).
+    // A list or optional role the form holds picks of: only the entries of the channels it picks (none: none).
     function entriesOf(name) {
         const found = Bench.roles.filter(item => item.role === name)
+        const picks = Run.picks[name]
+        const shape = (root.experiment.roles ?? []).find(item => item.name === name)?.shape
+        if (picks !== undefined && (shape === "list" || shape === "optional"))
+            return found.filter(item => picks.some(pick => pick.channel === item.channel)).map(item => item.name)
         return found.length > 0 ? found.map(item => item.name) : [name]
     }
 
@@ -362,6 +367,7 @@ FocusScope {
             root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        function onPicksChanged() { root.syncRoles() }
         function onDone(action, detail) {
             if (action === "export")
                 root.exportNote = RunWords.done(action, detail)
@@ -801,7 +807,7 @@ FocusScope {
                         onNoteActivated: Run.showFolder()
                         onCopyDetails: Run.copyDetails()
                         plots: Run.plots.length > 0 ? Run.plots
-                            : (root.experiment.plots ?? []).map(item => ({ title: RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
+                            : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
                         AppButton {
                             id: exportButton
                             objectName: "exportButton"

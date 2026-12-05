@@ -98,8 +98,10 @@ def test_a_list_has_its_heading_and_a_row_for_each_pick(
     ]
     assert channels(page, "sources") == ["lockin1:aux1", "lockin1:aux2"]
     assert all(r.named_below("pickRemove").isVisible() for r in found)
-    # no free channel is left: nothing to add
-    assert screen.items("pickAdd") == []
+    # no free channel is left: "Add" stays, off, and says why
+    (add,) = screen.items("pickAdd")
+    assert add.isVisible() and not add.property("enabled")
+    assert screen.one("pickAddReason").property("text") == "No free channel."
 
 
 def test_an_optional_role_offers_none_first_and_leaves_the_pick_out(
@@ -122,6 +124,27 @@ def test_an_optional_role_offers_none_first_and_leaves_the_pick_out(
     )
 
 
+def test_a_box_goes_on_following_the_form_after_the_person_picked_in_it(
+    experiments_screen: Make,
+) -> None:
+    screen, page = lockin(experiments_screen)
+    (row,) = rows(screen, "meter")
+    screen.focus_on(box(row))
+    screen.shown.key(Qt.Key.Key_Up)  # None
+    screen.shown.wait_until(lambda: page.run.picks["meter"] == [], "None")
+    (row,) = rows(screen, "meter")
+    assert box(row).property("currentText") == "None"
+    page.run.addPick("meter", "lockin1:in1")  # the form puts the channel back
+    screen.shown.wait_until(
+        lambda: channels(page, "meter") == ["lockin1:in1"], "the channel back"
+    )
+    screen.shown.settle()
+    (row,) = rows(screen, "meter")
+    screen.shown.wait_until(
+        lambda: box(row).property("currentText") == "lockin1 · in1", "the box follows"
+    )
+
+
 def test_a_pick_of_a_role_with_one_channel_has_no_remove_and_no_add(
     experiments_screen: Make,
 ) -> None:
@@ -129,7 +152,9 @@ def test_a_pick_of_a_role_with_one_channel_has_no_remove_and_no_add(
     for role in ("lockin", "meter"):
         (row,) = rows(screen, role)
         assert not items_named(row.item(), "pickRemove")
-    assert screen.items("pickAdd") == []
+    assert (
+        len(screen.items("pickAdd")) == 1
+    )  # the list role's own: roles of one have none
 
 
 # 2. settings in the row
@@ -246,7 +271,8 @@ def test_remove_by_mouse_then_add_by_enter(experiments_screen: Make) -> None:
     screen.focus_on(add)
     screen.shown.key(Qt.Key.Key_Return)
     wait_picks(page, "sources", ["lockin1:aux1", "lockin1:aux2"])
-    assert screen.items("pickAdd") == []
+    screen.shown.wait_until(lambda: not add.property("enabled"), "Add off")
+    assert screen.one("pickAddReason").property("text") == "No free channel."
     # the new row takes focus
     screen.shown.wait_until(
         lambda: screen.focus_name() == "pickChannel", "the new row's box"
@@ -378,6 +404,43 @@ def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:
     assert not rows(screen, "sources")[0].named_below("pickRemove").property("enabled")
     screen.shown.key(Qt.Key.Key_Delete)
     assert len(channels(page, "sources")) == 2
+
+
+def test_the_instruments_card_lists_only_the_channels_the_form_picks(
+    experiments_screen: Make,
+) -> None:
+    screen, page = lockin(experiments_screen)
+    assert page.texts("roleName") == ["Lock-in", "Sources 1", "Sources 2", "Meter"]
+    page.run.setPickChannel("meter", 0, "")
+    screen.shown.wait_until(
+        lambda: page.texts("roleName") == ["Lock-in", "Sources 1", "Sources 2"],
+        "no Meter",
+    )
+    page.run.removePick("sources", 0)
+    screen.shown.wait_until(
+        lambda: page.texts("roleName") == ["Lock-in", "Sources 2"], "one source"
+    )
+    page.run.removePick("sources", 0)
+    screen.shown.wait_until(lambda: page.texts("roleName") == ["Lock-in"], "none")
+    page.run.addPick("sources", "lockin1:aux2")
+    screen.shown.wait_until(
+        lambda: page.texts("roleName") == ["Lock-in", "Sources 2"], "a source back"
+    )
+
+
+def test_the_held_line_names_only_the_channels_the_form_picks(
+    experiments_screen: Make,
+) -> None:
+    screen, page = lockin(experiments_screen)
+    first = screen.one("experimentPage").property("heldRoles").toVariant()
+    assert {"Meter", "Sources 1"} <= {h["role"] for h in first}  # a reading each
+    page.run.setPickChannel("meter", 0, "")
+    for _ in range(2):
+        page.run.removePick("sources", 0)
+    screen.shown.wait_until(lambda: page.texts("roleName") == ["Lock-in"], "none")
+    held = screen.one("experimentPage").property("heldRoles")
+    names = [h["role"] for h in held.toVariant()]
+    assert "Meter" not in names and not any(n.startswith("Sources") for n in names)
 
 
 # 6. the columns line, and the form that has nothing to choose

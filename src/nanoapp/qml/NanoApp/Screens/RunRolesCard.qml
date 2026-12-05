@@ -100,9 +100,10 @@ Rectangle {
                 readonly property bool listed: block.role.shape === "list"
                 readonly property var mine: root.picksOf(block.role)
                 readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
-                // a list has room while below its largest count (no largest: always) and a channel is free
-                readonly property bool room: block.listed && (block.role.max === null || block.role.max < 0 || block.mine.length < block.role.max)
-                    && root.freeChannel(block.role) !== ""
+                // a list has room while below its largest count (no largest: always)
+                readonly property bool below: block.listed && (block.role.max === null || block.role.max < 0 || block.mine.length < block.role.max)
+                // ... and "Add" works while a channel is free; none free, it stays and says why
+                readonly property bool room: block.below && root.freeChannel(block.role) !== ""
 
                 objectName: "roleBlock"
                 spacing: Theme.space2
@@ -161,8 +162,8 @@ Rectangle {
                 AppDashedCard {
                     id: add
                     objectName: "pickAdd"
-                    visible: block.room
-                    enabled: !root.locked
+                    visible: block.below
+                    enabled: !root.locked && block.room
                     text: ExperimentWords.addPick(block.role)
                     implicitHeight: Theme.controlHeight
                     Layout.fillWidth: true
@@ -172,6 +173,14 @@ Rectangle {
                         root.addRequested(block.role.name, root.freeChannel(block.role))
                         Qt.callLater(block.focusRow, at)
                     }
+                }
+                AppLabel {
+                    objectName: "pickAddReason"
+                    visible: block.below && !block.room && !root.locked
+                    text: ExperimentWords.noFreeChannel()
+                    role: "detail"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                 }
 
                 // The row `index` of this list takes focus (after a pick was added or moved): its box.

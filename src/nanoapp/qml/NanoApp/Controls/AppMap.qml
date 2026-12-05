@@ -28,10 +28,19 @@ Control {
     readonly property bool readingShown: reading.column !== undefined && (hover.hovered || pinned)
     // where the log scale is off for lack of a positive value
     readonly property bool logOn: feed ? feed.canLog : false
-    readonly property real labelWidth: Math.ceil(Math.max(0, ...probes.widths))
+    readonly property real labelWidth: zProbe.widest
     readonly property real barWidth: Theme.space4
-    readonly property real marginLeft: Theme.space7 + Theme.space2
+    // the widest y label and the rotated title (its right edge is at space3 + half its height) side by side
+    readonly property real marginLeft: Math.max(Theme.space7 + Theme.space2,
+        Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
+    // the title of the colour bar goes on a line of its own when it does not fit the row of the scale choice
+    readonly property real titleX: Math.max(Theme.space3,
+        Math.min(marginLeft + Math.max(1, width - marginLeft - marginRight) + Theme.space4,
+                 width - Theme.space3 - zTitle.implicitWidth))
+    readonly property bool titleOwnLine: cells.zRange.length > 0
+        && titleX < scaleChoice.x + scaleChoice.width + Theme.space3
     readonly property real marginTop: Theme.space1 + Theme.segmentedHeight + Theme.space3
+        + (titleOwnLine ? Math.ceil(zTitle.implicitHeight) + Theme.space1 : 0)
     readonly property real marginBottom: Theme.space7
     readonly property real marginRight: Theme.space4 + barWidth + Theme.space2 + labelWidth + Theme.space3
     readonly property rect area: Qt.rect(marginLeft, marginTop,
@@ -108,27 +117,37 @@ Control {
     }
 
     contentItem: Item {
-        // the width of the widest label of the colour bar
+        // the widest label of the colour bar, and of the y axis
+        TickProbe {
+            id: zProbe
+            labels: cells.zTicks
+        }
+        TickProbe {
+            id: yProbe
+            labels: cells.yTicks
+        }
+        // the widest word of the scale choice, as its segments draw it
         Repeater {
-            id: probes
-            property var widths: []
-            model: cells.zTicks
-            onItemAdded: probes.measure()
-            onItemRemoved: probes.measure()
+            id: scaleProbes
+            property real widest: 0
+            model: scaleChoice.model
+            onItemAdded: scaleProbes.measure()
+            onItemRemoved: scaleProbes.measure()
             function measure() {
-                const found = []
+                let most = 0
                 for (let i = 0; i < count; i++)
-                    found.push(itemAt(i)?.implicitWidth ?? 0)
-                widths = found
+                    most = Math.max(most, itemAt(i)?.implicitWidth ?? 0)
+                widest = Math.ceil(most)
             }
             Text {
                 required property var modelData
                 visible: false
-                text: modelData.label
+                text: modelData.text
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.textCaps
+                font.pixelSize: Theme.textDetail
+                font.weight: Theme.weightBold
                 font.features: Theme.tabularDigits
-                onImplicitWidthChanged: probes.measure()
+                onImplicitWidthChanged: scaleProbes.measure()
             }
         }
 
@@ -137,7 +156,10 @@ Control {
             objectName: "scaleChoice"
             x: root.area.x - Theme.focusWidth
             y: Theme.space1
-            width: Math.min(Theme.cardHeight * 2 + Theme.space6, root.area.width + Theme.focusWidth * 2)
+            // equal segments, each wide enough for the longest word (never elided), as far as the card goes
+            width: Math.min(Math.max(Theme.cardHeight * 2 + Theme.space6,
+                                     model.length * (scaleProbes.widest + Theme.space4) + Theme.focusWidth * 2),
+                            root.width - x - Theme.space3)
             label: qsTr("Colour scale")
             model: [
                 { value: "linear", text: qsTr("Linear") },  // lint-ok: a scale code, not shown
@@ -150,11 +172,13 @@ Control {
 
         // z's name and unit, over the colour bar
         Text {
+            id: zTitle
             objectName: "zTitle"
-            visible: cells.zRange.length > 0 && x > scaleChoice.x + scaleChoice.width + Theme.space3
-            x: root.area.x + root.area.width + Theme.space4
-            y: Theme.space1 + (Theme.segmentedHeight - height) / 2
-            width: Math.max(0, parent.width - x - Theme.space3)
+            visible: cells.zRange.length > 0
+            x: root.titleX
+            y: root.titleOwnLine ? Theme.space1 + Theme.segmentedHeight + Theme.space1
+                                 : Theme.space1 + (Theme.segmentedHeight - height) / 2
+            width: Math.min(implicitWidth, Math.max(0, parent.width - x - Theme.space3))
             elide: Text.ElideRight
             text: cells.zTitle
             color: Theme.textMuted
@@ -224,6 +248,7 @@ Control {
                     color: Theme.dividerStrong
                 }
                 Text {
+                    objectName: "yLabel"
                     x: root.area.x - width - Theme.space2
                     y: yTick.at - height / 2
                     text: yTick.modelData.label
@@ -244,6 +269,7 @@ Control {
             font.pixelSize: Theme.textDetail
         }
         Text {
+            id: yTitle
             objectName: "yTitle"
             x: Theme.space3 - width / 2
             y: root.area.y + (root.area.height - height) / 2
@@ -422,6 +448,10 @@ Control {
             // where the pointer is, as fractions of the picture from its left and bottom edges
             property real fx: 0
             property real fy: 0
+            // a click gives the map the keys
+            TapHandler {
+                onTapped: root.forceActiveFocus(Qt.MouseFocusReason)
+            }
             HoverHandler {
                 id: hover
                 onPointChanged: {

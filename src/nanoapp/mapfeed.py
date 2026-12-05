@@ -77,6 +77,47 @@ class _Axis:
         return None if past_low or past_high else self.values[pick]
 
 
+class _Stats:
+    """What the colour scale needs of the cells' values, kept as they arrive: how many, the
+    extremes, how many are positive and their extremes, the largest magnitude. A cell written
+    again that was an extreme leaves them `stale`: the feed counts them over from the cells."""
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.low = math.inf
+        self.high = -math.inf
+        self.positive = 0
+        self.pos_low = math.inf
+        self.pos_high = -math.inf
+        self.big = 0.0
+        self.stale = False
+
+    def add(self, value: float, old: float | None) -> None:
+        if old is not None:
+            self.count -= 1
+            self.positive -= old > 0
+            if (
+                old <= self.low
+                or old >= self.high
+                or abs(old) >= self.big
+                or (old > 0 and (old <= self.pos_low or old >= self.pos_high))
+            ):
+                self.stale = True
+        self.count += 1
+        self.low = min(self.low, value)
+        self.high = max(self.high, value)
+        self.big = max(self.big, abs(value))
+        if value > 0:
+            self.positive += 1
+            self.pos_low = min(self.pos_low, value)
+            self.pos_high = max(self.pos_high, value)
+
+    def recount(self, values: Sequence[float]) -> None:
+        self.__init__()  # type: ignore[misc]
+        for value in values:
+            self.add(value, None)
+
+
 class MapFeed(QObject):
     """The cells of one map.
 
@@ -121,7 +162,10 @@ class MapFeed(QObject):
         self._dropped = 0
         self._skipped = False
         self._range: tuple[list[float], int] | None = None
-        self._has_positive: bool | None = None
+        self._stats = _Stats()
+        self._dirty: dict[tuple[float, float], None] = {}
+        # grid changes (a new axis value, a clear): the item's image is made again
+        self._epoch = getattr(self, "_epoch", 0) + 1
         self._index: tuple[dict[float, int], dict[float, int]] | None = None
 
     # --- the data ----------------------------------------------------------------------------------
@@ -142,7 +186,10 @@ class MapFeed(QObject):
             if px is None or py is None:
                 self._off += 1
                 continue
-            cells[(px, py)] = z
+            key = (px, py)
+            self._stats.add(z, cells.get(key))
+            cells[key] = z
+            self._dirty[key] = None
             if before != (len(gx.values), len(gy.values)):
                 grown = True
                 if self._too_big():
@@ -150,8 +197,8 @@ class MapFeed(QObject):
                     break
         if grown:
             self._index = None
+            self._epoch += 1
         self._range = None
-        self._has_positive = None
         self._schedule()
 
     def _too_big(self) -> bool:
@@ -163,6 +210,9 @@ class MapFeed(QObject):
     def _skip(self) -> None:
         self._skipped = True
         self._cells = {}
+        self._stats = _Stats()
+        self._dirty = {}
+        self._epoch += 1
         self._x = _Axis(self._declared[0] if self._x.declared else None)
         self._y = _Axis(self._declared[1] if self._y.declared else None)
 
@@ -209,22 +259,44 @@ class MapFeed(QObject):
         ix, iy = self._indices()
         return [(ix[x], iy[y], z) for (x, y), z in self._cells.items()]
 
+    @property
+    def epoch(self) -> int:
+        """Counts grid changes (an axis grew, a clear, a skip): `take_changes` is only the
+        cells since the last call while this stays the same."""
+        return self._epoch
+
+    def take_changes(self) -> list[tuple[int, int, float]]:
+        """The cells written since the last call, `(column, row, z)`: the item paints just those."""
+        ix, iy = self._indices()
+        cells = self._cells
+        out = [(ix[x], iy[y], cells[(x, y)]) for x, y in self._dirty if (x, y) in cells]
+        self._dirty = {}
+        return out
+
+    def drop_changes(self) -> None:
+        self._dirty = {}
+
+    def _counted(self) -> _Stats:
+        stats = self._stats
+        if stats.stale:
+            stats.recount(self._cells.values())
+        return stats
+
     def _zrange(self) -> tuple[list[float], int]:
         if self._range is None:
-            values = list(self._cells.values())
+            stats = self._counted()
             hidden = 0
             out: list[float] = []
-            if values:
+            if stats.count:
                 if self._scale == "log":
-                    positive = [v for v in values if v > 0]
-                    hidden = len(values) - len(positive)
-                    if positive:
-                        out = [min(positive), max(positive)]
+                    hidden = stats.count - stats.positive
+                    if stats.positive:
+                        out = [stats.pos_low, stats.pos_high]
                 elif self._scale == "symmetric":
-                    largest = max(abs(v) for v in values) or 1.0
+                    largest = stats.big or 1.0
                     out = [-largest, largest]
                 else:
-                    out = [min(values), max(values)]
+                    out = [stats.low, stats.high]
             self._range = (out, hidden)
         return self._range
 
@@ -303,9 +375,7 @@ class MapFeed(QObject):
     @Property(bool, notify=changed)
     def canLog(self) -> bool:
         """Whether any cell is positive: the log scale has something to show."""
-        if self._has_positive is None:
-            self._has_positive = any(v > 0 for v in self._cells.values())
-        return self._has_positive
+        return self._counted().positive > 0
 
     @Property(bool, notify=changed)
     def skipped(self) -> bool:

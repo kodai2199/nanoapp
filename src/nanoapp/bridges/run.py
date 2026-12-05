@@ -776,6 +776,7 @@ class Run(Bridge):
     leaveReasonChanged = Signal()
     confirmingChanged = Signal()
     confirmationChanged = Signal()
+    confirmReadyChanged = Signal()
     filesChanged = Signal()
 
     def __init__(
@@ -841,6 +842,7 @@ class Run(Bridge):
             "leaveReason": "",
             "confirming": False,
             "confirmation": [],
+            "confirmReady": False,
             "files": {},
         }
         self._form_ok = (
@@ -1004,6 +1006,9 @@ class Run(Bridge):
     confirming = Property(bool, lambda s: s._d["confirming"], notify=confirmingChanged)
     confirmation = Property(
         "QVariantList", lambda s: s._d["confirmation"], notify=confirmationChanged
+    )
+    confirmReady = Property(
+        bool, lambda s: s._d["confirmReady"], notify=confirmReadyChanged
     )
     files = Property("QVariantMap", lambda s: s._d["files"], notify=filesChanged)
     log = Property(QObject, lambda s: s._log, constant=True)
@@ -1851,7 +1856,8 @@ class Run(Bridge):
     def start(self) -> None:
         """Start a run from the form. The control's check is the rule: a refusal says why. An
         experiment that declares `confirm` is asked first: `confirming` turns true, then
-        `confirmation` holds the lines, and `confirmStart()` starts the run."""
+        `confirmation` holds the lines (`confirmReady` once they are in, even if there are none),
+        and `confirmStart()` starts the run."""
         if self._d["confirming"]:
             self.refused.emit("start", "confirming", "")
             return
@@ -1869,7 +1875,7 @@ class Run(Bridge):
         self._confirm_seq += 1
         seq = self._confirm_seq
         self._confirmed, self._confirm_lines, self._confirm_ready = request, (), False
-        self._set(confirming=True, confirmation=[])
+        self._set(confirming=True, confirmation=[], confirmReady=False)
         self._jobs.add(
             launch(
                 self._feed,
@@ -1887,7 +1893,7 @@ class Run(Bridge):
         """No dialog: an answer still to come is stale."""
         self._confirm_seq += 1
         self._confirmed, self._confirm_lines, self._confirm_ready = None, (), False
-        self._set(confirming=False, confirmation=[])
+        self._set(confirming=False, confirmation=[], confirmReady=False)
 
     def _confirm_text(self) -> list[str]:
         language = self._context.language
@@ -1912,7 +1918,7 @@ class Run(Bridge):
             code, detail = "confirm-failed", [str(error)]
         else:
             self._confirm_lines, self._confirm_ready = tuple(result.lines), True
-            self._set(confirmation=self._confirm_text())
+            self._set(confirmation=self._confirm_text(), confirmReady=True)
             return
         self._drop_confirm()
         self.refused.emit("start", code, detail)

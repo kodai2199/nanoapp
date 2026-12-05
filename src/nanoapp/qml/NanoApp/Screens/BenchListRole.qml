@@ -22,12 +22,40 @@ AppChannelCard {
     readonly property bool choosing: addBox.field.popup.visible
     readonly property bool full: block.max >= 0 && block.count >= block.max
     readonly property alias members: members
+    // The channels whose limit fields are open, by channel: a member's editor belongs to its channel, not to its place.
+    property var openChannels: ({})
 
     // A member moved to place `to`, or taken off (the screen puts the focus back).
     signal moved(string role, int to)
     signal removed(string role)
     // Work without limits asked for the channel of role `role`.
     signal warnRequested(string role)
+
+    function setOpen(channel: string, open: bool): void {
+        if (channel === "" || (root.openChannels[channel] === true) === open)
+            return
+        const next = Object.assign({}, root.openChannels)
+        if (open)
+            next[channel] = true
+        else
+            delete next[channel]
+        root.openChannels = next
+    }
+
+    // A channel taken off forgets its editor: it is closed if it comes back.
+    function forgetGone(): void {
+        const here = Bench.roles.filter(item => item.role === root.listRole).map(item => item.channel)
+        const next = {}
+        let changed = false
+        for (const channel of Object.keys(root.openChannels)) {
+            if (here.includes(channel))
+                next[channel] = true
+            else
+                changed = true
+        }
+        if (changed)
+            root.openChannels = next
+    }
 
     function syncChoices(): void {
         const next = [{ value: "", text: BenchWords.addText(root.block) }]
@@ -56,7 +84,10 @@ AppChannelCard {
     subtitle: BenchWords.listSubtitle(root.block)
     badge: BenchWords.inRunTag(root.locked)
     badgeName: "inRunLine" // lint-ok: object name, not shown
-    onBlockChanged: syncChoices()
+    onBlockChanged: {
+        syncChoices()
+        forgetGone()
+    }
     Component.onCompleted: syncChoices()
 
     Connections {
@@ -100,7 +131,9 @@ AppChannelCard {
                 listRole: root.listRole
                 place: row.index
                 locked: root.locked
+                openChannels: root.openChannels
                 Layout.fillWidth: true
+                onOpenRequested: (channel, open) => root.setOpen(channel, open)
                 onMoved: (role, to) => root.moved(role, to)
                 onRemoved: role => root.removed(role)
                 onWarnRequested: role => root.warnRequested(role)

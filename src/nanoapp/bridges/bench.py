@@ -78,7 +78,7 @@ def _monotonic() -> float:
 
 
 _URL_END = re.compile(r" \((\S+://\S+)\)$")
-_ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe")
+_ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe", "short")
 _INSTRUMENT_WAITS = ("not-connected", "connecting")
 
 
@@ -148,6 +148,13 @@ def _detail(detail: object) -> str:
     if isinstance(detail, (tuple, list)):
         return " ".join(_detail(part) for part in detail)
     return str(detail)
+
+
+def _held_parts(detail: object) -> list[Any]:
+    """The detail of the refusal `held` as `[role, channel, value, unit]`: the screen words it."""
+    role, channel, value, unit = (list(detail) + [None] * 4)[:4]  # type: ignore[call-overload]
+    number = float(value) if _finite(value) else None
+    return [str(role or ""), str(channel or ""), number, str(unit or "")]
 
 
 def _needs(texts: Any) -> list[dict[str, str]]:
@@ -401,7 +408,10 @@ def convert(
         "notSafe": _not_safe(view.zero.not_safe, view),
         "canZero": _can_zero(view),
         "lent": view.lent,
-        "lists": {item.role: _list(item, view, language) for item in view.lists},
+        "lists": {
+            item.role: _list(item, view, language) | {"order": place}
+            for place, item in enumerate(view.lists)
+        },
         "held": [_held_channel(item) for item in held],
     }
 
@@ -829,7 +839,8 @@ class Bench(Bridge):
     zeroRemainingChanged = Signal()
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
     done = Signal(str)
-    refused = Signal(str, str, str)  # action, code, detail
+    # action, code, detail (text; a list for `held`: role, channel, value or None, unit)
+    refused = Signal(str, str, "QVariant")
     left = Signal()
     leaveStuck = Signal()
     stuckChanged = Signal()
@@ -947,8 +958,9 @@ class Bench(Bridge):
     # The instruments are on loan to a run (the core view's `lent`): the screen shows what the
     # core would refuse "in-run" as disabled.
     lent = Property(bool, lambda self: self._data["lent"], notify=lentChanged)
-    # The list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count,
-    # choices: the channels the list may still take}; its channels are the `roles` entries
+    # The list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
+    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
+    # its channels are the `roles` entries
     # with that `role` and an `index` from 0.
     lists = Property(
         "QVariantMap", lambda self: self._data["lists"], notify=listsChanged
@@ -1515,14 +1527,17 @@ class Bench(Bridge):
 
     # Slots: each returns at once.
 
-    def _try(self, method: str, *args: Any) -> tuple[str, str] | None:
-        """Call the core; None when it worked, else ``(code, detail)`` of why not."""
+    def _try(self, method: str, *args: Any) -> tuple[str, str | list[Any]] | None:
+        """Call the core; None when it worked, else ``(code, detail)`` of why not (the detail
+        is text; for `held` a list, see `_held_parts`)."""
         live = self._live
         if live is None or self._closing:
             return "closed", ""
         try:
             getattr(live, method)(*args)
         except BenchRefused as error:
+            if error.code == "held" and isinstance(error.detail, (tuple, list)):
+                return error.code, _held_parts(error.detail)
             return error.code, _detail(error.detail)
         except OSError as error:
             log.warning("Bench %s failed: %s", method, error, exc_info=error)
@@ -1695,7 +1710,7 @@ class Bench(Bridge):
             self.done.emit("setLimit")
         else:
             self._typed_limits[(role, limit)] = (text, failure[0])
-            self._error_details[(role, limit)] = failure[1]
+            self._error_details[(role, limit)] = _detail(failure[1])
         self._refresh()
 
     @Slot(str)
@@ -1722,7 +1737,7 @@ class Bench(Bridge):
             self.done.emit("setValue")
         else:
             self._typed_sets[role] = (text, failure[0])
-            self._error_details[(role, "")] = failure[1]
+            self._error_details[(role, "")] = _detail(failure[1])
         self._refresh()
 
     @Slot(str, str, result=str)

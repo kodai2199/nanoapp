@@ -66,6 +66,13 @@
         <source>Curves</source>
         <translation>Curve</translation>
     </message>
+    <message numerus="yes">
+        <source>+%n more</source>
+        <translation>
+            <numerusform>+%n altra</numerusform>
+            <numerusform>+%n altre</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>AppLogView</name>
@@ -293,6 +300,10 @@
         <translation>Azzera</translation>
     </message>
     <message>
+        <source>+%1</source>
+        <translation>+%1</translation>
+    </message>
+    <message>
         <source>Zero %1</source>
         <translation>Azzera %1</translation>
     </message>
@@ -320,8 +331,8 @@
         <translation>Fatto</translation>
     </message>
     <message>
-        <source>Limits</source>
-        <translation>Limiti</translation>
+        <source>Edit limits</source>
+        <translation>Modifica limiti</translation>
     </message>
     <message>
         <source>Limits of %1</source>
@@ -806,6 +817,10 @@
     <message>
         <source>%1 is not at zero</source>
         <translation>%1 non è a zero</translation>
+    </message>
+    <message>
+        <source>%1 needs at least %2</source>
+        <translation>%1 richiede almeno %2</translation>
     </message>
     <message>
         <source>bringing outputs to zero</source>
@@ -1505,6 +1520,10 @@
         <translation>Aggiungi %1</translation>
     </message>
     <message>
+        <source>No free channel.</source>
+        <translation>Nessun canale libero.</translation>
+    </message>
+    <message>
         <source>None</source>
         <translation>Nessuno</translation>
     </message>
@@ -1825,6 +1844,10 @@
     <message>
         <source>%1 held</source>
         <translation>%1 mantenuto</translation>
+    </message>
+    <message>
+        <source>Nothing to confirm</source>
+        <translation>Niente da confermare</translation>
     </message>
     <message>
         <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
@@ -3373,10 +3396,6 @@
         <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controlla gli strumenti.</translation>
     </message>
     <message>
-        <source>%1 is held at %2 %3: zero it on the bench first.</source>
-        <translation>%1 è mantenuto a %2 %3: azzeralo prima dal banco.</translation>
-    </message>
-    <message>
         <source>Bring outputs to zero first.</source>
         <translation>Porta prima le uscite a zero.</translation>
     </message>
@@ -3495,6 +3514,14 @@
     <message>
         <source>Choose a model first.</source>
         <translation>Scegli prima un modello.</translation>
+    </message>
+    <message>
+        <source>%1 is held at %2: zero it on the bench first.</source>
+        <translation>%1 è mantenuto a %2: azzeralo prima dal banco.</translation>
+    </message>
+    <message>
+        <source>%1 is held: zero it on the bench first.</source>
+        <translation>%1 è mantenuto: azzeralo prima dal banco.</translation>
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>

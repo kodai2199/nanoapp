@@ -295,7 +295,7 @@ def test_the_list_slots_call_the_core(
         (
             "held",
             ("sources[0]", "lockin1:aux1", 0.5, "V"),
-            "sources[0] lockin1:aux1 0.5 V",
+            ["sources[0]", "lockin1:aux1", 0.5, "V"],
         ),
         ("output-not-zero", ("sources[0]", 0.5), "sources[0] 0.5"),
         ("not-saved", "disk full", "disk full"),
@@ -495,4 +495,23 @@ def test_the_shape_conflicts_pass_as_problems_with_their_details() -> None:
     assert convert(view, {}, {})["problems"] == [
         {"code": "list-shape-conflict", "detail": ["sources", "8", "6"]},
         {"code": "role-shape-conflict", "detail": ["sources"]},
+    ]
+
+
+def test_c9_the_lists_carry_their_place_in_declaration_order() -> None:
+    base = fake.lists_view()
+    one = base.lists[0]
+    two = (
+        replace(one, role="zeta", label="Zeta"),
+        replace(one, role="alpha", label="Alpha"),
+    )
+    lists = convert(replace(base, lists=two), {}, {})["lists"]
+    assert (lists["zeta"]["order"], lists["alpha"]["order"]) == (0, 1)
+    assert sorted(lists, key=lambda name: lists[name]["order"]) == ["zeta", "alpha"]
+
+
+def test_c8_a_short_list_waits_with_its_role_name() -> None:
+    view = fake.lists_empty_view()
+    assert convert(view, {}, {})["waiting"] == [
+        {"code": "short", "role": "sources", "instrument": ""}
     ]

@@ -72,8 +72,8 @@ HELD_LINES = [
     ((("gate", "smu1:a", 0.0003, "V"),), "gate held at 0.000 V"),
     (
         (("sources[1]", "lockin1:aux2", 0.5, "V"),),
-        "lockin1:aux2 held at 0.500 V",
-    ),  # a list's role: its channel
+        "Sources 2 held at 0.500 V",
+    ),  # a list's role: its place, as the bench says it
     ((("bias", "k1:a", 4.83e-8, "A"),), "bias held at 48.3 nA"),
     ((("freq", "g:out", 1500.0, "Hz"),), "freq held at 1.50 kHz"),
     ((("gate", "smu1:a", None, "V"),), "gate held"),
@@ -113,7 +113,7 @@ BLOCKERS = [
     (("aux1", "lockin1:aux1", 0.5, "V"), "aux1 held at 0.500 V: zero it on the bench"),
     (
         ("sources[0]", "lockin1:aux1", 0.5, "V"),
-        "lockin1:aux1 held at 0.500 V: zero it on the bench",
+        "Sources 1 held at 0.500 V: zero it on the bench",
     ),
     (("aux1", "lockin1:aux1", None, "V"), "aux1 is held: zero it on the bench"),
 ]

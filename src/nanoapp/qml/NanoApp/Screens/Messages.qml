@@ -51,9 +51,14 @@ QtObject {
             if (detail === "close-failed")
                 return qsTr("The bench did not close cleanly: check the instruments.")
             return detail !== "" ? qsTr("NanoApp could not confirm these channels at zero: %1. Check the instruments.").arg(detail) : qsTr("NanoApp could not confirm that the channels are at zero. Check the instruments.")
-        case "held":
-            // detail: the channel's role, its channel, and what a run left it at ("sources[0] lockin1:aux1 0.5 V")
-            return qsTr("%1 is held at %2 %3: zero it on the bench first.").arg(BenchWords.roleNameOf(Bench.roles, detail.split(" ")[0])).arg(detail.split(" ")[2] ?? "").arg(detail.split(" ")[3] ?? "")
+        case "held": {
+            // detail: [role, channel, value, unit] (value null when the instrument would not tell)
+            const parts = typeof detail === "string" ? [detail] : detail
+            const name = BenchWords.roleNameOf(Bench.roles, String(parts[0]))
+            return typeof parts[2] === "number"
+                ? qsTr("%1 is held at %2: zero it on the bench first.").arg(name).arg(RunWords.reading(parts[2], parts[3] ?? ""))
+                : qsTr("%1 is held: zero it on the bench first.").arg(name)
+        }
         case "output-not-zero":
             return qsTr("Bring outputs to zero first.")
         case "below-output":

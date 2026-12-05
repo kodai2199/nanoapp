@@ -33,6 +33,8 @@ Control {
     // What the cards need, margins included: a caller that sizes the grid to its cards reads this.
     readonly property real contentHeight: grid.height + margin * 2
     readonly property int count: modelCount + (trailing ? 1 : 0)
+    // The last card takes a whole row: the trailing cell does too, and the caller may make it short.
+    readonly property bool trailingWide: layoutRevision >= 0 && modelCount > 0 && isWide(repeater.itemAt(modelCount - 1))
     signal activated(int index)
     signal removeRequested(int index)
     signal menuRequested(int index, point where)
@@ -43,6 +45,11 @@ Control {
     property int layoutRevision: 0
     property int knownCount: 0
     property var knownKeys: []
+
+    // A card that takes a whole row (it says `fullWidth`).
+    function isWide(card: var): bool {
+        return card?.fullWidth === true
+    }
 
     function cardAt(index: int): Item {
         return index < modelCount ? repeater.itemAt(index) : trailingLoader.item as Item
@@ -287,7 +294,8 @@ Control {
                 visible: root.trailing !== null
                 sourceComponent: root.trailing
                 Layout.fillWidth: true
-                Layout.preferredWidth: root.cellWidth
+                Layout.preferredWidth: root.trailingWide ? root.width - root.margin * 2 : root.cellWidth
+                Layout.columnSpan: root.trailingWide ? root.columns : 1
                 Layout.alignment: Qt.AlignTop | Qt.AlignLeft
                 Layout.preferredHeight: (item as Item)?.implicitHeight ?? 0
                 onLoaded: root.wire(item)

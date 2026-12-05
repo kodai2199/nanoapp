@@ -360,7 +360,7 @@ COMBO = """
             property var picked: []
             model: [{ value: "en", text: "English" }, { value: "it", text: "Italiano" },
                     { value: "de", text: "Deutsch" }]
-            onActivated: value => picked = picked.concat([value])
+            onActivated: value => { currentValue = value; picked = picked.concat([value]) }
         }
     }
     property bool popupOpen: combo.field.popup.visible

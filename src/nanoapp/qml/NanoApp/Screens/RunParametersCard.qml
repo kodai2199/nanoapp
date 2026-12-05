@@ -64,20 +64,26 @@ property string ref
     function fold(group): void {
         root.setOpen(group, !root.isOpen(group))
     }
-    // A folded group holding a field that is wrong opens, so the reason is seen.
-    function openWrong(): void {
+    // The fields that were wrong when the groups were last looked at.
+    property var knownWrong: []
+    // A folded group opens when a field in it turns wrong (the set of wrong fields gains a member), so the
+    // reason is seen; a group the person folded again stays folded while the same fields stay wrong.
+    function openWrong(fresh: bool): void {
         const wrong = root.problems ?? ({})
+        const names = Object.keys(wrong).filter(name => (wrong[name] ?? "") !== "")
+        const known = fresh ? [] : root.knownWrong
+        root.knownWrong = names
         for (const section of Array.from(root.sections ?? [])) {
             if (root.isOpen(section.group))
                 continue
-            if (section.members.some(p => (wrong[p.name] ?? "") !== ""))
+            if (section.members.some(p => names.includes(p.name) && !known.includes(p.name)))
                 root.setOpen(section.group, true)
         }
     }
-    onProblemsChanged: root.openWrong()
-    onParametersChanged: root.openWrong()
-    onGroupsChanged: root.openWrong()
-    onRefChanged: root.openWrong()
+    onProblemsChanged: root.openWrong(false)
+    onParametersChanged: root.openWrong(true)
+    onGroupsChanged: root.openWrong(true)
+    onRefChanged: root.openWrong(true)
 
     implicitHeight: column.implicitHeight + Theme.space4 * 2
     implicitWidth: Theme.cardMinWidth

@@ -281,8 +281,6 @@ AppDialog {
                         root.refusedCode = ""
                     root.driver = value
                     root.suggest()
-                } else {
-                    driverChoice.currentValue = root.driver
                 }
             }
         }

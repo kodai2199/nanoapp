@@ -42,8 +42,12 @@ Control {
     }
 
     implicitWidth: Math.min(maximumWidth, Theme.space2 + swatchWidth + Theme.space2 + labelWidth + Theme.space2)
-    // whole rows only: the last one is never cut in half
-    implicitHeight: Math.min(Math.max(1, Math.floor(maximumHeight / rowHeight)), entries.length) * rowHeight
+    // whole rows only: the last one is never cut in half; when some do not fit, the last row says how many
+    readonly property int fitRows: Math.max(1, Math.floor(maximumHeight / rowHeight))
+    readonly property bool overflowing: entries.length > fitRows
+    readonly property int listRows: overflowing ? Math.max(1, fitRows - 1) : entries.length
+    readonly property int moreRows: overflowing ? entries.length - listRows : 0
+    implicitHeight: (listRows + (overflowing && fitRows > 1 ? 1 : 0)) * rowHeight
     focusPolicy: Qt.StrongFocus
     activeFocusOnTab: true
     onEntriesChanged: if (current >= entries.length) current = Math.max(0, entries.length - 1)
@@ -90,86 +94,106 @@ Control {
         }
     }
 
-    contentItem: ListView {
-        id: list
-        objectName: "legendList"
-        clip: true
-        model: root.entries
-        interactive: contentHeight > height
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: AppScrollBar {}
-        delegate: Item {
-            id: row
-            required property var modelData
-            required property int index
-            readonly property bool off: root.isHidden(modelData)
-            objectName: "legendEntry"
-            width: ListView.view.width
-            height: root.rowHeight
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: root.nameOf(modelData)
-            Accessible.checkable: true
-            Accessible.checked: !off
-            Accessible.onPressAction: root.toggled(modelData)
+    contentItem: Item {
+        ListView {
+            id: list
+            objectName: "legendList"
+            width: parent.width
+            height: root.listRows * root.rowHeight
+            clip: true
+            model: root.entries
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: AppScrollBar {}
+            delegate: Item {
+                id: row
+                required property var modelData
+                required property int index
+                readonly property bool off: root.isHidden(modelData)
+                objectName: "legendEntry"
+                width: ListView.view.width
+                height: root.rowHeight
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: root.nameOf(modelData)
+                Accessible.checkable: true
+                Accessible.checked: !off
+                Accessible.onPressAction: root.toggled(modelData)
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.topMargin: 1
-                anchors.bottomMargin: 1
-                radius: Theme.radiusSmall
-                color: hover.hovered ? Theme.surfaceHover : Theme.clear
-            }
-            // a line with a dot: what the curve looks like in the plot
-            Item {
-                id: swatch
-                x: Theme.space2
-                width: root.swatchWidth
-                height: parent.height
-                opacity: row.off ? 0.35 : 1
                 Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: 2
-                    radius: 1
-                    color: Theme.curveColor(row.modelData.colour)
+                    anchors.fill: parent
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    radius: Theme.radiusSmall
+                    color: hover.hovered ? Theme.surfaceHover : Theme.clear
                 }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: Theme.space2 - 1
-                    height: width
-                    radius: width / 2
-                    color: Theme.curveColor(row.modelData.colour)
+                // a line with a dot: what the curve looks like in the plot
+                Item {
+                    id: swatch
+                    x: Theme.space2
+                    width: root.swatchWidth
+                    height: parent.height
+                    opacity: row.off ? 0.35 : 1
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 2
+                        radius: 1
+                        color: Theme.curveColor(row.modelData.colour)
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: Theme.space2 - 1
+                        height: width
+                        radius: width / 2
+                        color: Theme.curveColor(row.modelData.colour)
+                    }
+                }
+                Text {
+                    objectName: "legendLabel"
+                    x: swatch.x + swatch.width + Theme.space2
+                    width: parent.width - x - Theme.space1
+                    height: parent.height
+                    verticalAlignment: Text.AlignVCenter
+                    text: root.nameOf(row.modelData)
+                    elide: Text.ElideRight
+                    color: row.off ? Theme.textFaint : Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.textDetail
+                    font.features: Theme.tabularDigits
+                }
+                FocusRing {
+                    visible: root.visualFocus && root.current === row.index
+                    outside: false
+                    controlRadius: Theme.radiusSmall
+                }
+                HoverHandler {
+                    id: hover
+                    cursorShape: Qt.PointingHandCursor
+                }
+                TapHandler {
+                    onTapped: {
+                        root.forceActiveFocus(Qt.MouseFocusReason)
+                        root.current = row.index
+                        root.toggled(row.modelData)
+                    }
                 }
             }
-            Text {
-                objectName: "legendLabel"
-                x: swatch.x + swatch.width + Theme.space2
-                width: parent.width - x - Theme.space1
-                height: parent.height
-                verticalAlignment: Text.AlignVCenter
-                text: root.nameOf(row.modelData)
-                elide: Text.ElideRight
-                color: row.off ? Theme.textFaint : Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textDetail
-                font.features: Theme.tabularDigits
-            }
-            FocusRing {
-                visible: root.visualFocus && root.current === row.index
-                outside: false
-                controlRadius: Theme.radiusSmall
-            }
-            HoverHandler {
-                id: hover
-                cursorShape: Qt.PointingHandCursor
-            }
-            TapHandler {
-                onTapped: {
-                    root.forceActiveFocus(Qt.MouseFocusReason)
-                    root.current = row.index
-                    root.toggled(row.modelData)
-                }
-            }
+        }
+        // some rows do not fit: say how many
+        Text {
+            objectName: "legendMore"
+            visible: root.overflowing
+            y: root.listRows * root.rowHeight
+            x: Theme.space2
+            width: parent.width - Theme.space2 * 2
+            height: root.rowHeight
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            text: qsTr("+%n more", "", root.moreRows)
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.textDetail
+            font.features: Theme.tabularDigits
         }
     }
 }

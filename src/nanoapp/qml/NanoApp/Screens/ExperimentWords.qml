@@ -92,8 +92,8 @@ QtObject {
             return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Number(detail[1]).toFixed(3))
         case "held":
             return typeof detail[2] === "number"
-                ? qsTr("%1 held at %2: zero it on the bench").arg(RunWords.heldName(String(detail[0]), String(detail[1] ?? ""))).arg(RunWords.reading(detail[2], detail[3] ?? ""))
-                : qsTr("%1 is held: zero it on the bench").arg(RunWords.heldName(String(detail[0]), String(detail[1] ?? "")))
+                ? qsTr("%1 held at %2: zero it on the bench").arg(RunWords.heldName(detail[0])).arg(RunWords.reading(detail[2], detail[3] ?? ""))
+                : qsTr("%1 is held: zero it on the bench").arg(RunWords.heldName(detail[0]))
         case "bench-busy":
             return qsTr("The bench is busy")
         case "unknown-experiment":
@@ -268,6 +268,11 @@ QtObject {
     // The row that adds one more pick of a list role: "Add a DC source".
     function addPick(role) {
         return qsTr("Add a %1").arg(role.kindLabel)
+    }
+
+    // Under "Add a DC source" while the bench has no channel of the role left.
+    function noFreeChannel() {
+        return qsTr("No free channel.")
     }
 
     // The choice that leaves an optional role out.
@@ -590,10 +595,14 @@ QtObject {
 
     // One of them, as the bench words it: "gate held at 1.200 V" (`item` from `Bench.held`, its value already text).
     function leaveHeldRow(item) {
-        const channel = item.instrument + (item.channel !== "" ? ":" + item.channel : "")
-        const name = RunWords.heldName(String(item.role), channel)
+        const name = RunWords.heldName(item.role)
         return item.value !== "\u2013" ? qsTr("%1 held at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
             : qsTr("%1 held").arg(name)
+    }
+
+    // The summary of Before this run when the plugin gave no lines.
+    function nothingToConfirm() {
+        return qsTr("Nothing to confirm")
     }
 
     // What "Leave anyway" will do: while stopping it ends the program; once stuck (that did not work) it closes the project regardless.

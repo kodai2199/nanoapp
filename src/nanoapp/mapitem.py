@@ -21,11 +21,13 @@ from decimal import Decimal
 from collections.abc import Callable, Sequence
 from typing import Any
 
+import shiboken6
 from PySide6.QtCore import Property, QObject, QPointF, QRectF, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
+from nanoapp_core import palette
 from nanoapp.mapfeed import SCALES
 from nanoapp.plotmath import axis_prefix, log_ticks, si
 
@@ -34,23 +36,12 @@ REPAINT_MS = 100  # at most ten images a second
 LABELS = 5  # about this many labels on an axis
 _registered = False
 
-# viridis at 0, 1/8 .. 1: for linear and log scales
-VIRIDIS = (
-    "#440154",
-    "#472d7b",
-    "#3b528b",
-    "#2c728e",
-    "#21908c",
-    "#27ad81",
-    "#5dc863",
-    "#aadc32",
-    "#fde725",
-)
-# blue, grey, red, evenly: the symmetric scale, zero in the middle
-DIVERGING = ("#1f4e9c", "#6fa3d8", "#dcdad4", "#e8896b", "#a8201a")
-STOPS = {"linear": VIRIDIS, "log": VIRIDIS, "symmetric": DIVERGING}
+# the colour scales and the empty colour are the PNG export's too (`nanoapp_core.palette`)
+VIRIDIS = palette.VIRIDIS
+DIVERGING = palette.DIVERGING
+STOPS = palette.STOPS
 # `Theme.surfaceSunken`, and the grey of a cell the scale cannot show, light and dark
-EMPTY = {False: "#f2f4f7", True: "#0b0e14"}
+EMPTY = palette.EMPTY
 OFF = {False: "#8d97a8", True: "#8d97a8"}
 STEPS = 256  # entries of a colour table
 
@@ -225,6 +216,11 @@ def bar_ticks(lo: float, hi: float, scale: str, unit: str) -> list[dict[str, Any
     places = max(
         _places(o["value"] / factor) for o in ends
     )  # one count of decimals for all
+    if not log:  # a narrow range gains digits until its labels tell the ends apart
+        while places < 9 and len(
+            {_text(o["value"] / factor, places) for o in ends}
+        ) < len(ends):
+            places += 1
     return [
         {
             "at": o["at"],
@@ -267,6 +263,11 @@ class MapItem(QQuickPaintedItem):
         self._dark = False
         self._clock = clock
         self._image: QImage | None = None
+        self._buf: bytearray | None = None  # the image's pixels, kept between pictures
+        self._key: tuple | None = None  # what `_buf` was made for
+        self.full_renders = (
+            0  # pictures made from every cell (the rest painted only changes)
+        )
         self._last = -1e9
         self._axes: dict[str, Any] = {}
         self.renders = 0  # images made so far
@@ -278,13 +279,19 @@ class MapItem(QQuickPaintedItem):
 
     # --- feed -------------------------------------------------------------------------------
 
-    def _get_feed(self) -> QObject | None:
+    def _live(self) -> QObject | None:
+        """The feed, or None once it was deleted under us (its owner went first)."""
+        if self._feed is not None and not shiboken6.isValid(self._feed):
+            self._feed = None
         return self._feed
+
+    def _get_feed(self) -> QObject | None:
+        return self._live()
 
     def _set_feed(self, feed: QObject | None) -> None:
         if feed is self._feed:
             return
-        if self._feed is not None:
+        if self._feed is not None and shiboken6.isValid(self._feed):
             self._feed.changed.disconnect(self._on_changed)
             self._feed.namesChanged.disconnect(self._on_changed)
             self._feed.scaleChanged.disconnect(self._on_scale)
@@ -300,10 +307,10 @@ class MapItem(QQuickPaintedItem):
     feed = Property(QObject, _get_feed, _set_feed, notify=feedChanged)
 
     def _get_scale(self) -> str:
-        return self._feed.scale if self._feed is not None else "linear"  # type: ignore[attr-defined]
+        return self._feed.scale if self._live() is not None else "linear"  # type: ignore[attr-defined]
 
     def _set_scale(self, value: str) -> None:
-        if self._feed is not None and value != self._get_scale():
+        if self._live() is not None and value != self._get_scale():
             self._feed.scale = value  # type: ignore[attr-defined]
 
     colourScale = Property(str, _get_scale, _set_scale, notify=colourScaleChanged)
@@ -340,29 +347,46 @@ class MapItem(QQuickPaintedItem):
         self._last = self._clock()
         self.renders += 1
         self._image = self._make_image()
-        self._drawn = self._feed.filled if self._feed is not None else 0  # type: ignore[attr-defined]
+        self._drawn = self._feed.filled if self._live() is not None else 0  # type: ignore[attr-defined]
         self._axes_now()
         self.update()
         self.redrawn.emit()
 
     def _make_image(self) -> QImage | None:
-        feed: Any = self._feed
+        """The picture over `self._buf`, one pixel a cell. Made again from every cell only when
+        the grid, the colour scale, its range or the theme changed; else just the cells
+        written since the last picture are painted into the kept bytes."""
+        feed: Any = self._live()
         if feed is None or feed.skipped or not feed.columns or not feed.rows:
+            if feed is not None:
+                feed.drop_changes()
+            self._buf = self._key = None
             return None
+        cols, rows = feed.columns, feed.rows
+        key = (feed.epoch, feed.scale, cols, rows, tuple(feed.zRange), self._dark)
+        if self._buf is not None and key == self._key:
+            self._paint_cells(feed, feed.take_changes())
+        else:
+            feed.drop_changes()
+            self.full_renders += 1
+            empty = bytes((*empty_colour(self._dark), 255))
+            self._buf = bytearray(empty * (cols * rows))
+            self._key = key
+            self._paint_cells(feed, feed.filled_cells())
+        return QImage(self._buf, cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
+
+    def _paint_cells(self, feed: Any, cells: Sequence[tuple[int, int, float]]) -> None:
         cols, rows = feed.columns, feed.rows
         table = _TABLES[feed.scale]
         top = STEPS - 1
         off = bytes((*off_colour(self._dark), 255))
-        buf = bytearray(bytes((*empty_colour(self._dark), 255)) * (cols * rows))
-        norm = feed.norm
-        for column, row, z in feed.filled_cells():
+        buf, norm = self._buf, feed.norm
+        for column, row, z in cells:
             t = norm(z)
             i = ((rows - 1 - row) * cols + column) * 4
-            buf[i : i + 4] = (
+            buf[i : i + 4] = (  # type: ignore[index]
                 off if t is None else table[min(top, max(0, int(t * top + 0.5)))]
             )
-        image = QImage(bytes(buf), cols, rows, cols * 4, QImage.Format.Format_RGBA8888)
-        return image.copy()  # the bytes are not ours to keep
 
     def paint(self, painter: QPainter) -> None:
         target = QRectF(0, 0, self.width(), self.height())
@@ -374,14 +398,14 @@ class MapItem(QQuickPaintedItem):
 
     def image(self) -> QImage:
         """The cells as they are (one pixel each, the top row last in y); for tests."""
-        return self._image if self._image is not None else QImage()
+        return self._image.copy() if self._image is not None else QImage()
 
     drawn = Property(int, lambda s: s._drawn, notify=redrawn)
 
     # --- what QML draws around the cells -------------------------------------------------------
 
     def _axes_now(self) -> None:
-        feed: Any = self._feed
+        feed: Any = self._live()
         found: dict[str, Any] = {
             "xTicks": [], "yTicks": [], "zTicks": [], "zRange": [],
             "xTitle": "", "yTitle": "", "zTitle": "",
@@ -424,7 +448,7 @@ class MapItem(QQuickPaintedItem):
     # --- the reading of a cell ------------------------------------------------------------------
 
     def _reading(self, column: int, row: int) -> dict[str, Any]:
-        feed: Any = self._feed
+        feed: Any = self._live()
         if feed is None:
             return {}
         cell = feed.at(column, row)
@@ -452,7 +476,7 @@ class MapItem(QQuickPaintedItem):
     def readingAt(self, fx: float, fy: float) -> dict[str, Any]:
         """The cell under a place of the picture: `fx` from the left edge, `fy` from the bottom
         edge (0..1); `{}` outside."""
-        feed: Any = self._feed
+        feed: Any = self._live()
         found = feed.atFraction(fx, fy) if feed is not None else {}
         return self._reading(found["column"], found["row"]) if found else {}
 

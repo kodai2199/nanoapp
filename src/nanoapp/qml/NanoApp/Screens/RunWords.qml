@@ -165,7 +165,10 @@ QtObject {
     // "Ids against Vg", "Ids, Ig against Vg": a plot named by the columns it draws (one name, or a list)
     // and the one it is drawn against.
     function plotTitle(ys, x) {
-        const names = [].concat(ys).reduce((joined, name) => qsTr("%1, %2").arg(joined).arg(name))
+        const list = [].concat(ys)
+        if (list.length === 0)
+            return ""
+        const names = list.reduce((joined, name) => qsTr("%1, %2").arg(joined).arg(name))
         return qsTr("%1 against %2").arg(names).arg(x)
     }
     // The curve of a family that holds the values past the 24th.
@@ -328,14 +331,14 @@ QtObject {
         return text + " " + prefix + unit
     }
 
-    // What a held channel is called: its role, or the channel when the role is one of a list ("sources[0]").
-    function heldName(role, channel) {
-        return role.indexOf("[") >= 0 && channel !== "" ? channel : role
+    // What a held channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
+    function heldName(role) {
+        return BenchWords.roleNameOf(Bench.roles, String(role))
     }
 
     // "gate held at 1.200 V" (a value the instrument would not tell: "gate held").
-    function heldText(role, channel, value, unit) {
-        const name = heldName(String(role), String(channel ?? ""))
+    function heldText(role, value, unit) {
+        const name = heldName(role)
         return typeof value === "number" && isFinite(value)
             ? qsTr("%1 held at %2").arg(name).arg(reading(value, unit ?? ""))
             : qsTr("%1 held").arg(name)
@@ -343,7 +346,7 @@ QtObject {
 
     // The channels a run left held (`Run.result.held`), for the result line.
     function heldList(held) {
-        return (held ?? []).map(item => heldText(item.role, item.channel, item.value, item.unit)).join(", ")
+        return (held ?? []).map(item => heldText(item.role, item.value, item.unit)).join(", ")
     }
 
     // What a finished action says (nothing for the ones that show themselves).

@@ -30,8 +30,8 @@ AppDialog {
     readonly property int waiting: root.facts.waiting ?? 0
     readonly property var heldRows: root.facts.held ?? []
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
-    // The roles the run uses that hold a channel, with the readings going down.
-    readonly property var used: Run.usedRoles.map(name => Bench.roles.find(item => item.name === name)).filter(item => item !== undefined && item.channel !== "")
+    // The entries of the roles the run uses that hold a channel (each place of a list role), with the readings going down.
+    readonly property var used: Run.usedRoles.map(name => Bench.roles.filter(item => item.role === name || item.name === name)).reduce((all, entries) => all.concat(entries), []).filter(item => item.channel !== "")
 
     function reading(entry): string {
         return (entry.readings ?? []).filter(item => item.value !== "–").map(item => item.value + " " + item.unit).join(" · ")

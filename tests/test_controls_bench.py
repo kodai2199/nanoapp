@@ -811,6 +811,7 @@ CHANNEL = """
             AppComboBox {
                 id: channelCombo
                 objectName: "channelCombo"; currentValue: "a"; Layout.fillWidth: true
+                onActivated: value => currentValue = value
                 model: [{ value: "a", text: "smu1 \\u00b7 channel a" }, { value: "b", text: "smu1 \\u00b7 channel b" }]
             }
             AppNumberField { objectName: "first"; label: "Maximum voltage"; unit: "V"; text: "25"; Layout.fillWidth: true }
@@ -1352,7 +1353,7 @@ COMBOS = """
             property var picked: []
             model: [{ value: "a", text: "smu1 \\u00b7 channel a" }, { value: "b", text: "smu1 \\u00b7 channel b" },
                     { value: "c", text: "smu2 \\u00b7 channel a" }]
-            onActivated: value => picked = picked.concat([value])
+            onActivated: value => { currentValue = value; picked = picked.concat([value]) }
         }
         AppComboBox {
             id: offCombo

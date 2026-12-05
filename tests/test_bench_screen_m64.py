@@ -13,6 +13,8 @@ from nanoapp import _bench_fake as fake
 from nanoapp_core.live import Problem, SearchView
 from nanoapp_core.search import Found
 from tests.bench_screen_support import Make, accessible, open_add, ready
+from tests.item_walk import walk
+from tests.test_guide_walk import on_a_role_card
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
@@ -28,6 +30,21 @@ def open_box(screen) -> None:
     screen.focus_on(screen.find("listAddBox"))
     screen.key(Qt.Key.Key_Return)
     screen.wait(lambda: screen.one("benchList").property("choosing"), "the open list")
+
+
+# the guide walk finds a role's card by the role's name, which the instrument's row shows too
+def test_a_role_name_is_a_tag_on_the_instrument_and_the_title_of_its_card(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen, fake.lists_view())
+    named = [
+        i
+        for i in walk(screen.root(), "the role name")
+        if i.isVisible() and i.property("text") == "Lock-in"
+    ]
+    # the tag in the instrument's channel row and the title of the card: only the card is a role card
+    assert len(named) >= 2
+    assert [on_a_role_card(i) for i in named].count(True) == 1
 
 
 # one instrument, once, with its channels under it
@@ -70,7 +87,7 @@ def test_a_card_says_its_kind_in_the_drivers_words_and_the_kind_name_when_none(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "kindLine") == ["Lock-in"]
+    assert texts(screen, "kindLine") == []  # the Lock-in card's title says it already
     # a kind the driver gives no label for shows under its own name, from the bridge
     assert texts(ready(bench_screen, fake.view(), project="p2"), "kindLine") == [
         "SourceMeter",
@@ -187,8 +204,8 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
         (
             "removeChannel",
             "held",
-            "sources[0] lockin1:aux1 0.5 V",
-        ): "Sources 1 is held at 0.5 V: zero it on the bench first.",
+            ("sources[0]", "lockin1:aux1", 0.5, "V"),
+        ): "Sources 1 is held at 0.500 V: zero it on the bench first.",
         (
             "removeChannel",
             "output-not-zero",
@@ -202,7 +219,9 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
         ("addChannel", "taken", "lockin"): "That channel is used by Lock-in.",
     }
     for (action, code, detail), sentence in said.items():
-        screen.bench.refused.emit(action, code, detail)
+        screen.bench.refused.emit(
+            action, code, list(detail) if isinstance(detail, tuple) else detail
+        )
         screen.wait(
             lambda s=sentence: screen.one("benchMessage").property("text") == s,
             sentence,

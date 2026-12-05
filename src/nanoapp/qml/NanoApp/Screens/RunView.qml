@@ -97,6 +97,17 @@ FocusScope {
         function onOpenedChanged() { root.saved = false }
         function onDone(action) { if (action === "setNotes") root.saved = true }
     }
+    // Alt+1 .. Alt+9 choose a plot from anywhere in the view, also from the notes field (which would type the digit)
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequence: "Alt+" + (index + 1)
+            autoRepeat: false
+            enabled: root.visible && Runs.plots.length > 1
+            onActivated: plotCard.choose(index)
+        }
+    }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
             exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))

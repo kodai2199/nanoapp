@@ -192,6 +192,27 @@ def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> Non
     assert page.texts("errorLine") == ["at least 0 s", "at least 0 s"]
 
 
+def test_a_group_the_person_folded_stays_folded_while_the_wrong_fields_stay_the_same(
+    experiments_screen: Make,
+) -> None:
+    screen, page = opened(experiments_screen)
+    page.run.setValue("tau", "-1")
+    until(lambda: "tau" in page.run.problems, what="the problem")
+    toggled(page, ["Show less", "Show less"])
+    screen.click(toggle(page, 1))
+    toggled(page, ["Show less", "Show more"])
+    page.run.setValue("harmonic", "0")  # another field goes wrong, in an open group
+    until(lambda: "harmonic" in page.run.problems, what="the other problem")
+    drawn(page)
+    assert "tau" in page.run.problems
+    assert folded(page) == ["Show less", "Show more"]
+    page.run.setValue("tau", "0.2")  # fixed ...
+    until(lambda: "tau" not in page.run.problems, what="fixed")
+    page.run.setValue("tau", "-3")  # ... and wrong again: a new wrong field
+    until(lambda: "tau" in page.run.problems, what="wrong again")
+    toggled(page, ["Show less", "Show less"])
+
+
 # 2. when
 
 
@@ -246,6 +267,21 @@ def test_a_choice_of_up_to_four_is_segmented_and_more_is_a_list(
     assert class_of(use).startswith("AppSegmented")
     assert class_of(shape).startswith("ComboBox")
     assert [m["text"] for m in use.property("model").toVariant()] == ["inner", "fixed"]
+
+
+def test_a_choice_list_follows_the_form_after_the_person_picked_in_it(
+    experiments_screen: Make,
+) -> None:
+    screen, page = opened(experiments_screen)
+    shape = page.inputs()[2]
+    screen.focus_on(shape)
+    screen.shown.key(Qt.Key.Key_Down)
+    until(lambda: page.run.values["shape"] == "b", what="the pick")
+    assert shape.property("currentValue") == "b"
+    page.run.defaults()  # the form puts its own value back
+    until(lambda: page.run.values["shape"] == "a", what="the default")
+    until(lambda: shape.property("currentValue") == "a", what="the box follows")
+    assert shape.property("currentText") == "a"
 
 
 def test_four_options_are_segmented_and_five_are_not(experiments_screen: Make) -> None:
@@ -394,6 +430,10 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     # the message and the button read one under the other, with no separator between
     message, button = screen.one("fileChanged"), screen.one("readAgainButton")
     assert button.rect_in(message).y() >= message.property("height")
+    # its text starts where the message's does (the box reaches out by its padding)
+    assert button.rect_in(message).x() + button.property(
+        "leftPadding"
+    ) == pytest.approx(0)
     screen.click(screen.one("readAgainButton"))
     until(
         lambda: (

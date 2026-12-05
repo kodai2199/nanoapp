@@ -42,7 +42,7 @@ FocusScope {
     // The role whose warning is open.
     property string warnRole
     readonly property var warnEntry: Bench.roles.find(entry => entry.name === warnRole)
-    readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments, Bench.roles)
+    readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments, Bench.roles, Bench.lists)
     // What the focused item is, by the name of the control (or of the component around it).
     readonly property string focusKind: kindOf(focused)
     // A channel box's list is open: its keys are the only ones that act.
@@ -101,7 +101,7 @@ FocusScope {
     readonly property bool preparing: Bench.instruments.some(item => item.state === "preparing")
     property real now: Bench.now()
     readonly property var notSafe: !Bench.active || Bench.closing || Bench.stuck || Bench.zeroing ? [] : Bench.notSafe
-    readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe)
+    readonly property var notSafeBanner: BenchWords.notSafeBanner(notSafe, Bench.roles)
     // The channels the bench set away from zero.
     readonly property var away: BenchWords.awayTexts(Bench.roles)
     // The refusal the banner shows: what was asked, why not, and the bench as it was then.
@@ -187,17 +187,22 @@ FocusScope {
     // The names of the list roles, kept in step with `Bench.lists`: a block stays (and keeps its focus) while
     // its channels come and go.
     function syncLists() {
-        const names = Object.keys(Bench.lists)
+        // in the order the experiments declare them (the map itself is alphabetical)
+        const names = Object.keys(Bench.lists).sort((a, b) => Bench.lists[a].order - Bench.lists[b].order)
         for (let i = listModel.count - 1; i >= 0; i--) {
             if (!names.includes(listModel.get(i).name))
                 listModel.remove(i)
         }
-        for (const name of names) {
-            let found = false
-            for (let i = 0; i < listModel.count; i++)
-                found = found || listModel.get(i).name === name
-            if (!found)
-                listModel.append({ name: name })
+        for (let place = 0; place < names.length; place++) {
+            let at = -1
+            for (let i = 0; i < listModel.count; i++) {
+                if (listModel.get(i).name === names[place])
+                    at = i
+            }
+            if (at < 0)
+                listModel.insert(place, { name: names[place] })
+            else if (at !== place)
+                listModel.move(at, place, 1)
         }
     }
 
@@ -820,7 +825,8 @@ FocusScope {
                         text: qsTr("Add instrument")
                         keys: [KeyLabels.ctrlI]
                         enabled: !root.inRun
-                        implicitHeight: Theme.instrumentCardHeight
+                        // After a full-width card the tile is one line, as wide as it.
+                        implicitHeight: grid.trailingWide ? Theme.controlHeight + Theme.space4 : Theme.instrumentCardHeight
                         onClicked: root.openAdd()
                     }
                 }

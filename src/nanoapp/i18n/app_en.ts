@@ -66,6 +66,13 @@
         <source>Curves</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>+%n more</source>
+        <translation>
+            <numerusform>+%n more</numerusform>
+            <numerusform>+%n more</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>AppLogView</name>
@@ -293,6 +300,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Zero %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -320,7 +331,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Limits</source>
+        <source>Edit limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -805,6 +816,10 @@
     </message>
     <message>
         <source>%1 is not at zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs at least %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1505,6 +1520,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>No free channel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>None</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1824,6 +1843,10 @@
     </message>
     <message>
         <source>%1 held</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to confirm</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3373,10 +3396,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is held at %2 %3: zero it on the bench first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Bring outputs to zero first.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3494,6 +3513,14 @@
     </message>
     <message>
         <source>Choose a model first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is held at %2: zero it on the bench first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is held: zero it on the bench first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

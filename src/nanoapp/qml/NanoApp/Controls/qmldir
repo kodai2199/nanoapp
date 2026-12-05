@@ -15,6 +15,7 @@ AppBusy 1.0 AppBusy.qml
 AppToolTip 1.0 AppToolTip.qml
 AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
+internal TickProbe TickProbe.qml
 AppScrollBar 1.0 AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
 AppMark 1.0 AppMark.qml

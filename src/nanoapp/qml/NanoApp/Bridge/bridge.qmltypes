@@ -317,7 +317,7 @@ Module {
             name: "refused"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
+            Parameter { name: "arg3"; type: "QVariant" }
         }
         Signal { name: "left" }
         Signal { name: "leaveStuck" }
@@ -643,8 +643,9 @@ Module {
         Property { name: "leaveReason"; type: "QString"; notify: "leaveReasonChanged"; index: 37; isReadonly: true }
         Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 38; isReadonly: true }
         Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 39; isReadonly: true }
-        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 40; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 41; isReadonly: true; isConstant: true }
+        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 40; isReadonly: true }
+        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 41; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 42; isReadonly: true; isConstant: true }
         Signal { name: "experimentChanged" }
         Signal { name: "valuesChanged" }
         Signal { name: "problemsChanged" }
@@ -698,6 +699,7 @@ Module {
         Signal { name: "leaveReasonChanged" }
         Signal { name: "confirmingChanged" }
         Signal { name: "confirmationChanged" }
+        Signal { name: "confirmReadyChanged" }
         Signal { name: "filesChanged" }
         Method {
             name: "addPick"

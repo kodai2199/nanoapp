@@ -750,6 +750,8 @@ def lists_empty_view() -> BenchView:
     )
     return replace(
         lists_view(),
+        ready=False,
+        waiting=(Reason("short", "sources"),),
         roles=(lockin_ref(), empty),
         lists=(
             ListView(

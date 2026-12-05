@@ -119,13 +119,14 @@ Rectangle {
         height: parent.height
         spacing: 0
 
-        // chooser and switch on one row; the switch goes under the chooser when the two do not fit
+        // chooser and switch on one row (the spacer between them takes a gap too); the switch goes under the chooser when the two do not fit
         GridLayout {
             id: header
+            objectName: "plotHeader"
             // what shares the row with the chooser: the switch, or the idle note
             readonly property real sideWidth: switches.visible ? switches.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
             readonly property bool wrapped: chooser.visible && sideWidth > 0
-                && chooser.implicitWidth + columnSpacing + sideWidth > column.width - Theme.space3 * 2
+                && chooser.implicitWidth + columnSpacing * 2 + sideWidth > column.width - Theme.space3 * 2
             visible: root.plots.length > 1 || root.chosen !== null || root.idle
             columns: wrapped ? 1 : 5
             columnSpacing: Theme.space3
@@ -168,11 +169,17 @@ Rectangle {
                 text: root.idleText
                 role: "muted"
             }
-            Row {
+            RowLayout {
                 id: switches
                 visible: root.chosen !== null && !root.idle
-                spacing: Theme.space4
+                spacing: 0
+                // wrapped under the chooser it takes the row, and the switches go to the card's right edge
+                Layout.fillWidth: header.wrapped
+                Layout.minimumWidth: 0
                 Layout.alignment: Qt.AlignRight
+                Item {
+                    Layout.fillWidth: true
+                }
                 // only a plot whose declaration has a log x axis can turn it off and on again
                 AppSwitch {
                     id: logXSwitch
@@ -192,6 +199,7 @@ Rectangle {
                     id: logSwitch
                     objectName: "logSwitch"
                     visible: root.chosen !== null && !root.idle && !root.isMap
+                    Layout.leftMargin: logXSwitch.visible ? Theme.space4 : 0
                     label: logXSwitch.visible ? qsTr("Logarithmic y axis") : qsTr("Logarithmic scale")
                     labelBefore: true
                     keys: [KeyLabels.l]
@@ -205,6 +213,7 @@ Rectangle {
             }
         }
         Rectangle {
+            objectName: "resultRule"
             implicitHeight: Theme.focusWidth
             color: root.idle || root.going ? Theme.divider : root.resultTone === "done" ? Theme.success : root.resultTone === "stopped" ? Theme.warning : Theme.danger
             Layout.fillWidth: true

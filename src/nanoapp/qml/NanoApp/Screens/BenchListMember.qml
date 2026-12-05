@@ -21,10 +21,12 @@ ColumnLayout {
     readonly property int count: Bench.lists[root.listRole]?.count ?? 0
     // The limit fields: open when they need doing as the row arrives (none, incomplete, refused), or when asked; they
     // then stay until Done, so the field being typed in never goes when its limits become complete.
-    property bool asked: false
+    // Which channels have them open is the list's to keep (`openChannels`, by channel): the editor belongs to the
+    // channel, so it follows a move and is not handed on to the one that slides up after a take-off.
+    property var openChannels: ({})
     readonly property bool needsLimits: root.member && !root.entry.accepted
         && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete" || root.entry.limits.some(item => item.error !== ""))
-    readonly property bool open: root.asked
+    readonly property bool open: root.entry.channel !== "" && root.openChannels[root.entry.channel] === true
     readonly property bool hot: hover.hovered || root.activeFocus || root.within
     readonly property bool within: Window.window !== null && holdsFocus(Window.window.activeFocusItem)
     readonly property alias limitRow: limitRow
@@ -33,6 +35,8 @@ ColumnLayout {
 
     // Alt+Up and Alt+Down moved it to place `to`.
     signal moved(string role, int to)
+    // The limit fields of `channel` opened or closed.
+    signal openRequested(string channel, bool open)
     // Take off asked.
     signal removed(string role)
     // Work without limits asked for this channel.
@@ -73,11 +77,11 @@ ColumnLayout {
     spacing: 0
     onMemberChanged: {
         if (root.member && root.needsLimits)
-            root.asked = true
+            root.openRequested(root.entry.channel, true)
     }
     Component.onCompleted: {
         if (root.member && root.needsLimits)
-            root.asked = true
+            root.openRequested(root.entry.channel, true)
     }
     Keys.onPressed: event => {
         if (root.member && (event.modifiers & Qt.AltModifier) && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
@@ -144,17 +148,25 @@ ColumnLayout {
             Layout.minimumWidth: implicitWidth
             Layout.alignment: Qt.AlignVCenter
         }
-        AppButton {
-            id: zeroButton
-
-            objectName: "memberZero"
-            visible: !!root.entry.held
-            text: qsTr("Zero")
-            small: true
-            enabled: !root.locked && !Bench.zeroing
+        // The Zero slot is there on every row, so the readings end at the same edge whether a run left this one held or not.
+        Item {
+            implicitWidth: zeroButton.implicitWidth
+            implicitHeight: zeroButton.implicitHeight
             Layout.minimumWidth: implicitWidth
-            Accessible.name: qsTr("Zero %1").arg(BenchWords.roleName(root.entry))
-            onClicked: Bench.stop(root.entry.name)
+            Layout.alignment: Qt.AlignVCenter
+
+            AppButton {
+                id: zeroButton
+
+                objectName: "memberZero"
+                visible: !!root.entry.held
+                text: qsTr("Zero")
+                small: true
+                enabled: !root.locked && !Bench.zeroing
+                anchors.verticalCenter: parent.verticalCenter
+                Accessible.name: qsTr("Zero %1").arg(BenchWords.roleName(root.entry))
+                onClicked: Bench.stop(root.entry.name)
+            }
         }
         RowLayout {
             spacing: 0
@@ -185,12 +197,12 @@ ColumnLayout {
             id: editButton
 
             objectName: "editLimits"
-            text: root.open ? qsTr("Done") : qsTr("Limits")
+            text: root.open ? qsTr("Done") : qsTr("Edit limits")
             small: true
             variant: "quiet"
             Layout.minimumWidth: implicitWidth
             Accessible.name: qsTr("Limits of %1").arg(BenchWords.roleName(root.entry))
-            onClicked: root.asked = !root.asked
+            onClicked: root.openRequested(root.entry.channel, !root.open)
         }
         AppIconButton {
             id: removeButton

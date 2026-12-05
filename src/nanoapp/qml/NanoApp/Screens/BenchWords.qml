@@ -169,7 +169,8 @@ QtObject {
         case "step_delay":
             return qsTr("Wait between steps")
         default:
-            return name
+            // a limit the author gave no label: its name as words ("max_frequency" -> "Max frequency")
+            return name.length > 0 ? (name.charAt(0).toUpperCase() + name.slice(1)).split("_").join(" ") : name
         }
     }
 
@@ -332,7 +333,7 @@ QtObject {
 
     // The header's reasons, in words, from `Bench.waiting` (`instruments` says which are not reachable, `roles`
     // why an instrument is missing).
-    function waitingTexts(waiting, instruments, roles) {
+    function waitingTexts(waiting, instruments, roles, lists) {
         const lost = []
         const silent = []
         const parts = []
@@ -369,7 +370,11 @@ QtObject {
             case "not-safe":
                 parts.push(qsTr("%1 is not at zero").arg(roleNameOf(roles, reason.role)))
                 break
-            case "zeroing":
+            case "short":
+            // a list role below its minimum: the list's own label, and how many it wants at least
+            parts.push(qsTr("%1 needs at least %2").arg(lists?.[reason.role]?.label ?? roleNameOf(roles, reason.role)).arg(lists?.[reason.role]?.min ?? 1))
+            break
+        case "zeroing":
                 parts.push(qsTr("bringing outputs to zero"))
                 break
             case "paused":
@@ -517,7 +522,7 @@ QtObject {
     }
 
     // The not-safe banner: what is wrong, and for the instruments that came back, what to do.
-    function notSafeBanner(items) {
+    function notSafeBanner(items, roles) {
         const back = []
         const rest = []
         for (const item of items) {
@@ -526,7 +531,7 @@ QtObject {
                 if (!back.includes(name))
                     back.push(name)
             } else {
-                rest.push(notSafe(item))
+                rest.push(notSafe(item, roles))
             }
         }
         const sentences = rest.length > 0 ? [rest.join("; ")] : []

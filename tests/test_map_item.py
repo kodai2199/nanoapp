@@ -393,3 +393,202 @@ def test_can_log_says_whether_any_cell_is_above_zero(qapp: Any) -> None:
     assert not feed.canLog
     feed.clear()
     assert not feed.canLog
+
+
+# M6.4 fix 78d D1: a narrow range keeps digits until its two ends read differently
+
+
+@pytest.mark.parametrize(
+    ("lo", "hi", "unit", "labels"),
+    [
+        (300.1, 300.4, "K", ["300.1", "300.4"]),
+        (100.01, 100.04, "Ω", ["100.01", "100.04"]),
+        (1.0001, 1.0002, "V", ["1.0001", "1.0002"]),
+        (300.0, 300.4, "K", ["300.0", "300.4"]),
+        (-300.4, 300.4, "K", ["-300", "0", "300"]),
+    ],
+)
+def test_the_colour_bars_ends_always_read_differently(
+    lo: float, hi: float, unit: str, labels: list[str]
+) -> None:
+    scale = "symmetric" if lo < 0 else "linear"
+    assert [t["label"] for t in bar_ticks(lo, hi, scale, unit)] == labels
+
+
+# M6.4 fix 78d D8: the item survives a feed deleted under it
+
+
+def test_a_deleted_feed_lets_the_item_go_on(qapp: Any) -> None:
+    import shiboken6
+
+    feed = MapFeed("linear", [0.0, 1.0], [0.0, 1.0])
+    fill(feed, [(0.0, 0.0, 1.0)])
+    feed.flush()
+    item = item_of(feed)
+    assert item.drawn == 1
+    shiboken6.delete(feed)
+    assert item.feed is None  # let go when its feed went
+    item.render()  # a render with no feed is the empty picture
+    assert item.drawn == 0 and item.zTicks == []
+    assert item.colourScale == "linear" and item.reading(0, 0) == {}
+    other = MapFeed("linear", [0.0, 1.0], [0.0, 1.0])
+    fill(other, [(1.0, 1.0, 2.0)])
+    item.feed = other
+    assert item.feed is other and item.drawn == 1
+
+
+def test_setting_a_new_feed_when_the_old_one_is_already_deleted_does_not_raise(
+    qapp: Any,
+) -> None:
+    import shiboken6
+
+    feed = MapFeed("linear", [0.0], [0.0])
+    item = item_of(feed)
+    item._feed = feed  # as if its `destroyed` had not been heard yet
+    shiboken6.delete(feed)
+    item._feed = feed
+    item.feed = None
+    assert item.feed is None
+
+
+# M6.4 fix 78d D12: a big map paints only the cells that changed
+
+
+def _ramp(n: int) -> tuple[list[float], list[float]]:
+    return [i * 0.01 for i in range(n)], [j * 0.1 for j in range(n)]
+
+
+def test_the_feeds_range_follows_every_way_a_cell_is_written(qapp: Any) -> None:
+    import random
+
+    rng = random.Random(7)
+    feed = MapFeed("linear", [0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
+    cells: dict[tuple[float, float], float] = {}
+    for _ in range(400):
+        x, y = float(rng.randrange(3)), float(rng.randrange(3))
+        z = rng.choice([-5.0, -1.0, 0.0, 0.5, 2.0, 7.0, rng.uniform(-9, 9)])
+        feed.append([x], [y], [z])
+        cells[(x, y)] = z  # overwrites included
+        values = list(cells.values())
+        positive = [v for v in values if v > 0]
+        feed.scale = rng.choice(["linear", "log", "symmetric"])
+        want = {
+            "linear": [min(values), max(values)],
+            "log": [min(positive), max(positive)] if positive else [],
+            "symmetric": [
+                -max(abs(v) for v in values) or -1.0,
+                max(abs(v) for v in values) or 1.0,
+            ],
+        }[feed.scale]
+        assert list(feed.zRange) == want
+        assert feed.hidden == (
+            len(values) - len(positive) if feed.scale == "log" else 0
+        )
+        assert feed.canLog == bool(positive)
+
+
+def test_the_feed_hands_over_only_the_cells_written_since(qapp: Any) -> None:
+    feed = MapFeed("linear", [0.0, 1.0], [0.0, 1.0])
+    feed.append([0.0, 1.0], [0.0, 1.0], [1.0, 2.0])
+    assert sorted(feed.take_changes()) == [(0, 0, 1.0), (1, 1, 2.0)]
+    assert feed.take_changes() == []
+    feed.append([1.0, 1.0], [0.0, 0.0], [3.0, 4.0])  # one cell, twice
+    assert feed.take_changes() == [(1, 0, 4.0)]
+    epoch = feed.epoch
+    feed.append([0.0], [0.0], [5.0])
+    assert feed.epoch == epoch  # a declared grid never changes
+    grown = MapFeed("linear")
+    grown.append([0.0], [0.0], [1.0])
+    before = grown.epoch
+    grown.append([1.0], [0.0], [1.0])
+    assert grown.epoch > before  # a new axis value is a grid change
+
+
+def test_painting_only_the_changes_gives_the_same_picture_as_a_full_one(
+    qapp: Any,
+) -> None:
+    xs, ys = _ramp(30)
+    feed = MapFeed("linear", xs, ys)
+    item = item_of(feed)
+    pinned = {(xs[0], ys[0]), (xs[-1], ys[-1])}  # the range's two ends stay as they are
+    fill(feed, [(xs[0], ys[0], 0.0), (xs[-1], ys[-1], 1.0)])
+    feed.flush()
+    item.render()
+    full = item.full_renders
+    for step in range(5):
+        batch = [
+            (xs[(7 * step + k) % 30], ys[(3 * step + k) % 30], (k % 10) / 10)
+            for k in range(40)
+        ]
+        fill(feed, [c for c in batch if (c[0], c[1]) not in pinned])
+        feed.flush()
+        item.render()
+    assert (
+        item.full_renders == full
+    )  # the range stayed, the grid too: only changes painted
+    fresh = item_of(feed)
+    assert item.image() == fresh.image()
+
+
+@pytest.mark.parametrize("change", ["range", "scale", "dark", "grid"])
+def test_a_new_range_scale_theme_or_grid_makes_the_picture_again(
+    qapp: Any, change: str
+) -> None:
+    xs, ys = _ramp(4)
+    feed = MapFeed(
+        "linear", None if change == "grid" else xs, None if change == "grid" else ys
+    )
+    item = item_of(feed)
+    fill(feed, [(xs[0], ys[0], 1.0), (xs[1], ys[1], 2.0)])
+    feed.flush()
+    item.render()
+    full = item.full_renders
+    if change == "range":
+        fill(feed, [(xs[2], ys[2], 9.0)])
+    elif change == "scale":
+        feed.scale = "symmetric"
+    elif change == "dark":
+        item.dark = True
+    else:
+        fill(feed, [(xs[3], ys[3], 1.5)])
+    feed.flush()
+    item.render()
+    assert item.full_renders == full + 1
+    assert item.image() == item_of(feed, dark=change == "dark").image()
+
+
+def test_a_400_by_400_fill_costs_each_update_little(qapp: Any) -> None:
+    import random
+
+    n = 400
+    xs, ys = _ramp(n)
+    rng = random.Random(3)
+    feed = MapFeed("linear", xs, ys)
+    item = item_of(feed)
+    fill(
+        feed, [(xs[0], ys[0], 0.0), (xs[1], ys[0], 1.0)]
+    )  # the range, once and for all
+    feed.flush()
+    item.render()
+    full = item.full_renders
+    spent: list[float] = []
+    cells = [
+        (xs[i], ys[j])
+        for j in range(n)
+        for i in range(n)
+        if (i, j) not in ((0, 0), (1, 0))
+    ]
+    for start in range(0, len(cells), 300):
+        batch = [(x, y, rng.random()) for x, y in cells[start : start + 300]]
+        began = time.perf_counter()
+        fill(feed, batch)
+        feed.flush()
+        item.render()
+        spent.append(time.perf_counter() - began)
+    assert item.full_renders == full  # never again from every cell
+    assert feed.filled == 160_000
+    spent.sort()
+    assert (
+        spent[len(spent) // 2] < 0.015
+    )  # the median update; the old rebuild took 70-100 ms
+    assert spent[-1] < 0.1  # and none stalls

@@ -15,8 +15,8 @@ AppDialog {
 
     objectName: "beforeRunDialog"
 
-    // The lines are not in yet: the plugin's worker is still making them.
-    readonly property bool waiting: Run.confirming && Run.confirmation.length === 0
+    // The lines are not in yet: the plugin's worker is still making them (an empty answer is an answer).
+    readonly property bool waiting: Run.confirming && !Run.confirmReady
 
     title: qsTr("Before this run")
     // Never on Start: a plain Enter on the dialog does nothing, a keyboard user Tabs to Start.
@@ -78,6 +78,15 @@ AppDialog {
             Layout.minimumWidth: 0
         }
     }
+    AppLabel {
+        objectName: "confirmNone"
+        visible: Run.confirming && Run.confirmReady && Run.confirmation.length === 0
+        text: ExperimentWords.nothingToConfirm()
+        color: Theme.textSecondary
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
     Repeater {
         model: Run.confirmation
 
@@ -86,6 +95,7 @@ AppDialog {
 
             objectName: "confirmLine"
             text: modelData
+            textFormat: Text.PlainText  // a plugin's words, not markup
             wrap: true
             Layout.fillWidth: true
             Layout.minimumWidth: 0

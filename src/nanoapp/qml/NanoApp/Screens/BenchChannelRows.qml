@@ -64,8 +64,10 @@ ColumnLayout {
             readonly property var bound: Bench.roles.find(entry => entry.channel === line.value)
             readonly property var held: line.bound && line.bound.held ? line.bound.held : null
             readonly property var parts: line.bound ? BenchWords.readingsSi(line.bound.readingsSi) : []
-            // The longest start of the readings that fits the column, whole readings only; the rest in the tooltip.
-            readonly property var prefixes: line.parts.map((item, at) => line.parts.slice(0, at + 1).join(" · "))
+            // The longest start of the readings that fits the column, whole readings only, saying how many it leaves
+            // out ("x 1.20 mV · y 300 µV +2"); all of them are in the tooltip.
+            readonly property var prefixes: line.parts.map((item, at) => line.parts.slice(0, at + 1).join(" · ")
+                + (at < line.parts.length - 1 ? " " + qsTr("+%1").arg(line.parts.length - 1 - at) : ""))
             readonly property int fitting: {
                 let count = 0
                 for (let i = 0; line.widthsReady && i < fits.count; i++) {
@@ -75,6 +77,9 @@ ColumnLayout {
                 return Math.max(count, line.parts.length > 0 ? 1 : 0)
             }
             readonly property bool widthsReady: fits.count === line.prefixes.length
+            // What the reading cell keeps whatever the window: one whole reading (or the held line).
+            readonly property real readingFloor: line.held ? reading.implicitWidth
+                : line.widthsReady && fits.count > 0 ? (fits.itemAt(0) as AppLabel).implicitWidth : 0
             readonly property real idWidth: channelId.implicitWidth
             readonly property real kindsWidth: kinds.implicitWidth
             readonly property real roleWidth: roleTag.implicitWidth
@@ -102,6 +107,7 @@ ColumnLayout {
                     text: line.modelData.name
                     role: "strong"
                     Layout.preferredWidth: root.idWidth
+                    Layout.minimumWidth: root.idWidth
                     Layout.alignment: Qt.AlignVCenter
                 }
                 AppLabel {
@@ -110,12 +116,17 @@ ColumnLayout {
                     objectName: "channelKinds"
                     text: BenchWords.kindsText(line.modelData)
                     role: "detail"
+                    // Shrinks (and elides) before the reading does; never wider than the widest label.
+                    Layout.fillWidth: true
                     Layout.preferredWidth: root.kindsWidth
+                    Layout.maximumWidth: root.kindsWidth
+                    Layout.minimumWidth: 0
                     Layout.alignment: Qt.AlignVCenter
                 }
                 Item {
                     implicitHeight: Theme.tagHeight
                     Layout.preferredWidth: root.roleWidth
+                    Layout.minimumWidth: root.roleWidth
                     Layout.alignment: Qt.AlignVCenter
 
                     AppTag {
@@ -132,7 +143,7 @@ ColumnLayout {
 
                     implicitHeight: reading.implicitHeight
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
+                    Layout.minimumWidth: line.readingFloor
                     Layout.alignment: Qt.AlignVCenter
 
                     // What each start of the readings would measure, to count how many fit.
@@ -142,12 +153,14 @@ ColumnLayout {
                         Repeater {
                             id: fits
 
-                            model: line.prefixes
+                            // A count, not the array: a new reading changes the texts and keeps the labels.
+                            model: line.prefixes.length
 
                             AppLabel {
-                                required property string modelData
+                                required property int index
 
-                                text: modelData
+                                objectName: "readingFit"
+                                text: line.prefixes[index] ?? ""
                             }
                         }
                     }
@@ -173,6 +186,7 @@ ColumnLayout {
                 Item {
                     implicitHeight: zeroHeld.implicitHeight
                     Layout.preferredWidth: root.actionWidth
+                    Layout.minimumWidth: root.actionWidth
                     Layout.alignment: Qt.AlignVCenter
 
                     AppButton {

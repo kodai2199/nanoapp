@@ -36,7 +36,6 @@ AppDialog {
         valuesField.text = ""
         root.waitBetween = false
         root.parameter = root.choices.length > 0 ? root.choices[0].value : ""
-        parameterBox.currentValue = root.parameter
     }
 
     AppComboBox {

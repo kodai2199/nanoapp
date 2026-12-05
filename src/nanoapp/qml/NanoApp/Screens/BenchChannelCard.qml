@@ -25,6 +25,8 @@ AppChannelCard {
     readonly property alias setButton: setButton
     readonly property alias warnButton: warnButton
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
+    // The channel has nothing to set (a lock-in's reading): its readings are named and scaled, and there is no Set row.
+    readonly property bool readOnly: entry.cannotSetWhy === "no-setting"
     // The role asks to be set without limits (the screen opens its warning).
     signal warnRequested(string role)
     // a channel of a list role is at its place `index`; Alt+Up and Alt+Down moved it to `to`.
@@ -136,6 +138,8 @@ AppChannelCard {
     AppLabel {
         objectName: "kindLine"
         text: root.entry.kindLabel
+        // The title says it already for a role named after its kind.
+        visible: text !== "" && text !== root.title
         role: "detail"
         Layout.fillWidth: true
     }
@@ -181,9 +185,8 @@ AppChannelCard {
             const step = at > from ? 1 : -1
             while (at >= 0 && at < root.choices.length && root.choices[at].taken)
                 at += step
-            if (at < 0 || at >= root.choices.length || root.choices[at].value === root.entry.channel)
-                choice.currentValue = root.entry.channel
-            else
+            // No free channel that way, or the same one: nothing is bound; the box goes back to the bench's channel by itself.
+            if (at >= 0 && at < root.choices.length && root.choices[at].value !== root.entry.channel)
                 Bench.bind(root.entry.name, root.choices[at].value)
         }
         Layout.fillWidth: true
@@ -255,7 +258,7 @@ AppChannelCard {
 
         // The readings never elide: when they and the "Set to" controls do not fit on one row, the controls
         // go to a second row under them.
-        readonly property bool sideBySide: readingsRow.implicitWidth + controls.implicitWidth + columnSpacing <= width
+        readonly property bool sideBySide: controls.visible && readingsRow.implicitWidth + controls.implicitWidth + columnSpacing <= width
 
         columns: sideBySide ? 2 : 1
         columnSpacing: Theme.space3
@@ -276,17 +279,19 @@ AppChannelCard {
                 Layout.minimumWidth: 0
 
                 Repeater {
-                    model: Math.max(2, root.entry.readings.length)
+                    model: root.readOnly ? root.entry.readingsSi.length : Math.max(2, root.entry.readings.length)
 
                     AppReading {
                         id: reading
                         objectName: "reading"
                         required property int index
                         readonly property var shown: reading.index < root.entry.readings.length ? root.entry.readings[reading.index] : undefined
-                        label: BenchWords.readingLabel(reading.shown, reading.index)
-                    value: reading.shown ? reading.shown.value : "–"
-                        unit: reading.shown && reading.shown.value !== "–" ? reading.shown.unit : ""
-                        muted: !reading.shown || reading.shown.value === "–"
+                        // Named and scaled as the instrument's rows do when there is no setting to tell set from measured.
+                        readonly property var named: root.readOnly ? root.entry.readingsSi[reading.index] : undefined
+                        label: reading.named ? reading.named.name : BenchWords.readingLabel(reading.shown, reading.index)
+                        value: reading.named ? reading.named.value : reading.shown ? reading.shown.value : "–"
+                        unit: reading.named ? reading.named.unit : reading.shown && reading.shown.value !== "–" ? reading.shown.unit : ""
+                        muted: !(reading.named ?? reading.shown) || (reading.named ?? reading.shown).value === "–"
                     }
                 }
                 Item {
@@ -307,6 +312,7 @@ AppChannelCard {
         }
         RowLayout {
             id: controls
+            visible: !root.readOnly
             spacing: Theme.space2
             Layout.alignment: Qt.AlignTop
 

@@ -253,7 +253,9 @@ Control {
             id: graph
             objectName: "graph"
             anchors.fill: parent
-            marginLeft: Theme.space7 + Theme.space2
+            // the widest y label and the rotated title (its right edge at space3 + half its height) side by side
+            marginLeft: Math.max(Theme.space7 + Theme.space2,
+                Math.ceil(Theme.space3 + yTitle.height / 2) + Theme.space1 + yProbe.widest + Theme.space2)
             marginRight: root.legendShown ? legend.width + Theme.space5 : Theme.space4
             marginTop: Theme.space3
             marginBottom: Theme.space7
@@ -290,6 +292,11 @@ Control {
                 backgroundColor: Theme.clear
                 seriesColors: [Theme.accent]
             }
+        }
+
+        TickProbe {
+            id: yProbe
+            labels: root.feed ? root.feed.yTicks : []
         }
 
         // grid and ticks
@@ -331,6 +338,7 @@ Control {
                     color: Theme.divider
                 }
                 Text {
+                    objectName: "yLabel"
                     x: root.area.x - width - Theme.space2
                     y: yTick.at - height / 2
                     text: yTick.modelData.label
@@ -370,6 +378,7 @@ Control {
             font.pixelSize: Theme.textDetail
         }
         Text {
+            id: yTitle
             objectName: "yTitle"
             x: Theme.space3 - width / 2
             y: root.area.y + (root.area.height - height) / 2
@@ -496,6 +505,10 @@ Control {
             y: root.area.y
             width: root.area.width
             height: root.area.height
+            // a click gives the plot the keys
+            TapHandler {
+                onTapped: root.forceActiveFocus(Qt.MouseFocusReason)
+            }
             HoverHandler {
                 id: hover
                 onPointChanged: {

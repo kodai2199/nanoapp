@@ -148,6 +148,7 @@ RowControl {
 
                     objectName: "summaryLine"
                     text: modelData
+                    textFormat: Text.PlainText  // a plugin's words, not markup
                     role: "detail"
                     color: Theme.textSecondary
                     wrap: true
@@ -155,16 +156,16 @@ RowControl {
                     Layout.minimumWidth: 0
                 }
             }
-            AppLabel {
+            // A button: a Tab stop, with a name for a screen reader; Space and Enter act.
+            AppButton {
                 objectName: "summaryMore"
                 visible: root.confirmation.length > 1
                 text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more")
-                role: "detail"
-                color: Theme.accentText
-                font.weight: Theme.weightBold
-                TapHandler {
-                    onTapped: root.summaryOpen = !root.summaryOpen
-                }
+                variant: "quiet"
+                small: true
+                Layout.fillWidth: false
+                Layout.leftMargin: -leftPadding
+                onClicked: root.summaryOpen = !root.summaryOpen
             }
         }
         Flow {

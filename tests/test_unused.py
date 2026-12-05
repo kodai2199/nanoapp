@@ -73,7 +73,7 @@ for _member in (
 
 for _member in (
     "feed colourScale dark xTicks yTicks zTicks zRange xTitle yTitle zTitle render "
-    "reading readingAt"
+    "reading readingAt drawn"
 ).split():
     MEMBERS[f"MapItem.{_member}"] = (
         "MapItem is made in QML by AppMap, which reads it through its id (M6.4 step 8)"

@@ -50,7 +50,7 @@ def test_a_held_channel_alone_asks_and_lists_it(experiments_screen: Make) -> Non
     assert not present(screen, "leavingRun") and not present(screen, "leavingQueue")
     assert "1 channel" in says(screen, "leavingHeld")
     assert "zero" in says(screen, "leavingHeld")
-    assert says(screen, "leavingHeldRow") == "lockin1:aux1 held at 0.500 V"
+    assert says(screen, "leavingHeldRow") == "Sources 1 held at 0.500 V"
     assert screen.one("leavingConfirm").property("text") == "Leave"
     assert screen.one("leavingStay").property("text") == "Stay"
     assert screen.focus_name() == "leavingStay"

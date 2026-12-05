@@ -491,7 +491,7 @@ def arrange(spec, by_role: dict) -> dict:
 
 
 def play(
-    spec, values, ports, control, sink, result, stop_after=None, form=None
+    spec, values, ports, control, sink, result, stop_after=None, form=None, layout=None
 ) -> bool:
     """Run ``spec.func`` on the calling thread and settle ``result.state`` and ``.error``.
 
@@ -504,15 +504,17 @@ def play(
 
     When the spec has a ``layout`` function it is called once, with ``form``, before the
     function: the columns of the run come from it, ``sink.layout`` is told, and a refusal
-    fails the run before any instrument call.
+    fails the run before any instrument call. A caller that has already run it (``_vet``)
+    passes the checked ``Layout`` as ``layout``, and it is not called again.
     """
     error = None
     try:
         columns, log_columns = spec.columns, spec.log_columns
         if spec.layout is not None:
-            if form is None:
-                form = build_form(spec, values, None)
-            layout = run_layout(spec, form)
+            if layout is None:
+                if form is None:
+                    form = build_form(spec, values, None)
+                layout = run_layout(spec, form)
             columns, _labels, _plots, log_columns = layout_parts(layout)
             sink.layout(layout)
         run = Run(control, columns, sink, stop_after, log_columns)
@@ -583,27 +585,33 @@ def _roles_data(spec, bindings) -> dict:
     return data
 
 
-def _vet(spec, form, result) -> bool:
-    """Run the experiment's ``check``; False (with ``result`` failed) if it refuses the run.
+def _vet(spec, form, result) -> tuple:
+    """Run ``check`` and ``layout``: ``(ok, layout)``; not ok (``result`` failed) if refused.
 
-    A problem it finds, or an error in the author's check, fails the run before any
-    instrument call, as the worker's ``start`` does.
+    A problem the check finds, or an error in the author's check or layout, fails the run
+    before any instrument call, as the worker's ``start`` does. ``layout`` is the checked
+    ``Layout`` (None without a layout function): ``play`` uses it, so the author's function
+    runs once per run.
     """
-    if spec.check is None:
-        return True
+    layout = None
     try:
-        problems = run_check(spec, form)
+        if spec.check is not None:
+            problems = run_check(spec, form)
+        else:
+            problems = []
+        if not problems and spec.layout is not None:
+            layout = run_layout(spec, form)
     except PluginError as exc:
         result.state, result.error = "failed", exc.error
-        return False
+        return False, None
     if problems:
         shown = "; ".join(f"{p['field']}: {plain(p['message'])}" for p in problems)
         file, line = _where(spec.check)
         message = f"the form has problems: {shown}"
         result.state, result.problems = "failed", problems
         result.error = RunError("ParameterError", message, file, line, message)
-        return False
-    return True
+        return False, None
+    return True, layout
 
 
 def execute(
@@ -655,7 +663,8 @@ def execute(
     result = Result()
     sink = _Sink(result, on_event)
     try:
-        if not _vet(spec, form, result):
+        ok, layout = _vet(spec, form, result)
+        if not ok:
             return result
         links = [Link(binding, control, sink) for binding in bindings]
         by_role = {}
@@ -678,6 +687,7 @@ def execute(
             result,
             stop_after,
             form,
+            layout,
         )
 
         control.disarm()

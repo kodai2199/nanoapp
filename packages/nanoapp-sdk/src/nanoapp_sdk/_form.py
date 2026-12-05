@@ -84,12 +84,17 @@ class Form:
     ``field(name)`` is the key to give ``check`` for a parameter or a role.
     """
 
-    def __init__(self, values: dict, roles: dict):
+    def __init__(self, values: dict, roles: dict, hidden=()):
         self._values = {**values, **roles}
         self._keys = set(self._values)
+        self._hidden = set(hidden)  # fields the form does not show: no problem on them
         for entry in roles.values():
             for one in entry if isinstance(entry, list) else [entry]:
                 if one is not None:
+                    shown = getattr(one.settings, "__dict__", {})
+                    self._hidden.update(
+                        one.field(s) for s in one._fields if s not in shown
+                    )
                     self._keys.update(
                         [one.field(), *(one.field(s) for s in one._fields)]
                     )
@@ -261,7 +266,8 @@ def collect_form(spec, values, roles) -> tuple:
     if found:
         return None, problems
     parameters = {p["name"]: checked.get(p["name"]) for p in spec.parameters}
-    return Form(parameters, picks), problems
+    hidden = [p["name"] for p in spec.parameters if p["name"] not in checked]
+    return Form(parameters, picks, hidden), problems
 
 
 def build_form(spec, values: dict | None, roles: dict | None) -> Form:
@@ -423,6 +429,8 @@ def run_check(spec, form: Form) -> list:
             raise _misuse(
                 spec.check, "ValueError", f"check returned an unknown field {field!r}"
             )
+        if field in form._hidden:
+            continue  # a hidden field is neither checked nor recorded (R14)
         problems.append(
             {"field": field, "message": _message(spec.check, "check", field, message)}
         )

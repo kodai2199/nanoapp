@@ -1152,26 +1152,27 @@ class _ExperimentWorker(_Worker):
             raise ParameterError("'roles' must be an object")
         form = build_form(spec, values, roles)
         plan = _plan(spec, roles, form)
-        self._vet(spec, form)
+        layout = self._vet(spec, form)
         self._started = True
         self._run_id = run
         self._control = Control()
         thread = threading.Thread(
             target=self._work,
-            args=(run, spec, values, form, plan, self._control),
+            args=(run, spec, values, form, layout, plan, self._control),
             daemon=True,
         )
         self._writer.after_reply(thread.start)  # nothing is sent before the reply
         return {"started": True}
 
-    def _vet(self, spec, form) -> None:
+    def _vet(self, spec, form):
         """Run ``check`` and ``layout`` as the form does, before any instrument is touched.
 
         A problem, the author's error or an overrun refuses the start: ``RemoteError`` whose
-        ``data`` lists the problems (and the error, when there is one).
+        ``data`` lists the problems (and the error, when there is one). Returns the checked
+        ``Layout`` (None without one), which the run uses: the author's layout runs once.
         """
         if spec.check is None and spec.layout is None:
-            return
+            return None
         outcome: list = []
         finished = threading.Event()
 
@@ -1179,8 +1180,7 @@ class _ExperimentWorker(_Worker):
             self._checks.doing("check", spec.check)
             problems = run_check(spec, form)
             self._checks.doing("layout", spec.layout)
-            run_layout(spec, form)
-            return problems
+            return problems, run_layout(spec, form)
 
         def finish(value, error):
             outcome.append((value, error))
@@ -1191,11 +1191,12 @@ class _ExperimentWorker(_Worker):
         except PluginError as error:
             raise self._refusal(error) from None
         finished.wait()  # the time limit settles every job
-        problems, error = outcome[0]
+        value, error = outcome[0]
         if isinstance(error, PluginError):
             raise self._refusal(error) from None
         if error is not None:
             raise error
+        problems, layout = value
         if problems:
             shown = "; ".join(f"{p['field']}: {plain(p['message'])}" for p in problems)
             raise RemoteError(
@@ -1204,6 +1205,7 @@ class _ExperimentWorker(_Worker):
                 None,
                 {"problems": problems},
             )
+        return layout
 
     def _refusal(self, error: PluginError) -> RemoteError:
         one = error.error
@@ -1293,7 +1295,7 @@ class _ExperimentWorker(_Worker):
         except PluginError as error:
             return {"lines": [], "error": self._plugin_error(error)}
 
-    def _work(self, run, spec, values, form, plan, control) -> None:
+    def _work(self, run, spec, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.notify("run.points", run=run, points=batch))
 
         def on_event(kind, payload):
@@ -1327,7 +1329,16 @@ class _ExperimentWorker(_Worker):
                         at_end=pick.at_end,
                     )
                 )
-            play(spec, values, arrange(spec, by_role), control, sink, result, form=form)
+            play(
+                spec,
+                values,
+                arrange(spec, by_role),
+                control,
+                sink,
+                result,
+                form=form,
+                layout=layout,
+            )
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             result.state, result.error = "failed", _run_error(exc)
         watcher.end()

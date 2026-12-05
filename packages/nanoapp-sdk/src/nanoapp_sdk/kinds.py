@@ -34,6 +34,10 @@ class Kind:
         that has the methods can be bound to it.
     ``label``
         The kind's name for people: text, or one text per language (``"en"`` required).
+    ``field_labels``
+        What people call a reading, a limit or a setting of the kind: ``{name: text}``,
+        a text or one text per language (``"en"`` required) each. Names are the
+        kind's readings, limits and setting name; the forms and the bench show them.
     ``level``
         A method (one of ``methods``) that reads the setting's present value back. A
         kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
@@ -88,6 +92,7 @@ class Kind:
     whole_instrument: bool = False
     by_methods: bool = False
     label: str | dict | None = None
+    field_labels: dict = {}
     level: str | None = None
     bound: str | None = None
     zero: float = 0.0
@@ -276,10 +281,36 @@ class Kind:
                 )
 
     @classmethod
+    def _check_field_labels(cls, refuse) -> dict:
+        """``field_labels`` checked like ``label``, names against the kind's own."""
+        labels = cls.field_labels
+        if not isinstance(labels, dict) or not all(isinstance(k, str) for k in labels):
+            refuse(
+                "field_labels",
+                'must map names to texts, example {"voltage": "Drain voltage"}; '
+                f"got {labels!r}",
+            )
+        known = [r[0] for r in cls.readings] + list(cls.limits)
+        if cls.setting is not None:
+            known.append(cls.setting[0])
+        found = {}
+        for key, text in labels.items():
+            if key not in known:
+                refuse(
+                    "field_labels",
+                    f"names {key!r}, which is not a reading, a limit or the setting "
+                    f"of the kind {sorted(set(known))}; write one of them",
+                )
+            found[key] = check_text(
+                text, f"kind {cls.__name__}: field_labels[{key!r}]", '"Voltage"'
+            )
+        return found
+
+    @classmethod
     def describe(cls) -> dict:
         """The kind as plain data, or ``DeclarationError`` naming the kind and the field.
 
-        Keys, in this order: ``name``, ``label``, ``methods``, ``limits``,
+        Keys, in this order: ``name``, ``label``, ``field_labels``, ``methods``, ``limits``,
         ``limit_units``, ``readings``, ``setting``, ``level``, ``bound``, ``zero``,
         ``safe``, ``at_end``, ``whole_instrument``, ``by_methods``. Empty ones are
         left out, except ``name``, ``methods``, ``zero`` and ``at_end``. ``from_data``
@@ -303,6 +334,7 @@ class Kind:
         if label is not None:
             label = check_text(label, f"kind {name}: label", f'"{name}"')
         cls._check_shapes(refuse)
+        field_labels = cls._check_field_labels(refuse)
         for field in ("level", "safe"):
             method = getattr(cls, field)
             if method is not None and method not in cls.methods:
@@ -369,6 +401,7 @@ class Kind:
         data = {"name": name}
         for key, value in (
             ("label", label),
+            ("field_labels", field_labels),
             ("methods", list(cls.methods)),
             ("limits", list(cls.limits)),
             ("limit_units", dict(cls.limit_units)),
@@ -500,7 +533,7 @@ def by_name(name: str) -> type[Kind]:
 
 
 _KEYS = frozenset(
-    "name label methods limits limit_units readings setting level bound zero safe "
+    "name label field_labels methods limits limit_units readings setting level bound zero safe "
     "at_end whole_instrument by_methods".split()
 )
 
@@ -601,6 +634,8 @@ def from_data(data: dict) -> type[Kind]:
     space["at_end"] = tuple(ends)
     if "label" in data:
         space["label"] = data["label"]
+    if "field_labels" in data:
+        space["field_labels"] = data["field_labels"]
     for field in ("whole_instrument", "by_methods"):
         value = data.get(field, False)
         if not isinstance(value, bool):

@@ -9,7 +9,7 @@ A parameter as plain data::
     {"name": "vds", "type": "float", "unit": "V", "default": 0.1, "min": -1.0, "max": 1.0}
 
 Keys, in this order: ``name``, ``type`` (``"float"``, ``"int"``, ``"bool"`` or ``"str"``),
-``unit``, ``default``, ``min``, ``max``, ``choices``, ``label``, ``help``, ``group``,
+``unit``, ``default``, ``min``, ``max``, ``choices``, ``choice_labels``, ``label``, ``help``, ``group``,
 ``folded``, ``when``. Only ``name``, ``type`` and ``default`` are always there; the others appear only
 when the author gave them. For a ``float`` parameter, ``default``, ``min``, ``max`` and
 ``choices`` are stored as floats.
@@ -183,7 +183,7 @@ TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 class Param:
     """One field of an experiment's form, written as the default of an argument.
 
-    ``Param(default, unit=, min=, max=, choices=, label=, help=, group=, when=)``. The
+    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, group=, when=)``. The
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
@@ -216,6 +216,7 @@ class Param:
         min=None,
         max=None,
         choices=None,
+        choice_labels=None,
         label=None,
         help=None,
         group=None,
@@ -228,6 +229,7 @@ class Param:
         self.min = min
         self.max = max
         self.choices = choices
+        self.choice_labels = choice_labels
         self.label = label
         self.help = help
         self.group = group
@@ -311,8 +313,12 @@ class Param:
             choices = [convert("choices", c) for c in self.choices]
             if default not in choices:
                 refuse("default", f"{default!r} is not one of the choices {choices}")
+            choice_labels = self._choice_labels(choices, convert, refuse)
         else:
             choices = None
+            choice_labels = None
+            if self.choice_labels is not None:
+                refuse("choice_labels", "needs choices; add choices= or remove it")
         if low is not None and default < low:
             refuse("default", f"{default} is below min ({low})")
         if high is not None and default > high:
@@ -325,6 +331,7 @@ class Param:
             ("min", low),
             ("max", high),
             ("choices", choices),
+            ("choice_labels", choice_labels),
             ("label", texts["label"]),
             ("help", texts["help"]),
             ("group", texts["group"]),
@@ -334,6 +341,36 @@ class Param:
             if value is not None:
                 spec[key] = value
         return spec
+
+    def _choice_labels(self, choices, convert, refuse):
+        """``choice_labels`` as ``{text form of the choice: text}``, or None when not given."""
+        labels = self.choice_labels
+        if labels is None:
+            return None
+        example = 'choice_labels={"up": "Upward", "down": {"en": "Down", "it": "Giu"}}'
+        if not isinstance(labels, dict) or not labels:
+            refuse(
+                "choice_labels", f"must map choices to texts, {example}; got {labels!r}"
+            )
+        found = {}
+        for key, text in labels.items():
+            try:
+                value = convert("choice_labels", key)
+            except DeclarationError:
+                value = _MISSING
+            if value not in choices:
+                refuse(
+                    "choice_labels",
+                    f"names {key!r}, which is not one of the choices {choices}; "
+                    "write the choice itself",
+                )
+            try:
+                found[_choice_key(value)] = check_text(
+                    text, f"choice_labels[{key!r}]", '"Upward"', blank_ok=False
+                )
+            except DeclarationError as error:
+                refuse("choice_labels", f"has a bad text: {error}")
+        return found
 
     def _when(self, name: str, refuse):
         """``when`` as ``{"name": other, "values": [...]}``, or None when not given."""
@@ -369,7 +406,7 @@ class Param:
                 f"argument '{name}': a File parameter has no default; "
                 'write Param(suffixes=(".csv",))'
             )
-        for key in ("unit", "min", "max", "choices"):
+        for key in ("unit", "min", "max", "choices", "choice_labels"):
             if getattr(self, key) is not None:
                 refuse(key, f"cannot be set on a File parameter; remove {key}=")
         example = 'for example suffixes=(".csv",)'
@@ -437,6 +474,13 @@ def _kind_of(value, kind: str):
     else:
         ok = isinstance(value, str)
     return kind if ok else None
+
+
+def _choice_key(value) -> str:
+    """A choice as the key of ``choice_labels`` in the manifest (as JSON writes it)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
 
 
 def _describe_type(kind: str) -> str:

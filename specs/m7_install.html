@@ -270,6 +270,22 @@ Starting NanoApp…</code>
   </form>
 </section>
 
+<section class="space-y-2" id="send">
+  <p class="max-w-3xl opacity-80">Pick an answer and press <b>Queue answer</b> on each question, then <b>Send to Agent</b> in Lavish's bar. Outside Lavish, copy them all and paste them into the chat:</p>
+  <div><button type="button" class="btn btn-sm" onclick="(async (btn) => {
+    const out = [...document.querySelectorAll('form[data-lavish-question]')].map((q) => {
+      const pick = q.querySelector('input[type=radio]:checked')?.value || '';
+      const note = q.querySelector('textarea')?.value.trim() || '';
+      const a = [pick, note && 'note: ' + note].filter(Boolean).join(' | ');
+      return a ? q.dataset.lavishQuestion + ': ' + a : '';
+    }).filter(Boolean).join('\n');
+    const status = btn.nextElementSibling;
+    if (!out) { status.textContent = 'No answers to copy yet.'; return; }
+    try { await navigator.clipboard.writeText(out); status.textContent = 'Answers copied.'; }
+    catch { status.textContent = out; }
+  })(this)">Copy all answers</button> <span role="status" aria-live="polite" class="text-sm"></span></div>
+</section>
+
 <section class="space-y-4" id="italian">
   <h2 class="text-2xl font-bold">The Italian, first draft</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
@@ -306,5 +322,22 @@ Starting NanoApp…</code>
 </section>
 
 </main>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
 </body>
 </html>

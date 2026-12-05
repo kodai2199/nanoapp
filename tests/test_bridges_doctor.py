@@ -221,3 +221,89 @@ def test_the_real_checks_run_on_the_core_function_by_default(doctor: Doctor) -> 
     fresh = Doctor(doctor._context, doctor._plugins)  # type: ignore[arg-type]
     assert fresh.checker is core_doctor.run_checks
     fresh.release()
+
+
+def _icons(doctor: Doctor, paths: list[Any] | Exception) -> list[str]:
+    """Make `doctor` start no real icon: `make_icons` answers `paths` (or raises), noting its thread."""
+    threads: list[str] = []
+
+    def make() -> list[Any]:
+        threads.append(threading.current_thread().name)
+        if isinstance(paths, Exception):
+            raise paths
+        return paths
+
+    doctor.icons_refusal = lambda: None
+    doctor.make_icons = make
+    return threads
+
+
+def test_the_icons_are_made_off_the_gui_thread_and_it_is_told(
+    doctor: Doctor, tmp_path: Any
+) -> None:
+    threads = _icons(doctor, [tmp_path / "a", tmp_path / "b"])
+    done: list[tuple[str, str]] = []
+    doctor.done.connect(lambda action, detail: done.append((action, detail)))
+    doctor.makeShortcuts()
+    assert doctor.busy is True
+    until(lambda: done, what="the icons")
+    assert done == [("makeShortcuts", "2")] and doctor.busy is False
+    assert threads == ["nanoapp-run-shortcuts"] and doctor.message == {}
+
+
+def test_a_zip_install_makes_no_icons_and_says_why(doctor: Doctor) -> None:
+    threads = _icons(doctor, [])
+    doctor.icons_refusal = lambda: "a zip install makes no icons"
+    doctor.makeShortcuts()
+    assert doctor.seen == [("zip-install", "")] and threads == []  # type: ignore[attr-defined]
+    assert doctor.message == {
+        "action": "makeShortcuts",
+        "code": "zip-install",
+        "detail": "",
+    }
+    assert doctor.busy is False
+
+
+def test_icons_that_cannot_be_written_are_a_message(doctor: Doctor) -> None:
+    _icons(doctor, OSError("no room"))
+    doctor.makeShortcuts()
+    until(lambda: doctor.message, what="the failure")
+    assert doctor.message == {
+        "action": "makeShortcuts",
+        "code": "os-error",
+        "detail": "no room",
+    }
+    assert doctor.busy is False
+
+
+def test_the_icons_wait_while_the_checks_run(doctor: Doctor) -> None:
+    checker: Checker = doctor.checker  # type: ignore[assignment]
+    checker.gate = threading.Event()
+    threads = _icons(doctor, [])
+    doctor.checkAgain()
+    doctor.makeShortcuts()
+    assert doctor.seen == [("busy", "")] and threads == []  # type: ignore[attr-defined]
+    checker.gate.set()
+    until(lambda: not doctor.busy and doctor.checks, what="the checks")
+    assert doctor.message == {"action": "makeShortcuts", "code": "busy", "detail": ""}
+
+
+def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
+    doctor: Doctor, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    from nanoapp import shortcuts
+
+    asked: list[dict[str, Any]] = []
+    monkeypatch.setattr(shortcuts, "make", lambda **kwargs: asked.append(kwargs) or [])
+    system = shortcuts.system_name()
+    monkeypatch.setattr(
+        shortcuts, "default_folders", lambda name: shortcuts.Folders(tmp_path)
+    )
+    assert doctor_module._make_icons() == []
+    assert asked == [
+        {
+            "system": system,
+            "launcher": shortcuts.launcher(),
+            "folders": shortcuts.Folders(tmp_path),
+        }
+    ]

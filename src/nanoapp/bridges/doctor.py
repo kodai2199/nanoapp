@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from nanoapp_core import doctor as core_doctor
@@ -19,7 +20,7 @@ from nanoapp_core import plugins as core_plugins
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from nanoapp import __version__
+from nanoapp import __version__, shortcuts
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
@@ -40,6 +41,16 @@ def _one_line(text: object) -> str:
     return " ".join(str(text).split())
 
 
+def _make_icons() -> list[Path]:
+    """Make the icons with this user's folders and the launcher of this install."""
+    system = shortcuts.system_name()
+    return shortcuts.make(
+        system=system,
+        launcher=shortcuts.launcher(),
+        folders=shortcuts.default_folders(system),
+    )
+
+
 def _requires(plugin: core_plugins.Plugin) -> tuple[tuple[str, str, str], ...]:
     """What a plugin's manifest says it needs from the computer: (name, why, url)."""
     return tuple(
@@ -56,9 +67,10 @@ class Doctor(Bridge):
     (`"windows"`, `"linux"` or `"macos"`) are for the screen's header; `message` is the last
     refusal or failure, `{action, code, detail}` (an empty map: none).
 
-    Slots: `checkAgain()` (a second call while the checks run does nothing) and `copyReport()`,
+    Slots: `checkAgain()` (a second call while the checks run does nothing), `copyReport()`,
     which puts the plain-text report of the last answer on the clipboard, returns it and emits
-    `done("copyReport", "")`.
+    `done("copyReport", "")`, and `makeShortcuts()`, which makes the icons in a job (refused
+    `zip-install`, `busy`; failed `os-error`; made: `done("makeShortcuts", count)`).
     """
 
     checksChanged = Signal()
@@ -79,10 +91,14 @@ class Doctor(Bridge):
         self._busy = False
         self._message: dict[str, str] = {}
         self._job: Job | None = None
+        self._action = "checkAgain"
         self._shut = False
         # What the checks ask of the machine; tests replace them.
         self.checker: Callable[..., list[core_doctor.Check]] = core_doctor.run_checks
         self.find_uv: Callable[[], str] = environments.find_uv
+        # the icons: why none is made here (None: they can be), and making them.
+        self.icons_refusal: Callable[[], str | None] = shortcuts.refusal
+        self.make_icons: Callable[[], list[Path]] = _make_icons
         self._feed = Feed(self._on_job, self)
 
     checks = Property("QVariantList", lambda self: self._checks, notify=checksChanged)
@@ -132,14 +148,39 @@ class Doctor(Bridge):
         self._job = launch(self._feed, "check", "", work)
         self._set_busy(True)
 
+    @Slot()
+    @guarded()
+    def makeShortcuts(self) -> None:
+        """Make the icons (the menu entry, and on Windows the desktop one), in a job. Refused
+        `zip-install` for a zip install, `busy` while a job runs; failure is `os-error`; done is
+        `done("makeShortcuts", count)`."""
+        if self._shut or self._plugins is None:
+            return
+        if self._message:
+            self._message = {}
+            self.messageChanged.emit()
+        self._action = "makeShortcuts"
+        if self._job is not None:
+            self._fail("busy", "")
+            return
+        if self.icons_refusal() is not None:
+            self._fail("zip-install", "")
+            return
+        self._job = launch(self._feed, "shortcuts", "", self.make_icons)
+        self._set_busy(True)
+
     def _on_job(self, job: Job) -> None:
-        """The checks ended, on the GUI thread."""
+        """A job ended (the checks, or the icons), on the GUI thread."""
         if job is not self._job:
             return
         self._job = None
         self._set_busy(False)
         if self._shut:
             return
+        if job.kind == "shortcuts":
+            self._made(job)
+            return
+        self._action = "checkAgain"
         if job.error is not None:
             log.error("The doctor's checks failed: %s", job.error)
             self._fail("internal", _one_line(job.error))
@@ -157,8 +198,18 @@ class Doctor(Bridge):
         ]
         self.checksChanged.emit()
 
+    def _made(self, job: Job) -> None:
+        error = job.error
+        if error is None:
+            self.done.emit("makeShortcuts", str(len(job.outcome)))
+        elif isinstance(error, OSError):
+            self._fail("os-error", _one_line(error))
+        else:
+            log.error("The icons could not be made: %s", error)
+            self._fail("internal", _one_line(error))
+
     def _fail(self, code: str, detail: str = "") -> None:
-        self._message = {"action": "checkAgain", "code": code, "detail": detail}
+        self._message = {"action": self._action, "code": code, "detail": detail}
         self.messageChanged.emit()
         super()._fail(code, detail)
 

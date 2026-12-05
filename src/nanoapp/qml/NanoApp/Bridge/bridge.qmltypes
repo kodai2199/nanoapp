@@ -32,7 +32,8 @@ Module {
         Property { name: "windowHeight"; type: "int"; notify: "windowSizeChanged"; index: 9; isReadonly: true }
         Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 10; isReadonly: true }
         Property { name: "guideFile"; type: "QString"; index: 11; isReadonly: true; isConstant: true }
-        Property { name: "settingsProblem"; type: "QString"; index: 12; isReadonly: true; isConstant: true }
+        Property { name: "version"; type: "QString"; index: 12; isReadonly: true; isConstant: true }
+        Property { name: "settingsProblem"; type: "QString"; index: 13; isReadonly: true; isConstant: true }
         Signal { name: "userChanged" }
         Signal { name: "userNameChanged" }
         Signal { name: "projectChanged" }

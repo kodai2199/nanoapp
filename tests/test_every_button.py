@@ -148,6 +148,31 @@ def _topmost(item: QQuickItem, point: QPointF) -> QQuickItem | None:
     return None
 
 
+def _shown_by_hover(item: QQuickItem) -> bool:
+    """True for the "more" button of a row or card: it is enabled only while the pointer or the
+    keyboard is on its row, so whether it is enabled when listed depends on where the pointer
+    last was. A user hovers the row first; the walk does the same (`_hover`)."""
+    row = item.parentItem()
+    return (
+        item.objectName() == "moreButton"
+        and row is not None
+        and row.property("hasMenu") is True
+    )
+
+
+def _hover(window: Any, item: QQuickItem) -> None:
+    """Move the pointer onto the row of a "more" button, until the button is enabled."""
+    if item.isEnabled() or not _shown_by_hover(item):
+        return
+    row = item.parentItem()
+    centre = row.mapToScene(QPointF(row.width() / 2, row.height() / 2)).toPoint()
+    QTest.mouseMove(window, centre)
+    deadline = time.monotonic() + EFFECT_SECONDS
+    while not item.isEnabled() and time.monotonic() < deadline:
+        QGuiApplication.processEvents()
+        time.sleep(0.02)
+
+
 def _candidates(window: Any) -> list[tuple[Candidate, QQuickItem]]:
     """Every visible, enabled item with a click handler, in tree order, with a key that lasts a run."""
     seen: dict[str, int] = {}
@@ -159,7 +184,7 @@ def _candidates(window: Any) -> list[tuple[Candidate, QQuickItem]]:
         ordinal = seen[name] = seen.get(name, -1) + 1
         if (
             item.isVisible()
-            and item.isEnabled()
+            and (item.isEnabled() or _shown_by_hover(item))
             and item.width() > 0
             and item.height() > 0
         ):
@@ -368,6 +393,7 @@ class Visit:
             item = _locate(window, key)
             if item is None:
                 continue
+            _hover(window, item)
             point = _spot(window, item)
             if isinstance(point, str):
                 _reveal(item)
@@ -375,6 +401,7 @@ class Visit:
                 item = _locate(window, key)
                 if item is None:
                     continue
+                _hover(window, item)
                 point = _spot(window, item)
             if isinstance(point, str):
                 if (

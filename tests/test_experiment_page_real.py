@@ -200,9 +200,10 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
         "Done again",
     )
 
-    # a long one: stop 5 V, step 1 mV, typed from the first field
+    # a long one: -10 V to 10 V in 1 mV steps, typed from the first field. It must outlast
+    # the keys to the Pause button on a slow machine, which the run does not wait for.
     keys.tab_to("parameterInput")
-    for text in ("0", "5", "0.001"):
+    for text in ("-10", "10", "0.001"):
         keys.type_over(text)
         keys.key(Qt.Key.Key_Tab)
     keys.wait(lambda: run.canStart, "the new values checked")

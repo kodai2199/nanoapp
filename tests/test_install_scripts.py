@@ -60,6 +60,14 @@ def test_script_names_its_line_and_the_uninstall_lines(script: Path) -> None:
     text.encode("ascii")
 
 
+def test_ps1_is_ascii_and_never_hides_the_app_window() -> None:
+    raw = PS1.read_bytes()
+    raw.decode(
+        "ascii"
+    )  # Windows PowerShell 5.1 reads a file without a byte-order mark as ANSI
+    assert b"WindowStyle" not in raw
+
+
 @pytest.mark.parametrize("script", [SH, PS1], ids=lambda path: path.name)
 def test_script_never_installs_master(script: Path) -> None:
     text = script.read_text(encoding="utf-8")

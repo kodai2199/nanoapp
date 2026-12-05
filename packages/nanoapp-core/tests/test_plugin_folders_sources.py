@@ -79,3 +79,12 @@ def test_a_folder_of_plugins_is_still_searched_below(tmp_path: Path) -> None:
     make_plugin(tmp_path / "plugins" / "pulses")
     found = plugins.find([tmp_path / "plugins"])
     assert [plugin.name for plugin in found] == ["pulses"]
+
+
+def test_a_hidden_shipped_plugin_adds_no_folder(tmp_path: Path) -> None:
+    settings = tmp_path / "cfg"
+    shipped = make_plugin(tmp_path / "app" / "plugins" / "pulses")
+    sources.hide(settings, shipped, True)
+    assert sources.read(settings) == [sources.Source("shipped", shipped, hidden=True)]
+    assert plugin_folders(settings, None) == []
+    assert plugin_folders(settings, tmp_path / "other") == []

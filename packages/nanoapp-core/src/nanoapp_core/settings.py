@@ -145,9 +145,8 @@ def plugin_folders(
     ``app_root``), ``<settings>/plugins``, then each ``folder`` source of ``plugins.toml``.
     Existing folders only, each once.
     """
-    from nanoapp_core import (
-        sources,
-    )  # here: this module stays free of the plugin reader
+    # here: this module stays free of the plugin reader
+    from nanoapp_core import sources
 
     candidates: list[Path] = []
     if app_root is not None:

@@ -259,16 +259,36 @@ def test_hide_marks_a_known_source_and_shows_it_again(
     assert sources.read(settings) == [Source("folder", folder, hidden=False)]
 
 
-def test_hide_keeps_a_record_for_a_plugin_that_has_none(
+def test_hiding_a_plugin_with_no_record_writes_a_shipped_record_and_showing_it_drops_it(
     settings: Path, tmp_path: Path
 ) -> None:
     shipped = tmp_path / "app" / "plugins" / "pulses"
     sources.hide(settings, shipped, False)
     assert sources.read(settings) == []
     sources.hide(settings, shipped, True)
-    assert sources.read(settings) == [Source("folder", shipped, hidden=True)]
+    assert sources.read(settings) == [Source("shipped", shipped, hidden=True)]
+    assert 'kind = "shipped"' in sources.record_path(settings).read_text(
+        encoding="utf-8"
+    )
     sources.hide(settings, shipped, False)
-    assert [source.hidden for source in sources.read(settings)] == [False]
+    assert sources.read(settings) == []
+
+
+def test_a_hidden_shipped_record_is_refused_by_update_remove_and_forget(
+    settings: Path, tmp_path: Path
+) -> None:
+    shipped = tmp_path / "app" / "plugins" / "pulses"
+    sources.hide(settings, shipped, True)
+    record = sources.read(settings)[0]
+    for call in (
+        lambda: sources.update(settings, record),
+        lambda: sources.remove(settings, record, trashing([])),
+        lambda: sources.forget(settings, record),
+    ):
+        with pytest.raises(SourceError) as error:
+            call()
+        assert error.value.code == "shipped"
+    assert sources.read(settings) == [record]
 
 
 # --- add from Git -----------------------------------------------------------------------

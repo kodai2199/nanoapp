@@ -1,8 +1,8 @@
 """Where plugins come from: the record ``<settings>/plugins.toml`` and the operations on it.
 
-A source is a plugin folder the user pointed at (``folder``), or a Git repository cloned into
-``<settings>/plugins/<name>`` (``git``). ``hidden`` is kept for any plugin, keyed by its folder,
-so a shipped plugin can be hidden too. Every manifest is read as data, through
+A source is a plugin folder the user pointed at (``folder``) or a Git repository cloned into
+``<settings>/plugins/<name>`` (``git``); a ``shipped`` record only holds the ``hidden`` flag of a
+plugin that came with the app, keyed by its folder, and is never a place to look in. Every manifest is read as data, through
 ``nanoapp_core.plugins``: no plugin code runs here, and a failed add leaves nothing behind.
 Git is run as a process with no shell, no prompt and a time limit.
 """
@@ -37,7 +37,7 @@ __all__ = [
 RECORD_FILE = "plugins.toml"
 _INCOMING = ".incoming"
 _CLONE = "clone"
-_KINDS = ("folder", "git")
+_KINDS = ("folder", "git", "shipped")
 _TAIL = 400
 
 
@@ -232,7 +232,9 @@ def hide(settings: Path, path: Path, hidden: bool) -> None:
     if kept is None:
         if not hidden:
             return
-        sources.append(Source("folder", path, hidden=True))
+        sources.append(Source("shipped", path, hidden=True))
+    elif kept.kind == "shipped" and not hidden:
+        sources.remove(kept)  # a record that only held the flag
     else:
         sources[sources.index(kept)] = replace(kept, hidden=hidden)
     _write(settings, sources)
@@ -270,6 +272,10 @@ def _refuse_in_use(folder: Path, in_use: Callable[[str], bool] | None) -> None:
 
 
 def _refuse_shipped(source: Source, shipped: Path | None) -> None:
+    if source.kind == "shipped":
+        raise SourceError(
+            "shipped", f"{source.path} came with the app; hide it instead."
+        )
     if shipped is None:
         return
     root = Path(os.path.abspath(shipped))

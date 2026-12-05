@@ -16,8 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from nanoapp_core.environments import keep_outside
 from nanoapp_core.names import system_folders
 from nanoapp_core.settings import setup_app_log
+
+from nanoapp._shipped import envs_folder, shipped_plugins
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -377,6 +380,11 @@ def create(
     With `context` given nothing outside it is read or written. An application that exists already is
     reused. The automatic garbage collector is off until `Running.close()` (see `GC_INTERVAL_MS`).
     """
+    # An installed app's plugins are read-only files in its install: their environments go to the
+    # user's app data, registered before any bridge looks for a plugin.
+    shipped = shipped_plugins()
+    if shipped is not None:
+        keep_outside(shipped, envs_folder())
     collector = _Collector()  # before anything makes a thread
     try:
         running = _create(context, qml_dir=qml_dir, i18n_dir=i18n_dir, splash=splash)

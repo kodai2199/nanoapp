@@ -26,6 +26,7 @@ from nanoapp_core.runner import SaveTo
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
+from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.run")
@@ -297,7 +298,9 @@ class RunHub:
             return
         self.unavailable = ""
         folders = plugin_folders(
-            self._context.folders.settings, self._context.app_root, shipped=None
+            self._context.folders.settings,
+            self._context.app_root,
+            shipped=shipped_plugins(),
         )
         project_folder = user.folder / project
         who = {"folder": user.folder.name, "name": user.settings.name}

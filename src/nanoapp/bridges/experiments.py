@@ -17,6 +17,7 @@ from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge
@@ -220,7 +221,9 @@ class Experiments(Bridge):
 
     def _plugin_places(self) -> list[str]:
         folders = plugin_folders(
-            self._context.folders.settings, self._context.app_root, shipped=None
+            self._context.folders.settings,
+            self._context.app_root,
+            shipped=shipped_plugins(),
         )
         return [str(folder) for folder in folders]
 

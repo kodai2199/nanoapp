@@ -62,3 +62,51 @@ def test_a_staged_folder_in_a_checkout_is_not_used(
     (tmp_path / "plugins").mkdir()
     _module_at(monkeypatch, package)
     assert _shipped.shipped_plugins() is None
+
+
+# Where the shipped plugins' environments go (D4): the user's local app data, per system.
+HOME = Path("/h")
+
+
+@pytest.mark.parametrize(
+    ("environ", "platform", "expected"),
+    [
+        (
+            {"LOCALAPPDATA": "C:/L"},
+            "win32",
+            Path("C:/L/NanoApp/envs"),
+        ),
+        ({}, "win32", HOME / "AppData" / "Local" / "NanoApp" / "envs"),
+        (
+            {},
+            "darwin",
+            HOME / "Library" / "Application Support" / "NanoApp" / "envs",
+        ),
+        ({"XDG_DATA_HOME": "/x/data"}, "linux", Path("/x/data/nanoapp/envs")),
+        ({}, "linux", HOME / ".local" / "share" / "nanoapp" / "envs"),
+        # a relative XDG_DATA_HOME is ignored, as the XDG rules say
+        (
+            {"XDG_DATA_HOME": "data"},
+            "linux",
+            HOME / ".local" / "share" / "nanoapp" / "envs",
+        ),
+    ],
+)
+def test_the_environments_folder_follows_each_systems_convention(
+    environ: dict[str, str], platform: str, expected: Path
+):
+    assert _shipped.envs_folder(environ, platform, HOME) == expected
+
+
+def test_the_environments_folder_creates_nothing(tmp_path: Path):
+    folder = _shipped.envs_folder({}, "linux", tmp_path)
+    assert not folder.exists()
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_environments_folder_reads_the_process_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    assert _shipped.envs_folder() == tmp_path / "nanoapp" / "envs"

@@ -116,6 +116,7 @@ def build() -> dict[str, str]:
     """The text of each file of the module, by file name."""
     from nanoapp.bridges import (
         Bench,
+        Doctor,
         Experiments,
         Finder,
         Projects,
@@ -128,6 +129,7 @@ def build() -> dict[str, str]:
         Runs,
         Settings,
         Shell,
+        Updates,
         Users,
     )
     from nanoapp.bridges.base import Bridge
@@ -152,6 +154,8 @@ def build() -> dict[str, str]:
         Run,
         Queue,
         Plugins,
+        Doctor,
+        Updates,
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`

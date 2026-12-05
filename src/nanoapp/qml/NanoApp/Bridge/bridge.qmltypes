@@ -935,6 +935,64 @@ Module {
         Method { name: "checkUpdates" }
     }
     Component {
+        name: "Doctor"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Doctor 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "checks"; type: "QVariantList"; notify: "checksChanged"; index: 0; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 1; isReadonly: true }
+        Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
+        Property { name: "appVersion"; type: "QString"; index: 3; isReadonly: true; isConstant: true }
+        Property { name: "system"; type: "QString"; index: 4; isReadonly: true; isConstant: true }
+        Signal { name: "checksChanged" }
+        Signal { name: "busyChanged" }
+        Signal { name: "messageChanged" }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Method { name: "checkAgain" }
+        Method { name: "copyReport"; type: "QString" }
+    }
+    Component {
+        name: "Updates"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Updates 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "available"; type: "QVariantMap"; notify: "availableChanged"; index: 0; isReadonly: true }
+        Property { name: "checking"; type: "bool"; notify: "checkingChanged"; index: 1; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 2; isReadonly: true }
+        Property { name: "enabled"; type: "bool"; notify: "enabledChanged"; index: 3; isReadonly: true }
+        Property { name: "outcome"; type: "QVariantMap"; notify: "outcomeChanged"; index: 4; isReadonly: true }
+        Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 5; isReadonly: true }
+        Property { name: "how"; type: "QString"; index: 6; isReadonly: true; isConstant: true }
+        Property { name: "command"; type: "QString"; index: 7; isReadonly: true; isConstant: true }
+        Property { name: "canUpdate"; type: "bool"; notify: "canUpdateChanged"; index: 8; isReadonly: true }
+        Signal { name: "availableChanged" }
+        Signal { name: "checkingChanged" }
+        Signal { name: "busyChanged" }
+        Signal { name: "enabledChanged" }
+        Signal { name: "canUpdateChanged" }
+        Signal { name: "outcomeChanged" }
+        Signal { name: "messageChanged" }
+        Signal { name: "readyToLeave" }
+        Method { name: "start" }
+        Method {
+            name: "setEnabled"
+            Parameter { name: "value"; type: "bool" }
+        }
+        Method { name: "dismiss" }
+        Method { name: "openPage" }
+        Method { name: "update" }
+    }
+    Component {
         name: "Notifier"
         accessSemantics: "reference"
         prototype: "QObject"

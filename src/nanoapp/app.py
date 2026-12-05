@@ -210,6 +210,10 @@ class Running:
 def _release_bridges(bridges: Any) -> None:
     """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
     counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
+    if bridges.updates is not None:
+        bridges.updates.release()
+    if bridges.doctor is not None:
+        bridges.doctor.release()
     if bridges.plugins is not None:
         bridges.plugins.release()
     bridges.bench.release()
@@ -336,6 +340,7 @@ def _create(
     from nanoapp.icons import IconProvider
 
     # The log first, so that what loading the settings finds is written down too.
+    real_start = context is None  # a given context: nothing outside it is read or asked
     if context is None:
         folders = system_folders()
         log_handler = setup_app_log(folders.logs)
@@ -365,6 +370,8 @@ def _create(
     running = Running(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
+    if real_start and bridges.updates is not None:
+        bridges.updates.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
         running._gate = _close_gate(running.window, bridges.run.gate)
     return running

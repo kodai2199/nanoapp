@@ -470,6 +470,12 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     ("shortcuts.py", "_text"): {"write_text"},
     ("shortcuts.py", "_make_macos"): {"write_bytes"},
     ("shortcuts.py", "remove"): {"rmtree", "os.remove"},
+    # What the app itself made and nobody recorded: the half-made clone in plugins/.incoming
+    # (only that folder) and the temporary folder of an update that was cancelled or replaced.
+    ("bridges/plugins.py", ""): {"shutil"},
+    ("bridges/plugins.py", "clear_incoming"): {"rmtree"},
+    ("bridges/updates.py", ""): {"shutil"},
+    ("bridges/updates.py", "_discard_work"): {"rmtree"},
     # the self-test writes its bench into a temporary folder it removes itself.
     ("selftest.py", "_execute"): {"write_text"},
     # the Settings pictures write four plugin manifests into the pictures' own work folder.

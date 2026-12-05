@@ -74,18 +74,44 @@ def _interpreter(venv: Path) -> Path:
 
 
 def find_uv() -> str:
-    """The uv to run: the one beside this interpreter's environment, else ``UV``, else ``"uv"``.
+    """The uv to run: beside this interpreter, at the root of a zip install, else ``UV``, else ``"uv"``.
 
     The beside-this-environment lookup also covers a uv installed with the app as a tool, as
-    the script installs it where the user's PATH may not reach yet.
+    the script installs it where the user's PATH may not reach yet. A zip install keeps its uv at
+    its root, above the folder of its Python (``sys.prefix``).
     """
     name = "uv.exe" if sys.platform == "win32" else "uv"
     folder = "Scripts" if sys.platform == "win32" else "bin"
-    for bin_dir in (Path(sys.executable).parent, Path(sys.prefix) / folder):
+    prefix = Path(sys.prefix)
+    for bin_dir in (Path(sys.executable).parent, prefix / folder, prefix.parent):
         candidate = bin_dir / name
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
     return os.environ.get("UV") or "uv"
+
+
+def repair_home(env: Path, python_home: Path) -> bool:
+    """Point ``env``'s ``pyvenv.cfg`` at ``python_home`` when its ``home`` names a folder that is gone.
+
+    A Windows environment's interpreter reads ``home`` from there and an absolute one goes stale
+    when the folder holding both the environment and its Python is moved. True when rewritten.
+    """
+    cfg = Path(env) / "pyvenv.cfg"
+    try:
+        lines = cfg.read_bytes().decode("utf-8").splitlines(keepends=True)
+    except OSError:
+        return False
+    for number, line in enumerate(lines):
+        key, equals, value = line.partition("=")
+        if not equals or key.strip() != "home":
+            continue
+        if value.strip() and Path(value.strip()).is_dir():
+            return False
+        ending = line[len(line.rstrip("\r\n")) :]
+        lines[number] = f"home = {python_home}{ending}"
+        cfg.write_text("".join(lines), encoding="utf-8", newline="")
+        return True
+    return False
 
 
 def python_path(folder: Path) -> Path:

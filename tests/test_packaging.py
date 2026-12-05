@@ -115,7 +115,7 @@ def test_the_licence_is_in_the_dist_info_and_the_metadata(wheel: zipfile.ZipFile
     assert metadata["License-File"] == "LICENSE"
 
 
-def test_the_metadata_asks_for_both_parts_of_pyside6_and_not_the_whole(
+def test_the_metadata_asks_for_the_essentials_of_pyside6_only(
     wheel: zipfile.ZipFile,
 ):
     requires = [
@@ -123,7 +123,7 @@ def test_the_metadata_asks_for_both_parts_of_pyside6_and_not_the_whole(
         for r in _metadata(wheel).get_all("Requires-Dist")
     ]
     assert "pyside6-essentials" in requires
-    assert "pyside6-addons" in requires
+    assert "pyside6-addons" not in requires  # Qt Graphs went (plan D3)
     assert "pyside6" not in requires
 
 

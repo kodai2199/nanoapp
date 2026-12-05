@@ -251,25 +251,53 @@ def test_how_to_update() -> None:
 # -- prepare and the install command ----------------------------------------------------------
 
 
-def test_prepare_downloads_the_constraints_of_that_tag_and_of_the_running_one(
+BASE = "https://github.com/kodai2199/nanoapp/releases/download"
+
+
+def _requirements(tag: str) -> str:
+    folder = f"{BASE}/{tag}"
+    return (
+        f"nanoapp @ {folder}/nanoapp-1.0-py3-none-any.whl\n"
+        f"nanoapp-core @ {folder}/nanoapp_core-1.0-py3-none-any.whl\n"
+        f"nanoapp-sdk @ {folder}/nanoapp_sdk-1.0-py3-none-any.whl\n"
+    )
+
+
+def _release_files(url: str) -> str:
+    """What a release holds, for a fake download: constraints and requirements of that tag."""
+    tag = url.split("/")[-2]
+    if url.endswith("/install-requirements.txt"):
+        return _requirements(tag)
+    return f"pyside6=={'6.10.0' if tag == 'v0.8.0' else '6.9.0'}\n"
+
+
+def test_prepare_downloads_what_installs_that_tag_and_what_puts_the_running_one_back(
     tmp_path: Path,
 ) -> None:
     asked: list[str] = []
 
     def fetch_text(url: str) -> str:
         asked.append(url)
-        return "pyside6==6.10.0\n" if "v0.8.0" in url else "pyside6==6.9.0\n"
+        return _release_files(url)
 
     release = Release("0.8.0", "v0.8.0", "https://example.test/page")
-    path = prepare(release, tmp_path / "work", current="0.7.0", fetch_text=fetch_text)
-    assert path == tmp_path / "work" / "constraints.txt"
+    work = tmp_path / "work"
+    path = prepare(release, work, current="0.7.0", fetch_text=fetch_text)
+    assert path == work / "constraints.txt"
     assert path.read_text(encoding="utf-8") == "pyside6==6.10.0\n"
-    previous = tmp_path / "work" / "previous-constraints.txt"
+    previous = work / "previous-constraints.txt"
     assert previous.read_text(encoding="utf-8") == "pyside6==6.9.0\n"
-    base = "https://github.com/kodai2199/nanoapp/releases/download"
+    assert (work / "requirements.txt").read_text(encoding="utf-8") == _requirements(
+        "v0.8.0"
+    )
+    assert (work / "previous-requirements.txt").read_text(
+        encoding="utf-8"
+    ) == _requirements("v0.7.0")
     assert sorted(asked) == [
-        f"{base}/v0.7.0/constraints.txt",
-        f"{base}/v0.8.0/constraints.txt",
+        f"{BASE}/v0.7.0/constraints.txt",
+        f"{BASE}/v0.7.0/install-requirements.txt",
+        f"{BASE}/v0.8.0/constraints.txt",
+        f"{BASE}/v0.8.0/install-requirements.txt",
     ]
 
 
@@ -294,13 +322,14 @@ def test_prepare_refuses_a_running_version_it_cannot_name(
     assert not asked
 
 
+@pytest.mark.parametrize("name", ["constraints.txt", "install-requirements.txt"])
 @pytest.mark.parametrize("what", ["raise", "empty"])
-def test_prepare_without_the_previous_constraints_is_no_previous(
-    tmp_path: Path, what: str
+def test_prepare_without_the_previous_files_is_no_previous(
+    tmp_path: Path, name: str, what: str
 ) -> None:
     def fetch_text(url: str) -> str:
-        if "v0.7.0" not in url:
-            return "x==1\n"
+        if "v0.7.0" not in url or not url.endswith(name):
+            return _release_files(url)
         if what == "raise":
             raise OSError("404")
         return "\n"
@@ -316,11 +345,33 @@ def test_prepare_without_the_previous_constraints_is_no_previous(
     assert caught.value.detail
 
 
-@pytest.mark.parametrize("failure", ["raise", "empty"])
-def test_prepare_failure_is_no_constraints(tmp_path: Path, failure: str) -> None:
+def test_prepare_with_previous_requirements_missing_a_wheel_is_no_previous(
+    tmp_path: Path,
+) -> None:
     def fetch_text(url: str) -> str:
-        if "v0.7.0" in url:
-            return "x==1\n"
+        if "v0.7.0" in url and url.endswith("/install-requirements.txt"):
+            return _requirements("v0.7.0").splitlines()[0] + "\n"
+        return _release_files(url)
+
+    with pytest.raises(UpdateError) as caught:
+        prepare(
+            Release("0.8.0", "v0.8.0", ""),
+            tmp_path,
+            current="0.7.0",
+            fetch_text=fetch_text,
+        )
+    assert caught.value.code == "no-previous"
+    assert "nanoapp-core" in caught.value.detail
+
+
+@pytest.mark.parametrize("name", ["constraints.txt", "install-requirements.txt"])
+@pytest.mark.parametrize("failure", ["raise", "empty"])
+def test_prepare_failure_is_no_constraints(
+    tmp_path: Path, name: str, failure: str
+) -> None:
+    def fetch_text(url: str) -> str:
+        if "v0.7.0" in url or not url.endswith(name):
+            return _release_files(url)
         if failure == "raise":
             raise OSError("offline")
         return "  \n"
@@ -337,9 +388,40 @@ def test_prepare_failure_is_no_constraints(tmp_path: Path, failure: str) -> None
     assert not (tmp_path / "constraints.txt").exists()
 
 
-def test_install_command(tmp_path: Path) -> None:
+def test_prepare_with_requirements_missing_a_wheel_is_no_constraints(
+    tmp_path: Path,
+) -> None:
+    def fetch_text(url: str) -> str:
+        if "v0.8.0" in url and url.endswith("/install-requirements.txt"):
+            return "nanoapp @ https://x/nanoapp.whl\nnanoapp-core @ https://x/c.whl\n"
+        return _release_files(url)
+
+    with pytest.raises(UpdateError) as caught:
+        prepare(
+            Release("0.8.0", "v0.8.0", ""),
+            tmp_path,
+            current="0.7.0",
+            fetch_text=fetch_text,
+        )
+    assert caught.value.code == "no-constraints"
+    assert "nanoapp-sdk" in caught.value.detail
+    assert not (tmp_path / "constraints.txt").exists()
+
+
+def test_install_command_installs_the_nanoapp_wheel_with_the_other_two(
+    tmp_path: Path,
+) -> None:
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text(
+        "# the wheels of this release\n"
+        "nanoapp-sdk @ https://x/nanoapp_sdk-1.0-py3-none-any.whl\n"
+        "\n"
+        "nanoapp @ https://x/nanoapp-1.0-py3-none-any.whl\n"
+        "nanoapp-core @ https://x/nanoapp_core-1.0-py3-none-any.whl\n",
+        encoding="utf-8",
+    )
     constraints = tmp_path / "constraints.txt"
-    assert install_command("uv", "v0.8.0", constraints) == [
+    assert install_command("uv", requirements, constraints) == [
         "uv",
         "tool",
         "install",
@@ -348,8 +430,40 @@ def test_install_command(tmp_path: Path) -> None:
         "--force",
         "--constraints",
         str(constraints),
-        "nanoapp @ git+https://github.com/kodai2199/nanoapp@v0.8.0",
+        "nanoapp @ https://x/nanoapp-1.0-py3-none-any.whl",
+        "--with",
+        "nanoapp-core @ https://x/nanoapp_core-1.0-py3-none-any.whl",
+        "--with",
+        "nanoapp-sdk @ https://x/nanoapp_sdk-1.0-py3-none-any.whl",
     ]
+
+
+def test_install_command_never_asks_for_a_bare_name(tmp_path: Path) -> None:
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text(_requirements("v1.0"), encoding="utf-8")
+    command = install_command("uv", requirements, tmp_path / "c.txt")
+    assert all("@" in word for word in command if word.startswith("nanoapp"))
+
+
+@pytest.mark.parametrize("missing", ["nanoapp", "nanoapp-core", "nanoapp-sdk"])
+def test_install_command_needs_all_three_wheels(tmp_path: Path, missing: str) -> None:
+    requirements = tmp_path / "requirements.txt"
+    rows = [
+        row
+        for row in _requirements("v1.0").splitlines()
+        if not row.startswith(f"{missing} @")
+    ]
+    requirements.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    with pytest.raises(UpdateError) as caught:
+        install_command("uv", requirements, tmp_path / "c.txt")
+    assert caught.value.code == "no-constraints"
+    assert missing in caught.value.detail
+
+
+def test_install_command_without_the_file_is_no_constraints(tmp_path: Path) -> None:
+    with pytest.raises(UpdateError) as caught:
+        install_command("uv", tmp_path / "nope.txt", tmp_path / "c.txt")
+    assert caught.value.code == "no-constraints"
 
 
 # -- the script's text (every system, none run) -----------------------------------------------

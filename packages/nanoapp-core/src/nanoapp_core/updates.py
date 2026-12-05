@@ -30,6 +30,7 @@ RELEASES_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 _TAG = re.compile(r"v\d+(\.\d+)*")
 _VERSION = re.compile(r"\d+(\.\d+)*")
 _WAIT_SECONDS = 120
+_WHEELS = ("nanoapp", "nanoapp-core", "nanoapp-sdk")
 _REASON_LINES = 20
 _KINDS = ("tool", "zip", "brew", "aur", "winget")
 _COMMANDS = {
@@ -241,29 +242,55 @@ def prepare(
     current: str,
     fetch_text: Callable[[str], str] = _get_text,
 ) -> Path:
-    """Download, while the app is still online, the constraints of ``release`` (returned) and of
-    the running version ``current`` (``previous-constraints.txt``), so a failed update can be undone.
+    """Download, while the app is still online, what installs ``release`` and what puts the
+    running version ``current`` back, so a failed update can be undone: into ``work``,
+    ``constraints.txt`` and ``requirements.txt`` (the release's ``install-requirements.txt``)
+    of ``release``, and ``previous-constraints.txt`` and ``previous-requirements.txt`` of
+    ``current``. Returns the path of ``constraints.txt``; ``requirements.txt`` is beside it
+    (``install_command`` reads both).
 
     Raises ``UpdateError`` ``no-previous`` when the running version cannot be put back, and
-    ``no-constraints`` when the new release's file cannot be had.
+    ``no-constraints`` when a file of the new release cannot be had (or its requirements
+    lack a wheel of ``nanoapp``, ``nanoapp-core`` or ``nanoapp-sdk``).
     """
     if parse_version(current) is None:
         raise UpdateError(
             "no-previous", f"the running version {current!r} is not a release"
         )
     previous_tag = "v" + current.strip().removeprefix("v")
-    _download(
-        previous_tag, work / "previous-constraints.txt", fetch_text, "no-previous"
-    )
-    return _download(
-        release.tag, work / "constraints.txt", fetch_text, "no-constraints"
-    )
+    for tag, prefix, code in (
+        (previous_tag, "previous-", "no-previous"),
+        (release.tag, "", "no-constraints"),
+    ):
+        _download(
+            tag,
+            "install-requirements.txt",
+            work / f"{prefix}requirements.txt",
+            fetch_text,
+            code,
+        )
+        _check_requirements(work / f"{prefix}requirements.txt", code)
+        _download(
+            tag, "constraints.txt", work / f"{prefix}constraints.txt", fetch_text, code
+        )
+    return work / "constraints.txt"
+
+
+def _check_requirements(path: Path, code: str) -> None:
+    try:
+        read_requirements(path)
+    except UpdateError as exc:
+        raise UpdateError(code, exc.detail) from exc
 
 
 def _download(
-    tag: str, target: Path, fetch_text: Callable[[str], str], code: str
+    tag: str,
+    name: str,
+    target: Path,
+    fetch_text: Callable[[str], str],
+    code: str,
 ) -> Path:
-    url = f"https://github.com/{REPO}/releases/download/{tag}/constraints.txt"
+    url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
     try:
         text = fetch_text(url)
         if not text.strip():
@@ -275,11 +302,38 @@ def _download(
     return target
 
 
+def read_requirements(path: Path) -> tuple[str, str, str]:
+    """The ``nanoapp``, ``nanoapp-core`` and ``nanoapp-sdk`` lines of an
+    ``install-requirements.txt`` (``<name> @ <wheel url>``, one each).
+
+    Raises ``UpdateError`` ``no-constraints`` when the file cannot be read or lacks one.
+    """
+    try:
+        rows = path.read_text(encoding="utf-8-sig").splitlines()
+    except OSError as exc:
+        raise UpdateError("no-constraints", f"{path}: {exc}") from exc
+    found: dict[str, str] = {}
+    for row in rows:
+        row = row.strip()
+        name, _, url = row.partition("@")
+        if row and not row.startswith("#") and url.strip():
+            found.setdefault(name.strip(), row)
+    missing = [name for name in _WHEELS if name not in found]
+    if missing:
+        raise UpdateError(
+            "no-constraints", f"{path} has no line for {', '.join(missing)}"
+        )
+    return found["nanoapp"], found["nanoapp-core"], found["nanoapp-sdk"]
+
+
 def current_system() -> str:
     return {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
 
 
-def install_command(uv: str, tag: str, constraints: Path) -> list[str]:
+def install_command(uv: str, requirements: Path, constraints: Path) -> list[str]:
+    """The installer's update step: the release's wheels (``install-requirements.txt``, the
+    ``nanoapp`` line as the main requirement, the others ``--with``) under its constraints."""
+    app, core, sdk = read_requirements(requirements)
     return [
         uv,
         "tool",
@@ -289,7 +343,11 @@ def install_command(uv: str, tag: str, constraints: Path) -> list[str]:
         "--force",
         "--constraints",
         str(constraints),
-        f"nanoapp @ git+https://github.com/{REPO}@{tag}",
+        app,
+        "--with",
+        core,
+        "--with",
+        sdk,
     ]
 
 

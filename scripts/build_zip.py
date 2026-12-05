@@ -7,15 +7,17 @@ and no install rights, and still runs after its folder is moved. At the top of t
 
     python/       a Python 3.14 from uv's standalone builds
     app/          a venv on that Python with the release's wheels, locked versions (`install-requirements.txt`
-                  and `constraints.txt`, as the install scripts use them), Qt trimmed (below)
+                  and `constraints.txt`, as the install scripts use them), Qt trimmed (below). On Windows there
+                  is no `app/`: the wheels go into `python/` itself (see `app_folder`)
     uv(.exe)      the uv that built it, for plugin environments added later
     envs/         the shipped plugins' environments, built here, named as `nanoapp_core.environments.env_path`
     install.toml  `kind = "zip"`: environments inside, the update line links the release page
     launcher      Windows `NanoApp.exe`, macOS `NanoApp.command`, Linux `nanoapp`
 
 A venv holds absolute paths: `home` in `pyvenv.cfg`, the interpreter symlinks and the editable `.pth` lines.
-`relocate` rewrites them so the folder can move (see there for what each system needs). The wheels come from
-`scripts/build_release.py` unless `--wheels` names a folder that already holds them.
+`relocate` rewrites them so the folder can move (see there for what each system needs). The Windows launchers
+(`python/Scripts/*.exe`, `NanoApp.exe`) keep the Python path relative to their own folder (`point_launchers`).
+The wheels come from `scripts/build_release.py` unless `--wheels` names a folder that already holds them.
 
 Qt trim: PySide6 keeps its parts except `DENY`, which the app never loads (modules, their QML modules, Python
 bindings and plugins, Qt's tool executables, translations other than English and Italian). The script reads
@@ -30,6 +32,7 @@ import platform
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tomllib
@@ -153,6 +156,19 @@ def zip_name(version: str) -> str:
 
 def venv_python(venv: Path) -> Path:
     return venv / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def app_folder(root: Path) -> Path:
+    """The environment of the app in the zip ``root``: the venv `app`, but on Windows the bundled
+    Python itself, as a venv's `python.exe` reads an absolute `home` that a move makes stale."""
+    return root / ("python" if WINDOWS else "app")
+
+
+def app_interpreter(root: Path) -> Path:
+    """The interpreter that runs the app in the zip ``root``."""
+    if WINDOWS:
+        return root / "python" / "python.exe"
+    return venv_python(root / "app")
 
 
 def folder_size(path: Path) -> int:
@@ -295,7 +311,7 @@ def trim_environment(app: Path) -> dict[str, int]:
 
 def _venvs(root: Path) -> list[Path]:
     """The environments of the zip: `app` and each folder of `envs`."""
-    found = [root / "app"]
+    found = [app_folder(root)]
     envs = root / "envs"
     if envs.is_dir():
         found += sorted(
@@ -338,21 +354,19 @@ def _relative_pth(venv: Path, build_root: Path) -> None:
         pth.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
 
 
-def relocate(root: Path) -> list[str]:
-    """Make the venvs of ``root`` survive a move; returns what could not be made so.
+def relocate(root: Path) -> None:
+    """Make the venvs of ``root`` survive a move.
 
-    Linux and macOS: the interpreter symlinks go relative, `home` leaves `pyvenv.cfg` (Python then finds
-    its standard library through the symlink, and uv still reads the venv), editable `.pth` lines go
-    relative. Windows: `.pth` lines go relative, but a venv's `python.exe` is the venv launcher, which
-    reads an absolute `home` (a relative one resolves against the current folder, checked with wine), so
-    a Windows venv keeps it and the report says so.
+    Linux and macOS: interpreter symlinks go relative, `home` leaves `pyvenv.cfg` (Python finds the
+    standard library through the symlink, and uv still reads the venv), editable `.pth` lines go
+    relative. Windows: only the `.pth` lines, as the app has no venv and a plugin environment's
+    absolute `home` is mended when the app starts (`nanoapp_core.environments.repair_home`): the
+    venv's `python.exe` reads `home` and takes a relative one from the current folder.
     """
     build_root = root.resolve()
-    problems: list[str] = []
     for venv in _venvs(root):
         _relative_pth(venv, build_root)
         if WINDOWS:
-            problems.append(f"{venv.name}: pyvenv.cfg home is absolute (venv launcher)")
             continue
         _relative_links(venv)
         cfg = venv / "pyvenv.cfg"
@@ -362,7 +376,6 @@ def relocate(root: Path) -> list[str]:
             if not line.startswith("home")
         ]
         cfg.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
-    return problems
 
 
 _STALE_SUFFIXES = (
@@ -379,11 +392,14 @@ _STALE_SUFFIXES = (
 )
 
 
-def stale_paths(root: Path) -> list[Path]:
-    """Files under the venvs naming the build folder, outside what is harmless (records of how a
-    package was installed, activation scripts, bytecode)."""
+def stale_paths(root: Path, *, windows: bool = WINDOWS) -> list[Path]:
+    """The files under the venvs that name the build folder, apart from the harmless ones (records of
+    how a package was installed, activation scripts, bytecode, Windows launchers, which keep it in a
+    comment of their script, and on Windows the `home` a plugin environment has mended at start)."""
     needle = str(root.resolve()).encode()
     harmless = {"direct_url.json", "RECORD", "INSTALLER", "REQUESTED"}
+    if windows:
+        harmless.add("pyvenv.cfg")
     found: list[Path] = []
     for venv in _venvs(root):
         for path in venv.rglob("*"):
@@ -392,7 +408,7 @@ def stale_paths(root: Path) -> list[Path]:
                 or not path.is_file()
                 or path.name in harmless
                 or path.name.startswith("activate")
-                or path.suffix == ".pyc"
+                or path.suffix in (".pyc", ".exe")
                 or "__pycache__" in path.parts
                 or path.stat().st_size > 1_000_000
             ):
@@ -400,6 +416,117 @@ def stale_paths(root: Path) -> list[Path]:
             if needle in path.read_bytes():
                 found.append(path)
     return found
+
+
+# -- Windows launchers ----------------------------------------------------------------------------
+
+# uv's trampolines (`python/Scripts/*.exe`, `nanoapp-gui.exe` among them) keep the path of their
+# Python in a resource of the executable, absolute as the wheels were installed. When it is
+# relative the trampoline takes it from its own folder, so a path shorter than the stored one is
+# written over it, and the zip moves.
+_PE_RESOURCE_DIRECTORY = 2
+
+
+def _pe_resource(data: bytes, name: str) -> tuple[int, int, int] | None:
+    """Where the resource ``name`` of an executable sits: the offset of its size field, of its bytes
+    and the size; None when ``data`` has no such resource."""
+    try:
+        header = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[:2] != b"MZ" or data[header : header + 4] != b"PE\0\0":
+            return None
+        count, optional = (
+            struct.unpack_from("<H", data, header + 6)[0],
+            struct.unpack_from("<H", data, header + 20)[0],
+        )
+        magic = struct.unpack_from("<H", data, header + 24)[0]
+        directories = header + 24 + (112 if magic == 0x20B else 96)
+        table = struct.unpack_from(
+            "<I", data, directories + 8 * _PE_RESOURCE_DIRECTORY
+        )[0]
+        sections = [
+            struct.unpack_from("<8sIIII", data, header + 24 + optional + 40 * n)
+            for n in range(count)
+        ]
+
+        def file_offset(rva: int) -> int:
+            for _, size, address, raw_size, raw in sections:
+                if address <= rva < address + max(size, raw_size):
+                    return raw + rva - address
+            raise ValueError(rva)
+
+        base = file_offset(table)
+
+        def entries(directory: int) -> list[tuple[str | int, int]]:
+            named, numbered = struct.unpack_from("<HH", data, base + directory + 12)
+            found: list[tuple[str | int, int]] = []
+            for n in range(named + numbered):
+                ident, target = struct.unpack_from(
+                    "<II", data, base + directory + 16 + 8 * n
+                )
+                label: str | int = ident
+                if ident & 0x80000000:
+                    at = base + (ident & 0x7FFFFFFF)
+                    length = struct.unpack_from("<H", data, at)[0]
+                    label = data[at + 2 : at + 2 + 2 * length].decode("utf-16-le")
+                found.append((label, target))
+            return found
+
+        for _, kind in entries(0):
+            for label, named in entries(kind & 0x7FFFFFFF):
+                if label != name:
+                    continue
+                for _, leaf in entries(named & 0x7FFFFFFF):
+                    rva, size = struct.unpack_from("<II", data, base + leaf)
+                    return base + leaf + 4, file_offset(rva), size
+    except struct.error, ValueError, UnicodeDecodeError:
+        return None
+    return None
+
+
+def trampoline_python(exe: Path) -> str | None:
+    """The Python path stored in the uv trampoline ``exe``; None when it is not one."""
+    data = exe.read_bytes()
+    found = _pe_resource(data, "UV_PYTHON_PATH")
+    if found is None:
+        return None
+    _, start, size = found
+    return data[start : start + size].decode("utf-8")
+
+
+def point_trampoline(exe: Path, python: str) -> None:
+    """Store ``python`` as the Python path of the uv trampoline ``exe``, in place of the stored one."""
+    data = bytearray(exe.read_bytes())
+    found = _pe_resource(bytes(data), "UV_PYTHON_PATH")
+    if found is None:
+        raise ValueError(f"{exe} is not a uv trampoline")
+    size_at, start, size = found
+    new = python.encode("utf-8")
+    if len(new) > size:
+        raise ValueError(
+            f"{python} is longer than the stored path ({size} bytes) of {exe}"
+        )
+    data[start : start + size] = new + bytes(size - len(new))
+    struct.pack_into("<I", data, size_at, len(new))
+    exe.write_bytes(data)
+
+
+def _python_name(stored: str) -> str:
+    return stored.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def point_launchers(root: Path) -> None:
+    """Windows: the trampolines of the bundled Python find it from their own folder, and the zip's
+    `NanoApp.exe` (the gui one, so no console) is a copy at the top that does the same.
+
+    The copy is taken first: a path written over the stored one leaves no room for a longer one."""
+    scripts = root / "python" / "Scripts"
+    top = root / "NanoApp.exe"
+    shutil.copy2(scripts / "nanoapp-gui.exe", top)
+    point_trampoline(top, "python\\" + _python_name(str(trampoline_python(top))))
+    for exe in sorted(scripts.glob("*.exe")):
+        stored = trampoline_python(exe)
+        if stored is not None:
+            point_trampoline(exe, "..\\" + _python_name(stored))
 
 
 # -- the zip --------------------------------------------------------------------------------------
@@ -476,14 +603,13 @@ def _compile(python: Path, *folders: Path) -> None:
 
 
 def _launcher(root: Path) -> None:
-    """The top-level start file of this system."""
+    """The top-level file that starts the app, per system."""
     if WINDOWS:
-        source = root / "app" / "Scripts" / "nanoapp-gui.exe"
-        shutil.copy2(source, root / "NanoApp.exe")
+        point_launchers(root)
         return
     name = "NanoApp.command" if sys.platform == "darwin" else "nanoapp"
     text = """#!/bin/sh
-# NanoApp from its unzipped folder; the folder may be moved or renamed.
+# NanoApp in its unzipped folder; may be moved or renamed.
 self=$0
 while [ -h "$self" ]; do
     link=$(readlink "$self")
@@ -519,20 +645,16 @@ def build_tree(
     standalone = _standalone_python(store, uv)
     shutil.copytree(standalone, stage / "python", symlinks=True)
     python = _interpreter(stage / "python")
-    _run([uv, "venv", "--relocatable", "--python", python, stage / "app"], "uv venv")
-    app_python = venv_python(stage / "app")
+    # Windows has no venv: the bundled Python finds its own home from its own location
+    if not WINDOWS:
+        _run(
+            [uv, "venv", "--relocatable", "--python", python, stage / "app"], "uv venv"
+        )
+    app_python = app_interpreter(stage)
+    flags = ["--break-system-packages"] if WINDOWS else []
     _run(
-        [
-            uv,
-            "pip",
-            "install",
-            "--python",
-            app_python,
-            "-r",
-            requirements,
-            "-c",
-            constraints,
-        ],
+        [uv, "pip", "install", "--python", app_python, *flags]
+        + ["-r", requirements, "-c", constraints],
         "installing the release's wheels",
     )
     (stage / "install.toml").write_text(
@@ -543,7 +665,7 @@ def build_tree(
     removed: dict[str, int] = {}
     if trim:
         check_imports(imported_qt_modules(root))
-        removed = trim_environment(stage / "app")
+        removed = trim_environment(app_folder(stage))
     sizes["after"] = folder_size(stage)
     sizes["removed"] = removed
     _run(
@@ -559,7 +681,7 @@ def build_tree(
     )
     _compile(app_python, stage / "app", stage / "envs")
     _compile(python, stage / "python")
-    problems = relocate(stage)
+    relocate(stage)
     leftovers = stale_paths(stage)
     if leftovers:
         raise SystemExit(
@@ -568,7 +690,6 @@ def build_tree(
         )
     _launcher(stage)
     shutil.rmtree(store, ignore_errors=True)
-    sizes["problems"] = problems
     sizes["unzipped"] = folder_size(stage)
     return sizes
 
@@ -667,8 +788,6 @@ def build(
         f"unzipped {megabytes(int(sizes['before']))} -> {megabytes(int(sizes['after']))} after the trim"
     )  # type: ignore[call-overload]
     log(f"zip {megabytes(int(sizes['zipped']))}")  # type: ignore[call-overload]
-    for problem in sizes["problems"]:  # type: ignore[attr-defined]
-        log(f"NOT relocatable: {problem}")
     return target, sizes
 
 

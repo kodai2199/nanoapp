@@ -17,6 +17,7 @@ from nanoapp_core.environments import (
     is_ready,
     keep_outside,
     python_path,
+    repair_home,
     reset_outside,
 )
 
@@ -282,6 +283,83 @@ def test_uv_in_the_prefix_is_found_when_the_executable_is_elsewhere(
     monkeypatch.setattr(sys, "executable", str(tmp_path / "elsewhere" / "python"))
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
     assert find_uv() == str(uv)
+
+
+def test_uv_at_the_root_of_a_zip_is_found_above_the_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uv = fake_uv(tmp_path)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python" / "python"))
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "python"))
+    monkeypatch.setenv("UV", str(tmp_path / "from-env"))
+    assert find_uv() == str(uv)
+
+
+def test_uv_beside_the_interpreter_beats_one_above_the_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_uv(tmp_path)
+    bin_dir = tmp_path / "env" / ("Scripts" if sys.platform == "win32" else "bin")
+    uv = fake_uv(bin_dir)
+    monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
+    assert find_uv() == str(uv)
+
+
+def _venv(folder: Path, home: str, ending: str = "\n") -> Path:
+    folder.mkdir(parents=True)
+    cfg = folder / "pyvenv.cfg"
+    cfg.write_text(
+        f"home = {home}{ending}implementation = CPython{ending}version_info = 3.14.0{ending}",
+        encoding="utf-8",
+        newline="",
+    )
+    return cfg
+
+
+def test_repair_home_rewrites_a_home_that_is_gone(tmp_path: Path) -> None:
+    new = tmp_path / "python"
+    new.mkdir()
+    cfg = _venv(tmp_path / "env", str(tmp_path / "moved-away" / "python"))
+    assert repair_home(tmp_path / "env", new) is True
+    assert cfg.read_text(encoding="utf-8").splitlines() == [
+        f"home = {new}",
+        "implementation = CPython",
+        "version_info = 3.14.0",
+    ]
+
+
+def test_repair_home_leaves_a_home_that_exists(tmp_path: Path) -> None:
+    here = tmp_path / "here"
+    here.mkdir()
+    cfg = _venv(tmp_path / "env", str(here))
+    before = cfg.read_text(encoding="utf-8")
+    assert repair_home(tmp_path / "env", tmp_path / "python") is False
+    assert cfg.read_text(encoding="utf-8") == before
+
+
+def test_repair_home_keeps_the_line_endings(tmp_path: Path) -> None:
+    cfg = _venv(tmp_path / "env", str(tmp_path / "gone"), ending="\r\n")
+    assert repair_home(tmp_path / "env", tmp_path / "python") is True
+    assert (
+        cfg.read_bytes()
+        == (
+            f"home = {tmp_path / 'python'}\r\nimplementation = CPython\r\n"
+            "version_info = 3.14.0\r\n"
+        ).encode()
+    )
+
+
+def test_repair_home_does_nothing_without_a_home_line_or_a_file(tmp_path: Path) -> None:
+    (tmp_path / "env").mkdir()
+    assert repair_home(tmp_path / "env", tmp_path / "python") is False
+    (tmp_path / "env" / "pyvenv.cfg").write_text(
+        "version_info = 3.14\n", encoding="utf-8"
+    )
+    assert repair_home(tmp_path / "env", tmp_path / "python") is False
+    assert (tmp_path / "env" / "pyvenv.cfg").read_text(
+        encoding="utf-8"
+    ) == "version_info = 3.14\n"
 
 
 def test_without_one_beside_it_the_uv_variable_then_the_path(

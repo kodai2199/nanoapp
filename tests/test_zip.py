@@ -4,7 +4,8 @@ The first tests are quick and always run. The ones on the real zip take minutes 
 the plugin environments are fetched and built), so they run only where asked: `NANOAPP_ZIP_TEST=1`. They
 build the zip of this system from a copy of the repository, unzip it, MOVE the folder, cut the network and
 start the app from there. `NANOAPP_ZIP_KEEP=<folder>` leaves the unzipped, moved folder in `<folder>/app-zip`
-for CI's next steps (the screen walk run against the zip's own environment).
+for CI's next steps (the screen walk run against the zip's own environment). `NANOAPP_ZIP_FILE=<zip>` uses a
+zip built already (CI builds it once and uploads it) instead of building one.
 """
 
 from __future__ import annotations
@@ -18,8 +19,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
-pytestmark = pytest.mark.xdist_group("zip")
 
 REPO = Path(__file__).resolve().parent.parent
 WINDOWS = sys.platform == "win32"
@@ -313,6 +312,9 @@ def _copy_repo(work: Path) -> Path:
 @pytest.fixture(scope="module")
 def zipped(tmp_path_factory: pytest.TempPathFactory):
     """The zip built from a copy of the repository; (zip file, sizes)."""
+    given = os.environ.get("NANOAPP_ZIP_FILE")
+    if given:
+        return Path(given), None
     work = tmp_path_factory.mktemp("zip")
     target, sizes = build_zip.build(
         work / "out", root=_copy_repo(work), uv=shutil.which("uv") or "uv"
@@ -399,20 +401,19 @@ sys.exit(main(["run", "transfer-curve", "--plugins", str(shipped), "--bench", sy
 @needs_zip
 def test_the_zip_has_its_parts_and_says_it_is_a_zip(zipped, moved: Path):
     target, sizes = zipped
-    assert target.name == build_zip.zip_name("0.1.0") or target.name.startswith(
-        "NanoApp-"
-    )
+    assert target.name.startswith("NanoApp-") and target.suffix == ".zip"
     assert (moved / "install.toml").read_text(
         encoding="utf-8"
     ).strip() == 'kind = "zip"'
     assert (moved / ("uv.exe" if WINDOWS else "uv")).is_file()
     assert (moved / "python").is_dir() and _app_python(moved).exists()
     assert _launcher(moved).is_file()
-    assert sizes["after"] < sizes["before"]
-    print(
-        f"sizes: unzipped {build_zip.megabytes(sizes['before'])} -> {build_zip.megabytes(sizes['after'])} "
-        f"trimmed, final {build_zip.megabytes(sizes['unzipped'])}, zip {build_zip.megabytes(sizes['zipped'])}"
-    )
+    if sizes is not None:  # built here, not given
+        assert sizes["after"] < sizes["before"]
+        print(
+            f"sizes: unzipped {build_zip.megabytes(sizes['before'])} -> {build_zip.megabytes(sizes['after'])} "
+            f"trimmed, final {build_zip.megabytes(sizes['unzipped'])}, zip {build_zip.megabytes(sizes['zipped'])}"
+        )
 
 
 @needs_zip
@@ -504,3 +505,13 @@ def test_a_transfer_curve_runs_on_the_simulated_source_meter_from_the_moved_zip(
     assert _snapshot(moved) == before
     data = Path(env.get("XDG_DATA_HOME", "")) / "nanoapp" / "envs"
     assert not data.exists()
+
+
+@needs_zip
+def test_a_zip_makes_no_shortcuts(moved: Path):
+    command, env = _offline([str(_launcher(moved)), "--shortcuts"], _env())
+    done = subprocess.run(
+        command, env=env, capture_output=True, text=True, timeout=120, check=False
+    )
+    assert done.returncode != 0
+    assert "zip" in done.stderr + done.stdout

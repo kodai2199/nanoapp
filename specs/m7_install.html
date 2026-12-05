@@ -30,10 +30,10 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft, for review</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-warning">Version 0.2</span><span class="badge badge-outline">Answered but Q2</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · Install and updates</h1>
-  <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> page adds, updates and removes plugins from a folder or a Git address; a <b>check-up</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
-  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. Eight questions at the <a class="link" href="#questions">end</a>; each has my recommendation first.</p>
+  <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> section adds, updates and removes plugins from a folder or a Git address; <b>Doctor</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
+  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. Seven of eight questions answered on 5 Dec (<a class="link" href="#decisions">Decisions</a>); Q2, the licence, is still open.</p>
 </header>
 
 <section class="space-y-4" id="today">
@@ -63,23 +63,23 @@ curl -LsSf https://raw.githubusercontent.com/kodai2199/nanoapp/master/install.sh
     </div>
     <div class="card bg-base-200 p-5 space-y-2">
       <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">B</span>An icon to start it</h3>
-      <p><code>nanoapp --shortcuts</code> (run by the script, and from the check-up) makes the icon with the NanoApp mark: a Start-menu entry and a desktop icon on Windows, an app in <code>~/Applications</code> on macOS, a <code>.desktop</code> entry on Linux. It starts the app with no console window. <code>--shortcuts remove</code> takes them away; the uninstall line does both.</p>
+      <p><code>nanoapp --shortcuts</code> (run by the script, and from Doctor) makes the icon with the NanoApp mark: a Start-menu entry and a desktop icon on Windows, an app in <code>~/Applications</code> on macOS, a <code>.desktop</code> entry on Linux. It starts the app with no console window. <code>--shortcuts remove</code> takes them away; the uninstall line does both.</p>
     </div>
     <div class="card bg-base-200 p-5 space-y-2">
       <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">C</span>The first-party plugins come with it</h3>
       <p>The app ships its plugins (transfer curve, I-V curve, simulated source meter, simulated lock-in) inside the installed package. They are found there, read-only, and their environments are built in the app's own folder, not beside them. Updating the app updates them; they cannot be removed, only hidden.</p>
     </div>
     <div class="card bg-base-200 p-5 space-y-2">
-      <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">D</span>A Plugins page</h3>
+      <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">D</span>A Plugins section in Settings</h3>
       <p>Lists every plugin with where it comes from (<i>with NanoApp</i>, <i>a folder</i>, <i>Git</i>), its version, the systems it supports, and its state (<i>ready</i>, <i>to prepare</i>, <i>preparing</i>, <i>a problem</i> with the reason). <b>Add from a folder</b> uses the folder where it is: an author edits it in place. <b>Add from Git</b> takes an address and an optional tag or branch and clones it into the user plugins folder. A Git plugin has <b>Update</b> (newest tag, or the branch's head) and <b>Remove</b> (to the trash); a folder plugin has <b>Forget</b> (the folder is never touched).</p>
     </div>
     <div class="card bg-base-200 p-5 space-y-2">
-      <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">E</span>A check-up</h3>
+      <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">E</span>Doctor</h3>
       <p>One page that says what this computer lacks, each line with a state and what to do: uv and its version; the data, settings and log folders writable; each plugin's environment; each plugin on a system it does not declare (a warning, A12); each plugin's <code>requires</code> (a VISA backend, a vendor driver) as a line to check by hand, with its link; Git, when a Git plugin needs it. <b>Copy the report</b> puts it all on the clipboard as text, for whoever helps.</p>
     </div>
     <div class="card bg-base-200 p-5 space-y-2">
       <h3 class="text-lg font-semibold"><span class="badge badge-primary mr-2">F</span>The app updates itself</h3>
-      <p>Once a day at start the app asks GitHub for the newest release tag. If it is newer, a quiet line says so in Help and on the home screen: <b>Update to 0.8.0</b>. Update is refused while a run or a queue is going. It closes the app (the usual leaving question), runs the installer's update step, and starts the new version. The Help sheet shows the version, always.</p>
+      <p>Once a day at start the app asks GitHub for the newest release tag. If it is newer, a quiet line says so on the home screen and in Settings: <b>Update to 0.8.0</b>. Update is refused while a run or a queue is going. It closes the app (the usual leaving question), runs the installer's update step, and starts the new version. The Help sheet shows the version, always.</p>
     </div>
   </div>
 
@@ -106,7 +106,7 @@ curl -LsSf https://raw.githubusercontent.com/kodai2199/nanoapp/master/install.sh
     </figure>
     <figure class="space-y-2 min-w-0">
       <div class="mock space-y-2">
-        <div class="flex items-center gap-3"><b style="font-size:18px">Check-up</b><span class="muted">NanoApp 0.7.0 · Windows 11</span><span style="margin-left:auto" class="btn2">Copy the report</span><span class="btn2">Check again</span></div>
+        <div class="flex items-center gap-3"><b style="font-size:18px">Doctor</b><span class="muted">NanoApp 0.7.0 · Windows 11</span><span style="margin-left:auto" class="btn2">Copy the report</span><span class="btn2">Check again</span></div>
         <div class="row"><span class="ok">✓</span><b>uv</b><span class="muted">0.11.4</span></div>
         <div class="row"><span class="ok">✓</span><b>Data folder</b><span class="muted">D:\Lab\NanoApp · can be written</span></div>
         <div class="row"><span class="ok">✓</span><b>Plugins</b><span class="muted">5 ready</span></div>
@@ -114,12 +114,12 @@ curl -LsSf https://raw.githubusercontent.com/kodai2199/nanoapp/master/install.sh
         <div class="row"><span class="muted">?</span><b>NI-VISA</b><span class="muted">SR830 lock-in needs it: “to talk to GPIB instruments”</span><span class="btn2" style="margin-left:auto">Open the page</span></div>
         <div class="row"><span class="bad">✗</span><b>Git</b><span class="muted">Pulse tools comes from Git, which is not installed</span><span class="btn2" style="margin-left:auto">How to install it</span></div>
       </div>
-      <figcaption class="text-sm opacity-75">E: the check-up. ✓ checked and fine, ! a warning, ✗ missing, ? cannot be checked from here: look yourself.</figcaption>
+      <figcaption class="text-sm opacity-75">E: Doctor. ✓ checked and fine, ! a warning, ✗ missing, ? cannot be checked from here: look yourself.</figcaption>
     </figure>
     <figure class="space-y-2 min-w-0">
       <div class="mock space-y-3">
         <div class="banner"><span>NanoApp 0.8.0 is out. You have 0.7.0.</span><span class="btn2 primary" style="margin-left:auto">Update</span><span class="btn2">What is new</span><span class="muted">✕</span></div>
-        <div class="card2"><b>Help</b><div class="muted">NanoApp 0.7.0 · Guide · Check-up · Plugins · Keys</div></div>
+        <div class="card2"><b>Settings</b><div class="muted">General · Data folder · Plugins · Doctor · Updates (NanoApp 0.7.0, look once a day)</div></div><div class="card2"><b>Help</b><div class="muted">NanoApp 0.7.0 · Guide · Keys</div></div>
       </div>
       <figcaption class="text-sm opacity-75">F: an update is out. ✕ hides it until the next version; Update is off while something runs.</figcaption>
     </figure>
@@ -146,7 +146,7 @@ Starting NanoApp…</code>
       <tr><th>R4</th><td>An installed app lists the shipped plugins and runs the transfer curve on the simulated source meter; their environments live in the app's local folder and are rebuilt when the app updates.</td><td><code>nanoapp --self-test</code> in the CI install job</td></tr>
       <tr><th>R5</th><td>Plugins page: add from a folder (in place), add from Git (address, optional tag or branch), update, remove to the trash, forget, hide; every action says what it did or why it could not, and none is offered while a run uses the plugin.</td><td>Bridge and screen tests with a local bare Git repository as the remote</td></tr>
       <tr><th>R6</th><td>A plugin that fails to add (no manifest, bad manifest, clone failed, lock missing) leaves nothing half-installed, and no plugin breaks another (A11).</td><td>Core tests</td></tr>
-      <tr><th>R7</th><td>The check-up lists every line above; each failing line says what to do; Copy the report gives plain text with versions, system and paths, and nothing from the user's data.</td><td>Bridge and screen tests</td></tr>
+      <tr><th>R7</th><td>Doctor lists every line above; each failing line says what to do; Copy the report gives plain text with versions, system and paths, and nothing from the user's data.</td><td>Bridge and screen tests</td></tr>
       <tr><th>R8</th><td>The update check asks at most once a day, times out in 5 s, never blocks start, says nothing when offline, and can be switched off in Settings.</td><td>Tests with a fake release source</td></tr>
       <tr><th>R9</th><td>Update is refused while a run or a queue goes; otherwise it closes the app through the leaving question, updates, and starts the new version; a failed update leaves the old one working and says why at next start.</td><td>Tests with a fake installer step; CI install job from the previous tag</td></tr>
       <tr><th>R10</th><td>Every new text in English and Italian; every new screen usable from the keyboard; the guide gets an Install page and a Plugins page in both languages.</td><td>Existing guards (translations, every button, guide checks)</td></tr>
@@ -162,8 +162,8 @@ Starting NanoApp…</code>
   <p class="max-w-3xl">The wheel carries <code>plugins/</code> and, for their path sources, the SDK at the same relative place, so their lock files hold unchanged (subject to Q1). <code>plugin_folders</code> gains the shipped folder, found from the installed package rather than the checkout. <code>environments</code> gains one rule: a plugin in a folder the app may not write (shipped, or read-only) gets its environment in <code>&lt;local app data&gt;/NanoApp/envs/&lt;name&gt;-&lt;stamp&gt;</code> through <code>UV_PROJECT_ENVIRONMENT</code>; a user's plugin keeps <code>.venv</code> beside it, as authors expect. The uv found is the one beside the app's tool environment first, then the PATH.</p>
   <h3 class="text-lg font-semibold">Plugin sources (core)</h3>
   <p class="max-w-3xl">A small record in settings, <code>plugins.toml</code>: each added plugin with its kind (<i>folder</i> or <i>git</i>), path, address, ref and hidden flag. Git plugins are cloned into the user plugins folder with <code>git</code> (Q3). Update fetches and checks out the newest tag (or the branch's head), then prepares the environment again; on failure the previous commit is checked out again. No plugin code runs while adding: the manifest is read as data (A4).</p>
-  <h3 class="text-lg font-semibold">Check-up and update (core and app)</h3>
-  <p class="max-w-3xl">The check-up is a list of checks in the core, each returning a state, a code and details; the screen words them (as the bench does). The update check reads the GitHub releases API for the newest non-draft release with a 5 s timeout, and remembers the last answer and the day. Update hands over to a detached helper process (the installer's update step) after the app has closed, since Windows cannot replace a running program's files.</p>
+  <h3 class="text-lg font-semibold">Doctor and update (core and app)</h3>
+  <p class="max-w-3xl">Doctor is a list of checks in the core, each returning a state, a code and details; the screen words them (as the bench does). The update check reads the GitHub releases API for the newest non-draft release with a 5 s timeout, and remembers the last answer and the day. Update hands over to a detached helper process (the installer's update step) after the app has closed, since Windows cannot replace a running program's files.</p>
   <h3 class="text-lg font-semibold">CI</h3>
   <p class="max-w-3xl">An <b>install</b> job on the three systems runs the script against the pull request's own commit (a <code>NANOAPP_SOURCE</code> override the script accepts for this), then <code>nanoapp --self-test</code> headless. A <b>release</b> job runs on <code>v*</code> tags. The SDK alone is published as Q1 decides.</p>
 </section>
@@ -173,7 +173,7 @@ Starting NanoApp…</code>
   <ul class="list-disc pl-6 max-w-3xl space-y-1">
     <li>Native installers (<code>.msi</code>, <code>.dmg</code>, packages): later, once the one line has proved itself (roadmap, “Deliberately later”).</li>
     <li>A plugin index to browse: later; this milestone adds plugins by folder or Git address.</li>
-    <li>Installing vendor drivers (NI-VISA, Keysight IO): the check-up says what is missing and links to it.</li>
+    <li>Installing vendor drivers (NI-VISA, Keysight IO): Doctor says what is missing and links to it.</li>
     <li>Offline install from a USB stick, proxies beyond what uv honours (<code>HTTPS_PROXY</code>), signed apps.</li>
     <li>Plugins that update by themselves: each is updated when you press Update.</li>
   </ul>
@@ -189,7 +189,7 @@ Starting NanoApp…</code>
       <tr><td>Windows locks a running program's files, so the app cannot update itself in place.</td><td>Update runs after the app closes, from a detached helper; tested in CI from the previous tag.</td></tr>
       <tr><td>macOS refuses an app it considers downloaded.</td><td>The <code>~/Applications</code> entry is made on the machine by the script, which macOS does not quarantine; checked on the CI runner.</td></tr>
       <tr><td><b>Found by the same check</b>: the <code>pyside6</code> package brings all of Qt, WebEngine and PDF included: the installed app took <b>986 MB</b>. The app uses QtCore, QtGui, QtQml, QtQuick (Controls, Layouts, Dialogs, Shapes), QtSvg, QtWidgets and QtGraphs.</td><td>Q8: depend on <code>pyside6-essentials</code> and <code>pyside6-addons</code> (QtGraphs lives there) instead, which leaves out WebEngine and PDF. The script says what it downloads; uv's cache makes a repair or update fast.</td></tr>
-      <tr><td>A lab network blocks GitHub or needs a proxy.</td><td>uv honours <code>HTTPS_PROXY</code>; the check-up shows whether GitHub can be reached; the update check says nothing when it cannot.</td></tr>
+      <tr><td>A lab network blocks GitHub or needs a proxy.</td><td>uv honours <code>HTTPS_PROXY</code>; Doctor shows whether GitHub can be reached; the update check says nothing when it cannot.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -218,7 +218,7 @@ Starting NanoApp…</code>
 
   <form data-lavish-question="q3" class="card bg-base-200 p-5 space-y-3">
     <h3 class="font-semibold text-lg">Q3. Plugins from Git, on a PC without Git</h3>
-    <label class="flex gap-2"><input type="radio" name="q3" value="a" class="radio radio-sm"><span><b>a. Git is needed</b> (recommended): the check-up says so when a Git plugin is added and links to Git for Windows; update is a fetch, exact and small.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q3" value="a" class="radio radio-sm"><span><b>a. Git is needed</b> (recommended): Doctor says so when a Git plugin is added and links to Git for Windows; update is a fetch, exact and small.</span></label>
     <label class="flex gap-2"><input type="radio" name="q3" value="b" class="radio radio-sm"><span><b>b. No Git</b>: for GitHub and GitLab addresses the app downloads the tag's archive over HTTPS; other addresses are refused.</span></label>
     <label class="flex gap-2"><input type="radio" name="q3" value="c" class="radio radio-sm"><span><b>c. Both</b>: Git when it is there, the archive when not.</span></label>
     <textarea class="textarea w-full" placeholder="Note: is Git on the lab PCs today?"></textarea>
@@ -292,8 +292,8 @@ Starting NanoApp…</code>
     <thead><tr><th>Where</th><th>English</th><th>Italiano</th></tr></thead>
     <tbody>
       <tr><td>Help</td><td>NanoApp 0.7.0</td><td>NanoApp 0.7.0</td></tr>
-      <tr><td>Help</td><td>Plugins</td><td>Plugin</td></tr>
-      <tr><td>Help</td><td>Check-up</td><td>Controllo del computer</td></tr>
+      <tr><td>Settings</td><td>Plugins</td><td>Plugin</td></tr>
+      <tr><td>Settings</td><td>Doctor</td><td>Diagnostica</td></tr>
       <tr><td>Plugins</td><td>Add from a folder…</td><td>Aggiungi da una cartella…</td></tr>
       <tr><td>Plugins</td><td>Add from Git…</td><td>Aggiungi da Git…</td></tr>
       <tr><td>Plugins</td><td>with NanoApp</td><td>incluso in NanoApp</td></tr>
@@ -301,9 +301,9 @@ Starting NanoApp…</code>
       <tr><td>Plugins</td><td>Update</td><td>Aggiorna</td></tr>
       <tr><td>Plugins</td><td>Forget</td><td>Dimentica</td></tr>
       <tr><td>Plugins</td><td>Not made for Linux</td><td>Non fatto per Linux</td></tr>
-      <tr><td>Check-up</td><td>Copy the report</td><td>Copia il resoconto</td></tr>
-      <tr><td>Check-up</td><td>Check again</td><td>Controlla di nuovo</td></tr>
-      <tr><td>Check-up</td><td>Cannot be checked from here: look yourself</td><td>Non si può controllare da qui: verifica tu</td></tr>
+      <tr><td>Doctor</td><td>Copy the report</td><td>Copia il resoconto</td></tr>
+      <tr><td>Doctor</td><td>Check again</td><td>Controlla di nuovo</td></tr>
+      <tr><td>Doctor</td><td>Cannot be checked from here: look yourself</td><td>Non si può controllare da qui: verifica tu</td></tr>
       <tr><td>Update line</td><td>NanoApp %1 is out. You have %2.</td><td>È uscito NanoApp %1. Hai la versione %2.</td></tr>
       <tr><td>Update line</td><td>What is new</td><td>Le novità</td></tr>
       <tr><td>Settings</td><td>Look for updates once a day</td><td>Cerca aggiornamenti una volta al giorno</td></tr>
@@ -317,6 +317,13 @@ Starting NanoApp…</code>
     <thead><tr><th>When</th><th>Decision</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td>5 Dec</td><td>Draft 0.1 written while PR #15 (M6.4 with the title bar) waits for review; the plan follows the answers.</td><td>Giulio: “move forward with the next phase of the plan”</td></tr>
+      <tr><td>5 Dec</td><td>Q1: <b>a</b>, the SDK from PyPI. Note: is publishing free, and does it need some sort of auth? Free; publishing needs a PyPI account and a project, and the release job uses PyPI's trusted publishing (GitHub proves who it is, no token stored); installing from PyPI needs no account or login.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q3: <b>a</b>, Git is needed; Doctor says so and links to Git for Windows.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q4: <b>a</b>, once a day at start, with a switch in Settings.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q5: <b>b</b>, <i>Doctor</i> / <i>Diagnostica</i> on screen.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q6: <b>b</b>, Plugins and Doctor are two sections of Settings; Help keeps the version; the update line shows on the home screen and in Settings.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q7: <b>a</b>, desktop and app menu on Windows; app menu only on macOS and Linux.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q8: <b>a</b>, <code>pyside6-essentials</code> and <code>pyside6-addons</code> instead of <code>pyside6</code>.</td><td>Giulio, in Lavish</td></tr>
     </tbody>
   </table></div>
 </section>

@@ -1,18 +1,19 @@
 """CI install job: a real update through the hand-over script (M7 R9, plan D9).
 
-Run after the base commit is installed as a uv tool (the environment names its UV_TOOL_DIR and
+Run with the base commit's wheels installed in the uv tool environment (names UV_TOOL_DIR and
 UV_TOOL_BIN_DIR):
 
-    python scripts/ci_update_check.py --uv uv --constraints constraints.txt --commit <sha> \
-        --source "nanoapp @ git+<url>@<sha>" --missing-source "nanoapp @ git+<url>@no-such-ref" \
-        --base-source "nanoapp @ git+<url>@<base sha>"
+    python scripts/ci_update_check.py --uv uv --constraints constraints.txt \\
+        --requirements wheels-this/install-requirements.txt \\
+        --base-requirements wheels-base/install-requirements.txt --label <short sha>
 
-1. An update to ``--source`` through updates.write_handover and start_handover, with a sleeper standing for
-   the app: its outcome is "ok" and the installed commit is ``--commit``.
-2. An update to ``--missing-source``, which cannot be installed, with the install of ``--source`` as its
-   restore: its outcome is "failed ... restored" and ``nanoapp --version`` still runs.
-
-The updates module is this checkout's (standard library only), so it also checks a base commit that has none.
+The two builds sit in folders of different names, and the installed build is told by the folder its
+wheel came from (the dist-info's direct_url.json).
+1. Update to ``--requirements`` through updates.write_handover and start_handover, with a sleeper
+   standing for the app: outcome "ok" and the installed build is this one.
+2. Update to the same files with a nanoapp wheel that does not exist, restore = the install of this
+   build: outcome "failed ... restored" and ``nanoapp --version`` still runs.
+The updates module is the checkout's (standard library only), so it also runs against the base build.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 sys.path.insert(
     0, str(Path(__file__).resolve().parent.parent / "packages" / "nanoapp-core" / "src")
@@ -39,16 +41,37 @@ def _uv(uv: str, *args: str) -> str:
     return done.stdout.strip()
 
 
-def installed_commit(uv: str) -> str:
-    """The commit the tool's nanoapp was installed from (its dist-info's direct_url.json)."""
+def installed_wheel_folder(uv: str) -> str:
+    """The folder the tool's nanoapp was installed from (its dist-info's direct_url.json says
+    which wheel; the two builds sit in folders of their own names)."""
     tool = Path(_uv(uv, "tool", "dir")) / "nanoapp"
     for path in tool.rglob("direct_url.json"):
         if (
             path.parent.name.startswith("nanoapp-")
             and path.parent.suffix == ".dist-info"
         ):
-            return json.loads(path.read_text(encoding="utf-8"))["vcs_info"]["commit_id"]
-    raise SystemExit(f"no nanoapp dist-info with a direct_url.json under {tool}")
+            return _folder_name(json.loads(path.read_text(encoding="utf-8"))["url"])
+    raise SystemExit(f"no nanoapp dist-info direct_url.json under {tool}")
+
+
+def _folder_name(wheel_url: str) -> str:
+    return unquote(wheel_url).rstrip("/").split("/")[-2]
+
+
+def requirements_folder(requirements: Path) -> str:
+    """The folder of the nanoapp wheel an ``install-requirements.txt`` names."""
+    return _folder_name(updates.read_requirements(requirements)[0].split(" @ ")[1])
+
+
+def missing_requirements(requirements: Path, into: Path) -> Path:
+    """The same file with a nanoapp wheel that does not exist: its install must fail."""
+    rows = []
+    for row in requirements.read_text(encoding="utf-8").splitlines():
+        if row.startswith("nanoapp @ "):
+            row = row.rsplit("/", 1)[0] + "/nanoapp-0.0.0-py3-none-any.whl"
+        rows.append(row)
+    into.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+    return into
 
 
 def version_runs(uv: str) -> str:
@@ -104,52 +127,59 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--uv", default="uv")
     parser.add_argument("--constraints", type=Path, required=True)
-    parser.add_argument("--commit", required=True, help="the commit --source installs")
-    parser.add_argument("--source", required=True)
-    parser.add_argument("--missing-source", required=True)
     parser.add_argument(
-        "--base-source", required=True, help="restores the base for the first update"
+        "--requirements", type=Path, required=True, help="the commit to update to"
+    )
+    parser.add_argument(
+        "--base-requirements",
+        type=Path,
+        required=True,
+        help="the installed commit, which restores a first update",
+    )
+    parser.add_argument(
+        "--label", required=True, help="names the commit in the outcome"
     )
     args = parser.parse_args()
-    label = args.commit[:7]
+    this = requirements_folder(args.requirements)
+    base = requirements_folder(args.base_requirements)
+    if this == base:
+        raise SystemExit(f"the two builds sit in one folder name, {this}")
 
-    before = installed_commit(args.uv)
+    before = installed_wheel_folder(args.uv)
     print(f"installed before: {before}")
-    if before == args.commit:
-        raise SystemExit(
-            "the base commit is already this commit: there is no update to make"
-        )
+    if before != base:
+        raise SystemExit(f"the installed build is {before}, expected the base's {base}")
 
-    def command(source: str) -> list[str]:
-        return updates.install_command(args.uv, "v0", args.constraints, source=source)
+    def command(requirements: Path) -> list[str]:
+        return updates.install_command(args.uv, requirements, args.constraints)
 
     with tempfile.TemporaryDirectory(prefix="nanoapp-update-") as folder:
         work = Path(folder)
-
         outcome = hand_over(
-            command(args.source), command(args.base_source), label, work / "ok"
+            command(args.requirements),
+            command(args.base_requirements),
+            args.label,
+            work / "ok",
         )
-        print(f"update to {label}: {outcome}")
-        if not outcome.ok or outcome.version != label:
-            raise SystemExit(f"the update did not end ok {label}: {outcome}")
-        after = installed_commit(args.uv)
-        if after != args.commit:
-            raise SystemExit(f"installed commit is {after}, not {args.commit}")
+        print(f"update {args.label}: {outcome}")
+        if not outcome.ok or outcome.version != args.label:
+            raise SystemExit(f"the update did not end ok {args.label}: {outcome}")
+        after = installed_wheel_folder(args.uv)
+        if after != this:
+            raise SystemExit(f"installed build {after}, not {this}")
         print(f"installed after: {after}; nanoapp --version: {version_runs(args.uv)}")
 
+        missing = missing_requirements(args.requirements, work / "missing.txt")
         outcome = hand_over(
-            command(args.missing_source),
-            command(args.source),
-            "missing",
-            work / "failed",
+            command(missing), command(args.requirements), "missing", work / "failed"
         )
-        print(f"update to a ref that does not exist: {outcome}")
+        print(f"update to a wheel that does not exist: {outcome}")
         if outcome.ok or outcome.restored is not True:
             raise SystemExit(f"a failed update must end failed and restored: {outcome}")
-        after = installed_commit(args.uv)
-        if after != args.commit:
+        after = installed_wheel_folder(args.uv)
+        if after != this:
             raise SystemExit(
-                f"after the failed update the installed commit is {after}, not {args.commit}"
+                f"after the failed update the installed build is {after}, not {this}"
             )
         print(f"restored: {after}; nanoapp --version: {version_runs(args.uv)}")
     return 0

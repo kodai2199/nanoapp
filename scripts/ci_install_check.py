@@ -1,11 +1,11 @@
 """CI install job: run the real install script as a user would and check what it left (M7 R1, R2).
 
-    python scripts/ci_install_check.py install --source "nanoapp @ git+<url>@<sha>" --constraints c.txt
+    python scripts/ci_install_check.py install --requirements install-requirements.txt --constraints c.txt
     python scripts/ci_install_check.py verify
     python scripts/ci_install_check.py break
 
 `install` feeds the script to the shell the way the one line does (`cat install.sh | sh`; on Windows
-PowerShell 5.1 and `Invoke-Expression`) with NANOAPP_SOURCE and NANOAPP_CONSTRAINTS, so CI installs the commit
+PowerShell 5.1 and `Invoke-Expression`) with NANOAPP_REQUIREMENTS and NANOAPP_CONSTRAINTS, so CI installs the commit
 it runs on; `--hide-uv` first takes uv off PATH, so the script installs uv itself. `verify` runs
 `nanoapp --version` and `nanoapp --self-test` from the tool's folder (UV_TOOL_BIN_DIR). `break` deletes the
 program, so the next `install` has something to repair.
@@ -50,9 +50,9 @@ def _program() -> Path:
 
 def install(args: argparse.Namespace) -> int:
     env = dict(os.environ, NANOAPP_NO_START="1")
-    for key in ("UV", "NANOAPP_VERSION"):
+    for key in ("UV", "NANOAPP_VERSION", "NANOAPP_SOURCE"):
         env.pop(key, None)
-    env["NANOAPP_SOURCE"] = args.source
+    env["NANOAPP_REQUIREMENTS"] = str(args.requirements)
     env["NANOAPP_CONSTRAINTS"] = str(args.constraints)
     if args.no_shortcuts:
         env["NANOAPP_NO_SHORTCUTS"] = "1"
@@ -106,7 +106,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     one = sub.add_parser("install")
-    one.add_argument("--source", required=True)
+    one.add_argument("--requirements", type=Path, required=True)
     one.add_argument("--constraints", type=Path, required=True)
     one.add_argument("--no-shortcuts", action="store_true")
     one.add_argument("--hide-uv", action="store_true")

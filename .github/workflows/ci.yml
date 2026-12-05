@@ -278,17 +278,19 @@ jobs:
           python-version: "3.14"
       - name: Install workspace
         run: uv sync --locked
-      - name: Build the guide
-        run: uv run python scripts/guide.py build
-      # the first-party plugins are copied into the package before the build: uv_build packs only the
-      # package's own folder, and plugins/ sits beside src/.
-      - name: Stage the shipped plugins
-        run: uv run python scripts/ship_plugins.py
-      - name: Build the wheel
-        run: uv build --wheel
+      # The release job runs this same script: plugins and SDK staged in, the guide built, then the
+      # app, core and SDK wheels and install-requirements.txt (here with file:// URLs).
+      - name: Build the release files
+        run: uv run python scripts/build_release.py --out release-files
+      - name: The release files are three wheels and their requirements
+        run: |
+          ls -l release-files
+          grep -E '^nanoapp @ file:///.*/nanoapp-[^/]*\.whl$' release-files/install-requirements.txt
+          grep -E '^nanoapp-core @ file:///.*/nanoapp_core-[^/]*\.whl$' release-files/install-requirements.txt
+          grep -E '^nanoapp-sdk @ file:///.*/nanoapp_sdk-[^/]*\.whl$' release-files/install-requirements.txt
       - name: Wheel holds the guide
         run: |
-          uv run python -m zipfile -l dist/nanoapp-*.whl > wheel-files.txt
+          uv run python -m zipfile -l release-files/nanoapp-*.whl > wheel-files.txt
           grep -F 'nanoapp/guide/en/index.html' wheel-files.txt
           grep -F 'nanoapp/guide/it/use/bench.html' wheel-files.txt
       - name: Wheel holds the four plugins, the SDK and the licence
@@ -337,62 +339,69 @@ jobs:
         run: >
           sudo apt-get update && sudo apt-get install -y
           libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-      # The source is this checkout as a git URL (a branch on each commit, so uv fetches it without asking
-      # the remote for a bare commit), and the tool folders are fresh ones under the runner's temp folder.
-      - name: This commit, its base, and where they are
+      # The build runs from the checkout, its wheels go in folders of their own names (the update
+      # check tells the two builds apart by the folder), the tool folders are fresh ones under the
+      # runner's temp folder, and the base is a worktree beside them.
+      - name: The commit, the base, and where things go
         shell: bash
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           this=$(git rev-parse HEAD)
           base=${PR_BASE_SHA:-$(git rev-parse HEAD~1)}
-          git branch -f ci-install-this "$this"
-          git branch -f ci-install-base "$base"
-          workspace=$GITHUB_WORKSPACE
-          if command -v cygpath >/dev/null 2>&1; then workspace=$(cygpath -m "$workspace"); fi
-          url="git+file:///${workspace#/}"
           {
             echo "UV_TOOL_DIR=$RUNNER_TEMP/uv-tools"
             echo "UV_TOOL_BIN_DIR=$RUNNER_TEMP/uv-bin"
             echo "CONSTRAINTS=$RUNNER_TEMP/constraints.txt"
             echo "BASE_CONSTRAINTS=$RUNNER_TEMP/base-constraints.txt"
+            echo "WHEELS_THIS=$RUNNER_TEMP/wheels-this"
+            echo "WHEELS_BASE=$RUNNER_TEMP/wheels-base"
             echo "BASE_COMMIT=$base"
             echo "THIS_COMMIT=$this"
-            echo "THIS_SOURCE=nanoapp @ $url@$this"
-            echo "BASE_SOURCE=nanoapp @ $url@$base"
-            echo "MISSING_SOURCE=nanoapp @ $url@no-such-ref-for-ci"
           } >> "$GITHUB_ENV"
-      # What the release job attaches to a release: the locked versions, without the workspace's own packages.
-      - name: Constraints of this commit and of its base
+      # The release job attaches this file: the locked versions, without the repository's own packages.
+      - name: Constraints of the commit and of the base
         shell: bash
         run: |
           uv export --frozen --no-dev --no-emit-workspace --no-hashes -q -o "$CONSTRAINTS"
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_COMMIT"
           uv export --frozen --no-dev --no-emit-workspace --no-hashes -q --project "$RUNNER_TEMP/base" -o "$BASE_CONSTRAINTS"
+      # What a release installs: this commit's wheels with the plugins and the guide staged in, built by
+      # the script the release job runs; the files are named by file:// URLs of their folder.
+      - name: Build the wheels of the commit
+        shell: bash
+        run: |
+          uv sync --locked
+          uv run python scripts/build_release.py --out "$WHEELS_THIS"
+      # The base may predate the build script and shipped plugins: plain wheels will do, the update
+      # check needs a working base only.
+      - name: Build the wheels of the base
+        shell: bash
+        run: uv run python scripts/build_release.py --root "$RUNNER_TEMP/base" --plain --out "$WHEELS_BASE"
       # uv is taken off the script's PATH, so the script installs uv itself (R1).
       - name: The script, on a machine with no uv (R1)
         shell: bash
-        run: uv run --no-project python scripts/ci_install_check.py install --hide-uv --source "$THIS_SOURCE" --constraints "$CONSTRAINTS"
+        run: uv run --no-project python scripts/ci_install_check.py install --hide-uv --requirements "$WHEELS_THIS/install-requirements.txt" --constraints "$CONSTRAINTS"
       - name: The installed app runs and passes its self-test
         shell: bash
         run: uv run --no-project python scripts/ci_install_check.py verify
-      - name: The same line again repairs a broken install (R2)
+      - name: The same line repairs a broken install (R2)
         shell: bash
         run: |
           uv run --no-project python scripts/ci_install_check.py break
-          uv run --no-project python scripts/ci_install_check.py install --source "$THIS_SOURCE" --constraints "$CONSTRAINTS"
+          uv run --no-project python scripts/ci_install_check.py install --requirements "$WHEELS_THIS/install-requirements.txt" --constraints "$CONSTRAINTS"
           uv run --no-project python scripts/ci_install_check.py verify
-      # The base commit may have no --shortcuts yet, so it is installed without them.
+      # The base may have no --shortcuts yet, so it is installed without them.
       - name: The base commit, installed the same way
         shell: bash
-        run: uv run --no-project python scripts/ci_install_check.py install --no-shortcuts --source "$BASE_SOURCE" --constraints "$BASE_CONSTRAINTS"
-      - name: A real update to this commit, and one made to fail (R9)
+        run: uv run --no-project python scripts/ci_install_check.py install --no-shortcuts --requirements "$WHEELS_BASE/install-requirements.txt" --constraints "$BASE_CONSTRAINTS"
+      - name: A real update to the commit, and one made to fail (R9)
         shell: bash
         run: >
           uv run --no-project python scripts/ci_update_check.py
-          --constraints "$CONSTRAINTS" --commit "$THIS_COMMIT" --source "$THIS_SOURCE"
-          --missing-source "$MISSING_SOURCE" --base-source "$BASE_SOURCE"
-
+          --constraints "$CONSTRAINTS" --label "${THIS_COMMIT:0:7}"
+          --requirements "$WHEELS_THIS/install-requirements.txt"
+          --base-requirements "$WHEELS_BASE/install-requirements.txt"
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, and the
   # scripts. Step 8 attaches the installer, the zips and the package files. A manual run is a dry run unless
   # asked otherwise and the ref is a tag: everything runs but the publishing.
@@ -410,6 +419,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # app and core are on 3.14; without this uv takes the newest Python there is.
+          python-version: "3.14"
       - name: The tag is the app's version
         if: env.PUBLISH == 'true'
         run: |
@@ -419,15 +431,24 @@ jobs:
             exit 1
           fi
       - name: The locked versions
-        run: uv export --frozen --no-dev --no-emit-workspace --no-hashes -q -o constraints.txt
+        run: |
+          mkdir release-files
+          uv export --frozen --no-dev --no-emit-workspace --no-hashes -q -o release-files/constraints.txt
+      # The wheels and install-requirements.txt are built here by the script the package job runs, with
+      # the URLs the release will have, so what the install script downloads is what was tested.
+      - name: The wheels and their requirements
+        run: |
+          uv sync --locked
+          uv run python scripts/build_release.py --out release-files --base-url "https://github.com/kodai2199/nanoapp/releases/download/$GITHUB_REF_NAME"
+          cp install.ps1 install.sh release-files/
       - name: The release, with its notes and files
         if: env.PUBLISH == 'true'
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes constraints.txt install.ps1 install.sh
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes release-files/*
       - name: Dry run, nothing published
         if: env.PUBLISH != 'true'
         run: |
           echo "Would create release $GITHUB_REF_NAME with these files:"
-          ls -l constraints.txt install.ps1 install.sh
+          ls -l release-files
 
   # The SDK alone, on tag sdk-vX.Y.Z: PyPI through trusted publishing (no token stored), then its release,
   # which is never the "latest" one, so the install script keeps finding the app's.

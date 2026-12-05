@@ -6,7 +6,8 @@ quelli che trova. Ognuno ha un modulo di valori e un grafico.
 NanoApp include due esperimenti, la curva di trasferimento e la curva IV, e un modello di strumento, il source meter simulato.
 Sono plugin che stanno nella cartella `plugins` di NanoApp stesso, la prima voce sotto **I plugin si cercano in**{.ui} in fondo
 alla schermata Esperimenti. I plugin che aggiungi tu vanno nella cartella `plugins` della tua cartella delle impostazioni, la
-seconda voce. NanoApp elenca solo le cartelle che esistono.
+seconda voce. NanoApp elenca solo le cartelle che esistono. Per aggiungere, aggiornare o nascondere plugin senza maneggiare una cartella,
+usa **Impostazioni**{.ui}, **Plugin**{.ui} (vedi [I plugin nelle Impostazioni](plugins.md)).
 
 ## Scegliere un esperimento {#choose}
 

@@ -4,12 +4,14 @@ La guida ha due parti.
 
 ## Usare nanoapp {#use}
 
+- [Installare e aggiornare](use/install.md)
 - [Il primo avvio](use/start.md)
 - [Il banco di misura](use/bench.md)
 - [Esperimenti](use/experiments.md)
 - [Una misura](use/run.md)
 - [Le tue misure](use/runs.md)
 - [Impostazioni e lingue](use/settings.md)
+- [I plugin nelle Impostazioni](use/plugins.md)
 - [Tasti](use/keys.md)
 - [Quando qualcosa va storto](use/problems.md)
 

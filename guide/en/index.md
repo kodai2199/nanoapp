@@ -4,12 +4,14 @@ The guide has two parts.
 
 ## Using nanoapp {#use}
 
+- [Install and update](use/install.md)
 - [First run](use/start.md)
 - [The bench](use/bench.md)
 - [Experiments](use/experiments.md)
 - [A run](use/run.md)
 - [Your runs](use/runs.md)
 - [Settings and languages](use/settings.md)
+- [Plugins in Settings](use/plugins.md)
 - [Keys](use/keys.md)
 - [When something goes wrong](use/problems.md)
 

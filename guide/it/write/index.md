@@ -38,6 +38,11 @@ funziona, scelti tra `"windows"`, `"linux"` e `"macos"`; se la lasci fuori, valg
 strumento. Ogni voce ha un `name` e, se vuoi, un `why` e un `url`; l'app li mostra a chi prepara lo
 strumento. Una chiave scritta male viene rifiutata.
 
+Non devi mettere il plugin in una cartella `plugins`: **Impostazioni**{.ui}, **Plugin**{.ui}, **Aggiungi da una cartella…**{.ui} lo
+aggiunge dov'è, e **Aggiungi da Git…**{.ui} ne aggiunge uno da un repository (vedi [I plugin nelle Impostazioni](../use/plugins.md)).
+Per condividere un plugin, tienilo in un repository Git con `pyproject.toml` e `uv.lock` in cima, e dai un tag a ogni release (`v0.2.1`).
+Gli altri lo aggiungono dal suo indirizzo, e **Aggiorna**{.ui} prende il tag più recente.
+
 La prima volta che l'app usa un plugin, ne costruisce l'ambiente: una cartella `.venv` dentro la
 cartella del plugin, fatta da `pyproject.toml` e `uv.lock`. Ci vuole un momento, una volta sola.
 Mentre lavora, l'app mostra che sta preparando il plugin. Per farlo le serve `uv.lock`: senza
@@ -47,7 +52,8 @@ plugin, e la pagina seguente mostra quando eseguirlo.
 ### Installare uv {#uv}
 
 `uv` è lo strumento che crea l'ambiente. Lo usa anche l'app, quindi deve essere installato sul
-computer dove gira l'app. Installalo una volta, dalla [pagina di installazione di uv](https://docs.astral.sh/uv/getting-started/installation/),
+computer dove gira l'app. L'installazione di NanoApp con una riga lo installa per te (vedi [Installare e aggiornare](../use/install.md)); questo
+vale per il computer dove scrivi i plugin. Installalo una volta, dalla [pagina di installazione di uv](https://docs.astral.sh/uv/getting-started/installation/),
 poi apri un nuovo terminale e controlla:
 
 ```sh

@@ -291,13 +291,13 @@ def test_check_updates_names_the_newer_tag_and_nothing_runs_by_itself(
     ps.plugins.addGit(remote.url, "")
     ps.settle()
     asked: list[list[str]] = []
-    real = plugins_module._git
+    real = plugins_module.git_command
 
     def counted(program: str, args: list[str], *rest: Any) -> str:
         asked.append(args)
         return real(program, args, *rest)
 
-    monkeypatch.setattr(plugins_module, "_git", counted)
+    monkeypatch.setattr(plugins_module, "git_command", counted)
     remote.release("v1.2", "1.2.0")
     remote.release("v1.10", "1.10.0")
     ps.plugins.refresh()
@@ -355,7 +355,7 @@ def test_a_remote_that_cannot_be_asked_is_said_and_the_others_still_count(
             raise sources.SourceError("git-failed", "git ls-remote failed: offline")
         return "aaa\trefs/tags/v1.0\nbbb\trefs/tags/v1.3\n"
 
-    monkeypatch.setattr(plugins_module, "_git", fake)
+    monkeypatch.setattr(plugins_module, "git_command", fake)
     ps.plugins.checkUpdates()
     ps.settle()
     assert ps.item("two")["updateTo"] == "v1.3" and ps.item("one")["updateTo"] == ""

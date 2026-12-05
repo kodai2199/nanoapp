@@ -27,6 +27,7 @@ __all__ = [
     "add_folder",
     "add_git",
     "forget",
+    "git_command",
     "hide",
     "read",
     "record_path",
@@ -323,6 +324,13 @@ def _drop(settings: Path, source: Source) -> None:
 
 
 # --- git ------------------------------------------------------------------------------------
+
+
+def git_command(git: str, args: list[str], cwd: Path, timeout: float) -> str:
+    """Run ``git args`` in ``cwd`` and return its standard output (no prompt, no terminal);
+    ``SourceError`` (``git-missing``, ``git-failed``) when it cannot run, fails or takes
+    more than ``timeout`` seconds."""
+    return _git(git, args, cwd, timeout)
 
 
 def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:

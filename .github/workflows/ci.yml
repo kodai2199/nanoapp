@@ -404,8 +404,9 @@ jobs:
           --base-requirements "$WHEELS_BASE/install-requirements.txt"
   # The self-contained zip of each system (D12, R12): built here, unzipped, MOVED to another folder, and run with
   # the network cut; then the app's own screen tests run on the zip's Python, so a Qt part trimmed by mistake
-  # shows. The zip is uploaded for the release job. On Windows a venv's python.exe reads an absolute `home`
-  # (scripts/build_zip.py, `relocate`), so its move check is informative until that is settled.
+  # shows. The zip is uploaded for the release job. On Windows the app has no venv (a venv's python.exe reads an
+  # absolute `home` that a move breaks): the wheels go into the bundled Python and `NanoApp.exe` finds it from
+  # its own folder (scripts/build_zip.py); the plugin environments are mended when the app starts.
   zip:
     name: Zip (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -448,7 +449,6 @@ jobs:
       # starts and self-tests, uses the shipped plugins and their prepared environments, runs a transfer
       # curve on the simulated source meter, writes nothing into its folder.
       - name: Unzip, move, run offline
-        continue-on-error: ${{ matrix.os == 'windows-latest' }}
         shell: bash
         env:
           NANOAPP_ZIP_TEST: "1"
@@ -461,13 +461,17 @@ jobs:
       # The checkout's `src` comes first on the path: these tests look for the repository's plugins beside it,
       # which an installed app has not; the Python, Qt and every other package are the zip's own.
       - name: Screen tests on the zip's own environment
-        continue-on-error: ${{ matrix.os == 'windows-latest' }}
         shell: bash
         env:
           PYTHONPATH: ${{ github.workspace }}/src
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then py="$RUNNER_TEMP/kept/app-zip/app/Scripts/python.exe"; else py="$RUNNER_TEMP/kept/app-zip/app/bin/python"; fi
-          uv pip install --python "$py" pytest pytest-xdist
+          if [ "$RUNNER_OS" = Windows ]; then
+            py="$RUNNER_TEMP/kept/app-zip/python/python.exe"
+            uv pip install --python "$py" --break-system-packages pytest pytest-xdist
+          else
+            py="$RUNNER_TEMP/kept/app-zip/app/bin/python"
+            uv pip install --python "$py" pytest pytest-xdist
+          fi
           "$py" -m pytest -p no:cacheprovider -q -n 2 tests/test_guide_walk.py tests/test_every_button.py
 
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, and the

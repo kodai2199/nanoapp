@@ -163,3 +163,60 @@ def test_a_failed_restore_says_not_restored_and_still_launches(tmp_path: Path) -
 def test_a_good_install_does_not_run_restore(tmp_path: Path) -> None:
     _run_handover(tmp_path, "pass")
     assert not (tmp_path / "restore-ran.txt").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the sh script")
+def test_an_app_that_outlives_the_wait_is_not_updated_and_not_relaunched(
+    tmp_path: Path,
+) -> None:
+    logs = tmp_path / "logs"
+    touched = tmp_path / "touched"
+    touched.mkdir()
+    sleeper = subprocess.Popen(_python("import time; time.sleep(60)"))
+    try:
+        script = updates.write_handover(
+            work=tmp_path / "work",
+            pid=sleeper.pid,
+            install=_python(
+                f"import pathlib; pathlib.Path({str(touched / 'install')!r}).write_text('x')"
+            ),
+            restore=_python(
+                f"import pathlib; pathlib.Path({str(touched / 'restore')!r}).write_text('x')"
+            ),
+            launch=_python(
+                f"import pathlib; pathlib.Path({str(touched / 'launch')!r}).write_text('x')"
+            ),
+            logs=logs,
+            version="0.8.0",
+            wait_seconds=1,
+        )
+        done = subprocess.run(
+            ["/bin/sh", str(script)], capture_output=True, timeout=_DEADLINE
+        )
+        assert done.returncode == 0
+        assert sleeper.poll() is None  # the script never touches the app
+    finally:
+        sleeper.kill()
+        sleeper.wait()
+    assert (logs / "update-outcome.txt").read_text(encoding="utf-8").split() == [
+        "skipped",
+        "0.8.0",
+        "busy",
+    ]
+    assert list(touched.iterdir()) == []
+    outcome = updates.read_outcome(logs)
+    assert outcome == updates.Outcome(False, "0.8.0", "the app did not close", None)
+
+
+def test_the_log_of_a_second_run_does_not_leak_into_the_reason(
+    tmp_path: Path,
+) -> None:
+    _run_handover(tmp_path, "print('first trouble'); raise SystemExit(3)")
+    logs = tmp_path / "logs"
+    (logs / "update-outcome.txt").unlink()
+    (tmp_path / "launched.txt").unlink()
+    _run_handover(tmp_path, "print('second trouble'); raise SystemExit(4)")
+    outcome = updates.read_outcome(logs)
+    assert outcome is not None and not outcome.ok
+    assert "second trouble" in outcome.reason
+    assert "first trouble" not in outcome.reason

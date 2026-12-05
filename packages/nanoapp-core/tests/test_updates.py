@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import tomllib
 from datetime import date, timedelta
 from pathlib import Path
@@ -146,15 +148,17 @@ def test_check_is_none_for_a_current_it_cannot_read(tmp_path: Path) -> None:
         json.JSONDecodeError("x", "", 0),
     ],
 )
-def test_check_swallows_every_failure_and_still_records_the_day(
+def test_check_swallows_every_failure_and_does_not_record_the_day(
     tmp_path: Path, failure: Exception
 ) -> None:
     state = tmp_path / "update.json"
     fetch = Fetcher(failure)
     assert check(state, "0.7.0", today=TODAY, fetch=fetch) is None
-    assert json.loads(state.read_text(encoding="utf-8"))["day"] == TODAY.isoformat()
+    assert (
+        not state.exists()
+    )  # a failure does not use up the day: the next start asks again
     check(state, "0.7.0", today=TODAY, fetch=fetch)
-    assert fetch.calls == 1
+    assert fetch.calls == 2
 
 
 def test_check_keeps_the_old_answer_when_the_next_fetch_fails(tmp_path: Path) -> None:
@@ -164,7 +168,7 @@ def test_check_keeps_the_old_answer_when_the_next_fetch_fails(tmp_path: Path) ->
     found = check(state, "0.7.0", today=later, fetch=Fetcher(OSError("offline")))
     assert found is not None
     assert found.version == "0.8.0"
-    assert json.loads(state.read_text(encoding="utf-8"))["day"] == later.isoformat()
+    assert json.loads(state.read_text(encoding="utf-8"))["day"] == TODAY.isoformat()
 
 
 @pytest.mark.parametrize("content", ["", "{not json", "[1, 2]", '"text"'])
@@ -604,3 +608,253 @@ def test_read_outcome_failed_without_a_log(tmp_path: Path) -> None:
 
 def test_the_module_reads_toml_with_the_standard_library() -> None:
     assert tomllib.loads('kind = "zip"') == {"kind": "zip"}
+
+
+# -- review fixes (M7) ------------------------------------------------------------------------
+
+
+def test_a_successful_fetch_records_the_day_and_a_failed_one_does_not(
+    tmp_path: Path,
+) -> None:
+    state = tmp_path / "update.json"
+    failing = Fetcher(OSError("offline"))
+    assert check(state, "0.7.0", today=TODAY, fetch=failing) is None
+    assert check(state, "0.7.0", today=TODAY, fetch=failing) is None
+    assert failing.calls == 2
+    working = Fetcher([_rel("v0.8.0")])
+    assert check(state, "0.7.0", today=TODAY, fetch=working) is not None
+    assert json.loads(state.read_text(encoding="utf-8"))["day"] == TODAY.isoformat()
+    check(state, "0.7.0", today=TODAY, fetch=working)
+    assert working.calls == 1
+
+
+@pytest.mark.parametrize(
+    "text", ["v\u0661.0", "\u0661.\u0662", "1.\u0663", "v1.\u06f2"]
+)
+def test_parse_version_takes_ascii_digits_only(text: str) -> None:
+    assert parse_version(text) is None
+    assert newest([_rel("v\u0661.0.0")]) is None
+
+
+def test_newest_compares_versions_zero_padded() -> None:
+    assert newest([_rel("v1.0"), _rel("v1.0.1")]).tag == "v1.0.1"  # type: ignore[union-attr]
+    assert newest([_rel("v1.0.1"), _rel("v1.0")]).tag == "v1.0.1"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(
+    ("current", "tag", "expected"),
+    [
+        ("1.0", "v1.0.0", False),
+        ("1.0.0", "v1.0", False),
+        ("1.0", "v1.0.1", True),
+        ("1.0.0.0", "v1.0.1", True),
+    ],
+)
+def test_check_compares_versions_zero_padded(
+    tmp_path: Path, current: str, tag: str, expected: bool
+) -> None:
+    state = tmp_path / "update.json"
+    found = check(state, current, today=TODAY, fetch=Fetcher([_rel(tag)]))
+    assert (found is not None) is expected
+
+
+def test_a_dismissed_version_stays_dismissed_when_written_with_fewer_zeros(
+    tmp_path: Path,
+) -> None:
+    state = tmp_path / "update.json"
+    check(state, "0.9", today=TODAY, fetch=Fetcher([_rel("v1.0.0")]))
+    dismiss(state, "1.0")
+    assert check(state, "0.9", today=TODAY, fetch=Fetcher([])) is None
+
+
+# the PowerShell quote characters
+
+
+@pytest.mark.parametrize("quote", ["'", "\u2018", "\u2019", "\u201a", "\u201b"])
+def test_ps_doubles_every_character_powershell_reads_as_a_single_quote(
+    quote: str,
+) -> None:
+    assert updates._ps(f"a{quote}b") == f"'a{quote}{quote}b'"
+    assert updates._ps(f"{quote}") == f"'{quote}{quote}'"
+
+
+def test_a_windows_script_keeps_its_strings_when_a_path_has_curly_quotes(
+    tmp_path: Path,
+) -> None:
+    logs = tmp_path / "Giulio\u2019s \u2018logs\u2019 \u201a\u201b it's"
+    text = _handover(
+        tmp_path,
+        "windows",
+        logs=logs,
+        install=["C:\\uv\u2019.exe", "x"],
+        launch=["C:\\o\u2019k\\nanoapp.exe"],
+    )
+    shown = (
+        "Giulio\u2019\u2019s \u2018\u2018logs\u2019\u2019 "
+        "\u201a\u201a\u201b\u201b it''s"
+    )
+    assert f"{shown}" in text
+    assert "'C:\\uv\u2019\u2019.exe'" in text
+    assert "'C:\\o\u2019\u2019k\\nanoapp.exe'" in text
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs PowerShell")
+def test_a_windows_script_with_curly_quotes_parses(tmp_path: Path) -> None:
+    text = _handover(tmp_path, "windows", logs=tmp_path / "it\u2019s")
+    script = tmp_path / "work" / "update.ps1"
+    assert script.exists() and text
+    done = subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            f"[ScriptBlock]::Create((Get-Content -Raw '{script}'))",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+
+
+# the outcome line, read once and only when understood
+
+
+def test_a_line_that_does_not_parse_is_kept_for_the_next_read(tmp_path: Path) -> None:
+    path = tmp_path / "update-outcome.txt"
+    path.write_text("ok", encoding="utf-8")  # half written
+    assert read_outcome(tmp_path) is None
+    assert path.exists() and not (tmp_path / "update-outcome.read").exists()
+    path.write_text("ok 0.8.0\n", encoding="utf-8")
+    assert read_outcome(tmp_path) == Outcome(True, "0.8.0", "")
+    assert (tmp_path / "update-outcome.read").exists()
+
+
+def test_the_reason_is_only_what_the_last_run_wrote(tmp_path: Path) -> None:
+    (tmp_path / "update-outcome.txt").write_text("failed 0.9.0 2\n", encoding="utf-8")
+    (tmp_path / "update.log").write_text(
+        "== update to 0.8.0 ==\nold trouble\n"
+        "== update to 0.9.0 ==\nfresh trouble\nmore\n",
+        encoding="utf-8",
+    )
+    outcome = read_outcome(tmp_path)
+    assert outcome is not None
+    assert outcome.reason == "fresh trouble\nmore"
+
+
+def test_the_reason_is_capped_at_twenty_lines_after_the_last_header(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "update-outcome.txt").write_text("failed 0.9.0 2\n", encoding="utf-8")
+    rows = "".join(f"line {n}\n" for n in range(1, 31))
+    (tmp_path / "update.log").write_text(
+        "== update to 0.9.0 ==\n" + rows, encoding="utf-8"
+    )
+    outcome = read_outcome(tmp_path)
+    assert outcome is not None
+    assert outcome.reason.splitlines() == [f"line {n}" for n in range(11, 31)]
+
+
+def test_a_skipped_outcome_is_a_failure_that_changed_nothing(tmp_path: Path) -> None:
+    (tmp_path / "update-outcome.txt").write_text(
+        "skipped 0.8.0 busy\r\n", encoding="utf-8"
+    )
+    assert read_outcome(tmp_path) == Outcome(
+        False, "0.8.0", "the app did not close", None
+    )
+    assert read_outcome(tmp_path) is None
+
+
+def test_the_scripts_start_their_log_section_with_a_header(tmp_path: Path) -> None:
+    shell = _handover(tmp_path, "linux")
+    assert "== update to 0.8.0 ==" in shell
+    assert shell.index("== update to 0.8.0 ==") < shell.index("tool install")
+    power = _handover(tmp_path, "windows")
+    assert "== update to 0.8.0 ==" in power
+    assert power.index("== update to 0.8.0 ==") < power.index("'tool' 'install'")
+
+
+def test_the_powershell_script_skips_the_update_when_the_app_is_still_there(
+    tmp_path: Path,
+) -> None:
+    text = _handover(tmp_path, "windows", wait_seconds=7)
+    assert "Wait-Process -Id 4242 -Timeout 7" in text
+    check_at = text.index("Get-Process -Id 4242")
+    assert check_at < text.index("'tool' 'install'")
+    assert "skipped 0.8.0 busy" in text
+    assert "exit" in text[check_at : text.index("'tool' 'install'")]
+
+
+def test_the_shell_script_skips_the_update_when_the_app_is_still_there(
+    tmp_path: Path,
+) -> None:
+    text = _handover(tmp_path, "linux", wait_seconds=7)
+    assert "-lt 7" in text
+    assert "skipped 0.8.0 busy" in text
+    assert text.index("skipped 0.8.0 busy") < text.index("tool install")
+
+
+# -- how the hand-over is started on Windows -----------------------------------------------
+
+
+class _Popen:
+    """A stand-in for subprocess.Popen that records its calls and can refuse some flags."""
+
+    def __init__(self, refuse_flag: int = 0) -> None:
+        self.refuse_flag = refuse_flag
+        self.calls: list[dict] = []
+
+    def __call__(self, command: list[str], **kwargs: object) -> None:
+        self.calls.append(kwargs)
+        flags = kwargs.get("creationflags", 0)
+        assert isinstance(flags, int)
+        if self.refuse_flag and flags & self.refuse_flag:
+            raise PermissionError("the job does not allow breakaway")
+
+
+def _windows(monkeypatch: pytest.MonkeyPatch, popen: _Popen) -> dict[str, int]:
+    values = {
+        "DETACHED_PROCESS": 0x8,
+        "CREATE_NEW_PROCESS_GROUP": 0x200,
+        "CREATE_NO_WINDOW": 0x08000000,
+        "CREATE_BREAKAWAY_FROM_JOB": 0x01000000,
+    }
+    for name, value in values.items():
+        monkeypatch.setattr(updates.subprocess, name, value, raising=False)
+    monkeypatch.setattr(updates.sys, "platform", "win32")
+    monkeypatch.setattr(updates.subprocess, "Popen", popen)
+    return values
+
+
+def test_windows_starts_the_script_detached_and_out_of_the_apps_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    popen = _Popen()
+    flag = _windows(monkeypatch, popen)
+    updates.start_handover(tmp_path / "update.ps1")
+    assert len(popen.calls) == 1
+    flags = popen.calls[0]["creationflags"]
+    assert flags & flag["CREATE_BREAKAWAY_FROM_JOB"]
+    assert flags & flag["DETACHED_PROCESS"] and flags & flag["CREATE_NEW_PROCESS_GROUP"]
+    assert not flags & flag["CREATE_NO_WINDOW"]  # it conflicts with DETACHED_PROCESS
+
+
+def test_windows_retries_without_breakaway_when_the_job_refuses_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    popen = _Popen(refuse_flag=0x01000000)
+    flag = _windows(monkeypatch, popen)
+    updates.start_handover(tmp_path / "update.ps1")
+    assert len(popen.calls) == 2
+    retry = popen.calls[1]["creationflags"]
+    assert not retry & flag["CREATE_BREAKAWAY_FROM_JOB"]
+    assert retry & flag["DETACHED_PROCESS"] and not retry & flag["CREATE_NO_WINDOW"]
+
+
+def test_windows_gives_up_when_the_retry_fails_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    popen = _Popen(refuse_flag=0x8)  # every attempt carries DETACHED_PROCESS
+    _windows(monkeypatch, popen)
+    with pytest.raises(PermissionError):
+        updates.start_handover(tmp_path / "update.ps1")
+    assert len(popen.calls) == 2

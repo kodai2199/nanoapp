@@ -383,3 +383,123 @@ def test_ensure_takes_uv_from_find_uv_unless_told(
     with pytest.raises(environments.EnvironmentProblem) as error:
         ensure("plug", folder)
     assert error.value.cause == "uv-missing"
+
+
+# review fixes (M7) -------------------------------------------------------
+
+
+def _fake_uv(tmp_path: Path) -> tuple[Path, Path]:
+    """A uv that makes an environment of the shape `ensure` expects and counts its calls."""
+    calls = tmp_path / "uv-calls"
+    uv = tmp_path / "fake-uv"
+    uv.write_text(
+        "#!/bin/sh\n"
+        f'echo x >> "{calls}"\n'
+        'mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"\n'
+        'touch "$UV_PROJECT_ENVIRONMENT/bin/python"\n',
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    return uv, calls
+
+
+def _count(calls: Path) -> int:
+    return len(calls.read_text(encoding="utf-8").split()) if calls.exists() else 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake uv is a shell script")
+def test_an_older_environment_that_could_not_be_deleted_is_not_current_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "app" / "plug"
+    folder.mkdir(parents=True)
+    (folder / "uv.lock").write_text("lock\n", encoding="utf-8")
+    original = '[project]\nname = "plug"\n'
+    (folder / "pyproject.toml").write_text(original, encoding="utf-8")
+    keep_outside(tmp_path / "app", tmp_path / "envs")
+    uv, calls = _fake_uv(tmp_path)
+    first = ensure("plug", folder, uv=str(uv))
+    assert _count(calls) == 1 and is_current(folder)
+    (folder / "pyproject.toml").write_text(original + "# two\n", encoding="utf-8")
+    monkeypatch.setattr(environments.shutil, "rmtree", lambda *a, **k: None)
+    ensure("plug", folder, uv=str(uv))  # the delete of the first one fails (silently)
+    assert _count(calls) == 2
+    assert first.parent.parent.is_dir()
+    (folder / "pyproject.toml").write_text(original, encoding="utf-8")
+    assert not is_current(folder)  # the old environment's stamp went first
+    ensure("plug", folder, uv=str(uv))
+    assert _count(calls) == 3
+    assert is_current(folder)
+
+
+def test_a_stamp_that_cannot_be_removed_does_not_stop_the_clean_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine = tmp_path / "plug-aaaaaaaaaaaa"
+    old = tmp_path / "plug-bbbbbbbbbbbb"
+    for folder in (mine, old):
+        folder.mkdir()
+        (folder / "nanoapp-stamp").write_text("x", encoding="utf-8")
+    real = Path.unlink
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        if self.name == "nanoapp-stamp":
+            raise PermissionError("locked")
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    environments._remove_older(mine)
+    assert mine.is_dir() and not old.exists()
+
+
+def test_repair_home_goes_through_a_temp_file_and_a_replace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new = tmp_path / "python"
+    new.mkdir()
+    cfg = _venv(tmp_path / "env", str(tmp_path / "gone"))
+    seen: list[tuple[str, str]] = []
+    real = os.replace
+
+    def spy(src, dst):
+        seen.append((Path(src).name, Path(dst).name))
+        assert f"home = {new}" in Path(src).read_text(encoding="utf-8")
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", spy)
+    assert repair_home(tmp_path / "env", new) is True
+    assert [dst for _, dst in seen] == ["pyvenv.cfg"] and seen[0][0] != "pyvenv.cfg"
+    assert f"home = {new}" in cfg.read_text(encoding="utf-8")
+    assert sorted(p.name for p in cfg.parent.iterdir()) == ["pyvenv.cfg"]
+
+
+def test_repair_home_says_false_when_the_file_cannot_be_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new = tmp_path / "python"
+    new.mkdir()
+    cfg = _venv(tmp_path / "env", str(tmp_path / "gone"))
+    before = cfg.read_text(encoding="utf-8")
+
+    def refuse(src, dst):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(os, "replace", refuse)
+    assert repair_home(tmp_path / "env", new) is False
+    assert cfg.read_text(encoding="utf-8") == before
+    assert sorted(p.name for p in cfg.parent.iterdir()) == ["pyvenv.cfg"]
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="needs a folder that refuses writes",
+)
+def test_repair_home_says_false_in_a_read_only_folder(tmp_path: Path) -> None:
+    new = tmp_path / "python"
+    new.mkdir()
+    cfg = _venv(tmp_path / "env", str(tmp_path / "gone"))
+    cfg.parent.chmod(0o555)
+    try:
+        assert repair_home(tmp_path / "env", new) is False
+    finally:
+        cfg.parent.chmod(0o755)

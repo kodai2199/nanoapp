@@ -1,5 +1,7 @@
 """Doctor's checks (M7): every state of every check, and the report's shape."""
 
+import threading
+import time
 from pathlib import Path
 
 from nanoapp_core import doctor
@@ -181,6 +183,36 @@ def test_default_reach_is_false_when_unreachable(monkeypatch):
 
     monkeypatch.setattr(doctor.urllib.request, "urlopen", refuse)
     assert doctor._reach("https://github.com") is False
+
+
+def test_default_reach_is_true_when_answered(monkeypatch):
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(
+        doctor.urllib.request, "urlopen", lambda request, timeout: Reply()
+    )
+    assert doctor._reach("https://github.com") is True
+
+
+def test_default_reach_gives_up_when_the_whole_call_takes_too_long(monkeypatch):
+    release = threading.Event()
+
+    def hang(request, timeout):  # a name lookup that the socket timeout does not cover
+        release.wait(10)
+        return None
+
+    monkeypatch.setattr(doctor.urllib.request, "urlopen", hang)
+    started = time.monotonic()
+    try:
+        assert doctor._reach("https://github.com", timeout=0.3) is False
+        assert time.monotonic() - started < 3
+    finally:
+        release.set()
 
 
 def test_order_uv_folders_plugins_by_label_git_github(tmp_path):

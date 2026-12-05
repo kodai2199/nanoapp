@@ -16,6 +16,7 @@ import dataclasses
 import shutil
 import subprocess
 import tempfile
+import threading
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -56,14 +57,26 @@ def _run(command: list[str]) -> str:
     return done.stdout
 
 
-def _reach(url: str) -> bool:
-    """True when a HEAD request to the address is answered, within three seconds."""
+def _reach(url: str, timeout: float = _REACH_TIMEOUT) -> bool:
+    """True when a HEAD request to the address is answered, within ``timeout`` seconds in all.
+
+    The socket timeout does not cover the name lookup, so the request runs in a daemon thread and
+    is given up on (left to end by itself) when it has not answered in time.
+    """
     request = urllib.request.Request(url, method="HEAD")
-    try:
-        with urllib.request.urlopen(request, timeout=_REACH_TIMEOUT):
-            return True
-    except Exception:
-        return False
+    answer: list[bool] = []
+
+    def ask() -> None:
+        try:
+            with urllib.request.urlopen(request, timeout=timeout):
+                answer.append(True)
+        except Exception:
+            answer.append(False)
+
+    thread = threading.Thread(target=ask, name="doctor-reach", daemon=True)
+    thread.start()
+    thread.join(timeout)
+    return bool(answer) and answer[0]
 
 
 def _check_uv(uv: str, run: Callable[[list[str]], str]) -> Check:

@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -94,7 +95,8 @@ def repair_home(env: Path, python_home: Path) -> bool:
     """Point ``env``'s ``pyvenv.cfg`` at ``python_home`` when its ``home`` names a folder that is gone.
 
     A Windows environment's interpreter reads ``home`` from there and an absolute one goes stale
-    when the folder holding both the environment and its Python is moved. True when rewritten.
+    when the folder holding both the environment and its Python is moved. True when rewritten;
+    False when nothing needed it or the file cannot be written (read-only folder).
     """
     cfg = Path(env) / "pyvenv.cfg"
     try:
@@ -109,9 +111,27 @@ def repair_home(env: Path, python_home: Path) -> bool:
             return False
         ending = line[len(line.rstrip("\r\n")) :]
         lines[number] = f"home = {python_home}{ending}"
-        cfg.write_text("".join(lines), encoding="utf-8", newline="")
-        return True
+        return _replace_text(cfg, "".join(lines))
     return False
+
+
+def _replace_text(path: Path, text: str) -> bool:
+    """Write ``text`` to ``path`` through a temp file beside it and a replace; False when it cannot."""
+    temp = None
+    try:
+        fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".pyvenv-", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+        shutil.copymode(path, temp)
+        os.replace(temp, path)
+        return True
+    except OSError:
+        if temp is not None:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+        return False
 
 
 def python_path(folder: Path) -> Path:
@@ -333,6 +353,11 @@ def _remove_older(target: Path) -> None:
         return
     for other in siblings:
         if other != target and older.fullmatch(other.name) and other.is_dir():
+            # the stamp first: an environment that is half deleted must never look current
+            try:
+                (other / _STAMP).unlink(missing_ok=True)
+            except OSError:
+                pass
             shutil.rmtree(other, onexc=_make_writable)
 
 

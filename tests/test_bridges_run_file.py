@@ -39,6 +39,8 @@ def opened(rs: RunSet) -> Any:
     control = open_project(rs)
     rs.experiments.open(REF)
     until(lambda: rs.run.experiment.get("parameters"), what="the form")
+    # the last run's values are read in a job that fills the form when it lands: let it land
+    until(lambda: not any(j.kind == "last" for j in rs.run._jobs), what="the last read")
     return control
 
 

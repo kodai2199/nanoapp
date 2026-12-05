@@ -402,12 +402,80 @@ jobs:
           --constraints "$CONSTRAINTS" --label "${THIS_COMMIT:0:7}"
           --requirements "$WHEELS_THIS/install-requirements.txt"
           --base-requirements "$WHEELS_BASE/install-requirements.txt"
+  # The self-contained zip of each system (D12, R12): built here, unzipped, MOVED to another folder, and run with
+  # the network cut; then the app's own screen tests run on the zip's Python, so a Qt part trimmed by mistake
+  # shows. The zip is uploaded for the release job. On Windows a venv's python.exe reads an absolute `home`
+  # (scripts/build_zip.py, `relocate`), so its move check is informative until that is settled.
+  zip:
+    name: Zip (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+      NANOAPP_REQUIRE_DRAW: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - name: Qt system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Install workspace
+        run: uv sync --locked
+      - name: Build the zip
+        shell: bash
+        run: |
+          uv run python scripts/build_zip.py --out zip-out
+          ls -l zip-out/*.zip
+      - name: Keep the zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zip-${{ matrix.os }}
+          path: zip-out/NanoApp-*.zip
+          if-no-files-found: error
+          retention-days: 7
+      # Unzipped, moved, the network cut (a namespace on Linux, offline mode and dead proxies elsewhere):
+      # starts and self-tests, uses the shipped plugins and their prepared environments, runs a transfer
+      # curve on the simulated source meter, writes nothing into its folder.
+      - name: Unzip, move, run offline
+        continue-on-error: ${{ matrix.os == 'windows-latest' }}
+        shell: bash
+        env:
+          NANOAPP_ZIP_TEST: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/kept"
+          export NANOAPP_ZIP_FILE="$(ls "$PWD"/zip-out/NanoApp-*.zip)"
+          export NANOAPP_ZIP_KEEP="$RUNNER_TEMP/kept"
+          uv run pytest tests/test_zip.py -q -p no:cacheprovider
+      # pytest goes into the unzipped app environment, and the screen walk and the every-button test run there.
+      # The checkout's `src` comes first on the path: these tests look for the repository's plugins beside it,
+      # which an installed app has not; the Python, Qt and every other package are the zip's own.
+      - name: Screen tests on the zip's own environment
+        continue-on-error: ${{ matrix.os == 'windows-latest' }}
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then py="$RUNNER_TEMP/kept/app-zip/app/Scripts/python.exe"; else py="$RUNNER_TEMP/kept/app-zip/app/bin/python"; fi
+          uv pip install --python "$py" pytest pytest-xdist
+          "$py" -m pytest -p no:cacheprovider -q -n 2 tests/test_guide_walk.py tests/test_every_button.py
+
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, and the
-  # scripts. Step 8 attaches the installer, the zips and the package files. A manual run is a dry run unless
+  # scripts, and each system's zip. Step 8 attaches the installer and the package files. A manual run is a dry run unless
   # asked otherwise and the ref is a tag: everything runs but the publishing.
   release:
     name: Release
-    needs: [tests, sdk, plugin, lint, package, install]
+    needs: [tests, sdk, plugin, lint, package, install, zip]
     if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -441,6 +509,12 @@ jobs:
           uv sync --locked
           uv run python scripts/build_release.py --out release-files --base-url "https://github.com/kodai2199/nanoapp/releases/download/$GITHUB_REF_NAME"
           cp install.ps1 install.sh release-files/
+      # the zips CI built and checked on each system: the release carries those very files.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: zip-*
+          path: release-files
+          merge-multiple: true
       - name: The release, with its notes and files
         if: env.PUBLISH == 'true'
         run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes release-files/*

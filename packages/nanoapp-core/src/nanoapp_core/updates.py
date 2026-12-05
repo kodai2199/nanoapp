@@ -279,7 +279,10 @@ def current_system() -> str:
     return {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
 
 
-def install_command(uv: str, tag: str, constraints: Path) -> list[str]:
+def install_command(
+    uv: str, tag: str, constraints: Path, *, source: str | None = None
+) -> list[str]:
+    """The installer's update step; ``source`` (CI) replaces the release's requirement."""
     return [
         uv,
         "tool",
@@ -289,7 +292,7 @@ def install_command(uv: str, tag: str, constraints: Path) -> list[str]:
         "--force",
         "--constraints",
         str(constraints),
-        f"nanoapp @ git+https://github.com/{REPO}@{tag}",
+        source or f"nanoapp @ git+https://github.com/{REPO}@{tag}",
     ]
 
 

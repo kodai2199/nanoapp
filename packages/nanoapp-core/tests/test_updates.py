@@ -352,6 +352,17 @@ def test_install_command(tmp_path: Path) -> None:
     ]
 
 
+def test_install_command_source_replaces_the_release_requirement(
+    tmp_path: Path,
+) -> None:
+    constraints = tmp_path / "constraints.txt"
+    source = "nanoapp @ git+https://example.org/nanoapp@0123abc"
+    command = install_command("uv", "v0.8.0", constraints, source=source)
+    assert command[-1] == source
+    assert command[:-1] == install_command("uv", "v0.8.0", constraints)[:-1]
+    assert not any("v0.8.0" in word for word in command)
+
+
 # -- the script's text (every system, none run) -----------------------------------------------
 
 

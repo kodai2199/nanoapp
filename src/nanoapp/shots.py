@@ -57,6 +57,9 @@ class AppView:
         "opened"  # the property of the dialog that must be true before the picture
     )
     update: str = ""  # a state of the Updates bridge (`_UPDATES`): the line, the note
+    # The Settings page shown ("plugins", "doctor" or "updates"): the Plugins, Doctor and Updates
+    # bridges then answer from fakes (see `_fake_settings`): no network, no real plugin.
+    settings: str = ""
 
 
 VIEWS: dict[str, View | AppView] = {
@@ -106,6 +109,34 @@ VIEWS: dict[str, View | AppView] = {
         "renameProjectDialog",
     ),
     "settings-message": AppView("full", ("ctrl+,", "refuse-folder"), "settingsSheet"),
+    "settings-data": AppView("full", ("ctrl+,", "section:data"), "settingsSheet"),
+    "settings-plugins": AppView(
+        "full",
+        ("ctrl+,", "section:plugins"),
+        "settingsSheet",
+        height=800,
+        settings="plugins",
+    ),
+    "settings-plugin-menu": AppView(
+        "full",
+        ("ctrl+,", "section:plugins", "focus:pluginRow", "menu"),
+        "pluginMenu",
+        height=800,
+        settings="plugins",
+    ),
+    "settings-doctor": AppView(
+        "full",
+        ("ctrl+,", "section:doctor"),
+        "settingsSheet",
+        height=860,
+        settings="doctor",
+    ),
+    "settings-updates": AppView(
+        "full",
+        ("ctrl+,", "section:updates"),
+        "settingsSheet",
+        settings="updates",
+    ),
     "warning": AppView("warning"),
     "bench": AppView("full", ("enter",), bench="ready"),
     "bench-attention": AppView("full", ("enter",), bench="attention"),
@@ -508,6 +539,12 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     elif step.startswith("type:"):
         for character in step[5:]:
             QTest.keyClick(window, character)
+    elif step.startswith("section:"):  # a page of the Settings sheet
+        sheet = window.findChild(QObject, "settingsSheet")
+        if sheet is None:
+            raise ShotTimeout(f"step {step!r}: no settings sheet")
+        _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
+        sheet.setProperty("section", step[8:])
     elif step == "refuse-folder":
         from nanoapp_core.record import write_json
         from PySide6.QtCore import QUrl
@@ -520,6 +557,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         _wait(
             lambda: sheet.property("opened"), "the settings sheet did not open"
         )  # a refusal goes to the sheet once it is open
+        sheet.setProperty("section", "data")  # the folder is on that page
         sheet.useFolder(QUrl.fromLocalFile(str(refused / "data")).toString())
     elif step == "late":
         # The sheet waited long enough for "Leave anyway": its 10 s are made short, not waited for.
@@ -803,6 +841,8 @@ def _draw_steps(
     running_bench.append(running.bridges.bench)
     if view.update:
         _show_update(running.bridges.updates, view.update, work)
+    if view.settings:
+        _fake_settings(running.bridges, work)
     undo_runs = _runs_fake.install(view.runs) if view.runs else None
     try:
         window = running.window
@@ -832,6 +872,11 @@ def _draw_steps(
                     _wait(
                         lambda: _in_bench(window), "the focus did not reach the bench"
                     )
+        if view.settings == "doctor":
+            _wait(
+                lambda: bool(running.bridges.doctor.checks),
+                "the doctor's checks did not come",
+            )
         if view.dialog:
             dialog = window.findChild(QObject, view.dialog)
             _wait(lambda: dialog is not None, f"the dialog {view.dialog} was not made")
@@ -871,6 +916,120 @@ def _draw_steps(
         running.bridges.language.setLanguage("en")
         running.close()
         QGuiApplication.processEvents()
+
+
+_SHOT_PLUGIN = """[project]
+name = "{name}"
+version = "{version}"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+[tool.nanoapp]
+entries = ["{module}:{module}"]
+{extra}
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "{module}:{module}"
+kind = "experiment"
+format = 2
+name = {{ en = "{label}" }}
+roles = []
+columns = [{{ name = "x", unit = "V" }}]
+plots = []
+parameters = []
+# <<< nanoapp
+"""
+
+
+def _fake_settings(bridges: Any, work: Path) -> None:
+    """Make the Plugins, Doctor and Updates pages of Settings show the same thing every time: four
+    plugins in folders under `work` (one from a Git address, one asks for an update, one is
+    broken, one is hidden), checks that need no network and a newer release."""
+    import functools
+
+    from nanoapp_core import doctor as core_doctor
+    from nanoapp_core import sources
+    from nanoapp_core.sources import Source
+
+    settings = work / "cfg"
+    made = []
+    for name, label, version, extra, record in (
+        (
+            "sr830",
+            "SR830 lock-in",
+            "0.2.1",
+            "",
+            ("git", "https://github.com/lab/sr830", ""),
+        ),
+        ("my-sweep", "My sweep", "0.1.0", "", ("folder", "", "")),
+        (
+            "pulse-tools",
+            "Pulse tools",
+            "0.4.0",
+            'systems = ["windows"]\nrequires = [{ name = "NI-VISA", why = "to talk to GPIB instruments", url = "https://www.ni.com/visa" }]',
+            ("git", "https://github.com/lab/pulse-tools", "main"),
+        ),
+        ("old-rig", "Old rig", "0.0.3", "", ("folder", "", "")),
+    ):
+        # a Git plugin is cloned into the user plugins folder; a folder plugin stays where it is
+        folder = (settings / "plugins" if record[0] == "git" else work / "lab") / name
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "pyproject.toml").write_text(
+            _SHOT_PLUGIN.format(
+                name=name,
+                module=name.replace("-", "_"),
+                label=label,
+                version=version,
+                extra=extra,
+            ),
+            encoding="utf-8",
+        )
+        made.append((folder, record))
+    sources._write(
+        settings,
+        [
+            Source(kind, folder, url, ref, hidden=folder.name == "old-rig")
+            for folder, (kind, url, ref) in made
+        ],
+    )
+    plugins = bridges.plugins
+    where = {folder.name: str(folder) for folder, _ in made}
+    plugins._updates[where["sr830"]] = "v0.3.0"
+    plugins._failed[where["my-sweep"]] = (
+        "The uv.lock of plugin my-sweep does not match its pyproject.toml; run `uv lock` in its folder."
+    )
+    plugins._preparing.add(where["old-rig"])
+    plugins._reload()
+    plugins.git = "nanoapp-shots-no-git"  # a button that asks Git finds none: no network, no clone
+    doctor = bridges.doctor
+    doctor.icons_refusal = lambda: None  # "Make the icons" must not touch the real menu
+    doctor.make_icons = lambda: []
+    doctor.find_uv = lambda: "/home/lab/.local/bin/uv"
+    doctor.checker = functools.partial(
+        core_doctor.run_checks,
+        which=lambda name: None,
+        run=lambda command: "uv 0.11.4 (shot)",
+        reach=lambda url: True,
+    )
+    updates = bridges.updates
+    updates._how, updates._command = (
+        "self",
+        "",
+    )  # the same page whatever this install is
+    updates._set_available(
+        {
+            "version": "0.8.0",
+            "tag": "v0.8.0",
+            "url": "https://github.com/kodai2199/nanoapp/releases/tag/v0.8.0",
+        }
+    )
+
+    def offline(url: str) -> str:
+        raise OSError("the picture tool is offline")
+
+    updates.fetch_text = offline  # Update says why it cannot, and starts nothing
+    updates.work_folder = lambda: (work / "update").resolve()
+    (work / "update").mkdir(exist_ok=True)
 
 
 def _recorded(benches: list[Any], seams: Any) -> int:

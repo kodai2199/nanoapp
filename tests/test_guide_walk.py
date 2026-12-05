@@ -214,7 +214,11 @@ def test_the_guide_walk(
         shown_name = [t for t in me.seen_texts() if "_transfer-curve_" in t][0]
         # "Data folder shows the path": read it in Settings ("Press Settings in the side bar").
         me.press("Settings")
-        me.see("Data folder", "the Data folder line")
+        me.press("Data folder")  # Settings is in sections now: the path is on this page
+        me.wait(
+            lambda: any(t.startswith(str(tmp_path)) for t in me.seen_texts()),
+            "the path",
+        )
         paths = [t for t in me.seen_texts() if t.startswith(str(tmp_path))]
         me.press("Close")
         me.wait(lambda: not me.sees("Data folder"), "Settings closed")

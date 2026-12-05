@@ -118,6 +118,11 @@ APP_VIEWS = (
     "remove-user",
     "finder-query",
     "settings-message",
+    "settings-data",
+    "settings-plugins",
+    "settings-plugin-menu",
+    "settings-doctor",
+    "settings-updates",
 )
 
 
@@ -213,6 +218,14 @@ def test_the_new_pictures_say_what_they_show() -> None:
     assert query.dialog == "finder" and any(s.startswith("type:") for s in query.steps)
     message = shots.VIEWS["settings-message"]
     assert message.dialog == "settingsSheet" and "refuse-folder" in message.steps
+    for page in ("plugins", "doctor", "updates"):
+        view = shots.VIEWS[f"settings-{page}"]
+        assert view.dialog == "settingsSheet" and f"section:{page}" in view.steps
+        assert (
+            view.settings == page
+        )  # the bridges answer from fakes: no network, no real plugin
+    assert shots.VIEWS["settings-data"].steps[-1] == "section:data"
+    assert shots.VIEWS["settings-plugin-menu"].dialog == "pluginMenu"
 
 
 BENCH_VIEWS = (

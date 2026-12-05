@@ -29,6 +29,12 @@ NewUserDialog 1.0 NewUserDialog.qml
 NewProjectDialog 1.0 NewProjectDialog.qml
 RenameProjectSheet 1.0 RenameProjectSheet.qml
 SettingsSheet 1.0 SettingsSheet.qml
+SettingsGeneral 1.0 SettingsGeneral.qml
+SettingsData 1.0 SettingsData.qml
+SettingsPlugins 1.0 SettingsPlugins.qml
+SettingsGitDialog 1.0 SettingsGitDialog.qml
+SettingsDoctor 1.0 SettingsDoctor.qml
+SettingsUpdates 1.0 SettingsUpdates.qml
 HelpSheet 1.0 HelpSheet.qml
 RunBar 1.0 RunBar.qml
 AddInstrumentSheet 1.0 AddInstrumentSheet.qml
@@ -46,3 +52,4 @@ singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
 singleton RunWords 1.0 RunWords.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml
+singleton SettingsWords 1.0 SettingsWords.qml

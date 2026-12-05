@@ -63,6 +63,7 @@ _SAME_MESSAGE = "the sheet shows the refusal of the data folder already, and the
 # dialog open over the window, which the off-screen platform cannot show or close.
 NOT_CLICKED: dict[str, str] = {
     "changeFolder": "opens the system's folder dialog",
+    "addFolder": "opens the system's folder dialog (the Plugins page's)",
     "windowMinimize": "would minimize the test window",
     "windowMaximize": "would change the test window's size",
     "windowClose": "would close the test window",

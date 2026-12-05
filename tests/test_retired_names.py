@@ -107,9 +107,14 @@ ALLOWED: list[Allowed] = [
         "GitHub Actions `concurrency: group`",
     ),
     Allowed(
-        r"^(tests/test_guide\.py|tests/test_packaging\.py|\.github/workflows/ci\.yml)$",
+        r"^(tests/test_guide\.py|tests/test_packaging\.py|packages/nanoapp-core/tests/test_updates_handover\.py|\.github/workflows/ci\.yml)$",
         r"xdist_group|loadgroup|`--dist loadgroup`",
         "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
+    ),
+    Allowed(
+        r"^packages/nanoapp-core/src/nanoapp_core/updates\.py$",
+        r"CREATE_NEW_PROCESS_GROUP",
+        "Windows' own name for a process started apart from the app's",
     ),
     Allowed(
         r"^src/nanoapp/plot(math)?\.py$",

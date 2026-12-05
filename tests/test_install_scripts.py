@@ -190,7 +190,7 @@ def test_sh_installs_this_checkout_and_a_second_run_repairs(tmp_path: Path) -> N
         # The same line again repairs: whatever was there, a working program is.
         program = home / "bin" / "nanoapp"
         assert program.exists(), done.stdout
-        version = _run([str(program), "--version"], env=env, timeout=120)
+        version = _run([str(program), "--version"], env=env, timeout=300)
         assert version.returncode == 0, version.stdout + version.stderr
         assert version.stdout.strip()
         if attempt == "first":

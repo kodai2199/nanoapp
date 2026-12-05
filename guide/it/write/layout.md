@@ -62,7 +62,8 @@ Qui `Plot("gate", "current", by="bias")` sta nel decoratore, ma anche un layout 
 
 - `by` non può andare con un elenco di colonne y, e non può nominare `x` né `y`.
 - Un grafico mostra al massimo 24 curve. Oltre, le altre vengono riunite in un'unica curva grigia
-  chiamata "others", nel grafico e nell'esportazione, quindi nessuna riga va persa.
+  **Altri**{.ui} sullo schermo, che nell'immagine esportata diventa `others (N)` (N è quanti valori
+  contiene), quindi nessuna riga va persa.
 - Ogni curva ha in legenda il nome del suo valore.
 
 ## Una mappa {#maps}

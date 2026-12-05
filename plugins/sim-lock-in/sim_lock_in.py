@@ -42,6 +42,13 @@ class LockIn(kinds.Kind):
     """Reads X, Y, R and phase of a signal against a reference."""
 
     label = {"en": "Lock-in", "it": "Lock-in"}
+    field_labels = {
+        "x": {"en": "X (in phase)", "it": "X (in fase)"},
+        "y": {"en": "Y (quadrature)", "it": "Y (in quadratura)"},
+        "r": {"en": "R (magnitude)", "it": "R (modulo)"},
+        "phase": {"en": "Phase", "it": "Fase"},
+        "max_frequency": {"en": "Largest frequency", "it": "Frequenza massima"},
+    }
     methods = (
         "read_x",
         "read_y",
@@ -68,6 +75,11 @@ class FrequencySource(kinds.Kind):
     """An oscillator: a frequency and an amplitude."""
 
     label = {"en": "Frequency source", "it": "Sorgente di frequenza"}
+    field_labels = {
+        "frequency": {"en": "Frequency", "it": "Frequenza"},
+        "amplitude": {"en": "Amplitude", "it": "Ampiezza"},
+        "max_frequency": {"en": "Largest frequency", "it": "Frequenza massima"},
+    }
     methods = ("set_frequency", "frequency", "set_amplitude", "amplitude")
     limits = ("max_frequency",)
     limit_units = {"max_frequency": "Hz"}
@@ -83,6 +95,12 @@ class DCSource(kinds.Kind):
     """A DC output: sets a level and reads it back."""
 
     label = {"en": "DC source", "it": "Sorgente DC"}
+    field_labels = {
+        "level": {"en": "Level", "it": "Livello"},
+        "max_level": {"en": "Largest level", "it": "Livello massimo"},
+        "max_step": {"en": "Largest jump", "it": "Salto massimo"},
+        "step_delay": {"en": "Wait between steps", "it": "Attesa tra i passi"},
+    }
     methods = ("set_level", "level")
     limits = ("max_level", "max_step", "step_delay")
     limit_units = {"max_level": "V", "max_step": "V", "step_delay": "s"}
@@ -100,6 +118,7 @@ class Voltmeter(kinds.Kind):
     """A DC input: reads a voltage."""
 
     label = {"en": "Voltmeter", "it": "Voltmetro"}
+    field_labels = {"voltage": {"en": "Voltage", "it": "Tensione"}}
     methods = ("read_voltage",)
     readings = (("voltage", "V", "read_voltage"),)
     at_end = ("hold",)
@@ -173,7 +192,7 @@ class SimLockIn(LockIn, FrequencySource, DCSource, Voltmeter):
         return self._noisy(self._signal() * math.sin(math.radians(self._phase())))
 
     def set_reference(self, channel, frequency_hz, harmonic):
-        self.set_frequency(channel, frequency_hz)
+        self._check_frequency(frequency_hz)
         if (
             isinstance(harmonic, bool)
             or not isinstance(harmonic, int)
@@ -182,6 +201,7 @@ class SimLockIn(LockIn, FrequencySource, DCSource, Voltmeter):
             raise ValueError(
                 f"harmonic must be a whole number from 1 to 19999; got {harmonic!r}"
             )
+        self._frequency = float(frequency_hz)
         self._harmonic = harmonic
 
     def set_time_constant(self, channel, seconds):
@@ -191,9 +211,13 @@ class SimLockIn(LockIn, FrequencySource, DCSource, Voltmeter):
 
     # -- FrequencySource ----------------------------------------------------
 
-    def set_frequency(self, channel, hertz):
-        if not 0.001 <= hertz <= _MAX_FREQUENCY:
+    @staticmethod
+    def _check_frequency(hertz):
+        if isinstance(hertz, bool) or not 0.001 <= hertz <= _MAX_FREQUENCY:
             raise ValueError(f"frequency must be 0.001 to 102000 Hz; got {hertz!r}")
+
+    def set_frequency(self, channel, hertz):
+        self._check_frequency(hertz)
         self._frequency = float(hertz)
 
     def frequency(self, channel):
@@ -214,7 +238,7 @@ class SimLockIn(LockIn, FrequencySource, DCSource, Voltmeter):
         return int(channel[-1]) - 1
 
     def set_level(self, channel, volts):
-        if not -10.5 <= volts <= 10.5:
+        if isinstance(volts, bool) or not -10.5 <= volts <= 10.5:
             raise ValueError(f"an output takes -10.5 to 10.5 V; got {volts!r}")
         self._aux[self._index(channel)] = float(volts)
 

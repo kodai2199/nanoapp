@@ -60,7 +60,8 @@ Here `Plot("gate", "current", by="bias")` is in the decorator, but a layout can 
 
 - `by` cannot go with a list of y columns, and cannot name `x` or `y`.
 - A plot shows at most 24 curves. Past that, the rest are folded into one grey curve called
-  "others", in the plot and in the export, so no row is lost.
+  **Others**{.ui} on screen, which is `others (N)` in the exported image (N is how many values it
+  holds), so no row is lost.
 - Each curve is named by its value in the legend.
 
 ## A map {#maps}

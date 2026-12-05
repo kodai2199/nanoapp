@@ -3,7 +3,7 @@ import math
 import pytest
 from nanoapp_sdk import Param, experiment, manifest, testing
 from nanoapp_sdk.errors import ParameterError
-from sim_lock_in import DCSource, LockIn, SimLockIn, Voltmeter
+from sim_lock_in import DCSource, FrequencySource, LockIn, SimLockIn, Voltmeter
 
 
 @experiment(
@@ -197,3 +197,37 @@ def test_connect_answers_four_addresses_and_refuses_the_rest():
 
 def test_discover_offers_two_simulated_lock_ins_without_a_connection():
     assert [a for a, _ in SimLockIn().discover()] == ["SIM830::1", "SIM830::2"]
+
+
+def test_a_refused_reference_changes_nothing():
+    sim = lock_in()
+    before = (sim.frequency("ref"), sim._harmonic)
+    for args in ((5000.0, 0), (5000.0, True), (5000.0, 20000), (200_000.0, 2)):
+        with pytest.raises(ValueError):
+            sim.set_reference("ref", *args)
+        assert (sim.frequency("ref"), sim._harmonic) == before
+    sim.set_reference("ref", 5000.0, 3)
+    assert (sim.frequency("ref"), sim._harmonic) == (5000.0, 3)
+
+
+def test_a_bool_is_not_a_level_or_a_frequency():
+    sim = lock_in()
+    for call in (
+        lambda: sim.set_level("aux1", True),
+        lambda: sim.set_frequency("ref", True),
+        lambda: sim.set_reference("ref", True, 1),
+    ):
+        with pytest.raises(ValueError):
+            call()
+    assert sim.level("aux1") == 0.0 and sim.frequency("ref") == 1000.0
+
+
+def test_every_reading_limit_and_setting_has_a_label_in_two_languages():
+    for kind in (LockIn, FrequencySource, DCSource, Voltmeter):
+        data = kind.describe()
+        names = [r[0] for r in data["readings"]] + data.get("limits", [])
+        if data.get("setting"):
+            names.append(data["setting"][0])
+        assert set(data["field_labels"]) == set(names), kind.__name__
+        for text in data["field_labels"].values():
+            assert set(text) == {"en", "it"}, kind.__name__

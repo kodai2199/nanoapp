@@ -48,6 +48,31 @@ usano:
 
 Perché: un campo che l'utente non vede non deve fermare la misura per un valore sbagliato.
 
+## Nomi per le scelte {#choice-labels}
+
+Un parametro `str`, `int` o `float` con `choices` mostra le sue scelte come un elenco. Di
+norma ogni scelta è mostrata come il suo valore. `choice_labels` dà ad alcune un nome leggibile, un
+testo o un testo per lingua ("en" è obbligatorio). Le chiavi sono le scelte stesse; una scelta
+omessa è mostrata come il suo valore. Lo sweep lock-in nomina così l'uso di ogni sorgente:
+
+- `choice_labels` vale solo per un campo che ha `choices`, e ogni chiave deve essere una di esse.
+- L'etichetta è solo ciò che si vede. Il valore che la tua funzione riceve, e quello registrato
+  nella misura, resta la scelta.
+
+```python
+Param(
+    "fixed",
+    choices=("fixed", "inner", "outer"),
+    choice_labels={
+        "fixed": {"en": "Fixed", "it": "Fisso"},
+        "inner": {"en": "Inner axis", "it": "Asse interno"},
+    },
+)
+```
+
+Funziona anche sulle impostazioni di un ruolo. Per dare un nome a una lettura, a un limite o
+all'impostazione di un tipo, vedi [Un tipo tutto tuo](driver.md#own-kind).
+
 ## Un file come parametro {#files}
 
 Un parametro può essere un file. Annotalo `File` e dai i suffissi che accetta e la dimensione

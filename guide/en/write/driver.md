@@ -122,6 +122,10 @@ Every attribute is optional except `methods`:
 
 - `label` is the name the app shows, text or one text per language ("en" is required). The bench and
   the form draw the kind from its label: no kind is written into the app, not even the source meter.
+- `field_labels` gives a reading, a limit or the setting a name people read, `{name: text}`, each a
+  text or one text per language ("en" required). The names must be ones the kind has: a reading,
+  a limit or the setting. The bench and the forms show the label; a name without one is shown in the
+  app's own words, or as written.
 - `methods` are the calls an experiment may make, by name. The driver writes them with `channel`
   first.
 - `readings` are what the bench can read: `(name, unit, method)`. The bench shows them next to the

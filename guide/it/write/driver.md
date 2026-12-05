@@ -125,6 +125,10 @@ Ogni attributo è facoltativo tranne `methods`:
 - `label` è il nome che l'app mostra, un testo o un testo per lingua ("en" è obbligatorio). Il banco
   e il modulo disegnano il tipo a partire dalla sua etichetta: nell'app non è scritto nessun tipo,
   nemmeno il source meter.
+- `field_labels` dà a una lettura, a un limite o all'impostazione un nome leggibile,
+  `{nome: testo}`, ciascuno un testo o un testo per lingua ("en" è obbligatorio). I nomi devono
+  essere quelli del tipo: una lettura, un limite o l'impostazione. Il banco e i moduli mostrano
+  l'etichetta; un nome che non ne ha viene mostrato con le parole dell'app, o come è scritto.
 - `methods` sono le chiamate che un esperimento può fare, per nome. Il driver le scrive con
   `channel` per primo.
 - `readings` sono ciò che il banco può leggere: `(nome, unità, metodo)`. Il banco le mostra accanto

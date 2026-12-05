@@ -46,6 +46,31 @@ shows it for any of them. The settings of a source use it:
 
 Why: a field the user cannot see must not stop the run because of a wrong value in it.
 
+## Names for the choices {#choice-labels}
+
+A `str`, `int` or `float` parameter with `choices` shows its choices as a list. By default each
+choice is shown as its value. `choice_labels` gives some of them a name people read, a text or one
+text per language ("en" required). The keys are the choices themselves; a choice left out is shown as
+its value. The lock-in sweep names the use of each source this way:
+
+- `choice_labels` is only for a field that has `choices`, and every key must be one of them.
+- The label is only what is shown. The value your function gets, and what is recorded in the run, is
+  still the choice.
+
+```python
+Param(
+    "fixed",
+    choices=("fixed", "inner", "outer"),
+    choice_labels={
+        "fixed": {"en": "Fixed", "it": "Fisso"},
+        "inner": {"en": "Inner axis", "it": "Asse interno"},
+    },
+)
+```
+
+It works on a role's settings too. To name a reading, a limit or the setting of a kind, see
+[A kind of your own](driver.md#own-kind).
+
 ## A file as a parameter {#files}
 
 A parameter can be a file. Annotate it `File` and give the suffixes it accepts and its largest

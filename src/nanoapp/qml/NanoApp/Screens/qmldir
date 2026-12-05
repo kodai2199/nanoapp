@@ -2,6 +2,7 @@ module NanoApp.Screens
 Main 1.0 Main.qml
 Navigation 1.0 Navigation.qml
 StartScreen 1.0 StartScreen.qml
+UpdateLine 1.0 UpdateLine.qml
 BenchScreen 1.0 BenchScreen.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
 ExperimentPage 1.0 ExperimentPage.qml

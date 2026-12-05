@@ -344,3 +344,27 @@ def test_shortcuts_with_a_stray_word_fails_with_one_line(
 ) -> None:
     code, out, err = run_main(["--shortcuts", "delete"], capsys)
     assert code == 1 and out == "" and len(err.splitlines()) == 1
+
+
+@pytest.mark.parametrize("mark", ["'", "‘", "’", "‚", "‛"])
+def test_the_powershell_text_doubles_every_kind_of_single_quote(
+    tmp_path: Path, mark: str
+) -> None:
+    link = tmp_path / f"O{mark}Neil" / "NanoApp.lnk"
+    script = shortcuts.powershell_script([link], FAKE, tmp_path / "NanoApp.ico")
+    assert f"'{str(link).replace(mark, mark * 2)}'" in script
+
+
+def test_remove_unlinks_a_symlinked_macos_app_and_keeps_what_it_points_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folders = one_system("macos", tmp_path, monkeypatch)
+    shortcuts.make(system="macos", launcher=FAKE, folders=folders)
+    bundle = folders.menu / "NanoApp.app"
+    assert bundle.is_dir()
+    real = tmp_path / "elsewhere" / bundle.name
+    real.parent.mkdir()
+    bundle.rename(real)
+    bundle.symlink_to(real, target_is_directory=True)
+    assert shortcuts.remove(system="macos", folders=folders) == [bundle]
+    assert not bundle.is_symlink() and real.is_dir()

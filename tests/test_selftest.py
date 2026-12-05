@@ -1,6 +1,6 @@
 """`nanoapp --self-test` (M7 step 5, R4): one real run of the transfer curve, and each stage's failure with fakes.
 
-The real run builds the plugins' environments, so it takes a while and has its own xdist group.
+The real run builds the plugins' environments, so it takes a while and keeps to one worker.
 Nothing here reads or writes a real home folder: the self-test works in a temporary folder.
 """
 

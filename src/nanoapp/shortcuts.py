@@ -210,7 +210,7 @@ def remove(*, system: str, folders: Folders) -> list[Path]:
         if path.is_dir():
             shutil.rmtree(path)
         elif path.exists() or path.is_symlink():
-            path.unlink()
+            os.remove(path)
         else:
             continue
         gone.append(path)

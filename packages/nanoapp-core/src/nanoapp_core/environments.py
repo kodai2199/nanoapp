@@ -1,5 +1,6 @@
 """Build and locate one uv environment per plugin folder."""
 
+import contextlib
 import hashlib
 import os
 import re
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 _STAMP = "nanoapp-stamp"
@@ -19,6 +21,10 @@ _NO_STAMP = "0" * 12
 
 # (folder root, folder for the environments of the plugins under it): process-wide, see `keep_outside`
 _outside: list[tuple[Path, Path]] = []
+
+# one lock per environment path, process-wide: two builds of one environment never overlap
+_build_locks: dict[Path, threading.Lock] = {}
+_build_locks_guard = threading.Lock()
 
 
 class EnvironmentProblem(Exception):
@@ -263,6 +269,35 @@ def ensure(
     "cancelled" is raised (within a fraction of a second).
     """
     folder = Path(folder)
+    with _build_lock(env_path(folder), plugin, stop):
+        return _ensure(plugin, folder, uv, python, offline, timeout, stop)
+
+
+@contextlib.contextmanager
+def _build_lock(
+    target: Path, plugin: str, stop: threading.Event | None
+) -> Iterator[None]:
+    """Hold the lock of environment ``target``; a wait for it still obeys ``stop``."""
+    with _build_locks_guard:
+        lock = _build_locks.setdefault(target, threading.Lock())
+    while not lock.acquire(timeout=_POLL):
+        if stop is not None and stop.is_set():
+            raise _cancelled(plugin)
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def _ensure(
+    plugin: str,
+    folder: Path,
+    uv: str | None,
+    python: str | None,
+    offline: bool,
+    timeout: float,
+    stop: threading.Event | None,
+) -> Path:
     uv = uv or find_uv()
     if is_current(folder):
         return python_path(folder)

@@ -13,6 +13,7 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from nanoapp_core import doctor as core_doctor
 from nanoapp_core import environments
@@ -51,10 +52,24 @@ def _make_icons() -> list[Path]:
     )
 
 
+def _web_address(url: str) -> str:
+    """`url` when it is an http or https address, else "" (the page opens in the browser)."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return ""
+    return url.strip() if parts.scheme in ("http", "https") and parts.netloc else ""
+
+
 def _requires(plugin: core_plugins.Plugin) -> tuple[tuple[str, str, str], ...]:
-    """What a plugin's manifest says it needs from the computer: (name, why, url)."""
+    """What a plugin's manifest says it needs from the computer: (name, why, url); a url that
+    is not a web address is dropped, so only http and https reach "Open page"."""
     return tuple(
-        (str(item.get("name", "")), str(item.get("why", "")), str(item.get("url", "")))
+        (
+            str(item.get("name", "")),
+            str(item.get("why", "")),
+            _web_address(str(item.get("url", ""))),
+        )
         for item in plugin.requires
     )
 

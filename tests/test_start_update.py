@@ -284,3 +284,51 @@ def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
     app.click(app.find("updateOutcome").findChild(QObject, "messageClose"))
     app.wait_until(lambda: not shown(app, "updateOutcome"), "the note to close")
     assert app.bridges.updates.outcome == {}
+
+
+def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
+    install_kind: Callable[[str], None], make_app: Callable[[], ShownApp]
+) -> None:
+    from PySide6.QtCore import Qt
+
+    install_kind("brew")
+    app = make_app()
+    offer(app)
+    app.find("mainButton").forceActiveFocus()
+    app.settle()
+    names = []
+    for _ in range(3):
+        app.tab()
+        names.append(app.focus_name())
+    assert names == ["updateCommand", "updateNews", "updateDismiss"]
+    back = []
+    for _ in range(3):
+        app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+        back.append(app.focus_name())
+    assert back == ["updateNews", "updateCommand", "mainButton"]
+
+
+def test_backtab_walks_back_over_the_buttons_of_a_self_updating_install(
+    app: ShownApp,
+) -> None:
+    from PySide6.QtCore import Qt
+
+    offer(app)
+    app.find("updateDismiss").forceActiveFocus()
+    app.settle()
+    back = []
+    for _ in range(3):
+        app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+        back.append(app.focus_name())
+    assert back == ["updateNews", "updateButton", "mainButton"]
+
+
+def test_the_update_button_is_off_while_the_update_is_prepared(app: ShownApp) -> None:
+    bridge = offer(app)
+    assert app.find("updateButton").property("enabled") is True
+    bridge._set_busy(True)
+    app.settle()
+    assert app.find("updateButton").property("enabled") is False
+    bridge._set_busy(False)
+    app.settle()
+    assert app.find("updateButton").property("enabled") is True

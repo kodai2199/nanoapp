@@ -303,14 +303,18 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
     from nanoapp_core import updates as core_updates
 
     want = _UPDATES[state]
-    bridge.fetch_text = lambda url: (
-        "".join(
-            f"{name} @ https://example.org/{name}.whl\n"
-            for name in ("nanoapp", "nanoapp-core", "nanoapp-sdk")
-        )
-        if url.endswith("/install-requirements.txt")
-        else "pkg==1\n"
-    )
+
+    def fetch_text(url: str) -> str:
+        # a real fetch takes a moment: the button is busy (and off) long enough to be seen
+        time.sleep(0.3)
+        if url.endswith("/install-requirements.txt"):
+            return "".join(
+                f"{name} @ https://example.org/{name}.whl\n"
+                for name in ("nanoapp", "nanoapp-core", "nanoapp-sdk")
+            )
+        return "pkg==1\n"
+
+    bridge.fetch_text = fetch_text
     bridge.work_folder = lambda: work / "update"
     bridge.find_uv = lambda: "uv"
     bridge.starter = lambda script: None  # the hand-over is not started

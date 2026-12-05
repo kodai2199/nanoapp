@@ -207,7 +207,7 @@ def remove(*, system: str, folders: Folders) -> list[Path]:
         raise ValueError(f"unknown system {system!r}")
     gone: list[Path] = []
     for path in found:
-        if path.is_dir():
+        if path.is_dir() and not path.is_symlink():  # a link to an app: unlinked only
             shutil.rmtree(path)
         elif path.exists() or path.is_symlink():
             os.remove(path)
@@ -318,8 +318,13 @@ def _windows_icon(folders: Folders) -> Path:
     return _need(folders.icons, "icons") / f"{_NAME}.ico"
 
 
+# PowerShell reads these as a single quote too: each is doubled inside '...'
+_SINGLE_QUOTES = "'\u2018\u2019\u201a\u201b"
+
+
 def _quoted(text: object) -> str:
-    return "'" + str(text).replace("'", "''") + "'"
+    """`text` as a PowerShell single-quoted string."""
+    return "'" + "".join(c * 2 if c in _SINGLE_QUOTES else c for c in str(text)) + "'"
 
 
 def powershell_script(

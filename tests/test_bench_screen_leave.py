@@ -249,3 +249,21 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     assert "Check the instruments" in text and "gate smu1:a" in text
     assert "drain smu1:b" in text
     assert screen.shown.warnings == []
+
+
+def test_a_sheet_closed_while_a_leave_waits_forgets_the_update_like_stay(
+    bench_screen: Make, tmp_path: Any
+) -> None:
+    from pathlib import Path
+
+    from PySide6.QtCore import QMetaObject
+
+    screen, gate = gated(bench_screen, stuck=True)
+    stuck(screen, gate)
+    updates = screen.shown.bridges.updates
+    folder = tmp_path / "update"
+    folder.mkdir()
+    updates._script, updates._made = Path("script.sh"), [folder]
+    QMetaObject.invokeMethod(sheet(screen).item(), "close")
+    until(lambda: updates._script is None, what="the update forgotten")
+    assert not folder.exists()

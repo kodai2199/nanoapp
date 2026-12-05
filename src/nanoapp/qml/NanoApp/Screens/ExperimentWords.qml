@@ -100,6 +100,8 @@ QtObject {
             return qsTr("This experiment is not there any more")
         case "closed":
             return qsTr("The project is closing")
+        case "plugin-changing":
+            return qsTr("%1 is being changed in Settings; try again when it is done").arg(detail[0])
         case "unavailable":
             return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Runs are not available")
         default:
@@ -176,6 +178,8 @@ QtObject {
             return qsTr("That experiment is not there any more: refresh")
         case "unreadable":
             return damaged()
+        case "plugin-changing":
+            return qsTr("That plugin is being changed in Settings; try again when it is done")
         case "uv-missing":
             return qsTr("The plugin cannot be prepared: uv is not installed")
         case "lock-outdated":
@@ -645,8 +649,12 @@ QtObject {
             : qsTr("Leave anyway ends the run's program; the instruments may be left as they are.")
     }
 
-    function leaveConfirm(running) {
-        return running ? qsTr("Stop and leave") : qsTr("Leave")
+    // A Git job is changing a plugin while the window is being closed (`Run.leaveFacts.changing`).
+    function leaveChanging(plugin) {
+        return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
+    }
+    function leaveConfirm(running, changing) {
+        return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
     }
 
     function leaveReason(code) {

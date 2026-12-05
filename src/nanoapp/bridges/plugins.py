@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import re
+import shutil
+import stat
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -35,6 +38,26 @@ log = logging.getLogger("nanoapp.plugins")
 
 JOIN_WAIT = 5.0  # seconds closing the app waits for a job
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
+
+
+def clear_incoming(settings: Path) -> None:
+    """Remove what an add that never ended left in `<settings>/plugins/.incoming`, where the core
+    clones first (a half-made clone is never on record). Only that folder is touched."""
+    root = settings / "plugins"
+    incoming = root / ".incoming"
+    try:
+        if incoming.is_symlink() or not incoming.is_dir():
+            return
+        if incoming.resolve().parent != root.resolve():
+            return
+
+        def writable(function: Callable, path: str, error: BaseException) -> None:
+            os.chmod(path, stat.S_IWRITE)  # Git's pack files are read-only on Windows
+            function(path)
+
+        shutil.rmtree(incoming, onexc=writable)
+    except OSError:
+        log.exception("The leftovers of an unfinished add were not removed")
 
 
 def _one_line(text: object) -> str:
@@ -128,10 +151,13 @@ class Plugins(Bridge):
         self._failed: dict[str, str] = {}  # plugin folder -> why its environment failed
         self._preparing: set[str] = set()  # plugin folders
         self._job: Job | None = None
+        self._changing = ""  # the plugin the job out changes, told to the hub
+        self._changed_name = ""  # the one the job that ended changed
         self._stop = threading.Event()
         self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
         self._feed = Feed(self._on_job, self)
+        clear_incoming(context.folders.settings)  # an add that was cut short by a quit
         if experiments is not None:
             experiments.done.connect(self._experiments_done)
         self._reload()
@@ -258,16 +284,24 @@ class Plugins(Bridge):
 
     # --- refusals -----------------------------------------------------------------------
 
-    def _refused(self, name: str = "") -> bool:
-        """True (and failed) while a job runs, or while a run or queued entry uses `name`."""
+    def _refused(self, name: str = "", touches: bool = False) -> bool:
+        """True (and failed) while a job runs, while Experiments builds the environment of `name`
+        (`touches`: the slot changes its files or environment), or while a run, a queued entry or
+        the bench uses `name`."""
         if self._shut:
             self._fail("busy", "")
             return True
         if self._job is not None:
             self._fail("busy", "")
             return True
+        if touches and name and self._hub.building(name):
+            self._fail("busy", name)
+            return True
         if name and self._hub.uses_plugin(name):
             self._fail("in-use", name)
+            return True
+        if name and self._hub.bench_uses_plugin(name):
+            self._fail("in-use", f"bench:{name}")
             return True
         return False
 
@@ -315,18 +349,27 @@ class Plugins(Bridge):
     @_acting("remove")
     @guarded()
     def remove(self, path: str) -> None:
-        """Move a Git plugin's clone to the trash and drop it from the list."""
-        if self._refused(self._name_at(path)):
+        """Move a Git plugin's clone to the trash and drop it from the list, in a job. Whether a
+        run or the bench uses it is asked again, in the job, right before the folder moves."""
+        name = self._name_at(path)
+        if self._refused(name, touches=True):
             return
-        sources.remove(
-            self._context.folders.settings,
-            self._record(path, "git"),
-            trash.move_to_trash,  # looked up at call time: tests replace it
-            shipped=shipped_plugins(),
-        )
-        self._updates.pop(str(Path(path)), None)
-        self._failed.pop(str(Path(path)), None)
-        self._changed("remove", path)
+        settings, hub = self._context.folders.settings, self._hub
+        record, shipped = self._record(path, "git"), shipped_plugins()
+        folder = str(Path(path))
+
+        def work() -> Any:
+            sources.remove(
+                settings,
+                record,
+                trash.move_to_trash,  # looked up at call time: tests replace it
+                in_use=lambda plugin: (
+                    hub.uses_plugin(plugin) or hub.bench_uses_plugin(plugin)
+                ),
+                shipped=shipped,
+            )
+
+        self._launch("remove", folder, work, name)
 
     @Slot(str, bool)
     @_acting("hide")
@@ -386,7 +429,7 @@ class Plugins(Bridge):
         environment again, in a job. When Git fails the previous commit is checked out again."""
         item = self._item_at(path)
         name = item["name"] if item is not None else Path(path).name
-        if self._refused(name):
+        if self._refused(name, touches=True):
             return
         settings, git = self._context.folders.settings, self.git
         source = self._record(path, "git")
@@ -405,7 +448,7 @@ class Plugins(Bridge):
             return None
 
         self._preparing.add(str(folder))
-        self._launch("update", str(folder), work)
+        self._launch("update", str(folder), work, name)
         self._reload()
 
     @Slot(str)
@@ -420,7 +463,7 @@ class Plugins(Bridge):
         if item["problem"]:
             self._fail("unreadable", item["problem"])
             return
-        if self._refused(item["name"]):
+        if self._refused(item["name"], touches=True):
             return
         name, folder, stop = item["name"], Path(item["path"]), self._stop
         self._failed.pop(item["path"], None)
@@ -429,6 +472,7 @@ class Plugins(Bridge):
             "prepare",
             item["path"],
             lambda: environments.ensure(name, folder, stop=stop),
+            name,
         )
         self._reload()
 
@@ -443,9 +487,20 @@ class Plugins(Bridge):
         settings, git = self._context.folders.settings, self.git
         self._launch("checkUpdates", "", lambda: _newer_tags(settings, git))
 
-    def _launch(self, kind: str, key: object, work: Callable[[], Any]) -> None:
+    def _launch(
+        self, kind: str, key: object, work: Callable[[], Any], changing: str = ""
+    ) -> None:
+        """Start the job; `changing` is the plugin it changes, kept away from runs meanwhile."""
+        if changing:
+            self._changing = changing
+            self._hub.set_changing(changing, True)
         self._job = launch(self._feed, kind, key, work)
         self._set_busy(True)
+
+    def _unchanging(self) -> None:
+        if self._changing:
+            self._hub.set_changing(self._changing, False)
+            self._changed_name, self._changing = self._changing, ""
 
     def _set_busy(self, busy: bool) -> None:
         if busy != self._busy:
@@ -457,6 +512,7 @@ class Plugins(Bridge):
         if job is not self._job:
             return
         self._job = None
+        self._unchanging()
         self._set_busy(False)
         if self._shut:
             return
@@ -480,13 +536,16 @@ class Plugins(Bridge):
 
     def _job_done(self, job: Job) -> None:
         path = str(job.key)
+        if job.kind == "remove":
+            self._updates.pop(path, None)
+            self._failed.pop(path, None)
         if job.kind == "update":
             self._updates.pop(path, None)
             self._failed.pop(path, None)
             problem = job.outcome
             if isinstance(problem, environments.EnvironmentProblem):
                 self._failed[path] = _one_line(problem)
-                self._changed("update", path)
+                self._reload(changed=True)  # updated, but not done: no "done" to word
                 self._action = "prepare"
                 self._fail(problem.cause, _one_line(problem))
                 return
@@ -495,7 +554,9 @@ class Plugins(Bridge):
     def _job_failed(self, job: Job, error: BaseException) -> None:
         path = str(job.key)
         if isinstance(error, SourceError):
-            self._fail(error.code, error.detail)
+            # the job asked again whether a run uses the plugin: the code, not the core's words
+            detail = self._changed_name if error.code == "in-use" else error.detail
+            self._fail(error.code, detail)
         elif isinstance(error, environments.EnvironmentProblem):
             if error.cause != "cancelled":
                 self._failed[path] = _one_line(error)
@@ -532,6 +593,7 @@ class Plugins(Bridge):
         self._shut = True
         self._stop.set()
         job = self._job
+        self._unchanging()
         if job is not None:
             job.thread.join(JOIN_WAIT)
             if job.thread.is_alive():

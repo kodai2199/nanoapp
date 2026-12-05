@@ -22,7 +22,9 @@ ColumnLayout {
         && ["update", "askToLeave", "leave", "openPage", "showLog"].includes(root.refusal.action) // lint-ok: actions, not shown
     // For the tab order: where Tab goes from the ✕ (null: the next item on the screen), and the ends of the line.
     property Item after
-    readonly property Item firstItem: root.offered ? (Updates.how === "command" ? newsButton : updateButton) : null
+    // ... and where Shift+Tab goes from the first item of the line (null: the previous item on the screen).
+    property Item before
+    readonly property Item firstItem: root.offered ? (Updates.how === "command" ? commandField : updateButton) : null
     readonly property Item lastItem: root.offered ? dismissButton : null
 
     spacing: Theme.space3
@@ -123,6 +125,7 @@ ColumnLayout {
             // An install that updates itself: Update. One that cannot: the page to download from, or the
             // command of its package manager to run.
             AppTextField {
+                id: commandField
                 objectName: "updateCommand"
                 visible: Updates.how === "command"
                 text: Updates.command
@@ -130,6 +133,8 @@ ColumnLayout {
                 Accessible.name: qsTr("The command that updates NanoApp")
                 Layout.preferredWidth: Theme.space7 * 4
                 Layout.alignment: Qt.AlignVCenter
+                KeyNavigation.tab: newsButton
+                KeyNavigation.backtab: root.before
             }
             AppButton {
                 id: updateButton
@@ -139,9 +144,10 @@ ColumnLayout {
                 variant: "accent"
                 small: true
                 busy: Updates.busy
-                enabled: Updates.how !== "self" || !root.working
+                enabled: (Updates.how !== "self" || !root.working) && !Updates.busy
                 Layout.alignment: Qt.AlignVCenter
                 KeyNavigation.tab: newsButton
+                KeyNavigation.backtab: root.before
                 HoverHandler {
                     id: updateHover
                 }
@@ -159,6 +165,7 @@ ColumnLayout {
                 small: true
                 Layout.alignment: Qt.AlignVCenter
                 KeyNavigation.tab: dismissButton
+                KeyNavigation.backtab: Updates.how === "command" ? commandField : updateButton
                 onClicked: Updates.openPage()
             }
             AppIconButton {
@@ -168,6 +175,7 @@ ColumnLayout {
                 iconName: "x"
                 implicitHeight: Theme.controlHeightSmall
                 KeyNavigation.tab: root.after
+                KeyNavigation.backtab: newsButton
                 Layout.alignment: Qt.AlignVCenter
                 onClicked: Updates.dismiss()
             }

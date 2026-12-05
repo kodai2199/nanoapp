@@ -1367,6 +1367,10 @@
         <translation>Il progetto si sta chiudendo</translation>
     </message>
     <message>
+        <source>%1 is being changed in Settings; try again when it is done</source>
+        <translation>%1 è in modifica nelle Impostazioni; riprova quando ha finito</translation>
+    </message>
+    <message>
         <source>Runs are not available</source>
         <translation>Le misure non sono disponibili</translation>
     </message>
@@ -1409,6 +1413,10 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
+    </message>
+    <message>
+        <source>That plugin is being changed in Settings; try again when it is done</source>
+        <translation>Quel plugin è in modifica nelle Impostazioni; riprova quando ha finito</translation>
     </message>
     <message>
         <source>The plugin cannot be prepared: uv is not installed</source>
@@ -1892,12 +1900,20 @@
         <translation>Esci comunque termina il programma della misura; gli strumenti possono restare come sono.</translation>
     </message>
     <message>
+        <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
+        <translation>Un plugin è in modifica: %1. Uscendo ora il lavoro si ferma e resta incompleto.</translation>
+    </message>
+    <message>
         <source>Stop and leave</source>
         <translation>Ferma ed esci</translation>
     </message>
     <message>
         <source>Leave</source>
         <translation>Esci</translation>
+    </message>
+    <message>
+        <source>Quit anyway</source>
+        <translation>Esci comunque</translation>
     </message>
     <message>
         <source>The run&apos;s program would not end.</source>
@@ -5423,6 +5439,10 @@
     <message>
         <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
         <translation>NanoApp qui non può aggiornarsi da solo. Usa il comando o la pagina indicati.</translation>
+    </message>
+    <message>
+        <source>No update was ready to start. Try Update again.</source>
+        <translation>Nessun aggiornamento era pronto a partire. Riprova ad aggiornare.</translation>
     </message>
     <message>
         <source>NanoApp could not get what it needs to update safely: %1</source>

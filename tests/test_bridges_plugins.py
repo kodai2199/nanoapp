@@ -275,6 +275,7 @@ def test_a_git_plugin_is_removed_to_the_trash_and_off_the_record(
     ps = plugins_set
     folder = clone_on_record(ps)
     ps.plugins.remove(ps.item("delta")["path"])
+    ps.settle()  # a job
     assert ps.done == [("remove", str(folder))] and ps.names() == []
     assert [t.name.split("-", 1)[1] for t in trashed] == ["delta"]
     assert not folder.exists() and sources.read(ps.settings) == []
@@ -286,6 +287,7 @@ def test_a_plugin_the_trash_refuses_stays(
     ps = plugins_set
     folder = clone_on_record(ps)
     ps.plugins.remove(str(folder))
+    ps.settle()  # a job
     assert ps.seen == [("trash-failed", "no trash here")]
     assert (
         ps.names() == ["delta"]
@@ -302,10 +304,13 @@ def test_remove_is_for_git_plugins_and_never_for_the_apps_own(
     mine = make_plugin(tmp_path / "mine", "mine")
     ps.plugins.addFolder(str(mine))
     ps.plugins.remove(ps.item("alpha")["path"])
+    ps.settle()  # a job
     assert ps.seen[-1][0] == "shipped"
     ps.plugins.remove(ps.item("mine")["path"])
+    ps.settle()  # a job
     assert ps.seen[-1][0] == "not-git"
     ps.plugins.remove(str(tmp_path / "nowhere"))
+    ps.settle()  # a job
     assert ps.seen[-1][0] == "not-found"
     assert trashed == [] and mine.is_dir()
 

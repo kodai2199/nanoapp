@@ -221,7 +221,9 @@ def test_the_new_pictures_say_what_they_show() -> None:
     for page in ("plugins", "doctor", "updates"):
         view = shots.VIEWS[f"settings-{page}"]
         assert view.dialog == "settingsSheet" and f"section:{page}" in view.steps
-        assert view.settings == page  # the bridges answer from fakes: no network, no real plugin
+        assert (
+            view.settings == page
+        )  # the bridges answer from fakes: no network, no real plugin
     assert shots.VIEWS["settings-data"].steps[-1] == "section:data"
     assert shots.VIEWS["settings-plugin-menu"].dialog == "pluginMenu"
 

@@ -2,6 +2,8 @@
 
 import hashlib
 import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -12,6 +14,10 @@ _STAMP = "nanoapp-stamp"
 _TAIL_LINES = 10
 _POLL = 0.1  # how often a running uv is checked for `stop` and for the time limit
 _TERMINATE_WAIT = 2.0
+_NO_STAMP = "0" * 12
+
+# (folder root, folder for the environments of the plugins under it): process-wide, see `keep_outside`
+_outside: list[tuple[Path, Path]] = []
 
 
 class EnvironmentProblem(Exception):
@@ -27,20 +33,72 @@ class EnvironmentProblem(Exception):
         self.cause = cause
 
 
-def python_path(folder: Path) -> Path:
-    """The environment's interpreter, whether or not it exists yet; always absolute.
+def keep_outside(root: Path, envs: Path) -> None:
+    """Plugins under ``root`` get their environments in ``envs``, not in their own folder.
 
-    Workers start with the plugin folder as their working directory, so a path
-    relative to the current directory would not lead to the interpreter there.
+    For plugin folders the app must not write into (its own install). Process-wide; a second
+    call for the same ``root`` replaces the first.
     """
-    venv = Path(folder).resolve() / ".venv"
+    root = Path(root).resolve()
+    _outside[:] = [(known, where) for known, where in _outside if known != root]
+    _outside.append((root, Path(envs).resolve()))
+
+
+def reset_outside() -> None:
+    """Forget every `keep_outside` registration (for tests)."""
+    _outside.clear()
+
+
+def env_path(folder: Path) -> Path:
+    """The environment folder of ``folder``: its ``.venv``, or ``<envs>/<name>-<12 hex of stamp>``.
+
+    The second form for a plugin under a `keep_outside` root; the name changes with the
+    plugin's files, so a new build never reuses an old environment.
+    """
+    folder = Path(folder).resolve()
+    for root, envs in _outside:
+        if folder.is_relative_to(root):
+            stamp = _fingerprint(folder) or _NO_STAMP
+            return envs / f"{folder.name}-{stamp[:12]}"
+    return folder / ".venv"
+
+
+def _is_outside(folder: Path) -> bool:
+    return env_path(folder).name != ".venv"
+
+
+def _interpreter(venv: Path) -> Path:
     if sys.platform == "win32":
         return venv / "Scripts" / "python.exe"
     return venv / "bin" / "python"
 
 
+def find_uv() -> str:
+    """The uv to run: the one beside this interpreter's environment, else ``UV``, else ``"uv"``.
+
+    The beside-this-environment lookup also covers a uv installed with the app as a tool, as
+    the script installs it where the user's PATH may not reach yet.
+    """
+    name = "uv.exe" if sys.platform == "win32" else "uv"
+    folder = "Scripts" if sys.platform == "win32" else "bin"
+    for bin_dir in (Path(sys.executable).parent, Path(sys.prefix) / folder):
+        candidate = bin_dir / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return os.environ.get("UV") or "uv"
+
+
+def python_path(folder: Path) -> Path:
+    """The environment's interpreter, whether or not it exists yet; always absolute.
+
+    Workers start in the plugin folder as working directory, so a path relative to the current
+    directory would not lead the interpreter there.
+    """
+    return _interpreter(env_path(folder))
+
+
 def _stamp_path(folder: Path) -> Path:
-    return Path(folder) / ".venv" / _STAMP
+    return env_path(folder) / _STAMP
 
 
 def _fingerprint(folder: Path) -> str | None:
@@ -147,7 +205,7 @@ def ensure(
     plugin: str,
     folder: Path,
     *,
-    uv: str = "uv",
+    uv: str | None = None,
     python: str | None = None,
     offline: bool = False,
     timeout: float = 600.0,
@@ -159,6 +217,7 @@ def ensure(
     "cancelled" is raised (within a fraction of a second).
     """
     folder = Path(folder)
+    uv = uv or find_uv()
     if is_current(folder):
         return python_path(folder)
     if not (folder / "uv.lock").is_file():
@@ -187,10 +246,16 @@ def ensure(
         for key, value in os.environ.items()
         if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
     }
+    target = env_path(folder)
+    outside = _is_outside(folder)
+    if outside:
+        # the plugin's folder is not ours to write into: uv builds the environment elsewhere
+        env["UV_PROJECT_ENVIRONMENT"] = str(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
     if stop is not None and stop.is_set():
         raise _cancelled(plugin)
     # A half-built environment must not look current.
-    _stamp_path(folder).unlink(missing_ok=True)
+    (target / _STAMP).unlink(missing_ok=True)
     try:
         done = _run(command, folder, env, timeout, stop, plugin)
     except FileNotFoundError:
@@ -226,8 +291,32 @@ def ensure(
         )
     fingerprint = _fingerprint(folder)
     if fingerprint is not None:
-        _stamp_path(folder).write_text(fingerprint, encoding="utf-8")
-    return python_path(folder)
+        (target / _STAMP).write_text(fingerprint, encoding="utf-8")
+    if outside:
+        _remove_older(target)
+    return _interpreter(target)
+
+
+def _remove_older(target: Path) -> None:
+    """Delete the other environments of ``target``'s plugin (``<name>-<12 hex>``) beside it."""
+    name = target.name.rsplit("-", 1)[0]
+    older = re.compile(re.escape(name) + r"-[0-9a-f]{12}")
+    try:
+        siblings = list(target.parent.iterdir())
+    except OSError:
+        return
+    for other in siblings:
+        if other != target and older.fullmatch(other.name) and other.is_dir():
+            shutil.rmtree(other, onexc=_make_writable)
+
+
+def _make_writable(function, path, error) -> None:
+    """`rmtree` handler: a read-only entry (Windows) is made writable and tried again; else skipped."""
+    try:
+        os.chmod(path, 0o700)
+        function(path)
+    except OSError:
+        pass
 
 
 class _Build:

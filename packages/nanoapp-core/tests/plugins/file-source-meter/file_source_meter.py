@@ -3,9 +3,10 @@
 The address is the folder. In it: ``voltages.jsonl`` (every voltage sent, in order),
 ``connects.jsonl`` (one line per successful connect) and an optional ``flags.json``,
 re-read at the start of every method:
-``{"hang": [method, ...], "fail": [method, ...], "fail_connect_from": n,
-"only_on_connect": n, "log_reads": true}``. ``only_on_connect`` limits ``hang`` and ``fail`` to the
-n-th connection to the folder (counted in ``connects.jsonl``), so a worker started
+``{"hang": [method, ...], "fail": [method, ...], "fail_after": [method, ...],
+"fail_connect_from": n, "only_on_connect": n, "log_reads": true}``. ``fail_after`` (only
+``set_voltage`` honours it) applies the voltage and then raises, as a lost reply does.
+``only_on_connect`` limits ``hang`` and ``fail`` to the n-th connection to the folder (counted in ``connects.jsonl``), so a worker started
 again (connection n + 1) behaves normally.
 """
 
@@ -86,10 +87,12 @@ class FileSourceMeter(kinds.SourceMeter):
         return f"File source meter {self._dir.name}"
 
     def set_voltage(self, channel, volts):
-        self._flags("set_voltage")
+        flags = self._flags("set_voltage")
         self._append(
             "voltages.jsonl", {"channel": self._channel(channel), "volts": float(volts)}
         )
+        if "set_voltage" in flags.get("fail_after", ()):
+            raise RuntimeError("file-source-meter: set_voltage failed after applying")
 
     def measure_voltage(self, channel):
         flags = self._flags("measure_voltage")

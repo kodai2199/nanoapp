@@ -84,28 +84,15 @@ class Bench:
     # keeps its place in ``lists`` (as that name and channel), so indices never shift
     absent: Mapping[str, str] = field(default_factory=dict)
 
-    def without_limits(self, roles: Iterable[str]) -> list[str]:
-        """Return the ``"instrument:channel"`` texts of ``roles`` that have no limit at all.
-
-        The texts are sorted and appear once; a whole-instrument role gives the instrument
-        name alone. A role the bench does not map is left out. A list role stands for all its
-        channels, and "role[i]" for one of them.
-        """
+    def without_limits_at(self, targets: Iterable[tuple[str, str | None]]) -> list[str]:
+        """The ``"instrument:channel"`` texts of ``targets``, ``(instrument, channel)``
+        pairs as a run binds them, that have no limit at all, sorted, each once."""
         found: set[str] = set()
-        for role in roles:
-            targets = list(self.lists.get(role, ()))
-            if role in self.roles:
-                targets.append(self.roles[role])
-            elif role.endswith("]"):  # one channel of a list role: "role[i]"
-                base, _, number = role[:-1].rpartition("[")
-                have = self.lists.get(base, ())
-                if number.isdigit() and int(number) < len(have):
-                    targets.append(have[int(number)])
-            for name, channel in targets:
-                if name not in self.instruments:  # an absent list item
-                    continue
-                if not self.instruments[name].limits_for(channel):
-                    found.add(name if channel is None else f"{name}:{channel}")
+        for name, channel in targets:
+            if name not in self.instruments:  # an absent list item
+                continue
+            if not self.instruments[name].limits_for(channel):
+                found.add(name if channel is None else f"{name}:{channel}")
         return sorted(found)
 
 

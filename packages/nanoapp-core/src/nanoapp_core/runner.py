@@ -795,12 +795,10 @@ class Runner:
             accepted = set(roles) if accept_no_limits else set()
         else:
             accepted = set(accept_no_limits)
-        missing = bench.without_limits(
-            [
-                name
-                for name, (_, channel) in roles.items()
-                if channel is not None and name not in accepted
-            ]
+        missing = bench.without_limits_at(
+            target
+            for name, target in roles.items()
+            if target[1] is not None and name not in accepted
         )
         if missing:
             raise Refused(
@@ -877,7 +875,7 @@ class Runner:
         those with none at all, and any role named in `accept_no_limits` (a loan
         applies the part of its limits the user did set, the role is still named)."""
         channeled = {name: target for name, target in roles.items() if target[1]}
-        found = set(self._bench.without_limits(channeled))
+        found = set(self._bench.without_limits_at(channeled.values()))
         if not isinstance(accept_no_limits, bool):
             for name in accept_no_limits:
                 if name in channeled:

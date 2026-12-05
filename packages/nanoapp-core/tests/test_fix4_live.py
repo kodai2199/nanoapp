@@ -253,8 +253,9 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
     assert rig.role("sources[2]").held is None
     # the failed walk stays flagged, with its real output (see test_live_mutations)
     (entry,) = rig.view().zero.not_safe
-    assert (entry.role, entry.value) == ("sources[2]", 0.7)
-    assert rig.role("sources[2]").output == 0.7
+    # the failed step may have been applied: the level is not known
+    assert (entry.role, entry.value) == ("sources[2]", None)
+    assert rig.role("sources[2]").output is None
 
 
 # 6: a refused lend carries its own detail

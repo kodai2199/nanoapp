@@ -135,6 +135,21 @@ def test_the_layout_gives_the_columns_of_the_picks(make):
     assert form.layout["plots"]
 
 
+def test_a_downward_sweep_is_drawn_on_increasing_axes(make):
+    down = {"use": "inner", "start": 1.0, "stop": 0.0, "points": 3}
+    outer = {"use": "outer", "start": 2.0, "stop": 1.0, "points": 2}
+    form = make().form(sweep({"sources": (Pick(SRC[0], down), Pick(SRC[1], outer))}))
+    assert form.ok and form.error is None
+    grid = form.layout["plots"][0]
+    assert grid["xs"] == [0.0, 0.5, 1.0] and grid["ys"] == [1.0, 2.0]
+
+
+def test_a_sweep_with_the_same_start_and_stop_is_a_problem_on_that_source(make):
+    flat = {"use": "inner", "start": 1.0, "stop": 1.0, "points": 3}
+    form = make().form(sweep({"sources": (Pick(SRC[0], flat),)}))
+    assert fields(form.problems) == ["sources[0].stop"]
+
+
 def test_confirm_gives_the_lines_the_author_wrote(make):
     result = make().confirm(sweep({"sources": (Pick(SRC[0], INNER),)}))
     assert result.error is None and result.problems == ()
@@ -207,8 +222,26 @@ def test_the_sdks_own_limit_answers_before_the_core_gives_up(make):
     request = Request("holds:holds:check_hangs", {})
     first = check.form(request)
     assert first.error["type"] == "Timeout" and "5 s" in first.error["message"]
-    again = check.form(request)  # the check is still running: refused at once
-    assert again.error["type"] == "Busy"
+    assert check.pids() == []  # the worker still running the check was dropped
+
+
+def test_a_form_call_after_the_sdks_limit_gets_a_new_worker_not_busy(make, monkeypatch):
+    started = []
+
+    class Spy(formcheck.WorkerProcess):
+        def start(self, hello_timeout=20.0):
+            hello = super().start(hello_timeout)
+            started.append(self.pid)
+            return hello
+
+    monkeypatch.setattr(formcheck, "WorkerProcess", Spy)
+    check = make({"gate": ["m:a"]})
+    request = Request("holds:holds:check_hangs", {})
+    assert check.form(request).error["type"] == "Timeout"
+    again = check.form(request)  # a fresh worker, not the one still busy
+    assert again.error["type"] == "Timeout"
+    assert len(started) == 2 and started[0] != started[1]
+    assert not alive(started[0])
 
 
 def test_a_worker_is_reused_and_close_leaves_no_process(make):

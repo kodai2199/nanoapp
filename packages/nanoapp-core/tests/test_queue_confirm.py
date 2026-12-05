@@ -89,3 +89,76 @@ def test_with_confirm_the_problems_still_refuse_the_add(asking):
         assert len(asking.confirmed) == 1 and queue.view().entries == ()
     finally:
         queue.close()
+
+
+class Turn(m64.Control):
+    """A control whose summary the test changes between the add and the entry's turn."""
+
+    def __init__(self, declares: bool = True):
+        super().__init__()
+        self.declares = declares
+
+    def declared(self, ref):
+        block = super().declared(ref)
+        if block is None or self.declares:
+            return block
+        return {k: v for k, v in block.items() if k != "confirm"}
+
+
+def test_a_queued_run_whose_summary_is_unchanged_starts_with_its_lines():
+    control = Turn()
+    queue = _queue(control)
+    try:
+        entry = queue.add(m64.request("fixed"))
+        queue.run()
+        assert len(control.confirmed) == 2  # at the add, and again at the turn
+        assert [r.confirmation for r in control.started] == [entry.confirmation]
+        assert entry.confirmation == ("Sources go to 1 V",)
+    finally:
+        queue.close()
+
+
+def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
+    control = Turn()
+    queue = _queue(control)
+    try:
+        queue.add(m64.request("fixed"))
+        control.lines = ("Sources go to 2 V",)
+        queue.run()
+        assert control.started == []
+        reason, (blockers, problems) = queue.view().held
+        assert reason == "refused" and blockers == ()
+        assert problems == {
+            "": (
+                "confirm-changed",
+                (("Sources go to 1 V",), ("Sources go to 2 V",)),
+            )
+        }
+        assert len(queue.view().entries) == 1  # it waits, not dropped
+    finally:
+        queue.close()
+
+
+def test_a_queued_run_whose_summary_now_fails_is_refused_with_that_reason():
+    control = Turn()
+    queue = _queue(control)
+    try:
+        queue.add(m64.request("fixed"))
+        control.confirm_raises = RuntimeError("worker gone")
+        queue.run()
+        assert control.started == []
+        reason, (_, problems) = queue.view().held
+        assert reason == "refused" and problems[""][0] == "confirm-failed"
+    finally:
+        queue.close()
+
+
+def test_a_queued_run_without_a_confirmation_is_not_asked_at_its_turn():
+    control = Turn(declares=False)
+    queue = _queue(control)
+    try:
+        queue.add(m64.request("fixed"))
+        queue.run()
+        assert control.confirmed == [] and len(control.started) == 1
+    finally:
+        queue.close()

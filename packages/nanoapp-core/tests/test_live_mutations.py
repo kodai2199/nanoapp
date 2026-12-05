@@ -326,7 +326,8 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
         ("gate", "m1:a", "step boom")
     ]
     assert ("not-safe", "gate") in [(r.code, r.detail) for r in view.waiting]
-    assert [n.role for n in rig.close()] == ["gate"]
+    # the close's zero reads the level back: the driver's own safe had put it at zero
+    assert rig.close() == ()
 
 
 def test_a_role_whose_zero_walk_failed_keeps_its_real_output_flagged(
@@ -336,8 +337,11 @@ def test_a_role_whose_zero_walk_failed_keeps_its_real_output_flagged(
     # the driver's safe state told no fault for gate, yet its walk stopped at 0.5 V:
     # it is not declared at zero, and the one whose walk went well is
     (entry,) = rig.view().zero.not_safe
-    assert (entry.role, entry.value) == ("gate", 0.5)
-    assert rig.role("gate").output == 0.5
+    assert (entry.role, entry.value) == (
+        "gate",
+        None,
+    )  # the failed step may have applied
+    assert rig.role("gate").output is None
     assert rig.role("drain").output == 0.0
 
 

@@ -45,6 +45,8 @@ from nanoapp_core.names import plain_text
 from nanoapp_core.bench import BenchError, ProjectRole, Instrument
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Entry, Plugin, PluginNotFound
+from nanoapp_sdk.errors import LimitError
+from nanoapp_sdk.kinds import MAX_STEPS, usable_level
 
 if TYPE_CHECKING:
     from nanoapp_core.runner import RunResult
@@ -394,6 +396,14 @@ class _Kind:
     bound: str | None = None  # the limit a value set by hand may not exceed
     zero: float = 0.0
     at_end: tuple[str, ...] = ()
+    level: str | None = None  # the method that reads the setting back
+
+    @property
+    def zeroable(self) -> bool:
+        """The core may walk it to its zero: it has a setting and does not only hold."""
+        return self.setting is not None and not (
+            self.at_end and "zero" not in self.at_end
+        )
 
 
 def _kind(decl: KindDecl) -> _Kind:
@@ -408,6 +418,7 @@ def _kind(decl: KindDecl) -> _Kind:
         decl.bound,
         decl.zero,
         decl.at_end,
+        decl.level,
     )
 
 
@@ -429,6 +440,11 @@ def _below_output(
         and output is not None
         and abs(output) > value
     )
+
+
+class _BeyondBound(LimitError):
+    """A zero finds the channel past its bound: the SDK's bounded setter would refuse
+    every step, so the core sends none and leaves it to the worker's `safe`."""
 
 
 @dataclass(frozen=True)
@@ -523,6 +539,7 @@ class _Agent:
         self.zero_requested = False
         self.zero_active = False
         self.zero_failed: dict[str, str] = {}
+        self.beyond: set[str] = set()  # roles a zero found past their bound
         self.tick = False
         self.walk_errors: dict[str, str] = {}
         self.run_error: tuple[str, str] | None = None
@@ -922,8 +939,13 @@ class LiveBench:
         return self._kind_for(role, name).zero
 
     def _off(self, role: str, value: float | None) -> bool:
-        """A value the bench set that is not the role's zero."""
-        return value is not None and value != self._zero_of(role)
+        """A value the bench set that is not the role's zero; a kind that only holds has
+        none to be away from."""
+        return (
+            value is not None
+            and not self._hold_only(role)
+            and value != self._zero_of(role)
+        )
 
     def _target(self, role: str) -> _Target | None:
         entry = self._entry(role)
@@ -1066,7 +1088,7 @@ class LiveBench:
             with a.plock:
                 walks = dict(a.walks)
             for role, binding in list(a.bindings.items()):
-                if self._kind_for(role, binding["kind"]).setting is None:
+                if not self._kind_for(role, binding["kind"]).zeroable:
                     continue
                 walk = walks.get(role) or _Walk(
                     self._zero_of(role, binding["kind"]),
@@ -1815,6 +1837,8 @@ class LiveBench:
             )
             with a.plock:
                 a.walk_errors[role] = reason
+                if isinstance(error, _BeyondBound):
+                    a.beyond.add(role)
                 if walk.zero or a.zero_active:
                     a.zero_failed.setdefault(role, reason)
             self._mark("problems")
@@ -1825,14 +1849,43 @@ class LiveBench:
         limits = walk.limits
         if walk.plan is None:
             start = a.last_set.get(role)
-            if start is None:
-                measure = next(m for n, _, m in kind.readings if n == setting)
-                start = float(self._call(a, role, measure))
+            read = start is None
+            if read:
+                if kind.level is None:
+                    raise RuntimeError(f"{kind.name} declares no level to start from")
+                # a walk to zero goes down wherever the channel is; any other keeps the bound
+                bound = None if walk.state == "stopping" else limits.get(kind.bound)
+                words = dict(
+                    who=f"{kind.level}() ",
+                    unit=kind.setting[1],
+                    name=setting,
+                    bound=kind.bound or "",
+                )
+                try:
+                    raw = self._call(a, role, kind.level)
+                    start = usable_level(raw, bound, **words)
+                    if walk.zero:
+                        try:
+                            usable_level(raw, limits.get(kind.bound), **words)
+                        except LimitError as past:
+                            raise _BeyondBound(*past.args) from None
+                except LimitError as error:
+                    self._lose_unknown(a, role, error)  # nothing sent: level unknown
+                    raise
             delta = walk.target - start
             largest = limits.get("max_step")
             steps = 1
             if largest:
-                steps = max(1, math.ceil(abs(delta) / largest - 1e-9))
+                ratio = abs(delta) / largest - 1e-9
+                if not ratio <= MAX_STEPS:  # never shortened into a jump
+                    error = LimitError(
+                        f"from {start} to {walk.target} {kind.setting[1]} with max_step "
+                        f"{largest} takes more than the {MAX_STEPS} steps allowed"
+                    )
+                    if read:
+                        self._lose_unknown(a, role, error)
+                    raise error
+                steps = max(1, math.ceil(ratio))
             walk.plan = [start, delta, steps, 0]
         start, delta, steps, done = walk.plan
         if delta == 0 and done == 0:  # already there: nothing to send
@@ -1843,7 +1896,13 @@ class LiveBench:
             return False
         done += 1
         value = walk.target if done == steps else start + delta * done / steps
-        self._call(a, role, method, value)
+        try:
+            self._call(a, role, method, value)
+        except Exception as error:
+            # the instrument may have applied it before the reply failed: the level is
+            # not known, as for a channel lost
+            self._lose_unknown(a, role, error)
+            raise
         a.last_set[role] = value
         a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
@@ -1853,6 +1912,17 @@ class LiveBench:
             self._clear_held(role)  # the bench owns the value now, or it is at zero
         self._read_role(a, role)
         return done < steps
+
+    def _lose_unknown(self, a: _Agent, role: str, error: Exception) -> None:
+        """A set raised: the channel's level is not known, so it is not safe and is not
+        believed where it was. A zero that reaches it clears it (`_set_out`)."""
+        reason = getattr(error, "message", None) or str(error) or type(error).__name__
+        with self._lock:
+            self._lost[role] = None
+            self._lost_why[role] = reason
+            self._out.pop(role, None)
+        a.last_set.pop(role, None)
+        self._mark("roles", "zero", "ready")
 
     # zero
 
@@ -1891,9 +1961,10 @@ class LiveBench:
             a.zero_requested = False
         a.zero_active = True
         a.zero_failed = {}
+        a.beyond = set()
         walks = {}
         for role, binding in list(a.bindings.items()):  # the model lock, then plock
-            if self._kind_for(role, binding["kind"]).setting is not None:
+            if self._kind_for(role, binding["kind"]).zeroable:  # a hold-only one stays
                 walks[role] = _Walk(
                     self._zero_of(role, binding["kind"]),
                     "stopping",
@@ -1925,7 +1996,7 @@ class LiveBench:
                     if message:
                         failed.setdefault(role, str(message))
                     elif binding is not None:
-                        if self._kind_for(role, binding["kind"]).setting is not None:
+                        if self._kind_for(role, binding["kind"]).zeroable:
                             if role not in failed:  # a failed walk stays flagged
                                 zero = self._zero_of(role, binding["kind"])
                                 a.last_set[role] = zero
@@ -1934,6 +2005,12 @@ class LiveBench:
                         a.due[role] = self._clock() + float(
                             binding["limits"].get("step_delay") or 0.0
                         )
+                said = {r for r, m in (results or {}).items() if m}
+                for role in (a.beyond & failed.keys()) - said:
+                    if self._zero_read_back(a, role):
+                        del failed[role]
+                        with a.plock:
+                            a.walk_errors.pop(role, None)  # it is at zero: no problem
             except Exception as error:
                 text = getattr(error, "message", None) or str(error)
                 for role in a.bindings:
@@ -1952,6 +2029,23 @@ class LiveBench:
             for role, reason in failed.items()
         ]
         self._zero_done(a.name, report)
+
+    def _zero_read_back(self, a: _Agent, role: str) -> bool:
+        """After `safe` on a channel the zero found past its bound: at its zero now, it is
+        done (True); any other level, or none, leaves it flagged (False)."""
+        binding = a.bindings[role]
+        kind = self._kind_for(role, binding["kind"])
+        try:
+            level = usable_level(self._call(a, role, kind.level))
+        except Exception:
+            return False
+        zero = self._zero_of(role, binding["kind"])
+        if level != zero:
+            return False
+        a.last_set[role] = zero
+        self._set_out(role, zero)  # clears it from the lost
+        self._clear_held(role)
+        return True
 
     def _call_timeout(self, a: _Agent) -> float:
         with self._lock:
@@ -3316,9 +3410,14 @@ class LiveBench:
                     ) from None
             self._check_still(role)
             out = self._out.get(role)
-            if value is None and self._off(role, out):
-                raise BenchRefused("output-not-zero", (role, out))
-            if _below_output(self._kind_for(info.name), limit, value, out):
+            if value is None and self._away(role):
+                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
+            if _below_output(self._kind_for(info.name), limit, value, out) or (
+                out is None  # lost, level not known: no bound can be checked against it
+                and role in self._lost
+                and limit == self._kind_for(info.name).bound
+                and value is not None
+            ):
                 raise BenchRefused("below-output", out)
             limits = dict((self._entry(role) or ProjectRole()).limits)
             if value is None:
@@ -3436,7 +3535,7 @@ class LiveBench:
                 else:
                     acted = False
             if not acted:
-                if not self._off(role, self._out.get(role)):
+                if not self._away(role):  # a level not known is away: walked back
                     if self._out.get(role) is not None:
                         self._clear_held(role)  # already at zero: nothing to walk
                     return

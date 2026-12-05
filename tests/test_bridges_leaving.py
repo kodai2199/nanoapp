@@ -762,3 +762,51 @@ def test_reload_goes_through_when_nothing_goes(leave: Leave) -> None:
     bench.reload()
     until(lambda: len(leave.qs.rs.live.made) == 2, what="a second bench")
     assert ("reload", "in-run") not in refused
+
+
+# --- quitting while a Plugins job changes a plugin (M7 item 9) ---------------------------
+
+
+def test_closing_the_window_asks_while_a_plugin_is_being_changed(leave: Leave) -> None:
+    hub = leave.run._hub
+    hub.set_changing("plug", True)
+    _close_event(leave)
+    assert leave.run.leaving == "asking"
+    assert leave.run.leaveFacts["changing"] == "plug"
+    assert not_made(leave, WAYS[3])
+    leave.run.leaveStay()
+    assert leave.window.closed == 0
+    # another project is no quit: it is not asked about
+    _shell(leave).chooseProject("h")
+    assert leave.run.leaving == ""
+    hub.set_changing("plug", False)
+
+
+def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
+    leave: Leave,
+) -> None:
+    hub = leave.run._hub
+    hub.set_changing("plug", True)
+    _close_event(leave)
+    leave.run.leaveConfirm()
+    until(lambda: leave.window.closed > 0, what="the window closed")
+    assert leave.run.leaving == ""
+    _close_event(leave)  # asking again, the job then ends: the way out goes on
+    leave.window.closed = 0
+    assert leave.run.leaving == "asking"
+    hub.set_changing("plug", False)
+    until(lambda: leave.window.closed > 0, what="the window closed")
+
+
+def test_closing_without_a_project_asks_about_a_plugin_job(leave: Leave) -> None:
+    leave.qs.rs.base.bench.leave()
+    until(lambda: _shell(leave).project == "", what="project left")
+    hub = leave.run._hub
+    _close_event(leave)  # nothing open, nothing changing: the close is left to Qt
+    assert leave.run.leaving == "" and leave.window.closed == 0
+    hub.set_changing("plug", True)
+    _close_event(leave)
+    assert leave.run.leaving == "asking"
+    leave.run.leaveConfirm()
+    until(lambda: leave.window.closed > 0, what="the window closed")
+    hub.set_changing("plug", False)

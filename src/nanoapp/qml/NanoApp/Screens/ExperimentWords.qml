@@ -649,8 +649,12 @@ QtObject {
             : qsTr("Leave anyway ends the run's program; the instruments may be left as they are.")
     }
 
-    function leaveConfirm(running) {
-        return running ? qsTr("Stop and leave") : qsTr("Leave")
+    // A Git job is changing a plugin while the window is being closed (`Run.leaveFacts.changing`).
+    function leaveChanging(plugin) {
+        return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
+    }
+    function leaveConfirm(running, changing) {
+        return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
     }
 
     function leaveReason(code) {

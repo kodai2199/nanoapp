@@ -247,6 +247,8 @@ class RunHub:
         self._shut = False
         # What Plugins, Experiments and Run tell each other through the hub (GUI thread):
         self._changing: set[str] = set()  # plugins a Plugins job is changing
+        # Run's: told when that set changes, so a quit question open can follow it.
+        self.on_changing: Callable[[], None] | None = None
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
         self._retry = False  # a plugin folders change waits for the hub to go idle
@@ -262,6 +264,7 @@ class RunHub:
     def release(self) -> None:
         """Cut what the hub keeps to itself: the listeners and the shell (see `Bench.release`)."""
         self._listeners.clear()
+        self.on_changing = None
         self._shell = None
 
     def _set(self, control: Any) -> None:
@@ -434,6 +437,15 @@ class RunHub:
     def set_changing(self, name: str, on: bool) -> None:
         """Plugins starts (`on`) or ends a job that changes the plugin `name`."""
         (self._changing.add if on else self._changing.discard)(name)
+        if self.on_changing is not None:
+            try:
+                self.on_changing()
+            except Exception:
+                log.exception("A run hub listener failed")
+
+    def changing_names(self) -> list[str]:
+        """The plugins a Plugins job is changing now."""
+        return sorted(self._changing)
 
     def changing(self, name: str) -> bool:
         return name in self._changing

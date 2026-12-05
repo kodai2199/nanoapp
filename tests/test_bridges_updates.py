@@ -740,3 +740,16 @@ def test_a_failed_preparation_leaves_no_folder(kit: Kit, tmp_path: Path) -> None
     kit.settle()
     assert kit.seen and not kit.leave
     assert not (tmp_path / "work").exists()
+
+
+def test_a_source_run_without_a_version_asks_nothing(
+    kit: Kit, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(updates_module, "__version__", "0.0.0")
+    kit.bridge.start()
+    kit.settle()
+    assert kit.net.threads == [] and kit.bridge.available == {}
+    kit.bridge.setEnabled(False)
+    kit.bridge.setEnabled(True)  # switching on asks at once, but not here
+    kit.settle()
+    assert kit.net.threads == []

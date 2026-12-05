@@ -267,6 +267,8 @@ QtObject {
             return qsTr("There is no new version to update to.")
         case "not-self":
             return qsTr("NanoApp cannot update itself here. Use the command or the page shown.")
+        case "not-prepared":
+            return qsTr("No update was ready to start. Try Update again.")
         case "no-previous":
         case "no-constraints":
             return qsTr("NanoApp could not get what it needs to update safely: %1").arg(detail)

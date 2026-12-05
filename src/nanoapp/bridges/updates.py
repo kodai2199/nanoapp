@@ -212,8 +212,8 @@ class Updates(Bridge):
             self._check()
 
     def _check(self) -> None:
-        if self._shut or self._job is not None:
-            return
+        if self._shut or self._job is not None or __version__ == "0.0.0":
+            return  # (0.0.0: a source run without metadata: there is nothing to compare)
         state_file, fetch, today = self._state_file(), self.fetch, self.today()
 
         def work() -> updates.Release | None:

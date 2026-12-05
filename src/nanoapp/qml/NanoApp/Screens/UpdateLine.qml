@@ -144,7 +144,7 @@ ColumnLayout {
                 variant: "accent"
                 small: true
                 busy: Updates.busy
-                enabled: Updates.how !== "self" || !root.working
+                enabled: (Updates.how !== "self" || !root.working) && !Updates.busy
                 Layout.alignment: Qt.AlignVCenter
                 KeyNavigation.tab: newsButton
                 KeyNavigation.backtab: root.before

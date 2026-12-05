@@ -1367,6 +1367,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is being changed in Settings; try again when it is done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Runs are not available</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1408,6 +1412,10 @@
     </message>
     <message>
         <source>Ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That plugin is being changed in Settings; try again when it is done</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1892,11 +1900,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stop and leave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Leave</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quit anyway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5422,6 +5438,10 @@
     </message>
     <message>
         <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No update was ready to start. Try Update again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -458,9 +458,13 @@ jobs:
           export NANOAPP_ZIP_KEEP="$RUNNER_TEMP/kept"
           uv run pytest tests/test_zip.py -q -p no:cacheprovider
       # pytest goes into the unzipped app environment, and the screen walk and the every-button test run there.
+      # The checkout's `src` comes first on the path: these tests look for the repository's plugins beside it,
+      # which an installed app has not; the Python, Qt and every other package are the zip's own.
       - name: Screen tests on the zip's own environment
         continue-on-error: ${{ matrix.os == 'windows-latest' }}
         shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
         run: |
           if [ "$RUNNER_OS" = Windows ]; then py="$RUNNER_TEMP/kept/app-zip/app/Scripts/python.exe"; else py="$RUNNER_TEMP/kept/app-zip/app/bin/python"; fi
           uv pip install --python "$py" pytest pytest-xdist

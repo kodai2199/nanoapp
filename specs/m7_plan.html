@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M7 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
+
+<header class="space-y-4">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft, for approval</span><span class="badge badge-outline">2026-12-05</span></div>
+  <h1 class="text-4xl font-bold">M7 · The plan</h1>
+  <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m7_install.html">M7 Install and updates</a> (version 0.3, answered) gets built: nine steps on <code>m7-install</code>, one pull request into <code>master</code> once M6.4 (PR #15) is merged and this branch is moved onto it.</p>
+</header>
+
+<section class="space-y-3" id="summary">
+  <h2 class="text-2xl font-bold">In one paragraph</h2>
+  <p class="max-w-3xl">First the packaging, which everything else stands on: the licences, the smaller Qt, the SDK from PyPI for the plugins, and the shipped plugins inside the app's wheel. Then three core pieces side by side, each in its own files: where plugins come from and where their environments live, Doctor's checks, and the update check with its hand-over. Beside them, the app's command-line pieces: the icons and the self-test. Then the two Settings sections and the update line on top of those. Then the scripts with the CI install and release jobs, and the guide. A review of the whole branch closes it.</p>
+</section>
+
+<section class="space-y-3" id="who">
+  <h2 class="text-2xl font-bold">Who does what</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li><b>Me:</b> each step's contract (interfaces and failing tests in <code>/var/tmp/nanoapp-m7/step*.md</code>), the review of each step, the Italian, the commits.</li>
+    <li><b>Sonnet implementers:</b> one step each, with a status file; a fresh agent past about 150k tokens.</li>
+    <li><b>Sonnet reviewers:</b> after the core (steps 2–4) and the whole branch at the end, in batches.</li>
+    <li><b>You:</b> three things only you can do, listed <a class="link" href="#you">below</a>. At most four agents at once.</li>
+  </ul>
+</section>
+
+<section class="space-y-3" id="order">
+  <h2 class="text-2xl font-bold">The order</h2>
+  <svg class="fig" viewBox="0 0 980 200" width="100%" role="img" aria-labelledby="ot"><title id="ot">Step 1; then 2, 3, 4 and 5 side by side; then 6; then 7 beside 8; then 9</title>
+    <g font-size="13" text-anchor="middle">
+      <rect class="box" x="10" y="77" width="110" height="46" rx="8"/><text class="lbl" x="65" y="105">1 Packaging</text>
+      <rect class="box" x="150" y="5" width="170" height="40" rx="8"/><text class="lbl" x="235" y="30">2 Core: plugin sources</text>
+      <rect class="box" x="150" y="55" width="170" height="40" rx="8"/><text class="lbl" x="235" y="80">3 Core: Doctor</text>
+      <rect class="box" x="150" y="105" width="170" height="40" rx="8"/><text class="lbl" x="235" y="130">4 Core: updates</text>
+      <rect class="box" x="150" y="155" width="170" height="40" rx="8"/><text class="lbl" x="235" y="180">5 Icons, self-test</text>
+      <rect class="box" x="355" y="77" width="170" height="46" rx="8"/><text class="lbl" x="440" y="105">6 Settings: Plugins, Doctor</text>
+      <rect class="box" x="560" y="30" width="190" height="46" rx="8"/><text class="lbl" x="655" y="58">7 Scripts, CI install, release</text>
+      <rect class="box" x="560" y="125" width="190" height="46" rx="8"/><text class="lbl" x="655" y="153">8 Guide, README</text>
+      <rect class="box" x="790" y="77" width="170" height="46" rx="8"/><text class="lbl" x="875" y="105">9 Review, as built</text>
+    </g>
+    <g stroke="currentColor" stroke-opacity=".5" fill="none" stroke-width="1.5">
+      <path d="M120 100 C135 100 135 25 150 25"/><path d="M120 100 C135 100 135 75 150 75"/><path d="M120 100 C135 100 135 125 150 125"/><path d="M120 100 C135 100 135 175 150 175"/>
+      <path d="M320 25 C338 25 338 100 355 100"/><path d="M320 75 C338 75 338 100 355 100"/><path d="M320 125 C338 125 338 100 355 100"/>
+      <path d="M320 175 C440 175 540 53 560 53"/>
+      <path d="M525 100 C542 100 542 148 560 148"/>
+      <path d="M750 53 C770 53 770 100 790 100"/><path d="M750 148 C770 148 770 100 790 100"/>
+    </g>
+  </svg>
+  <p class="text-sm opacity-75 max-w-3xl">Steps 2 to 5 touch separate files and run at once. Step 6 is written against the bridges' shapes with fakes, so it may start while 2 to 4 finish. Step 7 needs step 1's packaging and step 5's commands.</p>
+</section>
+
+<section class="space-y-3" id="decisions">
+  <h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <p class="max-w-3xl opacity-80">Things the spec leaves open, settled here so the contracts can be written. Annotate any you disagree with.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>#</th><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><th>D1</th><td><b>The SDK on PyPI</b> as <code>nanoapp-sdk</code>, version 0.6.0 first, published by the release job on a tag <code>sdk-v0.6.0</code> through trusted publishing. The first-party plugins drop their path source and depend on <code>nanoapp-sdk&gt;=0.6,&lt;0.7</code>; their locks pin the PyPI release. In this repository the checks run each plugin with the SDK of the checkout (<code>uv run --with-editable ../../packages/nanoapp-sdk</code>), so an SDK change is tested before it is released.</td><td>Q1 a; a shipped plugin's lock must resolve outside the repository</td></tr>
+      <tr><th>D2</th><td><b>Licences:</b> <code>LICENSE</code> at the root with the GPL 3.0 text and <code>license = "GPL-3.0-or-later"</code> for the app and the core; <code>packages/nanoapp-sdk/LICENSE</code> with MIT and <code>license = "MIT"</code>; the first-party plugins MIT, as examples an author copies.</td><td>Q2 a, with your note</td></tr>
+      <tr><th>D3</th><td><b>Qt:</b> the app depends on <code>pyside6-essentials</code> and <code>pyside6-addons</code> at the locked 6.11 version; the installed size is measured in step 1 and written in the spec.</td><td>Q8 a</td></tr>
+      <tr><th>D4</th><td><b>Shipped plugins</b> live in the wheel at <code>nanoapp/plugins/&lt;name&gt;</code>; <code>plugin_folders</code> finds them through the package, not the checkout (the checkout's <code>plugins/</code> still wins when the app runs from it).</td><td>Spec C</td></tr>
+      <tr><th>D5</th><td><b>Environments outside a plugin:</b> a plugin in a folder the app may not write gets its environment in <code>&lt;local app data&gt;/NanoApp/envs/&lt;name&gt;-&lt;12 hex of its stamp&gt;</code> through <code>UV_PROJECT_ENVIRONMENT</code>; old ones of the same name are removed after a new one is ready. A user's plugin keeps <code>.venv</code>.</td><td>An app update must not leave stale environments, nor write into its own install</td></tr>
+      <tr><th>D6</th><td><b>uv:</b> the one beside the app's tool environment, else <code>UV</code> from the environment, else the PATH; Doctor shows which one.</td><td>The script installs uv where the user's PATH may not reach it yet</td></tr>
+      <tr><th>D7</th><td><b>Plugin sources</b> in <code>&lt;settings&gt;/plugins.toml</code>: <code>[[plugin]] kind = "folder" | "git"</code>, <code>path</code>, and for Git <code>url</code>, <code>ref</code> (tag or branch, empty for the newest tag), plus <code>hidden</code> for a shipped one. Git runs as <code>git</code> with a 120 s limit and no prompt (<code>GIT_TERMINAL_PROMPT=0</code>); a clone goes to a temporary folder and moves into the user plugins folder only when its manifest reads.</td><td>Q3 a; R6: nothing half-installed</td></tr>
+      <tr><th>D8</th><td><b>Release source:</b> the script installs <code>nanoapp @ git+https://github.com/kodai2199/nanoapp@vX.Y.Z</code> with the release's <code>constraints.txt</code> (from <code>uv export --frozen --no-dev</code>); <code>NANOAPP_VERSION</code> picks a tag, <code>NANOAPP_SOURCE</code> (CI only) a commit.</td><td>The spike, 5 Dec; A11</td></tr>
+      <tr><th>D9</th><td><b>Update hand-over:</b> Update writes a small script to the temporary folder (the installer's update step for the chosen tag, then start the app), starts it detached, and closes the app through the leaving question; the script waits for the app's process to end before it installs. Its output goes to the log folder, which the next start reads to say whether the update worked.</td><td>Spec F; Windows cannot replace a running program</td></tr>
+      <tr><th>D10</th><td><b>Versions:</b> app and core move together from 0.1.0 to <b>0.7.0</b> at the first release, the shipped plugins with them; the SDK keeps 0.6.0. The app reads its version from its package metadata, the one place it is written.</td><td>Spec G</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-3" id="steps">
+<h2 class="text-2xl font-bold">The steps</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>#</th><th>Step</th><th>What is built</th><th>Done when</th></tr></thead>
+<tbody>
+<tr id="s1"><th>1</th><td class="font-semibold">Packaging</td><td>D2 licences; D3 Qt; D1 the plugins' SDK dependency and the repository checks that run them with the checkout's SDK; D4 the wheel carries <code>plugins/</code>; D10 version from metadata; the app's <code>--check</code> from the built wheel</td><td>A wheel built and installed as a uv tool in a scratch folder lists the four shipped plugins and passes <code>--check</code>; its size is in the spec; all checks green</td></tr>
+<tr id="s2"><th>2</th><td class="font-semibold">Core: plugin sources</td><td><code>plugin_folders</code> with the shipped folder; D5 environments outside a plugin; D6 uv lookup; D7 <code>plugins.toml</code> and the operations add-folder, add-git, update, remove (to the trash), forget, hide, each refused while a run uses the plugin</td><td>Core tests, with a local bare Git repository as the remote and a read-only plugin folder (R4 to R6)</td></tr>
+<tr id="s3"><th>3</th><td class="font-semibold">Core: Doctor</td><td>A list of checks, each <code>(id, state, code, details)</code> with state ok, warning, missing or unknown: uv, the folders, each plugin's environment, systems, <code>requires</code>, Git when needed, GitHub reachable; the plain-text report</td><td>Core tests with fakes for each state (R7)</td></tr>
+<tr id="s4"><th>4</th><td class="font-semibold">Core: updates</td><td>The release check (D8's tags, once a day, 5 s, silent offline, remembered); the hand-over script per system; reading its outcome at start</td><td>Tests with a fake release source and a fake installer step (R8, R9)</td></tr>
+<tr id="s5"><th>5</th><td class="font-semibold">App: icons and self-test</td><td><code>nanoapp --shortcuts [remove]</code> per system (Q7 a); <code>nanoapp --self-test</code>: prepares the simulated source meter and the transfer curve, runs it headless, exits 0; the version in Help</td><td>Tests per system for the files written (in a temporary home); the self-test in CI on the three systems (R3, R4)</td></tr>
+<tr id="s6"><th>6</th><td class="font-semibold">App: Settings sections and the update line</td><td>Bridges and screens for Plugins and Doctor in Settings (Q6 b), the update line on the home screen and in Settings with its switch (Q4 a), words in both languages, pictures</td><td>Bridge and screen tests, every-button, translations, the pictures read (R5, R7, R8, R10)</td></tr>
+<tr id="s7"><th>7</th><td class="font-semibold">Scripts, CI install, release</td><td><code>install.ps1</code>, <code>install.sh</code>, their uninstall lines; CI job <i>Install</i> on the three systems from the pull request's commit; job <i>Release</i> on <code>v*</code> tags (release, notes, <code>constraints.txt</code>) and on <code>sdk-v*</code> (PyPI)</td><td>The install job green on the three systems, twice in a row (R1, R2); a dry run of the release on a test tag in a fork or with publishing off</td></tr>
+<tr id="s8"><th>8</th><td class="font-semibold">Guide and README</td><td>Use pages: Install (the three lines, what they do, uninstall), Plugins, Doctor; the author pages say how a plugin depends on the SDK from PyPI; README's install section</td><td>Guide checks, the walk with drawing, both languages</td></tr>
+<tr id="s9"><th>9</th><td class="font-semibold">Review and as built</td><td>An adversarial review of the branch in batches; fixes; the spec and this plan marked as built</td><td>Every finding fixed or decided; CI green on the three systems</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-3" id="you">
+  <h2 class="text-2xl font-bold">What only you can do</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-3xl">
+    <li><b>PyPI:</b> an account (free) and, under it, a “pending trusted publisher” for project <code>nanoapp-sdk</code>, repository <code>kodai2199/nanoapp</code>, workflow <code>ci.yml</code>, environment <code>pypi</code>. I will give the exact fields when step 7 needs them; nothing is published before you say so.</li>
+    <li><b>Merge PR #15</b> when you are happy with it, so this branch can move onto <code>master</code>.</li>
+    <li><b>The first release tag</b> (<code>v0.7.0</code>, <code>sdk-v0.6.0</code>): pushing a tag publishes, so it is yours to push or to tell me to.</li>
+  </ol>
+</section>
+
+<section class="space-y-3" id="risks">
+  <h2 class="text-2xl font-bold">Risks</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li><b>Windows and macOS install</b> are seen only in CI: step 7 comes before the screens are finished so there is time for what it finds.</li>
+    <li><b>The plugins' locks move from a path to PyPI</b> before the SDK is on PyPI: until it is, step 1 resolves them from a locally built wheel in a scratch index, and the switch happens once you have published 0.6.0.</li>
+    <li><b>The update hand-over</b> touches the user's install: its tests use a fake installer step, and the CI install job checks a real update from the previous commit.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="approval">
+  <h2 class="text-2xl font-bold">Approval</h2>
+  <form data-lavish-question="approve" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Start M7 with this plan?</h3>
+    <label class="flex gap-2"><input type="radio" name="approve" value="start" class="radio radio-sm"><span><b>Start</b>: steps 1 to 9 as written.</span></label>
+    <label class="flex gap-2"><input type="radio" name="approve" value="change" class="radio radio-sm"><span><b>Change first</b>: say what in the note, or annotate the page.</span></label>
+    <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+</section>
+
+</main>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

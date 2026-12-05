@@ -695,3 +695,48 @@ def test_register_builds_the_bridges_and_start_is_not_called_by_it(
     assert made.doctor is not None and made.doctor.checks == []
     made.close()
     assert made.updates._shut and made.doctor._shut
+
+
+# --- the folder of a prepared update (review fix 10) ---------------------------------------
+
+
+def test_cancel_update_removes_the_prepared_folder(kit: Kit, tmp_path: Path) -> None:
+    offered(kit)
+    kit.bridge.update()
+    until(lambda: kit.leave, what="the leave")
+    assert (tmp_path / "work" / "constraints.txt").is_file()
+    kit.bridge.cancelUpdate()
+    assert not (tmp_path / "work").exists() and kit.bridge._script is None
+
+
+def test_a_second_update_removes_the_folder_of_the_first(
+    kit: Kit, tmp_path: Path
+) -> None:
+    offered(kit)
+    folders = iter([tmp_path / "first", tmp_path / "second"])
+    kit.bridge.work_folder = lambda: next(folders)
+    kit.bridge.update()
+    until(lambda: kit.leave, what="the leave")
+    assert (tmp_path / "first").is_dir()
+    kit.bridge.update()
+    until(lambda: len(kit.leave) == 2, what="the second leave")
+    assert not (tmp_path / "first").exists() and (tmp_path / "second").is_dir()
+
+
+def test_a_started_hand_over_keeps_its_folder(kit: Kit, tmp_path: Path) -> None:
+    offered(kit)
+    kit.bridge.update()
+    until(lambda: kit.leave, what="the leave")
+    kit.bridge.leave()
+    assert kit.handover.started and (tmp_path / "work").is_dir()
+    kit.bridge.cancelUpdate()
+    assert (tmp_path / "work").is_dir()  # the script runs from it
+
+
+def test_a_failed_preparation_leaves_no_folder(kit: Kit, tmp_path: Path) -> None:
+    offered(kit)
+    kit.net.error = OSError("offline")
+    kit.bridge.update()
+    kit.settle()
+    assert kit.seen and not kit.leave
+    assert not (tmp_path / "work").exists()

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import sys
 import tempfile
 from collections.abc import Callable
@@ -136,6 +137,7 @@ class Updates(Bridge):
         self._available: dict[str, str] = {}
         self._checking = False
         self._busy = False
+        self._made: list[Path] = []  # the folder(s) `update()` made for the script
         self._outcome: dict[str, Any] = {}
         self._message: dict[str, str] = {}
         self._action = ""
@@ -286,14 +288,18 @@ class Updates(Bridge):
         release = updates.Release(
             self._available["version"], self._available["tag"], self._available["url"]
         )
+        self._discard_work()  # the folder of an earlier try
         fetch_text, find_uv = self.fetch_text, self.find_uv
         work_folder, pid = self.work_folder, self.pid
+        made = self._made = []
         launcher, logs = self.launcher, self._context.folders.logs
 
         def work() -> Path:
+            folder = work_folder()
+            made.append(folder)  # ours to remove when the update is not started
             return _hand_over(
                 release,
-                work_folder(),
+                folder,
                 fetch_text=fetch_text,
                 uv=find_uv(),
                 pid=pid(),
@@ -338,12 +344,20 @@ class Updates(Bridge):
             self._os_failed(error)
             return
         self._script = None
+        self._made = []  # the script runs from there now
         self.quitter()
 
     @Slot()
     def cancelUpdate(self) -> None:
-        """The user stayed: forget the prepared script. Nothing was started."""
+        """The user stayed: forget the prepared script and its folder. Nothing was started."""
         self._script = None
+        self._discard_work()
+
+    def _discard_work(self) -> None:
+        """Remove the folder the last `update()` made (never one whose script was started)."""
+        made, self._made = self._made, []
+        for folder in made:
+            shutil.rmtree(folder, ignore_errors=True)
 
     @Slot()
     @guarded()
@@ -389,6 +403,8 @@ class Updates(Bridge):
     def _prepared(self, job: Job) -> None:
         self._action = "update"
         error = job.error
+        if error is not None:
+            self._discard_work()
         if isinstance(error, updates.UpdateError):
             self._fail(error.code, error.detail)
             return
@@ -400,6 +416,7 @@ class Updates(Bridge):
             self._fail("internal", _one_line(error))
             return
         if self._hub.has_work():  # a run began while the files were being fetched
+            self._discard_work()
             self._fail("busy", "")
             return
         self._script = job.outcome

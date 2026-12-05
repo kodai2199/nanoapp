@@ -184,6 +184,7 @@ FocusScope {
 
         UpdateLine {
             id: updateLine
+            before: mainButton
             after: find.visible ? null : (steps.firstItem ?? root.nextItem)
             Layout.fillWidth: true
             Layout.bottomMargin: visible ? Theme.space3 : 0

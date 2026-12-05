@@ -52,7 +52,7 @@ The files go into the folder `exports` inside the run's folder. A message says *
 button that opens the folder. NanoApp never overwrites a file: a second export makes `points (2).csv`.
 
 On disk the layout is `<data folder>/<user>/<project>/<run folder>/exports/`. The data folder is shown in **Settings**{.ui},
-under **Data folder**{.ui} (see [The data folder](settings.md#data-folder)).
+in the **Data folder**{.ui} section (see [The data folder](settings.md#data-folder)).
 
 You can also export from the list without opening the run: right-click it and choose the format. NanoApp opens the run, writes the
 file and closes it again.

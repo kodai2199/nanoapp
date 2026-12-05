@@ -159,7 +159,7 @@ says **No instrument models to choose from**{.ui}, NanoApp found no plugin. Both
 plugin's folder there and press **Refresh**{.ui}. **Open folder**{.ui} shows the folder in the file manager. The folders are also
 listed under **Plugins are looked for in**{.ui}. If no folder exists yet, NanoApp says so ("No plugins folder exists yet"): make it.
 
-The simulated source meter is a plugin too, and it only shows when **Simulated instruments**{.ui} is **On**{.ui} in [Settings](settings.md#settings). If the bench still has no model with it on, NanoApp found no plugins folder.
+The simulated source meter is a plugin too, and it only shows when **Simulated instruments**{.ui} is **On**{.ui} in [Settings](settings.md#settings). If the bench still has no model with it on, NanoApp found no plugins folder, or the plugin is hidden or not ready: look at **Settings**{.ui}, **Plugins**{.ui} (see [Plugins in Settings](plugins.md)).
 
 ### A plugin that cannot be opened {#damaged}
 

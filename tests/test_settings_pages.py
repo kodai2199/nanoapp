@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core import doctor as core_doctor
+from nanoapp_core import environments
 from nanoapp_core import sources
 from nanoapp_core import updates as core_updates
 from PySide6.QtCore import QObject, QUrl, Slot
@@ -497,6 +498,33 @@ def test_add_from_git_by_keyboard_then_look_for_updates_and_update(
     )
     assert rows(app)["Remote plugin"]["update"] == ""
     assert text_of(app, "pluginsNotice") == "Updated."
+
+
+@needs_git
+def test_an_update_whose_environment_fails_shows_the_failure_not_updated(
+    pages: Pages,
+) -> None:
+    remote = Remote(pages.tmp / "remote", "remote-plugin", "v1.0")
+    app = pages.open()
+    app.bridges.plugins.git = "git"
+    section(app, "plugins")
+    app.bridges.plugins.addGit(remote.url, "")
+    app.wait_until(lambda: list(rows(app)) == ["Remote plugin"], "cloned")
+    remote.release("v1.1", "1.1.0")
+    app.click(app.find("checkUpdates"))
+    app.wait_until(lambda: rows(app)["Remote plugin"]["update"] == "Update", "offered")
+    fake_ensure(
+        pages.monkeypatch,
+        error=environments.EnvironmentProblem(
+            "remote-plugin", "lock-missing", "Plugin remote-plugin has no uv.lock."
+        ),
+    )
+    (button,) = named(app, "settingsPlugins", "pluginUpdate")
+    app.click(button)
+    app.wait_until(lambda: shown(app, "pluginsMessage"), "the failure")
+    assert "no lock file" in text_of(app, "pluginsMessage")
+    assert not shown(app, "pluginsNotice")
+    assert rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0")
 
 
 @needs_git

@@ -447,11 +447,16 @@ def test_the_experiments_are_read_again_after_a_change(
     ps = plugins_set
     make_plugin(ps.shipped / "alpha", "alpha")
     ps.plugins.refresh()
-    control = open_project(ps.rs)
-    before = len(control.called("offers"))
+    first = open_project(ps.rs)
     ps.plugins.hide(ps.item("alpha")["path"], True)
-    until(lambda: len(control.called("offers")) > before, what="the offers read again")
-    assert len(ps.rs.controls.made) == 1  # the folders are the same: same control
+    # the folders the bench reads changed (the hidden plugin's is left out): a control made again
+    until(
+        lambda: (
+            len(ps.rs.controls.made) == 2 and ps.rs.controls.control.called("offers")
+        ),
+        what="the offers read again",
+    )
+    assert first.closed
 
 
 def test_a_control_made_for_old_folders_is_replaced_when_a_folder_is_added(
@@ -466,9 +471,11 @@ def test_a_control_made_for_old_folders_is_replaced_when_a_folder_is_added(
     assert mine.resolve() in [Path(f).resolve() for f in second.folders]
     assert mine.resolve() not in [Path(f).resolve() for f in first.folders]
     assert first.closed and not second.closed
-    # nothing moves for a change inside the folders the control looks in
+    # a hidden folder plugin is left out of the folders: a control made again
     ps.plugins.hide(ps.item("mine")["path"], True)
-    assert len(ps.rs.controls.made) == 2
+    until(lambda: len(ps.rs.controls.made) == 3, what="the control made again")
+    third = ps.rs.controls.control
+    assert mine.resolve() not in [Path(f).resolve() for f in third.folders]
 
 
 def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(

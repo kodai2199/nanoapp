@@ -20,7 +20,7 @@ from typing import Any
 
 from nanoapp_core import environments, plugins, sources
 from nanoapp_core.settings import plugin_folders
-from nanoapp_core.sources import Source, SourceError, _git
+from nanoapp_core.sources import Source, SourceError, git_command
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
@@ -151,7 +151,9 @@ class Plugins(Bridge):
     def _read(self) -> list[dict[str, Any]]:
         settings = self._context.folders.settings
         shipped = shipped_plugins()
-        folders = plugin_folders(settings, self._context.app_root, shipped=shipped)
+        folders = plugin_folders(
+            settings, self._context.app_root, shipped=shipped, include_hidden=True
+        )
         records = [
             (_resolved(record.path), record) for record in sources.read(settings)
         ]
@@ -568,7 +570,7 @@ def _newer_tags(
         if source.kind != "git" or source.ref or not source.path.is_dir():
             continue  # a pinned tag or branch stays where it is
         try:
-            listing = _git(
+            listing = git_command(
                 git,
                 ["ls-remote", "--tags", "--refs", "--", source.url or "origin"],
                 source.path,
@@ -581,7 +583,7 @@ def _newer_tags(
             ]
             newest = newest_tag(tags)
             try:
-                own = _git(
+                own = git_command(
                     git, ["describe", "--tags", "--abbrev=0"], source.path, GIT_TIMEOUT
                 ).strip()
             except SourceError:

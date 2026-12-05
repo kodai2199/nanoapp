@@ -364,6 +364,20 @@ class RunHub:
                     return True
         return False
 
+    def has_work(self) -> bool:
+        """True while a run goes (or ends) or an entry waits in the queue: the app may not be
+        replaced then."""
+        if self.active_runs():
+            return True
+        queue = self.queue
+        if queue is None:
+            return False
+        try:
+            return bool(queue.view().entries)
+        except Exception:
+            log.exception("The run queue was not read")
+            return True  # not knowing, it says yes
+
     def _instruments(self) -> tuple[Any, ...]:
         """The instruments the live bench shows (none when it cannot say)."""
         try:

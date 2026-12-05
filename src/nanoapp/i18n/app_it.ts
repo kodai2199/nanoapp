@@ -2960,6 +2960,10 @@
         <translation>Tasti qui</translation>
     </message>
     <message>
+        <source>NanoApp %1</source>
+        <translation>NanoApp %1</translation>
+    </message>
+    <message>
         <source>Open guide</source>
         <translation>Apri la guida</translation>
     </message>

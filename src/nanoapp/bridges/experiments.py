@@ -224,6 +224,7 @@ class Experiments(Bridge):
             self._context.folders.settings,
             self._context.app_root,
             shipped=shipped_plugins(),
+            include_hidden=True,  # places to show the user, not what is read
         )
         return [str(folder) for folder in folders]
 

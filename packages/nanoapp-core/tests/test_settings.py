@@ -548,3 +548,28 @@ def test_a_bad_intro_seen_loads_as_false_with_one_warning(
         assert load_settings(tmp_path).intro_seen is False
     assert len(caplog.records) == 1
     assert "intro_seen" in caplog.records[0].getMessage()
+
+
+def test_update_check_defaults_to_on_is_saved_only_when_off_and_round_trips(
+    tmp_path: Path,
+) -> None:
+    assert AppSettings().update_check is True
+    save_settings(tmp_path, AppSettings())
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert "update_check" not in data
+    save_settings(tmp_path, AppSettings(update_check=False))
+    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert data["update_check"] is False
+    assert load_settings(tmp_path) == AppSettings(update_check=False)
+
+
+@pytest.mark.parametrize("value", ["no", 0, [False]])
+def test_a_bad_update_check_loads_as_on_with_one_warning(
+    tmp_path: Path, caplog, value: object
+) -> None:
+    (tmp_path / SETTINGS_FILE).write_text(
+        json.dumps({"format": 1, "update_check": value}), encoding="utf-8"
+    )
+    with caplog.at_level(logging.WARNING):
+        assert load_settings(tmp_path).update_check is True
+    assert len(caplog.records) == 1

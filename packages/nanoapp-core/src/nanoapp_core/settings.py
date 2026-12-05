@@ -34,7 +34,8 @@ class AppSettings:
     language other than English chosen (same form), for the side bar's switch. ``font`` is ``"inter"`` (the typeface
     the app ships) or ``"system"``. ``simulated`` shows the simulated instruments.
     ``queue_notifications`` sends a desktop notification when the queue holds or ends.
-    ``intro_seen`` is whether the opening animation has been shown once.
+    ``intro_seen`` is whether the opening animation has been shown once. ``update_check`` asks
+    GitHub for a newer release at start-up (M7).
     """
 
     data_folder: Path | None = None
@@ -46,6 +47,7 @@ class AppSettings:
     simulated: bool = False
     queue_notifications: bool = True
     intro_seen: bool = False
+    update_check: bool = True
 
 
 def load_settings(folder: Path) -> AppSettings:
@@ -121,6 +123,11 @@ def load_settings(folder: Path) -> AppSettings:
         settings.intro_seen = intro_seen
     elif intro_seen is not None:
         bad.append("intro_seen (true or false)")
+    update_check = data.get("update_check")
+    if isinstance(update_check, bool):
+        settings.update_check = update_check
+    elif update_check is not None:
+        bad.append("update_check (true or false)")
     font = data.get("font")
     if font in FONTS:
         settings.font = font
@@ -137,17 +144,31 @@ def instruments_path(folder: Path) -> Path:
 
 
 def plugin_folders(
-    settings_folder: Path, app_root: Path | None, shipped: Path | None = None
+    settings_folder: Path,
+    app_root: Path | None,
+    shipped: Path | None = None,
+    *,
+    include_hidden: bool = False,
 ) -> list[Path]:
     """The folders plugins are looked in, in order.
 
     ``<app_root>/plugins`` (a checkout), ``shipped`` (the installed app's, only when there is no
     ``app_root``), ``<settings>/plugins``, then each ``folder`` source of ``plugins.toml``.
     Existing folders only, each once.
+
+    A plugin on record as hidden is left out (M7), unless ``include_hidden``: a folder that
+    holds one is listed as its other sub-folders instead, and a hidden ``folder`` source is
+    not listed. So every caller that looks through these folders offers no hidden plugin.
     """
     # here: this module stays free of the plugin reader
     from nanoapp_core import sources
 
+    records = sources.read(settings_folder)
+    hidden = (
+        set()
+        if include_hidden
+        else {_resolved(record.path) for record in records if record.hidden}
+    )
     candidates: list[Path] = []
     if app_root is not None:
         candidates.append(app_root / "plugins")
@@ -155,17 +176,44 @@ def plugin_folders(
         candidates.append(shipped)
     candidates.append(settings_folder / "plugins")
     candidates += [
-        source.path
-        for source in sources.read(settings_folder)
-        if source.kind == "folder"
+        record.path
+        for record in records
+        if record.kind == "folder" and _resolved(record.path) not in hidden
     ]
     found: list[Path] = []
     seen: set[Path] = set()
     for folder in candidates:
-        if folder.is_dir() and folder.resolve() not in seen:
-            seen.add(folder.resolve())
-            found.append(folder)
+        if not folder.is_dir():
+            continue
+        for place in _without(folder, hidden):
+            if place.resolve() not in seen:
+                seen.add(place.resolve())
+                found.append(place)
     return found
+
+
+def _resolved(path: Path) -> Path:
+    try:
+        return Path(path).resolve()
+    except OSError:
+        return Path(path)
+
+
+def _without(folder: Path, hidden: set[Path]) -> list[Path]:
+    """``folder``, or, when a hidden plugin is one of its sub-folders, its other sub-folders."""
+    if not any(_resolved(path).parent == folder.resolve() for path in hidden):
+        return [folder]
+    try:
+        children = sorted(folder.iterdir(), key=lambda path: path.name)
+    except OSError:
+        return []
+    return [
+        child
+        for child in children
+        if child.is_dir()
+        and not child.name.startswith(".")
+        and child.resolve() not in hidden
+    ]
 
 
 def is_damaged(folder: Path) -> bool:
@@ -219,6 +267,8 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
         data["queue_notifications"] = False
     if settings.intro_seen:  # absent until seen, in older files
         data["intro_seen"] = True
+    if not settings.update_check:  # absent when on, in older files
+        data["update_check"] = False
     write_json(folder / SETTINGS_FILE, data)
 
 

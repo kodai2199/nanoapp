@@ -7,12 +7,13 @@
 # again. The same line a second time repairs a broken install and updates to the newest release.
 #   1. uv: the one on PATH (or $UV); else uv's own installer, which writes only in your folders.
 #   2. The version: $NANOAPP_VERSION (0.7.0 or v0.7.0) or the newest release. Never master.
-#   3. The release's constraints.txt: the versions the release was tested with.
-#   4. uv tool install of that release, with its own Python 3.14.
+#   3. The release's install-requirements.txt (its built wheels) and constraints.txt (the versions
+#      it was tested with).
+#   4. uv tool install of those wheels, with their own Python 3.14.
 #   5. nanoapp --shortcuts: the icon (skipped when NANOAPP_NO_SHORTCUTS=1).
 #   6. Start NanoApp (skipped when NANOAPP_NO_START=1).
-# For CI only: NANOAPP_SOURCE is a whole requirement ("nanoapp @ git+https://...@<sha>") and
-# NANOAPP_CONSTRAINTS a local file; they replace steps 2 and 3.
+# For CI only: NANOAPP_REQUIREMENTS is a local install-requirements.txt and NANOAPP_CONSTRAINTS a
+# local constraints.txt; they replace steps 2 and 3.
 #
 # Uninstall (never touches your data folder):
 #   nanoapp --shortcuts remove
@@ -99,12 +100,14 @@ else
     say "ok   uv $("$UV_BIN" --version </dev/null | cut -d' ' -f2) (installed in $(dirname "$UV_BIN"))"
 fi
 
-# -- 2. version, 3. constraints -----------------------------------------------------------------
+# -- 2. version, 3. the release's files ---------------------------------------------------------
 STEP="version"
 TAG=
-if [ -n "${NANOAPP_SOURCE:-}" ]; then
-    REQUIREMENT=$NANOAPP_SOURCE
-    LABEL="from NANOAPP_SOURCE"
+REQUIREMENTS=
+if [ -n "${NANOAPP_REQUIREMENTS:-}" ]; then
+    REQUIREMENTS=$NANOAPP_REQUIREMENTS
+    [ -f "$REQUIREMENTS" ] || fail "NANOAPP_REQUIREMENTS names a file that does not exist: $REQUIREMENTS"
+    LABEL="from NANOAPP_REQUIREMENTS"
 else
     if [ -n "${NANOAPP_VERSION:-}" ]; then
         TAG=v${NANOAPP_VERSION#v}
@@ -119,8 +122,11 @@ else
         v[0-9]*) ;;
         *) fail "no NanoApp release found (looked for ${NANOAPP_VERSION:-the newest}); say which with NANOAPP_VERSION=0.7.0" ;;
     esac
-    REQUIREMENT="nanoapp @ git+https://github.com/$REPO@$TAG"
     LABEL=${TAG#v}
+    STEP="files of $TAG"
+    REQUIREMENTS=$WORK/install-requirements.txt
+    get "https://github.com/$REPO/releases/download/$TAG/install-requirements.txt" "$REQUIREMENTS" ||
+        fail "could not download install-requirements.txt of release $TAG (is there such a release?)"
 fi
 
 CONSTRAINTS=
@@ -128,20 +134,33 @@ if [ -n "${NANOAPP_CONSTRAINTS:-}" ]; then
     CONSTRAINTS=$NANOAPP_CONSTRAINTS
     [ -f "$CONSTRAINTS" ] || fail "NANOAPP_CONSTRAINTS names a file that does not exist: $CONSTRAINTS"
 elif [ -n "$TAG" ]; then
-    STEP="constraints for $TAG"
     CONSTRAINTS=$WORK/constraints.txt
     get "https://github.com/$REPO/releases/download/$TAG/constraints.txt" "$CONSTRAINTS" ||
         fail "could not download constraints.txt of release $TAG (is there such a release?)"
 fi
 
+# The three wheels, one "<name> @ <url>" line each. The app is the main requirement: a bare name
+# would be looked up on PyPI, where there is no NanoApp.
+# wheel_line <name>: that name's line of the requirements file.
+wheel_line() {
+    tr -d '\r' <"$REQUIREMENTS" | sed -n "/^$1 @ /{p;q;}"
+}
+APP_LINE=$(wheel_line nanoapp)
+CORE_LINE=$(wheel_line nanoapp-core)
+SDK_LINE=$(wheel_line nanoapp-sdk)
+for LINE_OF in "$APP_LINE" "$CORE_LINE" "$SDK_LINE"; do
+    [ -n "$LINE_OF" ] || fail "$REQUIREMENTS has no line for each of nanoapp, nanoapp-core and nanoapp-sdk"
+done
+
 # -- 4. NanoApp ---------------------------------------------------------------------------------
 STEP="NanoApp $LABEL"
 say "...  NanoApp $LABEL with its own Python 3.14 (downloads Python and Qt: a few minutes the first time)"
 if [ -n "$CONSTRAINTS" ]; then
-    "$UV_BIN" tool install --python 3.14 --force --constraints "$CONSTRAINTS" "$REQUIREMENT" \
+    "$UV_BIN" tool install --python 3.14 --force --constraints "$CONSTRAINTS" "$APP_LINE" \
+        --with "$CORE_LINE" --with "$SDK_LINE" \
         >"$WORK/install.log" 2>&1 </dev/null || fail "uv tool install failed" "$WORK/install.log"
 else
-    "$UV_BIN" tool install --python 3.14 --force "$REQUIREMENT" \
+    "$UV_BIN" tool install --python 3.14 --force "$APP_LINE" --with "$CORE_LINE" --with "$SDK_LINE" \
         >"$WORK/install.log" 2>&1 </dev/null || fail "uv tool install failed" "$WORK/install.log"
 fi
 BIN_DIR=$("$UV_BIN" tool dir --bin </dev/null) || fail "uv could not say where it keeps tool programs"

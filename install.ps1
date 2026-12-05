@@ -6,12 +6,13 @@
 # again. The same line a second time repairs a broken install and updates to the newest release.
 #   1. uv: the one on PATH (or $env:UV); else uv's own installer, which writes only in your folders.
 #   2. The version: $env:NANOAPP_VERSION (0.7.0 or v0.7.0) or the newest release. Never master.
-#   3. The release's constraints.txt: the versions the release was tested with.
-#   4. uv tool install of that release, with its own Python 3.14.
+#   3. The release's install-requirements.txt (its built wheels) and constraints.txt (the versions
+#      it was tested with).
+#   4. uv tool install of those wheels, with their own Python 3.14.
 #   5. nanoapp --shortcuts: the icon (skipped when NANOAPP_NO_SHORTCUTS=1).
 #   6. Start NanoApp (skipped when NANOAPP_NO_START=1).
-# For CI only: NANOAPP_SOURCE is a whole requirement ("nanoapp @ git+https://...@<sha>") and
-# NANOAPP_CONSTRAINTS a local file; they replace steps 2 and 3.
+# For CI only: NANOAPP_REQUIREMENTS is a local install-requirements.txt and NANOAPP_CONSTRAINTS a
+# local constraints.txt; they replace steps 2 and 3.
 #
 # Uninstall (never touches your data folder):
 #   nanoapp --shortcuts remove
@@ -100,12 +101,14 @@ if ($Uv) {
     Write-Host "ok   uv $uvVersion (installed in $(Split-Path $Uv))"
 }
 
-# -- 2. version, 3. constraints -----------------------------------------------------------------
+# -- 2. version, 3. the release's files --------------------------------------------------------
 $script:Step = 'version'
 $Tag = ''
-if ($env:NANOAPP_SOURCE) {
-    $Requirement = $env:NANOAPP_SOURCE
-    $Label = 'from NANOAPP_SOURCE'
+$Requirements = $null
+if ($env:NANOAPP_REQUIREMENTS) {
+    $Requirements = $env:NANOAPP_REQUIREMENTS
+    if (-not (Test-Path -LiteralPath $Requirements)) { Fail "NANOAPP_REQUIREMENTS names a file that does not exist: $Requirements" }
+    $Label = 'from NANOAPP_REQUIREMENTS'
 } else {
     if ($env:NANOAPP_VERSION) {
         $Tag = 'v' + $env:NANOAPP_VERSION.TrimStart('v')
@@ -126,8 +129,10 @@ if ($env:NANOAPP_SOURCE) {
         $asked = if ($env:NANOAPP_VERSION) { $env:NANOAPP_VERSION } else { 'the newest' }
         Fail "no NanoApp release found (looked for $asked); say which with `$env:NANOAPP_VERSION = '0.7.0'"
     }
-    $Requirement = "nanoapp @ git+https://github.com/$Repo@$Tag"
     $Label = $Tag.TrimStart('v')
+    $script:Step = "files of $Tag"
+    $Requirements = Join-Path $Work 'install-requirements.txt'
+    try { Get-File "https://github.com/$Repo/releases/download/$Tag/install-requirements.txt" $Requirements } catch { Fail "could not download install-requirements.txt of release $Tag (is there such a release?): $_" }
 }
 
 $Constraints = $null
@@ -135,10 +140,20 @@ if ($env:NANOAPP_CONSTRAINTS) {
     $Constraints = $env:NANOAPP_CONSTRAINTS
     if (-not (Test-Path -LiteralPath $Constraints)) { Fail "NANOAPP_CONSTRAINTS names a file that does not exist: $Constraints" }
 } elseif ($Tag) {
-    $script:Step = "constraints for $Tag"
     $Constraints = Join-Path $Work 'constraints.txt'
     try { Get-File "https://github.com/$Repo/releases/download/$Tag/constraints.txt" $Constraints } catch { Fail "could not download constraints.txt of release $Tag (is there such a release?): $_" }
 }
+
+# The three wheels, one "<name> @ <url>" line each. The app is the main requirement: a bare name
+# would be looked up on PyPI, where there is no NanoApp.
+function Wheel-Line([string]$Name) {
+    $rows = @(Get-Content -LiteralPath $Requirements | Where-Object { $_.StartsWith("$Name @ ") })
+    if (-not $rows) { Fail "$Requirements has no line for $Name" }
+    return $rows[0].Trim()
+}
+$AppLine = Wheel-Line 'nanoapp'
+$CoreLine = Wheel-Line 'nanoapp-core'
+$SdkLine = Wheel-Line 'nanoapp-sdk'
 
 # -- 4. NanoApp ---------------------------------------------------------------------------------
 $script:Step = "NanoApp $Label"
@@ -146,7 +161,7 @@ Write-Host "...  NanoApp $Label with its own Python 3.14 (downloads Python and Q
 $log = Join-Path $Work 'install.log'
 $install = @('tool', 'install', '--python', '3.14', '--force')
 if ($Constraints) { $install += @('--constraints', $Constraints) }
-$install += $Requirement
+$install += @($AppLine, '--with', $CoreLine, '--with', $SdkLine)
 if ((Run $Uv $install $log) -ne 0) { Fail 'uv tool install failed' $log }
 $binDir = (& $Uv tool dir --bin | Select-Object -First 1)
 if ($LASTEXITCODE -ne 0 -or -not $binDir) { Fail 'uv could not say where it keeps tool programs' }

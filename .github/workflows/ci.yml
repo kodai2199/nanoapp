@@ -402,6 +402,14 @@ jobs:
           --constraints "$CONSTRAINTS" --label "${THIS_COMMIT:0:7}"
           --requirements "$WHEELS_THIS/install-requirements.txt"
           --base-requirements "$WHEELS_BASE/install-requirements.txt"
+      # The real download path: the script asks a fake release server (over local http) for /latest, follows
+      # its redirect to the tag, downloads install-requirements.txt, constraints.txt and the wheels, and
+      # installs from them: the newest release, NANOAPP_VERSION=9.9.9 and v9.9.9 (install.sh on Linux and
+      # macOS, install.ps1 on Windows, as a file and as `| iex`).
+      - name: The script downloads a release, resolves its tag, installs its wheels
+        shell: bash
+        run: uv run pytest tests/test_install_scripts.py -k release_folder -q -p no:cacheprovider
+
   # The self-contained zip of each system (D12, R12): built here, unzipped, MOVED to another folder, and run with
   # the network cut; then the app's own screen tests run on the zip's Python, so a Qt part trimmed by mistake
   # shows. The zip is uploaded for the release job. On Windows the app has no venv (a venv's python.exe reads an

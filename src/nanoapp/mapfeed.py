@@ -82,14 +82,15 @@ class MapFeed(QObject):
 
     Properties (read by QML): `columns`, `rows` (the grid's size), `xs`, `ys` (its axes), `filled`
     (cells with a value), `zRange` ([lo, hi] of the scale, [] while nothing can be drawn), `hidden`
-    (cells a log scale cannot show: not positive), `skipped` (the grid was not declared and has
+    (cells a log scale cannot show: not positive), `canLog` (some cell is positive), `skipped` (the grid was not declared and has
     more than 160,000 cells: nothing is kept), `off` (points left out: past the end of a declared
-    grid), `dropped` (points with no number in them), `scale`; writable `xName`, `xUnit`, `yName`,
+    grid), `dropped` (points with no number in them), `declaredScale`; writable `scale` (the view's, which starts as the declared one), `xName`, `xUnit`, `yName`,
     `yUnit`, `zName`, `zUnit`. `changed` is the one signal, at most ten a second.
     """
 
     changed = Signal()
     namesChanged = Signal()
+    scaleChanged = Signal()
 
     def __init__(
         self,
@@ -101,6 +102,7 @@ class MapFeed(QObject):
     ) -> None:
         super().__init__(parent)
         self._scale = scale if scale in SCALES else "linear"
+        self._declared_scale = self._scale
         self._declared = (xs, ys)
         self._clock = clock
         self._names = {"x": "", "xu": "", "y": "", "yu": "", "z": "", "zu": ""}
@@ -119,6 +121,7 @@ class MapFeed(QObject):
         self._dropped = 0
         self._skipped = False
         self._range: tuple[list[float], int] | None = None
+        self._has_positive: bool | None = None
         self._index: tuple[dict[float, int], dict[float, int]] | None = None
 
     # --- the data ----------------------------------------------------------------------------------
@@ -148,6 +151,7 @@ class MapFeed(QObject):
         if grown:
             self._index = None
         self._range = None
+        self._has_positive = None
         self._schedule()
 
     def _too_big(self) -> bool:
@@ -297,6 +301,13 @@ class MapFeed(QObject):
         return self._zrange()[1]
 
     @Property(bool, notify=changed)
+    def canLog(self) -> bool:
+        """Whether any cell is positive: the log scale has something to show."""
+        if self._has_positive is None:
+            self._has_positive = any(v > 0 for v in self._cells.values())
+        return self._has_positive
+
+    @Property(bool, notify=changed)
     def skipped(self) -> bool:
         return self._skipped
 
@@ -308,9 +319,20 @@ class MapFeed(QObject):
     def dropped(self) -> int:
         return self._dropped
 
+    def _set_scale(self, value: str) -> None:
+        """The view's colour scale (the map card's Linear | Log | Symmetric); the declared one
+        until it is chosen."""
+        if value in SCALES and value != self._scale:
+            self._scale = value
+            self._range = None
+            self.scaleChanged.emit()
+            self.flush()
+
+    scale = Property(str, lambda self: self._scale, _set_scale, notify=scaleChanged)
+
     @Property(str, constant=True)
-    def scale(self) -> str:
-        return self._scale
+    def declaredScale(self) -> str:
+        return self._declared_scale
 
     def _set_name(self, key: str, value: str) -> None:
         if self._names[key] != value:

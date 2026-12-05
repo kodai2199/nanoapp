@@ -11,6 +11,7 @@ QtObject {
     readonly property string enter: "↵"
     readonly property string slash: "/"
     readonly property string l: qsTr("L")
+    readonly property string shiftL: "Shift L"  // lint-ok: a key cap, not words
     readonly property string esc: qsTr("Esc")
     readonly property string del: qsTr("Del")
     readonly property string f2: "F2" // lint-ok: a key cap, not words

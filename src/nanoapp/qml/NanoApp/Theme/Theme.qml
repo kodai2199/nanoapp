@@ -58,6 +58,18 @@ QtObject {
     readonly property color segmentThumb: dark ? "#1d2431" : "#ffffff"
     // The curve of the mark.
     readonly property color markStroke: dark ? "#ffffff" : "#ffffff"
+    // The colour of curve number `slot` of a plot with several: eight hues apart in light and in dark; past
+    // eight the same hues come again darker, then lighter. -1 is "others" (a family's folded curves), grey.
+    function curveColor(slot: int): color {
+        const hues = dark
+            ? ["#5b8cff", "#ff9248", "#3ddc97", "#c08bff", "#ff7ab0", "#4fd1e8", "#e6c229", "#a3e635"]
+            : ["#2563eb", "#e8590c", "#12926a", "#8b3fd9", "#d6336c", "#0c8fa8", "#a87a00", "#5f9a0a"]
+        if (slot < 0)
+            return dark ? "#8a94a6" : "#7d8799"
+        const base = hues[slot % hues.length]
+        const round = Math.floor(slot / hues.length)
+        return round === 0 ? base : round === 1 ? Qt.darker(base, 1.35) : Qt.lighter(base, 1.45)
+    }
     readonly property color shadowColor: dark ? "#80000000" : "#24101828"
     readonly property color clear: dark ? "#00000000" : "#00000000"
 

@@ -18,6 +18,7 @@ from PySide6.QtGraphs import QLineSeries
 from PySide6.QtQml import qmlRegisterType
 
 from nanoapp.mapfeed import MapFeed
+from nanoapp.mapitem import register as register_map_types
 from nanoapp.plotmath import (
     PREFIXES,
     Thinner,
@@ -41,6 +42,7 @@ def register_type() -> None:
     global _registered
     if not _registered:
         qmlRegisterType(PlotFeed, URI, 1, 0, "PlotFeed")
+        register_map_types()
         _registered = True
 
 
@@ -87,6 +89,9 @@ class PlotFeed(QObject):
         self._log_x = False
         self._family: CurvesFeed | None = None  # the curves that share these axes
         self._names = {"x": "", "xu": "", "y": "", "yu": ""}
+        self._axis_y: tuple[str, str] | None = (
+            None  # (name, unit) of the y axis of several curves
+        )
         self._log = False
         self._dropped = 0
         self._xmin = self._ymin = math.inf
@@ -270,6 +275,10 @@ class PlotFeed(QObject):
             return _decades(ymin, ymax)
         return nice_bounds(ymin, ymax, 5)
 
+    def _y_axis(self) -> tuple[str, str]:
+        """The name and unit of the y axis: the curve's own, or what all the curves share."""
+        return self._axis_y or (self._names["y"], self._names["yu"])
+
     def _title(self, name: str, unit: str, lo: float, hi: float, log: bool) -> str:
         if not unit:
             return name
@@ -343,9 +352,8 @@ class PlotFeed(QObject):
     @Property(str, notify=axesChanged)
     def yTitle(self) -> str:
         lo, hi = self._yrange()
-        if self._log:
-            return self._title(self._names["y"], self._names["yu"], lo, hi, True)
-        return self._title(self._names["y"], self._names["yu"], lo, hi, False)
+        name, unit = self._y_axis()
+        return self._title(name, unit, lo, hi, self._log)
 
     @Property("QVariantList", notify=axesChanged)
     def xTicks(self) -> list[dict[str, Any]]:
@@ -357,9 +365,10 @@ class PlotFeed(QObject):
     @Property("QVariantList", notify=axesChanged)
     def yTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._yrange()
+        unit = self._y_axis()[1]
         if self._log:
-            return self._log_labels(lo, hi, self._names["yu"])
-        return self._linear_ticks(lo, hi, self._names["yu"])
+            return self._log_labels(lo, hi, unit)
+        return self._linear_ticks(lo, hi, unit)
 
     @Property("QVariantList", notify=axesChanged)
     def marks(self) -> list[dict[str, float]]:
@@ -408,6 +417,8 @@ class PlotFeed(QObject):
             self._retake()
             self.logYChanged.emit()
             self._schedule()
+            if self._family is not None:
+                self._family.follow(y=self._log)
 
     logY = Property(bool, _get_log, _set_log, notify=logYChanged)
 
@@ -422,6 +433,8 @@ class PlotFeed(QObject):
             self._retake()
             self.logXChanged.emit()
             self._schedule()
+            if self._family is not None:
+                self._family.follow(x=self._log_x)
 
     logX = Property(bool, _get_log_x, _set_log_x, notify=logXChanged)
 
@@ -546,20 +559,40 @@ class CurvesFeed(QObject):
 
     def _new_feed(self, y: str) -> PlotFeed:
         feed = PlotFeed(self)
-        feed._family = self
         feed.logX, feed.logY = self._log
+        feed._family = (
+            self  # after the scales: a curve that is new takes the ones the others have
+        )
         self._name(feed, y)
         return feed
+
+    def follow(self, x: bool | None = None, y: bool | None = None) -> None:
+        """A curve's axis turned log (or linear): every curve follows, and the next to come too."""
+        self._log = (self._log[0] if x is None else x, self._log[1] if y is None else y)
+        for feed in [c.feed for c in self._curves] + [self._spare]:
+            if feed is None:
+                continue
+            if feed.logX != self._log[0]:
+                feed.logX = self._log[0]
+            if feed.logY != self._log[1]:
+                feed.logY = self._log[1]
 
     def _name(self, feed: PlotFeed, y: str) -> None:
         feed.xName, feed.xUnit = self._label(self.x), self._units.get(self.x, "")
         feed.yName, feed.yUnit = self._label(y), self._units.get(y, "")
+        feed._axis_y = None
+        if self.by is None and len(self.ys) > 1:  # the axis serves every y column
+            units = {self._units.get(n, "") for n in self.ys}
+            names = ", ".join(self._label(n) for n in self.ys)
+            feed._axis_y = (names, units.pop() if len(units) == 1 else "")
+        feed.axesChanged.emit()
 
     def _add(self, key: object, y: str) -> _Curve:
-        feed, self._spare = self._spare or self._new_feed(y), None
+        feed = self._spare or self._new_feed(y)
         self._name(feed, y)
         curve = _Curve(key, feed, y, -1 if key is _OTHERS else len(self._curves))
         self._curves.append(curve)
+        self._spare = None  # the spare is the first curve's feed: never without both
         return curve
 
     @property

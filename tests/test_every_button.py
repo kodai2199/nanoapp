@@ -74,7 +74,7 @@ EXEMPT: dict[tuple[str, str], str] = {
     ("settings-message", "openFolder"): _SAME_MESSAGE,
 }
 for _view in (
-    "run-form run-form-blocked run-form-away run-lockin-form run-confirm-form queue-idle queue-held-stopped queue-held-refused queue-held-failed queue-held-notsafe queue-held-point"
+    "run-form run-form-blocked run-form-away run-lockin-form run-confirm-form queue-idle queue-confirm queue-held-stopped queue-held-refused queue-held-failed queue-held-notsafe queue-held-point"
 ).split():
     EXEMPT[(_view, "defaultsButton")] = (
         "the form of this view already holds the defaults: there is nothing to put back"

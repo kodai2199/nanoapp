@@ -240,6 +240,7 @@ BENCH_VIEWS = (
     "bench-sim-off",
     "bench-lists",
     "bench-lists-empty",
+    "bench-lockin-form",
     "bench-zero-kind",
     "bench-inrun",
     "settings",
@@ -466,7 +467,8 @@ RUN_VIEWS = (
     "run-failed run-notsafe run-lost run-awake run-nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
     "queue-held-notsafe queue-held-point series series-wait "
-    "leaving-run leaving-queue leaving-stopping leaving-stuck"
+    "leaving-run leaving-queue leaving-stopping leaving-stuck "
+    "run-done-held queue-confirm leaving-held run-family run-curves run-map run-map-symmetric"
 ).split()
 
 

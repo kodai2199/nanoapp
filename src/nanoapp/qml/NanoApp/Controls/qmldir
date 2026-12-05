@@ -45,6 +45,8 @@ AppReading 1.0 AppReading.qml
 AppInstrumentCard 1.0 AppInstrumentCard.qml
 AppChannelCard 1.0 AppChannelCard.qml
 AppPlot 1.0 AppPlot.qml
+AppMap 1.0 AppMap.qml
+AppLegend 1.0 AppLegend.qml
 AppProgress 1.0 AppProgress.qml
 AppLogView 1.0 AppLogView.qml
 AppResultLine 1.0 AppResultLine.qml

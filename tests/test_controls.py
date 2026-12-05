@@ -119,6 +119,11 @@ COMPONENTS: dict[str, str] = {
         'rolesText: "Needs gate, drain: source meters"; statusText: "Ready"; status: "ready" }'
     ),
     "AppPlot": 'AppPlot { width: 400; height: 300; emptyText: "No points" }',
+    "AppMap": 'AppMap { width: 600; height: 360; emptyText: "No points" }',
+    "AppLegend": (
+        'AppLegend { othersText: "Others"; entries: [{ label: "Vg 0 V", slot: 0 }, '
+        '{ label: "Vg 1 V", slot: 1 }] }'
+    ),
     "AppScrollBar": (
         "Flickable { width: 200; height: 100; contentHeight: 400\n"
         "    ScrollBar.vertical: AppScrollBar { } }"

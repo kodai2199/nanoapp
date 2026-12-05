@@ -37,6 +37,7 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.yName": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.yUnit": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.logY": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.logX": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.clear": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.autoXRange": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.flush": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
@@ -58,11 +59,7 @@ for _member in ("unavailable runTitle noLimits simulated ended useValues").split
     )
 
 for _member in (
-    "Bench.lists Bench.held Bench.addChannel Bench.removeChannel Bench.moveChannel "
-    "Run.picks Run.hidden Run.pluginError Run.columns Run.files Run.confirmStart "
-    "Run.cancelConfirm Run.addPick Run.removePick Run.movePick Run.setPickChannel "
-    "Run.setPickSetting Run.setPickEnding Run.useValuesWithRoles Run.chooseFile "
-    "Run.readFileAgain Queue.busy Queue.seriesTargets PlotFeed.logX"
+    "Run.pluginError Run.useValuesWithRoles Queue.busy Queue.seriesTargets"
 ).split():
     MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
 
@@ -73,6 +70,17 @@ for _member in (
     MEMBERS[f"MapFeed.{_member}"] = (
         "MapFeed is made in QML by the map item (M6.4 step 8); its members are read there"
     )
+
+for _member in (
+    "feed colourScale dark xTicks yTicks zTicks zRange xTitle yTitle zTitle render "
+    "reading readingAt"
+).split():
+    MEMBERS[f"MapItem.{_member}"] = (
+        "MapItem is made in QML by AppMap, which reads it through its id (M6.4 step 8)"
+    )
+MEMBERS["MapBar.colourScale"] = (
+    "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
+)
 
 
 def words(text: str) -> set[str]:

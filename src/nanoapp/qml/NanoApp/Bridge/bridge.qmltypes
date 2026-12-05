@@ -644,7 +644,7 @@ Module {
         Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 38; isReadonly: true }
         Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 39; isReadonly: true }
         Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 40; isReadonly: true }
-        Property { name: "log"; type: "QObject*"; index: 41; isReadonly: true; isConstant: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 41; isReadonly: true; isConstant: true }
         Signal { name: "experimentChanged" }
         Signal { name: "valuesChanged" }
         Signal { name: "problemsChanged" }
@@ -948,5 +948,50 @@ Module {
             type: "QVariantMap"
             Parameter { name: "fraction"; type: "double" }
         }
+    }
+    Component {
+        name: "MapItem"
+        accessSemantics: "reference"
+        prototype: "QQuickItem"
+        exports: ["NanoApp.Bridge/MapItem 1.0"]
+        exportMetaObjectRevisions: [256]
+        Property { name: "feed"; type: "QObject"; isPointer: true; notify: "feedChanged"; index: 0 }
+        Property { name: "colourScale"; type: "QString"; notify: "colourScaleChanged"; index: 1 }
+        Property { name: "dark"; type: "bool"; notify: "darkChanged"; index: 2 }
+        Property { name: "drawn"; type: "int"; notify: "redrawn"; index: 3; isReadonly: true }
+        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 4; isReadonly: true }
+        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 5; isReadonly: true }
+        Property { name: "zTicks"; type: "QVariantList"; notify: "axesChanged"; index: 6; isReadonly: true }
+        Property { name: "zRange"; type: "QVariantList"; notify: "axesChanged"; index: 7; isReadonly: true }
+        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 8; isReadonly: true }
+        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 9; isReadonly: true }
+        Property { name: "zTitle"; type: "QString"; notify: "axesChanged"; index: 10; isReadonly: true }
+        Signal { name: "feedChanged" }
+        Signal { name: "colourScaleChanged" }
+        Signal { name: "darkChanged" }
+        Signal { name: "axesChanged" }
+        Signal { name: "redrawn" }
+        Method { name: "render" }
+        Method {
+            name: "reading"
+            type: "QVariantMap"
+            Parameter { name: "column"; type: "int" }
+            Parameter { name: "row"; type: "int" }
+        }
+        Method {
+            name: "readingAt"
+            type: "QVariantMap"
+            Parameter { name: "fx"; type: "double" }
+            Parameter { name: "fy"; type: "double" }
+        }
+    }
+    Component {
+        name: "MapBar"
+        accessSemantics: "reference"
+        prototype: "QQuickItem"
+        exports: ["NanoApp.Bridge/MapBar 1.0"]
+        exportMetaObjectRevisions: [256]
+        Property { name: "colourScale"; type: "QString"; notify: "colourScaleChanged"; index: 0 }
+        Signal { name: "colourScaleChanged" }
     }
 }

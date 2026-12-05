@@ -61,10 +61,17 @@
     </message>
 </context>
 <context>
+    <name>AppLegend</name>
+    <message>
+        <source>Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AppLogView</name>
     <message>
         <source>Log</source>
-        <translation type="unfinished"></translation>
+        <translation>Log</translation>
     </message>
     <message numerus="yes">
         <source>%n new line(s)</source>
@@ -76,6 +83,48 @@
     <message>
         <source>Only warnings and errors</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppMap</name>
+    <message>
+        <source>%1 of %2 cells</source>
+        <translation>%1 of %2 cells</translation>
+    </message>
+    <message>
+        <source>Colour scale</source>
+        <translation>Colour scale</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>Needs a value above zero</source>
+        <translation>Needs a value above zero</translation>
+    </message>
+    <message>
+        <source>Symmetric</source>
+        <translation>Symmetric</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n cell(s) not above zero, shown grey</source>
+        <translation>
+            <numerusform>%n cell not above zero, shown grey</numerusform>
+            <numerusform>%n cells not above zero, shown grey</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>This grid has too many cells to draw</source>
+        <translation>This grid has too many cells to draw</translation>
+    </message>
+    <message>
+        <source>No value yet</source>
+        <translation>No value yet</translation>
     </message>
 </context>
 <context>
@@ -112,6 +161,14 @@
     <name>AppQueueRow</name>
     <message>
         <source>More for this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show more</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -152,9 +209,36 @@
     </message>
 </context>
 <context>
+    <name>BeforeRunDialog</name>
+    <message>
+        <source>Before this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sample: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing the summary…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take %1 off</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -199,6 +283,75 @@
     </message>
     <message>
         <source>Set</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchChannelRows</name>
+    <message>
+        <source>Zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zero %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchListMember</name>
+    <message>
+        <source>Zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zero %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move %1 up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move %1 down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take %1 off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work without limits…</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchListRole</name>
+    <message>
+        <source>Used by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>At least %1 needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No channel yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add channel to %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -287,6 +440,13 @@
     <message>
         <source>search</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) held</source>
+        <translation>
+            <numerusform>%n channel held</numerusform>
+            <numerusform>%n channels held</numerusform>
+        </translation>
     </message>
     <message>
         <source>limits set</source>
@@ -392,14 +552,6 @@
 <context>
     <name>BenchWords</name>
     <message>
-        <source>Source meter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Direct commands</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Maximum voltage</source>
         <translation type="unfinished"></translation>
     </message>
@@ -500,11 +652,47 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 or more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>exactly %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 to %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Used by %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add a %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full: at most %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No free channel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>held at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: only for %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs %2: choose its channel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 need %2: choose its channel.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -683,6 +871,14 @@
     </message>
     <message>
         <source>The list of instruments could not be read. A copy is kept in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is one channel in one experiment and a list in another. Change one of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1039,18 +1235,6 @@
 <context>
     <name>ExperimentWords</name>
     <message>
-        <source>source meter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>source meters</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>direct commands</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Needs no instrument</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1126,6 +1310,14 @@
     </message>
     <message>
         <source>%1 is at %2 V: bring outputs to zero first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 held at %2: zero it on the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is held: zero it on the bench</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1245,7 +1437,139 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>choose a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the file name cannot be used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>must be a %1 file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> or </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>larger than %1 kB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cannot be read: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not a file on this computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>changed on disk: read it again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>not a valid value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 byte</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 bytes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 kB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2 or more)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2 to %3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>At the end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>held at %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>held at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not on the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not on the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>this channel is already used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pick at least %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pick at most %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>this channel cannot end that way</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>choose a channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That instrument has its channel already</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That instrument cannot be left out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That channel cannot end that way</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1258,6 +1582,30 @@
     </message>
     <message>
         <source>The bench is not open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The summary could not be made: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The summary stopped with an error: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The summary was refused: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A summary is already waiting for your answer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The form changed while the summary was made: start again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no summary to confirm</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1405,6 +1753,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Take off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not add to the queue: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1457,6 +1809,21 @@
     </message>
     <message>
         <source>The queue is on; leaving switches it off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) are held by a run. Leaving brings them to zero.</source>
+        <translation>
+            <numerusform>%n channel is held by a run. Leaving brings it to zero.</numerusform>
+            <numerusform>%n channels are held by a run. Leaving brings them to zero.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 held at %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 held</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3006,6 +3373,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is held at %2 %3: zero it on the bench first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Bring outputs to zero first.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3479,6 +3850,40 @@
     </message>
 </context>
 <context>
+    <name>RunFileField</name>
+    <message>
+        <source>Choose…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No file chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 changed on disk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunGroupHeading</name>
+    <message>
+        <source>Show less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>RunInstrumentsCard</name>
     <message>
         <source>Instruments</source>
@@ -3513,7 +3918,7 @@
     <name>RunLogCard</name>
     <message>
         <source>Log</source>
-        <translation type="unfinished"></translation>
+        <translation>Log</translation>
     </message>
     <message>
         <source>The log is empty</source>
@@ -3542,7 +3947,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Logarithmic x axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Logarithmic scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logarithmic y axis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3551,6 +3964,13 @@
     </message>
     <message>
         <source>Copy details</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunRolesCard</name>
+    <message>
+        <source>Channels</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3769,6 +4189,18 @@
         </translation>
     </message>
     <message>
+        <source>%1, %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Others</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 against %2 and %3</source>
+        <translation>%1 against %2 and %3</translation>
+    </message>
+    <message>
         <source>open the run</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3958,6 +4390,14 @@
     </message>
     <message>
         <source>Exit code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 held at %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 held</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

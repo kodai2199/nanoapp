@@ -37,8 +37,10 @@ Rectangle {
     property real progressValue: -1
     property string emptyText: qsTr("No points were saved")
     default property alias actions: result.actions
-    readonly property alias plotItem: plot
+    // the plot that shows: the line plot, or the map of a `kind: "map"` entry
+    readonly property Item plotItem: isMap ? mapPlot : plot
     readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
+    readonly property bool isMap: chosen !== null && chosen.kind === "map"
     signal copyDetails
     signal noteActivated
 
@@ -51,10 +53,14 @@ Rectangle {
         titleWidth = Math.ceil(widest)
     }
 
-    // "ids against vg": the names the feed holds (what the experiment declares), else the title given.
+    // "Ids, Ig against Vg": the names the bridge gives (in the app's language), worded in RunWords; a
+    // map is titled as its declaration says.
     function titleOf(entry) {
-        const feed = entry.feed
-        return feed && feed.xName !== "" && feed.yName !== "" ? RunWords.plotTitle(feed.yName, feed.xName) : entry.title
+        const labels = entry.titleLabels
+        if (entry.kind === "map" && labels && entry.title === labels.ys[0])
+            return RunWords.mapTitle(labels.ys[0], labels.x, entry.map.y)
+        return entry.kind === "lines" && labels && labels.ys.length > 0
+            ? RunWords.plotTitle(labels.ys, labels.x) : entry.title
     }
     function keyOf(index) {
         return KeyLabels.alt + " " + (index + 1)
@@ -117,7 +123,7 @@ Rectangle {
         GridLayout {
             id: header
             // what shares the row with the chooser: the switch, or the idle note
-            readonly property real sideWidth: logSwitch.visible ? logSwitch.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
+            readonly property real sideWidth: switches.visible ? switches.implicitWidth : idleNote.visible ? idleNote.implicitWidth : 0
             readonly property bool wrapped: chooser.visible && sideWidth > 0
                 && chooser.implicitWidth + columnSpacing + sideWidth > column.width - Theme.space3 * 2
             visible: root.plots.length > 1 || root.chosen !== null || root.idle
@@ -162,19 +168,39 @@ Rectangle {
                 text: root.idleText
                 role: "muted"
             }
-            AppSwitch {
-                id: logSwitch
-                objectName: "logSwitch"
+            Row {
+                id: switches
                 visible: root.chosen !== null && !root.idle
-                label: qsTr("Logarithmic scale")
-                labelBefore: true
-                keys: [KeyLabels.l]
+                spacing: Theme.space4
                 Layout.alignment: Qt.AlignRight
-                checked: plot.feed ? plot.feed.logY : false
-                onToggled: {
-                    if (plot.feed)
-                        plot.feed.logY = checked
-                    checked = Qt.binding(() => plot.feed ? plot.feed.logY : false)
+                // only a plot whose declaration has a log x axis can turn it off and on again
+                AppSwitch {
+                    id: logXSwitch
+                    objectName: "logXSwitch"
+                    visible: root.chosen !== null && root.chosen.logX === true
+                    label: qsTr("Logarithmic x axis")
+                    labelBefore: true
+                    keys: [KeyLabels.shiftL]
+                    checked: plot.feed ? plot.feed.logX : false
+                    onToggled: {
+                        if (plot.feed)
+                            plot.feed.logX = checked
+                        checked = Qt.binding(() => plot.feed ? plot.feed.logX : false)
+                    }
+                }
+                AppSwitch {
+                    id: logSwitch
+                    objectName: "logSwitch"
+                    visible: root.chosen !== null && !root.idle && !root.isMap
+                    label: logXSwitch.visible ? qsTr("Logarithmic y axis") : qsTr("Logarithmic scale")
+                    labelBefore: true
+                    keys: [KeyLabels.l]
+                    checked: plot.feed ? plot.feed.logY : false
+                    onToggled: {
+                        if (plot.feed)
+                            plot.feed.logY = checked
+                        checked = Qt.binding(() => plot.feed ? plot.feed.logY : false)
+                    }
                 }
             }
         }
@@ -332,13 +358,33 @@ Rectangle {
         AppPlot {
             id: plot
             objectName: "runPlot"
-            feed: root.chosen ? root.chosen.feed : null
+            feed: root.chosen && !root.isMap ? root.chosen.feed : null
+            curves: root.chosen?.series ?? []
+            othersText: RunWords.othersText
+            logXAllowed: logXSwitch.visible
             accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
             emptyText: root.emptyText
-            visible: root.chosen !== null
+            visible: root.chosen !== null && !root.isMap
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.preferredHeight: Theme.cardHeight * 2 + Theme.space7
+            Layout.fillHeight: true
+            Layout.margins: Theme.space3
+        }
+
+        AppMap {
+            id: mapPlot
+            objectName: "runMap"
+            feed: root.isMap ? root.chosen.feed : null
+            accessibleTitle: root.chosen ? root.titleOf(root.chosen) : ""
+            emptyText: root.emptyText
+            visible: root.isMap
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredHeight: Theme.cardHeight * 3
+            // a tall page does not stretch the map: its cells stay near square
+            Layout.maximumHeight: Theme.cardHeight * 4
+            Layout.alignment: Qt.AlignTop
             Layout.fillHeight: true
             Layout.margins: Theme.space3
         }

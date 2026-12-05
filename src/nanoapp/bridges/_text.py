@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 DEFAULT_LANGUAGE = "en"
@@ -19,3 +20,12 @@ def in_language(value: object, language: str) -> str:
 def column_label(labels: Mapping[str, object], name: str, language: str) -> str:
     """The label of column ``name`` in ``language``, or the column's id when the plugin gives none."""
     return in_language(labels.get(name), language) or name
+
+
+_UNIT_GAP = re.compile(r"(?<=\d) (?=[^\W\d_]{1,3}(?![^\W\d_]))")
+
+
+def keep_units(text: str) -> str:
+    """``text`` with a no-break space between a number and a unit (a short word, `V`, `mV`, `min`)
+    after it, so a line never wraps between them."""
+    return _UNIT_GAP.sub("\u00a0", text)

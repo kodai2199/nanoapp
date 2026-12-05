@@ -213,7 +213,7 @@ AppChannelCard {
                 Layout.minimumWidth: 0
                 role: field.owner ? field.owner.name : ""
                 limit: field.shown.name
-                label: BenchWords.limitLabel(field.shown.name)
+                label: BenchWords.limitLabel(field.shown.name, field.shown.label)
                 unit: field.shown.unit
                 saved: field.shown.text
                 good: field.shown.good
@@ -288,7 +288,7 @@ AppChannelCard {
                         readonly property var shown: reading.index < root.entry.readings.length ? root.entry.readings[reading.index] : undefined
                         // Named and scaled as the instrument's rows do when there is no setting to tell set from measured.
                         readonly property var named: root.readOnly ? root.entry.readingsSi[reading.index] : undefined
-                        label: reading.named ? reading.named.name : BenchWords.readingLabel(reading.shown, reading.index)
+                        label: reading.named ? BenchWords.fieldName(reading.named) : BenchWords.readingLabel(reading.shown, reading.index)
                         value: reading.named ? reading.named.value : reading.shown ? reading.shown.value : "–"
                         unit: reading.named ? reading.named.unit : reading.shown && reading.shown.value !== "–" ? reading.shown.unit : ""
                         muted: !(reading.named ?? reading.shown) || (reading.named ?? reading.shown).value === "–"

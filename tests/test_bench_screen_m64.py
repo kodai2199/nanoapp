@@ -76,11 +76,11 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
     assert all(abs(other.rect_in(first).x()) < 0.5 for other in others)
     kinds_at = [h.rect_in(first).x() for h in screen.items("channelKinds")]
     assert max(kinds_at) - min(kinds_at) < 0.5
-    assert "x 1.20 mV" in texts(screen, "channelReading")[0]
+    assert "X 1.20 mV" in texts(screen, "channelReading")[0]
     assert texts(screen, "heldLine") == [
         "held at 0.500 V"
     ]  # aux1 is held: it says so where a reading would be
-    assert "level 0 V" in texts(screen, "channelReading")[1]
+    assert "Level 0 V" in texts(screen, "channelReading")[1]
 
 
 def test_a_card_says_its_kind_in_the_drivers_words_and_the_kind_name_when_none(
@@ -363,7 +363,7 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
 def test_the_readings_are_si_and_whole(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     assert texts(screen, "channelReading")[0] == (
-        "x 1.20 mV · y 300 µV · r 1.20 mV · phase 14.0 deg"
+        "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
     )
     assert texts(screen, "heldLine") == ["held at 0.500 V"]
 
@@ -406,3 +406,16 @@ def test_the_arrow_buttons_move_a_member(bench_screen: Make) -> None:
     screen.wait(
         lambda: ("move_channel", "sources", 0, 1) in screen.live.calls, "the move call"
     )
+
+
+def test_the_kinds_field_labels_word_readings_and_limits(bench_screen: Make) -> None:
+    screen = ready(bench_screen, fake.lists_view())
+    (field,) = screen.limits("lockin")
+    assert field.property("label") == "Maximum frequency"
+    screen.shown.click(screen.items("editLimits")[0])
+    screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
+    assert [f.property("label") for f in screen.limits("sources[0]")] == [
+        "Maximum level",
+        "Largest jump",  # the kind gives no label to this one: the app's words
+        "Wait between steps",
+    ]

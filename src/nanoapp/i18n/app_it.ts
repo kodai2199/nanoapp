@@ -680,7 +680,7 @@
     </message>
     <message>
         <source>Add a %1</source>
-        <translation>Aggiungi %1</translation>
+        <translation>Aggiungi: %1</translation>
     </message>
     <message>
         <source>Full: at most %1.</source>
@@ -1517,7 +1517,7 @@
     </message>
     <message>
         <source>Add a %1</source>
-        <translation>Aggiungi %1</translation>
+        <translation>Aggiungi: %1</translation>
     </message>
     <message>
         <source>No free channel.</source>

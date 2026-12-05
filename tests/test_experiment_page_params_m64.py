@@ -430,10 +430,9 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     # the message and the button read one under the other, with no separator between
     message, button = screen.one("fileChanged"), screen.one("readAgainButton")
     assert button.rect_in(message).y() >= message.property("height")
-    # its text starts where the message's does (the box reaches out by its padding)
-    assert button.rect_in(message).x() + button.property(
-        "leftPadding"
-    ) == pytest.approx(0)
+    # a button the way the app draws one (outlined), its box flush with the message's text
+    assert button.property("variant") == "plain"
+    assert button.rect_in(message).x() == pytest.approx(0)
     screen.click(screen.one("readAgainButton"))
     until(
         lambda: (

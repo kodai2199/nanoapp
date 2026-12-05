@@ -4,7 +4,7 @@ import QtQuick
 // The words of the bench: what the Bench bridge says in codes, as sentences people read.
 QtObject {
     // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
-    readonly property var blankLimit: ({ name: "", unit: "", text: "", error: "", good: "", fromFile: false })
+    readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", error: "", good: "", fromFile: false })
 
 
     // A role in a person's words, from the bench's entry (`label`, `index`): "Gate", or for the place of a
@@ -63,7 +63,7 @@ QtObject {
     // "x 1.20 mV · y 0.30 mV": a channel's readings in a row.
     function readingsRow(readings) {
         return readings.filter(item => item.value !== "–")
-            .map(item => qsTr("%1 %2").arg(item.name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ")
+            .map(item => readingSi(item)).join(" · ")
     }
 
     // "gate and drain", "a, b and c": names in one phrase.
@@ -115,7 +115,7 @@ QtObject {
 
     // A reading in the SI form the channel rows use: "x 1.20 mV" (the quantity first, as the driver names it).
     function readingSi(item) {
-        return qsTr("%1 %2").arg(item.name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
+        return qsTr("%1 %2").arg(fieldName(item)).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
     }
 
     // The readings of a channel row, the ones that carry a value, the kind's primary reading first (the role's
@@ -160,7 +160,14 @@ QtObject {
         return name === "step_delay" ? qsTr("Delay between steps") : ""
     }
 
-    function limitLabel(name) {
+    // A reading's or limit's name in words: the kind's own label when it gives one.
+    function fieldName(item) {
+        return item.label || item.name
+    }
+    // `label`: the label the kind gives the limit (the bench's `label`), else our words, else the name.
+    function limitLabel(name, label) {
+        if (label)
+            return label
         switch (name) {
         case "max_voltage":
             return qsTr("Maximum voltage")
@@ -178,7 +185,7 @@ QtObject {
     // instruments cards word them; a limit with no value is left out.
     function limitsLine(items) {
         return items.filter(item => item.text !== "")
-            .map(item => qsTr("%1 %2").arg(limitLabel(item.name)).arg(item.unit !== "" ? item.text + " " + item.unit : item.text)).join(" · ")
+            .map(item => qsTr("%1 %2").arg(limitLabel(item.name, item.label)).arg(item.unit !== "" ? item.text + " " + item.unit : item.text)).join(" · ")
     }
 
     // The tag of a channel card: its tone is the second part.

@@ -143,7 +143,7 @@ ColumnLayout {
 
         AppComboBox {
             enabled: !item.locked
-            model: item.param.choices.map(choice => ({ value: String(choice), text: String(choice) }))
+            model: item.param.choices.map((choice, at) => ({ value: String(choice), text: item.param.choiceLabels?.[at] ?? String(choice) }))
             currentValue: item.current
             field.objectName: "parameterInput"
             Accessible.name: item.param.label
@@ -158,7 +158,7 @@ ColumnLayout {
             enabled: !item.locked
             objectName: "parameterInput"
             label: item.param.label
-            model: item.param.choices.map(choice => ({ value: String(choice), text: String(choice) }))
+            model: item.param.choices.map((choice, at) => ({ value: String(choice), text: item.param.choiceLabels?.[at] ?? String(choice) }))
             currentValue: item.current
             onActivated: value => item.valueEdited(item.param.name, String(value))
         }

@@ -272,6 +272,13 @@ FocusScope {
         return Run.usedRoles.map(name => root.entriesOf(name)).reduce((all, names) => all.concat(names), [])
     }
 
+    // A role's readings on one line: a channel that only reads, and whose kind names its readings,
+    // says "X 1.20 mV · Phase 14.0 deg"; the others say "set ... · measured ...".
+    function readingsOf(entry) {
+        const named = (entry.readingsSi ?? []).some(item => item.label !== "")
+        const sets = entry.readings.some(item => item.set)
+        return named && !sets ? BenchWords.readingsRow(entry.readingsSi) : BenchWords.readingsLine(entry.readings)
+    }
     // One role of the bench, as a row of the instruments card.
     function roleRow(name) {
         const entry = Bench.roles.find(item => item.name === name)
@@ -283,7 +290,7 @@ FocusScope {
         return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],
             channel: choice ? choice.channel : "", limits: limits, simulated: choice ? choice.simulated : false,
             noLimits: entry.accepted, problem: "",
-            readings: BenchWords.readingsLine(entry.readings) }
+            readings: root.readingsOf(entry) }
     }
 
     // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.

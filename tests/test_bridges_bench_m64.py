@@ -515,3 +515,22 @@ def test_c8_a_short_list_waits_with_its_role_name() -> None:
     assert convert(view, {}, {})["waiting"] == [
         {"code": "short", "role": "sources", "instrument": ""}
     ]
+
+
+def test_readings_and_limits_carry_the_kinds_field_label_in_the_apps_language() -> None:
+    labels = {
+        "voltage": {"en": "Gate level", "it": "Livello gate"},
+        "max_voltage": "Top",
+    }
+    view = blank_view(roles=(replace(role(), field_labels=labels),))
+    (english,) = convert(view, {}, {}, "en")["roles"]
+    (italian,) = convert(view, {}, {}, "it")["roles"]
+    assert [i["label"] for i in english["readingsSi"]] == ["Gate level", ""]
+    assert [i["label"] for i in italian["readingsSi"]] == ["Livello gate", ""]
+    assert [i["label"] for i in english["limits"]] == ["Top", ""]
+    assert [i["label"] for i in italian["limits"]] == ["Top", ""]
+
+
+def test_a_kind_without_field_labels_gives_blank_labels() -> None:
+    (shown,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
+    assert {i["label"] for i in shown["readingsSi"] + shown["limits"]} == {""}

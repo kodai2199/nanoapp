@@ -86,7 +86,7 @@ ColumnLayout {
             objectName: "pickInput"
             enabled: !item.locked
             label: item.spec.label
-            model: item.spec.choices.map(choice => ({ value: String(choice), text: String(choice) }))
+            model: item.spec.choices.map((choice, at) => ({ value: String(choice), text: item.spec.choiceLabels?.[at] ?? String(choice) }))
             currentValue: item.current
             onActivated: value => item.valueEdited(item.spec.name, String(value))
         }
@@ -95,7 +95,7 @@ ColumnLayout {
         id: choiceField
         AppComboBox {
             enabled: !item.locked
-            model: item.spec.choices.map(choice => ({ value: String(choice), text: String(choice) }))
+            model: item.spec.choices.map((choice, at) => ({ value: String(choice), text: item.spec.choiceLabels?.[at] ?? String(choice) }))
             currentValue: item.current
             field.objectName: "pickInput"
             accessibleName: item.spec.label

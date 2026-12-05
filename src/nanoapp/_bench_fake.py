@@ -573,6 +573,22 @@ SOURCE_LIMITS = (
 )
 
 
+# what the lock-in kind calls its readings and its limit (a reading with no label is shown by name)
+LOCKIN_FIELD_LABELS = {
+    "x": "X",
+    "y": "Y",
+    "r": "R",
+    "phase": {"en": "Phase", "it": "Fase"},
+    "max_frequency": {"en": "Maximum frequency", "it": "Frequenza massima"},
+}
+
+
+DC_FIELD_LABELS = {
+    "level": {"en": "Level", "it": "Livello"},
+    "max_level": {"en": "Maximum level", "it": "Livello massimo"},
+}
+
+
 def lockin(**changes: Any) -> InstrumentView:
     base = InstrumentView(
         name="lockin1",
@@ -633,6 +649,7 @@ def lockin_ref(**changes: Any) -> RoleView:
         kind_methods=("read_x", "read_y", "read_r", "read_phase"),
         role="lockin",
         label="Lock-in",
+        field_labels=LOCKIN_FIELD_LABELS,
         hold_only=True,
         endings=("hold",),
         kind_label=dict(KIND_LABELS)["LockIn"],
@@ -664,6 +681,7 @@ def source(number: int, /, **changes: Any) -> RoleView:
         kind_methods=("set_level", "level"),
         role="sources",
         label="Sources",
+        field_labels=DC_FIELD_LABELS,
         index=number,
         kind_label=DC,
     )

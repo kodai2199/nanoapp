@@ -12,19 +12,19 @@ import logging
 import re
 import weakref
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from nanoapp_core.runcontrol import RunRefused
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
-from nanoapp.bridges._text import in_language
+from nanoapp.bridges._text import in_language, keep_units
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain
-from nanoapp.bridges.run import Run, _decls, _role_map, _text
+from nanoapp.bridges.run import Run, _decls, _parameter, _role_map, _text
 from nanoapp.bridges.runs import _one_line
 from nanoapp.bridges.shell import Shell
 
@@ -108,6 +108,7 @@ def _row(
     roles: set[str],
     form_roles: dict[str, Any],
     language: str,
+    choices: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """One `differs` row as QML takes it: a parameter, a role (its channels), a role's
     setting or its ending. The roles' labels come from the entry's own declaration,
@@ -121,6 +122,7 @@ def _row(
         "text": _text(value),
         "kind": "parameter",
     }
+    row["text"] = (choices or {}).get(name, {}).get(row["text"], row["text"])
     picked = _PICKED.match(name)
     if picked is None and name not in roles:
         return row
@@ -148,6 +150,9 @@ def _row(
         (s for s in found.get("settings") or () if s.get("name") == setting), {}
     )
     row["setting"] = setting
+    row["text"] = dict(
+        zip(spec.get("choices") or (), spec.get("choiceLabels") or (), strict=False)
+    ).get(row["text"], row["text"])
     row["kind"] = "ending" if setting == "at_end" else "setting"
     row["label"] = in_language(spec.get("label"), language) or setting
     return row
@@ -322,6 +327,12 @@ class Queue(Bridge):
             if offer
             else {}
         )
+        shown = [_parameter(s, language) for s in offer.parameters] if offer else []
+        choices = {
+            p["name"]: dict(zip(p["choices"], p["choiceLabels"], strict=True))
+            for p in shown
+            if p["choices"]
+        }
         roles = {str(name) for name, _ in offer.roles} if offer else set()
         form_roles = (  # the entry's own declaration, whichever form is open
             {
@@ -335,7 +346,7 @@ class Queue(Bridge):
             else {}
         )
         differs = [
-            _row(name, value, unit, labels, roles, form_roles, language)
+            _row(name, value, unit, labels, roles, form_roles, language, choices)
             for name, value, unit in entry.differs
         ]
         return {
@@ -345,7 +356,8 @@ class Queue(Bridge):
             "experiment": entry.request.experiment,
             "differs": differs,
             "confirmation": [
-                in_language(line, language) for line in entry.confirmation or ()
+                keep_units(in_language(line, language))
+                for line in entry.confirmation or ()
             ],
             "next": first,
         }

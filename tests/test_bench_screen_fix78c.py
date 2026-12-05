@@ -33,10 +33,17 @@ def resize(screen: Screen, width: int) -> None:
 # C1: the role card of a channel that reads several things
 
 
+def unlabelled() -> Any:
+    """The lists view of a lock-in kind that gives no field labels: names stand."""
+    base = fake.lists_view()
+    lockin = replace(base.roles[0], field_labels={})
+    return replace(base, roles=(lockin, *base.roles[1:]))
+
+
 def test_c1_the_lock_in_card_names_its_readings_and_scales_them(
     bench_screen: Make,
 ) -> None:
-    screen = ready(bench_screen, fake.lists_view())
+    screen = ready(bench_screen, unlabelled())
     card = screen.card("Lock-in").item()
     shown = items_named(card, "reading")
     assert [i.property("label") for i in shown] == ["x", "y", "r", "phase"]
@@ -78,7 +85,7 @@ def test_c2_the_kind_line_is_left_out_when_it_repeats_the_title(
 
 
 def test_c2_a_limit_with_no_label_reads_as_a_name(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
+    screen = ready(bench_screen, unlabelled())
     (field,) = screen.limits("lockin")
     assert field.property("label") == "Max frequency"
 

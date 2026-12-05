@@ -355,15 +355,17 @@ def _numbers(table: Any, name: str) -> list[float]:
 _LIMIT_UNITS = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
 
 
-def _limit_items(limits: object) -> list[dict[str, str]]:
-    """A role's limits as the bench words them: name, value text, unit."""
+def _limit_items(limits: object, units: object = None) -> list[dict[str, str]]:
+    """A role's limits as the bench words them: name, value text, unit (the record's own
+    `limit_units`, else the table of the first-party kinds)."""
     if not isinstance(limits, Mapping):
         return []
+    units = units if isinstance(units, Mapping) else {}
     return [
         {
             "name": str(key),
             "text": _value_text(value),
-            "unit": _LIMIT_UNITS.get(key, ""),
+            "unit": str(units.get(key) or _LIMIT_UNITS.get(key, "")),
         }
         for key, value in limits.items()
     ]
@@ -398,7 +400,9 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
                 "instrument": str(name or ""),
                 "channel": "" if channel is None else str(channel),
                 "limits": _limits_text(limits.get(argument)),
-                "limitItems": _limit_items(limits.get(argument)),
+                "limitItems": _limit_items(
+                    limits.get(argument), role.get("limit_units")
+                ),
                 "simulated": item.get("simulated") is True,
                 "noLimits": name in names_without_limits
                 or f"{name}:{channel}" in names_without_limits,

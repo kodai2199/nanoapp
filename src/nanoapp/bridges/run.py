@@ -117,6 +117,16 @@ def _group_name(group: object) -> str:
     return "" if group is None else str(group)
 
 
+def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
+    """The labels of a choice's values in the app's language, aligned with `choices`; a value
+    with no label shows its text."""
+    given = spec.get("choice_labels") or {}
+    return [
+        in_language(given.get(_text(c)), language) or _text(c)
+        for c in spec.get("choices") or []
+    ]
+
+
 def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
     found: dict[str, Any] = {
         "name": str(spec["name"]),
@@ -127,6 +137,7 @@ def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
         "min": spec.get("min"),
         "max": spec.get("max"),
         "choices": [_text(c) for c in spec.get("choices") or []],
+        "choiceLabels": _choice_labels(spec, language),
         "default": _typed(spec, spec.get("default")),
         "group": _group_name(spec.get("group")),
         "when": _when(spec.get("when")),

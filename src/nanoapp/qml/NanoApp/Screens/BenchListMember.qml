@@ -243,7 +243,7 @@ ColumnLayout {
                 Layout.minimumWidth: 0
                 role: root.entry.name
                 limit: field.shown.name
-                label: BenchWords.limitLabel(field.shown.name)
+                label: BenchWords.limitLabel(field.shown.name, field.shown.label)
                 unit: field.shown.unit
                 saved: field.shown.text
                 good: field.shown.good

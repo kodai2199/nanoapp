@@ -209,6 +209,12 @@ def _kind_label(label: Any, name: str, language: str) -> str:
     return in_language(label, language) or name
 
 
+def _field_label(role: RoleView, name: str, language: str) -> str:
+    """The label the role's kind gives a reading or a limit, in the app's language; "" when it
+    gives none (QML then uses its own words, then the name)."""
+    return in_language(role.field_labels.get(name), language)
+
+
 def _held(found: tuple[float | None, str] | None) -> dict[str, str] | None:
     """What a run left a channel at, shown like a reading; None when it is not held."""
     if found is None:
@@ -240,7 +246,14 @@ def _role(
     scaled = []
     for item in role.readings:
         value, shown = format_reading(item.value, item.unit, fixed_volts=False)
-        scaled.append({"name": item.name, "value": value, "unit": shown})
+        scaled.append(
+            {
+                "name": item.name,
+                "value": value,
+                "unit": shown,
+                "label": _field_label(role, item.name, language),
+            }
+        )
     stamps = [r.at for r in role.readings if r.at is not None and r.value is not None]
     limits = []
     for limit in role.limits:
@@ -249,6 +262,7 @@ def _role(
             {
                 "name": limit.name,
                 "unit": limit.unit,
+                "label": _field_label(role, limit.name, language),
                 "text": typed[0] if typed else short_number(limit.value),
                 "error": typed[1] if typed else ("invalid" if limit.error else ""),
                 # what the core holds, which Esc brings back; a value the FILE holds that

@@ -85,6 +85,7 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
     assert role(bridge, "gate")["limits"][0] == {
         "name": "max_voltage",
         "unit": "V",
+        "label": "",
         "text": "10",
         "error": "",
         "good": "10",

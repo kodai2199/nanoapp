@@ -48,6 +48,23 @@ def test_an_entry_carries_its_confirmation_lines_in_the_apps_language(
     queue_set.rs.base.context.language = "en"
 
 
+def test_a_confirmation_line_keeps_a_number_and_its_unit_together(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    lines = (
+        "Drain 0.2 V, gate swept from -1 V to 2 V",
+        {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
+    )
+    queue_set.fake.show(entries=(make_entry(1, confirmation=lines),))
+    _shown(queue_set, 1)
+    first = queue_set.queue.entries[0]["confirmation"]
+    assert first == [
+        "Drain 0.2\u00a0V, gate swept from -1\u00a0V to 2\u00a0V",
+        "81 points, about 1\u00a0min",
+    ]
+
+
 def test_a_hold_has_no_confirmation(queue_set: QueueSet) -> None:
     from tests.queue_support import make_hold
 
@@ -186,6 +203,49 @@ def test_an_entry_has_its_labels_with_no_form_open_and_in_the_apps_language(
         ),
         what="the Italian labels",
     )
+    queue_set.rs.base.context.language = "en"
+
+
+def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
+    mode = {
+        "name": "mode",
+        "type": "str",
+        "choices": ["a", "b"],
+        "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
+        "default": "a",
+    }
+    kind = {
+        "name": "kind",
+        "type": "str",
+        "choices": ["dc", "ac"],
+        "choice_labels": {"ac": {"en": "Alternating", "it": "Alternata"}},
+        "default": "dc",
+    }
+    block = {
+        "roles": [
+            {**GATE_BLOCK["roles"][0], "settings": [kind]},
+        ]
+    }
+
+    def setup(control: Any) -> None:
+        control.offer_list = [make_offer(parameters=(mode,))]
+        control.declared_blocks[REF] = block
+
+    queue_set.rs.controls.setup = setup
+    ready(queue_set)
+    differs = (("mode", "b", None), ("mode", "a", None), ("gate[0].kind", "ac", None))
+    queue_set.fake.show(entries=(make_entry(1, differs=differs),))
+    _shown(queue_set)
+    rows = queue_set.queue.entries[0]["differs"]
+    assert [r["text"] for r in rows] == ["Bee", "a", "Alternating"]
+    assert [r["value"] for r in rows] == ["b", "a", "ac"]  # the value stays the value
+    queue_set.rs.base.context.language = "it"
+    queue_set.queue.relabel()
+    until(
+        lambda: queue_set.queue.entries[0]["differs"][0]["text"] == "Ape",
+        what="the Italian label",
+    )
+    assert queue_set.queue.entries[0]["differs"][2]["text"] == "Alternata"
     queue_set.rs.base.context.language = "en"
 
 

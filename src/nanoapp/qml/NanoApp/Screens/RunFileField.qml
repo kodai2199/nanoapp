@@ -80,10 +80,7 @@ ColumnLayout {
             objectName: "readAgainButton"
             Layout.minimumWidth: implicitWidth
             Layout.alignment: Qt.AlignLeft
-            // its text, not its box, lines up with the message above
-            Layout.leftMargin: -readButton.leftPadding
             text: qsTr("Read again")
-            variant: "quiet"
             small: true
             onClicked: root.readAgain()
         }

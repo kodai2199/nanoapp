@@ -658,3 +658,40 @@ def test_a_group_starts_open_unless_the_author_flagged_it_folded() -> None:
         {"name": "Advanced", "label": "Avanzate", "folded": True},
         {"name": "Timing", "label": "Timing", "folded": False},
     ]
+
+
+def test_a_choice_carries_its_labels_in_the_apps_language_aligned_with_its_values(
+    run_set: RunSet,
+) -> None:
+    open_lockin(run_set)
+    use = next(
+        s for s in run_set.run.experiment["roles"][1]["settings"] if s["name"] == "use"
+    )
+    reference = next(
+        p for p in run_set.run.experiment["parameters"] if p["name"] == "reference"
+    )
+    assert use["choices"] == ["fixed", "inner", "outer"]  # what is sent stays the value
+    assert use["choiceLabels"] == ["Fixed", "Inner", "Outer"]
+    assert reference["choiceLabels"] == ["Internal", "External"]
+    run_set.base.context.language = "it"
+    run_set.run.relabel()
+    sources = next(r for r in run_set.run.experiment["roles"] if r["name"] == "sources")
+    use = next(s for s in sources["settings"] if s["name"] == "use")
+    assert use["choiceLabels"] == ["Fisso", "Interno", "Esterno"]
+    assert use["choices"] == ["fixed", "inner", "outer"]
+
+
+def test_a_choice_without_a_label_shows_its_text(run_set: RunSet) -> None:
+    spec = {
+        "name": "mode",
+        "type": "str",
+        "choices": ["a", "b", 3],
+        "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
+        "default": "a",
+    }
+    offering(run_set, make_offer(parameters=(spec,)))
+    run_set.experiments.open("plug:mod:exp")
+    until(lambda: run_set.run.experiment.get("parameters"), what="the form")
+    (mode,) = run_set.run.experiment["parameters"]
+    assert mode["choices"] == ["a", "b", "3"]
+    assert mode["choiceLabels"] == ["a", "Bee", "3"]

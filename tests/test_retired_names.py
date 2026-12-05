@@ -175,6 +175,11 @@ ALLOWED: list[Allowed] = [
         "a test plugin's parameter group: `Param(group=...)` and the manifest key `group` (M6.4 F10)",
     ),
     Allowed(
+        r"^packages/nanoapp-core/tests/test_lockin_sweep_labels\.py$",
+        r"(?i)group",
+        "the lock-in sweep's parameter group and the manifest key `group` (M6.4 F10)",
+    ),
+    Allowed(
         r"^src/nanoapp/_run_fake\.py$",
         r"\"group\":|parameter groups",
         "the manifest key `group` of a parameter, as the run fake's form gives it (M6.4 F10)",

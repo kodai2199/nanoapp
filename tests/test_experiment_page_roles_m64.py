@@ -176,6 +176,33 @@ def test_a_pick_shows_the_settings_its_use_leaves_visible(
     assert seen(second) == {"use", "value"}
 
 
+def test_a_choice_setting_draws_its_labels_and_sends_its_values(
+    experiments_screen: Make,
+) -> None:
+    screen, page = lockin(experiments_screen)
+    first, _ = rows(screen, "sources")
+    use = setting(first, "use").named_below("pickInput")
+    assert [m["text"] for m in use.property("model").toVariant()] == [
+        "Fixed",
+        "Inner",
+        "Outer",
+    ]
+    segment(screen, use, 0.5)
+    screen.shown.wait_until(
+        lambda: page.run.picks["sources"][0]["settings"]["use"] == "inner", "inner"
+    )
+
+
+def test_a_choice_parameter_draws_its_labels(experiments_screen: Make) -> None:
+    screen, _ = lockin(experiments_screen)
+    models = [
+        [m["text"] for m in item.property("model").toVariant()]
+        for item in screen.items("parameterInput")
+        if item.property("model") is not None
+    ]
+    assert ["Internal", "External"] in models
+
+
 def test_typing_a_setting_reaches_the_form_and_keeps_the_caret(
     experiments_screen: Make,
 ) -> None:
@@ -459,3 +486,13 @@ def test_a_form_with_one_channel_roles_has_no_roles_card(
     assert screen.items("runRolesCard") == []
     assert screen.items("pickRow") == []
     assert screen.items("writesLine") == []
+
+
+def test_the_instruments_card_words_a_reading_channel_with_the_kinds_labels(
+    experiments_screen: Make,
+) -> None:
+    screen, _ = lockin(experiments_screen)
+    names = screen.texts("roleName")
+    lines = dict(zip(names, screen.texts("roleReadings"), strict=True))
+    assert lines["Lock-in"] == "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
+    assert lines["Sources 1"] == "set 0.500 V"  # a channel that is set keeps its words

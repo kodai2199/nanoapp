@@ -147,6 +147,11 @@ def lockin_declared() -> dict[str, Any]:
                         "type": "str",
                         "default": "fixed",
                         "choices": ["fixed", "inner", "outer"],
+                        "choice_labels": {
+                            "fixed": {"en": "Fixed", "it": "Fisso"},
+                            "inner": {"en": "Inner", "it": "Interno"},
+                            "outer": {"en": "Outer", "it": "Esterno"},
+                        },
                         "label": {"en": "Use", "it": "Uso"},
                     },
                     {
@@ -226,6 +231,10 @@ def lockin_parameters() -> tuple[dict[str, Any], ...]:
             "name": "reference",
             "type": "str",
             "choices": ["internal", "external"],
+            "choice_labels": {
+                "internal": {"en": "Internal", "it": "Interno"},
+                "external": {"en": "External", "it": "Esterno"},
+            },
             "default": "internal",
             "group": "Reference",
             "label": {"en": "Source", "it": "Sorgente"},

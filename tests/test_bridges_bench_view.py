@@ -232,6 +232,7 @@ def test_the_roles() -> None:
             {
                 "name": "max_voltage",
                 "unit": "V",
+                "label": "",
                 "text": "25",
                 "error": "",
                 "good": "25",
@@ -240,6 +241,7 @@ def test_the_roles() -> None:
             {
                 "name": "max_step",
                 "unit": "V",
+                "label": "",
                 "text": "",
                 "error": "",
                 "good": "",
@@ -254,8 +256,8 @@ def test_the_roles() -> None:
             {"name": "current", "value": "48.3", "unit": "nA", "set": False},
         ],
         "readingsSi": [
-            {"name": "voltage", "value": "100", "unit": "mV"},
-            {"name": "current", "value": "48.3", "unit": "nA"},
+            {"name": "voltage", "value": "100", "unit": "mV", "label": ""},
+            {"name": "current", "value": "48.3", "unit": "nA", "label": ""},
         ],
         "readAt": stamp,
         "canSet": True,
@@ -325,6 +327,7 @@ def test_typed_text_stands_in_for_the_value_until_it_is_valid() -> None:
     assert one["limits"][1] == {
         "name": "max_step",
         "unit": "V",
+        "label": "",
         "text": "abc",
         "error": "invalid",
         "good": "",

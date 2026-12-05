@@ -34,10 +34,11 @@ THIRD = [line["en"] for line in run_fake.TRANSFER_LINES_LONG]
 
 
 def shown(page: Any, position: int) -> list[str]:
-    """The summary lines drawn under the row at `position` (visible ones)."""
+    """The summary lines drawn under the row at `position` (visible ones), the no-break spaces
+    that keep a number with its unit read as the spaces they stand for."""
     draw(page)
     found = items_named(row(page, position).item(), "summaryLine")
-    return [str(i.property("text")) for i in found]
+    return [str(i.property("text")).replace("\u00a0", " ") for i in found]
 
 
 def more(page: Any, position: int) -> Any:

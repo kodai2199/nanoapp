@@ -95,6 +95,7 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
         "min",
         "max",
         "choices",
+        "choiceLabels",
         "default",
         "group",
         "when",

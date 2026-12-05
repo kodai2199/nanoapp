@@ -62,6 +62,12 @@ def last_value(control: Any) -> Any:
     return control.called("form")[-1][0].values["table"]
 
 
+def picked_value(control: Any) -> Any:
+    """The file value of the last form check that was asked about a file, or None."""
+    values = [call[0].values["table"] for call in control.called("form")]
+    return next((v for v in reversed(values) if v is not None), None)
+
+
 def test_the_parameter_says_it_is_a_file(run_set: RunSet) -> None:
     opened(run_set)
     spec = next(p for p in run_set.run.experiment["parameters"] if p["name"] == "table")
@@ -86,7 +92,9 @@ def test_a_picked_file_is_read_and_checked(run_set: RunSet, tmp_path: Path) -> N
     assert run_set.run.values["table"] == entry  # QML never sees the bytes
     assert run_set.run.problems.get("table") is None
     until(lambda: len(control.called("form")) > before, what="the re-check")
-    value = last_value(control)
+    # an older check may land late: take the one asked about the picked file
+    until(lambda: picked_value(control) is not None, what="the check of the file")
+    value = picked_value(control)
     assert value["data"] == data and value["name"] == "rows.csv"
     assert value["sha256"] == entry["sha256"] and value["path"] == str(path)
 

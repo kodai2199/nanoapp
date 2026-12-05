@@ -101,11 +101,14 @@ Item {
 
                         required property int index
                         required property string modelData
+                        readonly property bool linkedHere: crumb.index === root.linkedCrumb || root.linkedCrumbs.indexOf(crumb.index) >= 0
 
                         spacing: Theme.space2
                         Layout.fillWidth: true
                         Layout.maximumWidth: Math.ceil(implicitWidth)
-                        Layout.minimumWidth: 0
+                        // A crumb that goes somewhere is a button: it keeps its text (up to a quarter of the head) and the
+                        // crumbs after it give way.
+                        Layout.minimumWidth: linkedHere ? Math.min(Math.ceil(implicitWidth), Math.round(root.width / 4)) : 0
 
                         Icon {
                             visible: crumb.index > 0

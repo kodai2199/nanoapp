@@ -65,6 +65,9 @@ class Outcome:
     ok: bool
     version: str
     reason: str  # on failure the last lines of the update log
+    restored: bool | None = (
+        None  # on failure: was the previous version put back; None otherwise
+    )
 
 
 # -- versions -------------------------------------------------------------------------------
@@ -232,19 +235,43 @@ def _get_text(url: str) -> str:
 
 
 def prepare(
-    release: Release, work: Path, *, fetch_text: Callable[[str], str] = _get_text
+    release: Release,
+    work: Path,
+    *,
+    current: str,
+    fetch_text: Callable[[str], str] = _get_text,
 ) -> Path:
-    """Download the release's ``constraints.txt`` into ``work`` while the app is still online."""
-    url = f"https://github.com/{REPO}/releases/download/{release.tag}/constraints.txt"
+    """Download, while the app is still online, the constraints of ``release`` (returned) and of
+    the running version ``current`` (``previous-constraints.txt``), so a failed update can be undone.
+
+    Raises ``UpdateError`` ``no-previous`` when the running version cannot be put back, and
+    ``no-constraints`` when the new release's file cannot be had.
+    """
+    if parse_version(current) is None:
+        raise UpdateError(
+            "no-previous", f"the running version {current!r} is not a release"
+        )
+    previous_tag = "v" + current.strip().removeprefix("v")
+    _download(
+        previous_tag, work / "previous-constraints.txt", fetch_text, "no-previous"
+    )
+    return _download(
+        release.tag, work / "constraints.txt", fetch_text, "no-constraints"
+    )
+
+
+def _download(
+    tag: str, target: Path, fetch_text: Callable[[str], str], code: str
+) -> Path:
+    url = f"https://github.com/{REPO}/releases/download/{tag}/constraints.txt"
     try:
         text = fetch_text(url)
         if not text.strip():
             raise ValueError("the file is empty")
-        work.mkdir(parents=True, exist_ok=True)
-        target = work / "constraints.txt"
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
     except Exception as exc:
-        raise UpdateError("no-constraints", str(exc)) from exc
+        raise UpdateError(code, f"{url}: {exc}") from exc
     return target
 
 
@@ -271,38 +298,51 @@ def _ps(text: str) -> str:
 
 
 def _powershell(
-    pid: int, install: list[str], launch: list[str], logs: Path, version: str
+    pid: int,
+    install: list[str],
+    restore: list[str],
+    launch: list[str],
+    logs: Path,
+    version: str,
 ) -> str:
-    log = logs / "update.log"
-    outcome = logs / "update-outcome.txt"
+    log = _ps(str(logs / "update.log"))
+    outcome = _ps(str(logs / "update-outcome.txt"))
     args = subprocess.list2cmdline(launch[1:])
     start = f"Start-Process -FilePath {_ps(launch[0])}"
     if args:
         start += f" -ArgumentList {_ps(args)}"
+
+    def run(command: list[str], into: str) -> list[str]:
+        return [
+            f"{into} = 1",
+            "try {",
+            f"    & {' '.join(_ps(a) for a in command)} 2>&1 |",
+            '        ForEach-Object { "$_" } |',
+            f"        Out-File -FilePath {log} -Append -Encoding utf8",
+            f"    {into} = $LASTEXITCODE",
+            "} catch {",
+            f'    "$_" | Out-File -FilePath {log} -Append -Encoding utf8',
+            "}",
+        ]
+
     return "\n".join(
         [
             "$ErrorActionPreference = 'Continue'",
             f"Wait-Process -Id {pid} -Timeout {_WAIT_SECONDS} -ErrorAction SilentlyContinue",
             f"New-Item -ItemType Directory -Force -Path {_ps(str(logs))} | Out-Null",
-            "$code = 1",
-            "try {",
-            f"    & {' '.join(_ps(a) for a in install)} 2>&1 |",
-            '        ForEach-Object { "$_" } |',
-            f"        Out-File -FilePath {_ps(str(log))} -Append -Encoding utf8",
-            "    $code = $LASTEXITCODE",
-            "} catch {",
-            f'    "$_" | Out-File -FilePath {_ps(str(log))} -Append -Encoding utf8',
-            "}",
+            *run(install, "$code"),
             "if ($code -eq 0) {",
             f"    $line = {_ps('ok ' + version)}",
             "} else {",
-            f"    $line = {_ps('failed ' + version + ' ')} + $code",
+            *("    " + row for row in run(restore, "$back")),
+            "    if ($back -eq 0) { $word = 'restored' } else { $word = 'not-restored' }",
+            f"    $line = {_ps('failed ' + version + ' ')} + $code + ' ' + $word",
             "}",
-            f"Set-Content -Path {_ps(str(outcome))} -Value $line -Encoding ascii",
+            f"Set-Content -Path {outcome} -Value $line -Encoding ascii",
             "try {",
             f"    {start}",
             "} catch {",
-            f'    "$_" | Out-File -FilePath {_ps(str(log))} -Append -Encoding utf8',
+            f'    "$_" | Out-File -FilePath {log} -Append -Encoding utf8',
             "}",
             "",
         ]
@@ -310,10 +350,16 @@ def _powershell(
 
 
 def _shell(
-    pid: int, install: list[str], launch: list[str], logs: Path, version: str
+    pid: int,
+    install: list[str],
+    restore: list[str],
+    launch: list[str],
+    logs: Path,
+    version: str,
 ) -> str:
     log = shlex.quote(str(logs / "update.log"))
     outcome = shlex.quote(str(logs / "update-outcome.txt"))
+    failed = shlex.quote("failed " + version)
     return "\n".join(
         [
             "#!/bin/sh",
@@ -328,7 +374,10 @@ def _shell(
             'if [ "$code" -eq 0 ]; then',
             f"    echo {shlex.quote('ok ' + version)} > {outcome}",
             "else",
-            f'    echo {shlex.quote("failed " + version)} "$code" > {outcome}',
+            f"    {shlex.join(restore)} >> {log} 2>&1",
+            "    back=$?",
+            '    if [ "$back" -eq 0 ]; then word=restored; else word=not-restored; fi',
+            f'    echo {failed} "$code" "$word" > {outcome}',
             "fi",
             f"{shlex.join(launch)} </dev/null >/dev/null 2>&1 &",
             "",
@@ -341,26 +390,32 @@ def write_handover(
     work: Path,
     pid: int,
     install: list[str],
+    restore: list[str],
     launch: list[str],
     logs: Path,
     version: str,
     system: str | None = None,
 ) -> Path:
-    """Write the hand-over script into ``work`` and return its path (not started)."""
+    """Write the hand-over script into ``work`` and return its path (not started).
+
+    When ``install`` fails the script runs ``restore`` and the outcome line says whether it worked.
+    """
     system = system or current_system()
     work.mkdir(parents=True, exist_ok=True)
     if system == "windows":
         script = work / "update.ps1"
         # A byte-order mark so Windows PowerShell 5.1 reads non-ASCII paths as UTF-8.
         script.write_text(
-            _powershell(pid, install, launch, logs, version),
+            _powershell(pid, install, restore, launch, logs, version),
             encoding="utf-8-sig",
             newline="\r\n",
         )
     else:
         script = work / "update.sh"
         script.write_text(
-            _shell(pid, install, launch, logs, version), encoding="utf-8", newline="\n"
+            _shell(pid, install, restore, launch, logs, version),
+            encoding="utf-8",
+            newline="\n",
         )
         script.chmod(0o755)
     return script
@@ -414,7 +469,13 @@ def read_outcome(logs: Path) -> Outcome | None:
         pass
     if len(words) == 2 and words[0] == "ok":
         return Outcome(True, words[1], "")
-    if len(words) == 3 and words[0] == "failed" and words[2].lstrip("-").isdigit():
+    restored = {"restored": True, "not-restored": False}
+    if (
+        words[:1] == ["failed"]
+        and len(words) in (3, 4)
+        and words[2].lstrip("-").isdigit()
+        and (len(words) == 3 or words[3] in restored)
+    ):
         try:
             lines = (logs / "update.log").read_text(
                 encoding="utf-8-sig", errors="replace"
@@ -422,5 +483,7 @@ def read_outcome(logs: Path) -> Outcome | None:
         except OSError:
             lines = ""
         tail = "\n".join(lines.splitlines()[-_REASON_LINES:])
-        return Outcome(False, words[1], tail)
+        return Outcome(
+            False, words[1], tail, restored.get(words[3]) if len(words) == 4 else None
+        )
     return None

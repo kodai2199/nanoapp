@@ -29,12 +29,15 @@ def _python(code: str) -> list[str]:
     return [sys.executable, "-c", code]
 
 
-def _run_handover(tmp_path: Path, install_code: str) -> tuple[Path, Path, float, float]:
+def _run_handover(
+    tmp_path: Path, install_code: str, restore_code: str = "pass"
+) -> tuple[Path, Path, float, float]:
     """Start the script behind a sleeper; return (logs, marker, sleeper end, install time)."""
     logs = tmp_path / "logs"
     marker = tmp_path / "launched.txt"
     ended = tmp_path / "sleeper-ended.txt"
     installed = tmp_path / "install-ran.txt"
+    restored = tmp_path / "restore-ran.txt"
     sleeper = subprocess.Popen(
         _python(
             "import time, pathlib; time.sleep(1.5); "
@@ -52,6 +55,11 @@ def _run_handover(tmp_path: Path, install_code: str) -> tuple[Path, Path, float,
             "import time, pathlib; "
             f"pathlib.Path({str(installed)!r}).write_text(str(time.time())); "
             f"{install_code}"
+        ),
+        restore=_python(
+            "import pathlib; "
+            f"pathlib.Path({str(restored)!r}).write_text('back'); print('restoring'); "
+            f"{restore_code}"
         ),
         launch=_python(
             f"import pathlib; pathlib.Path({str(marker)!r}).write_text('up')"
@@ -99,7 +107,7 @@ def test_a_failed_install_says_so_with_its_exit_code_and_still_launches(
     assert installed >= ended
     assert (logs / "update-outcome.txt").read_text(
         encoding="utf-8-sig"
-    ).splitlines() == ["failed 0.8.0 3"]
+    ).splitlines() == ["failed 0.8.0 3 restored"]
     assert "no such package" in (logs / "update.log").read_text(encoding="utf-8-sig")
     assert marker.exists()
     outcome = updates.read_outcome(logs)
@@ -115,6 +123,7 @@ def test_an_ended_pid_does_not_hold_the_script_back(tmp_path: Path) -> None:
         work=tmp_path / "work",
         pid=2**22 + 12345,  # no such process
         install=_python("print('x')"),
+        restore=_python("print('never')"),
         launch=_python(
             f"import pathlib; pathlib.Path({str(marker)!r}).write_text('up')"
         ),
@@ -127,3 +136,30 @@ def test_an_ended_pid_does_not_hold_the_script_back(tmp_path: Path) -> None:
         "ok",
         "1.0.0",
     ]
+
+
+def test_a_failed_install_runs_restore_and_says_restored(tmp_path: Path) -> None:
+    logs, marker, _, _ = _run_handover(tmp_path, "raise SystemExit(3)", "pass")
+    line = (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").splitlines()
+    assert line == ["failed 0.8.0 3 restored"]
+    assert (tmp_path / "restore-ran.txt").read_text(encoding="utf-8") == "back"
+    assert "restoring" in (logs / "update.log").read_text(encoding="utf-8-sig")
+    assert marker.exists()
+    outcome = updates.read_outcome(logs)
+    assert outcome is not None
+    assert (outcome.ok, outcome.restored) == (False, True)
+
+
+def test_a_failed_restore_says_not_restored_and_still_launches(tmp_path: Path) -> None:
+    logs, marker, _, _ = _run_handover(
+        tmp_path, "raise SystemExit(3)", "raise SystemExit(4)"
+    )
+    line = (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").splitlines()
+    assert line == ["failed 0.8.0 3 not-restored"]
+    assert (tmp_path / "restore-ran.txt").exists()
+    assert marker.exists()
+
+
+def test_a_good_install_does_not_run_restore(tmp_path: Path) -> None:
+    _run_handover(tmp_path, "pass")
+    assert not (tmp_path / "restore-ran.txt").exists()

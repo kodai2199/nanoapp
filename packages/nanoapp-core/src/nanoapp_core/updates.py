@@ -27,8 +27,9 @@ from pathlib import Path
 REPO = "kodai2199/nanoapp"
 WINGET_ID = "NanoApp"  # settled with the winget manifest in step 8
 RELEASES_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
-_TAG = re.compile(r"v\d+(\.\d+)*")
-_VERSION = re.compile(r"\d+(\.\d+)*")
+_TAG = re.compile(r"v[0-9]+(\.[0-9]+)*")
+_VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
+_HEADER = "== update to {} =="
 _WAIT_SECONDS = 120
 _WHEELS = ("nanoapp", "nanoapp-core", "nanoapp-sdk")
 _REASON_LINES = 20
@@ -75,13 +76,22 @@ class Outcome:
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:
-    """``"v0.7.0"`` or ``"0.7.0"`` as ``(0, 7, 0)``; None for anything else (pre-releases too)."""
+    """``"v0.7.0"`` or ``"0.7.0"`` as ``(0, 7, 0)``; None for anything else (pre-releases, and
+    digits that are not ASCII, too). Compare versions through ``_key``: ``(1, 0)`` is ``(1, 0, 0)``."""
     text = text.strip()
     if text[:1] == "v":
         text = text[1:]
     if not _VERSION.fullmatch(text):
         return None
     return tuple(int(part) for part in text.split("."))
+
+
+def _key(version: tuple[int, ...]) -> tuple[int, ...]:
+    """``version`` without its trailing zeros, so that ``1.0`` and ``1.0.0`` compare equal."""
+    parts = list(version)
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
 
 
 # -- release check (R8) -----------------------------------------------------------------------
@@ -117,7 +127,7 @@ def newest(releases: list[dict]) -> Release | None:
             continue
         url = item.get("html_url")
         release = Release(tag[1:], tag, url if isinstance(url, str) else "")
-        if best is None or version > best[0]:
+        if best is None or _key(version) > _key(best[0]):
             best = (version, release)
     return best[1] if best else None
 
@@ -163,7 +173,8 @@ def check(
 ) -> Release | None:
     """The newest release when it is newer than ``current`` and not dismissed, else None.
 
-    Asks GitHub at most once a day; any failure keeps the last answer and raises nothing.
+    Asks GitHub at most once a day (a day with an answer; a failed ask is tried again at the next
+    start); any failure keeps the last answer and raises nothing.
     """
     state = _read_state(state_file)
     if _text(state, "day") != today.isoformat():
@@ -176,18 +187,18 @@ def check(
             failed = True
         else:
             failed = False
-        state["day"] = today.isoformat()
-        if not failed:
+        if not failed:  # a failure does not use up the day: the next start asks again
+            state["day"] = today.isoformat()
             state["version"] = found.version if found else ""
             state["tag"] = found.tag if found else ""
             state["url"] = found.url if found else ""
-        _write_state(state_file, state)
+            _write_state(state_file, state)
     version = _text(state, "version")
     latest, mine = parse_version(version), parse_version(current)
-    if latest is None or mine is None or latest <= mine:
+    if latest is None or mine is None or _key(latest) <= _key(mine):
         return None
     dismissed = parse_version(_text(state, "dismissed"))
-    if dismissed is not None and latest <= dismissed:
+    if dismissed is not None and _key(latest) <= _key(dismissed):
         return None
     return Release(version, _text(state, "tag"), _text(state, "url"))
 
@@ -351,8 +362,14 @@ def install_command(uv: str, requirements: Path, constraints: Path) -> list[str]
     ]
 
 
+_PS_QUOTES = (
+    "'\u2018\u2019\u201a\u201b"  # PowerShell reads all of these as a single quote
+)
+
+
 def _ps(text: str) -> str:
-    return "'" + text.replace("'", "''") + "'"
+    """``text`` as a PowerShell single-quoted string: every quote character doubled."""
+    return "'" + "".join(c + c if c in _PS_QUOTES else c for c in text) + "'"
 
 
 def _powershell(
@@ -362,6 +379,7 @@ def _powershell(
     launch: list[str],
     logs: Path,
     version: str,
+    wait: int,
 ) -> str:
     log = _ps(str(logs / "update.log"))
     outcome = _ps(str(logs / "update-outcome.txt"))
@@ -386,8 +404,13 @@ def _powershell(
     return "\n".join(
         [
             "$ErrorActionPreference = 'Continue'",
-            f"Wait-Process -Id {pid} -Timeout {_WAIT_SECONDS} -ErrorAction SilentlyContinue",
+            f"Wait-Process -Id {pid} -Timeout {wait} -ErrorAction SilentlyContinue",
             f"New-Item -ItemType Directory -Force -Path {_ps(str(logs))} | Out-Null",
+            f"if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{",
+            f"    Set-Content -Path {outcome} -Value {_ps('skipped ' + version + ' busy')} -Encoding ascii",
+            "    exit",
+            "}",
+            f"{_ps(_HEADER.format(version))} | Out-File -FilePath {log} -Append -Encoding utf8",
             *run(install, "$code"),
             "if ($code -eq 0) {",
             f"    $line = {_ps('ok ' + version)}",
@@ -414,6 +437,7 @@ def _shell(
     launch: list[str],
     logs: Path,
     version: str,
+    wait: int,
 ) -> str:
     log = shlex.quote(str(logs / "update.log"))
     outcome = shlex.quote(str(logs / "update-outcome.txt"))
@@ -422,11 +446,16 @@ def _shell(
         [
             "#!/bin/sh",
             "n=0",
-            f"while kill -0 {pid} 2>/dev/null && [ $n -lt {_WAIT_SECONDS} ]; do",
+            f"while kill -0 {pid} 2>/dev/null && [ $n -lt {wait} ]; do",
             "    sleep 1",
             "    n=$((n + 1))",
             "done",
             f"mkdir -p {shlex.quote(str(logs))}",
+            f"if kill -0 {pid} 2>/dev/null; then",
+            f"    echo {shlex.quote('skipped ' + version + ' busy')} > {outcome}",
+            "    exit 0",
+            "fi",
+            f"echo {shlex.quote(_HEADER.format(version))} >> {log}",
             f"{shlex.join(install)} >> {log} 2>&1",
             "code=$?",
             'if [ "$code" -eq 0 ]; then',
@@ -453,10 +482,14 @@ def write_handover(
     logs: Path,
     version: str,
     system: str | None = None,
+    wait_seconds: int = _WAIT_SECONDS,
 ) -> Path:
     """Write the hand-over script into ``work`` and return its path (not started).
 
-    When ``install`` fails the script runs ``restore`` and the outcome line says whether it worked.
+    The script waits up to ``wait_seconds`` for the app (``pid``) to end; if it is still there it
+    installs nothing, relaunches nothing and says ``skipped <version> busy``. When ``install``
+    fails the script runs ``restore`` and the outcome line says whether it worked. Each run starts
+    its part of the log with a ``== update to <version> ==`` line.
     """
     system = system or current_system()
     work.mkdir(parents=True, exist_ok=True)
@@ -464,14 +497,14 @@ def write_handover(
         script = work / "update.ps1"
         # A byte-order mark so Windows PowerShell 5.1 reads non-ASCII paths as UTF-8.
         script.write_text(
-            _powershell(pid, install, restore, launch, logs, version),
+            _powershell(pid, install, restore, launch, logs, version, wait_seconds),
             encoding="utf-8-sig",
             newline="\r\n",
         )
     else:
         script = work / "update.sh"
         script.write_text(
-            _shell(pid, install, restore, launch, logs, version),
+            _shell(pid, install, restore, launch, logs, version, wait_seconds),
             encoding="utf-8",
             newline="\n",
         )
@@ -492,41 +525,58 @@ def start_handover(script: Path) -> None:
             "-File",
             str(script),
         ]
-        flags = (
-            subprocess.DETACHED_PROCESS
-            | subprocess.CREATE_NEW_PROCESS_GROUP
-            | subprocess.CREATE_NO_WINDOW
-        )
-        extra: dict = {"creationflags": flags}
+        # CREATE_NO_WINDOW conflicts with DETACHED_PROCESS, so it is not used. Leaving the app's
+        # job lets the script survive the app being closed; a job that forbids it is retried.
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        attempts: list[dict] = [
+            {"creationflags": flags | subprocess.CREATE_BREAKAWAY_FROM_JOB},
+            {"creationflags": flags},
+        ]
     else:
         command = ["/bin/sh", str(script)]
-        extra = {"start_new_session": True}
-    subprocess.Popen(
-        command,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-        **extra,
-    )
+        attempts = [{"start_new_session": True}]
+    for number, extra in enumerate(attempts, 1):
+        try:
+            subprocess.Popen(
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                **extra,
+            )
+        except OSError:
+            if number == len(attempts):
+                raise
+        else:
+            return
 
 
 # -- at the next start ------------------------------------------------------------------------
 
 
 def read_outcome(logs: Path) -> Outcome | None:
-    """How the last hand-over went, told once: the file is renamed to ``update-outcome.read``."""
+    """How the last hand-over went, told once: the file is renamed to ``update-outcome.read``
+    once it has been understood (a line that does not parse is left where it is)."""
     path = logs / "update-outcome.txt"
     try:
         words = path.read_text(encoding="utf-8-sig").split()
     except OSError, ValueError:
         return None
-    try:
-        os.replace(path, path.with_suffix(".read"))
-    except OSError:
-        pass
+    outcome = _parse_outcome(words, logs)
+    if outcome is not None:
+        try:
+            os.replace(path, path.with_suffix(".read"))
+        except OSError:
+            pass
+    return outcome
+
+
+def _parse_outcome(words: list[str], logs: Path) -> Outcome | None:
     if len(words) == 2 and words[0] == "ok":
         return Outcome(True, words[1], "")
+    if len(words) == 3 and words[0] == "skipped" and words[2] == "busy":
+        return Outcome(False, words[1], "the app did not close", None)
     restored = {"restored": True, "not-restored": False}
     if (
         words[:1] == ["failed"]
@@ -534,14 +584,26 @@ def read_outcome(logs: Path) -> Outcome | None:
         and words[2].lstrip("-").isdigit()
         and (len(words) == 3 or words[3] in restored)
     ):
-        try:
-            lines = (logs / "update.log").read_text(
-                encoding="utf-8-sig", errors="replace"
-            )
-        except OSError:
-            lines = ""
-        tail = "\n".join(lines.splitlines()[-_REASON_LINES:])
         return Outcome(
-            False, words[1], tail, restored.get(words[3]) if len(words) == 4 else None
+            False,
+            words[1],
+            _last_run_tail(logs),
+            restored.get(words[3]) if len(words) == 4 else None,
         )
     return None
+
+
+def _last_run_tail(logs: Path) -> str:
+    """The last lines of the update log, from the header of the last run on."""
+    try:
+        text = (logs / "update.log").read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+    lines = text.splitlines()
+    for number in range(len(lines) - 1, -1, -1):
+        if lines[number].strip().startswith("== update to ") and lines[
+            number
+        ].strip().endswith(" =="):
+            lines = lines[number + 1 :]
+            break
+    return "\n".join(lines[-_REASON_LINES:])

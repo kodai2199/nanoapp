@@ -181,12 +181,14 @@ Module {
         Property { name: "isDefault"; type: "bool"; notify: "dataFolderChanged"; index: 3; isReadonly: true }
         Property { name: "showSimulated"; type: "bool"; notify: "showSimulatedChanged"; index: 4; isReadonly: true }
         Property { name: "queueNotifications"; type: "bool"; notify: "queueNotificationsChanged"; index: 5; isReadonly: true }
-        Property { name: "exportCsv"; type: "bool"; notify: "exportCsvChanged"; index: 6 }
-        Property { name: "exportPng"; type: "bool"; notify: "exportPngChanged"; index: 7 }
+        Property { name: "introSeen"; type: "bool"; notify: "introSeenChanged"; index: 6; isReadonly: true }
+        Property { name: "exportCsv"; type: "bool"; notify: "exportCsvChanged"; index: 7 }
+        Property { name: "exportPng"; type: "bool"; notify: "exportPngChanged"; index: 8 }
         Signal { name: "dataFolderChanged" }
         Signal { name: "problemChanged" }
         Signal { name: "showSimulatedChanged" }
         Signal { name: "queueNotificationsChanged" }
+        Signal { name: "introSeenChanged" }
         Signal { name: "exportCsvChanged" }
         Signal { name: "exportPngChanged" }
         Method {
@@ -197,6 +199,7 @@ Module {
             name: "setQueueNotifications"
             Parameter { name: "value"; type: "bool" }
         }
+        Method { name: "markIntroSeen" }
         Method { name: "refreshProblem" }
         Method {
             name: "setDataFolder"

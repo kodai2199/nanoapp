@@ -68,6 +68,7 @@ class Settings(Bridge):
     problemChanged = Signal()
     showSimulatedChanged = Signal()
     queueNotificationsChanged = Signal()
+    introSeenChanged = Signal()
     exportCsvChanged = Signal()
     exportPngChanged = Signal()
 
@@ -107,6 +108,10 @@ class Settings(Bridge):
         bool,
         lambda self: self._context.settings.queue_notifications,
         notify=queueNotificationsChanged,
+    )
+    # Whether the opening animation has been shown once; `markIntroSeen` sets it.
+    introSeen = Property(
+        bool, lambda self: self._context.settings.intro_seen, notify=introSeenChanged
     )
 
     def _exports(self) -> tuple[str, ...]:
@@ -193,6 +198,23 @@ class Settings(Bridge):
             self._os_failed(error)
             return
         self.queueNotificationsChanged.emit()
+
+    @Slot()
+    @guarded()
+    def markIntroSeen(self) -> None:
+        """Remember the opening animation was shown; saved in app settings first. A save
+        that fails changes nothing and says ``failed``."""
+        settings = self._context.settings
+        if settings.intro_seen:
+            return
+        settings.intro_seen = True
+        try:
+            save_settings(self._context.folders.settings, settings)
+        except OSError as error:
+            settings.intro_seen = False
+            self._os_failed(error)
+            return
+        self.introSeenChanged.emit()
 
     @Slot()
     @guarded()

@@ -43,6 +43,10 @@ COMPONENTS: dict[str, str] = {
         " AppShadow { target: r } } }"
     ),
     "AppMark": "AppMark { }",
+    "AppWindowButtons": "AppWindowButtons { x: 400 }",
+    "AppDragArea": "AppDragArea { anchors.fill: parent }",
+    "AppResizeFrame": "AppResizeFrame { }",
+    "AppSplash": "AppSplash { full: false; ready: false }",
     "AppAvatar": 'AppAvatar { initials: "AR"; tone: "accent" }',
     "AppKey": 'AppKey { text: "Ctrl" }',
     "AppKeys": 'AppKeys { keys: ["Ctrl ,"] }',

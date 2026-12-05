@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Logo, loader and startup</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+<h1>Logo, loader and startup</h1>
+<p>A new mark for nanoapp: a lowercase <i>n</i> lit on a 5 × 5 dot lattice, on a dark tile. The same
+design drives the app icon, the busy indicator that replaces the spinner and a startup animation. The
+design is parametric: one file holds it, everything else is generated from it or reads what was
+generated.</p>
+</header>
+
+<section class="space-y-3">
+<h2>Today</h2>
+<ul>
+<li><code>AppMark.qml</code>: an accent square with a white V-shaped transfer curve (side bar, gallery).</li>
+<li><code>AppBusy.qml</code>: a turning three-quarter ring (buttons, state dots, gallery and every loading state).</li>
+<li>No window icon, no startup screen. Fonts: Inter only.</li>
+</ul>
+</section>
+
+<section class="space-y-3">
+<h2>The design</h2>
+<ul>
+<li><b>Lattice.</b> <code>grid</code> × <code>grid</code> dots (5) on a 130-unit square: padding 25, step
+<code>80 / (grid − 1)</code>. Tile corner radius 28. A lit dot has radius 6.5, an unlit one 4.</li>
+<li><b>Glyph.</b> The lit dots as (column, row) in stroke order:
+(0,4) (0,3) (0,2) (0,1) (1,1) (2,1) (3,1) (4,2) (4,3) (4,4). The order is the order of every animation.</li>
+<li><b>Brightness, mode <code>scan</code>.</b> Like a scanned image. A seeded generator (seed 7)
+gives each dot, row by row then column by column, one draw <code>u</code> in [0, 1). A lit dot's
+opacity is 1 for the first and last dot of the stroke and <code>0.76 + 0.24 u</code> otherwise, and its
+radius is <code>5.4 + 1.4 × opacity</code>. An unlit dot's opacity is <code>0.06 + 0.24 u</code>.
+Other modes: <code>flat</code> (lit 1, unlit 0.22) and <code>halo</code> (lit 1; an unlit dot next to a
+lit one, diagonals included, 0.36; the rest 0.10).</li>
+<li><b>Palette <code>ink</code>.</b> Tile <code>#12151c</code>, dots <code>#5eead4</code>, splash background
+<code>#0a0c11</code>, word <code>#e8ecf2</code> ("nano", weight 500), word muted <code>#8b95a5</code>
+("app", weight 300). The palette does not follow light and dark: the mark is a brand object.</li>
+<li><b>Wordmark.</b> "nanoapp" in Space Grotesk (SIL OFL 1.1, the variable file, shipped in
+<code>src/nanoapp/fonts/</code>), letter spacing −1 at 46 px.</li>
+</ul>
+</section>
+
+<section class="space-y-3">
+<h2>What changes</h2>
+<h3>One source, generated outputs</h3>
+<ul>
+<li><code>src/nanoapp/logo.json</code> holds the design above: palette (named, with the colours), mode,
+seed, grid, glyph, geometry, font, and the timings below. Hand-edited; the only place a logo value is
+written.</li>
+<li><code>src/nanoapp/logo.py</code>, standard library only, no Qt: reads it, computes the dots
+(position, radius, opacity, stroke index or −1) and writes SVG text and the QML singleton text.
+The random generator is the module's own (a fixed integer hash), so the output is the same on every
+system and Python.</li>
+<li><code>scripts/logo.py</code> writes the outputs; <code>--check</code> changes nothing and exits 1 if
+any is out of date (a CI step next to the translations and bridge types):
+<ul>
+<li><code>src/nanoapp/qml/NanoApp/Theme/LogoSpec.qml</code>, a <code>pragma Singleton</code> holding
+the dots and colours and timings as values (QML computes no noise).</li>
+<li><code>src/nanoapp/brand/</code>: <code>mark.svg</code> (tile, scan), <code>mark-flat.svg</code>
+(tile, flat: favicons and 16 px), <code>glyph.svg</code> (no tile, dots in <code>currentColor</code>).</li>
+</ul></li>
+<li>The window icon is <code>brand/mark.svg</code>.</li>
+</ul>
+<h3>The mark</h3>
+<p><code>AppMark</code> draws the tile and the dots from <code>LogoSpec</code> at <code>size</code>
+(still <code>Theme.markSize</code> by default): the scan dots from 48 px up, the flat dots below, where
+the noise would only blur. Same name and API, so the side bar keeps it.</p>
+<h3>LogoSpec.qml</h3>
+<p>Generated; read-only properties: the colours <code>tile dot splash word wordMuted</code>,
+<code>fontFamily wordStrong wordLight</code>, the geometry <code>box grid tileRadius wordSize
+wordSpacing splashMark settleOffset</code>, <code>strokeCount</code>, the dots <code>dots</code> (the
+logo's mode) and <code>flatDots</code>, each a list of <code>{x, y, r, opacity, stroke}</code> in box
+units, and the timings in ms <code>loaderPeriod settleMin settleMax settleDelay slideAt slideDuration
+letterAt letterStep letterDuration hold</code>.</p>
+<h3>The busy indicator</h3>
+<p><code>AppBusy</code> keeps its API (<code>running</code>, <code>color</code>, <code>size</code>) and
+draws the glyph with no tile in <code>color</code>, unlit dots at 0.14 of it. It loops with period
+<code>loaderPeriod</code> (1.8 s):</p>
+<ul>
+<li><b>build</b> (size ≥ 32): lit dot <i>i</i> of the stroke fades in over 0.05 of the period starting at
+<code>0.045 i</code>, with a pop (radius up to 1.3 ×, a half sine over 0.12), holds, and fades out
+over 0.06 starting at <code>0.6 + 0.03 i</code>.</li>
+<li><b>trace</b> (size &lt; 32): a head runs along the stroke over <code>N + 3</code> slots per period
+(N lit dots); dot <i>i</i> at distance <i>d</i> behind the head has brightness
+<code>max(0, 1 − d / 4)</code> and the head itself grows up to 1.3 ×.</li>
+</ul>
+<p>Off between them: a dot's opacity is <code>0.14 + v × (1 − 0.14)</code> for brightness <i>v</i>.
+Not running means not visible, as today.</p>
+<h3>The startup</h3>
+<p><code>AppSplash</code> covers the window over the splash background: the mark (96 px) centred, the
+wordmark beside it. It runs in two ways:</p>
+<ul>
+<li><b>Full</b>, on every start while <code>intro</code> in <code>logo.json</code> is <code>"always"</code> (LogoSpec <code>introAlways</code>); with <code>"first"</code>, only the first time the app ever starts (the app setting <code>intro_seen</code> is false):
+the settle (each dot comes from a random offset up to ±30 units at a quarter of its opacity and
+scale 0.6, 1000–1500 ms, delays up to 250 ms, easing out), then at 1650 ms the mark slides from the
+centre to its place left of the word over 650 ms, and the letters rise 10 units and fade in, 380 ms
+each, the first at 1800 ms and each next 60 ms later. Held 400 ms, then the splash fades out over
+<code>Theme.durationNormal</code>. At the end <code>intro_seen</code> is saved as true.</li>
+<li><b>Short</b>, every later start: the settled mark and the word, as long as the window is not ready,
+then the same fade. Ready is the first frame after the main window completed; there is no minimum
+time.</li>
+</ul>
+<p>A click or a key during the full run skips to the fade (and still saves <code>intro_seen</code>). The
+splash runs only when the app is started from <code>main()</code> without <code>--check</code>: tests,
+shots and the gallery never see it.</p>
+</section>
+
+<section class="space-y-3">
+<h2>Requirements</h2>
+<ol>
+<li>R1. Every logo value is in <code>logo.json</code>; <code>scripts/logo.py --check</code> passes in CI.</li>
+<li>R2. <code>logo.py</code> imports the standard library only and gives identical bytes on every system.</li>
+<li>R3. <code>AppMark</code> and <code>AppBusy</code> keep their names and properties; every place that
+uses them is unchanged.</li>
+<li>R4. QML computes no noise; it reads <code>LogoSpec</code>. qmllint has no warnings.</li>
+<li>R5. <code>intro_seen</code> is an app setting (core <code>settings.py</code>, written only when
+true, like <code>queue_notifications</code> is only when false); the Settings bridge shows it as
+<code>introSeen</code> and saves it with <code>markIntroSeen()</code>. A save that fails is logged and
+changes nothing else.</li>
+<li>R6. <code>fonts.load()</code> also adds Space Grotesk; if it is missing the wordmark falls back to the
+app font with one warning, and the function's result (Inter or "") is unchanged.</li>
+<li>R7. Tests start no splash; no test waits on the splash's timings.</li>
+</ol>
+</section>
+
+<section class="space-y-3">
+<h2>Decisions</h2>
+<ul>
+<li>The logo replaces the transfer-curve mark; the old one is dropped, not kept as a variant.</li>
+<li>Generated files are committed and checked in CI, as <code>bridge.qmltypes</code> and the
+translations are.</li>
+<li>The brand palette is fixed (ink) and does not change with the scheme; the busy indicator takes its
+colour from where it is used, as before.</li>
+<li>No native splash before Qt starts: the splash can only show once the window exists.</li>
+</ul>
+</section>
+
+</main>
+</body>
+</html>

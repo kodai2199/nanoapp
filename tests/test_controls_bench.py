@@ -103,7 +103,7 @@ def animators(root: Any) -> list[Any]:
         if checked_object(found, "an animator")
         .metaObject()
         .className()
-        .startswith("QQuickRotationAnimator")
+        .startswith("QQuickNumberAnimation")
     ]
 
 

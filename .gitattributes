@@ -2,3 +2,6 @@
 src/nanoapp/i18n/*.ts text eol=lf
 src/nanoapp/i18n/*.qm binary
 src/nanoapp/qml/NanoApp/Bridge/* text eol=lf
+src/nanoapp/qml/NanoApp/Theme/LogoSpec.qml text eol=lf
+src/nanoapp/brand/* text eol=lf
+src/nanoapp/fonts/*.ttf binary

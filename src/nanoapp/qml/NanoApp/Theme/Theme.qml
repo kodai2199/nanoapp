@@ -126,6 +126,19 @@ QtObject {
     readonly property int contentMaxWidth: 1280
     readonly property int windowMinWidth: 960
     readonly property int windowMinHeight: 600
+    // Own title bar (the window draws its frame): the window binds `ownFrame` and the two insets,
+    // like `scheme`. Right: the window buttons' width (0 on macOS); left: room for the traffic
+    // lights (0 with our frame).
+    property bool ownFrame: false
+    property int titleInsetLeft: 0
+    property int titleInsetRight: 0
+    readonly property int titleBarHeight: 40
+    readonly property int windowButtonWidth: 46
+    // The window buttons' glyphs: thin, on a 10 px grid, like the system's.
+    readonly property int windowGlyph: 10
+    readonly property int trafficLightsWidth: 72
+    readonly property int resizeEdge: 6
+    readonly property int resizeCorner: 12
     // Width of every segmented switch of the settings sheet: they share one right edge.
     readonly property int settingChoiceWidth: 216
     readonly property int shadowOffset: 12

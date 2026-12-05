@@ -7,7 +7,7 @@ QtObject {
     // The system the labels are for; a test sets it to pretend another one. The app's Ctrl is the
     // Command key on macOS (Qt swaps the two there), so the caps say so.
     property string system: Qt.platform.os
-    readonly property string ctrl: system === "osx" ? "⌘" : qsTr("Ctrl")
+    readonly property string ctrl: system === "osx" || system === "macos" ? "⌘" : qsTr("Ctrl")
     readonly property string enter: "↵"
     readonly property string slash: "/"
     readonly property string l: qsTr("L")

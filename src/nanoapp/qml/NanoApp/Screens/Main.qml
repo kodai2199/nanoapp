@@ -12,7 +12,15 @@ import NanoApp.Bridge
 ApplicationWindow {
     id: win
 
+    // Set by `app.main` (not by tests and pictures): show the startup screen over the window.
+    property bool splash: false
+    // The window drew a frame: the startup screen may go.
+    property bool drawn: false
     readonly property bool inProject: Shell.project !== ""
+    // The window draws its own title bar and frame (Windows, Linux). On macOS the system keeps the
+    // traffic lights, moving and resizing, and our content extends under its bar. The one place
+    // this is decided; `Theme` and the title bar controls follow it.
+    readonly property bool ownFrame: !(Qt.platform.os === "osx" || Qt.platform.os === "macos")
     readonly property bool overlayOpen: newUser.opened || newProject.opened || renameProject.opened || removeUser.opened
         || removeProject.opened || settings.opened || help.opened || finder.opened || menu.opened || bench.overlayOpen
         || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
@@ -506,6 +514,8 @@ ApplicationWindow {
     height: Shell.windowHeight
     minimumWidth: Theme.windowMinWidth
     minimumHeight: Theme.windowMinHeight
+    flags: win.ownFrame ? Qt.Window | Qt.FramelessWindowHint
+        : Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
     visible: true
     color: Theme.surfaceCanvas
     title: RunWords.titlePrefix(Queue.held, Run.state, Run.busy, Queue.on, Queue.position, Queue.total)
@@ -548,6 +558,22 @@ ApplicationWindow {
         target: Theme
         property: "scheme"
         value: Shell.scheme
+    }
+    Binding {
+        target: Theme
+        property: "ownFrame"
+        value: win.ownFrame
+    }
+    Binding {
+        target: Theme
+        property: "titleInsetRight"
+        value: win.ownFrame ? windowButtons.width : 0
+    }
+    // The traffic lights' room: Qt's safe area tells the bar's height, not their width, so 72.
+    Binding {
+        target: Theme
+        property: "titleInsetLeft"
+        value: win.ownFrame ? 0 : Theme.trafficLightsWidth
     }
     Binding {
         target: Theme
@@ -761,6 +787,7 @@ ApplicationWindow {
                     // The bench lives on under the other sections: a NOT safe stays on top of each of them.
                     AppBanner {
                         id: notSafeBanner
+                    rightInset: runBar.visible ? 0 : Theme.titleInsetRight
                         objectName: "notSafeBanner"
                         visible: win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
                         text: bench.notSafeBanner.text
@@ -773,6 +800,12 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
 
+                        // The whole head band across the full width (the room above the heads and
+                        // the crumb row's height), under the screens: an empty stretch of the title bar.
+                        AppDragArea {
+                            width: parent.width
+                            height: Theme.contentPadding + Theme.avatarSizeSmall + Theme.space2
+                        }
                         StartScreen {
                             id: start
                             anchors.fill: parent
@@ -1007,6 +1040,26 @@ ApplicationWindow {
         }
     }
 
+    // The window's own frame: its 1 px border, the title bar's buttons (above the frame, run
+    // bar included) and the resize handles (above both). The dialogs and the splash are in the
+    // overlay layer, over all of it.
+    Rectangle {
+        objectName: "windowBorder"
+        anchors.fill: parent
+        visible: win.ownFrame && win.visibility === Window.Windowed
+        color: Theme.clear
+        border.color: Theme.dividerStrong
+        border.width: Theme.borderWidth
+    }
+    AppWindowButtons {
+        id: windowButtons
+        visible: win.ownFrame
+        anchors.top: parent.top
+        anchors.right: parent.right
+    }
+    AppResizeFrame {
+    }
+
     NewUserDialog {
         id: newUser
         onSubmitted: name => {
@@ -1147,5 +1200,35 @@ ApplicationWindow {
         ]
         onQueryChanged: text => win.found = Finder.find(text)
         onActivated: index => win.goTo(win.found[index])
+    }
+    Connections {
+        target: win
+        enabled: win.splash && !win.drawn
+
+        function onFrameSwapped() {
+            win.drawn = true
+        }
+    }
+    // Above everything: the first start plays the whole opening, every later one shows the mark until the
+    // window is ready. In the overlay layer, so a dialog the start opens (a first user) stays under it.
+    Loader {
+        id: splashLoader
+        objectName: "splashLoader"
+
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: 1000
+        active: win.splash
+        // An empty loader is not a popup: tests count the visible children of the overlay.
+        visible: active
+        sourceComponent: AppSplash {
+            full: LogoSpec.introAlways || !Settings.introSeen
+            ready: win.drawn
+            onFinished: {
+                if (full)
+                    Settings.markIntroSeen()
+                splashLoader.active = false
+            }
+        }
     }
 }

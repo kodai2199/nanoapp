@@ -54,15 +54,9 @@ def _resolved(path: Path) -> Path:
         return Path(path)
 
 
-def _version_key(tag: str) -> tuple[int, ...]:
-    """The numbers in a tag ("v1.10.2" is (1, 10, 2)); empty for a tag with none."""
-    return tuple(int(part) for part in re.findall(r"\d+", tag))
-
-
 def newest_tag(tags: list[str]) -> str:
-    """The highest of `tags` by its numbers ("" for none that has one)."""
-    numbered = [tag for tag in tags if _version_key(tag)]
-    return max(numbered, key=lambda tag: (_version_key(tag), tag), default="")
+    """The highest release tag of `tags` ("" for none: `v1.3-rc1` or `latest` are not releases)."""
+    return sources.newest_tag(tags)
 
 
 def _acting(action: str) -> Callable:
@@ -591,6 +585,6 @@ def _newer_tags(
         except SourceError as error:
             problems.append((error.code, error.detail))
             continue
-        if newest and _version_key(newest) > _version_key(own):
+        if newest and (sources.tag_key(newest) or ()) > (sources.tag_key(own) or ()):
             found[str(source.path)] = newest
     return found, problems

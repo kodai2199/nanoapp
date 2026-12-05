@@ -9,10 +9,12 @@ Git is run as a process with no shell, no prompt and a time limit.
 
 from __future__ import annotations
 
-import json
 import os
+import re
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import tomllib
 from collections.abc import Callable
@@ -29,6 +31,7 @@ __all__ = [
     "forget",
     "git_command",
     "hide",
+    "newest_tag",
     "read",
     "record_path",
     "remove",
@@ -124,7 +127,12 @@ def add_git(
         dest = plugins_dir / name
         if dest.exists():
             raise SourceError("exists", f"{dest} already exists.")
-        shutil.move(str(clone), str(dest))
+        try:
+            os.rename(clone, dest)  # never into a folder that appeared since the check
+        except OSError as error:
+            if dest.exists():
+                raise SourceError("exists", f"{dest} already exists.") from error
+            raise
         moved = dest
         source = Source("git", dest, url, ref)
         _write(settings, [*read(settings), source])
@@ -155,10 +163,11 @@ def update(
 ) -> Source:
     """Fetch a Git plugin and check out its newest tag (or its branch's head).
 
-    When anything fails the previous commit is checked out again. The plugin's environment is
-    for the caller to prepare again.
+    The record decides what is updated, not ``source``. The clone is the app's own: the checkouts
+    use ``--force``, so any edit made inside it is discarded. When anything fails the previous
+    commit is checked out again. The plugin's environment is for the caller to prepare again.
     """
-    _need_git(settings, source, shipped)
+    source = _need_git(settings, source, shipped)
     folder = source.path
     _refuse_in_use(folder, in_use)
     before = _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
@@ -197,8 +206,12 @@ def remove(
     in_use: Callable[[str], bool] | None = None,
     shipped: Path | None = None,
 ) -> None:
-    """Move a Git plugin's clone to the trash (``trash`` says whether it worked) and drop its record."""
-    _need_git(settings, source, shipped)
+    """Move a Git plugin's clone to the trash (``trash`` says whether it worked) and drop its record.
+
+    The record decides what is trashed, not ``source``: only a ``git`` record whose folder is
+    inside ``<settings>/plugins`` is a clone of the app's.
+    """
+    source = _need_git(settings, source, shipped)
     _refuse_in_use(source.path, in_use)
     if source.path.exists():
         done, detail = trash(source.path)
@@ -286,12 +299,19 @@ def _refuse_shipped(source: Source, shipped: Path | None) -> None:
         )
 
 
-def _need_git(settings: Path, source: Source, shipped: Path | None) -> None:
+def _need_git(settings: Path, source: Source, shipped: Path | None) -> Source:
+    """The recorded entry of ``source.path``, which must be a Git clone inside the settings'
+    ``plugins`` folder; the caller's ``kind`` is never trusted."""
     _refuse_shipped(source, shipped)
-    if source.kind != "git":
-        raise SourceError("not-git", f"{source.path} is not a Git plugin.")
-    if _find(read(settings), source.path) is None or not source.path.is_dir():
+    recorded = _find(read(settings), source.path)
+    if recorded is None or not recorded.path.is_dir():
         raise SourceError("not-found", f"{source.path} is not an installed Git plugin.")
+    _refuse_shipped(recorded, shipped)
+    if recorded.kind != "git" or not _is_under(
+        recorded.path, Path(settings) / "plugins"
+    ):
+        raise SourceError("not-git", f"{source.path} is not a Git plugin.")
+    return recorded
 
 
 def _is_under(path: Path, root: Path) -> bool:
@@ -334,32 +354,104 @@ def git_command(git: str, args: list[str], cwd: Path, timeout: float) -> str:
 
 
 def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:
-    """Run git and return its standard output; ``SourceError`` when it cannot run or fails."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    """Run git and return its standard output; ``SourceError`` when it cannot run or fails.
+
+    No prompt of any kind (terminal, ssh, credential manager). Git runs in its own process group;
+    on a timeout the whole tree is killed, children that hold the pipes included.
+    """
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    if "GIT_SSH_COMMAND" not in env and "GIT_SSH" not in env:
+        env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+    group: dict = (
+        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        if sys.platform == "win32"
+        else {"start_new_session": True}
+    )
     try:
-        done = subprocess.run(
+        process = subprocess.Popen(
             [git, *args],
             cwd=cwd,
             env=env,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             encoding="utf-8",
             errors="replace",
-            timeout=timeout,
+            **group,
         )
     except FileNotFoundError as error:
         raise SourceError(
             "git-missing",
             "Git was not found; install Git to add a plugin from a repository.",
         ) from error
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as error:
+        _kill_tree(process)
         raise SourceError(
             "git-failed", f"git {args[0]} took more than {timeout:g} seconds."
         ) from error
-    if done.returncode != 0:
-        tail = (done.stderr or done.stdout or "").strip()[-_TAIL:]
+    except BaseException:
+        _kill_tree(process)
+        raise
+    if process.returncode != 0:
+        tail = (stderr or stdout or "").strip()[-_TAIL:]
         raise SourceError("git-failed", f"git {args[0]} failed: {tail}".rstrip(": "))
-    return done.stdout
+    return stdout
+
+
+def _kill_tree(process: subprocess.Popen) -> None:
+    """Kill ``process`` and everything it started, then reap it and close its pipes."""
+    try:
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                capture_output=True,
+                check=False,
+                timeout=15,
+            )
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    except OSError, subprocess.SubprocessError:
+        pass
+    try:
+        process.kill()
+    except OSError:
+        pass
+    try:
+        process.communicate(timeout=5)
+    except subprocess.TimeoutExpired, OSError, ValueError:
+        for pipe in (process.stdout, process.stderr):
+            if pipe is not None:
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+
+
+_RELEASE_TAG = re.compile(r"v?[0-9]+(\.[0-9]+)*")
+
+
+def tag_key(tag: str) -> tuple[int, ...] | None:
+    """A release tag (``v1.10.0``, ``1.2``: ASCII digits and dots) as numbers with the trailing
+    zeros dropped, so ``1.0`` equals ``1.0.0``; None for any other tag (``v1.3-rc1``, ``latest``)."""
+    if not _RELEASE_TAG.fullmatch(tag):
+        return None
+    numbers = [int(part) for part in tag.removeprefix("v").split(".")]
+    while len(numbers) > 1 and numbers[-1] == 0:
+        numbers.pop()
+    return tuple(numbers)
+
+
+def newest_tag(tags: list[str]) -> str:
+    """The highest release tag of ``tags``, compared by its numbers; "" when none is one."""
+    best = ""
+    best_key: tuple[int, ...] | None = None
+    for tag in tags:
+        key = tag_key(tag)
+        if key is not None and (best_key is None or (key, tag) > (best_key, best)):
+            best, best_key = tag, key
+    return best
 
 
 def _check_out(
@@ -388,9 +480,9 @@ def _check_out(
         else:
             raise SourceError("git-failed", f"There is no tag or branch {ref!r}.")
     else:
-        tags = _git(git, ["tag", "--sort=-v:refname"], folder, timeout).split()
-        if tags:
-            target = f"refs/tags/{tags[0]}"
+        newest = newest_tag(_git(git, ["tag", "--list"], folder, timeout).split())
+        if newest:
+            target = f"refs/tags/{newest}"
         elif remote:
             target = "refs/remotes/origin/HEAD"
         else:
@@ -466,14 +558,49 @@ def _write(settings: Path, sources: list[Source]) -> None:
         lines.append(f"hidden = {'true' if source.hidden else 'false'}")
         blocks.append("\n".join(lines))
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(RECORD_FILE + ".tmp")
-    temp.write_text("\n\n".join(blocks) + ("\n" if blocks else ""), encoding="utf-8")
-    os.replace(temp, path)
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".plugins-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n\n".join(blocks) + ("\n" if blocks else ""))
+        os.replace(name, path)
+    except BaseException:
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+        raise
+
+
+_ESCAPES = {
+    '"': '\\"',
+    "\\": "\\\\",
+    "\b": "\\b",
+    "\t": "\\t",
+    "\n": "\\n",
+    "\f": "\\f",
+    "\r": "\\r",
+}
 
 
 def _quote(text: str) -> str:
-    """A TOML basic string (JSON's escapes, all ASCII, are valid there)."""
-    return json.dumps(text, ensure_ascii=True)
+    """A TOML basic string, all ASCII: control characters (DEL too) and everything above ASCII
+    escaped, a character beyond the BMP as one ``\\UXXXXXXXX`` (never a surrogate pair). A lone
+    surrogate (not a Unicode character, TOML has none) becomes U+FFFD."""
+    out = ['"']
+    for char in text:
+        code = ord(char)
+        if char in _ESCAPES:
+            out.append(_ESCAPES[char])
+        elif 0x20 <= code < 0x7F:
+            out.append(char)
+        elif 0xD800 <= code <= 0xDFFF:
+            out.append("\\uFFFD")
+        elif code <= 0xFFFF:
+            out.append(f"\\u{code:04X}")
+        else:
+            out.append(f"\\U{code:08X}")
+    out.append('"')
+    return "".join(out)
 
 
 def _remove_tree(folder: Path) -> None:

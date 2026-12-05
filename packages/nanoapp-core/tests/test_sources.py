@@ -1,8 +1,11 @@
 """Plugin sources: the record `plugins.toml`, add from a folder or Git, update, remove, forget, hide."""
 
+import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -593,3 +596,213 @@ def test_remove_is_for_git_plugins_and_never_for_shipped_ones(
             shipped=shipped,
         )
     assert error.value.code == "shipped"
+
+
+# --- review fixes (M7) ------------------------------------------------------------------
+
+
+def test_a_path_with_a_non_bmp_character_and_a_delete_character_round_trips(
+    settings: Path, tmp_path: Path
+) -> None:
+    folder = make_plugin(tmp_path / "\U0001f600lab\x7f\x01x")
+    sources.add_folder(settings, folder)
+    text = sources.record_path(settings).read_text(encoding="utf-8")
+    assert "\\U0001F600" in text and "\\ud83d" not in text.lower()
+    assert "\x7f" not in text
+    assert sources.read(settings) == [Source("folder", folder)]
+
+
+@pytest.mark.parametrize(
+    "tags, expected",
+    [
+        (["v1.0", "v1.3.0-rc1", "latest", "nightly"], "v1.0"),
+        (["v1.9.0", "v1.10.0", "1.2"], "v1.10.0"),
+        (["v1.0", "v01.0.1", "v1.0.0"], "v01.0.1"),
+        (["latest", "nightly", "v1.0-rc1", "v١.0"], ""),
+        ([], ""),
+    ],
+)
+def test_newest_tag_takes_only_numbered_tags_and_compares_numerically(
+    tags: list[str], expected: str
+) -> None:
+    assert sources.newest_tag(tags) == expected
+
+
+@needs_git
+def test_a_tag_that_is_not_a_version_is_never_the_newest(
+    settings: Path, remote: Remote
+) -> None:
+    remote.release("v1.3.0-rc1", text="rc")
+    remote.release("latest", text="latest")
+    remote.release("v1.10.0", text="ten")
+    remote.release("v1.9.0", text="nine")
+    remote.release("nightly", text="nightly")
+    added = sources.add_git(settings, remote.url)
+    assert (added.path / "notes.txt").read_text(encoding="utf-8") == "ten"
+
+
+@needs_git
+def test_a_repository_with_only_odd_tags_takes_the_default_branch_head(
+    settings: Path, remote: Remote
+) -> None:
+    git(remote.work, "tag", "-d", "v1.0")
+    git(remote.work, "push", "-q", "origin", ":refs/tags/v1.0")
+    remote.release("nightly", text="head")
+    remote.release("v1.0-rc1", text="head two")
+    added = sources.add_git(settings, remote.url)
+    assert (added.path / "notes.txt").read_text(encoding="utf-8") == "head two"
+
+
+@needs_git
+def test_remove_and_update_act_on_the_recorded_entry_not_the_callers_kind(
+    settings: Path, tmp_path: Path
+) -> None:
+    folder = make_plugin(tmp_path / "mine")
+    sources.add_folder(settings, folder)
+    moved: list[Path] = []
+    fake = Source("git", folder, "u", "")
+    with pytest.raises(SourceError) as error:
+        sources.remove(settings, fake, trashing(moved))
+    assert error.value.code == "not-git"
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, fake)
+    assert error.value.code == "not-git"
+    assert moved == [] and folder.is_dir()
+    assert sources.read(settings) == [Source("folder", folder)]
+
+
+@needs_git
+def test_a_git_record_outside_the_plugins_folder_is_not_a_clone_to_trash(
+    settings: Path, tmp_path: Path
+) -> None:
+    folder = make_plugin(tmp_path / "elsewhere")
+    sources._write(settings, [Source("git", folder, "u", "")])
+    moved: list[Path] = []
+    with pytest.raises(SourceError) as error:
+        sources.remove(settings, Source("git", folder, "u", ""), trashing(moved))
+    assert error.value.code == "not-git"
+    assert moved == [] and folder.is_dir()
+
+
+@needs_git
+def test_remove_trashes_the_recorded_path_even_when_the_caller_spells_it_otherwise(
+    settings: Path, remote: Remote
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    moved: list[Path] = []
+    sources.remove(
+        settings, Source("git", added.path / ".." / "pulses", "x", "y"), trashing(moved)
+    )
+    assert moved == [added.path]
+
+
+def _fake_git(tmp_path: Path, body: str) -> Path:
+    fake = tmp_path / "fake-git"
+    fake.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    fake.chmod(0o755)
+    return fake
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake git is a shell script")
+def test_git_gets_a_batch_ssh_and_no_credential_prompt(
+    settings: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = tmp_path / "seen.txt"
+    spy = _fake_git(
+        tmp_path,
+        f'echo "$GIT_SSH_COMMAND|$GCM_INTERACTIVE" >> "{seen}"\nexit 1\n',
+    )
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    monkeypatch.delenv("GIT_SSH", raising=False)
+    with pytest.raises(SourceError):
+        sources.add_git(settings, "anything", git=str(spy))
+    assert seen.read_text(encoding="utf-8").split("\n")[0] == (
+        "ssh -o BatchMode=yes|never"
+    )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake git is a shell script")
+@pytest.mark.parametrize("name", ["GIT_SSH_COMMAND", "GIT_SSH"])
+def test_the_users_own_ssh_setting_is_kept(
+    settings: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    seen = tmp_path / "seen.txt"
+    spy = _fake_git(
+        tmp_path,
+        f'echo "$GIT_SSH_COMMAND|$GIT_SSH" >> "{seen}"\nexit 1\n',
+    )
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    monkeypatch.delenv("GIT_SSH", raising=False)
+    monkeypatch.setenv(name, "mine")
+    with pytest.raises(SourceError):
+        sources.add_git(settings, "anything", git=str(spy))
+    got = seen.read_text(encoding="utf-8").split("\n")[0]
+    assert got == ("mine|" if name == "GIT_SSH_COMMAND" else "|mine")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake git is a shell script")
+def test_a_timeout_kills_git_and_the_children_that_hold_its_pipe(
+    settings: Path, tmp_path: Path
+) -> None:
+    child = tmp_path / "child.pid"
+    slow = _fake_git(tmp_path, f'sleep 30 &\necho $! > "{child}"\nwait\n')
+    started = time.monotonic()
+    try:
+        with pytest.raises(SourceError) as error:
+            sources.add_git(settings, "anything", git=str(slow), timeout=0.5)
+        took = time.monotonic() - started
+        assert error.value.code == "git-failed" and "seconds" in error.value.detail
+        assert took < 10
+        pid = int(child.read_text(encoding="utf-8"))
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            pytest.fail("the child of git is still running")
+    finally:
+        if child.exists():
+            try:
+                os.kill(int(child.read_text(encoding="utf-8")), signal.SIGKILL)
+            except ProcessLookupError, ValueError:
+                pass
+
+
+def test_the_record_is_written_through_a_unique_temp_file(
+    settings: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names: list[str] = []
+    real = os.replace
+
+    def spy(src, dst):
+        names.append(Path(src).name)
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", spy)
+    sources.add_folder(settings, make_plugin(tmp_path / "a"))
+    sources.add_folder(settings, make_plugin(tmp_path / "b"))
+    assert len(names) == 2 and names[0] != names[1]
+    assert all(name != "plugins.toml.tmp" for name in names)
+    assert [p.name for p in settings.iterdir()] == ["plugins.toml"]
+
+
+@needs_git
+def test_a_name_taken_after_the_check_is_refused_and_the_clone_removed(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    taken = settings / "plugins" / "pulses"
+
+    def late(src, dst):
+        taken.mkdir(parents=True)
+        (taken / "mine.txt").write_text("keep", encoding="utf-8")
+        raise FileExistsError(dst)
+
+    monkeypatch.setattr(os, "rename", late)
+    with pytest.raises(SourceError) as error:
+        sources.add_git(settings, remote.url)
+    assert error.value.code == "exists"
+    assert leftovers(settings) == ["pulses", "pulses/mine.txt"]
+    assert sources.read(settings) == []

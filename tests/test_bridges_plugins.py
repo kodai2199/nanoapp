@@ -530,3 +530,9 @@ def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     ps.plugins.refresh()
     ps.plugins.hide(ps.item("alpha")["path"], True)
     assert ps.seen == [("internal", "it broke badly")]
+
+
+def test_only_release_tags_count_and_they_compare_by_number() -> None:
+    assert newest_tag(["v1.3.0-rc1", "latest", "nightly", "v1.0"]) == "v1.0"
+    assert newest_tag(["v1.9.0", "v1.10.0"]) == "v1.10.0"
+    assert newest_tag(["v1.3.0-rc1", "latest"]) == ""

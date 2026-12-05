@@ -6,6 +6,8 @@ Nothing here reads or writes a real home folder: the self-test works in a tempor
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -196,3 +198,21 @@ def test_the_command_line_prints_stages_and_a_failure_on_stderr(
     out, err = capsys.readouterr()
     assert out == "uv found\n"
     assert err == "self-test failed at plugins: nothing\n"
+
+
+def test_finding_the_plugins_does_not_import_qt(tmp_path: Path) -> None:
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from nanoapp import selftest\n"
+        "folders = selftest._plugin_folders(Path(sys.argv[1]))\n"
+        "assert any(f.name == 'plugins' for f in folders), folders\n"
+        "assert 'PySide6' not in sys.modules\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr[-400:]

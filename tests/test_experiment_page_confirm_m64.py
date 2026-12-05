@@ -84,7 +84,9 @@ def ctrl_enter(page: PageScreen) -> None:
 
 
 def message(page: PageScreen) -> str:
-    return page.text("experimentMessage")
+    """The page's message, or "" while it is not shown (it comes with the refusal, not before)."""
+    shown = page.screen.items("experimentMessage")
+    return str(shown[0].property("text")) if shown else ""
 
 
 # --- the dialog ---------------------------------------------------------------------------------

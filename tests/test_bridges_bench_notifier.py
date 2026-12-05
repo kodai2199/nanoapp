@@ -99,3 +99,28 @@ def test_a_job_that_has_ended_holds_neither_its_work_nor_its_callback() -> None:
     job.outcome = None  # the result is the GUI thread's to take
     assert ref() is None, "the ended job still holds what its work captured"
     assert not getattr(job.on_done, "__closure__", None)
+
+
+def test_a_flood_of_core_changes_waits_as_one_delivery(qapp: object) -> None:
+    """The core says "changed" up to twenty times a second, and a refresh can take longer
+    than that: the changes must not pile up behind the GUI thread (each one a refresh,
+    the event loop busy with old news), but wait as one, with the newest generation."""
+    from PySide6.QtCore import QCoreApplication
+
+    seen: list[int] = []
+    parent = QObject()
+    relay = bench_module._Relay(seen.append, lambda job: None, parent)
+    notifier = bench_module._Notifier(relay)
+
+    def flood() -> None:
+        for gen in range(1, 101):
+            notifier.core_changed(gen)
+
+    worker = threading.Thread(target=flood)
+    worker.start()
+    worker.join()
+    QCoreApplication.processEvents()
+    assert seen == [100]
+    notifier.core_changed(101)  # one that comes after the delivery is delivered too
+    QCoreApplication.processEvents()
+    assert seen == [100, 101]

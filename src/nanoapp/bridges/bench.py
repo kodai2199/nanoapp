@@ -47,6 +47,7 @@ DASH = "–"
 COUNTDOWN_MS = 250  # how often `warningRemaining` is read again while a warning is open
 ZERO_POLL = 0.02  # how often the wait for a zero looks at the view
 RUN_WAIT = 10.0  # longest quitting the app waits for a run still going (then it is abandoned by force)
+REST_FROM = 0.02  # a refresh for a change of the core that takes longer (seconds) is followed by a rest
 CLOSE_WAIT = 90.0  # how long a close, or quitting, waits for a job of this bridge (the core's own bound is 60)
 
 _PREFIXES = {
@@ -778,7 +779,7 @@ class _Notifier:
         if relay is None:
             return
         try:
-            relay.core_changed.emit(gen)
+            relay.want_core(gen)
         except RuntimeError:  # the bridge is gone
             pass
 
@@ -807,13 +808,28 @@ class _Relay(QObject):
         super().__init__(parent)
         self._on_core = on_core
         self._on_job = on_job
+        self._wanted_lock = threading.Lock()
+        self._wanted: int | None = None  # the newest generation told and not yet taken
         queued = Qt.ConnectionType.QueuedConnection
         self.core_changed.connect(self._core, queued)
         self.job_finished.connect(self._job, queued)
 
+    def want_core(self, gen: int) -> None:
+        """From any thread: the core changed. Changes told before the GUI thread takes one
+        are one delivery (the newest generation): a refresh can take longer than the gap
+        between two changes, and a queue of them would keep the event loop on old news."""
+        with self._wanted_lock:
+            first = self._wanted is None
+            self._wanted = gen
+        if first:
+            self.core_changed.emit(gen)
+
     @Slot(int)
     def _core(self, gen: int) -> None:
-        self._on_core(gen)
+        with self._wanted_lock:
+            newest, self._wanted = self._wanted, None
+        if newest is not None:
+            self._on_core(newest)
 
     @Slot(object)
     def _job(self, job: Any) -> None:
@@ -920,6 +936,10 @@ class Bench(Bridge):
         self._close_timer = QTimer(self)
         self._close_timer.setSingleShot(True)
         self._close_timer.timeout.connect(self._close_timed_out)
+        self._spared_until = 0.0  # a costly refresh is followed by a rest (monotonic)
+        self._rest_timer = QTimer(self)
+        self._rest_timer.setSingleShot(True)
+        self._rest_timer.timeout.connect(self._rested)
         self._relay = _Relay(self._on_core_changed, self._on_job, self)
         self._notifier = _Notifier(self._relay)
         # The run control of the open project lives as long as the live bench: made right after it
@@ -1174,8 +1194,29 @@ class Bench(Bridge):
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 
     def _on_core_changed(self, gen: int) -> None:
-        if self._live is not None and gen == self._live_gen and self._phase != "close":
-            self._refresh()
+        if self._live is None or gen != self._live_gen or self._phase == "close":
+            return
+        wait = self._spared_until - time.monotonic()
+        # the last refresh was costly: the changes since are one, a little later
+        if wait > 0:
+            if not self._rest_timer.isActive():
+                self._rest_timer.start(int(wait * 1000) + 1)
+            return
+        self._refresh_spared()
+
+    def _rested(self) -> None:
+        if self._live is not None and self._phase != "close" and not self._shut:
+            self._refresh_spared()
+
+    def _refresh_spared(self) -> None:
+        """Refresh for a change of the core. While a run goes the readings change twenty times a
+        second, and QML takes tens of milliseconds to take each one in: refreshing for each would
+        leave no time for keys, timers or the other bridges. After a costly refresh the next one waits
+        for twice as long as the costly one took."""
+        began = time.monotonic()
+        self._refresh()
+        took = time.monotonic() - began
+        self._spared_until = time.monotonic() + 2 * took if took > REST_FROM else 0.0
 
     def _on_job(self, job: _Job) -> None:
         if job is not self._job or self._shut:
@@ -1473,6 +1514,7 @@ class Bench(Bridge):
         self._shut = True
         self._timer.stop()
         self._close_timer.stop()
+        self._rest_timer.stop()
         self._relay._on_core = _nothing
         self._relay._on_job = _nothing
         self._job = None

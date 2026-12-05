@@ -711,9 +711,13 @@ jobs:
           if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
           winget uninstall --manifest winget-files --disable-interactivity
 
-  # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, and the
-  # scripts, and each system's zip. The installers and the package managers' zips ride along; their files go to the taps (D13, D14, D16). A manual run is a dry run unless
-  # asked otherwise and the ref is a tag: everything runs but the publishing.
+  # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, the
+  # scripts, and each system's zip. The installers and the package managers' zips ride along; their files go
+  # to the taps (D13, D14, D16). The release is made atomically: a draft, every asset uploaded and checked
+  # against what the installers fetch, then published. A tag with a suffix (v0.8.0-rc1) is published as a
+  # pre-release, never "latest", and the package managers are not told. A tag whose commit is not on
+  # origin/master is refused. A manual run is a dry run unless asked otherwise and the ref is a tag:
+  # everything runs but the publishing.
   release:
     name: Release
     needs: [tests, sdk, plugin, lint, package, install, zip, installers, packages-check]
@@ -722,22 +726,47 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      publish: ${{ steps.kind.outputs.publish }}
+      stable: ${{ steps.kind.outputs.stable }}
     env:
       GH_TOKEN: ${{ github.token }}
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the tag's commit is shown to be on origin/master, which needs its history
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          # app and core are on 3.14; without this uv takes the newest Python there is.
+          # the app and the core are on 3.14; without this uv takes the newest Python there is.
           python-version: "3.14"
-      - name: The tag is the app's version
-        if: env.PUBLISH == 'true'
+      # stable (vX.Y.Z) or pre-release (vX.Y.Z-suffix); when publishing, the tag must be on master and
+      # name the app's version.
+      - name: The tag, its kind and its commit
+        id: kind
+        shell: bash
         run: |
-          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME, but pyproject.toml says version $version" >&2
-            exit 1
+          stable=false
+          if [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then stable=true; fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = true ]; then
+            if ! [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::tag $GITHUB_REF_NAME is neither vX.Y.Z nor vX.Y.Z-suffix"
+              exit 1
+            fi
+            git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+              echo "::error::the commit of tag $GITHUB_REF_NAME is not on origin/master"
+              exit 1
+            fi
+            version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+            tagged=${GITHUB_REF_NAME#v}
+            if [ "${tagged//-/}" != "${version//-/}" ]; then
+              echo "::error::tag $GITHUB_REF_NAME, but pyproject.toml says version $version"
+              exit 1
+            fi
           fi
       - name: The locked versions
         run: |
@@ -786,11 +815,83 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
-      - name: The release, with its notes and files
+      # What the installers and the package managers fetch must all be there, dry run or not.
+      - name: The release's files are all there
+        shell: bash
+        run: |
+          for want in install-requirements.txt constraints.txt install.sh install.ps1 \
+            'nanoapp-*.whl' 'nanoapp_core-*.whl' 'nanoapp_sdk-*.whl' \
+            NanoApp-Setup.exe Install-NanoApp-macos.zip install-nanoapp.sh \
+            'NanoApp-*-linux-*.zip' 'NanoApp-*-macos-*.zip' 'NanoApp-*-windows-*.zip'; do
+            # shellcheck disable=SC2086
+            if ! ls release-files/$want > /dev/null 2>&1; then
+              echo "::error::release-files has no $want"
+              exit 1
+            fi
+          done
+          ls -l release-files
+      # A draft first, so nothing half-uploaded is ever public. A re-run finds the release and uploads again
+      # over it (--clobber).
+      - name: The release, drafted, filled, checked, then published
         if: env.PUBLISH == 'true'
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes release-files/*
-      # The package managers link to the release's assets, so they are told after the release exists. Each
-      # skips with a notice when it is a dry run or its secret is not set (Giulio sets them once).
+        shell: bash
+        env:
+          STABLE: ${{ steps.kind.outputs.stable }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$STABLE" = true ]; then
+            create=()
+            publish=(--latest)
+          else
+            create=(--prerelease --latest=false)
+            publish=(--prerelease --latest=false)
+          fi
+          existing=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -Fxq "$tag" <<< "$existing"; then
+            echo "release $tag exists: uploading over it"
+            gh release upload "$tag" release-files/* --clobber
+          else
+            gh release create "$tag" --draft --verify-tag --generate-notes "${create[@]}" release-files/*
+          fi
+          # GitHub turns spaces in an asset's name into dots.
+          gh release view "$tag" --json assets --jq '.assets[].name' | sort > assets.txt
+          missing=0
+          for file in release-files/*; do
+            name=$(basename "$file" | tr ' ' '.')
+            if ! grep -Fxq "$name" assets.txt; then
+              echo "::error::release $tag lacks the asset $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" != 0 ]; then
+            echo "::error::the release stays a draft"
+            exit 1
+          fi
+          gh release edit "$tag" --draft=false "${publish[@]}"
+
+      - name: Dry run, nothing published
+        if: env.PUBLISH != 'true'
+        run: |
+          echo "Would create release $GITHUB_REF_NAME with these files:"
+          ls -l release-files
+
+  # The package managers link to the release's assets, so they are told after the release is published,
+  # and only for a stable release. They run in the `release` environment (Giulio restricts it to tags),
+  # which holds their secrets. Each skips with a notice when its secret is not set (Giulio sets them once).
+  release-homebrew:
+    name: Release Homebrew tap
+    needs: [release]
+    if: needs.release.outputs.publish == 'true' && needs.release.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      PUBLISH: "true"
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-files
+          path: package-files
       - name: Homebrew tap (kodai2199/homebrew-nanoapp)
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -805,6 +906,21 @@ jobs:
           if git diff --cached --quiet; then echo "formula unchanged"; exit 0; fi
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "nanoapp ${GITHUB_REF_NAME#v}"
           git push origin HEAD
+
+  release-aur:
+    name: Release AUR
+    needs: [release]
+    if: needs.release.outputs.publish == 'true' && needs.release.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      PUBLISH: "true"
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-files
+          path: package-files
       - name: AUR (nanoapp-bin)
         env:
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
@@ -824,23 +940,19 @@ jobs:
           if git diff --cached --quiet; then echo "package unchanged"; exit 0; fi
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "nanoapp-bin ${GITHUB_REF_NAME#v}"
           git push origin master
-      - name: Dry run, nothing published
-        if: env.PUBLISH != 'true'
-        run: |
-          echo "Would create release $GITHUB_REF_NAME with these files:"
-          ls -l release-files
 
-  # winget (D16): wingetcreate runs on Windows only, so its own job, after the release exists. It opens a pull
-  # request in microsoft/winget-pkgs for the manifests `release` filled; skipped with a notice on a dry run or
-  # without the WINGET_TOKEN secret (a classic token with public_repo scope, from the account that owns the fork).
+  # winget (D16): wingetcreate runs on Windows only, so its own job, after the release is published. It
+  # opens a pull request in microsoft/winget-pkgs for the manifests `release` filled; skipped with a notice
+  # without the WINGET_TOKEN secret (a classic token with public_repo scope, from the account that owns the
+  # fork). Not run for a pre-release. wingetcreate is a pinned release, checked against its published
+  # sha256, and the token goes in WINGET_CREATE_GITHUB_TOKEN, not on the command line.
   release-winget:
     name: Release winget
     needs: [release]
-    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.publish == 'true' && needs.release.outputs.stable == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
-    env:
-      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    environment: release
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -849,50 +961,132 @@ jobs:
       - name: Submit to winget-pkgs
         shell: pwsh
         env:
-          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
-          if ($env:PUBLISH -ne 'true') { Write-Host '::notice::winget not submitted: dry run'; exit 0 }
-          if (-not $env:WINGET_TOKEN) { Write-Host '::notice::winget not submitted: no WINGET_TOKEN secret'; exit 0 }
-          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          .\wingetcreate.exe submit --token $env:WINGET_TOKEN package-files\winget
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { Write-Host '::notice::winget not submitted: no WINGET_TOKEN secret'; exit 0 }
+          $version = 'v1.28.1.0'
+          $sha256 = '63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413'
+          Invoke-WebRequest "https://github.com/microsoft/winget-create/releases/download/$version/wingetcreate.exe" -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe -Algorithm SHA256).Hash -ne $sha256) { throw 'wingetcreate.exe does not match its pinned sha256' }
+          .\wingetcreate.exe submit package-files\winget
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit failed ($LASTEXITCODE)" }
 
-  # The SDK alone, on tag sdk-vX.Y.Z: PyPI through trusted publishing (no token stored), then its release,
-  # which is never the "latest" one, so the install script keeps finding the app's.
-  release-sdk:
-    name: Release SDK
+
+  # The SDK alone, on tag sdk-vX.Y.Z (or sdk-vX.Y.Z-suffix, a pre-release: PyPI takes that version as it
+  # is): built with no right to publish, then PyPI through trusted publishing (no token stored) from its own
+  # job in the `pypi` environment, then its release, which is never the "latest" one, so the install script
+  # keeps finding the app's. A dry run never enters the pypi environment.
+  build-sdk:
+    name: Build SDK
     needs: [tests, sdk, plugin, lint, package, install]
     if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: pypi
-    permissions:
-      contents: write
-      id-token: write
+    outputs:
+      publish: ${{ steps.kind.outputs.publish }}
+      stable: ${{ steps.kind.outputs.stable }}
     env:
-      GH_TOKEN: ${{ github.token }}
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/sdk-v') && (github.event_name == 'push' || inputs.dry_run == false) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: The tag is the SDK's version
-        if: env.PUBLISH == 'true'
+      - name: The tag, its kind and its commit
+        id: kind
+        shell: bash
         run: |
-          version=$(python3 -c "import tomllib; print(tomllib.load(open('packages/nanoapp-sdk/pyproject.toml', 'rb'))['project']['version'])")
-          if [ "sdk-v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME, but the SDK's pyproject.toml says version $version" >&2
-            exit 1
+          stable=false
+          if [[ $GITHUB_REF_NAME =~ ^sdk-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then stable=true; fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = true ]; then
+            if ! [[ $GITHUB_REF_NAME =~ ^sdk-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::tag $GITHUB_REF_NAME is neither sdk-vX.Y.Z nor sdk-vX.Y.Z-suffix"
+              exit 1
+            fi
+            git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+              echo "::error::the commit of tag $GITHUB_REF_NAME is not on origin/master"
+              exit 1
+            fi
+            version=$(python3 -c "import tomllib; print(tomllib.load(open('packages/nanoapp-sdk/pyproject.toml', 'rb'))['project']['version'])")
+            tagged=${GITHUB_REF_NAME#sdk-v}
+            if [ "${tagged//-/}" != "${version//-/}" ]; then
+              echo "::error::tag $GITHUB_REF_NAME, but the SDK's pyproject.toml says version $version"
+              exit 1
+            fi
           fi
       - name: Build the SDK
         run: |
           uv build packages/nanoapp-sdk --out-dir dist
           ls -l dist
-      - name: Publish to PyPI
-        if: env.PUBLISH == 'true'
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-      - name: The release, which is not the latest
-        if: env.PUBLISH == 'true'
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --latest=false dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
       - name: Dry run, nothing published
         if: env.PUBLISH != 'true'
-        run: echo "Would publish these to PyPI and create release $GITHUB_REF_NAME (not the latest)."
+        run: echo "Would publish these to PyPI and create release $GITHUB_REF_NAME (not latest)."
+
+  publish-sdk:
+    name: Publish SDK to PyPI
+    needs: [build-sdk]
+    if: needs.build-sdk.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-dist
+          path: dist
+      # a re-run after a failed release job finds the files on PyPI already
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
+
+  release-sdk:
+    name: Release SDK
+    needs: [build-sdk, publish-sdk]
+    if: needs.build-sdk.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STABLE: ${{ needs.build-sdk.outputs.stable }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-dist
+          path: dist
+      # a draft, filled and checked, then published; never the latest release. A re-run uploads over it.
+      - name: The release, drafted, filled, checked, then published
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          flags=(--latest=false)
+          if [ "$STABLE" != true ]; then flags+=(--prerelease); fi
+          existing=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -Fxq "$tag" <<< "$existing"; then
+            echo "release $tag exists: uploading over it"
+            gh release upload "$tag" dist/* --clobber
+          else
+            gh release create "$tag" --draft --verify-tag --generate-notes "${flags[@]}" dist/*
+          fi
+          gh release view "$tag" --json assets --jq '.assets[].name' | sort > assets.txt
+          for file in dist/*; do
+            if ! grep -Fxq "$(basename "$file")" assets.txt; then
+              echo "::error::release $tag lacks the asset $(basename "$file"); it stays a draft"
+              exit 1
+            fi
+          done
+          gh release edit "$tag" --draft=false "${flags[@]}"

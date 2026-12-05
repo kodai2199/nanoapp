@@ -1,7 +1,7 @@
 """The built wheel carries what an installed app needs: the shipped plugins, the licence and the entries (M7 S1).
 
 The wheel is built from a copy of the repository in `tmp_path`, so the checkout gets no staged files. One
-build for the whole file, and the file runs once (one xdist group), not in every shard.
+build for the whole file, and the file runs once on one worker, not in every shard.
 """
 
 import importlib.util

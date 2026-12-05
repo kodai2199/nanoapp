@@ -30,10 +30,10 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-warning">Version 0.2</span><span class="badge badge-outline">Answered but Q2</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Answered</span><span class="badge badge-outline">2026-12-05</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · Install and updates</h1>
   <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> section adds, updates and removes plugins from a folder or a Git address; <b>Doctor</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
-  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. Seven of eight questions answered on 5 Dec (<a class="link" href="#decisions">Decisions</a>); Q2, the licence, is still open.</p>
+  <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. All eight questions answered on 5 Dec; see <a class="link" href="#decisions">Decisions</a>.</p>
 </header>
 
 <section class="space-y-4" id="today">
@@ -318,6 +318,7 @@ Starting NanoApp…</code>
     <tbody>
       <tr><td>5 Dec</td><td>Draft 0.1 written while PR #15 (M6.4 with the title bar) waits for review; the plan follows the answers.</td><td>Giulio: “move forward with the next phase of the plan”</td></tr>
       <tr><td>5 Dec</td><td>Q1: <b>a</b>, the SDK from PyPI. Note: is publishing free, and does it need some sort of auth? Free; publishing needs a PyPI account and a project, and the release job uses PyPI's trusted publishing (GitHub proves who it is, no token stored); installing from PyPI needs no account or login.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q2: <b>a</b>, MIT for the SDK; the app under the GNU GPL, its latest version (GPL-3.0-or-later). A plugin imports only the SDK and runs in its own process, so a plugin's author may choose any licence; PySide6 (LGPL) fits under the GPL.</td><td>Giulio, in Lavish: “GPL latest version”</td></tr>
       <tr><td>5 Dec</td><td>Q3: <b>a</b>, Git is needed; Doctor says so and links to Git for Windows.</td><td>Giulio, in Lavish</td></tr>
       <tr><td>5 Dec</td><td>Q4: <b>a</b>, once a day at start, with a switch in Settings.</td><td>Giulio, in Lavish</td></tr>
       <tr><td>5 Dec</td><td>Q5: <b>b</b>, <i>Doctor</i> / <i>Diagnostica</i> on screen.</td><td>Giulio, in Lavish</td></tr>

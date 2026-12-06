@@ -255,7 +255,7 @@ Control {
                     strokeColor: shape.lineColour
                     fillColor: Theme.clear
                     capStyle: ShapePath.FlatCap
-                    joinStyle: ShapePath.RoundJoin
+                    joinStyle: ShapePath.BevelJoin
                     PathMultiline {
                         paths: shape.feed ? shape.feed.paths : []
                     }

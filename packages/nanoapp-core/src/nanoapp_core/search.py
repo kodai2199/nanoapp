@@ -261,6 +261,11 @@ class Search:
         """Wait until `on_done` was called; False if `timeout` seconds passed first."""
         return self._done.wait(timeout)
 
+    def threads(self) -> list[threading.Thread]:
+        """The threads this search started, for a caller that must see them end."""
+        with self._lock:
+            return list(self._threads)
+
     # one driver
 
     def _search(self, plugin: Plugin, entry: Entry | None) -> None:

@@ -203,7 +203,9 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         # Continue by key starts run 2, which is the last
         keys.tab_to("continueButton")
         keys.key(Qt.Key.Key_Return)
-        keys.wait(lambda: not queue.held and run.busy, "run 2 goes")
+        # (run 2 lasts about a second: a slow machine may look only when it is over,
+        # so its being taken from the queue is what is waited for, not its running)
+        keys.wait(lambda: not queue.held and queue.waiting == 0, "run 2 goes")
         keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
         assert run.state == "done" and run.points == POINTS[1]
         assert queue.waiting == 0 and not queue.held

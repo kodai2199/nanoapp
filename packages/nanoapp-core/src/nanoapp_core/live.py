@@ -3652,8 +3652,11 @@ class LiveBench:
             self._accepted.clear()  # an acceptance ends with the bench
             self._warned.clear()
             current = self._search
+        searching: list[threading.Thread] = []
         if current is not None:
             current.cancel()
+            # cancelled, its threads end by themselves: they are waited for below
+            searching = current.threads()
         agents = list(self._agents.values())
         for agent in agents:
             agent.want = False
@@ -3691,6 +3694,7 @@ class LiveBench:
         for agent in agents:
             if agent.thread is not None:
                 threads.append(agent.thread)
+        threads += searching
         until = time.monotonic() + self._left(deadline, 1.0)
         for thread in threads:
             if thread is not threading.current_thread():

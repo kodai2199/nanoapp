@@ -417,7 +417,7 @@ def test_the_run_record_says_which_instruments_are_simulated(
         simulated=True,
         waits=support.Waits("real"),
     ).open()
-    rig.connected("sim", "m")
+    lending.connected(rig, "sim", "m")
     loan, runner = borrow(rig)
     assert loan.simulated == frozenset({"sim"})
     runner.start(

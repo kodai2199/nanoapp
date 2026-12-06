@@ -229,8 +229,9 @@ def test_read_again_of_an_unknown_or_empty_field_is_refused(run_set: RunSet) -> 
 def test_a_form_taken_back_keeps_its_file(run_set: RunSet, tmp_path: Path) -> None:
     control = opened(run_set)
     chosen(run_set, write(tmp_path / "rows.csv", "1\n2\n"))
-    until(lambda: control.called("form"), what="a check")
-    value = last_value(control)
+    # the check of the opened form came first, with no file: wait for the one of the file
+    until(lambda: picked_value(control) is not None, what="the check of the file")
+    value = picked_value(control)
     run_set.run.setValue("n", "7")
     run_set.run.defaults()  # clears everything, the file too
     assert run_set.run.files == {} and run_set.run.values["table"] is None

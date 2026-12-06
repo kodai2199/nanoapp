@@ -287,9 +287,9 @@ jobs:
       - name: The release files are three wheels and their requirements
         run: |
           ls -l release-files
-          grep -E '^nanoapp @ file:///.*/nanoapp-[^/]*\.whl$' release-files/install-requirements.txt
-          grep -E '^nanoapp-core @ file:///.*/nanoapp_core-[^/]*\.whl$' release-files/install-requirements.txt
-          grep -E '^nanoapp-sdk @ file:///.*/nanoapp_sdk-[^/]*\.whl$' release-files/install-requirements.txt
+          grep -E '^nanoapp @ file:///.*/nanoapp-[^/]*\.whl#sha256=[0-9a-f]{64}$' release-files/install-requirements.txt
+          grep -E '^nanoapp-core @ file:///.*/nanoapp_core-[^/]*\.whl#sha256=[0-9a-f]{64}$' release-files/install-requirements.txt
+          grep -E '^nanoapp-sdk @ file:///.*/nanoapp_sdk-[^/]*\.whl#sha256=[0-9a-f]{64}$' release-files/install-requirements.txt
       - name: Wheel holds the guide
         run: |
           uv run python -m zipfile -l release-files/nanoapp-*.whl > wheel-files.txt

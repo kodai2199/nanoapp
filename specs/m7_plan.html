@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
 
 <header class="space-y-4">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-success">Version 1.3</span><span class="badge badge-outline">Approved</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7 plan</span><span class="badge badge-success">Version 1.4</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-06</span></div>
   <h1 class="text-4xl font-bold">M7 · The plan</h1>
   <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m7_install.html">M7 Install and updates</a> (version 0.3, answered) gets built: ten steps on <code>m7-install</code>, one pull request into <code>master</code> once M6.4 (PR #15) is merged and this branch is moved onto it.</p>
 </header>
@@ -127,12 +127,24 @@
   </ul>
 </section>
 
+<section class="space-y-3" id="built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li>All ten steps done on <code>m7-install</code>, plus step 1b (Qt Quick Shapes). Each step was reviewed by a Sonnet reviewer; the two final reviews (core and app) had every finding fixed, except the one below.</li>
+    <li>Left open: a Git download or update of a plugin cannot be cancelled when the app quits, since the core has no hook for it. Quitting asks first instead (the leaving question), and a half-copied plugin is removed at the next start.</li>
+    <li>Beyond the plan: on Windows the zip installs into the bundled Python with no environment, and the uv launcher's Python path is rewritten relative, so the folder can move; <code>repair_home</code> mends the plugins' environments after a move. The hand-over script skips an update while the app is still running, and the next start says so.</li>
+    <li>Contracts ran as up to four Sonnet agents at once; two stopped at their turn limit and fresh agents finished from the status files.</li>
+    <li>Checked locally on Linux only; Windows and macOS (the installers, the zip, the real update and its rollback) are checked by CI once the branch is pushed. Nothing is published: the PyPI project, the tap, the AUR package, the winget manifest and the tags wait for what only you can do.</li>
+  </ul>
+</section>
+
 <section class="space-y-3" id="approval">
   <h2 class="text-2xl font-bold">Approval</h2>
   <p>Approved by Giulio in review, 5 Dec 2026: Start.</p>
   <p>1.1, 5 Dec 2026: a failed update puts the previous version back, checked by a real update in CI (D9, step 7); the zip leaves out the Qt parts the app never loads (D12, step 8).</p>
   <p>1.2, 5 Dec 2026: the plot draws its line with Qt Quick Shapes instead of Qt Graphs, and <code>pyside6-addons</code> goes (D3, step 1b).</p>
   <p>1.3, 5 Dec 2026: a release installs its own built wheels, not a build from the Git tag, which would lack the shipped plugins and the guide (D8, step 7).</p>
+  <p>1.4, 6 Dec 2026: as built.</p>
 </section>
 
 </main>

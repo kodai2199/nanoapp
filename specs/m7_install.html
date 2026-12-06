@@ -30,7 +30,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Answered, plan approved</span><span class="badge badge-outline">2026-12-05</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-06</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · Install and updates</h1>
   <p class="text-xl opacity-90 max-w-3xl">Today NanoApp runs only from a checkout of the repository, started from a terminal with <code>uv run nanoapp</code>, and only by someone who already installed uv. This milestone makes it an app a lab PC can have: <b>one line</b> installs everything, including Python, and puts <b>an icon</b> on the desktop; the first-party plugins come with it; a <b>Plugins</b> section adds, updates and removes plugins from a folder or a Git address; <b>Doctor</b> says what this computer lacks; and the app <b>updates itself</b> when a new version is out.</p>
   <p class="opacity-75 max-w-3xl">Roadmap: <a class="link" href="roadmap.html">M7</a>, the first milestone of phase 3, chosen first in R1. Serves rules A11 (installing never needs a terminal twice) and A12 (three systems). <b>Done when</b> a clean Windows PC goes from nothing to a simulated run with no terminal after the first line; the same holds on macOS and Linux, checked by CI on all three. All nine questions answered on 5 Dec; see <a class="link" href="#decisions">Decisions</a>.</p>
@@ -348,6 +348,9 @@ Starting NanoApp…</code>
       <tr><td>5 Dec</td><td>Q6: <b>b</b>, Plugins and Doctor are two sections of Settings; Help keeps the version; the update line shows on the home screen and in Settings.</td><td>Giulio, in Lavish</td></tr>
       <tr><td>5 Dec</td><td>Q7: <b>a</b>, desktop and app menu on Windows; app menu only on macOS and Linux.</td><td>Giulio, in Lavish</td></tr>
       <tr><td>5 Dec</td><td>Q8: <b>a</b>, <code>pyside6-essentials</code> and <code>pyside6-addons</code> instead of <code>pyside6</code>.</td><td>Giulio, in Lavish</td></tr>
+      <tr><td>5 Dec</td><td>Q8 revised: <code>pyside6-essentials</code> alone; the plot draws with Qt Quick Shapes and <code>pyside6-addons</code> goes. The zip also leaves out the Qt parts the app never loads.</td><td>Giulio, plan review: “trim only the zip”, then “let's go for shapes then”</td></tr>
+      <tr><td>5 Dec</td><td>Update made safe: a failed install puts the previous version back, and CI runs a real update from the previous commit and one made to fail.</td><td>Giulio, plan review: “Update, made safe”</td></tr>
+      <tr><td>6 Dec</td><td>Version 1.1, as built: see the plan's “As built” for what grew beyond it and what is left open.</td><td>The M7 plan, 1.4</td></tr>
     </tbody>
   </table></div>
 </section>

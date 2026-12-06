@@ -100,7 +100,8 @@ def test_macos_makes_an_app_that_starts_the_launcher(tmp_path: Path) -> None:
         script.read_text(encoding="utf-8")
         == f'#!/bin/sh\nexec {FAKE.as_posix()} "$@"\n'
     )
-    assert script.stat().st_mode & stat.S_IXUSR
+    if sys.platform != "win32":  # Windows keeps no execute bit
+        assert script.stat().st_mode & stat.S_IXUSR
     assert (contents / "Resources" / "NanoApp.icns").read_bytes()[:4] == b"icns"
 
 

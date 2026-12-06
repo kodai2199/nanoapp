@@ -144,6 +144,10 @@ VIEWS: dict[str, View | AppView] = {
         "full", ("enter", "ctrl+i"), "addInstrumentSheet", bench="needs"
     ),
     "bench-sim-off": AppView("full", ("enter",), bench="sim-off", simulated=False),
+    "bench-lists": AppView("full", ("enter",), bench="lists", height=1300),
+    "bench-lists-empty": AppView("full", ("enter",), bench="lists-empty", height=1200),
+    "bench-lockin-form": AppView("full", ("enter",), bench="lockin-form", height=1300),
+    "bench-zero-kind": AppView("full", ("enter",), bench="zero-kind"),
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
     "runs-loading": AppView("full", ("enter", "3"), runs="loading"),
@@ -230,6 +234,15 @@ def _run_views() -> dict[str, AppView]:
             width=1280,
             height=1200
             if state.startswith("queue")
+            else 1500
+            if state == "lockin-form"  # the parameters are under the roles
+            else 1000
+            if state
+            in (
+                "confirm-form",
+                "map",
+                "map-symmetric",
+            )  # the dialog sits below the file field; the map's page is long
             else 800,  # the queue is under the form
             run=state,
             ready=ready,
@@ -250,8 +263,14 @@ def _run_views() -> dict[str, AppView]:
             name = f"run-{state}"
         if state.startswith("leaving"):
             views[name] = view(state, "leave", dialog="leavingSheet")
+        elif state == "confirm-form":  # Start pressed: Before this run open
+            views[name] = view(state, "leave", dialog="beforeRunDialog")
         elif state == "failed":  # Details open
             views[name] = view(state, "click:detailsButton")
+        elif (
+            state == "lockin-form"
+        ):  # the second source on an axis, the optional meter left out
+            views[name] = view(state, "pick:sources:1:use=inner", "none:meter")
         else:
             views[name] = view(state)
     views["series"] = view(
@@ -376,6 +395,10 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
+    if step.startswith(
+        ("pick:", "none:")
+    ):  # done by `_after_run_step`: the form's picks
+        return
     if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
         return
     if step.startswith(
@@ -774,6 +797,26 @@ def _recorded(benches: list[Any], seams: Any) -> int:
     return sum(len(getattr(fake, "calls", ())) for fake in fakes)
 
 
+def _map_drawn(window, run) -> bool:  # noqa: ANN001
+    """Whether the map on show, if the plot shown is one, has drawn all the cells its feed holds
+    (the item makes its picture a moment after the feed says it changed)."""
+    plot = run.plots[run.plot] if 0 <= run.plot < len(run.plots) else None
+    if plot is None or plot["kind"] != "map":
+        return True
+    item = _find(window, "mapCells", visible=True)
+    return item is not None and item.property("drawn") == plot["feed"].filled
+
+
+def _arrived(plot: dict, points: int) -> bool:
+    """Whether the run's points are in `plot`: a family's curves hold them between them, a map's cells one each."""
+    series = plot["series"]
+    if series and all(s["value"] is not None or s["others"] for s in series):
+        return sum(s["feed"].count for s in series) == points
+    if plot["kind"] == "map":  # one cell for each point (the fake's grid is declared)
+        return plot["feed"].filled == points
+    return plot["feed"].count == points
+
+
 def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
     """Wait for what a step of a run view starts: the section and its offers, the page (the
     experiment open and the fake's run, points, log and queue told), the leaving question,
@@ -810,9 +853,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         _wait(lambda: run.state == scene.view.state, "the run did not show its state")
         _wait(lambda: run.log.rowCount() == len(scene.log), "the log did not arrive")
         _wait(
-            lambda: all(p["feed"].count == scene.view.points for p in run.plots),
+            lambda: all(_arrived(p, scene.view.points) for p in run.plots),
             "the points did not arrive",
         )
+        _wait(lambda: _map_drawn(window, run), "the map did not draw its cells")
         _wait(
             lambda: bridges.queue.waiting == scene.queue.waiting,
             "the queue did not arrive",
@@ -823,6 +867,18 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         _wait(lambda: seams.driven(run), f"the way out did not become {scene.leaving}")
     elif step == "click:detailsButton":
         _wait(lambda: _find(window, "detailsBlock", visible=True), "no details")
+    elif step.startswith("none:"):  # an optional role left out: "none:meter"
+        role = step[5:]
+        run.setPickChannel(role, 0, "")
+        _wait(lambda: run.picks.get(role) == [], f"the form did not leave {role} out")
+    elif step.startswith("pick:"):  # a setting of a pick: "pick:sources:1:use=inner"
+        role, index, setting = step[5:].split(":")
+        name, _, value = setting.partition("=")
+        run.setPickSetting(role, int(index), name, value)
+        _wait(
+            lambda: run.picks[role][int(index)]["settings"].get(name) == value,
+            f"the form did not take {step}",
+        )
     elif step == "press:addSeriesButton":
         dialog = window.findChild(QObject, "seriesDialog")
         _wait(lambda: dialog.property("opened"), "the series dialog did not open")

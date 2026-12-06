@@ -511,6 +511,7 @@ def test_drivers_lists_every_choice_by_name_with_its_flags():
         "Crashing finder",
         "Empty finder",
         "File source meter",
+        "Kind probe",
         "Pair finder",
         "Plain driver",
         "Pretend finder",

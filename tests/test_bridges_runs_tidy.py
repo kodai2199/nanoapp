@@ -549,9 +549,11 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     wanted: list[tuple] = []
     project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
     project.runs.useValues(str(there))
+    until(lambda: refused, what="the refusal")
     assert [item[:2] for item in refused] == [("useValues", "not-here")]
     assert wanted == []
     project.runs.useValues(str(here))  # in this project: as always
+    until(lambda: wanted, what="the values")
     assert [item[0] for item in wanted] == [REF] and wanted[0][2] == "chip 1"
     assert project.runs.useBlocked(str(there)) is True
     assert project.runs.useBlocked(str(here)) is False
@@ -559,6 +561,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     offers.offers = [{"name": "Transfer curve", "ref": REF, "parameters": []}]
     assert project.runs.useBlocked(str(there)) is False
     project.runs.useValues(str(there))
+    until(lambda: len(wanted) == 2, what="the values")
     assert [item[2] for item in wanted] == ["chip 1", "chip 7"]
     assert len(refused) == 1
 
@@ -967,3 +970,116 @@ def test_scope_all_refuses_runs_of_hidden_projects_and_of_what_is_no_project(
         ("trash", "not-found"),
     ] * 2
     assert done == [] and hidden.is_dir() and inner.is_dir()
+
+
+def test_use_values_and_use_blocked_read_no_record_on_the_gui_thread(
+    rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = rig()
+    elsewhere = other_project(project, "wafer-b")
+    there = quick_run(elsewhere / "b", sample="chip 7")
+    here = project.run("a", sample="chip 1")
+    offers = _Offers()
+    project.runs.declared_from(offers)
+    settled(project, scope="all")
+    gui = threading.get_ident()
+    seen: list[str] = []
+
+    def guarded(real):
+        def read(path):
+            if threading.get_ident() == gui:
+                seen.append(str(path))
+            return real(path)
+
+        return read
+
+    monkeypatch.setattr(runs_module, "read_json", guarded(runs_module.read_json))
+    monkeypatch.setattr(runs_module, "is_run", guarded(runs_module.is_run))
+    refused, _ = signals(project.runs)
+    wanted: list[tuple] = []
+    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    with_roles: list[tuple] = []
+    project.runs.valuesWantedWithRoles.connect(lambda *a: with_roles.append(a))
+    assert project.runs.useBlocked(str(there)) is True
+    assert project.runs.useBlocked(str(here)) is False
+    project.runs.useValues(str(here))
+    until(lambda: wanted and with_roles, what="the values")
+    assert wanted[0][2] == "chip 1" and with_roles[0][2] == "chip 1"
+    project.runs.useValues(str(there))
+    until(lambda: refused, what="the refusal")
+    assert [item[:2] for item in refused] == [("useValues", "not-here")]
+    assert seen == []
+
+
+def test_use_values_of_a_run_deleted_meanwhile_is_refused_as_not_found(
+    rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = rig()
+    here = project.run("a", sample="chip 1")
+    settled(project)
+    refused, _ = signals(project.runs)
+    wanted: list[tuple] = []
+    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    gate = threading.Event()
+    real = runs_module.is_run
+
+    def late(path):
+        gate.wait(10)
+        return real(path)
+
+    monkeypatch.setattr(runs_module, "is_run", late)
+    project.runs.useValues(str(here))
+    (here / "run.json").unlink()
+    gate.set()
+    until(lambda: refused, what="the refusal")
+    assert refused[0][:2] == ("useValues", "not-found") and wanted == []
+
+
+def test_the_newest_use_values_request_wins_over_an_older_slower_one(
+    rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = rig()
+    old = project.run("a", sample="OLD")
+    new = project.run("b", sample="NEW")
+    settled(project)
+    wanted: list[str] = []
+    project.runs.valuesWanted.connect(lambda *a: wanted.append(a[2]))
+    gate = threading.Event()
+    real = runs_module.is_run
+
+    def late(path):
+        if path.name == "a":
+            gate.wait(10)
+        return real(path)
+
+    monkeypatch.setattr(runs_module, "is_run", late)
+    project.runs.useValues(str(old))
+    project.runs.useValues(str(new))
+    until(lambda: wanted, what="the newer request")
+    gate.set()
+    until(lambda: not project.runs._jobs, what="both jobs ended")
+    assert wanted == ["NEW"]
+
+
+def test_use_values_of_a_record_deleted_while_it_is_read_is_refused_as_not_found(
+    rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = rig()
+    here = project.run("a", sample="chip 1")
+    settled(project)
+    refused, _ = signals(project.runs)
+    wanted: list[tuple] = []
+    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    gate = threading.Event()
+    real = runs_module.read_json
+
+    def late(path):
+        gate.wait(10)
+        return real(path)
+
+    monkeypatch.setattr(runs_module, "read_json", late)
+    project.runs.useValues(str(here))
+    (here / "run.json").unlink()
+    gate.set()
+    until(lambda: refused, what="the refusal")
+    assert refused[0][:2] == ("useValues", "not-found") and wanted == []

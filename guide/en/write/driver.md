@@ -21,6 +21,9 @@ A **kind** is a list of things an experiment can ask of an instrument. The SDK h
   `query(command)`. Nothing is checked, so raw commands go around the limits. There is no safe
   state.
 
+A plugin can also declare kinds of its own, for a lock-in, a voltmeter or anything the SDK does not
+know: see [A kind of your own](#own-kind).
+
 Your driver is a class built on a kind. You write the methods of the kind, with `channel` first,
 because one instrument often has several channels: `set_voltage(self, channel, volts)`. The
 experiment writes it without the channel: the bench has already chosen it.
@@ -105,6 +108,94 @@ Every mistake in the declaration is refused when the file is loaded, with a mess
 file and the line, and says what to write. For a complete driver with a pretend link, read
 `help(nanoapp_sdk.driver)`. After you write or change a driver, run `sync` as for an experiment.
 
+## A kind of your own {#own-kind}
+
+A kind is a small class on `kinds.Kind`. It runs nothing: it only says what the instrument can do,
+so the experiment, the bench and the form can talk about it. This is the DC source of the simulated
+lock-in, `plugins/sim-lock-in`:
+
+```python
+--8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-dc"
+```
+
+Every attribute is optional except `methods`:
+
+- `label` is the name the app shows, text or one text per language ("en" is required). The bench and
+  the form draw the kind from its label: no kind is written into the app, not even the source meter.
+- `field_labels` gives a reading, a limit or the setting a name people read, `{name: text}`, each a
+  text or one text per language ("en" required). The names must be ones the kind has: a reading,
+  a limit or the setting. The bench and the forms show the label; a name without one is shown in the
+  app's own words, or as written.
+- `methods` are the calls an experiment may make, by name. The driver writes them with `channel`
+  first.
+- `readings` are what the bench can read: `(name, unit, method)`. The bench shows them next to the
+  channel.
+- `limits` are the names of the safety limits the kind understands, and `limit_units` gives each its
+  unit, so the bench can draw the limits form.
+- `setting` is what can be set by hand: `(name, unit, method)`. The bench shows a field for it.
+- `at_end` lists the endings a run may give the channel, the first being the default: `"zero"`,
+  `"hold"`, or both. The default is `("zero",)`. See [Roles and their settings](roles.md#endings).
+
+A kind with a `setting` also says how its safe state works, as data:
+
+- `level` is the method that reads the setting back. The SDK uses it to walk to a new value in
+  steps: `max_step` and `step_delay`, when the kind lists them in `limits`, shape the walk.
+- `bound` names the limit that the size of a value may not exceed (`max_level`). A value above it is
+  refused before anything reaches the instrument. A walk to zero is always allowed.
+- `zero` is the safe value, 0.0 unless you say otherwise.
+- `safe` is, if the instrument needs it, a method of the driver that the SDK calls after the walk to
+  `zero`, for example to switch the output off.
+
+Why data and not code: the safety lives with the driver and its kind. An experiment cannot weaken
+it, because it cannot change what the kind says.
+
+A kind that is only read can be much shorter. The lock-in's kind lists its readings and says it
+only holds:
+
+```python
+--8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-lockin"
+```
+
+## Channels with their own kinds {#channel-kinds}
+
+A real instrument often plays several kinds. A lock-in is a reader, an oscillator, four DC outputs
+and four voltmeter inputs. Give `channels` a mapping from each channel name to the kinds it plays,
+and build the class on all of them:
+
+```python
+--8<-- "plugins/sim-lock-in/sim_lock_in.py:driver"
+```
+
+- The bench shows the instrument once, with each channel under it and its kinds.
+- A channel can be picked only for a role of a kind it plays: `aux1` for a DC source, not for a
+  voltmeter.
+- `name` can be one text per language, as for an experiment.
+
+The old form still works unchanged: `channels=("a", "b")`, a plain list of names, says every channel
+plays every kind of the class. The simulated source meter above is written this way.
+
+## Using a kind from another plugin {#other-plugin}
+
+An experiment can use a kind that another plugin declared, though it cannot import it: each plugin
+has its own environment. It declares its own copy of the kind, with the same name, and lists the
+methods it calls. The lock-in sweep, a test experiment in another plugin, does it for the three
+kinds of the simulated lock-in:
+
+```python
+--8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:kinds"
+```
+
+The app matches by name, and by the methods the experiment names:
+
+- A driver plays a role when it has a kind with that name on the channel, and every method the
+  experiment's copy lists.
+- When a method is missing, the driver does not play the kind, and the form says which method is
+  missing.
+- The limits, the endings and the walk come from the driver's own kind, not from the copy. The
+  experiment cannot weaken them.
+
+Keep the copy short: the name, a label and the methods you call are enough.
+
 ## A fake for tests {#fake}
 
 Never open a real instrument from a test. A test that opens a real session can switch a real output
@@ -131,3 +222,5 @@ Check your limits too. The `limits` argument of `testing.run` has the same keys 
 `max_voltage`, `max_step` and `step_delay`. With them you can test that a voltage that is too high is
 refused, that a large step is walked in smaller ones, and that the channel ends at 0 V. See
 [the reference](reference.md#testing-module).
+
+Next: [roles and their settings](roles.md).

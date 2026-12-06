@@ -136,14 +136,15 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         # the queue goes: Run the queue (the button, Enter)
         keys.tab_to("runQueueButton")
         keys.key(Qt.Key.Key_Return)
-        for number in (1, 2, 3):
-            keys.wait(
-                lambda: keys.text("stateTag").endswith(f"Run {number} of 3"),
-                f"Run {number} of 3",
-            )
-            assert queue.on
+        # A run lasts about a second and the bridge shows the queue as it is when it
+        # gets to it, so a busy machine skips the position of a run (or the page's
+        # tag for it): not every one is seen, only that they come in order. The words
+        # of the tag are covered in test_experiment_page_queue.
+        keys.wait(lambda: queue.waiting == 0, "the last entry taken")
         keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
-        assert [p for p, _ in seen if p > 0][:3] == [1, 2, 3]
+        positions = [p for p, _ in seen if p > 0]
+        assert positions == sorted(positions) and set(positions) <= {1, 2, 3}
+        assert all(t == 3 for p, t in seen if p > 0)
         assert run.state == "done" and run.points == POINTS[-1]
         assert "· outputs at zero" in keys.text("detail")
         assert queue.waiting == 0 and not queue.held
@@ -202,7 +203,9 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         # Continue by key starts run 2, which is the last
         keys.tab_to("continueButton")
         keys.key(Qt.Key.Key_Return)
-        keys.wait(lambda: not queue.held and run.busy, "run 2 goes")
+        # (run 2 lasts about a second: a slow machine may look only when it is over,
+        # so its being taken from the queue is what is waited for, not its running)
+        keys.wait(lambda: not queue.held and queue.waiting == 0, "run 2 goes")
         keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
         assert run.state == "done" and run.points == POINTS[1]
         assert queue.waiting == 0 and not queue.held

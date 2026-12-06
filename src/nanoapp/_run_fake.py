@@ -11,6 +11,7 @@ bridge, not of a control: the scene says what the sheet should be (`leaving`), a
 asks the question the way a way out does, once the run and the queue were read.
 """
 
+import hashlib
 import math
 import time
 from collections.abc import Callable, Mapping
@@ -21,12 +22,15 @@ from typing import Any
 
 from nanoapp_core import names
 from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import Entry, QueueView, RunQueue
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
 RESISTANCE = "resistance-time:resistance:resistance"
+LOCKIN = "lockin-sweep:lockin_sweep:lockin_sweep"
+PULSES = "gate-pulses:gate_pulses:gate_pulses"
 RUN = "r12"
 TOTAL = 81
 FOLDER = Path(
@@ -110,6 +114,253 @@ def unreadable_offer() -> Offer:
         (), (), {}, (), (), (),
         'The manifest is not valid: line 14, expected "," or "}". This plugin cannot be opened.',
     )  # fmt: skip
+
+
+def lockin_declared() -> dict[str, Any]:
+    """The manifest block of a lock-in sweep, as the test plugin `lockin-sweep` declares it: one
+    lock-in, a list of sources (use, value, start, stop, points with `when`), an optional meter,
+    two parameter groups, and a layout the worker gives."""
+    when_fixed = {"name": "use", "values": ["fixed"]}
+    when_axis = {"name": "use", "values": ["inner", "outer"]}
+    return {
+        "entry": "lockin_sweep:lockin_sweep",
+        "kind": "experiment",
+        "format": 2,
+        "name": {"en": "Lock-in sweep", "it": "Sweep lock-in"},
+        "roles": [
+            {
+                "name": "lockin",
+                "kind": "LockIn",
+                "methods": ["read_x"],
+                "label": {"en": "Lock-in", "it": "Lock-in"},
+            },
+            {
+                "name": "sources",
+                "kind": "DCSource",
+                "methods": ["set_level"],
+                "shape": "list",
+                "max": 6,
+                "label": {"en": "Sources", "it": "Sorgenti"},
+                "settings": [
+                    {
+                        "name": "use",
+                        "type": "str",
+                        "default": "fixed",
+                        "choices": ["fixed", "inner", "outer"],
+                        "choice_labels": {
+                            "fixed": {"en": "Fixed", "it": "Fisso"},
+                            "inner": {"en": "Inner", "it": "Interno"},
+                            "outer": {"en": "Outer", "it": "Esterno"},
+                        },
+                        "label": {"en": "Use", "it": "Uso"},
+                    },
+                    {
+                        "name": "value",
+                        "type": "float",
+                        "unit": "V",
+                        "default": 0.0,
+                        "label": {"en": "Value", "it": "Valore"},
+                        "when": when_fixed,
+                    },
+                    {
+                        "name": "start",
+                        "type": "float",
+                        "unit": "V",
+                        "default": 0.0,
+                        "label": {"en": "Start", "it": "Inizio"},
+                        "when": when_axis,
+                    },
+                    {
+                        "name": "stop",
+                        "type": "float",
+                        "unit": "V",
+                        "default": 1.0,
+                        "label": {"en": "Stop", "it": "Fine"},
+                        "when": when_axis,
+                    },
+                    {
+                        "name": "points",
+                        "type": "int",
+                        "default": 11,
+                        "min": 2,
+                        "max": 201,
+                        "label": {"en": "Points", "it": "Punti"},
+                        "when": when_axis,
+                    },
+                ],
+            },
+            {
+                "name": "meter",
+                "kind": "Voltmeter",
+                "methods": ["read_voltage"],
+                "shape": "optional",
+                "label": {"en": "Meter", "it": "Voltmetro"},
+            },
+        ],
+        "layout": True,
+        "check": True,
+        "confirm": True,
+        "parameters": list(lockin_parameters()),
+    }
+
+
+def lockin_parameters() -> tuple[dict[str, Any], ...]:
+    """The lock-in sweep's parameters: Reference (open; the trigger level only for an external
+    reference) and Timing (folded)."""
+    return (
+        {
+            "name": "frequency",
+            "type": "float",
+            "unit": "Hz",
+            "default": 137.0,
+            "min": 0.001,
+            "max": 102000.0,
+            "group": "Reference",
+            "label": {"en": "Frequency", "it": "Frequenza"},
+        },
+        {
+            "name": "harmonic",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "max": 19999,
+            "group": "Reference",
+            "label": {"en": "Harmonic", "it": "Armonica"},
+        },
+        {
+            "name": "reference",
+            "type": "str",
+            "choices": ["internal", "external"],
+            "choice_labels": {
+                "internal": {"en": "Internal", "it": "Interno"},
+                "external": {"en": "External", "it": "Esterno"},
+            },
+            "default": "internal",
+            "group": "Reference",
+            "label": {"en": "Source", "it": "Sorgente"},
+        },
+        {
+            "name": "amplitude",
+            "type": "float",
+            "unit": "V",
+            "default": 0.1,
+            "min": 0.004,
+            "max": 5.0,
+            "group": "Reference",
+            "when": {"name": "reference", "values": ["internal"]},
+            "label": {"en": "Amplitude", "it": "Ampiezza"},
+        },
+        {
+            "name": "trigger",
+            "type": "float",
+            "unit": "V",
+            "default": 1.0,
+            "group": "Reference",
+            "when": {"name": "reference", "values": ["external"]},
+            "label": {"en": "Trigger level", "it": "Livello di trigger"},
+        },
+        {
+            "name": "tau",
+            "type": "float",
+            "unit": "s",
+            "default": 0.1,
+            "min": 0.0,
+            "group": {"en": "Timing", "it": "Tempi"},
+            "folded": True,
+            "label": {"en": "Time constant", "it": "Costante di tempo"},
+        },
+        {
+            "name": "wait",
+            "type": "float",
+            "unit": "s",
+            "default": 0.0,
+            "min": 0.0,
+            "group": {"en": "Timing", "it": "Tempi"},
+            "folded": True,
+            "label": {"en": "Wait at each point", "it": "Attesa a ogni punto"},
+        },
+    )
+
+
+def lockin_layout() -> dict[str, Any]:
+    """The layout a lock-in sweep's worker gives: the columns the run writes."""
+    return {
+        "columns": [
+            {"name": "gate", "unit": "V"},
+            {"name": "X", "unit": "V", "label": {"en": "X", "it": "X"}},
+            {"name": "Y", "unit": "V"},
+        ],
+        "plots": [("gate", "X")],
+    }
+
+
+def lockin_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+    """A lock-in sweep: a lock-in, a list of sources, an optional meter."""
+    return Offer(
+        ref=LOCKIN,
+        name={"en": "Lock-in sweep", "it": "Sweep lock-in"},
+        plugin="lockin-sweep",
+        version="0.1.0",
+        folder=Path("/plugins/lockin-sweep"),
+        roles=(("lockin", "LockIn"), ("sources", "DCSource"), ("meter", "Voltmeter")),
+        parameters=lockin_parameters(),
+        columns={"gate": "V", "X": "V", "Y": "V"},
+        plots=(("gate", "X"),),
+        in_name=(),
+        blockers=blockers,
+    )
+
+
+PULSES_TEXT = b"-20\n-10\n0\n10\n20\n"
+PULSES_LINES = (
+    {"en": "Applies 412 gate values from gate-pulses.csv",
+     "it": "Applica 412 valori di gate da gate-pulses.csv"},
+    {"en": "Takes about 3 min", "it": "Dura circa 3 min"},
+    {"en": "Gate and drain outputs will be on",
+     "it": "Le uscite gate e drain saranno accese"},
+)  # fmt: skip
+
+
+def pulses_parameters() -> tuple[dict[str, Any], ...]:
+    """The gate pulses' parameters: a file of values to apply, and the wait after each."""
+    return (
+        {"name": "table", "type": "file", "suffixes": [".csv"], "max_kb": 64,
+         "label": {"en": "Gate values", "it": "Valori di gate"}},
+        {"name": "wait", "type": "float", "unit": "s", "default": 0.1, "min": 0.0,
+         "label": {"en": "Wait after each", "it": "Attesa dopo ciascuno"}},
+    )  # fmt: skip
+
+
+def pulses_declared() -> dict[str, Any]:
+    """The manifest block of the gate pulses: a file parameter, a check, and a `confirm`."""
+    return {
+        "entry": "gate_pulses:gate_pulses",
+        "kind": "experiment",
+        "format": 2,
+        "name": {"en": "Gate pulses", "it": "Impulsi di gate"},
+        "roles": [],
+        "layout": True,
+        "check": True,
+        "confirm": True,
+        "parameters": list(pulses_parameters()),
+    }  # fmt: skip
+
+
+def pulses_offer() -> Offer:
+    """Gate pulses from a file: one file parameter, and a summary to confirm."""
+    return Offer(
+        ref=PULSES,
+        name={"en": "Gate pulses", "it": "Impulsi di gate"},
+        plugin="gate-pulses",
+        version="0.1.0",
+        folder=Path("/plugins/gate-pulses"),
+        roles=(),
+        parameters=pulses_parameters(),
+        columns={"gate": "V", "ids": "A"},
+        plots=(("gate", "ids"),),
+        in_name=(),
+        blockers=(),
+    )
 
 
 def curve(count: int) -> tuple[dict[str, float], ...]:
@@ -238,6 +489,12 @@ class Scene:
     leaving: str = (
         ""  # what `Run.leaving` says after `Seams.drive`: asking, stopping, stuck
     )
+    declared: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    layout: Mapping[str, Any] | None = (
+        None  # what the worker's `form` gives, when asked
+    )
+    confirm: tuple = ()  # the lines the plugin's `confirm` gives (`StillControl.confirm`)
+    file: Mapping[str, Any] | None = None  # a file in the form, changed on disk
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
@@ -294,6 +551,14 @@ def _done() -> Scene:
         "done", TOTAL, line(63.5, "Outputs brought to zero: gate 0.000 V, drain 0.000 V"),
         line(64, "State: done"),
         done=TOTAL, elapsed=64.0,
+    )  # fmt: skip
+
+
+def _done_held() -> Scene:
+    """A run that ended with its gate left held (F8): the result line says where."""
+    return _ended(
+        "done", TOTAL, line(63.5, "Gate held at 1.200 V"), line(64, "State: done"),
+        done=TOTAL, elapsed=64.0, held=(("gate", "smu1:a", 1.2, "V"),),
     )  # fmt: skip
 
 
@@ -368,6 +633,35 @@ def _queued(scene: Scene, **view: Any) -> Scene:
     return replace(scene, queue=queue_view(**changes))
 
 
+TRANSFER_LINES = (
+    {"en": "Drain 0.2 V, gate swept from -1 V to 2 V", "it": "Drain 0,2 V, gate da -1 V a 2 V"},
+    {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
+    {"en": "Gate and drain outputs will be on", "it": "Le uscite gate e drain saranno accese"},
+)  # fmt: skip
+TRANSFER_LINES_SECOND = (
+    {"en": "Drain 0.5 V, gate swept from -1 V to 2 V", "it": "Drain 0,5 V, gate da -1 V a 2 V"},
+    {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
+    {"en": "Gate and drain outputs will be on", "it": "Le uscite gate e drain saranno accese"},
+)  # fmt: skip
+TRANSFER_LINES_LONG = (
+    {"en": "Drain 1 V, gate swept from -1 V to 2 V", "it": "Drain 1 V, gate da -1 V a 2 V"},
+    {"en": "Takes about 2 min", "it": "Dura circa 2 min"},
+)  # fmt: skip
+
+
+def _confirmed() -> Scene:
+    """Waiting runs with the summary each was added with (Q4): a series of two, each value confirmed on its own, then a third run."""
+    first, second, third = entries(0.2, 0.5, 1.0)
+    return replace(
+        Scene(_listed(transfer_offer()), opened=REF),
+        queue=queue_view(entries=(
+            replace(first, confirmation=TRANSFER_LINES),
+            replace(second, confirmation=TRANSFER_LINES_SECOND),
+            replace(third, confirmation=TRANSFER_LINES_LONG),
+        )),
+    )  # fmt: skip
+
+
 def _held(scene: Scene, held: tuple[str, tuple], **view: Any) -> Scene:
     return _queued(scene, held=held, **view)
 
@@ -380,6 +674,159 @@ def _refused_at_turn() -> Scene:
     return _held(ended, ("refused", ((block,), {})))
 
 
+OUTPUT = "output-curve:output_curve:output_curve"
+OUTPUT_GATES = (-10.0, -5.0, 0.0, 5.0, 10.0)
+OUTPUT_SWEEP = 41  # the drain from 0 V to 4 V by 0.1 V, once for each gate value
+OUTPUT_TOTAL = OUTPUT_SWEEP * len(OUTPUT_GATES)
+OUTPUT_VALUES: dict[str, object] = {"vds_stop": 4.0, "vds_step": 0.1}
+
+
+def output_offer(blockers: tuple[Blocker, ...] = ()) -> Offer:
+    """An experiment that draws a family (Ids against Vds, a curve for each value of Vg: `by`) and one curve."""
+    names = {"vds": "Vds", "vg": "Vg", "ids": "Ids"}
+    return Offer(
+        ref=OUTPUT,
+        name={"en": "Output characteristic", "it": "Caratteristica di uscita"},
+        plugin="output-curve",
+        version="0.1.0",
+        folder=Path("/plugins/output-curve"),
+        roles=(("gate", "SourceMeter"), ("drain", "SourceMeter")),
+        parameters=(
+            {"name": "vds_stop", "label": {"en": "Drain to", "it": "Drain a"},
+             "type": "float", "unit": "V", "default": 4.0},
+            {"name": "vds_step", "label": {"en": "Drain step", "it": "Passo del drain"},
+             "type": "float", "unit": "V", "default": 0.1, "min": 0.001},
+        ),
+        columns={"vds": "V", "vg": "V", "ids": "A"},
+        plots=({"x": "vds", "y": "ids", "by": "vg"}, ("vg", "ids")),
+        in_name=(),
+        blockers=blockers,
+        column_labels={name: {"en": text, "it": text} for name, text in names.items()},
+    )  # fmt: skip
+
+
+def output_curve(count: int) -> tuple[dict[str, float], ...]:
+    """The first `count` points of the output sweep: the drain from 0 V by 0.1 V at each gate value."""
+    rows = []
+    for i in range(count):
+        gate, step = divmod(i, OUTPUT_SWEEP)
+        vg, vds = OUTPUT_GATES[gate], 0.1 * step
+        drive = (vg + 14.0) / 24.0
+        rows.append({"vds": vds, "vg": vg,
+                     "ids": 30e-6 * drive * math.tanh(vds / (0.8 + 2.4 * drive))})  # fmt: skip
+    return tuple(rows)
+
+
+def _family(count: int = 3 * OUTPUT_SWEEP + 7) -> Scene:
+    """A run whose plot is a family: three curves done, the fourth under way."""
+    blockers = (Blocker("run-active", ("Output characteristic",)),)
+    rows = output_curve(count)
+    last = rows[-1]
+    view = run_view(
+        "running",
+        experiment=OUTPUT,
+        title="Output characteristic",
+        request=Request(OUTPUT, dict(OUTPUT_VALUES), "S12", "", ""),
+        points=count,
+        done=count,
+        total=OUTPUT_TOTAL,
+    )
+    text = f"Point {count} of {OUTPUT_TOTAL} · Vg {last['vg']:.1f} V · Vds {last['vds']:.1f} V"
+    return Scene(
+        (output_offer(blockers), *_listed(transfer_offer())),
+        view=view,
+        points=rows,
+        log=(line(0, "State: starting"), line(0.5, "State: running"),
+             line(0.8 * count, text, source="experiment")),
+        opened=OUTPUT,
+    )  # fmt: skip
+
+
+def _curves() -> Scene:
+    """A finished transfer curve whose first plot draws Ids and Ig on a log axis, two curves."""
+    scene = _done()
+    plots = ({"x": "vg", "y": ["ids", "ig"], "log_y": True}, ("vg", "ids"))
+    return replace(
+        scene, offers=(replace(scene.offers[0], plots=plots), *scene.offers[1:])
+    )
+
+
+MAP_GATES = tuple(
+    round(-1.5 + 0.1 * i, 1) for i in range(31)
+)  # a map's columns, in volts
+MAP_BIASES = tuple(round(0.05 * i, 2) for i in range(16))  # and its rows
+MAP_TOTAL = len(MAP_GATES) * len(MAP_BIASES)
+
+
+def lockin_map_offer(blockers: tuple[Blocker, ...] = (), first: str = "R") -> Offer:
+    """The lock-in sweep over gate and bias, drawing two maps on a declared grid: R (a
+    positive magnitude, linear) and X (signed, around zero); `first` is the one the page shows."""
+    maps = {
+        "R": {"scale": "linear", "z": "R"},
+        "X": {"scale": "symmetric", "z": "X"},
+    }
+    grid = {
+        "map": True,
+        "x": "gate",
+        "y": "bias",
+        "xs": list(MAP_GATES),
+        "ys": list(MAP_BIASES),
+    }
+    order = (first, *(name for name in maps if name != first))
+    return replace(
+        lockin_offer(blockers),
+        columns={"gate": "V", "bias": "V", "R": "V", "X": "V"},
+        plots=tuple({**grid, **maps[name]} for name in order),
+        column_labels={
+            n: {"en": n.capitalize(), "it": n.capitalize()} for n in ("gate", "bias")
+        },
+    )
+
+
+def map_curve(count: int) -> tuple[dict[str, float], ...]:
+    """The first `count` points of the map sweep, serpentine: the gate goes up on the first bias,
+    down on the next. R is a ridge of a few microvolts, X crosses zero along the gate."""
+    rows = []
+    for i in range(count):
+        row, step = divmod(i, len(MAP_GATES))
+        column = step if row % 2 == 0 else len(MAP_GATES) - 1 - step
+        gate, bias = MAP_GATES[column], MAP_BIASES[row]
+        ridge = math.exp(-((gate - 0.4 + 0.8 * bias) ** 2) / 0.35)
+        r = (0.4 + 8.6 * ridge * (0.35 + 1.1 * bias)) * 1e-6
+        x = r * math.sin(2.4 * gate + 2.0 * bias)
+        rows.append({"gate": gate, "bias": bias, "R": r, "X": x})
+    return tuple(rows)
+
+
+def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
+    """A lock-in sweep part way through its maps: seven rows done, the eighth half drawn."""
+    blockers = (Blocker("run-active", ("Lock-in sweep",)),)
+    rows = map_curve(count)
+    last = rows[-1]
+    view = run_view(
+        "running",
+        experiment=LOCKIN,
+        title="Lock-in sweep",
+        request=Request(
+            LOCKIN, {"reference": "internal", "amplitude": 0.1}, "S12", "", ""
+        ),
+        points=count,
+        done=count,
+        total=MAP_TOTAL,
+    )
+    text = f"Point {count} of {MAP_TOTAL} · gate {last['gate']:.1f} V · bias {last['bias']:.2f} V"
+    return Scene(
+        (lockin_map_offer(blockers, first), resistance_offer()),
+        view=view,
+        points=rows,
+        log=(line(0, "State: starting"), line(0.5, "State: running"),
+             line(0.8 * count, text, source="experiment")),
+        opened=LOCKIN,
+        declared={LOCKIN: lockin_declared()},
+        bench="lockin-form",
+    )  # fmt: skip
+
+
 STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
@@ -387,6 +834,20 @@ STATES: dict[str, Callable[[], Scene]] = {
         (transfer_offer((Blocker("preparing", ("transfer-curve",)),)),)
     ),
     "form": lambda: _form(),
+    "lockin-form": lambda: Scene(
+        (lockin_offer(), resistance_offer()),
+        opened=LOCKIN,
+        declared={LOCKIN: lockin_declared()},
+        layout=lockin_layout(),
+        bench="lockin-form",  # the lock-in, a list of two sources (one held) and the voltmeter its meter may take
+    ),
+    "confirm-form": lambda: Scene(
+        (pulses_offer(), transfer_offer()),
+        opened=PULSES,
+        declared={PULSES: pulses_declared()},
+        confirm=PULSES_LINES,
+        file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
+    ),
     "form-wrong": lambda: _form(vds=2.0),
     "form-blocked": lambda: _form((Blocker("no-limits", ("gate",)),), bench="warning"),
     "form-away": lambda: _form(
@@ -410,6 +871,11 @@ STATES: dict[str, Callable[[], Scene]] = {
         "making safe", log=log_of(47, line(39, "State: making safe"))
     ),
     "done": _done,
+    "done-held": _done_held,
+    "family": _family,
+    "curves": _curves,
+    "map": lambda: _mapped("R"),
+    "map-symmetric": lambda: _mapped("X"),
     "stopped": _stopped,
     "failed": _failed,
     "notsafe": _notsafe,
@@ -417,6 +883,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "awake": _awake,
     "nosave": _nosave,
     "queue": lambda: _queued(_going()),
+    "queue-confirm": _confirmed,
     "queue-idle": lambda: replace(
         Scene(_listed(transfer_offer()), opened=REF),
         queue=queue_view(entries=entries(0.2, 0.5, 1.0)),
@@ -437,6 +904,17 @@ STATES: dict[str, Callable[[], Scene]] = {
         hold_after=True,
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
+    # the bench holds a channel a run left (`_bench_fake`'s lists state): leaving brings it to zero
+    "leaving-held": lambda: replace(
+        Scene(
+            (lockin_offer(), resistance_offer()),
+            opened=LOCKIN,
+            declared={LOCKIN: lockin_declared()},
+            layout=lockin_layout(),
+            bench="lists",
+        ),
+        leaving="asking",
+    ),
     "leaving-queue": lambda: replace(
         Scene(
             _listed(transfer_offer()),
@@ -519,6 +997,47 @@ class StillControl:
             if problem is not None:
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
+
+    def declared(self, ref: str) -> Mapping[str, Any] | None:
+        return self.scene.declared.get(ref)
+
+    def form(self, request: Request) -> FormResult:
+        """What the form shows: the problems `check` finds (one per field), and the scene's layout."""
+        _, problems, _ = self.check(request)
+        problems = {**problems, **self._pick_problems(request)}
+        found = tuple(
+            {"field": name, "message": code, "code": code, "detail": detail}
+            for name, (code, detail) in problems.items()
+        )
+        return FormResult(found, self.scene.layout, None, request)
+
+    def _pick_problems(self, request: Request) -> dict[str, tuple[str, tuple]]:
+        """What core says of the picks' settings (a number's range), on the field the SDK names:
+        `sources[1].points`, or `gate.level` for a role of one channel."""
+        declared = self.scene.declared.get(request.experiment) or {}
+        found: dict[str, tuple[str, tuple]] = {}
+        for role in declared.get("roles", ()):
+            given = (request.roles or {}).get(role["name"])
+            picks = given if isinstance(given, (tuple, list)) else [given]
+            for index, pick in enumerate(picks):
+                if pick is None:
+                    continue
+                field = (
+                    f"{role['name']}[{index}]"
+                    if role.get("shape") == "list"
+                    else role["name"]
+                )
+                specs = {str(s["name"]): s for s in role.get("settings", ())}
+                for name, value in pick.settings.items():
+                    problem = _problem(specs.get(name, {}), value)
+                    if problem is not None:
+                        found[f"{field}.{name}"] = problem
+        return found
+
+    def confirm(self, request: Request) -> ConfirmResult:
+        """What Before this run shows: the scene's lines."""
+        self.calls.append(("confirm", request))
+        return ConfirmResult(tuple(self.scene.confirm), request=request)
 
     def folder_name(self, request: Request) -> str:
         found = self._find(request.experiment)
@@ -714,6 +1233,8 @@ class Seams:
         does (`gate`, Leave, then, when the run will not end, the late "Leave anyway");
         wait for `driven(run)`. Call it once the run and the queue were read.
         Its clock is frozen, the stop taking 11 s of it."""
+        if self.scene.confirm:
+            self._ask(run)
         want = self.scene.leaving
         if not want:
             return
@@ -728,8 +1249,33 @@ class Seams:
         if want == "stuck":
             run.leaveAnyway()
 
+    def fill(self, run: Any) -> None:
+        """The form of `run` holds the scene's file, read from a disk that has changed since (no
+        file is read or written here), and a sample."""
+        form = run._form
+        if self.scene.file is not None and form is not None:
+            data = PULSES_TEXT
+            form.values["table"] = {
+                **self.scene.file,
+                "data": data,
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
+            form.disk["table"] = (0, len(data))
+            form.changed.add("table")
+            run._files_moved(form)
+        if not form.sample:
+            run.setSample("S12")  # the dialog says whose it is
+
+    def _ask(self, run: Any) -> None:
+        """Before this run on `run`: the form is filled and Start is pressed: the dialog asks the
+        control, which answers the scene's lines."""
+        self.fill(run)
+        run.start()
+
     def driven(self, run: Any) -> bool:
         """True once `run` says what the scene's leaving state promises."""
+        if self.scene.confirm and not (run.confirming and run.confirmation):
+            return False
         want = self.scene.leaving
         if not want:
             return True

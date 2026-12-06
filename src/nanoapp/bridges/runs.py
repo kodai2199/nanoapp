@@ -28,13 +28,13 @@ from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, U
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import column_label, in_language
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.plot import PlotFeed
+from nanoapp.plot import BuiltPlot, MapSpec, plot_spec
 
 log = logging.getLogger("nanoapp.runs")
 
@@ -308,7 +308,12 @@ def _read_list(
     language: str,
     declared: Mapping[str, Mapping[str, str]],
     user: User | None = None,
-) -> tuple[list[RunSummary], list[dict[str, Any]], list[tuple[str, ...]]]:
+) -> tuple[
+    list[RunSummary],
+    list[dict[str, Any]],
+    list[tuple[str, ...]],
+    dict[str, str],
+]:
     """The runs directly in `folder`, newest first (with `user`: every run of every project
     of that user): summaries, rows and filter words."""
     if user is None:
@@ -319,7 +324,23 @@ def _read_list(
         summaries,
         [_row(summary, active, language, declared) for summary in summaries],
         [_haystack(summary, language, declared) for summary in summaries],
+        _refs_of(summaries, folder),
     )
+
+
+def _refs_of(summaries: list[RunSummary], project: Path) -> dict[str, str]:
+    """The experiment entry each run of another project names (folder -> entry): what
+    `useBlocked` answers from, without a read on the GUI thread."""
+    return {
+        str(summary.folder): summary.entry
+        for summary in summaries
+        if summary.entry and summary.folder.parent != project
+    }
+
+
+def _read_record(path: Path) -> dict[str, Any] | None:
+    """A run's record, None when `path` is no run (any more)."""
+    return read_json(path / RUN_FILE) if is_run(path) else None
 
 
 def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
@@ -331,6 +352,11 @@ def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
     else:
         return None
     return (x, y, log_y) if isinstance(x, str) and isinstance(y, str) else None
+
+
+def _values(table: Any, name: str) -> list[Any]:
+    """A column as it is stored (the values a family tells its curves apart by)."""
+    return table.column(name).to_pylist() if name in table.column_names else []
 
 
 def _numbers(table: Any, name: str) -> list[float]:
@@ -350,15 +376,17 @@ def _numbers(table: Any, name: str) -> list[float]:
 _LIMIT_UNITS = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
 
 
-def _limit_items(limits: object) -> list[dict[str, str]]:
-    """A role's limits as the bench words them: name, value text, unit."""
+def _limit_items(limits: object, units: object = None) -> list[dict[str, str]]:
+    """A role's limits as the bench words them: name, value text, unit (the record's own
+    `limit_units`, else the table of the first-party kinds)."""
     if not isinstance(limits, Mapping):
         return []
+    units = units if isinstance(units, Mapping) else {}
     return [
         {
             "name": str(key),
             "text": _value_text(value),
-            "unit": _LIMIT_UNITS.get(key, ""),
+            "unit": str(units.get(key) or _LIMIT_UNITS.get(key, "")),
         }
         for key, value in limits.items()
     ]
@@ -393,10 +421,33 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
                 "instrument": str(name or ""),
                 "channel": "" if channel is None else str(channel),
                 "limits": _limits_text(limits.get(argument)),
-                "limitItems": _limit_items(limits.get(argument)),
+                "limitItems": _limit_items(
+                    limits.get(argument), role.get("limit_units")
+                ),
                 "simulated": item.get("simulated") is True,
                 "noLimits": name in names_without_limits
                 or f"{name}:{channel}" in names_without_limits,
+            }
+        )
+    return found
+
+
+def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The record's roles in the run form's `picks` shape: role -> [{channel, settings,
+    atEnd}], a list role's items in order (`sources[0]`, `sources[1]` are `sources`)."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for row in record.get("roles") or ():
+        if not isinstance(row, Mapping) or not row.get("name"):
+            continue
+        owner, channel = row.get("instrument"), row.get("channel")
+        if not owner:
+            continue
+        settings = row.get("settings")
+        found.setdefault(str(row["name"]).partition("[")[0], []).append(
+            {
+                "channel": str(owner) if channel is None else f"{owner}:{channel}",
+                "settings": dict(settings) if isinstance(settings, Mapping) else {},
+                "atEnd": str(row.get("at_end") or ""),
             }
         )
     return found
@@ -502,21 +553,24 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
             )
     plots = []
     for plot in record.get("plots") or ():
-        spec = _plot_spec(plot)
+        spec = plot_spec(plot)
         if spec is None:
             continue
-        x, y, log_y = spec
+        if isinstance(spec, MapSpec):
+            names, by = [spec.x, spec.y, spec.z], None
+        else:
+            by = spec.by
+            names = [spec.x, *spec.ys, *([by] if by else [])]
         plots.append(
             {
-                "title": f"{y} / {x}",
-                "x": x,
-                "y": y,
-                "xUnit": units.get(x, ""),
-                "yUnit": units.get(y, ""),
+                "spec": spec,
+                "units": units,
                 "labels": labels,  # as recorded: a text or one per language
-                "logY": log_y,
-                "xs": _numbers(table, x),
-                "ys": _numbers(table, y),
+                "columns": {
+                    name: _values(table, name) if name == by else _numbers(table, name)
+                    for name in dict.fromkeys(names)
+                    if name in table.column_names
+                },
             }
         )
     error = _first_line(str(record.get("error") or ""))
@@ -677,6 +731,10 @@ class Runs(Bridge):
     valuesWanted = Signal(
         str, "QVariantMap", str
     )  # experiment, parameter values, sample
+    # the same and the record's picks: role -> [{channel, settings, atEnd}] ({} for an old
+    # record); the plain signal comes first, always, for old listeners: the run bridge
+    # connects only this one, so a screen connects exactly one of the two
+    valuesWantedWithRoles = Signal(str, "QVariantMap", str, "QVariantMap")
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -687,6 +745,7 @@ class Runs(Bridge):
         self._project_folder: Path | None = None
         self._summaries: list[RunSummary] = []
         self._all: list[dict[str, Any]] = []
+        self._refs: dict[str, str] = {}  # folder -> entry, runs of other projects
         self._haystacks: list[str] = []
         self._shown: list[int] = []
         self._rows: list[dict[str, Any]] = []
@@ -699,10 +758,10 @@ class Runs(Bridge):
         self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_folder: Path | None = None
         self._opening: Path | None = None  # the run an open job in flight reads
-        self._plots: list[dict[str, Any]] = []
+        self._plots: list[BuiltPlot] = []
         self._log: list[dict[str, str]] = []
         self._epoch = 0
-        self._tokens = {"list": 0, "open": 0}
+        self._tokens = {"list": 0, "open": 0, "useValues": 0}
         self._jobs: set[_Job] = set()
         self._shut = False
         self._relay = _Relay(self._on_job, self)
@@ -764,10 +823,7 @@ class Runs(Bridge):
         return self._opened
 
     def _get_plots(self) -> list:
-        return [
-            {"title": plot["title"], "feed": plot["feed"], "logY": plot["logY"]}
-            for plot in self._plots
-        ]
+        return [built.entry() for built in self._plots]
 
     def _get_log(self) -> list:
         return self._log
@@ -983,10 +1039,11 @@ class Runs(Bridge):
             return
         self._set_loading(False)
         if job.error is not None:
+            self._refs = {}
             self._set_list([], [], [])
             self.refused.emit("reload", _code_of(job.error), _one_line(job.error))
             return
-        summaries, rows, haystacks = job.outcome
+        summaries, rows, haystacks, self._refs = job.outcome
         self._set_list(summaries, rows, haystacks)
 
     # One run.
@@ -994,19 +1051,23 @@ class Runs(Bridge):
     def _run_folder(self, text: str) -> Path | None:
         """The folder of the run named by `text`: directly in the open project, or (scope
         ``all``) directly in any project of the user; or None."""
+        folder = self._run_place(text)
+        return folder if folder is not None and is_run(folder) else None
+
+    def _run_place(self, text: str) -> Path | None:
+        """`_run_folder` for where `text` may name a run, not asking the disk whether it is one."""
         project = self._project_folder
         if project is None or not text:
             return None
         folder = Path(text)
         if folder.parent == project:
-            return folder if is_run(folder) else None
+            return folder
         user = self._shell.current_user() if self._scope == "all" else None
         if (
             user is not None
             and folder.parent.parent == user.folder
             and not folder.parent.name.startswith(".")
             and folder.parent.name in self._context.data_folder.projects(user)
-            and is_run(folder)
         ):
             return folder
         return None
@@ -1069,10 +1130,10 @@ class Runs(Bridge):
     def relabel(self) -> None:
         """The app's language changed: the list's and the open run's experiment names and the
         plots' column names in it."""
-        for plot in self._plots:
-            x, y, labels = plot["columns"]
-            plot["feed"].xName = column_label(labels, x, self._context.language)
-            plot["feed"].yName = column_label(labels, y, self._context.language)
+        if self._plots:
+            for built in self._plots:
+                built.relabel(self._context.language)
+            self.plotsChanged.emit()  # the series' labels and the title words follow too
         self._rebuild_rows()
         if self._opened and self._opened.get("title") != self._shown_title():
             self._opened = {**self._opened, "title": self._shown_title()}
@@ -1103,26 +1164,17 @@ class Runs(Bridge):
         if found["completed"]:  # the core completed it: its row is out of date
             self.reload()
 
-    def _feed(self, spec: dict[str, Any]) -> dict[str, Any]:
-        feed = PlotFeed(self)
-        feed.logY = spec["logY"]
-        language = self._context.language
-        feed.xName = column_label(spec["labels"], spec["x"], language)
-        feed.xUnit = spec["xUnit"]
-        feed.yName = column_label(spec["labels"], spec["y"], language)
-        feed.yUnit = spec["yUnit"]
-        feed.append(spec["xs"], spec["ys"])
-        feed.flush()
-        return {
-            "title": spec["title"],
-            "feed": feed,
-            "logY": spec["logY"],
-            "columns": (spec["x"], spec["y"], spec["labels"]),
-        }
+    def _feed(self, item: dict[str, Any]) -> BuiltPlot:
+        built = BuiltPlot(
+            item["spec"], item["labels"], item["units"], self._context.language, self
+        )
+        built.append_columns(item["columns"])
+        built.flush()  # a saved run is drawn at once
+        return built
 
     def _drop_plots(self) -> None:
-        for plot in self._plots:
-            plot["feed"].deleteLater()
+        for built in self._plots:
+            built.delete()
         self._plots = []
 
     def _clear_opened(self) -> None:
@@ -1303,11 +1355,22 @@ class Runs(Bridge):
     def useValues(self, folder: str) -> None:
         """Ask the form for the run's experiment to start from its values and sample; for a
         run of another project the open project must offer its experiment (else `not-here`)."""
-        path = self._run_folder(folder)
+        path = self._run_place(folder)
         if path is None:
             self.refused.emit("useValues", "not-found", folder)
             return
-        record = read_json(path / RUN_FILE)
+        self._launch("useValues", lambda: (path, folder, _read_record(path)))
+
+    def _done_useValues(self, job: _Job) -> None:
+        if not self._current(job):  # a newer request supersedes this one
+            return
+        if job.error is not None:
+            self.refused.emit("useValues", _code_of(job.error), _one_line(job.error))
+            return
+        path, folder, record = job.outcome
+        if record is None:  # not a run any more
+            self.refused.emit("useValues", "not-found", folder)
+            return
         ref = _entry_ref(record)
         if ref is None:
             self.refused.emit("useValues", "unreadable", folder)
@@ -1320,20 +1383,19 @@ class Runs(Bridge):
             for item in record.get("parameters") or ()
             if isinstance(item, Mapping) and "name" in item
         }
-        self.valuesWanted.emit(ref, values, str(record.get("sample") or ""))
+        sample = str(record.get("sample") or "")
+        self.valuesWanted.emit(ref, values, sample)
+        self.valuesWantedWithRoles.emit(ref, values, sample, _picks_of(record))
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:
         """Whether `useValues` would say `not-here` for the run in `folder`: a run of
-        another project whose experiment this project does not offer."""
-        path = self._run_folder(folder)
-        if path is None or path.parent == self._project_folder:
+        another project whose experiment this project does not offer. Answered from what
+        the list read, not from the disk."""
+        ref = self._refs.get(folder)
+        if ref is None or Path(folder).parent == self._project_folder:
             return False
-        try:
-            ref = _entry_ref(read_json(path / RUN_FILE))
-        except OSError, ValueError:
-            return False
-        return ref is not None and not self._offered(ref)
+        return not self._offered(ref)
 
     def _offered(self, ref: str) -> bool:
         """Whether the experiments on offer now include `ref`."""
@@ -1359,6 +1421,8 @@ class Runs(Bridge):
             new = moves.get(summary.folder)
             if new is not None:
                 changed = replace(summary, folder=new, **fields)
+                if str(summary.folder) in self._refs:
+                    self._refs[str(new)] = self._refs.pop(str(summary.folder))
                 self._summaries[index] = changed
                 self._all[index] = _row(changed, active, language, declared)
                 self._haystacks[index] = _haystack(changed, language, declared)

@@ -15,10 +15,12 @@ AppConfirmDialog {
     // "Set limits": the screen puts the focus in the first limit field of the role.
     signal setLimits(string role)
 
-    title: qsTr("Work without limits on %1?").arg(role)
+    readonly property string roleText: BenchWords.roleNameOf(Bench.roles, role)
+
+    title: qsTr("Work without limits on %1?").arg(roleText)
     message: error !== "" ? error
-        : channel !== "" ? qsTr("NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.").arg(role).arg(channel)
-        : qsTr("NanoApp will send %1 whatever voltage an experiment asks, in one jump.").arg(role)
+        : channel !== "" ? qsTr("NanoApp will send %1 whatever voltage an experiment asks, in one jump. Channel: %2.").arg(roleText).arg(channel)
+        : qsTr("NanoApp will send %1 whatever voltage an experiment asks, in one jump.").arg(roleText)
     cancelText: qsTr("Cancel")
     alternateText: qsTr("Set limits")
     confirmText: remaining > 0 ? qsTr("Available in %1 s").arg(remaining) : qsTr("Work without limits")

@@ -3,19 +3,38 @@
 from nanoapp_sdk import kinds
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import Aborted, DeclarationError, LimitError, ParameterError
-from nanoapp_sdk.experiment import Column, Plot, experiment
-from nanoapp_sdk.params import Param
+from nanoapp_sdk.experiment import (
+    Column,
+    Layout,
+    LayoutError,
+    Map,
+    Plot,
+    Role,
+    RoleSpec,
+    Roles,
+    experiment,
+)
+from nanoapp_sdk.params import File, Group, Param, Settings
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "Aborted",
     "Column",
     "DeclarationError",
+    "File",
+    "Group",
+    "Layout",
+    "LayoutError",
     "LimitError",
+    "Map",
     "Param",
     "ParameterError",
     "Plot",
+    "Role",
+    "RoleSpec",
+    "Roles",
+    "Settings",
     "driver",
     "experiment",
     "kinds",

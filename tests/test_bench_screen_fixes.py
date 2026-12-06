@@ -88,7 +88,7 @@ def test_the_header_says_limits_set_only_when_every_bound_role_has_limits(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, accepted())
-    assert status(screen) == ("ok", "Ready · gate smu1·a, drain smu1·b · limits set")
+    assert status(screen) == ("ok", "Ready · limits set")
 
 
 def test_the_header_names_the_role_that_works_without_limits_in_the_warning_tone(
@@ -97,7 +97,7 @@ def test_the_header_names_the_role_that_works_without_limits_in_the_warning_tone
     screen = ready(bench_screen, accepted("gate"))
     assert status(screen) == (
         "warn",
-        "Ready · gate smu1·a, drain smu1·b · gate without limits",
+        "Ready · gate without limits",
     )
     assert "limits set" not in status(screen)[1]
 
@@ -106,7 +106,7 @@ def test_the_header_names_every_accepted_role(bench_screen: Make) -> None:
     screen = ready(bench_screen, accepted("gate", "drain"))
     state, text = status(screen)
     assert state == "warn" and "limits set" not in text
-    assert text == "Ready · gate smu1·a, drain smu1·b · no limits, accepted"
+    assert text == "Ready · no limits, accepted"
     # Three roles, two of them accepted: both are listed.
     third = replace(
         bench_fake.role("drain", "smu1:b"), name="source", accepted=True, limits=()

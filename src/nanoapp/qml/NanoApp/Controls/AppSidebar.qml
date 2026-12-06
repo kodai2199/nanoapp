@@ -47,6 +47,11 @@ Rectangle {
         color: Theme.divider
     }
 
+    // The brand row is an empty stretch of the title bar (under the controls).
+    AppDragArea {
+        width: parent.width
+        height: Theme.space4 + Theme.space6
+    }
     ColumnLayout {
         anchors.fill: parent
         anchors.topMargin: Theme.space4
@@ -59,7 +64,7 @@ Rectangle {
             spacing: Theme.space3 - Theme.borderWidth * 2
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.space6
-            Layout.leftMargin: Theme.space2
+            Layout.leftMargin: Theme.space2 + Theme.titleInsetLeft
             Layout.bottomMargin: Theme.space5 - Theme.space1
 
             AppMark {

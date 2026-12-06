@@ -7,9 +7,12 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
+import base64
+import hashlib
 import importlib.metadata
 import platform
 import queue
+import shutil
 import threading
 import time
 import uuid
@@ -19,12 +22,15 @@ from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.params import check_values
+from nanoapp_sdk._form import _check_each
+from nanoapp_sdk.params import File, check_values, file_name_problem
 from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
+from nanoapp_core.declared import KindDecl, driver_decl, role_decls
 from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.record import RecordError, RecordWriter, local_offset, now_iso
@@ -45,6 +51,7 @@ from nanoapp_core.worker import (
 
 __all__ = [
     "Event",
+    "Pick",
     "Refused",
     "RunResult",
     "SaveTo",
@@ -73,6 +80,10 @@ class Refused(Exception):
 
     run_result: "RunResult | None" = None
     not_safe_unknown: bool = False
+    # a request whose picks do not fit: `{"field", "message"}`, each on the form's own field
+    problems: tuple[Mapping, ...] = ()
+    # a channel the bench holds that no role of the run uses: (role, channel, value, unit)
+    held: tuple = ()
 
 
 class StoppedBeforeStart(Refused):
@@ -83,7 +94,7 @@ class StoppedBeforeStart(Refused):
 class Event:
     """Something that happened; `run` is the run it belongs to, if any."""
 
-    kind: str  # "instrument", "run", "points", "progress", "log", "held", "warning"
+    kind: str  # "instrument", "run", "points", "progress", "log", "held", "warning", "layout"
     run: str | None
     data: Mapping[str, object]
 
@@ -104,6 +115,16 @@ class RunResult:
     safe: bool
     not_safe: tuple[str, ...]
     folder: Path | None = None  # the run folder, when the run was saved
+    # binding -> {"value", "unit"}: channels the run left held (its `safe` reply's `held`)
+    held: Mapping[str, Mapping] = field(default_factory=dict)
+    started_held: tuple[str, ...] = ()  # bindings the run took over already held
+    problems: tuple[
+        Mapping, ...
+    ] = ()  # {"field", "message"}: why the worker refused to start
+    started: bool = True  # False: the experiment never ran, so no channel was touched
+    safed: tuple[str, ...] = ()  # the instruments `safe` was asked of
+    # binding -> "instrument:channel" ("instrument" for a whole instrument): what the run bound
+    bound: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -120,6 +141,176 @@ class SaveTo:
     notes: str = ""
 
 
+def _picks_refused(problems: Sequence[Mapping]) -> Refused:
+    """The refusal of a request whose picks do not fit, with its problems."""
+    error = Refused(
+        "The picks do not fit: "
+        + "; ".join(f"{p['field'] or 'request'}: {p['message']}" for p in problems)
+    )
+    error.problems = tuple(problems)
+    return error
+
+
+def _binding_kinds(entry, roles: Mapping[str, object]) -> dict[str, str]:
+    """Each binding name's kind."""
+    return {name: item.kind for item, names in _picks(entry, roles) for name in names}
+
+
+def _ending(run, name: str) -> dict:
+    """The `at_end` a `run.begin` binding carries: the role's, else its kind's first."""
+    held = run.kind_decls.get(name)
+    return {} if held is None or held[1] is None else {"at_end": held[1]}
+
+
+def held_text(binding: str, value: float | None, unit: str) -> str:
+    """The log line for a channel a run left held (the one place the words live)."""
+    if value is None:
+        return f"{binding} held, value not known"
+    return f"{binding} held at {value:.3f} {unit}"
+
+
+def _channel_text(instrument: str, channel: str | None) -> str:
+    return instrument if channel is None else f"{instrument}:{channel}"
+
+
+def _problems_of(exc: RemoteError) -> tuple[Mapping, ...] | None:
+    """The problems a worker's refusal of `start` carries, or None if it has none."""
+    data = exc.data
+    if not isinstance(data, Mapping) or "problems" not in data:
+        return None
+    return tuple(_problem(p) for p in data["problems"] or () if isinstance(p, Mapping))
+
+
+def _problem(item: Mapping) -> dict:
+    """One problem in the shape every report of the runner has: `field`, `message`, and the
+    `code` when it has one."""
+    found = {"field": item.get("field"), "message": item.get("message")}
+    if item.get("code"):
+        found["code"] = item["code"]
+    return found
+
+
+def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
+    """`(binding name, (instrument, channel))` the bench gives the declared role `item`.
+
+    A single role is bound as its own name, a list role as "role[i]" in bench order, an
+    optional role left without a channel not at all. Raises `Refused` when the bench has
+    no such role, gives the wrong shape of it, or a list of the wrong length.
+    """
+    name = item.name
+    if item.shape == "list":
+        if name in bench.roles:
+            raise Refused(
+                f"The role '{name}' is a list of channels in this experiment; the "
+                f"bench gives it one channel."
+            )
+        found = bench.lists.get(name, ())
+        if len(found) < item.min:
+            raise Refused(
+                f"The role '{name}' needs at least {item.min} channels; the bench "
+                f"gives {len(found)}."
+            )
+        if item.max is not None and len(found) > item.max:
+            raise Refused(
+                f"The role '{name}' takes at most {item.max} channels; the bench "
+                f"gives {len(found)}."
+            )
+        return [(f"{name}[{i}]", target) for i, target in enumerate(found)]
+    if name in bench.lists:
+        raise Refused(
+            f"The role '{name}' is one channel in this experiment; the bench gives "
+            f"it a list of channels."
+        )
+    if name not in bench.roles:
+        if item.shape == "optional":
+            return []
+        have = ", ".join([*bench.roles, *bench.lists]) or "none"
+        raise Refused(
+            f"The experiment needs the role '{name}', which the bench does "
+            f"not have. The bench roles: {have}."
+        )
+    return [(name, bench.roles[name])]
+
+
+def _wire(values: Mapping[str, object]) -> dict[str, object]:
+    """The parameters as `start` carries them: a file is its name, base64 text and sha256."""
+    return {
+        name: (
+            {
+                "name": value.name,
+                "data": base64.b64encode(value.data).decode("ascii"),
+                "sha256": value.sha256,
+            }
+            if isinstance(value, File)
+            else value
+        )
+        for name, value in values.items()
+    }
+
+
+def _offered(item, bench) -> list[tuple[str, str | None]]:
+    """`(instrument, channel)` the bench offers declared role `item`, in bench order: the
+    one channel of a single or optional role, every channel of a list role. Raises `Refused`
+    when the bench gives the wrong shape."""
+    name = item.name
+    if item.shape == "list":
+        if name in bench.roles:
+            raise Refused(
+                f"The role '{name}' is a list of channels in the experiment; "
+                f"the bench gives it one channel."
+            )
+        return list(bench.lists.get(name, ()))
+    if name in bench.lists:
+        raise Refused(
+            f"The role '{name}' is one channel in the experiment; the bench gives "
+            f"it a list of channels."
+        )
+    return [bench.roles[name]] if name in bench.roles else []
+
+
+def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
+    """`(declared role, its binding names)` for the roles an experiment is run with."""
+    found = []
+    for item in role_decls(entry.declared):
+        if item.shape == "list":
+            bound = []
+            while f"{item.name}[{len(bound)}]" in roles:
+                bound.append(f"{item.name}[{len(bound)}]")
+        else:
+            bound = [item.name] if item.name in roles else []
+        found.append((item, bound))
+    return found
+
+
+def _start_roles(entry, run) -> dict:
+    """The `roles` a protocol 3 `start` carries: what each role is bound to, with each
+    pick's settings as the request gave them (else the defaults of the role's settings)."""
+    sent: dict = {}
+    for item, bound in _picks(entry, run.roles):
+        picks = []
+        for name in bound:
+            instrument, channel = run.roles[name]
+            held = run.kind_decls.get(name)
+            chosen = run.picks.get(name)
+            pick = {
+                "channel": instrument if channel is None else f"{instrument}:{channel}",
+                "kind": item.kind,
+                "settings": (
+                    dict(chosen.settings)
+                    if chosen is not None
+                    else {s["name"]: s.get("default") for s in item.settings}
+                ),
+                "binding": name,
+            }
+            if held is not None and held[1] is not None:
+                pick["at_end"] = held[1]
+            picks.append(pick)
+        sent[item.name] = (
+            picks if item.shape == "list" else (picks[0] if picks else None)
+        )
+    return sent
+
+
 _CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
 
 
@@ -134,7 +325,28 @@ class _Run:
     ) -> None:
         self.id = run_id
         self.roles = dict(roles)  # experiment argument -> (instrument, channel)
-        self.kinds: dict[str, str] = {}  # experiment argument -> its kind
+        self.kinds: dict[str, str] = {}  # binding name -> its kind
+        # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
+        self.held_channels: dict[str, dict] = {}
+        self.started_held: tuple[str, ...] = ()  # bindings taken over already held
+        self.problems: tuple[
+            Mapping, ...
+        ] = ()  # the worker refused to start with these
+        self.never_started = (
+            False  # the experiment said it never began (`started: false`)
+        )
+        self.routed: set[str] = (
+            set()
+        )  # instruments the runner sent a call of this run to
+        # experiment argument -> (the bound driver's declaration of the kind, its ending)
+        self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
+        # binding name -> the request's pick, settings and ending checked (empty: defaults)
+        self.picks: dict[str, Chosen] = {}
+        # the lines the user confirmed (the request's `confirmation`), as written
+        self.confirmation: tuple[object, ...] = ()
+        self.layout_seen = False  # a `run.layout` notice was taken
+        self.points_seen = False  # a `run.points` notice came
+        self.layout_run = False  # the columns and plots come with the worker's layout
         self.used = list(used)  # instruments, in bench order
         self.machine: RunMachine
         self.worker: WorkerProcess | None = None
@@ -174,6 +386,21 @@ class _Run:
         beginning = self.beginning
         if beginning is not None and beginning not in names:
             names.append(beginning)
+        return names
+
+    def unstarted(self) -> bool:
+        """The experiment never began: its start was not accepted, or it said it did not and
+        no call was routed and no point came (a worker cannot hide a run that did work)."""
+        if not self.live:
+            return True
+        return self.never_started and not self.routed and not self.points_seen
+
+    def safe_targets(self) -> list[str]:
+        """Instruments `safe` is asked of: every one that began, but for a run that never
+        started only those it routed a call to (a start that timed out may have moved one)."""
+        names = self.touched()
+        if self.unstarted():
+            return [name for name in names if name in self.routed]
         return names
 
     def armed(self) -> bool:
@@ -297,13 +524,34 @@ class Runner:
         elif source is not None:
             return  # a driver says no more than that
         elif method == "run.points":
+            run.points_seen = True
             self._emit("points", run.id, points=list(params.get("points") or []))
+        elif method == "run.layout":
+            if run.layout_seen or run.points_seen:  # the columns never change in a run
+                self._emit(
+                    "log",
+                    run.id,
+                    source="core",
+                    text="The experiment sent a layout again, or after its first "
+                    "point: ignored, the columns stay as they were.",
+                    level="warning",
+                )
+                return
+            run.layout_seen = True
+            self._emit(
+                "layout",
+                run.id,
+                columns=list(params.get("columns") or []),
+                plots=list(params.get("plots") or []),
+            )
         elif method == "run.progress":
             self._emit(
                 "progress", run.id, done=params.get("done"), total=params.get("total")
             )
         elif method == "run.state":
-            self._notice_state(run, params.get("state"), params.get("error"))
+            self._notice_state(
+                run, params.get("state"), params.get("error"), params.get("started")
+            )
 
     # instruments
 
@@ -332,13 +580,24 @@ class Runner:
         *,
         accept_no_limits: bool | Collection[str] = False,
         save: SaveTo | None = None,
+        held: Mapping[str, tuple[float | None, str]] | None = None,
+        roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None,
+        confirmation: Sequence[object] = (),
     ) -> str:
         """Check, connect and begin the run; returns its id once the experiment is going.
+
+        `roles` are the request's picks: a role's `Pick` (a list role: a tuple of them, in
+        run order; an optional role: None or a `Pick`), each of a channel the bench gives that
+        role, with the role's settings and ending. None: every bench channel of a list role,
+        the bench channel of any other, default settings and endings. A pick that does not
+        fit refuses the start (`Refused.problems`).
 
         From the first instrument's `run.begin` on, whatever ends the start (an error, a
         timeout, a crash, a Stop from another thread, a Ctrl+C) takes one path: the
         experiment is killed, every instrument that began gets `safe` and then `run.end`,
-        the record is closed, and the instruments are released. A start that fails that way
+        the record is closed, and the instruments are released. A start that fails before
+        the experiment accepted it never started: no `safe` (but for an instrument it
+        routed a call to), only `run.end`, and `RunResult.started` is False. A start that fails that way
         raises with the run's result (`Refused.run_result`); one that is stopped by a
         KeyboardInterrupt returns the id and the run ends "aborted". `stop()` from another
         thread during the checks ends the start with `StoppedBeforeStart`.
@@ -368,15 +627,19 @@ class Runner:
             self._stop_early = False
             previous = run
         try:
-            entry, roles, used, values = self._check(
-                experiment, params, accept_no_limits
+            entry, bound, used, values, chosen = self._check(
+                experiment, params, accept_no_limits, roles
             )
-            pending = _Run(uuid.uuid4().hex[:12], roles, used)
+            taken = self._take_over(bound, held or {})
+            pending = _Run(uuid.uuid4().hex[:12], bound, used)
+            pending.picks = chosen
+            pending.confirmation = tuple(confirmation)
+            pending.started_held = taken
             with self._lock:
                 self._folder = None
             if save is not None:
                 missing = (
-                    self._without_limits(roles, accept_no_limits)
+                    self._without_limits(bound, accept_no_limits)
                     if accept_no_limits
                     else []
                 )
@@ -412,13 +675,50 @@ class Runner:
                 raise
             raise outcome from None
 
+    def _take_over(self, roles, held: Mapping) -> tuple[str, ...]:
+        """The bindings on a channel the bench holds (`start`'s `held`, by `instrument:channel`
+        text); a held channel no role binds refuses the start."""
+        bound = {_channel_text(i, c): name for name, (i, c) in roles.items()}
+        for text, (value, unit) in held.items():
+            if text not in bound:
+                shown = (
+                    "at an unknown value" if value is None else f"at {value:.3f} {unit}"
+                )
+                error = Refused(
+                    f"{text} is held {shown}: zero it on the bench, or run an "
+                    f"experiment that uses it."
+                )
+                error.held = (self._bench_role(text), text, value, unit)
+                raise error
+        return tuple(name for text, name in bound.items() if text in held)
+
+    def _refuse_absent(self, label: str) -> None:
+        """Refuse a run that uses a list item bound to an instrument this PC lacks."""
+        if label in self._bench.absent:
+            raise Refused(
+                f"{label} is bound to {self._bench.absent[label]}, "
+                f"which this PC does not have."
+            )
+
+    def _bench_role(self, text: str) -> str | None:
+        """The bench role (a list role by its name) on the channel `text`, if any."""
+        for name, (instrument, channel) in self._bench.roles.items():
+            if _channel_text(instrument, channel) == text:
+                return name
+        for name, targets in self._bench.lists.items():
+            for index, target in enumerate(targets):
+                if _channel_text(*target) == text:
+                    return f"{name}[{index}]"
+        return None
+
     def _check(
         self,
         experiment,
         params,
         accept_no_limits: bool | Collection[str],
+        picked: Mapping[str, object] | None = None,
     ):
-        """Steps 2 to 5: nothing is touched. Returns entry, roles, used, values."""
+        """Steps 2 to 5: nothing is touched. Returns entry, roles, used, values, picks."""
         try:
             entry = plugins.resolve(self.plugins, experiment, "experiment")
         except PluginNotFound as exc:
@@ -431,47 +731,74 @@ class Runner:
             raise Refused(str(exc)) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
-        for item in entry.declared["roles"]:
-            name, kind = item["name"], item["kind"]
-            if name not in bench.roles:
-                have = ", ".join(bench.roles) or "none"
-                raise Refused(
-                    f"The experiment needs the role '{name}', which the bench does "
-                    f"not have. The bench has roles: {have}."
+        chosen: dict[str, Chosen] = {}
+        if picked is None:
+            for item in role_decls(entry.declared):
+                for name, (instrument, channel) in _bench_targets(item, bench):
+                    self._refuse_absent(name)
+                    self._check_pick(item, name, instrument, channel, warned)
+                    roles[name] = (instrument, channel)
+        else:
+            decls = role_decls(entry.declared)
+            offered = {item.name: _offered(item, bench) for item in decls}
+            found, problems = check_roles(
+                decls,
+                {
+                    name: [_channel_text(*target) for target in targets]
+                    for name, targets in offered.items()
+                },
+                picked,
+                endings=self._allowed_endings,
+            )
+            if problems:
+                raise _picks_refused(problems)
+            by_name = {item.name: item for item in decls}
+            for pick in found:
+                item = by_name[pick.role]
+                target = next(
+                    t for t in offered[pick.role] if _channel_text(*t) == pick.channel
                 )
-            instrument, channel = bench.roles[name]
-            driver = bench.instruments[instrument].driver
-            try:
-                driver_entry = plugins.resolve(self.plugins, driver, "driver")
-            except PluginNotFound as exc:
-                raise Refused(
-                    f"The role '{name}' points at instrument {instrument}: {exc}"
-                ) from None
-            self._warn(driver_entry.plugin, warned)
-            block = driver_entry.declared
-            offered = list(block.get("kinds", ()))
-            if kind not in offered:
-                raise Refused(
-                    f"The role '{name}' needs a {kind}, but instrument {instrument} "
-                    f"(driver {driver}) plays: {', '.join(offered) or 'nothing'}."
-                )
-            channels = list(block.get("channels", ()))
-            if channel is not None and channel not in channels:
-                raise Refused(
-                    f"The role '{name}' points at channel '{channel}' of instrument "
-                    f"{instrument}, which has channels: {', '.join(channels) or 'none'}."
-                )
-            roles[name] = (instrument, channel)
+                if item.shape == "list":  # the bench's own label of this channel
+                    try:
+                        self._refuse_absent(
+                            f"{item.name}[{offered[item.name].index(target)}]"
+                        )
+                    except Refused as exc:
+                        raise _picks_refused(
+                            [
+                                {
+                                    "field": pick.binding,
+                                    "message": str(exc),
+                                    "code": "absent-instrument",
+                                }
+                            ]
+                        ) from None
+                self._check_pick(item, pick.binding, *target, warned)
+                roles[pick.binding] = target
+                chosen[pick.binding] = pick
+            # the experiment's copy of a kind may allow more than the bound driver does
+            for pick in found:
+                if pick.at_end is None:
+                    continue
+                allowed = self._allowed_endings(by_name[pick.role], pick.channel)
+                if pick.at_end not in allowed:
+                    problems.append(
+                        {
+                            "field": pick.binding,
+                            "message": f"'{pick.binding}': cannot end {pick.at_end!r}; "
+                            f"endings are: {', '.join(allowed) or 'none'}",
+                        }
+                    )
+            if problems:
+                raise _picks_refused(problems)
         if isinstance(accept_no_limits, bool | type(None)):
             accepted = set(roles) if accept_no_limits else set()
         else:
             accepted = set(accept_no_limits)
-        missing = bench.without_limits(
-            [
-                name
-                for name, (_, channel) in roles.items()
-                if channel is not None and name not in accepted
-            ]
+        missing = bench.without_limits_at(
+            target
+            for name, target in roles.items()
+            if target[1] is not None and name not in accepted
         )
         if missing:
             raise Refused(
@@ -481,7 +808,63 @@ class Runner:
         used = [
             name for name in bench.instruments if name in {i for i, _ in roles.values()}
         ]
-        return entry, roles, used, values
+        return entry, roles, used, values, chosen
+
+    def _allowed_endings(self, item, channel: str) -> tuple[str, ...]:
+        """The endings the driver bound to `channel` declares for the role's kind."""
+        try:
+            driver = self._bench.instruments[channel.partition(":")[0]].driver
+            offer = driver_decl(
+                plugins.resolve(self.plugins, driver, "driver").declared
+            )
+        except KeyError, PluginNotFound, ValueError:
+            return ("zero", "hold")  # `_check_pick` says what is wrong with the binding
+        decl = offer.kinds.get(item.kind)
+        return decl.at_end if decl is not None else ()
+
+    def _check_pick(
+        self,
+        item,
+        name: str,
+        instrument: str,
+        channel: str | None,
+        warned: set[str],
+    ) -> None:
+        """Refuse when the channel bound to `name` (a role, or "role[i]" of a list role)
+        cannot play what the experiment declares for it."""
+        bench = self._bench
+        kind = item.kind
+        driver = bench.instruments[instrument].driver
+        try:
+            driver_entry = plugins.resolve(self.plugins, driver, "driver")
+        except PluginNotFound as exc:
+            raise Refused(
+                f"The role '{name}' points at instrument {instrument}: {exc}"
+            ) from None
+        self._warn(driver_entry.plugin, warned)
+        try:
+            offer = driver_decl(driver_entry.declared)
+        except ValueError as exc:
+            raise Refused(f"The driver {driver} is damaged: {exc}") from None
+        miss = offer.plays(channel, kind, item.methods)
+        if miss is not None:
+            if miss.code == "unknown-channel":
+                raise Refused(
+                    f"The role '{name}' points at channel '{channel}' of "
+                    f"instrument {instrument}, which has channels: "
+                    f"{', '.join(miss.detail) or 'none'}."
+                )
+            if miss.code == "missing-methods":
+                raise Refused(
+                    f"The role '{name}' needs a {kind} with "
+                    f"{', '.join(item.methods)}; instrument {instrument} "
+                    f"(driver {driver}) plays {kind} without: "
+                    f"{', '.join(miss.detail)}."
+                )
+            raise Refused(
+                f"The role '{name}' needs a {kind}, but instrument {instrument} "
+                f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}."
+            )
 
     def _without_limits(
         self,
@@ -492,7 +875,7 @@ class Runner:
         those with none at all, and any role named in `accept_no_limits` (a loan
         applies the part of its limits the user did set, the role is still named)."""
         channeled = {name: target for name, target in roles.items() if target[1]}
-        found = set(self._bench.without_limits(channeled))
+        found = set(self._bench.without_limits_at(channeled.values()))
         if not isinstance(accept_no_limits, bool):
             for name in accept_no_limits:
                 if name in channeled:
@@ -535,8 +918,9 @@ class Runner:
             if self._stop_early:  # a Stop came in while the checks and connects ran
                 raise StoppedBeforeStart("Stopped before the run started.")
             self._run = run
-        kinds = {item["name"]: item["kind"] for item in entry.declared["roles"]}
+        kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
+        run.kind_decls = self._kind_decls(entry, roles, run.picks)
         run.held = True
         try:
             self._instruments.hold(used)
@@ -555,6 +939,7 @@ class Runner:
                         if channel is not None
                         else {}
                     ),
+                    **_ending(run, argument),
                 }
                 for argument, (instrument, channel) in roles.items()
                 if instrument == name
@@ -589,12 +974,26 @@ class Runner:
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "experiment", {"sdk": hello.sdk})
         worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
-        worker.request(
-            "start",
-            timeout=self._settings.hello_timeout,
-            run=run.id,
-            params=values,
-        )
+        sent = {}
+        if worker.protocol != 2:  # a protocol 2 worker binds the plain roles itself
+            sent["roles"] = _start_roles(entry, run)
+        try:
+            worker.request(
+                "start",
+                timeout=self._settings.hello_timeout,
+                run=run.id,
+                params=_wire(values),
+                **sent,
+            )
+        except RemoteError as exc:
+            problems = _problems_of(exc)
+            if problems is not None:  # refused before any instrument call
+                run.problems = problems
+            data = exc.data
+            error = data.get("error") if isinstance(data, Mapping) else None
+            if isinstance(error, Mapping):  # the author's own error: type, file, line
+                run.detail = dict(error)
+            raise
         run.live = True
         try:
             run.machine.started()  # a no-op if a Stop came first
@@ -731,20 +1130,18 @@ class Runner:
     ) -> None:
         """Make the run folder and its run.json; refuse the run if that fails."""
         declared = entry.declared
-        parameters = [
-            {"name": p["name"], "value": values[p["name"]], "unit": p.get("unit", "")}
-            for p in declared["parameters"]
-        ]
-        listed = {p["name"]: p for p in parameters}
-        in_name = list(declared.get("in_name", ()))
+        units = {p["name"]: p.get("unit", "") for p in declared["parameters"]}
+        # a parameter its `when` hides is not in `values`: it is not recorded (R14)
+        shown = [p["name"] for p in declared["parameters"] if p["name"] in values]
+        in_name = [n for n in declared.get("in_name", ()) if n in values]
         folder_name = names.run_folder_name(
             datetime.now(),
             names.plain_text(declared.get("name")) or entry.ref,
             save.name,
-            [(n, listed[n]["value"], listed[n]["unit"]) for n in in_name],
+            [(n, _shown_value(values[n]), units[n]) for n in in_name],
         )
         plugin = self._plugin(entry.plugin)
-        kinds = {item["name"]: item["kind"] for item in declared["roles"]}
+        kinds = _binding_kinds(entry, run.roles)
         for name in run.used:
             instrument = self._bench.instruments[name]
             driver = plugins.resolve(self.plugins, instrument.driver, "driver")
@@ -765,6 +1162,13 @@ class Runner:
                 }
             )
         started = now_iso()
+        run.layout_run = "columns" not in declared
+        if run.layout_run:  # the worker's `run.layout` notice brings them
+            columns: list = []
+            plots: list = []
+        else:
+            columns = [*declared["columns"], {"name": "elapsed", "unit": "s"}]
+            plots = [_plot_json(plot) for plot in declared.get("plots", ())]
         record = {
             "run": run.id,
             "name": save.name,
@@ -779,19 +1183,12 @@ class Runner:
                 "name": declared.get("name"),
                 "sdk": None,
             },
-            "parameters": parameters,
-            "roles": [
-                {
-                    "name": argument,
-                    "kind": kinds[argument],
-                    "instrument": owner,
-                    "channel": channel,
-                }
-                for argument, (owner, channel) in run.roles.items()
-            ],
+            "parameters": [],  # below, once the files are in the folder
+            "roles": self._record_roles(entry, run, kinds),
+            "started_held": list(run.started_held),
             "instruments": run.instrument_rows,
-            "columns": [*declared["columns"], {"name": "elapsed", "unit": "s"}],
-            "plots": [list(plot) for plot in declared.get("plots", ())],
+            "columns": columns,
+            "plots": plots,
             "in_name": in_name,
             "started": started,
             "offset": local_offset(),
@@ -805,6 +1202,10 @@ class Runner:
                 "python": platform.python_version(),
             },
         }
+        if run.layout_run:
+            record["layout"] = True
+        if run.confirmation:
+            record["confirmation"] = list(run.confirmation)
         if missing:
             record["no_limits"] = {
                 "accepted": started,
@@ -821,15 +1222,88 @@ class Runner:
             ) from None
         run.folder = folder
         try:
+            record["parameters"] = self._record_parameters(
+                declared, values, shown, folder
+            )
             run.writer = RecordWriter(folder, record)
-        except RecordError as exc:
+        except BaseException as exc:
+            # nothing else is in the folder this run made: take it away again
+            shutil.rmtree(folder, ignore_errors=True)
             run.folder = None
-            raise Refused(f"The run cannot be saved: {exc}.") from None
+            run.writer = None
+            if isinstance(exc, RecordError):
+                raise Refused(f"The run cannot be saved: {exc}.") from None
+            if isinstance(exc, OSError):
+                raise Refused(
+                    f"The run cannot be saved: could not write the input files in "
+                    f"{folder}: {exc.strerror or exc}."
+                ) from None
+            raise
         with self._lock:
             self._folder = folder
         self._recording = run
         if missing:
             self._core_line(run, "warning", _NO_LIMITS)
+
+    @staticmethod
+    def _record_parameters(declared, values, shown, folder: Path) -> list[dict]:
+        """The parameters the run used; each file is copied to `inputs/` first (F7) and
+        recorded with the hash of the bytes written."""
+        specs = {p["name"]: p for p in declared["parameters"]}
+        taken: set[str] = set()
+        rows = []
+        for name in shown:
+            value = values[name]
+            row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
+            if isinstance(value, File):
+                stored = _input_name(value.name, taken)
+                inputs = folder / "inputs"
+                inputs.mkdir(exist_ok=True)
+                written = bytes(value.data)
+                (inputs / stored).write_bytes(written)
+                row.update(
+                    value=value.name,
+                    sha256=hashlib.sha256(written).hexdigest(),
+                    size=len(written),
+                    path=f"inputs/{stored}",
+                )
+            rows.append(row)
+        return rows
+
+    def _record_roles(self, entry, run: _Run, kinds: Mapping[str, str]) -> list[dict]:
+        """One row per binding: where it is, its settings (hidden ones left out) and its
+        ending; `held` comes at the end."""
+        try:
+            decls = self._kind_decls(entry, run.roles, run.picks)
+        except Exception:  # the checks passed: only a stale bench gets here
+            decls = {}
+        items = {
+            name: item for item, bound in _picks(entry, run.roles) for name in bound
+        }
+        rows = []
+        for argument, (owner, channel) in run.roles.items():
+            chosen = run.picks.get(argument)
+            if chosen is not None:
+                settings = dict(chosen.settings)
+            else:
+                settings, _ = _check_each(items[argument].settings, {})
+            held = decls.get(argument)
+            ending = held[1] if held is not None else None
+            if chosen is not None and chosen.at_end is not None:
+                ending = chosen.at_end
+            rows.append(
+                {
+                    "name": argument,
+                    "kind": kinds[argument],
+                    "instrument": owner,
+                    "channel": channel,
+                    "settings": settings,
+                    "at_end": ending,
+                    "limit_units": dict(held[0].limit_units) if held else {},
+                    "held": None,
+                }
+            )
+        return rows
 
     def _plugin(self, name: str) -> Plugin:
         return next(p for p in self.plugins if p.name == name)
@@ -909,6 +1383,14 @@ class Runner:
                 )
             elif kind == "run":
                 self._record_state(run, data)
+            elif kind == "layout" and run.layout_run:
+                run.writer.update(
+                    columns=[
+                        *data["columns"],
+                        {"name": "elapsed", "unit": "s"},
+                    ],
+                    plots=[_plot_json(plot) for plot in data["plots"]],
+                )
         except RecordError as exc:
             self._save_failed(run, exc)
 
@@ -975,6 +1457,9 @@ class Runner:
             safe=safe,
             not_safe=list(not_safe),
             error=error,
+            roles=_with_held(writer.record.get("roles", ()), run.held_channels),
+            ran=not run.unstarted(),
+            **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
         folder = run.folder
         assert folder is not None
@@ -1005,10 +1490,14 @@ class Runner:
         if target is None:
             raise RemoteError(
                 "ParameterError",
-                f"the run has no instrument '{name}'; its instruments are: "
+                f"the run has no role '{name}'; its roles are: "
                 f"{', '.join(run.roles) or 'none'}",
             )
         instrument = target[0]
+        with self._lock:
+            if run.ending:  # `safe` may be asked already: nothing may follow it
+                raise RemoteError("StaleRun", f"run {run.id!r} is ending")
+            run.routed.add(instrument)
         try:
             return self._instruments.request(
                 instrument,
@@ -1173,9 +1662,13 @@ class Runner:
         detail = {"type": "WorkerDied", "message": text, "exit_code": code}
         self._claim(run, "crashed", text, detail)
 
-    def _notice_state(self, run: _Run, state: object, error: object) -> None:
+    def _notice_state(
+        self, run: _Run, state: object, error: object, started: object = True
+    ) -> None:
         """The experiment reported how it ended."""
         detail = error if isinstance(error, Mapping) else None
+        if started is False:  # a protocol 2 worker sends none: it started
+            run.never_started = True
         if state not in ("done", "aborted", "failed"):
             state = "failed"
             detail = {
@@ -1274,7 +1767,7 @@ class Runner:
             if unsaved is not None:  # the data was not kept: the run failed
                 outcome, error = "failed", unsaved
                 detail = {"type": "RecordError", "message": unsaved}
-            run.detail = detail
+            run.detail = detail if detail is not None else run.detail
             self._guard(
                 run, notes, "end the run's body", run.machine.body_ended, outcome, error
             )
@@ -1282,10 +1775,14 @@ class Runner:
                 self._guard(
                     run, notes, "signal the stop", self._signal, run, "run.stop"
                 )
-            not_safe = self._make_safe(run, notes)
+            # a run that never started has nothing to make safe, but an instrument it
+            # routed a call to
+            if run.safe_targets():
+                not_safe = self._make_safe(run, notes)
+                if not not_safe:
+                    self._guard(run, notes, "log the outputs", self._log_zero, run)
+                self._guard(run, notes, "log the held outputs", self._log_held, run)
             made_safe = True
-            if not not_safe:
-                self._guard(run, notes, "log the outputs", self._log_zero, run)
             for name in run.touched():
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
@@ -1359,6 +1856,15 @@ class Runner:
                 safe=safe,
                 not_safe=unsafe,
                 folder=run.folder,
+                held=dict(run.held_channels),
+                started_held=run.started_held,
+                problems=run.problems,
+                started=not run.unstarted(),
+                safed=tuple(run.safe_targets()),
+                bound={
+                    name: _channel_text(owner, channel)
+                    for name, (owner, channel) in run.roles.items()
+                },
             )
             try:
                 self._close_record(
@@ -1381,7 +1887,7 @@ class Runner:
         ones after it.
         """
         not_safe: list[str] = []
-        for name in run.touched():
+        for name in run.safe_targets():
             try:
                 not_safe += self._safe_one(run, name)
             except Exception as exc:
@@ -1390,19 +1896,61 @@ class Runner:
                 self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
 
+    def _kind_decls(
+        self,
+        entry,
+        roles: Mapping[str, tuple[str, str | None]],
+        picks: Mapping[str, Chosen] | None = None,
+    ) -> dict[str, tuple[KindDecl, str | None]]:
+        """Each role's kind as its bound driver declares it, and how the role ends.
+
+        The ending is the role's own `at_end` or else the kind's first one; None when the
+        driver does not declare the kind.
+        """
+        found = {}
+        for item, bound in _picks(entry, roles):
+            for name in bound:
+                instrument, _channel = roles[name]
+                driver = self._bench.instruments[instrument].driver
+                offer = driver_decl(
+                    plugins.resolve(self.plugins, driver, "driver").declared
+                )
+                decl = offer.kinds.get(item.kind)
+                if decl is None:
+                    continue
+                pick = (picks or {}).get(name)
+                ending = pick.at_end if pick is not None else None
+                if ending is None and item.at_end:
+                    ending = item.at_end[0]
+                if ending is None and decl.at_end:
+                    ending = decl.at_end[0]
+                found[name] = (decl, ending)
+        return found
+
     def _log_zero(self, run: _Run) -> None:
         """Say, in the run's log, which outputs the safe state brought to zero and to what."""
         zeroed = [
-            f"{argument} 0.000 V"
+            f"{argument} {decl.zero:.3f} {decl.setting[1]}"
             for argument, (owner, _channel) in run.roles.items()
-            if run.kinds.get(argument) == "SourceMeter"
-            and owner in run.touched()
+            if (held := run.kind_decls.get(argument)) is not None
+            and (decl := held[0]).setting is not None
+            and held[1] == "zero"
+            and owner in run.safe_targets()
             and owner not in run.lost_names
         ]
         if zeroed:
             self._core_line(
                 run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
             )
+
+    def _log_held(self, run: _Run) -> None:
+        """Say, in the run's log, which outputs the run left held and at what."""
+        for binding, item in run.held_channels.items():
+            if isinstance(item, Mapping):
+                text = held_text(
+                    binding, item.get("value"), str(item.get("unit") or "")
+                )
+                self._core_line(run, "info", text)
 
     def _safe_one(self, run: _Run, name: str) -> list[str]:
         if name not in run.lost_names:
@@ -1427,6 +1975,8 @@ class Runner:
             run=run.id,
         )
         results = reply.get("results") if isinstance(reply, dict) else None
+        if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
+            run.held_channels.update(reply.get("held") or {})
         texts = []
         for argument, message in (results or {}).items():
             if message is None:
@@ -1580,6 +2130,12 @@ def _carry(error: BaseException, result: RunResult | None) -> None:
     """Hang the result of a run that was made safe (or not) on the error of its start."""
     try:
         error.run_result = result  # type: ignore[attr-defined]
+        if (
+            result is not None
+            and result.problems
+            and not getattr(error, "problems", ())
+        ):
+            error.problems = result.problems  # type: ignore[attr-defined]
     except AttributeError:
         pass
 
@@ -1591,6 +2147,50 @@ def _still_unsafe(reason: str) -> Refused:
     )
     error.not_safe_unknown = True
     return error
+
+
+def _with_held(rows: Sequence[Mapping], held: Mapping[str, Mapping]) -> list[dict]:
+    """The record's role rows with what each channel was left at: `{value, unit}` or None."""
+    found = []
+    for row in rows:
+        left = held.get(row["name"])
+        found.append(
+            {
+                **row,
+                "held": (
+                    {"value": left.get("value"), "unit": left.get("unit")}
+                    if isinstance(left, Mapping)
+                    else None
+                ),
+            }
+        )
+    return found
+
+
+def _plot_json(plot: object) -> object:
+    """A declared plot as the record keeps it: a pair stays a list, a mapping a dict."""
+    return dict(plot) if isinstance(plot, Mapping) else list(plot)
+
+
+def _shown_value(value: object) -> object:
+    """A parameter's value in a folder name: a file by its name."""
+    return value.name if isinstance(value, File) else value
+
+
+def _input_name(name: str, taken: set[str]) -> str:
+    """The name a file gets in `inputs/`: its own, or `<stem> (2)<suffix>` (then 3, ...) when
+    another parameter's file has it; never a path."""
+    if name != Path(name).name or name in ("", ".", ".."):
+        raise OSError(f"{name!r} is not a plain file name")
+    if (why := file_name_problem(name)) is not None:
+        raise OSError(f"{name!r} {why}")
+    stem, suffix = Path(name).stem, Path(name).suffix
+    found, number = name, 1
+    while found.lower() in taken:
+        number += 1
+        found = f"{stem} ({number}){suffix}"
+    taken.add(found.lower())
+    return found
 
 
 def _core_version() -> str:

@@ -181,6 +181,7 @@ def test_clearing_a_field_is_a_valid_value(
     assert bench.roles[0]["limits"][1] == {
         "name": "max_step",
         "unit": "V",
+        "label": "",
         "text": "",
         "error": "",
         "good": "",

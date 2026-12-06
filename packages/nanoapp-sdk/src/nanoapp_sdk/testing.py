@@ -8,23 +8,42 @@ import threading
 
 from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk._control import Control
-from nanoapp_sdk._engine import Result, _run_error, bind, execute
+from nanoapp_sdk._engine import Result, _roles_data, _run_error, bind, execute
+from nanoapp_sdk._form import (
+    PluginError,
+    build_form,
+    run_check,
+    run_confirm,
+    run_layout,
+)
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.experiment import ExperimentSpec
 from nanoapp_sdk.manifest import check_plugin
 from nanoapp_sdk.params import check_values
 
-__all__ = ["SimSourceMeter", "check_plugin", "run", "start"]
+__all__ = [
+    "FormError",
+    "SimSourceMeter",
+    "check",
+    "check_plugin",
+    "confirm",
+    "layout",
+    "run",
+    "start",
+]
 
 
-def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
+def run(
+    experiment, *, params=None, roles=None, limits=None, stop_after=None, at_end=None
+):
     """Run an experiment to its end and return the result.
 
     The result has ``state`` ("done", "aborted" or "failed"), ``points`` (a list of
     dicts), ``times`` (for each point, its seconds since the run began), ``log`` (a list
     of lines), ``progress`` and, on failure, ``error`` with the author's own ``file`` and
-    ``line``.
+    ``line``. The experiment's ``check`` runs first: its problems (``result.problems``) or
+    its error fail the run with ``result.started`` False, and no instrument is touched.
 
     ``params`` changes parameters by name. ``roles`` binds instruments:
     ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter
@@ -32,7 +51,9 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     (its diode, channel ``c``, only on request: ``roles={"d": (smu, "c")}``), and a
     ``kinds.Raw`` argument gets that same instrument; any other kind, or a third source
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
-    with this run only. ``stop_after=N`` presses Stop after N points.
+    with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
+    argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"hold"``: how the run
+    leaves it (see ``result.held``).
 
     Drivers are used as given: ``connect`` and ``disconnect`` are not called, and
     NanoApp's worker is not involved. For your own driver, build it and call
@@ -73,10 +94,14 @@ def run(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     """
     spec = _spec_of(experiment)
     roles = _with_defaults(spec, roles)
-    return execute(spec, params, roles, limits, Control(), stop_after=stop_after)
+    return execute(
+        spec, params, roles, limits, Control(), stop_after=stop_after, at_end=at_end
+    )
 
 
-def start(experiment, *, params=None, roles=None, limits=None, stop_after=None):
+def start(
+    experiment, *, params=None, roles=None, limits=None, stop_after=None, at_end=None
+):
     """Start an experiment on another thread and return a handle at once.
 
     ``handle.pause(timeout=None)`` asks for Pause and returns True once the run holds
@@ -102,14 +127,129 @@ def start(experiment, *, params=None, roles=None, limits=None, stop_after=None):
     spec = _spec_of(experiment)
     roles = _with_defaults(spec, roles)
     check_values(spec.parameters, params)
-    bind(spec, roles, limits)
-    return _Handle(spec, params, roles, limits, stop_after)
+    bind(spec, roles, limits, at_end)
+    return _Handle(spec, params, roles, limits, stop_after, at_end)
+
+
+def _form_of(experiment, params, roles):
+    """The ``spec`` and ``Form`` of an experiment for these values and instruments."""
+    spec = _spec_of(experiment)
+    values = check_values(spec.parameters, params)
+    bindings = bind(spec, _with_defaults(spec, roles), None)
+    return spec, build_form(spec, values, _roles_data(spec, bindings))
+
+
+class FormError(Exception):
+    """The author's ``check``, ``layout`` or ``confirm`` returned something unusable.
+
+    The message names the function, its file and line, and what is wrong; ``what``
+    is "check", "layout" or "confirm", and ``file`` and ``line`` say where the function
+    is. (An exception raised *inside* the function is not this: it comes out as it was.)
+
+    Example:
+        >>> from nanoapp_sdk import experiment, testing
+        >>> @experiment(name="Say", columns={"x": "V"}, confirm=lambda form: "Sweep")
+        ... def say(run):
+        ...     run.emit(x=0.0)
+        >>> try:
+        ...     testing.confirm(say)
+        ... except testing.FormError as error:
+        ...     print(error.what, "-", error.message)
+        confirm - confirm must return a list of lines (text); got 'Sweep'
+    """
+
+    def __init__(self, what, name, message, file, line):
+        super().__init__(f"{what} function '{name}' ({file}, line {line}): {message}")
+        self.what = what
+        self.message = message
+        self.file = file
+        self.line = line
+
+
+def _as_raised(call, spec, form, what):
+    """``call(spec, form)``; the author's own exception comes out as it was raised."""
+    try:
+        return call(spec, form)
+    except PluginError as error:
+        if error.__cause__ is not None:
+            raise error.__cause__
+        func = getattr(spec, what)
+        info = error.error
+        raise FormError(
+            what, getattr(func, "__name__", "?"), info.message, info.file, info.line
+        ) from None
+
+
+def check(experiment, *, params=None, roles=None):
+    """The problems the experiment's ``check`` finds: ``[{"field", "message"}]``, in order.
+
+    ``params`` and ``roles`` are as for ``run``: a driver, ``(driver, channel)``,
+    ``(driver, channel, settings)``, a list of those for a list role, None for an optional
+    one. ``check`` sees the channel as ``"{driver name}:{channel}"``. An empty list says the
+    form is acceptable; so does an experiment without ``check``. An exception raised by
+    ``check`` is raised here as it was; a field the form does not have is an error.
+
+    Example:
+
+        >>> from nanoapp_sdk import Param, experiment, testing
+        >>> def check_top(form):
+        ...     if form.top > 5:
+        ...         return {form.field("top"): "Too high"}
+        >>> @experiment(name="Top", columns={"x": "V"}, check=check_top)
+        ... def top(run, top: float = Param(1.0)):
+        ...     run.emit(x=top)
+        >>> testing.check(top, params={"top": 9})
+        [{'field': 'top', 'message': 'Too high'}]
+        >>> testing.check(top)
+        []
+    """
+    spec, form = _form_of(experiment, params, roles)
+    return _as_raised(run_check, spec, form, "check")
+
+
+def layout(experiment, *, params=None, roles=None):
+    """The ``Layout`` the experiment's ``layout`` gives for these values, or None without one.
+
+    Arguments as for ``check``. A refused layout raises as it would fail a run.
+
+    Example:
+
+        >>> from nanoapp_sdk import Layout, Param, experiment, testing
+        >>> def columns(form):
+        ...     return Layout({f"v{i}": "V" for i in range(form.n)})
+        >>> @experiment(name="Many", layout=columns)
+        ... def many(run, n: int = Param(2)):
+        ...     run.emit(v0=0.0, v1=0.0)
+        >>> list(testing.layout(many, params={"n": 3}).columns)
+        ['v0', 'v1', 'v2']
+    """
+    spec, form = _form_of(experiment, params, roles)
+    return _as_raised(run_layout, spec, form, "layout")
+
+
+def confirm(experiment, *, params=None, roles=None):
+    """The lines the experiment's ``confirm`` shows before a run: text or language dicts.
+
+    Arguments as for ``check``. An experiment without ``confirm`` has no lines.
+
+    Example:
+
+        >>> from nanoapp_sdk import Param, experiment, testing
+        >>> @experiment(name="Say", columns={"x": "V"},
+        ...             confirm=lambda form: [f"Sweep to {form.top} V"])
+        ... def say(run, top: float = Param(1.0)):
+        ...     run.emit(x=top)
+        >>> testing.confirm(say, params={"top": 2})
+        ['Sweep to 2.0 V']
+    """
+    spec, form = _form_of(experiment, params, roles)
+    return _as_raised(run_confirm, spec, form, "confirm")
 
 
 class _Handle:
     """A run on another thread. See ``start``."""
 
-    def __init__(self, spec, params, roles, limits, stop_after):
+    def __init__(self, spec, params, roles, limits, stop_after, at_end=None):
         self._control = Control()
         self._points = []
         self._result = None
@@ -124,6 +264,7 @@ class _Handle:
                     self._control,
                     stop_after=stop_after,
                     on_event=self._on_event,
+                    at_end=at_end,
                 )
             except BaseException as exc:  # a fault of the SDK itself, not of the author
                 self._result = Result(state="failed", error=_run_error(exc))
@@ -179,7 +320,9 @@ def _with_defaults(spec, roles):
     """
     roles = dict(roles or {})
     missing = [
-        (argument, kind) for argument, kind in spec.roles if argument not in roles
+        (role.name, role.kind)
+        for role in spec.roles
+        if role.shape == "one" and role.name not in roles
     ]
     if not missing:
         return roles

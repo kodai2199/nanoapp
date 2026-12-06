@@ -270,7 +270,10 @@ def test_a_role_with_incomplete_limits_has_none_and_one_accepted_without_is_name
     assert loan.accepted == frozenset({"drain"})
     for channel in ("a", "b"):
         assert loan.bench.instruments["m"].limits_for(channel) == {}
-    assert loan.bench.without_limits(BOTH) == ["m:a", "m:b"]
+    assert loan.bench.without_limits_at([loan.bench.roles[name] for name in BOTH]) == [
+        "m:a",
+        "m:b",
+    ]
 
 
 def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend):

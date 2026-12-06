@@ -178,6 +178,7 @@ def test_the_instruments_and_the_status_items() -> None:
         "reason": "",
         "identity": "Sim 1",
         "channels": ["smu1:a", "smu1:b"],
+        "channelKinds": [],
         "inUse": False,
         "problem": "",
         "needs": [],
@@ -201,7 +202,11 @@ def test_the_roles() -> None:
     stamp = time.strftime("%H:%M:%S", time.localtime(1_700_000_001.0))
     assert shown == {
         "name": "gate",
+        "role": "gate",
+        "index": -1,
+        "label": "gate",
         "kind": "SourceMeter",
+        "kindLabel": "SourceMeter",
         "neededBy": ["transfer-curve"],
         "onlyFor": [],
         "channel": "smu1:a",
@@ -227,6 +232,7 @@ def test_the_roles() -> None:
             {
                 "name": "max_voltage",
                 "unit": "V",
+                "label": "",
                 "text": "25",
                 "error": "",
                 "good": "25",
@@ -235,6 +241,7 @@ def test_the_roles() -> None:
             {
                 "name": "max_step",
                 "unit": "V",
+                "label": "",
                 "text": "",
                 "error": "",
                 "good": "",
@@ -248,6 +255,10 @@ def test_the_roles() -> None:
             {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
             {"name": "current", "value": "48.3", "unit": "nA", "set": False},
         ],
+        "readingsSi": [
+            {"name": "voltage", "value": "100", "unit": "mV", "label": ""},
+            {"name": "current", "value": "48.3", "unit": "nA", "label": ""},
+        ],
         "readAt": stamp,
         "canSet": True,
         "cannotSetWhy": "",
@@ -255,6 +266,10 @@ def test_the_roles() -> None:
         "setError": "",
         "walking": True,
         "away": True,
+        "zero": 0.0,
+        "held": None,
+        "holdOnly": False,
+        "endings": [],
         "output": {"value": "1.500", "unit": "V"},
         "walkTarget": "2",
         "walkRemaining": 0,
@@ -287,7 +302,8 @@ def test_a_role_with_nothing_bound_or_missing() -> None:
         {"name": "voltage", "value": DASH, "unit": "V", "set": False}
     ]
     assert shown["limits"] == [] and shown["accepted"] is True
-    assert shown["output"] == {"value": DASH, "unit": "V"}  # nothing set by hand yet
+    # nothing set by hand yet; the kind declares no unit, so none is shown
+    assert shown["output"] == {"value": DASH, "unit": ""}
 
 
 @pytest.mark.parametrize(
@@ -311,6 +327,7 @@ def test_typed_text_stands_in_for_the_value_until_it_is_valid() -> None:
     assert one["limits"][1] == {
         "name": "max_step",
         "unit": "V",
+        "label": "",
         "text": "abc",
         "error": "invalid",
         "good": "",
@@ -346,7 +363,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
             "failed",
             (
                 NotSafe("gate", "smu1:a", "no answer"),
-                NotSafe("drain", "smu1:b", "lost", 2.0),
+                NotSafe("drain", "smu1:b", "lost", 2.0, "V"),
             ),
         ),
     )

@@ -10,6 +10,7 @@ the command line. Standard library and `nanoapp_sdk` only; no Qt.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import logging
 import threading
@@ -26,8 +27,11 @@ from nanoapp_core.experiments import Blocker, Offer
 from nanoapp_core.live import BenchRefused
 from nanoapp_core.record import now_iso, read_json
 from nanoapp_core.runstate import RunState
+from nanoapp_core.declared import driver_decl, role_decls
+from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.runner import (
     Event,
+    Pick,
     Refused,
     RunResult,
     SaveTo,
@@ -41,7 +45,15 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
-__all__ = ["Guard", "LeftBehind", "Request", "RunControl", "RunRefused", "RunView"]
+__all__ = [
+    "Guard",
+    "LeftBehind",
+    "Pick",
+    "Request",
+    "RunControl",
+    "RunRefused",
+    "RunView",
+]
 
 _SLEEP_CHECK = 1.0  # seconds between two looks at the sleep watch
 _NOTIFY_EVERY = 0.1  # progress and points tell the window at most this often
@@ -60,13 +72,23 @@ _FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the
 @dataclass(frozen=True)
 class Request:
     """What to run: an `Offer.ref`, the form's values (as typed or converted), and the
-    words that name the run."""
+    words that name the run.
+
+    `roles` are the form's picks: a role's `Pick` (a list role: a tuple of them in run order;
+    an optional role: None or a `Pick`); None takes every bench channel of a list role and the
+    bench channel of any other, with default settings and endings. A file parameter's value is
+    `{"name", "data": bytes, "sha256"}` (a `path` may come with it and is ignored).
+    """
 
     experiment: str
     values: Mapping[str, object]
     name: str = ""
     sample: str = ""
     notes: str = ""
+    roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None
+    confirmation: tuple[
+        str, ...
+    ] = ()  # the lines the user confirmed (F9), for the record
 
 
 @dataclass(frozen=True)
@@ -107,6 +129,8 @@ class RunView:
     awake: str | None
     busy: bool
     exporting: bool = False
+    layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
+    held: tuple[tuple[str, str, float | None, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -373,6 +397,8 @@ class _Go:
     exported: tuple[Path, ...] = ()
     export_problems: tuple[str, ...] = ()
     exporting: bool = False  # the exports of the ending are being written
+    layout: Mapping | None = None  # the run's layout, once it came
+    held: tuple[tuple[str, str, float | None, str], ...] = ()
 
 
 _IDLE = RunView(
@@ -384,7 +410,8 @@ _IDLE = RunView(
 class RunControl:
     """The run screen's one object: check, start, pause, stop, view, close.
 
-    `on_change()`, `on_points(run, points)` and `on_log(run, line)` are called on core
+    `on_change()`, `on_points(run, points)`, `on_log(run, line)` and `on_layout(run, layout)`
+    (the run's layout, `{"columns", "plots"}`, kept on the view) are called on core
     threads (the runner's, the finishing thread, a timer): the caller hops threads. They
     are called outside every lock; one that raises is logged once and changes nothing.
     `on_change` follows every change of the view, and at most about ten times a second for
@@ -415,6 +442,7 @@ class RunControl:
         on_change: Callable[[], None] | None = None,
         on_points: Callable[[str, list], None] | None = None,
         on_log: Callable[[str, dict], None] | None = None,
+        on_layout: Callable[[str, Mapping], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         wall: Callable[[], float] = time.time,
         keep_awake=awake.keep_awake,
@@ -428,11 +456,18 @@ class RunControl:
         self._on_change = on_change
         self._on_points = on_points
         self._on_log = on_log
+        self._on_layout = on_layout
         self._clock = clock
         self._wall = wall
         self._keep_awake = keep_awake
         self._sleep_watch = sleep_watch
         self._settings = settings or Settings()
+        self._forms = FormCheck(
+            self._folders,
+            offered=self._offered_channels,
+            endings=self._endings_of,
+            env=self._settings.env,
+        )
         self._lock = threading.Lock()
         self._go: _Go | None = None  # the run being started, going, or the last one
         self._shown: _Go | None = None  # the one the view tells (set once lent)
@@ -470,6 +505,25 @@ class RunControl:
                 if self._active and self._go is not None:
                     self._go.contended = True
         return self._check(request, running)
+
+    def form(self, request: Request) -> FormResult:
+        """What the form shows for `request`: the core's own problems (parameters, files,
+        picks) and, when there are none, the experiment's `check` and `layout`, asked of its
+        worker (`FormCheck`). `check` stays as it was (synchronous, no worker, the blockers
+        too); this call may block up to the worker's timeout, so the bridges make it on a
+        background job. Start is allowed only when `ok` here and `check` has no blockers."""
+        return self._forms.form(request)
+
+    def confirm(self, request: Request) -> ConfirmResult:
+        """The lines of the Before-this-run dialog (F9), from the experiment's `confirm`.
+        `start` does not ask for confirmation itself. May block like `form`."""
+        return self._forms.confirm(request)
+
+    def declared(self, ref: str) -> Mapping | None:
+        """The manifest block of an experiment (`Offer.ref`), None when unknown: the queue
+        reads the settings of its roles from it."""
+        found = self._find(ref)
+        return None if found is None else found[1].declared
 
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get now ("" for an unknown experiment)."""
@@ -558,16 +612,20 @@ class RunControl:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
         go.title = names.plain_text(entry.declared.get("name")) or entry.ref
-        roles = [str(item["name"]) for item in entry.declared["roles"]]
         try:
-            loan = self._live.lend(roles)
+            loan = self._live.lend(self._lend_names(entry, request))
         except BenchRefused as error:
             code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
                 error.code, error.code
             )
-            blocker = Blocker(
-                code, () if code == "bench-busy" else (str(error.args[-1]),)
-            )
+            if code == "bench-busy" or error.detail in (None, ""):
+                detail = ()
+            elif isinstance(error.detail, (tuple, list)):
+                # held (role, channel, value, unit), output-not-zero (role, value)
+                detail = tuple(error.detail)
+            else:
+                detail = (error.detail,)
+            blocker = Blocker(code, detail)
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
             ) from None
@@ -607,6 +665,9 @@ class RunControl:
             converted,
             accept_no_limits=loan.accepted,
             save=save_to,
+            held=loan.held,
+            roles=request.roles,
+            confirmation=request.confirmation,
         )
         # From here the run exists: only the runner's own ending ends it.
         with go.lock:
@@ -684,11 +745,13 @@ class RunControl:
             )
         folder = None if result is None else result.folder
         kinds = [] if folder is None else self._kinds()
+        held = self._quietly(self._held_rows, go, told) or ()
         with go.lock:
             if go.ended:
                 return
             go.ended = True
             go.result = told
+            go.held = held
         try:
             self._quietly(
                 self._apply,
@@ -988,6 +1051,7 @@ class RunControl:
                 go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
                 go.simulated, go.exported, go.export_problems,
                 None if guard is None else guard.awake, go.busy, go.exporting,
+                copy.deepcopy(go.layout), go.held,
             )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
@@ -1016,6 +1080,7 @@ class RunControl:
         thread; do not call it on a GUI thread without a timeout. Close this before the
         live bench."""
         self.begin_close()
+        self._forms.close()  # the form's workers go with the control
         with self._lock:
             go = self._go
         freed = go is None or go.freed.wait(timeout)
@@ -1177,7 +1242,7 @@ class RunControl:
     def _on_event(self, go: _Go, event: Event) -> None:
         data = event.data
         kind = event.kind
-        points = log = None
+        points = log = layout = None
         soft = False
         changed = False
         with go.lock:
@@ -1203,6 +1268,15 @@ class RunControl:
             elif kind == "points":
                 go.points += len(data.get("points") or [])
                 changed = soft = True
+            elif kind == "layout":
+                layout = {
+                    "columns": list(data.get("columns") or []),
+                    "plots": list(data.get("plots") or []),
+                }
+                go.layout = copy.deepcopy(
+                    layout
+                )  # the view and the listener each own theirs
+                changed = True
             elif kind == "progress":
                 go.done, go.total = data.get("done"), data.get("total")
                 go.rate.add(self._clock(), go.done, go.total)
@@ -1223,12 +1297,36 @@ class RunControl:
             self._quietly(self._note_folder, go)
         if points is not None and self._on_points is not None:
             self._guarded("on_points", self._on_points, event.run, points)
+        if layout is not None and self._on_layout is not None:
+            self._guarded(
+                "on_layout", self._on_layout, event.run, copy.deepcopy(layout)
+            )
         if log is not None and self._on_log is not None:
             self._guarded("on_log", self._on_log, event.run, log)
         if kind == "run" and event.run:
             self._quietly(self._expect, go, event.run)
         if changed:
             self._changed(soft=soft)
+
+    @staticmethod
+    def _held_rows(go: _Go, result: RunResult) -> tuple:
+        """What the run left held, `(role, channel, value, unit)`: the channel is
+        `instrument:channel` text of what the run bound (`result.bound`; "" when unknown)."""
+        rows = []
+        for binding, item in (result.held or {}).items():
+            if not isinstance(item, Mapping):
+                continue
+            channel = (result.bound or {}).get(binding, "")
+            value = item.get("value")
+            rows.append(
+                (
+                    binding,
+                    channel,
+                    None if value is None else float(value),
+                    str(item.get("unit") or ""),
+                )
+            )
+        return tuple(rows)
 
     def _note_folder(self, go: _Go) -> None:
         runner = go.runner
@@ -1307,6 +1405,59 @@ class RunControl:
             return None
         return go.title
 
+    def _offered_channels(self) -> dict[str, list[str]]:
+        """Each role's bench channels (texts, in bench order) as the live bench shows them."""
+        found: dict[str, list[str]] = {}
+        view = self._live.view()
+        for item in view.roles if view is not None else ():
+            channels = found.setdefault(item.role or item.name, [])
+            if item.channel is not None and item.missing is None:
+                channels.append(item.channel)
+        return found
+
+    def _endings_of(self, role, channel: str) -> tuple[str, ...]:
+        """The endings the driver bound to `channel` declares for the role's kind."""
+        view = self._live.view()
+        instrument = channel.partition(":")[0]
+        try:
+            driver = next(i.driver for i in view.instruments if i.name == instrument)
+            entry = plugins.resolve(plugins.find(self._folders), driver, "driver")
+            decl = driver_decl(entry.declared).kinds.get(role.kind)
+        except StopIteration, plugins.PluginNotFound, ValueError:
+            return ("zero", "hold")  # the start's own check says what is wrong
+        return decl.at_end if decl is not None else ()
+
+    def _lend_names(self, entry, request: Request) -> list[str]:
+        """The live bench's role names to lend: those the request's picks use (a list role's
+        channels are "role[i]"), or every one the bench has for the experiment's roles.
+        A list role's names come in PICK order: the run numbers its bindings in that order
+        (`check_roles`) and `LiveBench.lend` maps `role[i]` to the i-th name it is given."""
+        view = self._live.view()
+        seen = list(view.roles) if view is not None else []
+        names: list[str] = []
+        for decl in role_decls(entry.declared):
+            wanted = order = None
+            if request.roles is not None and decl.name in request.roles:
+                given = request.roles[decl.name]
+                if given is None:
+                    continue  # an optional role left out: nothing to lend
+                picks = given if isinstance(given, (tuple, list)) else (given,)
+                order = [pick.channel for pick in picks]
+                wanted = set(order)
+            keep = [
+                item
+                for item in seen
+                if (item.role or item.name) == decl.name
+                and item.channel is not None
+                and (wanted is None or item.channel in wanted)
+            ]
+            if not keep and decl.shape == "one" and wanted is None:
+                names.append(decl.name)  # the bench says why it cannot be lent
+            if order is not None:  # the run numbers a list's bindings in pick order
+                keep.sort(key=lambda item: order.index(item.channel))
+            names += [item.name for item in keep]
+        return names
+
     def _find(self, ref: str):
         """`(plugin, entry)` of an experiment reference, or None."""
         for plugin in plugins.find(self._folders):
@@ -1323,12 +1474,35 @@ class RunControl:
             return {}, {}, (Blocker("unknown-experiment", (request.experiment,)),)
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
+        if request.roles is not None:
+            _, found = check_roles(
+                role_decls(entry.declared),
+                self._offered_channels(),
+                request.roles,
+                endings=self._endings_of,
+            )
+            for item in found:
+                problems.setdefault(
+                    item["field"] or "roles", ("bad-pick", (item["message"],))
+                )
         blockers = experiments.blockers(
             entry,
             self._live.view(),
             running=running,
             prepared=lambda name: environments.is_ready(name, plugin.folder),
+            roles=request.roles,
         )
+        if (
+            request.roles is not None
+        ):  # the picks, not the bench's whole list, are counted
+            blockers = tuple(
+                b
+                for b in blockers
+                if not (
+                    b.code in ("list-too-short", "list-too-long")
+                    and b.detail[0] in request.roles
+                )
+            )
         if running is None and any(b.code == "run-active" for b in blockers):
             # a loan this control did not make: no ending of ours will follow, so it is
             # never "a run going" (a caller told that waits for an ending that never comes)

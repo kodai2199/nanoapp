@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6.4 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-10">
+
+<header class="space-y-4">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.4 plan</span><span class="badge badge-success">Version 1.2</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-05</span></div>
+  <h1 class="text-4xl font-bold">M6.4 · The plan</h1>
+  <p class="text-lg opacity-90 max-w-3xl">How <a class="link" href="m6_4_flexible_plugins.html">M6.4 Flexible plugins</a> (version 1.0, answered) gets built: ten steps on <code>m6-4-flexible-plugins</code>, one pull request.</p>
+</header>
+
+<section class="space-y-3" id="summary">
+  <h2 class="text-2xl font-bold">In one paragraph</h2>
+  <p class="max-w-3xl">The order is bottom up: first the SDK (what an author writes, then how the worker runs it), then the core (kinds, bench roles, held channels, then requests and runs). In parallel with the core, the simulated lock-in and the two test experiments: they use only the SDK, and they become the core’s and the window’s test fixtures. Then the bridges, then the window in two parallel halves (the form and the bench; the plots), then the words and the guide, then a review. Each step ends with its tests green and one commit.</p>
+</section>
+
+<section class="space-y-3" id="who">
+  <h2 class="text-2xl font-bold">Who does what</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li><b>Me (Fable):</b> each step’s contract (interfaces and failing tests in <code>/tmp/nanoapp-m64/step*.md</code>), the review of each step, the Italian, the commits.</li>
+    <li><b>Sonnet implementers:</b> one step each, against its contract, with a status file. A fresh agent takes over a step past about 150k tokens.</li>
+    <li><b>Sonnet reviewers:</b> after the SDK (steps 1–2), after the core (3–4), and the whole branch at the end.</li>
+    <li>At most four agents at once.</li>
+  </ul>
+</section>
+
+<section class="space-y-3" id="order">
+  <h2 class="text-2xl font-bold">The order</h2>
+  <svg class="fig" viewBox="0 0 980 190" width="100%" role="img" aria-labelledby="ot"><title id="ot">Steps 1 and 2 in a line; then 3 and 4 alongside 5; then 6; then 7 alongside 8; then 9 and 10</title>
+    <g font-size="13" text-anchor="middle">
+      <rect class="box" x="10" y="70" width="90" height="46" rx="8"/><text class="lbl" x="55" y="98">1 SDK decl.</text>
+      <rect class="box" x="120" y="70" width="90" height="46" rx="8"/><text class="lbl" x="165" y="98">2 SDK run</text>
+      <rect class="box" x="235" y="20" width="110" height="46" rx="8"/><text class="lbl" x="290" y="48">3 Core: bench</text>
+      <rect class="box" x="365" y="20" width="110" height="46" rx="8"/><text class="lbl" x="420" y="48">4 Core: runs</text>
+      <rect class="box" x="235" y="120" width="240" height="46" rx="8"/><text class="lbl" x="355" y="148">5 sim-lock-in + test experiments</text>
+      <rect class="box" x="500" y="70" width="90" height="46" rx="8"/><text class="lbl" x="545" y="98">6 Bridges</text>
+      <rect class="box" x="615" y="20" width="120" height="46" rx="8"/><text class="lbl" x="675" y="48">7 Form, bench</text>
+      <rect class="box" x="615" y="120" width="120" height="46" rx="8"/><text class="lbl" x="675" y="148">8 Plots, map</text>
+      <rect class="box" x="760" y="70" width="95" height="46" rx="8"/><text class="lbl" x="807" y="98">9 Words, guide</text>
+      <rect class="box" x="875" y="70" width="95" height="46" rx="8"/><text class="lbl" x="922" y="98">10 Review</text>
+    </g>
+    <g stroke="currentColor" stroke-opacity=".5" fill="none" stroke-width="1.5">
+      <path d="M100 93 H120"/><path d="M210 93 C222 93 222 43 235 43"/><path d="M210 93 C222 93 222 143 235 143"/><path d="M345 43 H365"/>
+      <path d="M475 43 C488 43 488 93 500 93"/><path d="M475 143 C488 143 488 93 500 93"/>
+      <path d="M590 93 C602 93 602 43 615 43"/><path d="M590 93 C602 93 602 143 615 143"/>
+      <path d="M735 43 C748 43 748 93 760 93"/><path d="M735 143 C748 143 748 93 760 93"/><path d="M855 93 H875"/>
+    </g>
+  </svg>
+  <p class="text-sm opacity-75 max-w-3xl">Step 5 runs beside 3 and 4, and step 8 beside 7. Step 8 needs only the run bridge’s plot data, so it may start once step 6’s run part is in.</p>
+</section>
+
+<section class="space-y-3" id="decisions">
+  <h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <p class="max-w-3xl opacity-80">Things the spec leaves open, settled here so that the contracts can be written. Annotate any you disagree with.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>#</th><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><th>D1</th><td><b>A list role on the bench is a set of channels, each with its own limits.</b> In a project’s <code>bench.toml</code>, <code>sources = ["sr830:aux1", "smu1:a"]</code>; the bench screen shows the role with each channel and its limits and lets you add and remove channels. The form then picks, from that set, which channels this run uses and in what order, and gives each its settings</td><td>Limits stay on the bench, where they are today: the wiring and its safe range are the lab’s, not the run’s. The form never offers a channel the bench has not limited</td></tr>
+      <tr><th>D2</th><td><b>An optional role</b> may be left without a channel on the bench without blocking anything. When the bench has a channel for it, the form offers that channel or <i>None</i>, and the default is the channel</td><td>Same place as every other role; “None” is a per-run choice</td></tr>
+      <tr><th>D3</th><td><b>A kind is known by its name.</b> The driver’s declaration is the authority for the label, readings, limits, setting and endings, and an experiment’s declaration only lists the methods it calls, which must be a subset of the driver’s. Two drivers that declare one name with different readings or limits each keep their own; the core matches the experiment against each driver separately</td><td>Q1 a: plugins share no code, and safety lives in the driver</td></tr>
+      <tr><th>D4</th><td><b>Protocol 3</b> adds two worker calls. <code>form</code> returns the check’s problems and the layout together, so the form check stays one job. <code>confirm</code> returns the summary. Both get the request as it stands, with a short time limit; a plugin that times out or raises shows as the plugin’s error, and Start stays off</td><td>One round trip per check; typing never waits (the form check is already a background job)</td></tr>
+      <tr><th>D5</th><td><b>A file travels in the request</b> as its name, its bytes and its sha256. The declared largest size is enforced by the SDK and the core, with a hard ceiling of 1 MB. The form keeps the path too, to offer Read again</td><td>Q5 a: a queued run carries what was checked</td></tr>
+      <tr><th>D6</th><td><b>A held channel</b> is remembered by the core’s live bench: its value and the run that held it. It is a new blocker, <code>held</code>, for any start that does not pick that channel. A start that picks it takes it over and walks from the held value, and its record lists it under <code>started_held</code>. Zero on the bench walks it to zero and clears it. Closing the app with a held channel asks, the way leaving a running run does</td><td>Q3 c</td></tr>
+      <tr><th>D7</th><td><b>Versions:</b> SDK 0.6.0, protocol 3, manifest <code>format = 2</code>. The core still reads format 1 and talks protocol 2 to an old worker that uses none of the new calls. The first-party plugins are re-synced to 0.6</td><td>R13; plugins are separate environments and may lag</td></tr>
+      <tr><th>D8</th><td><b>SourceMeter’s words</b> (its label, the “0.000 V” zero log) move into its kind declaration, in both languages, and the per-kind <code>case</code>s in <code>BenchWords</code> and <code>ExperimentWords</code> go</td><td>R2: no kind written into QML</td></tr>
+      <tr><th>D9</th><td><b>Plot data:</b> a family (<code>by</code>) or a several-curve plot is fed by the same point stream, split in Python (the bridge), with one series per curve and at most 24 curves before the rest fold into “others”. A map is a <code>QQuickPaintedItem</code> fed with cell values, drawn into an image, with three colour scales and a colour bar; PNG export renders the same item</td><td>Qt Graphs has no 2D heat map; one painted image stays fast at 200 × 200 cells</td></tr>
+      <tr><th>D11</th><td><b>A kind’s safety is declared as data, and one generic walk runs it.</b> A kind gives its setting (setter), its <code>level</code> (the getter), its <code>bound</code> (the limit on the setting’s size), <code>max_step</code>/<code>step_delay</code> for a walk, the <code>zero</code> value, and optionally a <code>safe</code> driver method. <code>SourceMeter</code> becomes these declarations: setter <code>set_voltage</code>, level <code>measure_voltage</code>, bound <code>max_voltage</code>. The SDK’s walk and the core’s live bench (set by hand, Zero, zero at the end) use the declaration rather than <code>SourceMeter</code> by name. The core sends the driver’s declaration with each binding, so an experiment’s copy of a kind (Q1 a) never decides how a channel walks</td><td>Today the core’s live bench knows only <code>SourceMeter</code> (<code>live.py</code> imports kinds by name; <code>max_voltage</code> and <code>set_voltage</code> are written into it). A plugin kind would get no limits and no walk. Found while writing step 1, 3 Dec</td></tr>
+      <tr><th>D10</th><td><b>The proof plugins:</b> <code>plugins/sim-lock-in</code> is first-party (its own environment and lock file, like <code>sim-source-meter</code>). The two experiments (<i>lock-in sweep</i>, <i>pulses</i>) and an SDK 0.5 plugin are test plugins in <code>packages/nanoapp-core/tests/plugins/</code></td><td>Q6 a; the lab gets a simulated lock-in to try the bench with</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="steps">
+<h2 class="text-2xl font-bold">The steps</h2>
+<div class="overflow-x-auto"><table class="table api">
+<thead><tr><th>#</th><th>Step</th><th>What is built</th><th>Done when</th></tr></thead>
+<tbody>
+<tr id="s1"><th>1</th><td class="font-semibold">SDK: what an author writes</td><td><code>kinds.py</code>: <code>label</code>, <code>at_end</code> on <code>Kind</code>; <code>driver.py</code>: <code>channels</code> as a mapping to kinds (the tuple form stays); <code>experiment.py</code>: optional (<code>X | None = None</code>) and list (<code>list[X] = Roles(min, max, each=…, at_end=…)</code>) roles, <code>check</code>, <code>layout</code>, <code>confirm</code>, <code>Plot</code> with a list of y and <code>by</code>, <code>Map</code>, <code>Layout</code>; <code>params.py</code>: <code>Settings</code>, <code>File</code>, <code>group</code>, <code>when</code>; <code>manifest.py</code>: format 2. Errors for every wrong declaration, pointing at the author’s line</td><td>SDK tests (new and old) on 3.11 and 3.14; <code>sync</code> on the first-party plugins changes only their format line</td></tr>
+<tr id="s2"><th>2</th><td class="font-semibold">SDK: how it runs</td><td><code>_engine.py</code>: binding <code>None</code> and lists with settings, the <code>File</code> object, the ending per role (zero runs <code>make_safe</code>, hold reports the value); <code>_worker.py</code> and <code>_protocol.py</code>: protocol 3, calls <code>form</code> and <code>confirm</code>; <code>testing.run</code> takes lists, settings and files</td><td>SDK tests, worker tests over the protocol; the SDK alone on 3.11</td></tr>
+<tr id="s3"><th>3</th><td class="font-semibold">Core: kinds, bench roles, held</td><td><code>plugins.py</code>: read format 2 (plugin kinds, kinds per channel); <code>experiments.py</code>: match by name and methods, optional and list roles, the blockers that follow (a list below its <code>min</code>, <code>held</code>); <code>bench.py</code>: list roles in <code>bench.toml</code> (D1); <code>live.py</code>: held channels (D6), Zero clears them</td><td>Core tests with test plugins of two environments (R1, R3, R4, R10 core side); an SDK 0.5 test plugin still runs (R13)</td></tr>
+<tr id="s4"><th>4</th><td class="font-semibold">Core: requests and runs</td><td><code>Request</code> carries role picks, their settings and files; <code>runcontrol.py</code> asks the worker <code>form</code> at the check and <code>confirm</code> on demand; <code>record.py</code>: the layout, <code>inputs/</code> with hashes, the endings and <code>started_held</code>, the confirmation; <code>export.py</code>: columns and plots from the layout, families and maps in the PNGs; <code>runqueue.py</code>: entries keep files and the confirmation, a series over a role setting</td><td>Core tests (R5–R8, R11 core side); the CLI runs the test experiments</td></tr>
+<tr id="s5"><th>5</th><td class="font-semibold">Simulated lock-in and the test experiments</td><td><code>plugins/sim-lock-in</code>: an SR830-like driver (ref: lock-in and frequency source; aux1–4: DC sources; in1–4: voltmeters) answering from a simple model, with its own tests; test plugins <i>lock-in sweep</i> (point, 1D, serpentine map; several sources; optional voltmeter; check, layout, groups and <code>when</code>) and <i>pulses</i> (CSV file, confirm, two source meters, families by companion value)</td><td>Each plugin’s tests in its own environment on 3.11 and 3.14; CI runs them like the other plugins</td></tr>
+<tr id="s6"><th>6</th><td class="font-semibold">Bridges</td><td><code>bridges/experiments.py</code> and <code>run.py</code>: the form model (roles, picks, settings, groups, <code>when</code>), problems per field and per setting, the “Writes:” columns, the file (pick, read, changed on disk, Read again), the confirmation request for Start, Add to queue and series; <code>bridges/bench.py</code>: list roles, kind labels and readings from declarations, held and Zero; the plot feeds for curves, families and maps (D9); the fakes of the picture tool</td><td>Bridge tests; <code>test_bridge_types</code></td></tr>
+<tr id="s7"><th>7</th><td class="font-semibold">Screen: form and bench</td><td>The form’s role rows (Add, ×, picks), settings in a row, the segmented choice, folding groups, <code>when</code>, the file field, the Writes line; the <i>Before this run</i> dialog (Enter does nothing, Ctrl+Enter starts); the bench: channels with their kinds, list roles, held with Zero; the per-kind <code>case</code>s gone (D8)</td><td>Screen tests by keys and by mouse; <code>test_every_button</code>; qmllint; the picture tool’s new views</td></tr>
+<tr id="s8"><th>8</th><td class="font-semibold">Screen: plots and the map</td><td>Several curves with a legend, families, the map item (cells, colour bar, three scales, hover), several maps per run in the plot card, the PNG export of each</td><td>Plot tests; pictures of a map filling and a family</td></tr>
+<tr id="s9"><th>9</th><td class="font-semibold">Words and guide</td><td>Every new text in <code>app_it.ts</code> from the spec’s table; the guide’s <i>Write</i> pages (kinds, channels, roles, settings, check, layout, files, endings, confirm, groups, plots) with examples that run in its tests, and the <i>Use</i> pages (the form, held channels, the map) in both languages; pictures</td><td>Translations, the guide check and the guide walk</td></tr>
+<tr id="s10"><th>10</th><td class="font-semibold">Review and as built</td><td>A Sonnet reviewer reads the whole branch, the pictures and the Italian against the spec; findings settled; every check run; the spec and this plan at “as built”</td><td>All green locally; then you push (or tell me to)</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="space-y-3" id="end">
+  <h2 class="text-2xl font-bold">What you get at the end</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li>A simulated SR830 on the bench, with four DC sources and four voltmeters, and the two test experiments to try in the app: a lock-in sweep that draws its map as it fills, and pulses from a CSV with a confirmation.</li>
+    <li>An SDK 0.6 whose guide pages show every new piece with a working example.</li>
+    <li>The two first-party plugins unchanged except for their manifest’s format line. As built: their regenerated manifests also list each role’s methods and the kinds’ full declarations (D3, D11); their code is untouched.</li>
+  </ul>
+</section>
+
+<section class="space-y-3" id="risks">
+  <h2 class="text-2xl font-bold">Risks</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Risk</th><th>What we do</th></tr></thead>
+    <tbody>
+      <tr><td>The biggest milestone since M6: contracts too large for one agent</td><td>Steps 1, 3, 4 and 6 are each split into two contracts if their tests exceed about 40; status files and fresh agents as before</td></tr>
+      <tr><td>The protocol changes between environments that update at different times</td><td>D7: the core speaks both protocols; a test keeps an SDK 0.5 plugin running</td></tr>
+      <tr><td>A held output is a new safety state</td><td>D6 is core-side only, with tests on every path (start, queue, Zero, quit), and the step 3–4 review reads it first</td></tr>
+      <tr><td>The map’s speed on the lab PC</td><td>One painted image, redrawn at most ten times a second; a 200 × 200 test in the plot tests</td></tr>
+      <tr><td>Windows and macOS</td><td>CI only, as before</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-3" id="built">
+  <h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-3xl">
+    <li>All ten steps done on <code class="p">m6-4-flexible-plugins</code>. Steps 6 and 7–8 each had a four-batch adversarial review with every finding fixed or decided; step 10 traced F1–F10 and R1–R14 to code and tests (SDK, core, app, guide and CI) and its findings were fixed.</li>
+    <li>Contracts ran as up to four Sonnet agents at once, as planned; several stopped at their turn limit and fresh agents finished from status files.</li>
+    <li>Beyond the plan: the SDK’s <code class="p">Group(folded=True)</code> (decided 4 Dec); kinds may label readings, limits and setting, and parameters their choices, in both languages; a core palette module shared by the screen and the PNG export; the bench redrawn after review (instrument cards with channel rows, a list role as one card).</li>
+    <li>Tests run in parallel with pytest-xdist, as CI does; the guide walk runs with drawing (<code class="p">NANOAPP_REQUIRE_DRAW=1</code>), locally too.</li>
+  </ul>
+</section>
+
+<section class="space-y-3" id="approval">
+  <h2 class="text-2xl font-bold">Approval</h2>
+  <p>Approved by Giulio in review, 3 Dec 2026: Start.</p>
+</section>
+
+</main>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-03T13:00:00Z", "summary": "First draft, for approval" },
+ { "id": "r2", "label": "Version 1.0", "timestamp": "2026-12-03T14:00:00Z", "summary": "Approved: Start" },
+ { "id": "r3", "label": "Version 1.1", "timestamp": "2026-12-03T15:00:00Z", "summary": "D11: kinds' safety as data, one generic walk" },
+ { "id": "r4", "label": "Version 1.2", "timestamp": "2026-12-05T12:00:00Z", "summary": "As built: the steps done, the reviews, what grew beyond the plan" }]
+</script>
+</body>
+</html>

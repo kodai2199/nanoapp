@@ -50,11 +50,24 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
     experiment = run_set.run.experiment
     assert experiment["ref"] == REF and experiment["name"] == "Transfer curve"
     assert experiment["plugin"] == "plug"
-    assert experiment["roles"] == [
-        {"name": "gate", "kind": "SourceMeter"},
-        {"name": "drain", "kind": "SourceMeter"},
+    # the roles keep their name and kind and gain the M6.4 keys (test_bridges_run_roles.py)
+    assert [(r["name"], r["kind"]) for r in experiment["roles"]] == [
+        ("gate", "SourceMeter"),
+        ("drain", "SourceMeter"),
     ]
-    assert experiment["plots"] == [{"x": "vg", "y": "ids"}]
+    (plot,) = experiment["plots"]
+    assert (plot["kind"], plot["x"], plot["y"], plot["ys"]) == (
+        "lines",
+        "vg",
+        "ids",
+        ["ids"],
+    )
+    assert (plot["by"], plot["z"], plot["logX"], plot["logY"]) == (
+        None,
+        None,
+        False,
+        False,
+    )
     by_name = {p["name"]: p for p in experiment["parameters"]}
     assert [by_name[n]["kind"] for n in ("vds", "n", "mode", "fast", "tag")] == [
         "number",
@@ -82,7 +95,10 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
         "min",
         "max",
         "choices",
+        "choiceLabels",
         "default",
+        "group",
+        "when",
     }
 
 
@@ -274,8 +290,8 @@ def test_a_value_for_no_parameter_is_refused(run_set: RunSet) -> None:
 def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     form(run_set)
     run_set.base.shell.setSection("runs")
-    run_set.runs.valuesWanted.emit(
-        REF, {"vds": 0.3, "n": 4, "junk": 1, "tag": None}, "S9"
+    run_set.runs.valuesWantedWithRoles.emit(
+        REF, {"vds": 0.3, "n": 4, "junk": 1, "tag": None}, "S9", {}
     )
     assert run_set.base.shell.section == "experiments"
     assert run_set.run.values["vds"] == "0.3" and run_set.run.values["n"] == "4"

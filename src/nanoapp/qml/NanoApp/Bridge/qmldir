@@ -1,2 +1,3 @@
 module NanoApp.Bridge
+depends QtQuick
 typeinfo bridge.qmltypes

@@ -146,7 +146,14 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
     first, second = queue.entries
     assert (first["id"], first["next"], second["next"]) == (1, True, False)
     assert second["differs"] == [
-        {"name": "vds", "label": "vds", "value": 0.5, "unit": "V", "text": "0.5"}
+        {
+            "name": "vds",
+            "label": "vds",
+            "value": 0.5,
+            "unit": "V",
+            "text": "0.5",
+            "kind": "parameter",
+        }
     ]
     queue.run()
     until(lambda: control.called("start"), what="the first start")

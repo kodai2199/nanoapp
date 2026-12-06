@@ -212,6 +212,18 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
+    # every role has its channel: nothing is missing, so nothing is said
+    assert screen.items("rolesNeed") == []
+    screen.show(
+        bench_fake.view(
+            roles=(
+                bench_fake.role("gate", None),
+                bench_fake.role("drain", None, needed_by=("Transfer curve",)),
+            )
+        ),
+        lambda: len(screen.items("rolesNeed")) == 1,
+        "the line names both",
+    )
     assert (
         screen.prop("rolesNeed", "text")
         == "Transfer curve needs gate and drain: choose the channel for each."
@@ -224,7 +236,9 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
     screen.show(
         bench_fake.view(
             roles=(
-                bench_fake.role("gate", needed_by=("Transfer curve", "Output curve")),
+                bench_fake.role(
+                    "gate", None, needed_by=("Transfer curve", "Output curve")
+                ),
                 bench_fake.role("drain", "smu1:b", needed_by=("Transfer curve",)),
             )
         ),
@@ -232,7 +246,7 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
     )
     assert (
         screen.prop("rolesNeed", "text")
-        == "Transfer curve and Output curve need gate and drain: choose the channel for each."
+        == "Transfer curve and Output curve need gate: choose its channel."
     )
     assert screen.card("gate").property("subtitle") == (
         "Used by Transfer curve and Output curve"

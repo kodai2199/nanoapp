@@ -36,25 +36,39 @@ from nanoapp_sdk._engine import (
     _plays,
     _run_error,
     _Sink,
+    arrange,
     bind,
+    held_state,
     play,
+)
+from nanoapp_sdk._form import (
+    PluginError,
+    _misuse,
+    build_form,
+    collect_form,
+    layout_parts,
+    run_check,
+    run_confirm,
+    run_layout,
 )
 from nanoapp_sdk._text import plain
 from nanoapp_sdk._protocol import (
     PROTOCOL,
     Channel,
     ChannelClosed,
+    Deferred,
     RemoteError,
     decode,
 )
 from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
-from nanoapp_sdk.manifest import describe
+from nanoapp_sdk.manifest import _plot, describe
 from nanoapp_sdk.params import check_values
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
 _HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
 _POINTS_EVERY = 0.05  # how often waiting points are sent
 READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
+CHECK_LIMIT = 5.0  # seconds the author's check, layout or confirm may take
 _QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
 _LAST_RESORT = 30  # seconds after which the end of input leaves whatever is stuck
 
@@ -282,6 +296,66 @@ class _StreamSink(_Sink):
         if elapsed is not None:
             sent["elapsed"] = elapsed
         self._event("point", sent)
+
+
+class _Checks:
+    """Runs the author's ``check``, ``layout`` and ``confirm`` on a thread of their own.
+
+    One job at a time, each under ``CHECK_LIMIT`` (read when the job starts). A job that
+    overruns is answered as the plugin's error and its thread is left to finish: it is a
+    daemon, so it dies with the worker. Until it does, a new job is refused at once.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._busy = False
+        self._doing: tuple = ("check", None)  # what the job is running: name, function
+
+    def doing(self, what: str, func) -> None:
+        """The job tells which author's function it is about to call."""
+        self._doing = (what, func)
+
+    def submit(self, job, finish) -> None:
+        """Run ``job()`` on its own thread; ``finish(value, error)`` is called exactly once.
+
+        ``error`` is what the job raised, or a ``PluginError`` (type ``Timeout``) when it ran
+        past the limit. Raises ``PluginError`` (type ``Busy``) at once when a job is running.
+        """
+        limit = CHECK_LIMIT
+        with self._lock:
+            if self._busy:
+                _what, func = self._doing
+                raise _misuse(func, "Busy", "the previous check is still running")
+            self._busy = True
+        gate = threading.Lock()
+        settled: list = []
+
+        def settle(value, error):
+            with gate:
+                if settled:
+                    return
+                settled.append(True)
+            timer.cancel()
+            finish(value, error)
+
+        def overran():
+            what, func = self._doing
+            error = _misuse(func, "Timeout", f"{what} took longer than {limit:g} s")
+            settle(None, error)
+
+        def work():
+            try:
+                value, error = job(), None
+            except BaseException as exc:  # the author's, and SystemExit too
+                value, error = None, exc
+            with self._lock:  # before the reply: the next request may come at once
+                self._busy = False
+            settle(value, error)
+
+        timer = threading.Timer(limit, overran)
+        timer.daemon = True
+        timer.start()
+        threading.Thread(target=work, daemon=True, name="check").start()
 
 
 class _Named:
@@ -698,7 +772,7 @@ class _DriverWorker(_Worker):
         played = list(info.kinds)
         if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
             played.append(kinds.Raw)
-        pairs, chosen, limits = [], {}, {}
+        roles, chosen, limits, ends = [], {}, {}, {}
         for item in given:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 raise ParameterError(
@@ -711,11 +785,23 @@ class _DriverWorker(_Worker):
             own = item.get("limits") or {}
             if not isinstance(own, dict):
                 raise ParameterError(f"'{name}': limits must be an object")
-            pairs.append((name, kind))
+            roles.append(
+                types.SimpleNamespace(
+                    name=name,
+                    kind=kind,
+                    shape="one",
+                    min=0,
+                    max=None,
+                    settings=(),
+                    at_end=tuple(kind.at_end),
+                )
+            )
             chosen[name] = (self._driver, item.get("channel"))
             limits[name] = own
-        shim = types.SimpleNamespace(roles=pairs)
-        return bind(shim, chosen, limits)
+            if item.get("at_end") is not None:
+                ends[name] = item["at_end"]
+        shim = types.SimpleNamespace(roles=roles)
+        return bind(shim, chosen, limits, ends)
 
     @staticmethod
     def _kind(name, kind_name, info, played):
@@ -796,18 +882,23 @@ class _DriverWorker(_Worker):
             self._guard()
             active = self._the_run(params)
             active.control.disarm()
-            results = {}
+            results, held = {}, {}
             for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
                     continue
                 try:
-                    kind.make_safe(link)
+                    if link.at_end == "hold":  # left as it is, and said so
+                        state = held_state(kind, link)
+                        if state is not None:
+                            held[name] = state
+                    else:
+                        kind.make_safe(link)
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
             active.readings.flush_quietly()  # the true last state: after the walk, 0 V
-            return {"results": results}
+            return {"results": results, "held": held} if held else {"results": results}
 
     def _end(self, params):
         with self._busy:
@@ -841,17 +932,42 @@ class _DriverWorker(_Worker):
             if run is not None and self._connected:
                 run.control.disarm()
                 for name, (kind, link) in run.links.items():
+                    if (
+                        link.at_end == "hold"
+                    ):  # only the core remembers a hold, and it is gone
+                        zeroed = "zero" in kind.at_end
+                        _complain(
+                            f"input ended: '{name}' was to be held; "
+                            + (
+                                "made safe instead"
+                                if zeroed
+                                else "its safe method is asked, nothing is zeroed"
+                            )
+                        )
                     try:
                         kind.make_safe(link)
                     except BaseException:
-                        print(f"safe state failed: {name}", file=sys.stderr)
-                        traceback.print_exc()
+                        _complain(f"safe state failed: {name}", trace=True)
             if run is not None:
                 run.readings.close()  # the pipe may be dead: nothing is left running
             self._release()
         finally:
             if got:
                 self._busy.release()
+
+
+def _complain(message: str, trace: bool = False) -> None:
+    """Say ``message`` (and the exception being handled) on stderr, if anyone still reads it.
+
+    When the core's process dies, the stderr pipe goes with its input: a worker that has
+    to make an instrument safe then must not be stopped by the complaint itself.
+    """
+    try:
+        print(message, file=sys.stderr)
+        if trace:
+            traceback.print_exc()
+    except (OSError, ValueError):
+        pass
 
 
 def _real(value):
@@ -878,6 +994,9 @@ def _kind_names() -> set:
     names, todo = set(), [kinds.Kind]
     while todo:
         for sub in todo.pop().__subclasses__():
+            # a kind built by from_data is not one by name
+            if issubclass(sub, kinds._FromData):
+                continue
             names.add(sub.__name__)
             todo.append(sub)
     return names
@@ -972,6 +1091,48 @@ def _raise_again(error: RemoteError, control):
     raise kind(message) from None
 
 
+def _plan(spec, roles: dict, form) -> list:
+    """``[(role, kind, binding name, pick)]`` in experiment order, for the ports of a run.
+
+    The binding name is what the core routes ``kind.call`` by: the item's ``"binding"`` if it
+    has one, else the role's name, or ``"role[i]"`` for an item of a list.
+    """
+    plan = []
+    used: dict = {}  # binding name -> who has it
+    for role in spec.roles:
+        picks = getattr(form, role.name)
+        if picks is None:
+            continue
+        listed = role.shape == "list"
+        for index, pick in enumerate(picks if listed else [picks]):
+            item = (roles[role.name] if listed else roles.get(role.name)) or {}
+            item = item[index] if listed else item
+            name = item.get("binding")
+            if not (isinstance(name, str) and name):
+                name = f"{role.name}[{index}]" if listed else role.name
+            label = f"{role.name}[{index}]" if listed else role.name
+            if name in used:
+                raise ParameterError(
+                    f"binding '{name}' is given to both '{used[name]}' and '{label}'; "
+                    "each instrument needs its own binding name"
+                )
+            used[name] = label
+            plan.append((role.name, role.kind, name, pick))
+    return plan
+
+
+def _layout_payload(layout) -> dict:
+    """The ``run.layout`` notice of a layout: its columns and its plots, as the manifest has them."""
+    units, labels, plots, _log = layout_parts(layout)
+    columns = []
+    for name, unit in units.items():
+        block = {"name": name, "unit": unit}
+        if name in labels:
+            block["label"] = labels[name]
+        columns.append(block)
+    return {"columns": columns, "plots": [_plot(plot) for plot in plots]}
+
+
 class _ExperimentWorker(_Worker):
     kind = "experiment"
 
@@ -980,7 +1141,10 @@ class _ExperimentWorker(_Worker):
         self._run_id = None
         self._control: Control | None = None
         self._started = False
+        self._checks = _Checks()
         self._handlers["start"] = self._start
+        self._handlers["form"] = self._form
+        self._handlers["confirm"] = self._confirm
         self._notices.update(
             {
                 "run.stop": lambda p: self._control_of(p, "request_stop"),
@@ -995,16 +1159,161 @@ class _ExperimentWorker(_Worker):
             raise Busy("this worker serves one run, and it has started")
         spec = self._obj.__nanoapp__
         values = check_values(spec.parameters, params.get("params"))
+        roles = params.get("roles")
+        if roles is None:  # a core that sends none: plain required roles, as before
+            roles = {
+                role.name: {"channel": "", "kind": role.kind.__name__}
+                for role in spec.roles
+                if role.shape == "one"
+            }
+        if not isinstance(roles, dict):
+            raise ParameterError("'roles' must be an object")
+        form = build_form(spec, values, roles)
+        plan = _plan(spec, roles, form)
+        layout = self._vet(spec, form)
         self._started = True
         self._run_id = run
         self._control = Control()
         thread = threading.Thread(
-            target=self._work, args=(run, spec, values, self._control), daemon=True
+            target=self._work,
+            args=(run, spec, values, form, layout, plan, self._control),
+            daemon=True,
         )
         self._writer.after_reply(thread.start)  # nothing is sent before the reply
         return {"started": True}
 
-    def _work(self, run, spec, values, control) -> None:
+    def _vet(self, spec, form):
+        """Run ``check`` and ``layout`` as the form does, before any instrument is touched.
+
+        A problem, the author's error or an overrun refuses the start: ``RemoteError`` whose
+        ``data`` lists the problems (and the error, when there is one). Returns the checked
+        ``Layout`` (None without one), which the run uses: the author's layout runs once.
+        """
+        if spec.check is None and spec.layout is None:
+            return None
+        outcome: list = []
+        finished = threading.Event()
+
+        def job():
+            self._checks.doing("check", spec.check)
+            problems = run_check(spec, form)
+            self._checks.doing("layout", spec.layout)
+            return problems, run_layout(spec, form)
+
+        def finish(value, error):
+            outcome.append((value, error))
+            finished.set()
+
+        try:
+            self._checks.submit(job, finish)
+        except PluginError as error:
+            raise self._refusal(error) from None
+        finished.wait()  # the time limit settles every job
+        value, error = outcome[0]
+        if isinstance(error, PluginError):
+            raise self._refusal(error) from None
+        if error is not None:
+            raise error
+        problems, layout = value
+        if problems:
+            shown = "; ".join(f"{p['field']}: {plain(p['message'])}" for p in problems)
+            raise RemoteError(
+                "ParameterError",
+                f"the form has problems: {shown}",
+                None,
+                {"problems": problems},
+            )
+        return layout
+
+    def _refusal(self, error: PluginError) -> RemoteError:
+        one = error.error
+        return RemoteError(
+            one.type,
+            one.message,
+            f"{one.file}:{one.line}",
+            {"problems": [], "error": self._plugin_error(error)},
+        )
+
+    @staticmethod
+    def _plugin_error(error: PluginError) -> dict:
+        one = error.error
+        return {
+            "type": one.type,
+            "message": one.message,
+            "file": one.file,
+            "line": one.line,
+        }
+
+    def _later(self, job, params, empty: dict):
+        """Answer ``job(params)`` from the check thread, so other requests are served meanwhile.
+
+        ``empty`` is the reply shape with nothing in it: the plugin's error (author's code
+        failing, or taking longer than ``CHECK_LIMIT``, or a check still running) is added
+        to it as ``error``.
+        """
+        later = Deferred()
+
+        def finish(value, error):
+            if error is None:
+                later.done(value)
+            elif isinstance(error, PluginError):
+                later.done({**empty, "error": self._plugin_error(error)})
+            else:
+                later.fail(_remote(error))
+
+        try:
+            self._checks.submit(lambda: job(params), finish)
+        except PluginError as error:
+            return {**empty, "error": self._plugin_error(error)}
+        return later
+
+    def _form(self, params):
+        """What the form shows: check's problems and the layout, for any values and picks.
+
+        Every parameter or pick that does not fit is a problem on its field; ``check`` runs
+        only without them, and the layout is still given when it can be computed (when
+        parameters are at fault it cannot: ``null``). The author's own code failing, or
+        overrunning the time limit, comes back as ``error`` (and nothing else is known).
+        """
+        return self._later(self._form_job, params, {"problems": [], "layout": None})
+
+    def _form_job(self, params):
+        spec = self._obj.__nanoapp__
+        form, problems = collect_form(spec, params.get("params"), params.get("roles"))
+        layout = None
+        try:
+            if not problems:
+                self._checks.doing("check", spec.check)
+                problems = run_check(spec, form)
+                self._checks.doing("layout", spec.layout)
+                layout = run_layout(spec, form)
+            elif form is not None:
+                self._checks.doing("layout", spec.layout)
+                try:
+                    layout = run_layout(spec, form)
+                except PluginError:
+                    pass  # it failed for the very problems listed
+        except PluginError as error:
+            return {"problems": [], "layout": None, "error": self._plugin_error(error)}
+        shown = None if layout is None else _layout_payload(layout)
+        return {"problems": problems, "layout": shown}
+
+    def _confirm(self, params):
+        """The lines to show before a run starts; problems on fields, or the author's error."""
+        return self._later(self._confirm_job, params, {"lines": []})
+
+    def _confirm_job(self, params):
+        spec = self._obj.__nanoapp__
+        form, problems = collect_form(spec, params.get("params"), params.get("roles"))
+        if problems:
+            return {"lines": [], "problems": problems}
+        self._checks.doing("confirm", spec.confirm)
+        try:
+            return {"lines": run_confirm(spec, form)}
+        except PluginError as error:
+            return {"lines": [], "error": self._plugin_error(error)}
+
+    def _work(self, run, spec, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.notify("run.points", run=run, points=batch))
 
         def on_event(kind, payload):
@@ -1014,6 +1323,8 @@ class _ExperimentWorker(_Worker):
                 self.notify("run.progress", run=run, done=payload[0], total=payload[1])
             elif kind == "log":
                 self.notify("run.log", run=run, text=payload)
+            elif kind == "layout":
+                self.notify("run.layout", run=run, **_layout_payload(payload))
 
         watcher = _Watcher(
             control, lambda held: self.notify("run.held", run=run, held=held)
@@ -1023,22 +1334,41 @@ class _ExperimentWorker(_Worker):
         points.start()
         watcher.start()
         try:
-            ports = {
-                argument: Port(
-                    kind,
-                    _Named(argument),
-                    control,
-                    self._carrier(run, argument, control),
+            by_role = {}
+            for role, kind, argument, pick in plan:
+                by_role.setdefault(role, []).append(
+                    Port(
+                        kind,
+                        _Named(argument),
+                        control,
+                        self._carrier(run, argument, control),
+                        settings=pick.settings,
+                        channel=pick.channel,
+                        at_end=pick.at_end,
+                    )
                 )
-                for argument, kind in spec.roles
-            }
-            play(spec, values, ports, control, sink, result)
+            play(
+                spec,
+                values,
+                arrange(spec, by_role),
+                control,
+                sink,
+                result,
+                form=form,
+                layout=layout,
+            )
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             result.state, result.error = "failed", _run_error(exc)
         watcher.end()
         points.close()
         error = dataclasses.asdict(result.error) if result.error else None
-        self.notify("run.state", run=run, state=result.state, error=error)
+        self.notify(
+            "run.state",
+            run=run,
+            state=result.state,
+            error=error,
+            started=result.started,
+        )
 
     def _carrier(self, run, argument, control):
         def carry(method, args):

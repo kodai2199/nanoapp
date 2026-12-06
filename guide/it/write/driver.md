@@ -21,6 +21,9 @@ Un **tipo** è un elenco di cose che un esperimento può chiedere a uno strument
   `query(command)`. Non viene controllato nulla, quindi i comandi grezzi aggirano i limiti. Non
   esiste uno stato sicuro.
 
+Un plugin può anche dichiarare tipi suoi, per un lock-in, un voltmetro o qualsiasi cosa l'SDK non
+conosca: vedi [Un tipo tutto tuo](#own-kind).
+
 Il tuo driver è una classe costruita su un tipo. Scrivi i metodi del tipo, con `channel` per primo,
 perché uno strumento ha spesso più canali: `set_voltage(self, channel, volts)`. L'esperimento lo
 scrive senza il canale: l'ha già scelto il banco.
@@ -107,6 +110,98 @@ nomina il file e la riga e dice cosa scrivere. Per un driver completo con un col
 leggi `help(nanoapp_sdk.driver)`. Dopo aver scritto o cambiato un driver, esegui `sync` come per un
 esperimento.
 
+## Un tipo tutto tuo {#own-kind}
+
+Un tipo è una piccola classe su `kinds.Kind`. Non esegue nulla: dice soltanto che cosa sa fare lo
+strumento, così l'esperimento, il banco e il modulo ne possono parlare. Questa è la sorgente DC del
+lock-in simulato, `plugins/sim-lock-in`:
+
+```python
+--8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-dc"
+```
+
+Ogni attributo è facoltativo tranne `methods`:
+
+- `label` è il nome che l'app mostra, un testo o un testo per lingua ("en" è obbligatorio). Il banco
+  e il modulo disegnano il tipo a partire dalla sua etichetta: nell'app non è scritto nessun tipo,
+  nemmeno il source meter.
+- `field_labels` dà a una lettura, a un limite o all'impostazione un nome leggibile,
+  `{nome: testo}`, ciascuno un testo o un testo per lingua ("en" è obbligatorio). I nomi devono
+  essere quelli del tipo: una lettura, un limite o l'impostazione. Il banco e i moduli mostrano
+  l'etichetta; un nome che non ne ha viene mostrato con le parole dell'app, o come è scritto.
+- `methods` sono le chiamate che un esperimento può fare, per nome. Il driver le scrive con
+  `channel` per primo.
+- `readings` sono ciò che il banco può leggere: `(nome, unità, metodo)`. Il banco le mostra accanto
+  al canale.
+- `limits` sono i nomi dei limiti di sicurezza che il tipo conosce, e `limit_units` dà a ciascuno la
+  sua unità, così il banco può disegnare il modulo dei limiti.
+- `setting` è ciò che si può impostare a mano: `(nome, unità, metodo)`. Il banco mostra un campo
+  per impostarlo.
+- `at_end` elenca i finali che una misura può dare al canale, il primo è quello predefinito:
+  `"zero"`, `"hold"`, o tutti e due. Il valore predefinito è `("zero",)`. Vedi
+  [Ruoli e relative impostazioni](roles.md#endings).
+
+Un tipo con un `setting` dice anche, come dati, come funziona il suo stato sicuro:
+
+- `level` è il metodo che rilegge il valore impostato. L'SDK lo usa per arrivare a un nuovo valore a
+  passi: `max_step` e `step_delay`, se il tipo li elenca in `limits`, ne danno la forma.
+- `bound` nomina il limite che la dimensione di un valore non può superare (`max_level`). Un valore
+  oltre il limite viene rifiutato prima che arrivi qualcosa allo strumento. Una discesa a zero è
+  sempre permessa.
+- `zero` è il valore sicuro, 0.0 se non dici altro.
+- `safe` è, se lo strumento ne ha bisogno, un metodo del driver che l'SDK chiama dopo la discesa a
+  `zero`, per esempio per spegnere l'uscita.
+
+Perché dati e non codice: la sicurezza sta con il driver e con il suo tipo. Un esperimento non può
+indebolirla, perché non può cambiare quello che il tipo dice.
+
+Un tipo che si limita a leggere può essere molto più corto. Quello del lock-in elenca le sue
+letture e dice che può solo mantenere:
+
+```python
+--8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-lockin"
+```
+
+## Canali con tipi propri {#channel-kinds}
+
+Uno strumento vero fa spesso più tipi. Un lock-in è un lettore, un oscillatore, quattro uscite DC
+e quattro ingressi voltmetro. Dai a `channels` una mappa dal nome di ogni canale ai tipi che fa, e
+costruisci la classe su tutti:
+
+```python
+--8<-- "plugins/sim-lock-in/sim_lock_in.py:driver"
+```
+
+- Il banco mostra lo strumento una volta, con ogni canale sotto e i suoi tipi.
+- Un canale si può scegliere solo per un ruolo di un tipo che fa: `aux1` per una sorgente DC, non
+  per un voltmetro.
+- `name` può essere un testo per lingua, come per un esperimento.
+
+La forma vecchia funziona ancora, senza cambiare nulla: `channels=("a", "b")`, un semplice elenco
+di nomi, dice che ogni canale fa tutti i tipi della classe. Il source meter simulato qui sopra è
+scritto così.
+
+## Usare il tipo di un altro plugin {#other-plugin}
+
+Un esperimento può usare un tipo dichiarato da un altro plugin, anche se non lo può importare: ogni
+plugin ha il suo ambiente. Dichiara una copia sua del tipo, con lo stesso nome, ed elenca i metodi
+che chiama. Lo sweep lock-in, un esperimento di prova in un altro plugin, lo fa per i tre tipi del
+lock-in simulato:
+
+```python
+--8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:kinds"
+```
+
+L'app abbina per nome e per i metodi che l'esperimento nomina:
+
+- Un driver fa un ruolo quando ha sul canale un tipo con quel nome e tutti i metodi che la copia
+  dell'esperimento elenca.
+- Se manca un metodo, il driver non fa quel tipo e il modulo dice quale metodo manca.
+- I limiti, i finali e la discesa vengono dal tipo del driver, non dalla copia. L'esperimento non
+  può indebolirli.
+
+Tieni la copia corta: il nome, un'etichetta e i metodi che chiami bastano.
+
 ## Un finto per i test {#fake}
 
 Non aprire mai uno strumento vero da un test. Un test che apre una sessione vera può accendere
@@ -133,3 +228,5 @@ Controlla anche i tuoi limiti. L'argomento `limits` di `testing.run` ha le stess
 `max_voltage`, `max_step` e `step_delay`. Con loro puoi provare che una tensione troppo alta viene
 rifiutata, che un salto grande viene percorso in passi più piccoli e che il canale finisce a 0 V.
 Vedi [il riferimento](reference.md#testing-module).
+
+Avanti: [ruoli e relative impostazioni](roles.md).

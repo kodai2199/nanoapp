@@ -2,7 +2,7 @@
 name = "transfer-curve"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk"]
+dependencies = ["nanoapp-sdk>=0.6.0"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -26,10 +26,11 @@ entries = ["transfer_curve:transfer_curve"]
 [[tool.nanoapp.declared]]
 entry = "transfer_curve:transfer_curve"
 kind = "experiment"
+format = 2
 name = { en = "Transfer curve", it = "Curva di trasferimento" }
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V", label = { en = "Vg", it = "Vg" } },

@@ -21,6 +21,8 @@ The page of a finished run shows what you asked and what you got:
   You can still edit the notes; they are saved when you leave the field, and the card says **Saved**{.ui}.
 - **Instruments**{.ui}: which instrument and channel played each role, with the limits that held.
 - The plot, with the result line, and the **Log**{.ui} of the run.
+  The plot is the one the run drew: several curves with a legend, a family, a map, and a tab for each plot, as on the
+  [run's page](run.md#plot). If a channel was held at the end, the result line says so.
 
 Press **All runs**{.ui} (or <kbd>Esc</kbd>) to go back to the list. A run that ended **NOT safe** has a banner at the top.
 
@@ -44,6 +46,7 @@ Open the run and press **Export…**{.ui} (<kbd>Ctrl E</kbd>). Choose one of:
   other programs read it, with the symbols µ and Ω right.
 - **Export as Feather**{.ui}: `points.feather`, the same table in a binary format that Python and other tools read fast.
 - **Export as PNG**{.ui}: one image of each plot, at 300 dots per inch, named after its axes, for example `vg-ids.png`.
+  A map is exported too, with its colour bar; several curves have a legend.
 
 The files go into the folder `exports` inside the run's folder. A message says **Exported:** and the name, with a **Show**{.ui}
 button that opens the folder. NanoApp never overwrites a file: a second export makes `points (2).csv`.

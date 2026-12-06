@@ -238,6 +238,10 @@ BENCH_VIEWS = (
     "bench-back",
     "bench-needs",
     "bench-sim-off",
+    "bench-lists",
+    "bench-lists-empty",
+    "bench-lockin-form",
+    "bench-zero-kind",
     "bench-inrun",
     "settings",
 )
@@ -458,12 +462,13 @@ def test_every_runs_view_is_drawn_in_each_scheme_and_language(
 
 RUN_VIEWS = (
     "experiments experiments-none experiments-preparing "
-    "run-form run-form-wrong run-form-blocked run-form-away run-starting run-running "
+    "run-form run-form-wrong run-form-blocked run-form-away run-lockin-form run-confirm-form run-starting run-running "
     "run-running-noprogress run-paused run-stopping run-making-safe run-done run-stopped "
     "run-failed run-notsafe run-lost run-awake run-nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
     "queue-held-notsafe queue-held-point series series-wait "
-    "leaving-run leaving-queue leaving-stopping leaving-stuck"
+    "leaving-run leaving-queue leaving-stopping leaving-stuck "
+    "run-done-held queue-confirm leaving-held run-family run-curves run-map run-map-symmetric"
 ).split()
 
 

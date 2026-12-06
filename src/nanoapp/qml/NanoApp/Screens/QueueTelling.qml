@@ -54,7 +54,9 @@ Item {
         const known = root.lastPosition >= 1 && root.lastPosition < root.lastTotal
         const waits = known ? qsTr("Run %1 of %2 waits.").arg(root.lastPosition + 1).arg(root.lastTotal) : ""
         root.attract()
-        Notifier.send(qsTr("Queue held"), waits !== "" && why !== "" ? waits + " " + why : waits + why)
+        const lines = ExperimentWords.changedLines(Queue.held)
+        const told = waits !== "" && why !== "" ? waits + " " + why : waits + why
+        Notifier.send(qsTr("Queue held"), lines.length > 0 ? told + "\n" + lines.join("\n") : told)
     }
 
     function tellDone() {

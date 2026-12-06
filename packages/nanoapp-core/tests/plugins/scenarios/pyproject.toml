@@ -30,10 +30,11 @@ entries = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:sweep"
 kind = "experiment"
+format = 2
 name = "Sweep"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -51,10 +52,11 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:tagged"
 kind = "experiment"
+format = 2
 name = "Tagged"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -73,10 +75,11 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "scenarios:divides"
 kind = "experiment"
+format = 2
 name = "Divides"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -87,10 +90,11 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:beyond"
 kind = "experiment"
+format = 2
 name = "Beyond"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -101,10 +105,11 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:catches_limit"
 kind = "experiment"
+format = 2
 name = "Catches limit"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "caught", unit = "" },
@@ -115,10 +120,11 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:swallows"
 kind = "experiment"
+format = 2
 name = "Swallows"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -129,10 +135,11 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:ignores_stop"
 kind = "experiment"
+format = 2
 name = "Ignores stop"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -143,10 +150,11 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:prints"
 kind = "experiment"
+format = 2
 name = "Prints"
 roles = [
-  { name = "gate", kind = "SourceMeter" },
-  { name = "drain", kind = "SourceMeter" },
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
   { name = "vg", unit = "V" },
@@ -157,9 +165,10 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:asks"
 kind = "experiment"
+format = 2
 name = "Asks"
 roles = [
-  { name = "inst", kind = "Raw" },
+  { name = "inst", kind = "Raw", methods = ["write", "query"] },
 ]
 columns = [
   { name = "idn", unit = "" },
@@ -170,9 +179,10 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "scenarios:needs_stage"
 kind = "experiment"
+format = 2
 name = "Needs a stage"
 roles = [
-  { name = "stage", kind = "Thermometer" },
+  { name = "stage", kind = "Thermometer", methods = ["read_temperature"] },
 ]
 columns = [
   { name = "t", unit = "K" },

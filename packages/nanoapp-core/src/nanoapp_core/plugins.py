@@ -5,13 +5,17 @@ Nothing is imported or installed: a plugin is known by the ``[tool.nanoapp]`` ta
 """
 
 import dataclasses
+import hashlib
 import sys
+import threading
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_sdk import manifest
+
+from nanoapp_core.declared import driver_decl, role_decls
 
 __all__ = ["Entry", "Plugin", "PluginNotFound", "current_system", "find", "resolve"]
 
@@ -22,6 +26,10 @@ _SYSTEMS = {
     "darwin": "macos",
 }
 _KINDS = ("experiment", "driver")
+# what `find` already read: (folder, system) -> ((mtime_ns, size, hash) of its pyproject.toml,
+# the plugin or None when the folder is not one); a re-sync changes the file and so the stamp
+_cache: dict[tuple[Path, str], tuple[tuple[int, int, bytes], Plugin | None]] = {}
+_cache_lock = threading.Lock()
 _SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated part.'
 
 
@@ -76,7 +84,8 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
 
     A sub-folder is a plugin when its ``pyproject.toml`` has a ``[tool.nanoapp]`` table; a
     plugin that cannot be used is listed with its ``problem`` set. The plugin's code is
-    never imported.
+    never imported. What was read is kept until the folder's ``pyproject.toml`` changes (its
+    mtime, size or a hash of its bytes), so calling this on every form parses nothing.
     """
     system = system or current_system()
     found: list[Plugin] = []
@@ -88,9 +97,9 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
         for folder in sorted(root.iterdir(), key=lambda path: path.name):
             if folder.name.startswith(".") or not folder.is_dir():
                 continue
-            if not _is_plugin(folder):
+            plugin = _cached(folder, system)
+            if plugin is None:
                 continue
-            plugin = _read(folder, system)
             other = seen.get(plugin.name)
             if other is not None:
                 plugin = dataclasses.replace(
@@ -143,6 +152,27 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> Entry:
     )
 
 
+def _cached(folder: Path, system: str) -> Plugin | None:
+    """The plugin in ``folder`` (None: it is not one), read again only when its manifest file
+    changed."""
+    path = folder / "pyproject.toml"
+    try:
+        info = path.stat()
+        # the hash sees a same-size rewrite within one mtime tick
+        digest = hashlib.sha1(path.read_bytes(), usedforsecurity=False).digest()
+    except OSError:
+        return None
+    stamp = (info.st_mtime_ns, info.st_size, digest)
+    with _cache_lock:
+        kept = _cache.get((folder, system))
+    if kept is not None and kept[0] == stamp:
+        return kept[1]
+    plugin = _read(folder, system) if _is_plugin(folder) else None
+    with _cache_lock:
+        _cache[(folder, system)] = (stamp, plugin)
+    return plugin
+
+
 def _is_plugin(folder: Path) -> bool:
     path = folder / "pyproject.toml"
     try:
@@ -187,6 +217,16 @@ def _read(folder: Path, system: str) -> Plugin:
             return unusable(
                 f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged. "
                 + _SYNC.format(folder=folder)
+            )
+        try:
+            if kind == "driver":
+                driver_decl(block)
+            else:
+                role_decls(block)
+        except ValueError as error:
+            return unusable(
+                f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged "
+                f"({error}). " + _SYNC.format(folder=folder)
             )
         entries.append(Entry(name, ref, kind, title, block))
     return Plugin(

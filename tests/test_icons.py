@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parent.parent
 ICON_DIR = ROOT / "src" / "nanoapp" / "icons"
 QML_DIR = ROOT / "src" / "nanoapp" / "qml"
 
-NAMES = """arrow-left settings plus search x check chevron-right chevron-down folder folder-open
+NAMES = """arrow-left settings plus search x check chevron-right chevron-down chevron-up folder folder-open
 folder-plus pencil trash-2 user user-plus users languages sun moon monitor info triangle-alert circle-alert
-circle-check external-link flask-conical list cable circle-question-mark""".split()
+circle-check external-link flask-conical list cable circle-question-mark window-minimize window-maximize
+window-restore window-close""".split()
 
 QML_FILES = sorted(QML_DIR.rglob("*.qml"))
 # `iconName: "a"`, `iconName: cond ? "a" : "b"` (one line), and `name: "a"` inside an `Icon { }`.
@@ -180,15 +181,23 @@ engine.addImportPath(str(QML_DIR))
 engine.addImageProvider("icons", IconProvider())
 component = QQmlComponent(engine)
 component.setData(
-    b"import QtQuick\\nimport NanoApp.Controls\\nIcon { name: 'check'; size: 20 }", QUrl("x.qml")
+    b"import QtQuick\\nimport QtQuick.Layouts\\nimport NanoApp.Controls\\n"
+    b"RowLayout { Icon { name: 'check'; size: 20 } }",
+    QUrl("x.qml"),
 )
-icon = component.create()
+row = component.create()
 app.processEvents()
-print(icon.property("source").toString(), icon.property("width"), file=sys.stdout)
+icon = row.childItems()[0]
+print(
+    icon.property("source").toString(),
+    icon.property("width"),
+    icon.property("height"),
+    file=sys.stdout,
+)
 """
 
 
-def test_a_pixel_ratio_of_two_asks_for_an_image_of_twice_the_pixels(
+def test_a_pixel_ratio_of_two_asks_for_twice_the_pixels_and_keeps_the_size(
     tmp_path: Path,
 ) -> None:
     import os
@@ -206,6 +215,7 @@ def test_a_pixel_ratio_of_two_asks_for_an_image_of_twice_the_pixels(
         check=False,
     )
     assert done.returncode == 0, done.stderr
-    source, width = done.stdout.split()
+    source, width, height = done.stdout.split()
     assert source.endswith("&size=40"), source
-    assert float(width) == 20
+    # In a layout too, the icon keeps its logical size, not the picture's pixels.
+    assert (float(width), float(height)) == (20, 20)

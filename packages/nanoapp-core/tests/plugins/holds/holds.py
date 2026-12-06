@@ -1,0 +1,94 @@
+"""Test-only experiments for held channels (M6.4): each a few lines."""
+
+import time
+
+from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
+
+
+# --8<-- [start:ending]
+@experiment(name="Holds the gate", columns={"vg": "V"})
+def holds_gate(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("hold", "zero")),
+    drain: kinds.SourceMeter = Role(),
+    level: float = Param(0.5, unit="V"),
+):
+    drain.set_voltage(0.1)
+    gate.set_voltage(level)
+    run.emit(vg=level)
+
+
+# --8<-- [end:ending]
+
+
+@experiment(name="Uses the drain only", columns={"vd": "V"})
+def uses_drain(run, drain: kinds.SourceMeter):
+    drain.set_voltage(0.1)
+    run.emit(vd=0.1)
+
+
+@experiment(name="Uses the gate", columns={"vg": "V"})
+def uses_gate(run, gate: kinds.SourceMeter, level: float = Param(0.2, unit="V")):
+    gate.set_voltage(level)
+    run.emit(vg=level)
+
+
+def _never(form):
+    return {form.field("level"): "this form is never right"}
+
+
+@experiment(name="Refused", columns={"vg": "V"}, check=_never)
+def refused(
+    run,
+    gate: kinds.SourceMeter,
+    drain: kinds.SourceMeter,
+    level: float = Param(0.3, unit="V"),
+):
+    gate.set_voltage(level)
+
+
+class _Unchecked(Layout):
+    """A layout whose ``check`` hands back what it was given, unchecked.
+
+    The start's check accepts it; the run, which reads the columns and plots again, refuses it
+    before the experiment function: a run accepted at the start that never ran.
+    """
+
+    def check(self):
+        return self
+
+
+def _flaky(form):
+    return _Unchecked({"vg": "V"}, plots=[("vg", "missing")])
+
+
+@experiment(name="Flaky layout", layout=_flaky)
+def flaky_layout(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.4)
+
+
+@experiment(
+    name="Laid out",
+    layout=lambda form: Layout({"vg": "V"}, plots=[Plot("vg", "vg")]),
+)
+def laid_out(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.3)
+    run.emit(vg=0.3)
+
+
+def _explodes(form):
+    raise ValueError("the author's check broke")
+
+
+@experiment(name="Check raises", columns={"vg": "V"}, check=_explodes)
+def check_raises(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.1)
+
+
+def _hangs(form):
+    time.sleep(30)
+
+
+@experiment(name="Check hangs", columns={"vg": "V"}, check=_hangs)
+def check_hangs(run, gate: kinds.SourceMeter):
+    gate.set_voltage(0.1)

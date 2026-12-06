@@ -88,7 +88,7 @@ AppDialog {
 
             AppStateDot {
                 status: root.stuck ? "bad" : "busy"
-                text: root.stuck ? BenchWords.notSafe(row.modelData) : row.modelData.name
+                text: root.stuck ? BenchWords.notSafe(row.modelData, Bench.roles) : BenchWords.roleName(row.modelData)
                 Layout.fillWidth: true
             }
             AppLabel {

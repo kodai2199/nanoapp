@@ -13,6 +13,8 @@ Button {
     property string variant: "plain"
     property string tone
     property bool busy: false
+    // False: a plain Enter does nothing on this button (a click, Space and the screen's Ctrl+Enter still act).
+    property bool enterClicks: true
     // Keys the button names, shown as key caps in it.
     property var keys: []
     // The one main action of a screen: taller.
@@ -65,12 +67,16 @@ Button {
     Keys.onReturnPressed: event => {
         if (event.modifiers & Qt.ControlModifier)
             event.accepted = false
+        else if (!enterClicks)
+            event.accepted = true
         else if (enabled && !busy && !event.isAutoRepeat)
             click()
     }
     Keys.onEnterPressed: event => {
         if (event.modifiers & Qt.ControlModifier)
             event.accepted = false
+        else if (!enterClicks)
+            event.accepted = true
         else if (enabled && !busy && !event.isAutoRepeat)
             click()
     }

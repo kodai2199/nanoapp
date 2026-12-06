@@ -4,7 +4,8 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // A modal dialog in the middle of the window. What is declared inside goes between the title and the
-// buttons; the buttons are given in `buttons`. Esc closes it; Tab stays inside; focus goes back to the
+// buttons; the buttons are given in `buttons`. What is inside scrolls when it is more than `bodyShare` of the
+// window's height; the title and the buttons stay. Esc closes it; Tab stays inside; focus goes back to the
 // item that had it.
 Popup {
     id: root
@@ -22,6 +23,8 @@ Popup {
         }
         return total
     }
+    // How much of the window's height what is inside may take before it scrolls.
+    property real bodyShare: 0.6
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.
     property Item initialFocus
     property Item previousFocus
@@ -151,12 +154,24 @@ Popup {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
         }
-        ColumnLayout {
-            id: contentColumn
+        AppScroller {
+            id: body
 
-            spacing: Theme.space3
+            objectName: "dialogBody"
+            // Clipped only while it scrolls: the focus rings of what is inside reach past its edge.
+            clip: contentHeight > height
+            contentHeight: contentColumn.implicitHeight
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            Layout.minimumHeight: 0
+            Layout.preferredHeight: Math.min(contentColumn.implicitHeight, root.parent ? root.parent.height * root.bodyShare : contentColumn.implicitHeight)
+
+            ColumnLayout {
+                id: contentColumn
+
+                spacing: Theme.space3
+                width: body.width
+            }
         }
         // The buttons sit at the right; when they do not fit in one row they wrap onto the next.
         Flow {

@@ -80,7 +80,7 @@ FocusScope {
     readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
         { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.name }))
     // The roles with their limits worded as the bench words them (never the record's keys).
-    readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { limits: BenchWords.limitsLine(item.limitItems ?? []) }))
+    readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
     readonly property string resultText: failed ? qsTr("Failed: %1").arg(run.error ?? "") : RunWords.ending(run.ending)
     readonly property string resultDetail: {
@@ -96,6 +96,17 @@ FocusScope {
         target: Runs
         function onOpenedChanged() { root.saved = false }
         function onDone(action) { if (action === "setNotes") root.saved = true }
+    }
+    // Alt+1 .. Alt+9 choose a plot from anywhere in the view, also from the notes field (which would type the digit)
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequence: "Alt+" + (index + 1)
+            autoRepeat: false
+            enabled: root.visible && Runs.plots.length > 1
+            onActivated: plotCard.choose(index)
+        }
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {

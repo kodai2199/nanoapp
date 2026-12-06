@@ -596,6 +596,9 @@ def test_the_second_leave_anyway_closes_the_project_and_says_what_was_left_behin
     assert not present(screen, "leavingForce")
     assert asked[-1][1] is True
     assert screen.focus_name() == "leavingClose"
+    # A person's pointer reaches the button (hover) before the press: a synthetic press that comes
+    # with no hover first can miss the button of a modal sheet that is already up (seen on Windows CI).
+    screen.shown.hover(screen.one("leavingClose").item())
     screen.shown.click(screen.one("leavingClose"))
     until(lambda: closed(screen), what="the sheet to close")
 

@@ -161,8 +161,8 @@ def test_one_field_per_declared_parameter_by_kind_with_label_help_and_unit(
     assert kinds[0].startswith("TextField") and kinds[1].startswith(
         "TextField"
     )  # number, integer
-    assert kinds[2].startswith("ComboBox")  # choice
-    assert not kinds[3].startswith(("TextField", "ComboBox"))  # switch
+    assert kinds[2].startswith("AppSegmented")  # choice of up to four
+    assert not kinds[3].startswith(("TextField", "ComboBox", "AppSegmented"))  # switch
     assert kinds[4].startswith("TextField")  # text
     # the switch carries its label itself; the others are labelled above
     assert page.texts("parameterLabel") == [
@@ -178,7 +178,7 @@ def test_one_field_per_declared_parameter_by_kind_with_label_help_and_unit(
     assert "V" in accessible(page.inputs()[0], "Description")
     assert [str(h.property("text")) for h in page.inputs()[:2]] == ["0.1", "3"]
     assert str(page.inputs()[4].property("text")) == ""
-    assert page.inputs()[2].property("currentText") == "a"
+    assert page.inputs()[2].property("currentValue") == "a"
     assert screen.one("defaultsButton").property("text") == "Defaults"
 
 
@@ -225,10 +225,10 @@ def test_an_integer_a_choice_a_switch_and_a_text_reach_the_bridge(
     settled_on(page, "tag", "abc")
     assert page.inputs()[4].property("text") == "abc"
     screen.focus_on(page.inputs()[2])
-    screen.shown.key(Qt.Key.Key_Down)
+    screen.shown.key(Qt.Key.Key_Right)
     until(lambda: page.run.values["mode"] == "b", what="the choice")
     screen.shown.settle()
-    assert page.inputs()[2].property("currentText") == "b"
+    assert page.inputs()[2].property("currentValue") == "b"
     screen.focus_on(page.inputs()[3])
     screen.shown.key(Qt.Key.Key_Space)
     until(lambda: page.run.values["fast"] is True, what="the switch on")

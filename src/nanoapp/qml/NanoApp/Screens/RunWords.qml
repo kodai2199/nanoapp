@@ -162,9 +162,21 @@ QtObject {
             : two(Math.floor(whole / 60)) + ":" + two(whole % 60)
     }
 
-    // "Ids against Vg": a plot named by the column it draws and the one it is drawn against.
-    function plotTitle(y, x) {
-        return qsTr("%1 against %2").arg(y).arg(x)
+    // "Ids against Vg", "Ids, Ig against Vg": a plot named by the columns it draws (one name, or a list)
+    // and the one it is drawn against.
+    function plotTitle(ys, x) {
+        const list = [].concat(ys)
+        if (list.length === 0)
+            return ""
+        const names = list.reduce((joined, name) => qsTr("%1, %2").arg(joined).arg(name))
+        return qsTr("%1 against %2").arg(names).arg(x)
+    }
+    // The curve of a family that holds the values past the 24th.
+    readonly property string othersText: qsTr("Others")
+
+    // "R against gate and bias": a map, named by what it shows and the two it is drawn over.
+    function mapTitle(z, x, y) {
+        return qsTr("%1 against %2 and %3").arg(z).arg(x).arg(y)
     }
 
     function pointsText(count) {
@@ -295,6 +307,46 @@ QtObject {
     }
     function fileName(path) {
         return path.split("/").pop().split("\\").pop()
+    }
+
+    // A reading as the bench writes it ("0.500 V", "48.3 nA"): volts fixed, three decimals; else three
+    // significant digits with an SI prefix on the unit (a unit that has one already is not scaled).
+    // A missing or not finite value is a dash.
+    function reading(value, unit) {
+        const end = unit !== "" ? " " + unit : ""
+        if (value === null || value === undefined || typeof value !== "number" || !isFinite(value))
+            return "–" + end
+        if (unit === "V") {
+            const text = value.toFixed(3)
+            return (Number(text) === 0 ? "0.000" : text) + end
+        }
+        if (value === 0)
+            return "0" + end
+        const rounded = Number(value.toPrecision(3))
+        const exponent = Math.floor(Math.log10(Math.abs(rounded)))
+        const prefixed = /^[fpnµumkMG](V|A|Ohm|Ω|W|S|Hz|s|F|H|C|J)$/.test(unit)
+        const step = prefixed || unit === "" ? 0 : Math.max(-15, Math.min(9, Math.floor(exponent / 3) * 3))
+        const prefix = { "-15": "f", "-12": "p", "-9": "n", "-6": "µ", "-3": "m", "0": "", "3": "k", "6": "M", "9": "G" }[String(step)]  // lint-ok: SI prefixes, not words
+        const text = (rounded / Math.pow(10, step)).toFixed(Math.max(0, 2 - (exponent - step)))
+        return text + " " + prefix + unit
+    }
+
+    // What a held channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
+    function heldName(role) {
+        return BenchWords.roleNameOf(Bench.roles, String(role))
+    }
+
+    // "gate held at 1.200 V" (a value the instrument would not tell: "gate held").
+    function heldText(role, value, unit) {
+        const name = heldName(role)
+        return typeof value === "number" && isFinite(value)
+            ? qsTr("%1 held at %2").arg(name).arg(reading(value, unit ?? ""))
+            : qsTr("%1 held").arg(name)
+    }
+
+    // The channels a run left held (`Run.result.held`), for the result line.
+    function heldList(held) {
+        return (held ?? []).map(item => heldText(item.role, item.value, item.unit)).join(", ")
     }
 
     // What a finished action says (nothing for the ones that show themselves).

@@ -82,6 +82,8 @@ def test_a_start_the_bench_cannot_take_is_refused_with_its_blocker(
     until(lambda: seen, what="the refusal")
     assert seen[0][:2] == ("start", "missing-role") and isinstance(seen[0][2], list)
     assert not run_set.run.busy and not run_set.run.locked
+    run_set.base.shell.leaveProject()  # the form's worker goes with the control
+    until(lambda: not run_set.base.bench.active, what="left")
 
 
 def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
@@ -113,7 +115,12 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     )
 
     run = run_set.run
-    assert ended == ["done"] and "running" in states and states[-1] == "done"
+    # a three-point run may be over before the GUI thread looks: "running" can be missed, but the
+    # states seen keep the run's order and end in "done"
+    order = ["starting", "running", "making safe", "done"]
+    assert ended == ["done"] and states[-1] == "done"
+    assert all(s in order for s in states)
+    assert [order.index(s) for s in states] == sorted(order.index(s) for s in states)
     assert (
         run.result["state"] == "done"
         and run.result["points"] == 3

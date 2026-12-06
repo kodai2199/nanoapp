@@ -2,7 +2,7 @@
 name = "sim-source-meter"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.4.0"]
+dependencies = ["nanoapp-sdk>=0.6.0"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,9 +28,17 @@ entries = ["sim_source_meter:SimSourceMeter"]
 [[tool.nanoapp.declared]]
 entry = "sim_source_meter:SimSourceMeter"
 kind = "driver"
+format = 2
 name = { en = "Simulated source meter", it = "Source meter simulato" }
-kinds = ["SourceMeter", "Raw"]
-channels = ["a", "b", "c"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "Raw", label = { en = "Raw", it = "Grezzo" }, methods = ["write", "query"], zero = 0.0, at_end = ["hold"], whole_instrument = true, by_methods = true },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter", "Raw"] },
+  { name = "b", kinds = ["SourceMeter", "Raw"] },
+  { name = "c", kinds = ["SourceMeter", "Raw"] },
+]
 simulated = true
 discover = true
 # <<< nanoapp

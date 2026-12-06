@@ -19,12 +19,71 @@ Rectangle {
     // (a sentence by name; none when right).
     property var values: ({})
     property var problems: ({})
+// editable: the declared groups (`Run.experiment.groups`: `{name, label, folded}`), the names a `when`
+// hides (`Run.hidden`), a file parameter's chosen file by name (`Run.files`), and the experiment's ref
+// (a group's fold is remembered for it).
+property var groups: []
+property var hidden: []
+property var files: ({})
+property string ref
     // A field was changed (an editable card): the parameter's name and the text typed.
     signal valueEdited(string name, string text)
     // a switch was turned.
     signal switchEdited(string name, bool on)
     // "Defaults" in the corner of an editable card.
     signal defaultsClicked
+    // "Choose..." accepted a file for the parameter: its name and the URL the dialog gave.
+    signal fileChosen(string name, string url)
+    // "Read again" on a file that changed on disk.
+    signal fileAgain(string name)
+
+    // A group's fold is view state, kept per experiment while the app runs: `"<ref>\n<group>"` -> open.
+    // A group not in it is as declared.
+    property var folds: ({})
+    readonly property int columns: column.width >= Theme.space7 * 5 ? 2 : 1
+    // The names a `when` hides: their fields stay made (focus and caret are not lost when another
+    // field swaps them) but are not visible, so the layout leaves no gap.
+    readonly property var hiddenNames: Array.from(root.hidden ?? [])
+    readonly property var loose: root.parameters.filter(p => (p.group ?? "") === "")
+    readonly property var sections: root.groups
+        .map(g => ({ group: g, members: root.parameters.filter(p => p.group === g.name) }))
+        .filter(s => s.members.length > 0)
+
+    function foldKey(group): string {
+        return root.ref + "\n" + group.name
+    }
+    function isOpen(group): bool {
+        const key = root.foldKey(group)
+        return key in root.folds ? root.folds[key] : !group.folded
+    }
+    function setOpen(group, open: bool): void {
+        const next = Object.assign({}, root.folds)
+        next[root.foldKey(group)] = open
+        root.folds = next
+    }
+    function fold(group): void {
+        root.setOpen(group, !root.isOpen(group))
+    }
+    // The fields that were wrong when the groups were last looked at.
+    property var knownWrong: []
+    // A folded group opens when a field in it turns wrong (the set of wrong fields gains a member), so the
+    // reason is seen; a group the person folded again stays folded while the same fields stay wrong.
+    function openWrong(fresh: bool): void {
+        const wrong = root.problems ?? ({})
+        const names = Object.keys(wrong).filter(name => (wrong[name] ?? "") !== "")
+        const known = fresh ? [] : root.knownWrong
+        root.knownWrong = names
+        for (const section of Array.from(root.sections ?? [])) {
+            if (root.isOpen(section.group))
+                continue
+            if (section.members.some(p => names.includes(p.name) && !known.includes(p.name)))
+                root.setOpen(section.group, true)
+        }
+    }
+    onProblemsChanged: root.openWrong(false)
+    onParametersChanged: root.openWrong(true)
+    onGroupsChanged: root.openWrong(true)
+    onRefChanged: root.openWrong(true)
 
     implicitHeight: column.implicitHeight + Theme.space4 * 2
     implicitWidth: Theme.cardMinWidth
@@ -77,157 +136,76 @@ Rectangle {
                 Layout.minimumWidth: 0
             }
         }
+        // parameters without a group, as they were declared; then each group under its heading
         GridLayout {
-            columns: column.width >= Theme.space7 * 5 ? 2 : 1
+            columns: root.columns
             columnSpacing: Theme.space3
             rowSpacing: Theme.space3
             uniformCellWidths: true
             Layout.fillWidth: true
+            visible: root.loose.some(p => !root.hiddenNames.includes(p.name))
 
             Repeater {
-                model: root.parameters
+                model: root.loose
+                delegate: paramDelegate
+            }
+        }
+        Repeater {
+            model: root.sections
 
-                ColumnLayout {
-                    id: item
+            ColumnLayout {
+                id: section
 
-                    required property var modelData
-                    readonly property string current: String(root.values[modelData.name] ?? "")
-                    readonly property string problem: root.problems[modelData.name] ?? ""
+                required property var modelData
+                readonly property bool open: root.isOpen(section.modelData.group)
 
-                    objectName: "runParameter"
-                    spacing: Theme.space1
+                // a group whose fields a `when` all hides is not drawn
+                visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
+
+                objectName: "runGroup"
+                spacing: Theme.space3
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                RunGroupHeading {
+                    label: section.modelData.group.label
+                    open: section.open
+                    onFoldAsked: root.fold(section.modelData.group)
+                }
+                GridLayout {
+                    columns: root.columns
+                    columnSpacing: Theme.space3
+                    rowSpacing: Theme.space3
+                    uniformCellWidths: true
+                    visible: section.open
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignTop
 
-                    AppLabel {
-                        objectName: "parameterLabel"
-                        // A switch carries its label itself: this line stays (blank) so the switch is level
-                        // with the fields beside it.
-                        readonly property bool blank: item.modelData.kind === "switch" && root.editable
-                        text: blank ? "\u00a0" : item.modelData.label
-                        Accessible.ignored: blank
-                        role: "muted"
-                        wrap: true  // a long label takes a second line, never cut
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
-                    Rectangle {
-                        visible: !root.editable
-                        implicitHeight: Theme.controlHeight
-                        radius: Theme.radiusMedium
-                        color: Theme.surfaceSide
-                        border.width: Theme.borderWidth
-                        border.color: Theme.divider
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.space3
-                            anchors.rightMargin: Theme.space3
-                            spacing: Theme.space2
-
-                            AppLabel {
-                                objectName: "parameterValue"
-                                text: String(item.modelData.value)
-                                font.features: Theme.tabularDigits
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                            }
-                            AppLabel {
-                                objectName: "parameterUnit"
-                                visible: item.modelData.unit !== ""
-                                text: item.modelData.unit
-                                role: "muted"
-                            }
-                        }
-                    }
-                    // made only when edited: a read-only page does not carry fields it never shows. One
-            // control by kind; what it shows comes from `values` by name (never from the list of
-            // declared parameters, which stays as it is while the user types).
-                    Loader {
-                        id: fieldLoader
-                        active: root.editable
-                        visible: active
-                        sourceComponent: item.modelData.kind === "choice" ? choiceField
-                            : item.modelData.kind === "switch" ? switchField
-                            : item.modelData.kind === "text" ? textField : numberField
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
-                    AppLabel {
-                        objectName: "errorLine"
-                        visible: root.editable && item.problem !== "" && item.modelData.kind !== "number"
-                            && item.modelData.kind !== "integer" && item.modelData.kind !== "text"
-                        text: item.problem
-                        role: "small"
-                        color: Theme.danger
-                        wrap: true
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
-                    AppLabel {
-                        objectName: "parameterHelp"
-                        visible: root.editable && (item.modelData.help ?? "") !== ""
-                        text: item.modelData.help ?? ""
-                        role: "small"
-                        wrap: true
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
-                    Component {
-                        id: numberField
-
-                        AppNumberField {
-                            enabled: !root.locked
-                            text: item.current
-                            unit: item.modelData.unit
-                            errorText: item.problem
-                            field.objectName: "parameterInput"
-                            field.onTextEdited: root.valueEdited(item.modelData.name, field.text)
-                        }
-                    }
-                    Component {
-                        id: textField
-
-                        AppTextField {
-                            enabled: !root.locked
-                            text: item.current
-                            errorText: item.problem
-                            field.objectName: "parameterInput"
-                            field.onTextEdited: root.valueEdited(item.modelData.name, field.text)
-                        }
-                    }
-                    Component {
-                        id: choiceField
-
-                        AppComboBox {
-                            enabled: !root.locked
-                            model: item.modelData.choices.map(choice => ({ value: String(choice), text: String(choice) }))
-                            currentValue: item.current
-                            field.objectName: "parameterInput"
-                            Accessible.name: item.modelData.label
-                            onActivated: value => root.valueEdited(item.modelData.name, String(value))
-                        }
-                    }
-                    Component {
-                        id: switchField
-
-                        AppSwitch {
-                            enabled: !root.locked
-                            label: item.modelData.label
-                            checked: root.values[item.modelData.name] === true
-                            objectName: "parameterInput"
-                            onToggled: {
-                                root.switchEdited(item.modelData.name, checked)
-                                checked = Qt.binding(() => root.values[item.modelData.name] === true)
-                            }
-                        }
+                    Repeater {
+                        model: section.modelData.members
+                        delegate: paramDelegate
                     }
                 }
             }
+        }
+    }
+    Component {
+        id: paramDelegate
+
+        RunParameter {
+            required property var modelData
+
+            param: modelData
+            visible: !root.hiddenNames.includes(modelData.name)
+            span: modelData.kind === "file" ? root.columns : 1
+            held: root.values[modelData.name]
+            problem: root.problems[modelData.name] ?? ""
+            entry: root.files[modelData.name] ?? ({})
+            editable: root.editable
+            locked: root.locked
+            onValueEdited: (name, text) => root.valueEdited(name, text)
+            onSwitchEdited: (name, on) => root.switchEdited(name, on)
+            onFileChosen: (name, url) => root.fileChosen(name, url)
+            onFileAgain: name => root.fileAgain(name)
         }
     }
 }

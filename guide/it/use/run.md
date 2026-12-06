@@ -35,6 +35,12 @@ fa <kbd>Ctrl ↵</kbd> in qualsiasi altro punto della pagina.
 Subito dopo l'apertura della pagina, **Avvia**{.ui} resta inattivo per un attimo mentre NanoApp controlla il modulo; si accende
 quando i valori vanno bene.
 
+Alcuni esperimenti ti chiedono prima una conferma. **Avvia**{.ui} apre allora **Prima di questa misura**{.ui}: <kbd>Ctrl ↵</kbd> avvia, <kbd>↵</kbd> da solo
+no, <kbd>Esc</kbd> annulla. Vedi [Prima di questa misura](experiments.md#before-run).
+
+Una misura può essere rifiutata perché una precedente ha lasciato un canale [mantenuto](bench.md#held). La riga sotto **Avvia**{.ui} dice
+allora, per esempio, "Sources 1 mantenuto a 0.500 V: azzeralo dal banco". Vai al banco, premi **Azzera**{.ui} sul canale e avvia di nuovo.
+
 L'etichetta accanto al titolo passa da **Avvio**{.ui} a **In corso**{.ui}. Mentre la misura va:
 
 - Il modulo è bloccato. La sua scheda dice **Bloccato durante la misura**{.ui}. Restano modificabili solo le note
@@ -75,13 +81,65 @@ Il grafico disegna la misura mentre la fa, un punto alla volta. Sopra, mentre la
   più vicino mostra i suoi due valori. <kbd>Home</kbd> e <kbd>End</kbd> vanno al primo e all'ultimo punto. <kbd>Esc</kbd> chiude una
   lettura iniziata con i tasti.
 - **Scala logaritmica**{.ui} (<kbd>L</kbd>) disegna l'asse verticale in logaritmi. Utile per le correnti che cambiano di ordini
-  di grandezza.
+  di grandezza. Un grafico che offre anche un asse orizzontale logaritmico dice **Asse y logaritmico**{.ui} e **Asse x logaritmico**{.ui}
+  (<kbd>Shift L</kbd>).
 - **Più grafici.** Alcuni esperimenti ne disegnano più di uno, per esempio la corrente contro la tensione di gate e la corrente di
   gate contro la tensione di gate. Un selettore sopra il grafico li elenca. Premi <kbd>Alt 1</kbd>, <kbd>Alt 2</kbd> e così via
-  per passare dall'uno all'altro.
+  per passare dall'uno all'altro; vedi [Più grafici, come schede](#tabs).
 
 Il grafico non ha zoom. Quando la misura finisce, una riga sotto il selettore dice come: **Completata**{.ui}, **Fermata**{.ui} o
 **Fermata da un errore**{.ui}, con il numero di punti, il tempo e se le uscite sono a zero.
+
+### Più curve su un grafico {#curves}
+
+Un esperimento può disegnare più di una curva sugli stessi assi, per esempio la corrente di drain e quella di gate in funzione della
+tensione di gate. Ogni curva ha il suo colore, e una **legenda** a destra le elenca: una linea e un nome.
+
+![Due curve su un asse logaritmico, con la legenda a destra](../assets/pictures/run-curves.png)
+
+- Fai clic su un nome, oppure spostati con <kbd>↑</kbd> <kbd>↓</kbd> e premi <kbd>Spazio</kbd> o <kbd>↵</kbd>, per **nascondere** la sua curva. Il
+  nome sbiadisce. Rifallo per mostrare di nuovo la curva.
+- Nascondere una curva cambia solo quello che vedi. I dati di ogni curva vengono misurati e salvati lo stesso.
+- Quando la legenda è troppo lunga per la scheda, l'ultima riga dice quante altre ce ne sono ("+3 altre").
+- Con due o più curve visibili, <kbd>↑</kbd> <kbd>↓</kbd> sul grafico spostano la lettura da una curva alla successiva, e la lettura dice
+  di quale curva si tratta.
+
+### Una famiglia di curve {#families}
+
+Una famiglia è una curva per ogni valore di un'altra colonna: la caratteristica di uscita di un transistor è la corrente di drain in
+funzione della tensione di drain, una curva per ogni tensione di gate. L'esperimento dice quale colonna; NanoApp disegna una curva
+per ogni valore che incontra, e la legenda le nomina ("Vg -10 V", "Vg -5 V", …).
+
+![Una caratteristica di uscita: una curva per ogni tensione di gate, disegnata mentre la misura va](../assets/pictures/run-family.png)
+
+La curva che si sta misurando cresce mentre guardi, e quelle finite restano. I colori si ripetono dopo otto, un po' più scuri e poi più
+chiari. Una famiglia mostra al massimo 24 curve; le altre sono raccolte in un'unica curva grigia chiamata **Altri**, così una serie lunga
+resta leggibile.
+
+### Una mappa {#maps}
+
+Alcuni esperimenti misurano un valore su una griglia: il segnale di un lock-in mentre si fanno variare il gate e il bias. Il grafico è
+allora una **mappa**: una cella per ogni coppia di valori, dipinta con il colore del valore. Una cella resta vuota finché non arriva il suo
+punto, così vedi la mappa riempirsi nell'ordine in cui l'esperimento misura, riga per riga o avanti e indietro.
+
+![Una mappa che si riempie: la barra dei colori a destra, la scala dei colori sopra](../assets/pictures/run-map.png)
+
+- **La barra dei colori**, a destra, dà l'intervallo dei valori, con il suo titolo e la sua unità.
+- **Scala dei colori**: **Lineare**{.ui}, **Log**{.ui} o **Simmetrica**{.ui}. Lineare divide l'intervallo in parti uguali. Log serve quando i valori
+  coprono ordini di grandezza; è spenta ("Serve un valore sopra zero") finché almeno un valore non è sopra zero, e le celle a zero o
+  negative sono grigie, con una nota che le conta. Simmetrica mette lo zero a metà della barra, e va bene per valori con segno, come X, Y
+  o una fase.
+- **Leggere una cella.** Punta una cella: il grafico dice le sue due coordinate e il suo valore, oppure "Ancora nessun valore" se il punto non è
+  arrivato. Oppure fai clic sulla mappa e premi <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> per spostarti di cella in cella. <kbd>Home</kbd> e <kbd>End</kbd> vanno
+  alla prima e all'ultima colonna della riga; <kbd>Esc</kbd> lascia una lettura iniziata con i tasti.
+- Una griglia di più di 400 per 400 celle non viene disegnata; il grafico lo dice, e i dati vengono salvati lo stesso.
+
+Una mappa va in **Esporta come PNG**{.ui} come un grafico a linee (vedi [Esportare](runs.md#export)).
+
+### Più grafici, come schede {#tabs}
+
+Un esperimento può disegnare più grafici, per esempio X, Y, R e la fase come quattro mappe. Una riga di schede sopra il grafico li nomina, e
+da <kbd>Alt 1</kbd> a <kbd>Alt 9</kbd> si sceglie dal primo al nono. Tutto quello che c'è in questa pagina vale per il grafico che stai guardando.
 
 ## Il registro {#log}
 
@@ -150,6 +208,13 @@ Per fare più misure una dopo l'altra, mettile in fila.
 Ogni volta che una misura finisce come **Completata**, NanoApp avvia la voce successiva. La riga di stato dice a che punto sei,
 per esempio "Misura 2 di 5". Mentre la coda è attiva, **Avvia**{.ui} è nascosto e la pagina dice
 **Aggiunge alla coda in corso** sotto **Aggiungi alla coda**; puoi ancora aggiungere voci.
+
+Quando l'esperimento chiede una conferma (vedi [Prima di questa misura](experiments.md#before-run)), la coda non si ferma a chiederla per ogni
+voce. Conserva il riepilogo preparato quando hai aggiunto la voce, e lo mostra sotto la voce: la prima riga, e **Mostra altro**{.ui} apre
+le altre (**Mostra meno**{.ui} le richiude). Una serie ha un solo riepilogo per tutte le sue misure, mostrato una volta. Le stesse righe
+vanno nella registrazione della misura.
+
+![Una coda le cui voci conservano i loro riepiloghi](../assets/pictures/queue-confirm.png)
 
 Ogni voce della lista ha dei tasti: <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> la spostano, <kbd>Canc</kbd> la toglie e <kbd>↵</kbd> (oppure
 **Modifica**{.ui}) la toglie dalla coda e la rimette nel modulo, da cambiare e aggiungere di nuovo. Non puoi modificare mentre una

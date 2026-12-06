@@ -34,8 +34,14 @@ def until(predicate):
 
 live.open()
 until(lambda v: v.instruments and v.instruments[0].state == "connected")
-until(lambda v: v.roles[0].can_set)
+
+
+def gate(v):
+    return next(r for r in v.roles if r.name == "gate")
+
+
+until(lambda v: gate(v).can_set)
 live.set("gate", "2")
-until(lambda v: v.roles[0].walk is None and v.roles[0].readings[0].value == 2.0)
+until(lambda v: gate(v).walk is None and gate(v).readings[0].value == 2.0)
 print("READY", *live.pids(), flush=True)
 time.sleep(3600)

@@ -9,21 +9,22 @@ detail)` with a structured detail (a list or a value, never a sentence to parse)
 from __future__ import annotations
 
 import logging
+import re
 import weakref
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from nanoapp_core.runcontrol import RunRefused
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
-from nanoapp.bridges._text import in_language
+from nanoapp.bridges._text import in_language, keep_units
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain
-from nanoapp.bridges.run import Run, _text
+from nanoapp.bridges.run import Run, _decls, _parameter, _role_map, _text
 from nanoapp.bridges.runs import _one_line
 from nanoapp.bridges.shell import Shell
 
@@ -31,6 +32,9 @@ log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
 PREVIEW_VALUES = 5  # how many values of a series the preview shows
+# a row of `differs` that names a pick's setting or ending: `role.name`, `role[i].name`
+_PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
+NUMERIC = ("number", "integer")  # the run bridge's field kinds a series can step
 UNEXPECTED = ""  # the key under which the core puts an error it did not expect
 
 
@@ -38,9 +42,10 @@ def _no() -> bool:
     return False
 
 
-def _held(held: tuple[str, tuple] | None) -> dict[str, Any]:
+def _held(held: tuple[str, tuple] | None, language: str = "en") -> dict[str, Any]:
     """The queue's hold as the screen reads it: `{}` or `{code, sentence, blockers, problems,
-    notSafe}` (only what the hold has; `point` has nothing but its code)."""
+    notSafe}` (only what the hold has; `point` has nothing but its code); the lines of a
+    `confirm-changed` are in `language`."""
     if held is None:
         return {}
     code, detail = held
@@ -48,11 +53,11 @@ def _held(held: tuple[str, tuple] | None) -> dict[str, Any]:
     if code == "failed":
         found["sentence"] = str(detail[0]) if detail else ""
     elif code in ("refused", "not-safe"):
-        found.update(_checked(code, detail))
+        found.update(_checked(code, detail, language))
     return found
 
 
-def _checked(code: str, detail: tuple) -> dict[str, Any]:
+def _checked(code: str, detail: tuple, language: str = "en") -> dict[str, Any]:
     """The detail of a hold from a check at the turn (blockers, problems) or from a run that
     ended not safe (the names left)."""
     if len(detail) == 2 and isinstance(detail[1], dict):
@@ -60,7 +65,17 @@ def _checked(code: str, detail: tuple) -> dict[str, Any]:
         problems = {}
         found: dict[str, Any] = {}
         for name, (problem, more) in detail[1].items():
-            if name == UNEXPECTED:
+            if name == UNEXPECTED and str(problem).startswith("confirm-"):
+                # the summary at the turn: `confirm-changed` (old lines, new lines) or why it
+                # could not be made; QML words it from the code, `sentence` stays for old readers
+                found["confirm"] = {
+                    "code": str(problem),
+                    "detail": _lines_in(more, language)
+                    if problem == "confirm-changed"
+                    else _plain(more),
+                }
+                found["sentence"] = str(more[0]) if more else ""
+            elif name == UNEXPECTED:
                 found["sentence"] = str(more[0]) if more else ""
             else:
                 problems[str(name)] = {"code": problem, "detail": _plain(more)}
@@ -77,20 +92,118 @@ def _checked(code: str, detail: tuple) -> dict[str, Any]:
     return {"notSafe": [str(name) for name in detail]} if code == "not-safe" else {}
 
 
-_FEEDING = ("add", "addSeries", "run", "proceed")  # the jobs a leaving refuses
+def _lines_in(pair: Any, language: str) -> list[list[str]]:
+    """`[old lines, new lines]` of a `confirm-changed`, each line as text of `language`."""
+    return [
+        [keep_units(in_language(line, language)) for line in lines] for lines in pair
+    ]
+
+
+def _confirm_refusal(error: RunRefused) -> tuple[str, Any] | None:
+    """`(code, detail)` of a refusal by the plugin's summary (`confirm-failed`: [message],
+    `confirm-error`: [type, message], `confirm-problem`: [{field, messages}]), or None."""
+    if not error.problems:
+        return None
+    code = next(iter(error.problems.values()))[0]
+    if not str(code).startswith("confirm-"):
+        return None
+    if code != "confirm-problem":
+        return code, _plain(next(iter(error.problems.values()))[1])
+    return code, [
+        {"field": str(field), "messages": [str(m) for m in detail]}
+        for field, (_, detail) in error.problems.items()
+    ]
+
+
+_FEEDING = ("add", "addSeries", "run", "proceed")  # jobs leaving refuses
+
+
+def _row(
+    name: object,
+    value: Any,
+    unit: str | None,
+    labels: dict[str, str],
+    roles: set[str],
+    form_roles: dict[str, Any],
+    language: str,
+    choices: Mapping[str, Mapping[str, str]] | None = None,
+) -> dict[str, Any]:
+    """One `differs` row as QML takes it: a parameter, a role (its channels), a role's
+    setting or its ending. The roles' labels come from the entry's own declaration,
+    whichever form is open (the core's differs does not carry them)."""
+    name = str(name)
+    text = None
+    if isinstance(value, dict) and isinstance(value.get("data"), (bytes, bytearray)):
+        # a file parameter: its name, not its bytes, reaches the row
+        text = str(value.get("name", ""))
+        value = {"name": text, "sha256": value.get("sha256", "")}
+    row: dict[str, Any] = {
+        "name": name,
+        "label": labels.get(name, name),
+        "value": value,
+        "unit": unit or "",
+        "text": _text(value) if text is None else text,
+        "kind": "parameter",
+    }
+    row["text"] = (choices or {}).get(name, {}).get(row["text"], row["text"])
+    picked = _PICKED.match(name)
+    if picked is None and name not in roles:
+        return row
+    role, index, setting = picked.groups() if picked else (name, None, "")
+    found = form_roles.get(role) or {}
+    row["role"] = role
+    row["roleLabel"] = in_language(found.get("label"), language) or role
+    row["index"] = None if index is None else int(index)
+    if picked is None:
+        channels = (
+            None
+            if value is None
+            else [str(c) for c in value]
+            if isinstance(value, (tuple, list))
+            else [str(value)]
+        )
+        row.update(
+            kind="role",
+            label=row["roleLabel"],
+            value=channels,
+            text=", ".join(channels or ()),
+        )
+        return row
+    spec = next(
+        (s for s in found.get("settings") or () if s.get("name") == setting), {}
+    )
+    row["setting"] = setting
+    row["text"] = dict(
+        zip(spec.get("choices") or (), spec.get("choiceLabels") or (), strict=False)
+    ).get(row["text"], row["text"])
+    row["kind"] = "ending" if setting == "at_end" else "setting"
+    row["label"] = in_language(spec.get("label"), language) or setting
+    return row
 
 
 class Queue(Bridge):
     """Several runs in a row. Properties: `entries` (`{id, kind, title, experiment, differs:
-    [{name, label, value, unit, text}], next}`: `kind` is "run" or "hold", a hold point has no
-    title, experiment or differs, and `next` marks the first run), `waiting` (runs only), `on`,
-    `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, blockers, problems,
-    notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`), `holdAfter`.
+    [{name, label, value, unit, text, kind, ...}], confirmation, next}`: `kind` "run" or "hold",
+    a hold point has no title, experiment, differs or confirmation, and `next` marks the first
+    run; `confirmation` is the lines the user confirmed, in the app's language (a series is
+    confirmed per value: each of its entries has its own); a `differs` row's
+    `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
+    channels), "setting" or "ending" (these three also carry `role`, `roleLabel`, `index` (null
+    for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
+    `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,
+    notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`; `confirm`
+    of a `confirm-changed` has `detail` [old lines, new lines], as text in the app's language), `holdAfter`,
+    `busy` (an add, a series, a run or a proceed is going or waits its turn). `seriesTargets()`
+    lists the numeric fields of the open form a series can step: `[{target, label, unit, role,
+    roleLabel, index}]`, hidden fields left out; `target` is a parameter name or
+    `role[i].setting`.
 
     `refused(action, code, detail)`: `no-bench`, `no-experiment`, `leaving`, `not-found` (a stale
-    id: detail the id; an experiment gone: the ref), the blocker's code (detail a list), `field`
-    (detail [name]), `hold` (`edit` of a hold point), a series problem's code (`not-numeric`, `step-zero`, `too-many`, ...; detail
-    a list), `refused` (the core's sentence), `internal`. `done(action, detail)`.
+    id: detail the id; experiment gone: the ref), a blocker's code (detail a list), `field`
+    (detail [name]), `hold` (`edit` of a hold point), a series problem's code (`not-numeric`,
+    `step-zero`, `too-many`, `hidden`, ...; detail a list), the summary's `confirm-failed`
+    (detail [message]), `confirm-error` (detail [type, message]) and `confirm-problem` (detail
+    [{field, messages}]), `refused` (the core's sentence), `internal`. `done(action, detail)`.
     """
 
     entriesChanged = Signal()
@@ -100,6 +213,8 @@ class Queue(Bridge):
     totalChanged = Signal()
     heldChanged = Signal()
     holdAfterChanged = Signal()
+    busyChanged = Signal()
+    seriesTargetsChanged = Signal()
     refused = Signal(str, str, "QVariant")  # action, code, detail
     done = Signal(str, "QVariant")  # action, detail
 
@@ -127,6 +242,7 @@ class Queue(Bridge):
             "total": 0,
             "held": {},
             "holdAfter": False,
+            "busy": False,
         }
         self._token = 0
         self._shut = False
@@ -139,6 +255,13 @@ class Queue(Bridge):
         weak = weakref.ref(self)
         run.queue_on = lambda: (me := weak()) is not None and bool(me._d["on"])
         self._hub.subscribe(self._control_moved)
+        experiments.offersChanged.connect(
+            self._on_changed
+        )  # labels come with the offers
+        for name in ("experimentChanged", "picksChanged", "hiddenChanged"):
+            moved = getattr(run, name, None)  # the form's fields a series can step
+            if moved is not None:
+                moved.connect(self.seriesTargetsChanged)
 
     entries = Property("QVariantList", lambda s: s._d["entries"], notify=entriesChanged)
     waiting = Property(int, lambda s: s._d["waiting"], notify=waitingChanged)
@@ -147,6 +270,10 @@ class Queue(Bridge):
     total = Property(int, lambda s: s._d["total"], notify=totalChanged)
     held = Property("QVariantMap", lambda s: s._d["held"], notify=heldChanged)
     holdAfter = Property(bool, lambda s: s._d["holdAfter"], notify=holdAfterChanged)
+    busy = Property(bool, lambda s: s._d["busy"], notify=busyChanged)
+    seriesTargets = Property(
+        "QVariantList", lambda s: s._targets(), notify=seriesTargetsChanged
+    )
 
     # The view.
 
@@ -200,7 +327,7 @@ class Queue(Bridge):
             on=bool(view.on),
             position=view.position or 0,
             total=view.total or 0,
-            held=_held(view.held),
+            held=_held(view.held, self._context.language),
             holdAfter=bool(view.hold_after),
         )
 
@@ -212,6 +339,7 @@ class Queue(Bridge):
                 "title": "",
                 "experiment": "",
                 "differs": [],
+                "confirmation": [],
                 "next": False,
             }
         language = self._context.language
@@ -224,14 +352,26 @@ class Queue(Bridge):
             if offer
             else {}
         )
-        differs = [
+        shown = [_parameter(s, language) for s in offer.parameters] if offer else []
+        choices = {
+            p["name"]: dict(zip(p["choices"], p["choiceLabels"], strict=True))
+            for p in shown
+            if p["choices"]
+        }
+        roles = {str(name) for name, _ in offer.roles} if offer else set()
+        form_roles = (  # the entry's own declaration, whichever form is open
             {
-                "name": str(name),
-                "label": labels.get(str(name), str(name)),
-                "value": value,
-                "unit": unit or "",
-                "text": _text(value),
+                str(r["name"]): r
+                for r in (
+                    _role_map(decl, (), language)
+                    for decl in _decls(offer, self._experiments.declared(offer.ref))
+                )
             }
+            if offer
+            else {}
+        )
+        differs = [
+            _row(name, value, unit, labels, roles, form_roles, language, choices)
             for name, value, unit in entry.differs
         ]
         return {
@@ -240,6 +380,10 @@ class Queue(Bridge):
             "title": in_language(entry.title, language),
             "experiment": entry.request.experiment,
             "differs": differs,
+            "confirmation": [
+                keep_units(in_language(line, language))
+                for line in entry.confirmation or ()
+            ],
             "next": first,
         }
 
@@ -247,7 +391,55 @@ class Queue(Bridge):
         """A project opened or went: what jobs told of the other queue is dropped."""
         self._token += 1
         self._later.clear()
+        self._sync_busy()
         self._on_changed()
+
+    def _form(self) -> tuple[dict[str, Any], dict[str, Any], set[str]]:
+        """What the run bridge shows of the open form: its experiment map, its picks (role ->
+        [{channel, settings, atEnd}]) and the names of the fields `when` hides."""
+        run = self._run
+        return (
+            dict(run.experiment or {}),
+            dict(getattr(run, "picks", None) or {}),
+            {str(name) for name in getattr(run, "hidden", None) or ()},
+        )
+
+    def _targets(self) -> list[dict[str, Any]]:
+        """The fields of the open form a series can step: numeric parameters and the numeric
+        settings of the picked channels, hidden ones left out (they are not in the request)."""
+        language = self._context.language
+        experiment, picks, hidden = self._form()
+        found: list[dict[str, Any]] = []
+
+        def add(target: str, spec: Any, role: str, role_label: str, index: Any) -> None:
+            if spec.get("kind") in NUMERIC and target not in hidden:
+                found.append(
+                    {
+                        "target": target,
+                        "label": in_language(spec.get("label"), language)
+                        or str(spec["name"]),
+                        "unit": str(spec.get("unit") or ""),
+                        "role": role,
+                        "roleLabel": role_label,
+                        "index": index,
+                    }
+                )
+
+        for spec in experiment.get("parameters") or ():
+            add(str(spec["name"]), spec, "", "", None)
+        for role in experiment.get("roles") or ():
+            name = str(role["name"])
+            label = in_language(role.get("label"), language) or name
+            listed = role.get("shape", "list") == "list"
+            for index in range(len(picks.get(name) or ())):
+                for spec in role.get("settings") or ():
+                    target = (
+                        f"{name}[{index}].{spec['name']}"
+                        if listed
+                        else (f"{name}.{spec['name']}")
+                    )
+                    add(target, spec, name, label, index if listed else None)
+        return found
 
     # Slots.
 
@@ -284,23 +476,23 @@ class Queue(Bridge):
         self._submit("add", None, lambda: queue.add(request))
 
     @Slot(str, str, bool)
-    def addSeries(self, parameter: str, text: str, waitBetween: bool = False) -> None:
-        """One entry per value of `parameter` (`text`: a list or `from:to:step`), all or none;
-        with `waitBetween`, a hold point sits between two runs."""
+    def addSeries(self, target: str, text: str, waitBetween: bool = False) -> None:
+        """One entry per value of `target` (a parameter, or `role[i].setting`; `text`: a list or
+        `from:to:step`), all or none; with `waitBetween`, a hold point sits between two runs."""
         queue = self._ready("addSeries")
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
         self._submit(
             "addSeries",
-            parameter,
+            target,
             lambda: queue.add_series(
-                request, parameter, text, wait_between=bool(waitBetween)
+                request, target, text, wait_between=bool(waitBetween)
             ),
         )
 
     @Slot(str, str, result="QVariantMap")
-    def seriesPreview(self, parameter: str, text: str) -> dict[str, Any]:
+    def seriesPreview(self, target: str, text: str) -> dict[str, Any]:
         """`{count, values, problem}` of a series as it is typed: the first few values as text."""
         queue = self._hub.queue
         request = self._run.present_request()
@@ -309,7 +501,7 @@ class Queue(Bridge):
             code = "no-experiment" if request is None else "no-bench"
             return {"count": 0, "values": [], "problem": {"code": code, "detail": []}}
         try:
-            values, problem = queue.series_values(request, parameter, text)
+            values, problem = queue.series_values(request, target, text)
         except Exception as error:
             log.exception("A series was not read")
             values, problem = (), ("internal", (_one_line(error),))
@@ -457,8 +649,13 @@ class Queue(Bridge):
     def _submit(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
         if self._out is not None:
             self._later.append((kind, key, work))
-            return
-        self._launch(kind, key, work)
+        else:
+            self._launch(kind, key, work)
+        self._sync_busy()
+
+    def _sync_busy(self) -> None:
+        """`busy` while a job is out or waits its turn."""
+        self._set(busy=self._out is not None or bool(self._later))
 
     def _launch(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
         """Start the job now. One that feeds the core is checked again here: a leaving may have
@@ -476,12 +673,14 @@ class Queue(Bridge):
         self._jobs.discard(job)
         if job is self._out:
             self._out = None
+            self._sync_busy()
         if self._shut:
             return
         if job.key[0] == self._token:
             self._ended(job)
         if self._later and self._out is None:
             self._launch(*self._later.popleft())
+        self._sync_busy()
 
     def _ended(self, job: Job) -> None:
         action, error = job.kind, job.error
@@ -507,6 +706,10 @@ class Queue(Bridge):
             self._refuse(action, "internal", _one_line(error))
 
     def _refused_by_core(self, action: str, parameter: Any, error: RunRefused) -> None:
+        confirm = _confirm_refusal(error)
+        if confirm is not None:
+            self._refuse(action, *confirm)
+            return
         if action == "addSeries" and parameter in error.problems:
             code, detail = error.problems[parameter]
             self._refuse(action, code, _plain(detail))

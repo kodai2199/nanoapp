@@ -18,6 +18,16 @@ from tests.test_bench_screen_flow import SLOW, Flow, Start, fresh_context
 pytest_plugins = ("tests.bridges_support",)
 
 
+def on_a_role_card(item: Any) -> bool:
+    """The item sits in a role's card. The instrument's channel rows name the role that holds a
+    channel too (a tag), but that is not the card the guide says to look at."""
+    while item is not None:
+        if item.property("objectName") == "channelCard":
+            return True
+        item = item.parentItem()
+    return False
+
+
 class Walker(Flow):
     """A person at the window: sees texts, clicks them, types."""
 
@@ -65,7 +75,7 @@ class Walker(Flow):
         """The item `text` nearest under the card titled `role` (same column)."""
         from PySide6.QtCore import QPointF
 
-        (title,) = [t for t in self.items_with(role) if t.width() < 300][:1]
+        (title,) = [t for t in self.items_with(role) if on_a_role_card(t)][:1]
         top = title.mapToScene(QPointF(0, 0))
         best = None
         for item in self.items_with(text):

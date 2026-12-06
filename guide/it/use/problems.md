@@ -92,6 +92,9 @@ Altri rifiuti:
 | "Il progetto si sta chiudendo" | Stai lasciando il progetto. |
 | "Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp" | Un errore di NanoApp, non del tuo modulo. Riprova; se continua a succedere, copia il messaggio e dillo a chi si occupa di NanoApp. |
 | "Non è stato possibile avviare: %1" | Segue il motivo. |
+| "Sources 1 mantenuto a 0.500 V: azzeralo dal banco" | Una misura precedente ha lasciato acceso quel canale, e questa misura non lo usa. Premi **Azzera**{.ui} sul banco, poi avvia di nuovo. Una coda aspetta per lo stesso motivo. Vedi [Un canale mantenuto](bench.md#held). |
+| "Non è stato possibile preparare il riepilogo: %1" / "Il riepilogo si è fermato con un errore: %1" | Il programma dell'esperimento non è riuscito a scrivere il riepilogo di **Prima di questa misura**{.ui}. Non è partito niente. Segue il motivo; mostralo a chi ha scritto l'esperimento. |
+| "Il modulo è cambiato mentre si preparava il riepilogo: ricomincia" | Hai cambiato un valore mentre si preparava il riepilogo. Premi di nuovo **Avvia**{.ui}. |
 
 ### Un valore sbagliato nel modulo {#wrong-value}
 
@@ -100,6 +103,10 @@ Il messaggio è sotto il campo. **Avvia**{.ui} resta spento finché ogni campo n
 - "inserisci un valore", "non è un numero", "un numero intero", "almeno %1", "al massimo %1", "scegli uno della lista": il valore
   non va bene per il campo. Correggilo.
 - "%1 non è valido": il controllo dell'esperimento stesso ha rifiutato il valore, e dice perché.
+- "scegli un file", "deve essere un file .csv", "più grande di 512 kB", "non si può leggere: %1": il campo del file non può prendere quel file.
+  Scegline un altro. "cambiato sul disco: rileggilo" vuol dire che il file è cambiato dopo che l'hai scelto: premi **Rileggi**{.ui}.
+- "scegli un canale", "questo canale è già usato", "scegline almeno %1", "scegline al massimo %1": manca un canale della scheda **Canali**{.ui}, o è
+  usato due volte, o in una lista ce ne sono troppo pochi o troppi. Vedi [La scheda Canali](experiments.md#roles-card).
 
 ### Una serie sbagliata {#wrong-series}
 

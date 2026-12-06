@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 import signal
 import sys
 import threading
@@ -10,7 +12,15 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from nanoapp_sdk.cli import _cell, _CliError, _MIN_WIDTH, _one_line, _Parser, _params
+from nanoapp_sdk.cli import (
+    _cell,
+    _CliError,
+    _convert,
+    _MIN_WIDTH,
+    _one_line,
+    _Parser,
+    _params,
+)
 
 from nanoapp_core import bench as bench_module
 from nanoapp_core import export as export_module
@@ -22,13 +32,17 @@ from nanoapp_core.plugins import PluginNotFound
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runstate import RunState
 from nanoapp_core.settings import instruments_path
+from nanoapp_core.declared import role_decls
 from nanoapp_core.runner import (
     Event,
+    Pick,
     Refused,
     RunResult,
     SaveTo,
     Runner,
     StoppedBeforeStart,
+    _channel_text,
+    _offered,
 )
 from nanoapp_core.table import RecordFormatError, StoredRun, open_run
 from nanoapp_core.datafolder import User, DataFolder
@@ -97,6 +111,9 @@ def main(argv=None) -> int:
             args.bench,
             args.assignments,
             args.accept_no_limits,
+            picks=args.pick,
+            role_settings=args.setting,
+            endings=args.end,
             data=args.data,
             user=args.user,
             project=args.project,
@@ -164,7 +181,29 @@ def _parser() -> _Parser:
         action="append",
         default=[],
         metavar="NAME=VALUE",
-        help="change a parameter (repeatable)",
+        help="change a parameter; a file parameter takes NAME=@PATH (repeatable)",
+    )
+    run.add_argument(
+        "--pick",
+        action="append",
+        default=[],
+        metavar="ROLE=INSTRUMENT:CHANNEL[,...]",
+        help="the bench channels a role uses, in run order (a list role takes several, "
+        "comma-separated or one --pick each; repeatable)",
+    )
+    run.add_argument(
+        "--setting",
+        action="append",
+        default=[],
+        metavar="ROLE[i].NAME=VALUE",
+        help="a role's setting for the i-th channel picked (repeatable)",
+    )
+    run.add_argument(
+        "--end",
+        action="append",
+        default=[],
+        metavar="ROLE[i]=zero|hold",
+        help="how the i-th channel picked for a role ends (repeatable)",
     )
     run.add_argument(
         "--accept-no-limits",
@@ -351,6 +390,14 @@ class _Printer:
     """What a run shows: rows on stdout, the rest on stderr. Called from one thread."""
 
     def __init__(self, columns) -> None:
+        self.rows = 0
+        self.progress = sys.stderr.isatty()
+        self._lock = threading.Lock()
+        self._header_shown = False
+        self.set_columns(columns)
+
+    def set_columns(self, columns) -> None:
+        """The columns shown: the manifest's, or the layout's when the experiment has one."""
         self.names = [column["name"] for column in columns]
         headers = [
             f"{c['name']} ({c['unit']})" if c.get("unit") else c["name"]
@@ -358,10 +405,6 @@ class _Printer:
         ]
         self.widths = [max(len(header), _MIN_WIDTH) for header in headers]
         self.header = self._line(headers)
-        self.rows = 0
-        self.progress = sys.stderr.isatty()
-        self._lock = threading.Lock()
-        self._header_shown = False
 
     def _line(self, cells) -> str:
         return "  ".join(cell.rjust(width) for cell, width in zip(cells, self.widths))
@@ -374,7 +417,11 @@ class _Printer:
 
     def event(self, event: Event) -> None:
         data = event.data
-        if event.kind == "points":
+        if event.kind == "layout":
+            with self._lock:
+                if not self._header_shown:
+                    self.set_columns(data["columns"])
+        elif event.kind == "points":
             self.show_header()
             for point in data["points"]:
                 cells = [_cell(point.get(name, "")) for name in self.names]
@@ -390,6 +437,159 @@ class _Printer:
             print(f"run: {data['state']}", file=sys.stderr, flush=True)
 
 
+def _files(spec, assignments) -> tuple[dict, list]:
+    """`(file parameters, the other assignments)`: `--set NAME=@PATH` reads a file."""
+    kinds = {p["name"]: p["type"] for p in spec.parameters}
+    files, rest = {}, []
+    for item in assignments:
+        name, equals, text = item.partition("=")
+        if kinds.get(name) != "file":
+            rest.append(item)
+            continue
+        if not (equals and text.startswith("@") and len(text) > 1):
+            raise _CliError(f"parameter '{name}' is a file: use --set {name}=@PATH")
+        path = Path(text[1:])
+        try:
+            data = path.read_bytes()
+        except OSError as error:
+            raise _CliError(f"cannot read {path}: {error.strerror or error}") from None
+        files[name] = {
+            "name": path.name,
+            "data": data,
+            "sha256": hashlib.sha256(data).hexdigest(),
+        }
+    return files, rest
+
+
+_WHERE = re.compile(r"(\w+)(?:\[(\d+)\])?")
+
+
+def _place(text: str, what: str) -> tuple[str, int | None]:
+    found = _WHERE.fullmatch(text)
+    if found is None:
+        raise _CliError(f"{what}: '{text}' is not role or role[i]")
+    return found[1], None if found[2] is None else int(found[2])
+
+
+def _roles_of(entry, bench, picks, role_settings, endings):
+    """The request's `roles` from `--pick`, `--setting` and `--end`; None without any.
+    `--pick role=` leaves an optional role empty (a list role: no picks; refused for a role
+    that takes one); `--setting` and `--end` on a list role name the pick: `role[i]`."""
+    if not (picks or role_settings or endings):
+        return None
+    decls = {item.name: item for item in role_decls(entry.declared)}
+    channels: dict[str, list[str]] = {}
+    asked: set[str] = set()  # roles a --pick names, even with no channel
+    for item in picks:
+        name, equals, text = item.partition("=")
+        if not equals:
+            raise _CliError(f"--pick needs role=instrument:channel; got '{item}'")
+        if name not in decls:
+            raise _CliError(
+                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
+            )
+        channels.setdefault(name, []).extend(c for c in text.split(",") if c)
+        asked.add(name)
+    extra: dict[str, dict[int, dict]] = {}  # role -> index -> {"settings", "at_end"}
+    for item in role_settings:
+        left, equals, text = item.partition("=")
+        where, dot, setting = left.partition(".")
+        if not (equals and dot and setting):
+            raise _CliError(f"--setting needs role[i].name=value; got '{item}'")
+        name, index = _place(where, "--setting")
+        role = decls.get(name)
+        if role is None:
+            raise _CliError(
+                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
+            )
+        if role.shape == "list" and index is None:
+            raise _CliError(
+                f"--setting: '{name}' takes several channels; give an index: {name}[0]"
+            )
+        spec = next((s for s in role.settings if s["name"] == setting), None)
+        if spec is None:
+            known = ", ".join(s["name"] for s in role.settings) or "none"
+            raise _CliError(
+                f"'{name}' has no setting '{setting}'; its settings: {known}"
+            )
+        slot = extra.setdefault(name, {}).setdefault(index or 0, {})
+        slot.setdefault("settings", {})[setting] = _convert(spec, text)
+        channels.setdefault(name, [])
+    for item in endings:
+        where, equals, text = item.partition("=")
+        name, index = _place(where, "--end")
+        if not (equals and text in ("zero", "hold")):
+            raise _CliError(f"--end needs role[i]=zero|hold; got '{item}'")
+        if name not in decls:
+            raise _CliError(
+                f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
+            )
+        if decls[name].shape == "list" and index is None:
+            raise _CliError(
+                f"--end: '{name}' takes several channels; give an index: {name}[0]"
+            )
+        extra.setdefault(name, {}).setdefault(index or 0, {})["at_end"] = text
+        channels.setdefault(name, [])
+    roles: dict = {}
+    for name, chosen in channels.items():
+        role = decls[name]
+        if not chosen and name in asked:  # `--pick role=`: left empty
+            if name in extra:
+                raise _CliError(
+                    f"'{name}' is left empty; it takes no setting or ending"
+                )
+            if role.shape == "one":
+                raise _CliError(
+                    f"--pick {name}= leaves '{name}' empty; it needs a channel"
+                )
+            roles[name] = () if role.shape == "list" else None
+            continue
+        if not chosen:  # settings or endings only: the bench's own channels
+            chosen = [_channel_text(*target) for target in _offered(role, bench)]
+        for index in extra.get(name, {}):
+            if index >= len(chosen):
+                raise _CliError(
+                    f"'{name}[{index}]': only {len(chosen)} channel(s) picked for '{name}'"
+                )
+        made = tuple(
+            Pick(
+                channel,
+                extra.get(name, {}).get(index, {}).get("settings", {}),
+                extra.get(name, {}).get(index, {}).get("at_end"),
+            )
+            for index, channel in enumerate(chosen)
+        )
+        if role.shape == "list":
+            roles[name] = made
+        elif len(made) != 1:
+            raise _CliError(f"role '{name}' takes one channel; got {len(made)}")
+        else:
+            roles[name] = made[0]
+    return roles
+
+
+def _refuse_absent(entry, bench, roles) -> None:
+    """Refuse a run that would use a list item bound to an instrument this PC lacks
+    (`bench.absent`); an item the picks leave out does not matter."""
+    for item in role_decls(entry.declared):
+        if item.shape != "list":
+            continue
+        given = None if roles is None else roles.get(item.name)
+        if roles is not None and item.name in roles:
+            used = {pick.channel for pick in given or ()}
+        else:
+            used = None  # an omitted list role takes every bench channel
+        for index, target in enumerate(bench.lists.get(item.name, ())):
+            label = f"{item.name}[{index}]"
+            if label in bench.absent and (
+                used is None or _channel_text(*target) in used
+            ):
+                raise Refused(
+                    f"{label} is bound to {bench.absent[label]}, "
+                    f"which this PC does not have"
+                )
+
+
 def _run(
     folders,
     experiment,
@@ -397,6 +597,9 @@ def _run(
     assignments,
     accept_no_limits,
     *,
+    picks=(),
+    role_settings=(),
+    endings=(),
     data=None,
     user=None,
     project=None,
@@ -437,9 +640,11 @@ def _run(
                     f"which this PC does not have"
                 )
     # `_params` reads the parameter list of an experiment's spec; ours is plain data.
-    params = _params(
-        SimpleNamespace(parameters=entry.declared["parameters"]), assignments
-    )
+    spec = SimpleNamespace(parameters=entry.declared["parameters"])
+    files, assignments = _files(spec, assignments)
+    params = {**_params(spec, assignments), **files}
+    roles = _roles_of(entry, bench, picks, role_settings, endings)
+    _refuse_absent(entry, bench, roles)
     save = None
     if datafolder is not None:
         if found is None:
@@ -457,7 +662,7 @@ def _run(
             sample,
             notes,
         )
-    printer = _Printer(entry.declared["columns"])
+    printer = _Printer(entry.declared.get("columns", ()))
     runner = Runner(folders, bench, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False
@@ -466,7 +671,11 @@ def _run(
             try:
                 try:
                     runner.start(
-                        experiment, params, accept_no_limits=accept_no_limits, save=save
+                        experiment,
+                        params,
+                        accept_no_limits=accept_no_limits,
+                        save=save,
+                        roles=roles,
                     )
                     # only for a run that was accepted: a refusal is one error line
                     guard.open()

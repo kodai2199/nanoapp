@@ -114,6 +114,8 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
         assert not ps.plugins.busy
         gate.set()
         until(lambda: not hub.building("plug"), what="the build to end")
+        # the build's end starts a check of the experiment, which uses the plugin a moment
+        until(lambda: not hub.uses_plugin("plug"), what="the check after the build")
         ps.plugins.prepare(path)  # Experiments is done: Plugins may
         ps.settle()
         assert ps.seen[-1] == ("busy", "plug") and ps.done[-1][0] == "prepare"

@@ -132,7 +132,16 @@ def test_every_app_view_is_drawn_in_light_and_dark(
     from PySide6.QtGui import QImage
 
     out = tmp_path / "pictures"
-    done = run(str(out), "--only", *APP_VIEWS, "--size", "960x600", tmp_path=tmp_path)
+    # about 90 s on a fast machine; a shared Windows runner beside other workers takes far longer
+    done = run(
+        str(out),
+        "--only",
+        *APP_VIEWS,
+        "--size",
+        "960x600",
+        tmp_path=tmp_path,
+        timeout=600,
+    )
     assert done.returncode == 0, done.stderr
     assert sorted(p.name for p in out.iterdir()) == sorted(
         f"{view}-{scheme}-{language}.png"

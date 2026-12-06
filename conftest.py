@@ -74,6 +74,9 @@ _ALLOWED = {
         _temp,
         os.path.realpath(_temp),
         os.environ.get("UV_CACHE_DIR"),
+        os.environ.get(
+            "NANOAPP_ZIP_KEEP"
+        ),  # a folder CI asks the zip tests to keep a copy in
     )
     if p
 }

@@ -50,7 +50,7 @@ def test_linux_makes_a_menu_entry_and_its_icon(tmp_path: Path) -> None:
     assert {
         "Type=Application",
         "Name=NanoApp",
-        f'Exec="{FAKE}"',
+        f'Exec="{FAKE.as_posix()}"',
         f"Icon={icon.resolve()}",
         "Categories=Science;Education;",
         "Terminal=false",
@@ -96,7 +96,10 @@ def test_macos_makes_an_app_that_starts_the_launcher(tmp_path: Path) -> None:
     assert info["CFBundleIconFile"] == "NanoApp"
     assert info["CFBundleShortVersionString"] == __version__
     script = contents / "MacOS" / "NanoApp"
-    assert script.read_text(encoding="utf-8") == f'#!/bin/sh\nexec {FAKE} "$@"\n'
+    assert (
+        script.read_text(encoding="utf-8")
+        == f'#!/bin/sh\nexec {FAKE.as_posix()} "$@"\n'
+    )
     assert script.stat().st_mode & stat.S_IXUSR
     assert (contents / "Resources" / "NanoApp.icns").read_bytes()[:4] == b"icns"
 

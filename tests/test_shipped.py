@@ -109,8 +109,9 @@ def test_the_environments_folder_reads_the_process_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.setattr("sys.platform", "linux")
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    assert _shipped.envs_folder() == tmp_path / "nanoapp" / "envs"
+    # an XDG path is a POSIX one, whichever system the test runs on
+    monkeypatch.setenv("XDG_DATA_HOME", "/data/here")
+    assert _shipped.envs_folder() == Path("/data/here") / "nanoapp" / "envs"
 
 
 def _zip_install(

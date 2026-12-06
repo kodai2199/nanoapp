@@ -605,9 +605,15 @@ def _standalone_python(store: Path, uv: str) -> Path:
         [uv, "python", "install", "--install-dir", store, "--no-bin", PYTHON_REQUEST],
         "uv python install",
     )
-    found = [p for p in store.glob("cpython-*") if p.is_dir() and not p.is_symlink()]
+    # uv also leaves a link named for the minor version (a symlink, on Windows a junction)
+    found = [
+        p
+        for p in store.glob("cpython-*")
+        if p.is_dir() and not p.is_symlink() and not p.is_junction()
+    ]
     if len(found) != 1:
-        raise SystemExit(f"expected one Python in {store}, found {len(found)}")
+        names = ", ".join(sorted(p.name for p in store.glob("cpython-*")))
+        raise SystemExit(f"expected one Python in {store}, found {len(found)}: {names}")
     return found[0]
 
 

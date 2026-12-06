@@ -180,8 +180,12 @@ Uninstall (never touches your data folder):
         if ($Constraints) { $install += @('--constraints', $Constraints) }
         $install += @($AppLine, '--with', $CoreLine, '--with', $SdkLine)
         if ((Run $Uv $install $log) -ne 0) { Fail 'uv tool install failed' $log }
-        $binDir = (& $Uv tool dir --bin | Select-Object -First 1)
-        if ($LASTEXITCODE -ne 0 -or -not $binDir) { Fail 'uv could not say where it keeps tool programs' }
+        # Read all of uv's output: stopping the pipe after the first line (Select-Object -First 1) leaves
+        # $LASTEXITCODE unreliable in Windows PowerShell 5.1.
+        $binOut = @(& $Uv tool dir --bin)
+        $binCode = $LASTEXITCODE
+        $binDir = if ($binOut.Count -gt 0) { "$($binOut[0])".Trim() } else { '' }
+        if ($binCode -ne 0 -or -not $binDir) { Fail "uv could not say where it keeps tool programs (exit $binCode, output '$($binOut -join ' ')')" }
         $NanoApp = Join-Path $binDir 'nanoapp.exe'
         if (-not (Test-Path -LiteralPath $NanoApp)) { Fail "uv installed NanoApp but there is no $NanoApp" }
         Write-Host "ok   NanoApp $Label (Python 3.14 included)"

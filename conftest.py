@@ -106,7 +106,11 @@ def _guard(event: str, args: tuple) -> None:
             isinstance(flags, int) and flags & _WRITE_FLAGS
         )
         targets = (path,) if writing else ()
-    elif event in ("os.rename", "os.replace", "os.link", "os.symlink"):
+    elif event == "os.symlink":
+        # args are (what the link says, the link): the first is text, resolved against nothing,
+        # and writing it touches nothing, so only the link's own path counts
+        targets = args[1:2]
+    elif event in ("os.rename", "os.replace", "os.link"):
         targets = args[:2]
     elif event in _PATH_EVENTS:
         targets = args[:1]

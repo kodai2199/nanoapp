@@ -41,6 +41,12 @@ def _evidence(tmp_path: Path) -> str:
             )
             lines.append(f"-- script run in the foreground: exit {done.returncode}")
             lines += [f"stdout: {done.stdout}", f"stderr: {done.stderr}"]
+            lines.append("-- files after that run:")
+            lines += [
+                str(path.relative_to(tmp_path))
+                for path in sorted(tmp_path.rglob("*"))
+                if path.is_file()
+            ]
         except (OSError, subprocess.TimeoutExpired) as error:
             lines.append(f"-- script run in the foreground failed: {error!r}")
     return "\n".join(lines)

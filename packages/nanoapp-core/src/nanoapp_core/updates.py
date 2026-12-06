@@ -525,9 +525,10 @@ def start_handover(script: Path) -> None:
             "-File",
             str(script),
         ]
-        # CREATE_NO_WINDOW conflicts with DETACHED_PROCESS, so it is not used. Leaving the app's
-        # job lets the script survive the app being closed; a job that forbids it is retried.
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        # A console of its own, hidden: PowerShell with no console at all (DETACHED_PROCESS) ends
+        # before running a line. Leaving the app's job lets the script survive the app being
+        # closed; a job that forbids it is retried.
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         attempts: list[dict] = [
             {"creationflags": flags | subprocess.CREATE_BREAKAWAY_FROM_JOB},
             {"creationflags": flags},

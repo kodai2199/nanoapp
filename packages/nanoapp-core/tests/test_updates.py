@@ -825,7 +825,7 @@ def _windows(monkeypatch: pytest.MonkeyPatch, popen: _Popen) -> dict[str, int]:
     return values
 
 
-def test_windows_starts_the_script_detached_and_out_of_the_apps_job(
+def test_windows_starts_the_script_hidden_and_out_of_the_apps_job(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     popen = _Popen()
@@ -834,8 +834,9 @@ def test_windows_starts_the_script_detached_and_out_of_the_apps_job(
     assert len(popen.calls) == 1
     flags = popen.calls[0]["creationflags"]
     assert flags & flag["CREATE_BREAKAWAY_FROM_JOB"]
-    assert flags & flag["DETACHED_PROCESS"] and flags & flag["CREATE_NEW_PROCESS_GROUP"]
-    assert not flags & flag["CREATE_NO_WINDOW"]  # it conflicts with DETACHED_PROCESS
+    assert flags & flag["CREATE_NO_WINDOW"] and flags & flag["CREATE_NEW_PROCESS_GROUP"]
+    # PowerShell with no console at all ends before running a line
+    assert not flags & flag["DETACHED_PROCESS"]
 
 
 def test_windows_retries_without_breakaway_when_the_job_refuses_it(
@@ -847,13 +848,13 @@ def test_windows_retries_without_breakaway_when_the_job_refuses_it(
     assert len(popen.calls) == 2
     retry = popen.calls[1]["creationflags"]
     assert not retry & flag["CREATE_BREAKAWAY_FROM_JOB"]
-    assert retry & flag["DETACHED_PROCESS"] and not retry & flag["CREATE_NO_WINDOW"]
+    assert retry & flag["CREATE_NO_WINDOW"] and not retry & flag["DETACHED_PROCESS"]
 
 
 def test_windows_gives_up_when_the_retry_fails_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    popen = _Popen(refuse_flag=0x8)  # every attempt carries DETACHED_PROCESS
+    popen = _Popen(refuse_flag=0x08000000)  # every attempt carries CREATE_NO_WINDOW
     _windows(monkeypatch, popen)
     with pytest.raises(PermissionError):
         updates.start_handover(tmp_path / "update.ps1")

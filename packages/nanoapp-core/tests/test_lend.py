@@ -51,6 +51,16 @@ def until(predicate, what="the condition", timeout=WAIT):
         time.sleep(0.01)
 
 
+def connected(rig, *names):
+    """Wait for `names` to show connected and for their connect operations to end: a loan
+    refuses "busy" an instrument whose operation is still under way, as it is just after."""
+    rig.connected(*names)
+    until(
+        lambda: all(rig.live._agents[n].ops == 0 for n in names),
+        "the connect operations to end",
+    )
+
+
 def refusal(call, *args, **kwargs):
     """The code `call` is refused with."""
     with pytest.raises(BenchRefused) as caught:
@@ -78,7 +88,7 @@ def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwar
         roles=roles,
         **kwargs,
     ).open()
-    rig.connected(*(used or names))  # an instrument no role uses stays off
+    connected(rig, *(used or names))  # an instrument no role uses stays off
     rig.wait_until(
         lambda v: rig.role("gate").readings[0].value is not None, what="a first reading"
     )
@@ -287,7 +297,7 @@ def test_the_simulated_instruments_of_a_loan_are_named(make_rig, tmp_path, lend)
         simulated=True,
         waits=support.Waits("real"),
     ).open()
-    rig.connected("sim", "m")
+    connected(rig, "sim", "m")
     loan = lend(rig, BOTH)
     assert loan.simulated == frozenset({"sim"})
 
@@ -369,7 +379,7 @@ def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, re
     rig.open()
     try:
         assert held.wait(WAIT)
-        rig.connected("m")
+        connected(rig, "m")
         assert refusal(rig.live.lend, BOTH, timeout=0.3) == "timeout"
         view = rig.view()
         assert not view.lent and not view.paused
@@ -409,7 +419,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
     rig.open()
     try:
         assert held.wait(WAIT)
-        rig.connected("m")
+        connected(rig, "m")
         loan = lend(rig, BOTH)  # no run is open: the loan is granted at once
         assert rig.view().lent
     finally:
@@ -457,7 +467,7 @@ def test_a_run_being_begun_when_the_loan_is_declared_is_ended_before_it_is_grant
     thread = threading.Thread(target=lend_it)
     try:
         assert reached.wait(WAIT)
-        rig.connected("m")
+        connected(rig, "m")
         thread.start()
         rig.wait_until(lambda v: v.lent, what="the loan to be declared")
         assert thread.is_alive() and not granted  # a run is being begun: it waits

@@ -39,6 +39,7 @@ short_waits = running.short_waits
 two_rig = running.two_rig
 bench_rig = lending.bench_rig
 refusal = lending.refusal
+connected = lending.connected
 until = lending.until
 BOTH = lending.BOTH
 WAIT = lending.WAIT
@@ -288,7 +289,7 @@ def test_a_lend_that_times_out_releases_its_holds(
     rig.open()
     try:
         assert held.wait(WAIT)
-        rig.connected("m")
+        connected(rig, "m")
         assert refusal(rig.live.lend, BOTH, timeout=0.2) == "timeout"
     finally:
         release.set()
@@ -353,7 +354,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
     thread = threading.Thread(target=lend_it)
     try:
         assert reached.wait(WAIT)
-        rig.connected("m")
+        connected(rig, "m")
         thread.start()
         rig.wait_until(lambda v: v.lent, what="the loan declared")
         assert rig.live.reclaim() is True

@@ -36,6 +36,8 @@ def ready(ps: PluginsSet) -> tuple[Queue, list[Any]]:
     until(lambda: ps.rs.base.bench.hub.queue is not None, what="the queue")
     ps.rs.experiments.open(REF)
     until(lambda: ps.rs.run.folderName, what="the first check")
+    # the answer is shown a moment before the check's job is marked done: a slow system sees it
+    until(lambda: ps.rs.base.bench.hub.checking is None, what="the check job's end")
     rs = ps.rs
     queue = Queue(rs.base.context, rs.base.shell, rs.base.bench, rs.experiments, rs.run)
     return queue, refusals(queue)

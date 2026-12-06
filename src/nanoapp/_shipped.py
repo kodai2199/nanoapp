@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from nanoapp_core.environments import env_path, repair_home
 from nanoapp_core.updates import read_install
@@ -63,8 +63,11 @@ def envs_folder(
     if plat == "darwin":
         return home / "Library" / "Application Support" / "NanoApp" / "envs"
     data = env.get("XDG_DATA_HOME", "")
+    # an XDG path is a POSIX one: "/x" is absolute here even where a drive letter is needed
     base = (
-        Path(data) if data and Path(data).is_absolute() else home / ".local" / "share"
+        Path(data)
+        if data and PurePosixPath(data).is_absolute()
+        else home / ".local" / "share"
     )
     return base / "nanoapp" / "envs"
 

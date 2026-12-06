@@ -91,11 +91,13 @@ def launcher() -> Path:
     return Path(sys.executable)
 
 
-def _command(launcher: Path) -> list[str]:
-    """The launcher as a command: the interpreter itself needs ``-m nanoapp``."""
+def _command(launcher: Path, posix: bool = False) -> list[str]:
+    """The launcher as a command: the interpreter itself needs ``-m nanoapp``. ``posix``: a
+    path with ``/`` (Linux and macOS files), whichever system writes them."""
+    path = launcher.as_posix() if posix else str(launcher)
     if launcher.stem.lower().startswith("python"):
-        return [str(launcher), "-m", "nanoapp"]
-    return [str(launcher)]
+        return [path, "-m", "nanoapp"]
+    return [path]
 
 
 def _home() -> Path:
@@ -257,7 +259,10 @@ def _make_linux(launcher: Path, folders: Folders) -> list[Path]:
                 "Type=Application",
                 f"Name={_NAME}",
                 "Comment=Lab work: instruments, experiments and analyses",
-                "Exec=" + " ".join(_desktop_quote(arg) for arg in _command(launcher)),
+                "Exec="
+                + " ".join(
+                    _desktop_quote(arg) for arg in _command(launcher, posix=True)
+                ),
                 f"Icon={icon.resolve()}",
                 "Categories=Science;Education;",
                 "Terminal=false",
@@ -297,7 +302,7 @@ def _make_macos(launcher: Path, folders: Folders) -> list[Path]:
             }
         )
     )
-    command = " ".join(shlex.quote(arg) for arg in _command(launcher))
+    command = " ".join(shlex.quote(arg) for arg in _command(launcher, posix=True))
     _text(script, f'#!/bin/sh\nexec {command} "$@"\n')
     script.chmod(0o755)
     _render(icon, "icns", _ICNS_SIZE)

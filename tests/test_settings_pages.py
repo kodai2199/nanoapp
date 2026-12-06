@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from nanoapp_core import doctor as core_doctor
 from nanoapp_core import environments
+from nanoapp_core import plugins as core_plugins
 from nanoapp_core import sources
 from nanoapp_core import updates as core_updates
 from PySide6.QtCore import QObject, QUrl, Slot
@@ -116,6 +117,8 @@ class Pages:
 
 @pytest.fixture
 def pages(start_app: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pages:
+    # the stood checks speak of Linux and Windows: the page's own system is Linux on every runner
+    monkeypatch.setattr(core_plugins, "current_system", lambda: "linux")
     return Pages(start_app, tmp_path, monkeypatch)
 
 

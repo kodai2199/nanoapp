@@ -408,20 +408,23 @@ def test_reconnect_after_not_responding(make):
     with pytest.raises(InstrumentLost):
         rig.instruments.request("m", "identify", timeout=0.2)
     rig.flags("m")
+    before = filemeter.connects(rig.directory("m"))  # more than 1 if the first was late
     status = rig.instruments.reconnect("m")
     assert status.state is State.CONNECTED
-    assert filemeter.connects(rig.directory("m")) == 2
+    assert filemeter.connects(rig.directory("m")) == before + 1
     assert rig.instruments.request("m", "identify")
 
 
 def test_reconnect_makes_one_attempt(make):
     rig = make({"m": {"check_every": 0}})
     rig.connected()
-    rig.flags("m", fail_connect_from=2)
+    # a first connect that was only late is tried again, so more than one may have succeeded
+    before = filemeter.connects(rig.directory("m"))
+    rig.flags("m", fail_connect_from=before + 1)
     status = rig.instruments.reconnect("m")
     assert status.state is State.NOT_REACHABLE
     assert "connect told to fail" in status.reason
-    assert filemeter.connects(rig.directory("m")) == 1
+    assert filemeter.connects(rig.directory("m")) == before
     rig.assert_gone()
 
 

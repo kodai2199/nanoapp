@@ -17,11 +17,41 @@ pytestmark = pytest.mark.xdist_group("handover")
 _DEADLINE = 30.0
 
 
-def _wait_for(condition, what: str) -> None:
+def _evidence(tmp_path: Path) -> str:
+    """What the folder holds when a wait times out; on Windows also what the script says
+    when run in the foreground (the started one has no console to say it on)."""
+    lines = [
+        f"{path.relative_to(tmp_path)} ({path.stat().st_size} bytes)"
+        for path in sorted(tmp_path.rglob("*"))
+        if path.is_file()
+    ]
+    for log in sorted(tmp_path.rglob("update*.*")):
+        if log.parent.name == "logs":
+            lines.append(f"-- {log.name}:\n{log.read_text('utf-8-sig', 'replace')}")
+    script = tmp_path / "work" / "update.ps1"
+    if sys.platform == "win32" and script.exists():
+        try:
+            done = subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass"]
+                + ["-File", str(script)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            lines.append(f"-- script run in the foreground: exit {done.returncode}")
+            lines += [f"stdout: {done.stdout}", f"stderr: {done.stderr}"]
+        except (OSError, subprocess.TimeoutExpired) as error:
+            lines.append(f"-- script run in the foreground failed: {error!r}")
+    return "\n".join(lines)
+
+
+def _wait_for(condition, what: str, tmp_path: Path | None = None) -> None:
     end = time.monotonic() + _DEADLINE
     while not condition():
         if time.monotonic() > end:
-            pytest.fail(f"timed out waiting for {what}")
+            extra = f"\n{_evidence(tmp_path)}" if tmp_path else ""
+            pytest.fail(f"timed out waiting for {what}{extra}")
         time.sleep(0.05)
 
 
@@ -70,7 +100,9 @@ def _run_handover(
     updates.start_handover(script)
     outcome = logs / "update-outcome.txt"
     _wait_for(
-        lambda: outcome.exists() and marker.exists(), "the outcome and the launch"
+        lambda: outcome.exists() and marker.exists(),
+        "the outcome and the launch",
+        tmp_path,
     )
     reaper.join(timeout=_DEADLINE)
     assert not reaper.is_alive()
@@ -131,7 +163,7 @@ def test_an_ended_pid_does_not_hold_the_script_back(tmp_path: Path) -> None:
         version="1.0.0",
     )
     updates.start_handover(script)
-    _wait_for(marker.exists, "the launch")
+    _wait_for(marker.exists, "the launch", tmp_path)
     assert (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").split() == [
         "ok",
         "1.0.0",

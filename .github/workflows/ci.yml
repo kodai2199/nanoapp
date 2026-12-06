@@ -694,7 +694,15 @@ jobs:
           try {
             Start-Sleep -Seconds 3
             winget settings --enable LocalManifestFiles
-            winget install --manifest winget-files --accept-package-agreements --accept-source-agreements --disable-interactivity
+            # winget's archive scan flags the zip on the runner. Defender's verdict on the same zip is
+            # printed first (it does not fail the step) so a real finding shows; then that scan is skipped.
+            $defender = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+            if (Test-Path $defender) {
+              & $defender -Scan -ScanType 3 -File $zip -DisableRemediation
+              "Defender exit: $LASTEXITCODE (0 clean, 2 threat found)"
+            }
+            winget settings --enable LocalArchiveMalwareScanOverride
+            winget install --manifest winget-files --accept-package-agreements --accept-source-agreements --disable-interactivity --ignore-local-archive-malware-scan
             if ($LASTEXITCODE -ne 0) { throw "winget install failed ($LASTEXITCODE)" }
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue

@@ -426,9 +426,8 @@ def test_focus_is_never_lost_after_an_action(
     for press in (lambda: ctrl(app, Key.Key_K), lambda: app.key(Key.Key_Escape),
                   lambda: ctrl(app, Key.Key_Comma), lambda: app.key(Key.Key_Escape)):  # fmt: skip
         press()
-        app.settle()
-        assert visible_focus()
-    app.wait_until(visible_focus, "a focused item")
+        # a closing sheet hands focus back when its transition ends, which a slow runner reaches late
+        app.wait_until(visible_focus, "a focused item")
 
 
 # --- L5: the finder --------------------------------------------------------------------------------

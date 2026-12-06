@@ -97,13 +97,23 @@ def leftovers(settings: Path) -> list[str]:
     root = settings / "plugins"
     if not root.exists():
         return []
-    return sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+    return sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
+
+
+def rmtree(path: Path) -> None:
+    """`shutil.rmtree` that also removes Git's read-only object files (Windows refuses them)."""
+
+    def writable(function, name, error) -> None:
+        os.chmod(name, 0o700)
+        function(name)
+
+    shutil.rmtree(path, onexc=writable)
 
 
 def trashing(moved: list[Path]):
     def trash(path: Path) -> tuple[bool, str]:
         moved.append(path)
-        shutil.rmtree(path)
+        rmtree(path)
         return True, ""
 
     return trash
@@ -141,7 +151,9 @@ def test_rows_that_cannot_be_used_are_skipped(settings: Path) -> None:
 def test_a_path_with_quotes_and_accents_round_trips(
     settings: Path, tmp_path: Path
 ) -> None:
-    folder = make_plugin(tmp_path / 'qu"o\\te è é')
+    # Windows forbids a quote in a name; its paths still carry backslashes to escape
+    name = "qu'o te è é" if sys.platform == "win32" else 'qu"o\\te è é'
+    folder = make_plugin(tmp_path / name)
     sources.add_folder(settings, folder)
     assert sources.read(settings) == [Source("folder", folder)]
 
@@ -504,7 +516,7 @@ def test_update_goes_back_when_git_fails_halfway(
 ) -> None:
     added = sources.add_git(settings, remote.url, "v1.0")
     first = head(added)
-    shutil.rmtree(remote.bare)  # the fetch has nothing to fetch from
+    rmtree(remote.bare)  # the fetch has nothing to fetch from
     with pytest.raises(SourceError) as error:
         sources.update(settings, added)
     assert error.value.code == "git-failed"
@@ -604,7 +616,9 @@ def test_remove_is_for_git_plugins_and_never_for_shipped_ones(
 def test_a_path_with_a_non_bmp_character_and_a_delete_character_round_trips(
     settings: Path, tmp_path: Path
 ) -> None:
-    folder = make_plugin(tmp_path / "\U0001f600lab\x7f\x01x")
+    # Windows forbids control characters in a name, but keeps the delete character
+    name = "\U0001f600lab\x7fx" if sys.platform == "win32" else "\U0001f600lab\x7f\x01x"
+    folder = make_plugin(tmp_path / name)
     sources.add_folder(settings, folder)
     text = sources.record_path(settings).read_text(encoding="utf-8")
     assert "\\U0001F600" in text and "\\ud83d" not in text.lower()

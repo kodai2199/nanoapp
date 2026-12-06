@@ -172,7 +172,7 @@ FocusScope {
                 variant: "accent"
                 large: true
                 KeyNavigation.backtab: root.prevItem
-                KeyNavigation.tab: find.visible ? null : (steps.firstItem ?? root.nextItem)
+                KeyNavigation.tab: updateLine.firstItem ?? (find.visible ? null : (steps.firstItem ?? root.nextItem))
                 enabled: root.blocked || root.welcome || root.noProjects || root.current !== undefined
                 keys: root.blocked ? [KeyLabels.ctrlComma]
                     : root.welcome ? [KeyLabels.ctrlU]
@@ -182,6 +182,13 @@ FocusScope {
             }
         }
 
+        UpdateLine {
+            id: updateLine
+            before: mainButton
+            after: find.visible ? null : (steps.firstItem ?? root.nextItem)
+            Layout.fillWidth: true
+            Layout.bottomMargin: visible ? Theme.space3 : 0
+        }
         AppMessage {
             objectName: "settingsWarning"
             visible: Shell.settingsProblem !== "" && !root.settingsWarningClosed

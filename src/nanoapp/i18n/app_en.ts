@@ -1367,6 +1367,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is being changed in Settings; try again when it is done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Runs are not available</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1408,6 +1412,10 @@
     </message>
     <message>
         <source>Ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That plugin is being changed in Settings; try again when it is done</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1892,11 +1900,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stop and leave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Leave</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quit anyway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2957,6 +2973,10 @@
     </message>
     <message>
         <source>Keys here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4752,15 +4772,65 @@
     </message>
 </context>
 <context>
-    <name>SettingsSheet</name>
+    <name>SettingsData</name>
     <message>
-        <source>Settings</source>
+        <source>Data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsDoctor</name>
+    <message>
+        <source>NanoApp %1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy the report</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Checking…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To start NanoApp from your applications menu.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make the icons</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsGeneral</name>
     <message>
         <source>Language</source>
         <translation type="unfinished"></translation>
@@ -4833,16 +4903,250 @@
         <source>Tell me when the queue holds or ends</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>SettingsGitDialog</name>
+    <message>
+        <source>Type an address first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a plugin from Git</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp copies the repository into your plugins folder. Leave the tag or branch empty for the newest tag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tag or branch (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPlugins</name>
+    <message numerus="yes">
+        <source>%n plugin</source>
+        <translation>
+            <numerusform>%n plugin</numerusform>
+            <numerusform>%n plugins</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Working</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add from a folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add from Git…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look for updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No plugins yet. Add one from a folder or from Git.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>update: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More about %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the plugin’s folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsSheet</name>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plugins</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Doctor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Data folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Change…</source>
+        <source>Choose the data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsUpdates</name>
+    <message>
+        <source>NanoApp %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use default</source>
+        <source>New versions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look for a new version once a day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Looking for a new version…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp is up to date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not looking for a new version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Getting ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update NanoApp with this command:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SettingsWords</name>
+    <message>
+        <source>Windows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>macOS</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linux</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In the checkout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Git</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your plugins folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its manifest cannot be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not made for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not be prepared</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To prepare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ready</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4850,7 +5154,298 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Choose the data folder</source>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added the plugin in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added the plugin from Git.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updated.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin is out of the list. Its folder is in the trash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forgotten. Its folder was not touched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden or shown again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin can be updated.</source>
+        <translation>
+            <numerusform>%n plugin can be updated.</numerusform>
+            <numerusform>%n plugins can be updated.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Every plugin from Git is up to date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s manifest cannot be read: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That plugin is in the list already.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That plugin is not in the list any more. Look for it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Git is not installed. Install it (the Doctor page says how), then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Git could not do it: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This plugin did not come from Git, so it has nothing to update.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This plugin was not added from a folder, so it cannot be forgotten.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its folder could not be moved to the trash, so it stays: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A plugin that comes with NanoApp cannot be removed. Hide it instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s environment could not be built: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing was stopped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something else is still being done. Try again when it ends.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run or the queue is using this plugin. Try again when it ends.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type an address first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That address or folder cannot be used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp cannot write in its settings folder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system refused: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Problem</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look yourself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>uv</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It is not installed, or it does not run. NanoApp needs it to prepare plugins.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How to install it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · can be written</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · cannot be written: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its environment is ready.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its environment is not prepared yet. Open the Plugins page and prepare it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its environment could not be built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its environment cannot be told from here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It says it is made for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It does not say it is made for %1; it says %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs it: “%2”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A plugin comes from Git, and Git is not installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GitHub</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It can be reached.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It cannot be reached: plugins from Git and the look for a new version need it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Log folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The icons are made.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The report is copied.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The checks are still running. Try again when they end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The icons could not be made: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run or the queue is going. Update when it ends.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no new version to update to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No update was ready to start. Try Update again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp could not get what it needs to update safely: %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4974,6 +5569,93 @@
     </message>
     <message>
         <source>Nothing found</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UpdateLine</name>
+    <message>
+        <source>Updated to %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>see the log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2. %3 is still here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2, and %3 could not be put back: run the install line again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update to %1 failed: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no update to install.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This install is updated another way. Use the page or the command shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No update was ready to start. Press Update again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong: %1. Nothing was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp %1 is out. You have %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The command that updates NanoApp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not while a run goes or entries wait: an update would end them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What is new</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide until the next version</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

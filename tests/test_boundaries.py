@@ -58,6 +58,13 @@ def violations(
     """
     lines = []
     for path in sorted(package_dir.rglob("*.py")):
+        # The plugins and the SDK staged for the wheel (scripts/ship_plugins.py) are not the app's own code:
+        # they are checked where they live.
+        if own == "nanoapp" and path.relative_to(package_dir).parts[:1] in (
+            ("plugins",),
+            ("packages",),
+        ):
+            continue
         here = set(allowed) | (extra or {}).get(
             path.relative_to(package_dir).as_posix(), set()
         )
@@ -158,6 +165,19 @@ def test_app_imports_only_what_it_may() -> None:
     # shiboken6 ships with PySide6: the app checks its Python wrappers are alive before use.
     allowed = {"PySide6", "shiboken6", "nanoapp_core"}
     assert violations(source_dir, "nanoapp", allowed) == []
+
+
+def test_the_plugins_staged_in_the_app_are_not_the_apps_own_code(
+    tmp_path: Path,
+) -> None:
+    for name in ("plugins/iv-curve", "packages/nanoapp-sdk/src/nanoapp_sdk"):
+        staged = tmp_path / name
+        staged.mkdir(parents=True)
+        (staged / "staged.py").write_text(
+            "import numpy\nimport nanoapp_sdk\n", encoding="utf-8"
+        )
+    (tmp_path / "shell.py").write_text("import numpy\n", encoding="utf-8")
+    assert violations(tmp_path, "nanoapp", {"PySide6"}) == ["shell.py: numpy"]
 
 
 def nanoapp_imports(source: str) -> list[str]:

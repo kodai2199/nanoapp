@@ -17,6 +17,7 @@ from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge
@@ -219,7 +220,12 @@ class Experiments(Bridge):
     )
 
     def _plugin_places(self) -> list[str]:
-        folders = plugin_folders(self._context.folders.settings, self._context.app_root)
+        folders = plugin_folders(
+            self._context.folders.settings,
+            self._context.app_root,
+            shipped=shipped_plugins(),
+            include_hidden=True,  # places to show the user, not what is read
+        )
         return [str(folder) for folder in folders]
 
     def offer(self, ref: str) -> Offer | None:
@@ -390,8 +396,12 @@ class Experiments(Bridge):
         plugin, folder = offer.plugin, Path(offer.folder)
         if plugin in self._preparing:
             return
+        if self._hub.changing(plugin):
+            self.refused.emit("prepare", "plugin-changing", plugin)
+            return
         stop = threading.Event()
         self._stops[plugin] = stop
+        self._hub.set_building(plugin, True)
         self._preparing[plugin] = self.clock()
         self._set_offers(
             list(self._found.values()), self._preparing, self._last_used_name()
@@ -424,6 +434,7 @@ class Experiments(Bridge):
         plugin, ref = job.key  # type: ignore[misc]
         cancelled = self._stops.pop(plugin, None)
         self._preparing.pop(plugin, None)
+        self._hub.set_building(plugin, False)
         error = job.error
         cause = getattr(error, "cause", "")
         if error is None:
@@ -446,8 +457,9 @@ class Experiments(Bridge):
         """Stop the builds and wait for the jobs (the app is quitting)."""
         self._shut = True
         self._timer.stop()
-        for stop in self._stops.values():
+        for plugin, stop in self._stops.items():
             stop.set()
+            self._hub.set_building(plugin, False)
         for job in list(self._jobs):
             job.thread.join(JOIN_WAIT)
             if job.thread.is_alive():

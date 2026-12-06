@@ -1,0 +1,281 @@
+pragma Singleton
+import QtQuick
+import NanoApp.Bridge
+
+// The words of the Plugins, Doctor and Updates pages: what the bridges say in codes, as sentences
+// people read, each saying what to do.
+QtObject {
+    readonly property string gitPage: "https://git-scm.com/downloads" // lint-ok: an address, not words
+    readonly property string uvPage: "https://docs.astral.sh/uv/getting-started/installation/" // lint-ok: an address, not words
+
+    // A system code as its name.
+    function systemName(code) {
+        return code === "windows" ? qsTr("Windows")
+            : code === "macos" ? qsTr("macOS")
+            : code === "linux" ? qsTr("Linux") : code
+    }
+
+    // "Windows and Linux": the systems a plugin names (all or none of three: nothing to say).
+    function systemsOnly(systems) {
+        if (systems.length === 0 || systems.length >= 3)
+            return ""
+        const names = systems.map(code => systemName(code))
+        return names.length === 1 ? qsTr("%1 only").arg(names[0]) : qsTr("%1 and %2").arg(names[0]).arg(names[1])
+    }
+
+    function supported(item) {
+        return item.systems.length === 0 || item.systems.indexOf(Doctor.system) >= 0
+    }
+
+    // Where a plugin comes from, one line: "Git · v0.2.1 · main".
+    function sourceLine(item) {
+        const parts = []
+        switch (item.sourceKind) {
+        case "shipped":
+            parts.push(qsTr("With NanoApp"))
+            break
+        case "checkout":
+            parts.push(qsTr("In the checkout"))
+            break
+        case "git":
+            parts.push(qsTr("Git"))
+            break
+        case "user":
+            parts.push(qsTr("Your plugins folder"))
+            break
+        default:
+            parts.push(qsTr("Folder"))
+        }
+        if (item.version !== "")
+            parts.push("v" + item.version) // lint-ok: a version number, not words
+        if (item.sourceKind === "git" && item.ref !== "")
+            parts.push(item.ref)
+        if (item.sourceKind === "folder" || item.sourceKind === "user")
+            parts.push(item.path)
+        const only = systemsOnly(item.systems)
+        if (only !== "")
+            parts.push(only)
+        return parts.join(" · ")
+    }
+
+    // A plugin's state: `{status, text}` for the dot and its word.
+    function state(item) {
+        if (item.problem !== "")
+            return { status: "bad", text: qsTr("Its manifest cannot be read") }
+        if (item.env === "preparing")
+            return { status: "busy", text: qsTr("Preparing…") }
+        if (!supported(item))
+            return { status: "warn", text: qsTr("Not made for %1").arg(systemName(Doctor.system)) }
+        if (item.env === "failed")
+            return { status: "bad", text: qsTr("Could not be prepared") }
+        if (item.env === "to-prepare")
+            return { status: "warn", text: qsTr("To prepare") }
+        return { status: "ok", text: qsTr("Ready") }
+    }
+
+    // Why a plugin is not ready, when it says (the manifest's, or the environment's).
+    function stateDetail(item) {
+        return item.problem !== "" ? item.problem : item.env === "failed" ? item.envDetail : ""
+    }
+
+    // The ⋯ menu of a plugin.
+    function menuFor(item) {
+        const entries = [{ id: "folder", text: qsTr("Show folder"), iconName: "folder-open" }] // lint-ok: folder, the id of a menu entry, not shown
+        if (item.sourceKind === "git")
+            entries.push({ id: "update", text: qsTr("Update"), iconName: "external-link" }) // lint-ok: update, the id of a menu entry, not shown
+        if (item.problem === "")
+            entries.push({ id: "prepare", text: qsTr("Prepare again") }) // lint-ok: prepare, the id of a menu entry, not shown
+        if (item.sourceKind === "shipped" || item.sourceKind === "checkout")
+            entries.push({ id: item.hidden ? "show" : "hide", text: item.hidden ? qsTr("Show") : qsTr("Hide") }) // lint-ok: hide, the id of a menu entry, not shown
+        if (item.sourceKind === "git")
+            entries.push({ separator: true }, { id: "remove", text: qsTr("Remove"), iconName: "trash-2", danger: true }) // lint-ok: remove, the id of a menu entry, not shown
+        if (item.sourceKind === "folder")
+            entries.push({ separator: true }, { id: "forget", text: qsTr("Forget"), iconName: "x" }) // lint-ok: forget, the id of a menu entry, not shown
+        return entries
+    }
+
+    // What a Plugins action did, one sentence.
+    function pluginDone(action, detail) {
+        switch (action) {
+        case "addFolder":
+            return qsTr("Added the plugin in %1.").arg(detail)
+        case "addGit":
+            return qsTr("Added the plugin from Git.")
+        case "update":
+            return qsTr("Updated.")
+        case "remove":
+            return qsTr("The plugin is out of the list. Its folder is in the trash.")
+        case "forget":
+            return qsTr("Forgotten. Its folder was not touched.")
+        case "hide":
+            return qsTr("Hidden or shown again.")
+        case "prepare":
+            return qsTr("Ready.")
+        case "checkUpdates":
+            return Number(detail) > 0 ? qsTr("%n plugin can be updated.", "", Number(detail)) : qsTr("Every plugin from Git is up to date.")
+        default:
+            return ""
+        }
+    }
+
+    // A Plugins refusal or failure (`message`: `{action, code, detail}`), one sentence.
+    function pluginMessage(message) {
+        const detail = message.detail ?? ""
+        switch (message.code) {
+        case "no-manifest":
+            return qsTr("That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.")
+        case "bad-manifest":
+        case "unreadable":
+            return qsTr("The plugin’s manifest cannot be read: %1").arg(detail)
+        case "exists":
+            return qsTr("That plugin is in the list already.")
+        case "not-found":
+            return qsTr("That plugin is not in the list any more. Look for it again.")
+        case "git-missing":
+            return qsTr("Git is not installed. Install it (the Doctor page says how), then try again.")
+        case "git-failed":
+            return qsTr("Git could not do it: %1").arg(detail)
+        case "not-git":
+            return qsTr("This plugin did not come from Git, so it has nothing to update.")
+        case "not-folder":
+            return qsTr("This plugin was not added from a folder, so it cannot be forgotten.")
+        case "trash-failed":
+            return qsTr("Its folder could not be moved to the trash, so it stays: %1").arg(detail)
+        case "shipped":
+            return qsTr("A plugin that comes with NanoApp cannot be removed. Hide it instead.")
+        case "uv-missing":
+            return qsTr("uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.")
+        case "lock-outdated":
+            return qsTr("The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.")
+        case "lock-missing":
+            return qsTr("The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.")
+        case "build-failed":
+            return qsTr("The plugin’s environment could not be built: %1").arg(detail)
+        case "cancelled":
+            return qsTr("Preparing was stopped.")
+        case "busy":
+            return qsTr("Something else is still being done. Try again when it ends.")
+        case "in-use":
+            return qsTr("A run or the queue is using this plugin. Try again when it ends.")
+        case "invalid":
+            return detail === "" ? qsTr("Type an address first.") : qsTr("That address or folder cannot be used.")
+        case "not-writable":
+            return qsTr("NanoApp cannot write in its settings folder: %1").arg(detail)
+        case "os-error":
+            return qsTr("The system refused: %1").arg(detail)
+        default:
+            return qsTr("Something went wrong: %1").arg(detail)
+        }
+    }
+
+    // A word for each state of a check: not colour alone.
+    function checkState(state) {
+        return state === "ok" ? qsTr("Fine")
+            : state === "warning" ? qsTr("Warning")
+            : state === "missing" ? qsTr("Problem")
+            : qsTr("Look yourself")
+    }
+
+    function checkIcon(state) {
+        return state === "ok" ? "check" // lint-ok: an icon name, not words
+            : state === "warning" ? "triangle-alert" // lint-ok: an icon name, not words
+            : state === "missing" ? "x" : "circle-question-mark" // lint-ok: an icon name, not words
+    }
+
+    // A plugin's label from its name (a check names the plugin).
+    function labelOf(name) {
+        const found = Plugins.items.find(item => item.name === name)
+        return found ? found.label : name
+    }
+
+    // One check as `{title, text, action, actionText, url}`: `action` is "open", or "icons".
+    function check(entry) {
+        const id = entry.id
+        const details = entry.details
+        const parts = id.split(":")
+        const plugin = parts.length > 1 ? labelOf(parts[1]) : ""
+        switch (entry.code) {
+        case "uv-found":
+            return { title: qsTr("uv"), text: qsTr("Version %1").arg(details[0]) }
+        case "uv-missing":
+            return { title: qsTr("uv"), text: qsTr("It is not installed, or it does not run. NanoApp needs it to prepare plugins."),
+                action: "open", actionText: qsTr("How to install it"), url: uvPage } // lint-ok: open, an action code, not shown
+        case "folder-writable":
+            return { title: folderTitle(parts[1]), text: qsTr("%1 · can be written").arg(details[0]) }
+        case "not-writable":
+            return { title: folderTitle(parts[1]), text: qsTr("%1 · cannot be written: %2").arg(details[0]).arg(details[1] ?? "") }
+        case "env-ready":
+            return { title: plugin, text: qsTr("Its environment is ready.") }
+        case "env-to-prepare":
+            return { title: plugin, text: qsTr("Its environment is not prepared yet. Open the Plugins page and prepare it.") }
+        case "env-failed":
+            return { title: plugin, text: qsTr("Its environment could not be built.") + (details.length > 0 ? " " + details[0] : "") }
+        case "env-unknown":
+            return { title: plugin, text: qsTr("Its environment cannot be told from here.") }
+        case "system-declared":
+            return { title: plugin, text: qsTr("It says it is made for %1.").arg(systemName(details[0])) }
+        case "system-not-declared":
+            return { title: plugin, text: qsTr("It does not say it is made for %1; it says %2.").arg(systemName(details[0]))
+                .arg(details.slice(1).map(code => systemName(code)).join(", ")) }
+        case "requires-look":
+            return { title: details[0], text: details[1] !== "" ? qsTr("%1 needs it: “%2”").arg(plugin).arg(details[1]) : qsTr("%1 needs it.").arg(plugin),
+                action: details[2] !== "" ? "open" : "", actionText: qsTr("Open the page"), url: details[2] } // lint-ok: open, an action code, not shown
+        case "git-found":
+            return { title: qsTr("Git"), text: details[0] }
+        case "git-missing":
+            return { title: qsTr("Git"), text: qsTr("A plugin comes from Git, and Git is not installed."),
+                action: "open", actionText: qsTr("How to install it"), url: gitPage } // lint-ok: open, an action code, not shown
+        case "github-reachable":
+            return { title: qsTr("GitHub"), text: qsTr("It can be reached.") }
+        case "github-unreachable":
+            return { title: qsTr("GitHub"), text: qsTr("It cannot be reached: plugins from Git and the look for a new version need it.") }
+        default:
+            return { title: id, text: entry.code }
+        }
+    }
+
+    function folderTitle(key) {
+        return key === "data" ? qsTr("Data folder") : key === "settings" ? qsTr("Settings folder") : qsTr("Log folder")
+    }
+
+    // What Doctor says it did or could not do, one sentence.
+    function doctorDone(action, detail) {
+        return action === "makeShortcuts" ? qsTr("The icons are made.") : action === "copyReport" ? qsTr("The report is copied.") : ""
+    }
+
+    function doctorMessage(message) {
+        const detail = message.detail ?? ""
+        switch (message.code) {
+        case "zip-install":
+            return qsTr("This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.")
+        case "busy":
+            return qsTr("The checks are still running. Try again when they end.")
+        case "os-error":
+            return qsTr("The icons could not be made: %1").arg(detail)
+        default:
+            return qsTr("Something went wrong: %1").arg(detail)
+        }
+    }
+
+    // An Updates refusal or failure (`message`: `{action, code, detail}`), one sentence.
+    function updateMessage(message) {
+        const detail = message.detail ?? ""
+        switch (message.code) {
+        case "busy":
+            return qsTr("A run or the queue is going. Update when it ends.")
+        case "no-update":
+            return qsTr("There is no new version to update to.")
+        case "not-self":
+            return qsTr("NanoApp cannot update itself here. Use the command or the page shown.")
+        case "not-prepared":
+            return qsTr("No update was ready to start. Try Update again.")
+        case "no-previous":
+        case "no-constraints":
+            return qsTr("NanoApp could not get what it needs to update safely: %1").arg(detail)
+        case "os-error":
+            return qsTr("The system refused: %1").arg(detail)
+        default:
+            return qsTr("Something went wrong: %1").arg(detail)
+        }
+    }
+}

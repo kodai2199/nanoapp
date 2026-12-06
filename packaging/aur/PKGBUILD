@@ -1,0 +1,33 @@
+# Maintainer: kodai2199
+# Template: scripts/package_manifests.py fills in the version, url and checksums; the release job
+# pushes PKGBUILD, .SRCINFO, nanoapp.desktop, nanoapp.svg and LICENSE to the AUR.
+pkgname=nanoapp-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Desktop app for lab work: instruments, experiments and analyses as plugins (prebuilt)'
+arch=('x86_64')
+url='https://github.com/kodai2199/nanoapp'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'libglvnd' 'libxkbcommon' 'fontconfig' 'dbus' 'libx11' 'libxcb' 'xcb-util-cursor'
+         'xcb-util-image' 'xcb-util-keysyms' 'xcb-util-renderutil' 'xcb-util-wm' 'wayland')
+# The zip holds its own Python and Qt; stripping them would only break them.
+options=('!strip' '!debug' '!emptydirs')
+source=("nanoapp-${pkgver}.zip::@URL@"
+        'nanoapp.desktop'
+        'nanoapp.svg'
+        'LICENSE')
+noextract=("nanoapp-${pkgver}.zip")
+sha256sums=('@SHA256@'
+            '@DESKTOP_SHA256@'
+            '@ICON_SHA256@'
+            '@LICENSE_SHA256@')
+
+package() {
+  install -d "$pkgdir/opt/nanoapp" "$pkgdir/usr/bin"
+  # -p keeps the executable bits and symlinks the zip was made with.
+  bsdtar -xpf "nanoapp-${pkgver}.zip" -C "$pkgdir/opt/nanoapp"
+  ln -s /opt/nanoapp/nanoapp "$pkgdir/usr/bin/nanoapp"
+  install -Dm644 nanoapp.desktop "$pkgdir/usr/share/applications/nanoapp.desktop"
+  install -Dm644 nanoapp.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/nanoapp.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -168,7 +168,7 @@ cartella, NanoApp lo dice ("La cartella dei plugin non esiste ancora"): creala.
 
 Anche il source meter simulato è un plugin, e compare solo quando **Strumenti simulati**{.ui} è **Attivo**{.ui} nelle
 [Impostazioni](settings.md#settings). Se il banco non ha ancora nessun modello con l'interruttore acceso, NanoApp non ha trovato
-nessuna cartella dei plugin.
+nessuna cartella dei plugin, oppure il plugin è nascosto o non è pronto: guarda **Impostazioni**{.ui}, **Plugin**{.ui} (vedi [I plugin nelle Impostazioni](plugins.md)).
 
 ### Un plugin che non si può aprire {#damaged}
 

@@ -369,3 +369,73 @@ def test_builds_give_every_waiter_the_result_or_the_failure(tmp_path, monkeypatc
         thread.join(WAIT)
     assert [r.cause for r in results] == ["build-failed"] * 3
     assert len(calls) == 1
+
+
+def test_two_builds_of_one_environment_never_overlap(tmp_path, monkeypatch):
+    folder = tmp_path / "plug"
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (folder / "uv.lock").write_text("", encoding="utf-8")
+    inside, most, calls = [0], [0], []
+    guard = threading.Lock()
+
+    def fake_uv(command, cwd, env, timeout, stop, plugin):
+        with guard:
+            inside[0] += 1
+            most[0] = max(most[0], inside[0])
+            calls.append(plugin)
+        time.sleep(0.2)
+        (cwd / ".venv").mkdir(exist_ok=True)
+        with guard:
+            inside[0] -= 1
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(environments, "_run", fake_uv)
+    monkeypatch.setattr(environments, "_interpreter", lambda target: target / "python")
+    monkeypatch.setattr(environments, "is_current", lambda folder: False)
+    threads = [
+        threading.Thread(target=ensure, args=("plug", folder), kwargs={"uv": "uv"})
+        for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(WAIT)
+    assert calls == ["plug", "plug"]
+    assert most[0] == 1
+
+
+def test_a_build_waiting_for_another_still_obeys_stop(tmp_path, monkeypatch):
+    folder = tmp_path / "plug"
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (folder / "uv.lock").write_text("", encoding="utf-8")
+    release, started = threading.Event(), threading.Event()
+
+    def fake_uv(command, cwd, env, timeout, stop, plugin):
+        started.set()
+        release.wait(WAIT)
+        (cwd / ".venv").mkdir(exist_ok=True)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(environments, "_run", fake_uv)
+    monkeypatch.setattr(environments, "_interpreter", lambda target: target / "python")
+    monkeypatch.setattr(environments, "is_current", lambda folder: False)
+    first = threading.Thread(target=ensure, args=("plug", folder), kwargs={"uv": "uv"})
+    first.start()
+    assert started.wait(WAIT)
+    stop, caught = threading.Event(), []
+
+    def second() -> None:
+        try:
+            ensure("plug", folder, uv="uv", stop=stop)
+        except EnvironmentProblem as problem:
+            caught.append(problem.cause)
+
+    waiting = threading.Thread(target=second)
+    waiting.start()
+    stop.set()
+    waiting.join(WAIT)
+    assert caught == ["cancelled"]
+    release.set()
+    first.join(WAIT)

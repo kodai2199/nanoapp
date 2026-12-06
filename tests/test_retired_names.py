@@ -107,9 +107,14 @@ ALLOWED: list[Allowed] = [
         "GitHub Actions `concurrency: group`",
     ),
     Allowed(
-        r"^(tests/test_guide\.py|\.github/workflows/ci\.yml)$",
+        r"^(tests/test_guide\.py|tests/test_packaging\.py|tests/test_install_scripts\.py|tests/test_selftest\.py|packages/nanoapp-core/tests/test_updates_handover\.py|\.github/workflows/ci\.yml)$",
         r"xdist_group|loadgroup|`--dist loadgroup`",
         "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
+    ),
+    Allowed(
+        r"^packages/nanoapp-core/(src/nanoapp_core/(updates|sources)|tests/test_updates)\.py$",
+        r"CREATE_NEW_PROCESS_GROUP",
+        "Windows' own name for a process started apart from the app's",
     ),
     Allowed(
         r"^src/nanoapp/plot(math)?\.py$",
@@ -130,6 +135,11 @@ ALLOWED: list[Allowed] = [
         r"^\.github/workflows/(ci|pages)\.yml$",
         r"workspace",
         "uv's workspace (`uv sync` installs the workspace): the tool's word",
+    ),
+    Allowed(
+        r"^tests/test_install_scripts\.py$",
+        r"--no-emit-workspace",
+        "uv's own flag, in the `uv export` that makes the constraints",
     ),
     Allowed(
         r"pyproject\.toml$",

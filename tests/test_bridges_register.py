@@ -26,6 +26,9 @@ NAMES = (
     "Run",
     "Queue",
     "Notifier",
+    "Plugins",
+    "Doctor",
+    "Updates",
 )
 
 
@@ -461,11 +464,25 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # The writability probe makes a file with its own unique name inside the data folder and removes
     # only that file.
     ("bridges/settings.py", "_prove_writable"): {"unlink", "open-write"},
-    # QLineSeries.replace(points) swaps the points of a plot line: no file, a false match for Path.replace.
-    ("plot.py", "flush"): {"Path.replace"},
+    # `--shortcuts` makes and takes away the icon files NanoApp itself made (M7, Q7 a): they are
+    # the app's own files, not the user's data, so they do not go to the trash.
+    ("shortcuts.py", ""): {"shutil"},
+    ("shortcuts.py", "_text"): {"write_text"},
+    ("shortcuts.py", "_make_macos"): {"write_bytes"},
+    ("shortcuts.py", "remove"): {"rmtree", "os.remove"},
+    # What the app itself made and nobody recorded: the half-made clone in plugins/.incoming
+    # (only that folder) and the temporary folder of an update that was cancelled or replaced.
+    ("bridges/plugins.py", ""): {"shutil"},
+    ("bridges/plugins.py", "clear_incoming"): {"rmtree"},
+    ("bridges/updates.py", ""): {"shutil"},
+    ("bridges/updates.py", "_discard_work"): {"rmtree"},
+    # the self-test writes its bench into a temporary folder it removes itself.
+    ("selftest.py", "_execute"): {"write_text"},
+    # the Settings pictures write four plugin manifests into the pictures' own work folder.
+    ("shots.py", "_fake_settings"): {"write_text"},
 }
-# shots.py needs no allowance: it saves pictures with QImage.save and the sample data with the core's
-# `write_json`, neither of which is flagged. A flagged call there would be reported.
+# shots.py otherwise needs no allowance: it saves pictures with QImage.save and the sample data with
+# the core's `write_json`, neither of which is flagged. A flagged call there would be reported.
 
 
 def test_nothing_in_the_app_deletes_or_moves_outright() -> None:

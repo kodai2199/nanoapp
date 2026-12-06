@@ -118,6 +118,11 @@ APP_VIEWS = (
     "remove-user",
     "finder-query",
     "settings-message",
+    "settings-data",
+    "settings-plugins",
+    "settings-plugin-menu",
+    "settings-doctor",
+    "settings-updates",
 )
 
 
@@ -127,7 +132,16 @@ def test_every_app_view_is_drawn_in_light_and_dark(
     from PySide6.QtGui import QImage
 
     out = tmp_path / "pictures"
-    done = run(str(out), "--only", *APP_VIEWS, "--size", "960x600", tmp_path=tmp_path)
+    # about 90 s on a fast machine; a shared Windows runner beside other workers takes far longer
+    done = run(
+        str(out),
+        "--only",
+        *APP_VIEWS,
+        "--size",
+        "960x600",
+        tmp_path=tmp_path,
+        timeout=600,
+    )
     assert done.returncode == 0, done.stderr
     assert sorted(p.name for p in out.iterdir()) == sorted(
         f"{view}-{scheme}-{language}.png"
@@ -213,6 +227,14 @@ def test_the_new_pictures_say_what_they_show() -> None:
     assert query.dialog == "finder" and any(s.startswith("type:") for s in query.steps)
     message = shots.VIEWS["settings-message"]
     assert message.dialog == "settingsSheet" and "refuse-folder" in message.steps
+    for page in ("plugins", "doctor", "updates"):
+        view = shots.VIEWS[f"settings-{page}"]
+        assert view.dialog == "settingsSheet" and f"section:{page}" in view.steps
+        assert (
+            view.settings == page
+        )  # the bridges answer from fakes: no network, no real plugin
+    assert shots.VIEWS["settings-data"].steps[-1] == "section:data"
+    assert shots.VIEWS["settings-plugin-menu"].dialog == "pluginMenu"
 
 
 BENCH_VIEWS = (

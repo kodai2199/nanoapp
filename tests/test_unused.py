@@ -20,6 +20,9 @@ COMPONENTS: dict[str, str] = {}
 TOKENS: dict[str, str] = {}
 ICONS: dict[str, str] = {}
 MEMBERS: dict[str, str] = {
+    "PlotFeed.paths": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "PlotFeed.setHeight": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
+    "Updates.leave": "the leaving question's gate makes it once the person goes on (`askToLeave`), as a Python callable; the bridge tests call it",
     "PlotFeed.count": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.drawn": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
     "PlotFeed.pending": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",

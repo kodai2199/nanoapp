@@ -1,6 +1,6 @@
 """The arithmetic of the plot: thinning a curve to its pixels, ticks, SI parts, the nearest point.
 
-Pure Python, no Qt. The curve is drawn by Qt Graphs from the thinned points only; everything the
+Pure Python, no Qt. The curve is drawn by Qt Quick Shapes from the thinned points only; everything the
 eye reads (ticks, labels, the reading under the cursor) comes from here.
 """
 

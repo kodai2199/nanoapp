@@ -945,6 +945,7 @@ class Run(Bridge):
         experiments.loadingChanged.connect(self._loading_moved)
         runs.valuesWantedWithRoles.connect(self.useValuesWithRoles)
         self._hub.subscribe(self._control_moved)
+        self._hub.on_changing = self._leave_refresh
         closing = getattr(bench, "closingChanged", None)
         if closing is not None:  # the bench zeroing or closing: nothing may start
             closing.connect(self._sync_can_start)
@@ -1713,6 +1714,7 @@ class Run(Bridge):
             self._check_again = True
             return
         self._checking = True
+        self._hub.checking = request  # a plugin is not changed meanwhile
         self._sent_epoch = self._epoch
         self._jobs.add(
             launch(
@@ -1725,6 +1727,7 @@ class Run(Bridge):
 
     def _checked(self, job: Job) -> None:
         self._checking = False
+        self._hub.checking = None
         again, self._check_again = self._check_again, False
         offer = self._offer
         if self._sent_epoch != self._epoch:
@@ -1867,6 +1870,10 @@ class Run(Bridge):
             return None
         if self._starting:
             self.refused.emit(action, "run-active", [""])
+            return None
+        changing = self._hub.changing_for(request)
+        if changing:
+            self.refused.emit(action, "plugin-changing", [changing])
             return None
         return request, control
 
@@ -2367,12 +2374,14 @@ class Run(Bridge):
         waiting: the bench's own (`Bench.request`: zero, close, then `change`). Else `change` is
         kept and `leaving` becomes "asking" (a second way out replaces it). True: `change` will be
         made later; False: nothing open, the caller makes it."""
-        if self._shut or self._bench is None:
+        if self._shut:
             return False
+        if self._bench is None and not (hold and self._hub.changing_names()):
+            return False  # nothing open to leave; a quit still asks about a plugin job
         if self._d["leaving"]:
             self._kept = (change, hold)
             return True
-        facts = self._leave_facts()
+        facts = self._leave_facts(hold)
         if facts is None:
             return bool(self._bench.request(change, hold))
         self._kept = (change, hold)
@@ -2381,26 +2390,28 @@ class Run(Bridge):
         )
         return True
 
-    def _leave_facts(self) -> dict[str, Any] | None:
+    def _leave_facts(self, quitting: bool = False) -> dict[str, Any] | None:
         """`{running, title, waiting, queueOn}` (and `held`, the bench's held channels, only
         while some are), or None when nothing goes, nothing waits, nothing is held and the
         queue is off (on between two runs it still feeds: it is asked about)."""
         control = self._hub.control
-        if control is None:
+        changing = self._hub.changing_names() if quitting else []
+        if control is None and not changing:
             return None
         running, title, waiting = bool(self._d["busy"]), self._d["runTitle"], 0
         queue_on = False
         try:
-            view = control.view()
-            running, title = running or bool(view.busy), title or view.title or ""
-            queue = self._hub.queue
-            if queue is not None:
-                queue_view = queue.view()
-                waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
+            if control is not None:
+                view = control.view()
+                running, title = running or bool(view.busy), title or view.title or ""
+                queue = self._hub.queue
+                if queue is not None:
+                    queue_view = queue.view()
+                    waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
         except Exception:
             log.exception("The run was not read for leaving")
         held = self._held_channels()
-        if not running and not waiting and not queue_on and not held:
+        if not running and not waiting and not queue_on and not held and not changing:
             return None
         facts: dict[str, Any] = {
             "running": running,
@@ -2410,6 +2421,10 @@ class Run(Bridge):
         }
         if held:
             facts["held"] = held
+        if changing:
+            facts["changing"] = changing[
+                0
+            ]  # a plugin a Git job is changing: quitting asks
         return facts
 
     def _held_channels(self) -> list[dict[str, str]]:
@@ -2501,7 +2516,7 @@ class Run(Bridge):
             return
         change, hold = kept
         try:
-            if not self._bench.request(change, hold):
+            if self._bench is None or not self._bench.request(change, hold):
                 change()
         except Exception:
             log.exception("The way out failed")
@@ -2616,6 +2631,7 @@ class Run(Bridge):
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+        self._hub.idle()
 
     def _release_awaited(self) -> bool:
         """The last check named a run still holding the control, and the view says it is over:
@@ -2640,7 +2656,7 @@ class Run(Bridge):
             return
         if self._d["leaving"] != "asking":
             return
-        facts = self._leave_facts()
+        facts = self._leave_facts(bool(self._kept and self._kept[1]))
         if facts is None:
             self._hand_over()
         else:
@@ -3123,6 +3139,7 @@ class Run(Bridge):
     def shutdown(self) -> None:
         """Wait for the jobs (the app is quitting; a start ends when the control closed)."""
         self._shut = True
+        self._hub.checking = None
         for timer in (
             self._check_timer,
             self._slow_timer,

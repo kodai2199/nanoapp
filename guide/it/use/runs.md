@@ -58,7 +58,7 @@ I file vanno nella cartella `exports` dentro la cartella della misura. Un messag
 **Mostra**{.ui} che apre la cartella. NanoApp non sovrascrive mai un file: una seconda esportazione fa `points (2).csv`.
 
 Su disco la struttura è `<cartella dei dati>/<utente>/<progetto>/<cartella della misura>/exports/`. La cartella dei dati si vede
-in **Impostazioni**{.ui}, sotto **Cartella dei dati**{.ui} (vedi [La cartella dei dati](settings.md#data-folder)).
+in **Impostazioni**{.ui}, nella sezione **Cartella dei dati**{.ui} (vedi [La cartella dei dati](settings.md#data-folder)).
 
 Puoi anche esportare dalla lista senza aprire la misura: fai clic destro e scegli il formato. NanoApp apre la misura, scrive il
 file e la richiude.

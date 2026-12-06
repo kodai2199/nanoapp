@@ -63,6 +63,7 @@ _SAME_MESSAGE = "the sheet shows the refusal of the data folder already, and the
 # dialog open over the window, which the off-screen platform cannot show or close.
 NOT_CLICKED: dict[str, str] = {
     "changeFolder": "opens the system's folder dialog",
+    "addFolder": "opens the system's folder dialog (the Plugins page's)",
     "windowMinimize": "would minimize the test window",
     "windowMaximize": "would change the test window's size",
     "windowClose": "would close the test window",
@@ -171,6 +172,16 @@ def _hover(window: Any, item: QQuickItem) -> None:
     while not item.isEnabled() and time.monotonic() < deadline:
         QGuiApplication.processEvents()
         time.sleep(0.02)
+
+
+def _hover_blocked(window: Any, item: QQuickItem) -> bool:
+    """A row's "more" button still off after the hover, with a menu or dialog open over its
+    window or sheet: that popup takes the pointer, so the row never shows the button."""
+    return (
+        not item.isEnabled()
+        and _shown_by_hover(item)
+        and _popups(window) > (1 if _in_overlay(item) else 0)
+    )
 
 
 def _candidates(window: Any) -> list[tuple[Candidate, QQuickItem]]:
@@ -404,8 +415,8 @@ class Visit:
                 _hover(window, item)
                 point = _spot(window, item)
             if isinstance(point, str):
-                if (
-                    point == "popup"
+                if point == "popup" or _hover_blocked(
+                    window, item
                 ):  # the view's own popup (a click's is closed before the next)
                     self.outcome[key] = "behind a popup"
                 continue  # else out of reach now: tried again in a fresh run

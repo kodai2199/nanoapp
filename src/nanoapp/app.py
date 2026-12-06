@@ -16,8 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from nanoapp_core.environments import keep_outside
 from nanoapp_core.names import system_folders
 from nanoapp_core.settings import setup_app_log
+
+from nanoapp._shipped import envs_folder, repair_zip_envs, shipped_plugins
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -207,6 +210,12 @@ class Running:
 def _release_bridges(bridges: Any) -> None:
     """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
     counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
+    if bridges.updates is not None:
+        bridges.updates.release()
+    if bridges.doctor is not None:
+        bridges.doctor.release()
+    if bridges.plugins is not None:
+        bridges.plugins.release()
     bridges.bench.release()
     bridges.runs.release()
     bridges.experiments.release()
@@ -331,6 +340,7 @@ def _create(
     from nanoapp.icons import IconProvider
 
     # The log first, so that what loading the settings finds is written down too.
+    real_start = context is None  # a given context: nothing outside it is read or asked
     if context is None:
         folders = system_folders()
         log_handler = setup_app_log(folders.logs)
@@ -360,6 +370,8 @@ def _create(
     running = Running(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
+    if real_start and bridges.updates is not None:
+        bridges.updates.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
         running._gate = _close_gate(running.window, bridges.run.gate)
     return running
@@ -377,6 +389,12 @@ def create(
     With `context` given nothing outside it is read or written. An application that exists already is
     reused. The automatic garbage collector is off until `Running.close()` (see `GC_INTERVAL_MS`).
     """
+    # An installed app's plugins are read-only files in its install: their environments go to the
+    # user's app data, registered before any bridge looks for a plugin.
+    shipped = shipped_plugins()
+    if shipped is not None:
+        keep_outside(shipped, envs_folder())
+        repair_zip_envs(shipped)
     collector = _Collector()  # before anything makes a thread
     try:
         running = _create(context, qml_dir=qml_dir, i18n_dir=i18n_dir, splash=splash)
@@ -388,9 +406,70 @@ def create(
     return running
 
 
+def _fail(text: str) -> int:
+    print(text, file=sys.stderr)
+    return 1
+
+
+def _shortcuts(rest: list[str]) -> int:
+    """`--shortcuts [remove]`: make the icons of this install, or take them away."""
+    from nanoapp import shortcuts
+
+    if rest not in ([], ["remove"]):
+        return _fail("usage: nanoapp --shortcuts [remove]")
+    system = shortcuts.system_name()
+    try:
+        if rest:
+            for path in shortcuts.remove(
+                system=system, folders=shortcuts.default_folders(system)
+            ):
+                print(f"removed {path}")
+            return 0
+        reason = shortcuts.refusal()
+        if reason:
+            return _fail(reason)
+        for path in shortcuts.make(
+            system=system,
+            launcher=shortcuts.launcher(),
+            folders=shortcuts.default_folders(system),
+        ):
+            print(f"wrote {path}")
+    except (OSError, ValueError) as error:
+        return _fail(f"shortcuts: {error}")
+    return 0
+
+
+def _commands(args: list[str]) -> int | None:
+    """The commands that need no window, run before any is made; None when `args` has none."""
+    if "--version" in args:
+        from nanoapp import __version__
+
+        print(f"NanoApp {__version__}")
+        return 0
+    if "--self-test" in args:
+        from nanoapp import selftest
+
+        def say(line: str) -> None:
+            failed = line.startswith("self-test failed")
+            print(line, file=sys.stderr if failed else sys.stdout, flush=True)
+
+        return selftest.run(out=say)
+    if "--shortcuts" in args:
+        at = args.index("--shortcuts")
+        return _shortcuts(args[at + 1 :])
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the app. `--check` loads the window and returns at once, without an event loop."""
+    """Run the app. `--check` loads the window and returns at once, without an event loop.
+
+    `--version`, `--shortcuts [remove]` and `--self-test` do their one thing and return 0, or 1 with a
+    line on stderr, before any window or application exists.
+    """
     args = list(sys.argv[1:] if argv is None else argv)
+    done = _commands(args)
+    if done is not None:
+        return done
     check = "--check" in args
     if check:
         args.remove("--check")

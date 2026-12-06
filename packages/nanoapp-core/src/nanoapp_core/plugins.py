@@ -80,7 +80,7 @@ def current_system() -> str:
 
 
 def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
-    """Return the plugins in the sub-folders of ``folders``, sorted by name.
+    """Return the plugins in the sub-folders of ``folders`` (or the folder, if a plugin), by name.
 
     A sub-folder is a plugin when its ``pyproject.toml`` has a ``[tool.nanoapp]`` table; a
     plugin that cannot be used is listed with its ``problem`` set. The plugin's code is
@@ -94,7 +94,9 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
         root = Path(root).resolve()  # workers start in the plugin folder
         if not root.is_dir():
             continue
-        for folder in sorted(root.iterdir(), key=lambda path: path.name):
+        # a folder given as itself a plugin (added from a folder, in place) is that plugin alone
+        alone = [root] if _cached(root, system) is not None else None
+        for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
             if folder.name.startswith(".") or not folder.is_dir():
                 continue
             plugin = _cached(folder, system)

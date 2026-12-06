@@ -46,6 +46,22 @@ AppDialog {
     Component.onCompleted: if (needed) open()
     onWaitingChanged: if (!waiting) late = false
 
+    // Stay: back to the bench, and an update that waited for the leave is forgotten.
+    function stay() {
+        Bench.cancelLeave()
+        Updates.cancelUpdate()
+    }
+
+    // The sheet closed from outside while a leave still waits on it (not by the leave going through):
+    // the same as Stay for the update.
+    Connections {
+        target: root
+        function onAboutToHide() {
+            if (root.needed)
+                Updates.cancelUpdate()
+        }
+    }
+
     Timer {
         objectName: "lateTimer"
         interval: root.lateAfter
@@ -133,7 +149,7 @@ AppDialog {
             visible: root.stuck || root.waiting
             text: qsTr("Stay")
             variant: "quiet"
-            onClicked: Bench.cancelLeave()
+            onClicked: root.stay()
         },
         AppButton {
             id: retry

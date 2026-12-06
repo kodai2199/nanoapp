@@ -24,8 +24,9 @@ from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.settings import plugin_folders
-from PySide6.QtCore import QObject, Qt, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 
+from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.run")
@@ -34,6 +35,11 @@ LEAVE_WAIT = (
     75.0  # longest a closing bench waits for a run to end (the core's own bound is 70)
 )
 ABANDON_REASON = "The run did not end in time and was abandoned."
+BENCH_RUNNING = (
+    "connected",
+    "connecting",
+    "preparing",
+)  # an instrument's worker is there
 OVER_GRACE = (
     10.0  # what `RunControl.close` and `abandon` may add to the wait they are given
 )
@@ -199,6 +205,18 @@ def release_feed(feed: Feed) -> None:
     feed.on_job = _nothing
 
 
+def _request_uses(request: Any, name: str, drivers: Mapping[str, str]) -> bool:
+    """True when `request` names an experiment of the plugin `name`, or picks an instrument
+    whose driver comes from it."""
+    if str(request.experiment).partition(":")[0] == name:
+        return True
+    for picks in (request.roles or {}).values():
+        for pick in picks if isinstance(picks, tuple) else (picks,):
+            if pick is not None and drivers.get(pick.channel.partition(":")[0]) == name:
+                return True
+    return False
+
+
 class RunHub:
     """The run control of the open project, and when it lives.
 
@@ -221,11 +239,20 @@ class RunHub:
         self._abandoned: Any = None
         self._ending: list[Any] = []  # let go of, but maybe still ending a run
         self._live: Any = None
+        self._folders: list[Path] = []  # the plugin folders the control was made for
         self._gate = (
             threading.Event()
         )  # set while the control made last is the one in view
         self._listeners: list[Callable[[Any, Any], None]] = []
         self._shut = False
+        # What Plugins, Experiments and Run tell each other through the hub (GUI thread):
+        self._changing: set[str] = set()  # plugins a Plugins job is changing
+        # Run's: told when that set changes, so a quit question open can follow it.
+        self.on_changing: Callable[[], None] | None = None
+        self._building: set[str] = set()  # plugins Experiments is preparing
+        self.checking: Any = None  # the request of a form check in flight (Run bridge)
+        self._retry = False  # a plugin folders change waits for the hub to go idle
+        self._retrying = False  # that retry is scheduled
 
     @property
     def control(self) -> Any:
@@ -237,6 +264,7 @@ class RunHub:
     def release(self) -> None:
         """Cut what the hub keeps to itself: the listeners and the shell (see `Bench.release`)."""
         self._listeners.clear()
+        self.on_changing = None
         self._shell = None
 
     def _set(self, control: Any) -> None:
@@ -272,6 +300,55 @@ class RunHub:
         before = self._control
         if before is None or before is not self._abandoned or self._live is None:
             return
+        self._swap(before)
+
+    def reread_plugins(self) -> bool:
+        """The plugin folders changed (a folder added or forgotten, the first Git plugin): the
+        control, which looks in the folders it was made with, is replaced by one made for the
+        present list, on the same live bench. Only while nothing goes, nothing waits in the
+        queue and no check is out (the form stays; the queue would be lost). True when it was
+        replaced; when it was not for that reason, `idle()` tries again once the hub is idle.
+        A plugin that changed inside a folder already listed needs nothing: the core reads it
+        again each time."""
+        before = self._control
+        if before is None or self._live is None or self._shut or self._shell is None:
+            return False
+        if self._plugin_folders() == self._folders:
+            self._retry = False
+            return False
+        if self.has_work():
+            self._retry = True
+            return False
+        self._retry = False
+        self._swap(before)
+        return True
+
+    def idle(self) -> None:
+        """A bridge saw the run or the queue change (GUI thread): a plugin folders change that had
+        to wait is made now when nothing goes, waits or is being checked any more."""
+        if (
+            self._retry
+            and not self._retrying
+            and not self._shut
+            and not self.has_work()
+        ):
+            self._retrying = True
+            QTimer.singleShot(0, self._reread_later)
+
+    def _reread_later(self) -> None:
+        self._retrying = False
+        if self._retry:
+            self.reread_plugins()
+
+    def _plugin_folders(self) -> list[Path]:
+        return plugin_folders(
+            self._context.folders.settings,
+            self._context.app_root,
+            shipped=shipped_plugins(),
+        )
+
+    def _swap(self, before: Any) -> None:
+        """Close `before` (queue first) and make the control and queue again."""
         self._close_queue()
         self._gate.clear()
         self._control = None
@@ -283,6 +360,136 @@ class RunHub:
         self._build(self._live)
         if self._control is None and not self.unavailable:
             self._announce(None, before)
+
+    def uses_plugin(self, name: str) -> bool:
+        """True while a run going (or ending), an entry waiting in the queue or being started,
+        or a form check in flight uses the plugin `name`: its experiment, or the driver of an
+        instrument it picked or holds. A run whose request is not known counts as using every
+        plugin."""
+        instruments = self._instruments()
+        drivers = {i.name: str(i.driver).partition(":")[0] for i in instruments}
+        held = [i.name for i in instruments if i.in_use]
+        for control in [self._control, *self._ending]:
+            if control is None:
+                continue
+            try:
+                view = control.view()
+            except Exception:
+                continue
+            if not view.busy:
+                continue
+            if view.request is None or _request_uses(view.request, name, drivers):
+                return True
+            if any(drivers.get(one) == name for one in held):
+                return True
+        if self.checking is not None and _request_uses(self.checking, name, drivers):
+            return True
+        queue = self.queue
+        if queue is not None:
+            if self._queue_starting():
+                return True  # the entry popped is not known yet
+            try:
+                entries = queue.view().entries
+            except Exception:
+                log.exception("The run queue was not read")
+                return False
+            for entry in entries:
+                if entry.request is not None and _request_uses(
+                    entry.request, name, drivers
+                ):
+                    return True
+        return False
+
+    def bench_uses_plugin(self, name: str) -> bool:
+        """True while an instrument of the open project's live bench, whose driver comes from the
+        plugin `name`, is connected (or connecting): its worker runs in the plugin's environment."""
+        return any(
+            str(i.driver).partition(":")[0] == name and i.state in BENCH_RUNNING
+            for i in self._instruments()
+        )
+
+    def _queue_starting(self) -> bool:
+        """The queue is checking or starting an entry it popped (`RunQueue.starting`)."""
+        try:
+            return bool(getattr(self.queue, "starting", False))
+        except Exception:
+            log.exception("The run queue was not read")
+            return True
+
+    def has_work(self) -> bool:
+        """True while a run goes (or ends), an entry waits in the queue or is being started, or a
+        form check is out: the app may not be replaced then."""
+        if self.active_runs() or self.checking is not None:
+            return True
+        queue = self.queue
+        if queue is None:
+            return False
+        if self._queue_starting():
+            return True
+        try:
+            return bool(queue.view().entries)
+        except Exception:
+            log.exception("The run queue was not read")
+            return True  # not knowing, it says yes
+
+    # Plugin changes and builds, one place for the three bridges.
+
+    def set_changing(self, name: str, on: bool) -> None:
+        """Plugins starts (`on`) or ends a job that changes the plugin `name`."""
+        (self._changing.add if on else self._changing.discard)(name)
+        if self.on_changing is not None:
+            try:
+                self.on_changing()
+            except Exception:
+                log.exception("A run hub listener failed")
+
+    def changing_names(self) -> list[str]:
+        """The plugins a Plugins job is changing now."""
+        return sorted(self._changing)
+
+    def changing(self, name: str) -> bool:
+        return name in self._changing
+
+    def set_building(self, name: str, on: bool) -> None:
+        """Experiments starts (`on`) or ends building the environment of the plugin `name`."""
+        (self._building.add if on else self._building.discard)(name)
+
+    def building(self, name: str) -> bool:
+        return name in self._building
+
+    def changing_for(self, request: Any) -> str:
+        """The name of a plugin being changed that `request` uses ("" when none)."""
+        if not self._changing:
+            return ""
+        drivers = {i.name: str(i.driver).partition(":")[0] for i in self._instruments()}
+        return next(
+            (n for n in sorted(self._changing) if _request_uses(request, n, drivers)),
+            "",
+        )
+
+    def queue_changing(self) -> str:
+        """The name of a plugin being changed that an entry of the queue uses ("" when none)."""
+        queue = self.queue
+        if not self._changing or queue is None:
+            return ""
+        try:
+            entries = queue.view().entries
+        except Exception:
+            log.exception("The run queue was not read")
+            return ""
+        for entry in entries:
+            if entry.request is not None:
+                found = self.changing_for(entry.request)
+                if found:
+                    return found
+        return ""
+
+    def _instruments(self) -> tuple[Any, ...]:
+        """The instruments the live bench shows (none when it cannot say)."""
+        try:
+            return tuple(self._live.view().instruments) if self._live else ()
+        except Exception:
+            return ()
 
     def _build(self, live: Any) -> None:
         if self._shut:
@@ -296,7 +503,8 @@ class RunHub:
         if user is None or not project:
             return
         self.unavailable = ""
-        folders = plugin_folders(self._context.folders.settings, self._context.app_root)
+        folders = self._plugin_folders()
+        self._folders = folders
         project_folder = user.folder / project
         who = {"folder": user.folder.name, "name": user.settings.name}
 

@@ -29,6 +29,8 @@ AppDialog {
     readonly property bool running: root.facts.running === true
     readonly property int waiting: root.facts.waiting ?? 0
     readonly property var heldRows: root.facts.held ?? []
+// The plugin a Git job is changing while the window is being closed ("" when none).
+readonly property string changing: root.facts.changing ?? ""
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
     // The entries of the roles the run uses that hold a channel (each place of a list role), with the readings going down.
     readonly property var used: Run.usedRoles.map(name => Bench.roles.filter(item => item.role === name || item.name === name)).reduce((all, entries) => all.concat(entries), []).filter(item => item.channel !== "")
@@ -83,12 +85,18 @@ AppDialog {
             root.focusFirst()
         }
     }
+    // Stay: the project stays as it is, and so does an update that waited for the answer.
+    function stay() {
+        Run.leaveStay()
+        Updates.cancelUpdate()
+    }
+
     // Esc closes the sheet while it asks: that is Stay.
     Connections {
         target: root
         function onAboutToHide() {
             if (Run.leaving === "asking")
-                Run.leaveStay()
+                root.stay()
         }
         function onClosed() {
             root.behindOpen = false
@@ -124,6 +132,13 @@ AppDialog {
         objectName: "leavingQueueOn"
         visible: root.asking && !root.running && root.facts.queueOn === true
         text: ExperimentWords.leaveQueueOn()
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leavingChanging"
+        visible: root.asking && root.changing !== ""
+        text: ExperimentWords.leaveChanging(root.changing)
         wrap: true
         Layout.fillWidth: true
     }
@@ -233,12 +248,12 @@ AppDialog {
             objectName: "leavingStay"
             visible: root.asking
             text: qsTr("Stay")
-            onClicked: Run.leaveStay()
+            onClicked: root.stay()
         },
         AppButton {
             objectName: "leavingConfirm"
             visible: root.asking
-            text: ExperimentWords.leaveConfirm(root.running)
+            text: ExperimentWords.leaveConfirm(root.running, root.changing !== "")
             variant: "accent"
             onClicked: Run.leaveConfirm()
         },

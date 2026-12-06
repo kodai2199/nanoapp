@@ -306,6 +306,7 @@ class Queue(Bridge):
             self._apply(queue.view())
         except Exception:
             log.exception("The queue view was not read")
+        self._hub.idle()
 
     def _apply(self, view: Any) -> None:
         if view is None:
@@ -464,7 +465,19 @@ class Queue(Bridge):
         request = self._run.present_request()
         if request is None:
             self._refuse(action, "no-experiment")
+            return None
+        changing = self._hub.changing_for(request)
+        if changing:
+            self._refuse(action, "plugin-changing", [changing])
+            return None
         return request
+
+    def _changing(self, action: str) -> bool:
+        """True (and refused) while a plugin an entry of the queue uses is being changed."""
+        name = self._hub.queue_changing()
+        if name:
+            self._refuse(action, "plugin-changing", [name])
+        return bool(name)
 
     @Slot()
     def add(self) -> None:
@@ -609,7 +622,7 @@ class Queue(Bridge):
     def run(self) -> None:
         """Switch the queue on: it starts the first entry now, or when the going run ends."""
         queue = self._ready("run")
-        if queue is not None:
+        if queue is not None and not self._changing("run"):
             self._submit("run", None, queue.run)
 
     @Slot(bool)
@@ -625,7 +638,7 @@ class Queue(Bridge):
     def proceed(self) -> None:
         """After a hold: look at the bench again and go on with the next entry."""
         queue = self._ready("proceed")
-        if queue is not None:
+        if queue is not None and not self._changing("proceed"):
             self._submit("proceed", None, queue.proceed)
 
     def _direct(self, action: str, entry_id: int, call: Callable[[Any], None]) -> None:

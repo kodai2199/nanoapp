@@ -27,6 +27,7 @@ AppAvatar 1.0 AppAvatar.qml
 AppKey 1.0 AppKey.qml
 AppKeys 1.0 AppKeys.qml
 AppTag 1.0 AppTag.qml
+AppPluginRow 1.0 AppPluginRow.qml
 AppSidebar 1.0 AppSidebar.qml
 AppNavItem 1.0 AppNavItem.qml
 AppNavLabel 1.0 AppNavLabel.qml

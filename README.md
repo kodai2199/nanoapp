@@ -9,6 +9,37 @@ NanoApp is being rewritten from an older Tkinter app and is not ready for the la
 written down before the code: see [`specs/`](specs/), starting with `constitution.html`, `tech_stack.html`
 and `roadmap.html` (open them in a browser).
 
+## Install
+
+One line installs NanoApp with its own Python and an icon, and starts it. It needs no administrator rights and changes
+nothing outside your own folders. Run the same line again to repair or update.
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/kodai2199/nanoapp/master/install.ps1 | iex"
+```
+
+macOS and Linux:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/kodai2199/nanoapp/master/install.sh | sh
+```
+
+`NANOAPP_VERSION=0.7.0` (set it first on Windows) installs that release instead of the newest.
+
+The [release page](https://github.com/kodai2199/nanoapp/releases/latest) also has:
+
+- an installer to double-click, for whoever would rather not paste a line: `NanoApp-Setup.exe` (Windows),
+  `Install-NanoApp-macos.zip` with `Install NanoApp.command` inside (macOS) and `install-nanoapp.sh` (Linux);
+- a zip per system (`NanoApp-<version>-windows.zip`, `-macos.zip`, `-linux.zip`) to unpack anywhere: it carries its own Python
+  and runs with no network.
+
+The installers and zips are not signed: Windows shows "Windows protected your PC" (More info, Run anyway) and macOS asks
+you to right-click and choose Open the first time. Package managers: `winget install NanoApp` (Windows),
+`brew install kodai2199/nanoapp/nanoapp` then `nanoapp --shortcuts` (macOS), the AUR package `nanoapp-bin` (Arch Linux).
+The guide's page "Install and update" (`guide/en/use/install.md`) says more, with updating and uninstalling.
+
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/); it downloads Python by itself.

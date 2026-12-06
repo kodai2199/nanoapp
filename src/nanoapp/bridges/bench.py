@@ -36,6 +36,7 @@ from nanoapp_core.live import (
 from nanoapp_core.settings import instruments_path, plugin_folders
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 
+from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.base import Bridge, reason
@@ -1131,7 +1132,11 @@ class Bench(Bridge):
         def work(job: _Job) -> Any:
             job.names = _file_names(names_path)
             found = plugins_module.find(
-                plugin_folders(context.folders.settings, context.app_root)
+                plugin_folders(
+                    context.folders.settings,
+                    context.app_root,
+                    shipped=shipped_plugins(),
+                )
             )
             live = factory(
                 instruments_path=names_path,

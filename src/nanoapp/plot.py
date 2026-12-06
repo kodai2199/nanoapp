@@ -1,8 +1,9 @@
-"""The points of one plot, and the thinned line Qt Graphs draws from them (M6, F11).
+"""The points of one plot, and the thinned line Qt Quick Shapes draw from them (M6, F11).
 
-`PlotFeed` keeps every point of one (x, y) pair. Qt Graphs gets only the smallest and largest y of
-each pixel column of the present plot width (see `plotmath.thin`), at most ten times a second; the
-axes, ticks and the reading under the cursor are worked out here and drawn by `AppPlot.qml`.
+`PlotFeed` keeps every point of one (x, y) pair. The line is only the smallest and largest y of
+each pixel column of the present plot width (see `plotmath.thin`), at most ten times a second,
+handed to `AppPlot.qml` as pixel `paths`; the axes, ticks and the reading under the cursor are
+worked out here and drawn there.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from typing import Any, NamedTuple
 
 import shiboken6
 from PySide6.QtCore import Property, QObject, QPointF, QTimer, Signal, Slot
-from PySide6.QtGraphs import QLineSeries
 from PySide6.QtQml import qmlRegisterType
 
 from nanoapp.mapfeed import MapFeed
@@ -67,7 +67,8 @@ class PlotFeed(QObject):
     the line yet), `xTitle`/`yTitle` ("Vg (V)", "Ids (µA)"), `xTicks`/`yTicks` (`{at: 0..1, label}`),
     `xRange`/`yRange` ([lo, hi] of the axes, in the drawn space: log10 of |y| on a log axis),
     `marks` (`{x, y}` fractions of the drawn points, only while few), `dropped` (points not drawn:
-    not a number, and on a log axis also zeros), `worstMs` (the slowest update of the line).
+    not a number, and on a log axis also zeros), `worstMs` (the slowest update of the line),
+    `paths` (the line in pixels of the plot area, y down: one list of points for each unbroken run).
     Writable: `xName`, `xUnit`, `yName`, `yUnit`, `logY`.
     """
 
@@ -77,6 +78,7 @@ class PlotFeed(QObject):
     logYChanged = Signal()
     logXChanged = Signal()
     droppedChanged = Signal()
+    pathsChanged = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -98,6 +100,8 @@ class PlotFeed(QObject):
         self._xmax = self._ymax = -math.inf
         self._fixed: tuple[float, float] | None = None
         self._columns = 800
+        self._height = 400
+        self._paths: list[list[QPointF]] = []
         self._series: Any = None
         self._thinner: Thinner | None = None
         self._fed = 0
@@ -172,9 +176,10 @@ class PlotFeed(QObject):
         self.droppedChanged.emit()
         self._schedule()
 
-    @Slot(QLineSeries)
+    @Slot(QObject)
     def attach(self, series: Any) -> None:
-        """Feed this Qt Graphs line series (anything with `replace(list of QPointF)`)."""
+        """Draw for this item: a Shape reads `paths`; one with `replace(list of QPointF)` also gets the
+        thinned points, in data space."""
         self._series = series
         self._thinner = None
         if series is not None and self._xs:
@@ -187,6 +192,13 @@ class PlotFeed(QObject):
         columns = max(10, int(pixels))
         if columns != self._columns:
             self._columns = columns
+            self._schedule()
+
+    @Slot(int)
+    def setHeight(self, pixels: int) -> None:
+        height = max(10, int(pixels))
+        if height != self._height:
+            self._height = height
             self._schedule()
 
     @Slot(float, float)
@@ -232,15 +244,39 @@ class PlotFeed(QObject):
         if self._series is not None and not shiboken6.isValid(self._series):
             self._series = None  # its window is gone
         if self._series is not None:
-            points = [QPointF(x, y) for x, y in zip(*self._line)]
-            if points:
-                self._series.replace(points)
-            elif hasattr(self._series, "clear"):
-                self._series.clear()
+            replace = getattr(self._series, "replace", None)
+            if replace is not None:
+                points = [QPointF(x, y) for x, y in zip(*self._line)]
+                if points:
+                    replace(points)
+                elif hasattr(self._series, "clear"):
+                    self._series.clear()
+        self._paths = self._pixel_paths(xr, self._yrange())
+        self.pathsChanged.emit()
         self._marks = self._make_marks(xr)
         self._last_flush = time.monotonic()
         self.axesChanged.emit()
         self._worst = max(self._worst, (time.perf_counter() - began) * 1000)
+
+    def _pixel_paths(
+        self, xr: tuple[float, float], yr: tuple[float, float]
+    ) -> list[list[QPointF]]:
+        """The thinned line in pixels of the plot area (y down), cut into runs at a point that is
+        not a number."""
+        width, height = float(self._columns), float(self._height)
+        sx = width / ((xr[1] - xr[0]) or 1.0)
+        sy = height / ((yr[1] - yr[0]) or 1.0)
+        paths: list[list[QPointF]] = []
+        run: list[QPointF] = []
+        for x, y in zip(*self._line):
+            if math.isfinite(x) and math.isfinite(y):
+                run.append(QPointF((x - xr[0]) * sx, height - (y - yr[0]) * sy))
+            elif run:
+                paths.append(run)
+                run = []
+        if run:
+            paths.append(run)
+        return paths
 
     def _make_marks(self, xr: tuple[float, float]) -> list[dict[str, float]]:
         xs, ys = self._line
@@ -319,6 +355,10 @@ class PlotFeed(QObject):
     @Property(int, notify=countChanged)
     def count(self) -> int:
         return len(self._xs)
+
+    @Property("QVariantList", notify=pathsChanged)
+    def paths(self) -> list[list[QPointF]]:
+        return self._paths
 
     @Property(int, notify=axesChanged)
     def drawn(self) -> int:

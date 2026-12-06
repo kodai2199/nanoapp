@@ -6,7 +6,8 @@ finds. Each one has a form of values and a plot.
 NanoApp comes with two experiments, the transfer curve and the IV curve, and with an instrument model, the simulated source
 meter. They are plugins in the `plugins` folder of NanoApp itself, the first entry under **Plugins are looked for in**{.ui} at the
 bottom of the Experiments screen. Plugins you add go in the `plugins` folder of your settings folder, the second entry. NanoApp
-lists only the folders that exist.
+lists only the folders that exist. To add, update or hide plugins without handling a folder yourself, use **Settings**{.ui}, **Plugins**{.ui}
+(see [Plugins in Settings](plugins.md)).
 
 ## Choose an experiment {#choose}
 

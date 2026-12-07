@@ -244,8 +244,8 @@ def _only(table: Mapping, allowed: tuple[str, ...], where: str, source: str) -> 
 
 # The two files of the app: the instruments of this PC and the channels and limits of a project.
 
-FORMAT = 2  # project file: 2 when a role holds a list of channels, 1 otherwise
-FORMATS = (1, 2)  # the ones read
+FORMAT = 2  # the project file's; the instruments file says 1 (`INSTRUMENTS_FORMAT`)
+INSTRUMENTS_FORMAT = 1
 DAMAGED_SUFFIX = ".damaged"
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
@@ -341,7 +341,7 @@ def load_project(path: Path) -> ProjectBench:
     return _project_from(data, str(path))
 
 
-def _format(data: Mapping, source: str, allowed: tuple[int, ...] = (1,)) -> int:
+def _format(data: Mapping, source: str, allowed: tuple[int, ...]) -> int:
     value = data.get("format")
     if isinstance(value, bool) or value not in allowed:
         wanted = " or ".join(str(n) for n in allowed)
@@ -360,7 +360,7 @@ def _instrument_name(name: str, where: str, source: str) -> str:
 
 def _instruments_from(data: Mapping, source: str) -> dict[str, Instrument]:
     _only(data, _INSTRUMENTS_KEYS, "the file", source)
-    _format(data, source)
+    _format(data, source, (INSTRUMENTS_FORMAT,))
     raw_all = _table(data.get("instruments", {}), "instruments", source)
     taken: dict[str, str] = {}  # lower case name or alias -> where it was first used
 
@@ -395,7 +395,7 @@ def _instruments_from(data: Mapping, source: str) -> dict[str, Instrument]:
 
 def _project_from(data: Mapping, source: str) -> ProjectBench:
     _only(data, _PROJECT_KEYS, "the file", source)
-    version = _format(data, source, FORMATS)
+    _format(data, source, (FORMAT,))
     raw_all = _table(data.get("roles", {}), "roles", source)
     roles: dict[str, ProjectRole] = {}
     for role, raw in raw_all.items():
@@ -410,10 +410,6 @@ def _project_from(data: Mapping, source: str) -> ProjectBench:
         limits = _role_limits(raw.get("limits", {}), where, source)
         channels = ()
         if "channels" in raw:
-            if version < 2:
-                raise BenchError(
-                    f"{source}: {where}.channels needs format = 2 (a list of channels)"
-                )
             if "channel" in raw or "limits" in raw:
                 raise BenchError(
                     f"{source}: {where} has channels, so it has no channel or "
@@ -598,7 +594,7 @@ def seed_project(target: Path, candidates: Sequence[Path]) -> Path | None:
 def save_instruments(path: Path, instruments: Mapping[str, Instrument]) -> None:
     """Write ``instruments.toml`` whole or not at all; the folder is made if missing."""
     path = Path(path)
-    blocks = ["format = 1\n"]
+    blocks = [f"format = {INSTRUMENTS_FORMAT}\n"]
     for name, item in instruments.items():
         if item.name != name:
             raise BenchError(
@@ -647,11 +643,7 @@ def _empty_list(entry: ProjectRole) -> bool:
 
 
 def _project_text(path: Path, project: ProjectBench) -> str:
-    # format 2 only when a role holds a list: an older app still reads the rest
-    listed = any(
-        entry.channels or _empty_list(entry) for entry in project.roles.values()
-    )
-    blocks = [f"format = {2 if listed else 1}\n"]
+    blocks = [f"format = {FORMAT}\n"]
     for role, entry in project.roles.items():
         where = f"roles.{ascii(role)[1:-1]}"
         lines = [f"[roles.{_key(_utf8(role, path, where))}]"]

@@ -40,11 +40,6 @@ class Hello:
     entry: str
 
 
-# Protocol 3 is this SDK's; 2 is the one plugins built with SDK 0.5 speak (format 1
-# manifests, `start` without `roles`).
-PROTOCOLS = (2, 3, _protocol.PROTOCOL)
-
-
 def worker_command(python: Path, entry: str) -> list[str]:
     """The command line that runs `entry` as a worker in the environment of `python`."""
     return [str(python), "-m", "nanoapp_sdk", "worker", entry]
@@ -119,7 +114,7 @@ class WorkerProcess:
 
     @property
     def protocol(self) -> int | None:
-        """The protocol the worker said it speaks (2 or 3); None before its hello."""
+        """The protocol the worker said it speaks; None before its hello."""
         return None if self._hello is None else self._hello.protocol
 
     @property
@@ -208,12 +203,13 @@ class WorkerProcess:
     def _accept_hello(self) -> Hello:
         params = self._hello_params or {}
         protocol = params.get("protocol")
-        if protocol not in PROTOCOLS:
+        if protocol != _protocol.PROTOCOL:
             self.kill()
             raise WorkerRefused(
                 f"{self.name}: speaks protocol {protocol} (SDK {params.get('sdk')}), "
-                f"this app speaks protocol {_protocol.PROTOCOL} "
-                f"(and {PROTOCOLS[0]}, for plugins built before it)"
+                f"this app speaks protocol {_protocol.PROTOCOL}: the plugin's "
+                "environment must be rebuilt with the current SDK "
+                "(the app rebuilds it when it prepares the plugin again)"
             )
         try:
             self._hello = Hello(

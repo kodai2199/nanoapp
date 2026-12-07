@@ -146,7 +146,7 @@ def test_the_title_says_simulated_when_any_instrument_is(tmp_path, figures) -> N
     for name, instruments, expected in (
         ("a", both, True),
         ("b", [{"name": "smu1", "simulated": False}], False),
-        ("c", [{"name": "smu1"}], False),  # an older record says nothing
+        ("c", [{"name": "smu1"}], False),  # no flag, not simulated
         ("d", None, False),
     ):
         folder = make(tmp_path / name, plots=plots, instruments=instruments)

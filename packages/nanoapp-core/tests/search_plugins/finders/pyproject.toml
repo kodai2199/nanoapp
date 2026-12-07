@@ -28,64 +28,104 @@ entries = [
 [[tool.nanoapp.declared]]
 entry = "finders:Pair"
 kind = "driver"
+format = 2
 name = "Pair finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 discover = true
 
 [[tool.nanoapp.declared]]
 entry = "finders:Bare"
 kind = "driver"
+format = 2
 name = "Bare finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 discover = true
 
 [[tool.nanoapp.declared]]
 entry = "finders:Empty"
 kind = "driver"
+format = 2
 name = "Empty finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 discover = true
 
 [[tool.nanoapp.declared]]
 entry = "finders:Sleeper"
 kind = "driver"
+format = 2
 name = "Sleeping finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 discover = true
 
 [[tool.nanoapp.declared]]
 entry = "finders:Raiser"
 kind = "driver"
+format = 2
 name = "Raising finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 discover = true
 
 [[tool.nanoapp.declared]]
 entry = "finders:Crasher"
 kind = "driver"
+format = 2
 name = "Crashing finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 discover = true
 
 [[tool.nanoapp.declared]]
 entry = "finders:Plain"
 kind = "driver"
+format = 2
 name = "Plain driver"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 
 [[tool.nanoapp.declared]]
 entry = "finders:Pretend"
 kind = "driver"
+format = 2
 name = "Pretend finder"
-kinds = ["SourceMeter"]
-channels = ["a"]
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+]
+channels = [
+  { name = "a", kinds = ["SourceMeter"] },
+]
 simulated = true
 discover = true
 # <<< nanoapp

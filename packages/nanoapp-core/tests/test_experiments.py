@@ -38,6 +38,7 @@ PARAMETERS = [
 
 def declare(ref: str, name: str, roles, parameters=()) -> dict:
     return {
+        "format": manifest.FORMAT,
         "entry": ref,
         "kind": "experiment",
         "name": name,
@@ -339,7 +340,14 @@ def test_a_plugin_without_a_built_environment_is_preparing(tmp_path) -> None:
 
 
 def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
-    block = {"entry": "m:d", "kind": "driver", "name": "D", "kinds": [], "channels": []}
+    block = {
+        "format": manifest.FORMAT,
+        "entry": "m:d",
+        "kind": "driver",
+        "name": "D",
+        "kinds": [],
+        "channels": [],
+    }
     make(tmp_path, "drv", [block])
     assert offers([tmp_path], None, prepared=lambda _: True) == []
 

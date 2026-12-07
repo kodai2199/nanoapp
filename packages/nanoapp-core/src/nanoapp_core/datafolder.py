@@ -71,9 +71,7 @@ class Settings:
             "last_project": self.last_project,
             "export_after_run": list(self.export_after_run),
         }
-        if (
-            self.other_language is not None
-        ):  # absent until one is chosen, in older files
+        if self.other_language is not None:  # absent until one is chosen
             data["other_language"] = self.other_language
         return data
 
@@ -81,8 +79,8 @@ class Settings:
     def from_json(cls, data: Mapping, *, name: str) -> Settings:
         """Read ``data``; a bad or missing field falls back alone to its default.
 
-        ``name`` is the default for the name (the folder's). A missing field is silent,
-        since an older settings may lack newer fields; one warning lists the invalid ones.
+        ``name`` is the default for the name (the folder's). A missing field is silent
+        (the person never set it); one warning lists the invalid ones.
         """
         default = cls(name=name)
         bad: list[str] = []

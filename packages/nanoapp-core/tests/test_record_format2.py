@@ -166,29 +166,31 @@ def test_a_record_that_is_not_format_2_is_refused(found: object) -> None:
     assert error.value.found == found and isinstance(error.value, ValueError)
 
 
-def test_an_older_record_says_it_is_from_an_older_development_version() -> None:
-    with pytest.raises(RecordFormatError, match="older development version"):
+def test_a_record_of_any_other_format_says_it_is_from_another_development_version() -> (
+    None
+):
+    with pytest.raises(RecordFormatError, match="another development version"):
         read_record({"format": 1, "started": STARTED})
-    with pytest.raises(RecordFormatError, match="older development version"):
+    with pytest.raises(RecordFormatError, match="another development version"):
         read_record({"started": STARTED})
-    with pytest.raises(RecordFormatError, match="newer NanoApp"):
+    with pytest.raises(RecordFormatError, match="another development version"):
         read_record({"format": 3, "started": STARTED})
 
 
-def test_an_older_run_is_not_opened_listed_tidied_or_read_for_values(
+def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
     tmp_path: Path,
 ) -> None:
     user = tmp_path / "Giulio"
     old = put(user / "Graphene", "old", record2(format=1))
     put(user / "Graphene", "new", record2())
     before = snapshot(old)
-    with pytest.raises(RecordFormatError, match="older development version"):
+    with pytest.raises(RecordFormatError, match="another development version"):
         open_run(old)
     with pytest.raises(Refused) as refused:
         edit_run(old, name="x", sample="chip 4", notes="", active=())
     assert refused.value.code == "unreadable"
-    assert "older development version" in str(refused.value)
-    with pytest.raises(ValueError, match="older development version"):
+    assert "another development version" in str(refused.value)
+    with pytest.raises(ValueError, match="another development version"):
         set_notes(old, "again")
     # the list leaves it out, as it does any record it cannot read; the other shows
     assert [s.folder.name for s in DataFolder(tmp_path).runs(user)] == ["new"]

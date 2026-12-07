@@ -205,7 +205,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
     what happened and rewrites run.json. A finished run whose journal was never sealed is
     sealed, keeping its state. An active run is returned as is. Raises FileNotFoundError
     for a folder without run.json and RecordFormatError for a record that is not in
-    format 2 (newer, or from an older development version).
+    format 2 (it is from another development version).
     """
     folder = Path(folder)
     path = folder / RUN_FILE

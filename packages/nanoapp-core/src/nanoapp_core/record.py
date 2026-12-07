@@ -121,7 +121,7 @@ class Bench:
 
     @property
     def simulated(self) -> bool:
-        """Whether any instrument only pretended (older records say nothing)."""
+        """Whether any instrument only pretended."""
         return any(
             isinstance(item, Mapping) and item.get("simulated") is True
             for item in self.instruments
@@ -251,22 +251,15 @@ class Record:
 
 
 class RecordFormatError(ValueError):
-    """The record is not in the format this version reads (``found`` is the format it says)."""
+    """A record not in the format this version reads (``found`` is the format it says)."""
 
     def __init__(self, found: object) -> None:
         self.found = found
-        if isinstance(found, int) and found > RECORD_FORMAT:
-            text = (
-                f"This run was saved by a newer NanoApp (record format {found}); "
-                f"this version reads format {RECORD_FORMAT}. Update NanoApp to open it."
-            )
-        else:
-            text = (
-                "This run was written by an older development version of NanoApp "
-                f"(record format {found if found is not None else 'unknown'}); "
-                f"this version reads format {RECORD_FORMAT} only."
-            )
-        super().__init__(text)
+        super().__init__(
+            "This run was written by another development version of NanoApp "
+            f"(record format {found if found is not None else 'unknown'}); "
+            f"this version reads format {RECORD_FORMAT} only."
+        )
 
 
 def check_format(data: Mapping) -> None:

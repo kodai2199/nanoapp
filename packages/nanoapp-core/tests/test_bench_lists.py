@@ -53,13 +53,6 @@ def test_list_role_is_read(tmp_path):
     assert read.roles["lockin"].channels == ()
 
 
-def test_format_one_is_still_read_and_has_no_lists(tmp_path):
-    read = project(tmp_path, 'format = 1\n[roles.a]\nchannel = "m:a"\n')
-    assert read.roles["a"].channel == "m:a"
-    with pytest.raises(bench.BenchError, match="channels"):
-        project(tmp_path, "format = 1\n" + LIST.split("\n", 2)[2])
-
-
 def test_empty_list_and_optional_without_channel(tmp_path):
     read = project(
         tmp_path, "format = 2\n[roles.sources]\nchannels = []\n[roles.meter]\n"
@@ -131,14 +124,14 @@ def test_compose_keeps_a_list_channel_whose_instrument_is_missing(tmp_path):
     assert composed.missing == {"sources[1]": "smu1"}
 
 
-def test_format_two_only_when_a_list_is_written(tmp_path):
+def test_the_project_file_is_always_written_in_the_current_format(tmp_path):
     path = tmp_path / "out" / "bench.toml"
     plain = bench.ProjectBench({"a": bench.ProjectRole("m:a", {"max_voltage": 1.0})})
     bench.save_project(path, plain)
-    assert path.read_text().startswith("format = 1\n")
+    assert path.read_text().startswith(f"format = {bench.FORMAT}\n")
     listed = bench.load_project(_write(tmp_path, LIST))
     bench.save_project(path, listed)
-    assert path.read_text().startswith("format = 2\n")
+    assert path.read_text().startswith(f"format = {bench.FORMAT}\n")
     assert bench.load_project(path) == listed
 
 

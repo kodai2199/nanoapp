@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.export import export_run_list
-from nanoapp_core.record import LOG, RUN_FILE, read_json, write_json
+from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE, read_json, write_json
 from nanoapp_core.datafolder import DataFolder, last_values, set_notes
 
 
 def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve", **kw):
     data = {
-        "format": 2,
+        "format": RECORD_FORMAT,
         "run": "r1",
         "name": "S12",
         "sample": "chip 4",
@@ -154,9 +154,15 @@ def test_last_values_does_not_look_in_subprojects_or_at_broken_records(
     (project / "bad" / RUN_FILE).write_text("{", encoding="utf-8")
     put(
         project / "nostart",
-        {"format": 2, "made_by": {"kind": "experiment", "name": "Transfer curve"}},
+        {
+            "format": RECORD_FORMAT,
+            "made_by": {"kind": "experiment", "name": "Transfer curve"},
+        },
     )
-    put(project / "noexp", {"format": 2, "started": "2027-01-01T00:00:00.000+00:00"})
+    put(
+        project / "noexp",
+        {"format": RECORD_FORMAT, "started": "2027-01-01T00:00:00.000+00:00"},
+    )
     assert last_values(project, "Transfer curve") is None
     put(project / "good", record("2026-01-01T00:00:00.000+00:00", sample=None))
     assert last_values(project, "Transfer curve") == {
@@ -243,10 +249,10 @@ def test_an_interrupted_run_is_completed_then_its_notes_are_written(tmp_path) ->
     assert sorted(p.name for p in folder.iterdir() if p.name.startswith(".")) == []
 
 
-def test_an_interrupted_run_with_a_newer_format_is_refused_untouched(tmp_path) -> None:
+def test_an_interrupted_run_of_another_format_is_refused_untouched(tmp_path) -> None:
     folder = put(tmp_path / "g" / "r", running(format=999))
     before = (folder / RUN_FILE).read_bytes()
-    with pytest.raises(ValueError, match="newer"):
+    with pytest.raises(ValueError, match="another development version"):
         set_notes(folder, "x")
     assert (folder / RUN_FILE).read_bytes() == before
 

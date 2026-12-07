@@ -118,7 +118,7 @@ def test_the_documented_shape_of_both_files(tmp_path):
         ProjectBench({"gate": role("smu1:a", max_voltage=25.0, max_step=1.0)}),
     )
     assert text(tmp_path / "b.toml") == (
-        'format = 1\n\n[roles.gate]\nchannel = "smu1:a"\n\n[roles.gate.limits]\n'
+        'format = 2\n\n[roles.gate]\nchannel = "smu1:a"\n\n[roles.gate.limits]\n'
         "max_voltage = 25.0\nmax_step = 1.0\n"
     )
 
@@ -126,7 +126,7 @@ def test_the_documented_shape_of_both_files(tmp_path):
 def test_a_file_written_by_hand_loads(tmp_path):
     path = tmp_path / "bench.toml"
     path.write_text(
-        'format = 1\n[roles.gate]\nchannel = "smu1:a"\n[roles.gate.limits]\n'
+        'format = 2\n[roles.gate]\nchannel = "smu1:a"\n[roles.gate.limits]\n'
         "max_voltage = 25\nmax_step = 1\n[roles.only_limits.limits]\nmax_voltage = 2\n",
         encoding="utf-8",
     )
@@ -212,44 +212,46 @@ def test_instruments_file_refusals(tmp_path, body, words):
 @pytest.mark.parametrize(
     "body, words",
     [
-        ("format = 1\nextra = 1\n", ("extra",)),
-        ("format = 1\n[roles.gate]\ncolour = 1\n", ("colour", "roles.gate")),
-        ("format = 1\n[roles.gate.limits.deep]\nx = 1\n", ("roles.gate.limits.deep",)),
-        ("format = 1\ninstruments = {}\n", ("instruments",)),
+        ("format = 2\nextra = 1\n", ("extra",)),
+        ("format = 2\n[roles.gate]\ncolour = 1\n", ("colour", "roles.gate")),
+        ("format = 2\n[roles.gate.limits.deep]\nx = 1\n", ("roles.gate.limits.deep",)),
+        ("format = 2\ninstruments = {}\n", ("instruments",)),
         ("format = 0\n", ("format",)),
         ("", ("format",)),
-        ("format = 1\n[roles.gate]\nchannel = 1\n", ("roles.gate.channel",)),
-        ("format = 1\n[roles.gate]\nchannel = [1]\n", ("roles.gate.channel",)),
-        ('format = 1\n[roles.gate]\nchannel = ""\n', ("roles.gate.channel",)),
-        ('format = 1\n[roles.gate]\nchannel = "smu1:"\n', ("roles.gate.channel",)),
-        ('format = 1\n[roles.gate]\nchannel = ":a"\n', ("roles.gate.channel",)),
-        ('format = 1\n[roles.gate]\nchannel = "bad name:a"\n', ("roles.gate.channel",)),
+        ("format = 2\n[roles.gate]\nchannel = 1\n", ("roles.gate.channel",)),
+        ("format = 2\n[roles.gate]\nchannel = [1]\n", ("roles.gate.channel",)),
+        ('format = 2\n[roles.gate]\nchannel = ""\n', ("roles.gate.channel",)),
+        ('format = 2\n[roles.gate]\nchannel = "smu1:"\n', ("roles.gate.channel",)),
+        ('format = 2\n[roles.gate]\nchannel = ":a"\n', ("roles.gate.channel",)),
+        ('format = 2\n[roles.gate]\nchannel = "bad name:a"\n', ("roles.gate.channel",)),
         (
-            "format = 1\n[roles.gate.limits]\nmax_voltage = -1\n",
+            "format = 2\n[roles.gate.limits]\nmax_voltage = -1\n",
             ("roles.gate.limits.max_voltage",),
         ),
         (
-            "format = 1\n[roles.gate.limits]\nmax_step = 0\n",
+            "format = 2\n[roles.gate.limits]\nmax_step = 0\n",
             ("roles.gate.limits.max_step",),
         ),
         (
-            "format = 1\n[roles.gate.limits]\nmax_voltage = inf\n",
+            "format = 2\n[roles.gate.limits]\nmax_voltage = inf\n",
             ("roles.gate.limits.max_voltage",),
         ),
         (
-            "format = 1\n[roles.gate.limits]\nmax_voltage = nan\n",
+            "format = 2\n[roles.gate.limits]\nmax_voltage = nan\n",
             ("roles.gate.limits.max_voltage",),
         ),
         (
-            'format = 1\n[roles.gate.limits]\nmax_voltage = "5"\n',
+            'format = 2\n[roles.gate.limits]\nmax_voltage = "5"\n',
             ("roles.gate.limits.max_voltage",),
         ),
         (
-            "format = 1\n[roles.gate.limits]\nmax_voltage = true\n",
+            "format = 2\n[roles.gate.limits]\nmax_voltage = true\n",
             ("roles.gate.limits.max_voltage",),
         ),
-        ("format = 1\n[roles]\ngate = 1\n", ("roles.gate",)),
-        ("format = 1\nroles = 1\n", ("roles",)),
+        ("format = 2\n[roles]\ngate = 1\n", ("roles.gate",)),
+        ("format = 2\nroles = 1\n", ("roles",)),
+        ('format = 1\n[roles.gate]\nchannel = "smu1:a"\n', ("format",)),
+        ('[roles.gate]\nchannel = "smu1:a"\n', ("format",)),
     ],
 )
 def test_project_file_refusals(tmp_path, body, words):

@@ -38,7 +38,7 @@ exp, BOTH, filemeter = held.exp, held.BOTH, held.filemeter
 
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
-OLD = "sdk05:old_sweep:old_sweep"
+GATE_ONLY = "holds:holds:uses_gate"
 FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
@@ -576,28 +576,6 @@ def test_a_call_for_an_unknown_role_says_role_not_instrument():
         runner.close()
 
 
-# -- 8: protocol 2 ---------------------------------------------------------------------
-
-
-def test_a_protocol_2_worker_is_sent_no_roles_in_start(rig_for, monkeypatch):
-    sent = []
-    original = WorkerProcess.request
-
-    def spy(self, method, /, **params):
-        if method == "start":
-            sent.append((self.protocol, params))
-        return original(self, method, **params)
-
-    monkeypatch.setattr(WorkerProcess, "request", spy)
-    sim = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
-    built = rigs.compose({"sim": sim}, {"gate": bench.ProjectRole("sim:a", LIM)})
-    rig = rig_for(built, FOLDERS, env={"offline": False})
-    result = rig.run(OLD, {"stop": 0.5, "step": 0.5})
-    assert result.state is RunState.DONE
-    ((protocol, params),) = sent
-    assert protocol == 2 and "roles" not in params
-
-
 # -- 9: the held refusal -----------------------------------------------------------------
 
 
@@ -612,6 +590,6 @@ def test_a_held_channel_no_role_uses_is_refused_with_its_detail(rig_for):
     )
     rig = rig_for(built, FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:  # the experiment uses the gate only
-        rig.runner.start(OLD, {"stop": 0.5}, held={"sim:b": (0.4, "V")})
+        rig.runner.start(GATE_ONLY, {"level": 0.2}, held={"sim:b": (0.4, "V")})
     assert caught.value.held == ("drain", "sim:b", 0.4, "V")
     assert rig.experiment_pids() == []

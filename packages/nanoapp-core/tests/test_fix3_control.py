@@ -33,7 +33,6 @@ alive = rigs.alive
 FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 HOLDS = "holds:holds:holds_gate"
-OLD = "sdk05:old_sweep:old_sweep"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {
     "lockin": ["lockin1:ref"],
@@ -147,11 +146,9 @@ def test_a_plugin_problem_keeps_the_last_layout_too(make, monkeypatch):
 
 def test_without_a_layout_from_the_worker_the_manifests_fixed_one_else_none(make):
     check = make()
-    fixed = check.form(Request(OLD, {"stop": "x"}))
-    assert fixed.problems and [c["name"] for c in fixed.layout["columns"]] == [
-        "vg",
-        "i",
-    ]
+    roles = {"gate": Pick("m:a"), "drain": Pick("n:a")}
+    fixed = check.form(Request(HOLDS, {"level": "x"}, roles=roles))
+    assert fixed.problems and [c["name"] for c in fixed.layout["columns"]] == ["vg"]
     assert check.form(sweep({}, tau=-1)).layout is None
 
 

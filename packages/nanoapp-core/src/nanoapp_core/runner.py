@@ -289,7 +289,7 @@ def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]
 
 
 def _start_roles(entry, run) -> dict:
-    """The `roles` a protocol 3 `start` carries: what each role is bound to, with each
+    """The `roles` a `start` carries: what each role is bound to, with each
     pick's settings as the request gave them (else the defaults of the role's settings)."""
     sent: dict = {}
     for item, bound in _picks(entry, run.roles):
@@ -980,9 +980,7 @@ class Runner:
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "made_by", {"sdk": hello.sdk})
         worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
-        sent = {}
-        if worker.protocol != 2:  # a protocol 2 worker binds the plain roles itself
-            sent["roles"] = _start_roles(entry, run)
+        sent = {"roles": _start_roles(entry, run)}
         try:
             worker.request(
                 "start",
@@ -1684,7 +1682,7 @@ class Runner:
     ) -> None:
         """The experiment reported how it ended."""
         detail = error if isinstance(error, Mapping) else None
-        if started is False:  # a protocol 2 worker sends none: it started
+        if started is False:  # the worker says it never got as far as starting
             run.never_started = True
         if state not in ("done", "aborted", "failed"):
             state = "failed"

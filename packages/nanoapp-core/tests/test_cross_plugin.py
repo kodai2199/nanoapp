@@ -5,6 +5,7 @@ from pathlib import Path
 
 from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
+from nanoapp_sdk._protocol import PROTOCOL
 
 _spec = importlib.util.spec_from_file_location(
     "roles_rig", Path(__file__).with_name("roles_rig.py")
@@ -50,7 +51,7 @@ def test_the_lock_in_sweep_runs_on_the_simulated_lock_in(rig_for):
     assert names == {"experiment", "lockin1"}
     pids = {name: pid for name, pid in rig.pids}
     assert pids["experiment"] != pids["lockin1"]
-    assert ("experiment", 3) in rig.protocols
+    assert ("experiment", PROTOCOL) in rig.protocols
 
 
 def test_a_list_of_no_sources_is_a_point_with_the_lock_in_alone(rig_for):

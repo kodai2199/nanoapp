@@ -454,7 +454,7 @@ def test_runs_skips_a_broken_record_with_one_warning(
     (worse / RUN_FILE).write_text("[]", encoding="utf-8")
     nostart = user.folder / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": 2, "run": "x"})
+    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
 
     runs = datafolder.runs(user.folder)
 
@@ -607,7 +607,7 @@ def test_stats_counts_a_broken_record_and_warns_as_runs_does(
     (bad / RUN_FILE).write_text('{"run": ', encoding="utf-8")
     nostart = base / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": 2, "run": "x"})
+    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
     # A folder holding a run.json is a run, readable or not: it counts, with no start.
     assert datafolder.stats(base) == RunStats(3, "2026-11-28T13:02:13.512+00:00")
     assert len(_warnings(caplog)) == 2

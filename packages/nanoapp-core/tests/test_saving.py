@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import table
-from nanoapp_core.record import RecordError, RecordWriter
+from nanoapp_core.record import RECORD_FORMAT, RecordError, RecordWriter
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Refused, SaveTo
 
@@ -102,7 +102,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
 
     points = emitted(rig)
     assert len(points) == 5
-    assert record["run"] == result.run and record["format"] == 2
+    assert record["run"] == result.run and record["format"] == RECORD_FORMAT
     # the bench keys are in `source.bench` only, and `experiment` is `made_by`
     assert set(record["source"]) == {"bench"}
     assert set(record["source"]["bench"]) == {

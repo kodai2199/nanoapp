@@ -15,8 +15,6 @@ FOLDERS = (
     "packages/nanoapp-core/tests/plugins",
     "packages/nanoapp-core/tests/search_plugins",
 )
-# sdk05 deliberately pins a vendored SDK 0.5.0 (see its README) to test an older plugin.
-VENDORED = (ROOT / "packages/nanoapp-core/tests/plugins/sdk05/uv.lock",)
 
 
 def _sdk_version() -> str:
@@ -52,8 +50,6 @@ def test_every_lock_records_the_sdk_version_of_the_workspace() -> None:
     expected = _sdk_version()
     stale = {}
     for lock in _locks():
-        if lock in VENDORED:
-            continue
         recorded = _recorded(lock)
         if recorded is not None and recorded != expected:
             stale[str(lock.relative_to(ROOT))] = recorded

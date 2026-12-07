@@ -294,8 +294,8 @@ def lockin_plugins():
     )
 
 
-def old_format_rig(make_rig):
-    """Old bench.toml: `sources` is one channel with limits; the experiment asks a list."""
+def single_channel_rig(make_rig):
+    """A bench.toml where `sources` is one channel with limits; the experiment asks for a list."""
     roles = bench.ProjectBench(
         {
             "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
@@ -313,7 +313,7 @@ def old_format_rig(make_rig):
 
 
 def test_b1_a_single_channel_role_that_experiments_ask_as_a_list_is_a_list(make_rig):
-    rig = old_format_rig(make_rig)
+    rig = single_channel_rig(make_rig)
     assert names(rig) == ["sources[0]"] and channels(rig) == ["lockin1:aux1"]
     (one,) = rig.view().lists
     assert (one.role, one.count) == ("sources", 1)
@@ -327,16 +327,18 @@ def test_b1_a_single_channel_role_that_experiments_ask_as_a_list_is_a_list(make_
     assert kept.channels[1].limits == {}
 
 
-def test_b1_an_old_role_that_loses_its_channel_is_saved_as_an_empty_list(make_rig):
-    rig = old_format_rig(make_rig)
+def test_b1_a_single_channel_role_that_loses_its_channel_is_saved_as_an_empty_list(
+    make_rig,
+):
+    rig = single_channel_rig(make_rig)
     rig.live.remove_channel("sources", 0)
     assert (
         saved(rig) == [] and bench.load_project(rig.bench_path).roles["sources"].is_list
     )
 
 
-def test_b1_a_move_after_the_first_add_keeps_the_old_channels_limits(make_rig):
-    rig = old_format_rig(make_rig)
+def test_b1_a_move_after_the_first_add_keeps_the_first_channels_limits(make_rig):
+    rig = single_channel_rig(make_rig)
     rig.live.add_channel("sources", "lockin1:aux2")
     rig.live.move_channel("sources", 0, 1)
     kept = bench.load_project(rig.bench_path).roles["sources"]
@@ -344,14 +346,14 @@ def test_b1_a_move_after_the_first_add_keeps_the_old_channels_limits(make_rig):
     assert dict(kept.channels[1].limits) == REAL.LIMITS
 
 
-def test_b1_removing_the_old_channel_is_checked_like_any_list_removal(make_rig):
-    rig = old_format_rig(make_rig)
+def test_b1_removing_the_single_channel_is_checked_like_any_list_removal(make_rig):
+    rig = single_channel_rig(make_rig)
     rig.live.set("sources[0]", "0.3")
     until(lambda: rig.role("sources[0]").output == 0.3, "the set")
     until(lambda: rig.role("sources[0]").walk is None, "the walk to end")
     error = refused("output-not-zero", rig.live.remove_channel, "sources", 0)
     assert error.detail[0] == "sources[0]"
-    # still the old file: nothing was saved
+    # still the file as it was: nothing was saved
     assert bench.load_project(rig.bench_path).roles["sources"].channel == "lockin1:aux1"
 
 
@@ -407,7 +409,7 @@ def test_b3_a_role_asked_as_one_channel_and_as_a_list_is_a_problem(make_rig):
     assert found.detail == ("sources",)
 
 
-def test_b1_an_old_single_channel_stays_single_while_an_experiment_asks_it_so(make_rig):
+def test_b1_a_single_channel_stays_single_while_an_experiment_asks_it_so(make_rig):
     roles = bench.ProjectBench(
         {
             "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),

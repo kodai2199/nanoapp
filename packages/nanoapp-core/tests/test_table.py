@@ -388,14 +388,14 @@ def test_a_moved_folder_opens(tmp_path):
     assert stored.table().num_rows == 1
 
 
-def test_a_newer_format_is_refused(tmp_path):
+def test_another_format_is_refused(tmp_path):
     record = make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
     write_json(tmp_path / RUN_FILE, {**record, "format": 99})
     with pytest.raises(RecordFormatError) as error:
         open_run(tmp_path)
     assert str(error.value) == (
-        "This run was saved by a newer NanoApp (record format 99); "
-        f"this version reads format {RECORD_FORMAT}. Update NanoApp to open it."
+        "This run was written by another development version of NanoApp "
+        f"(record format 99); this version reads format {RECORD_FORMAT} only."
     )
 
 

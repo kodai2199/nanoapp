@@ -253,21 +253,19 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
         "last_user": settings.last_user,
         "window": None if settings.window is None else list(settings.window),
     }
-    if settings.language is not None:  # absent until chosen, as in older files
+    if settings.language is not None:  # absent until chosen
         data["language"] = settings.language
-    if (
-        settings.other_language is not None
-    ):  # absent until one is chosen, in older files
+    if settings.other_language is not None:  # absent until one is chosen
         data["other_language"] = settings.other_language
-    if settings.font != "inter":  # absent when it is the default, as in older files
+    if settings.font != "inter":  # absent when it is the default
         data["font"] = settings.font
-    if settings.simulated:  # absent when off, in older files
+    if settings.simulated:  # absent when off
         data["simulated"] = True
-    if not settings.queue_notifications:  # absent when on, in older files
+    if not settings.queue_notifications:  # absent when on
         data["queue_notifications"] = False
-    if settings.intro_seen:  # absent until seen, in older files
+    if settings.intro_seen:  # absent until seen
         data["intro_seen"] = True
-    if not settings.update_check:  # absent when on, in older files
+    if not settings.update_check:  # absent when on
         data["update_check"] = False
     write_json(folder / SETTINGS_FILE, data)
 

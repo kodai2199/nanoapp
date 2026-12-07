@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[3]
 def block(ref: str, kind: str = "experiment", name: str = "Demo") -> dict:
     if kind == "experiment":
         return {
+            "format": manifest.FORMAT,
             "entry": ref,
             "kind": kind,
             "name": name,
@@ -20,7 +21,14 @@ def block(ref: str, kind: str = "experiment", name: str = "Demo") -> dict:
             "plots": [],
             "parameters": [],
         }
-    return {"entry": ref, "kind": kind, "name": name, "roles": [], "channels": []}
+    return {
+        "format": manifest.FORMAT,
+        "entry": ref,
+        "kind": kind,
+        "name": name,
+        "roles": [],
+        "channels": [],
+    }
 
 
 def make(

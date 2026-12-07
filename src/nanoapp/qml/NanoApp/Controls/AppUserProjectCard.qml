@@ -2,20 +2,18 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// The card naming the user and the project: whose it is (badge, small user name) and which project (bold).
+// The card naming the user: whose it is (badge and name). The project is named by the header's crumb.
 // It is a way into a small menu: a click, Enter and Space send `clicked` / `activated` (the screen opens it).
 RowControl {
     id: root
 
     property string initials
     property string userName
-    property string projectName
 
     implicitWidth: Theme.sidebarWidth
     implicitHeight: column.implicitHeight + Theme.space3 * 2
-    accessibleTitle: projectName
+    accessibleTitle: userName
     Accessible.role: Accessible.Button
-    Accessible.description: userName
     // Space acts as Enter does.
     Keys.onSpacePressed: activated()
     padding: Theme.space3
@@ -49,26 +47,12 @@ RowControl {
             tone: "accent"
             Layout.alignment: Qt.AlignVCenter
         }
-        ColumnLayout {
-            spacing: 0
+        AppLabel {
+            text: root.userName
+            role: "name"
+            elide: Text.ElideRight
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
-
-            AppLabel {
-                text: root.userName
-                role: "name"
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-            AppLabel {
-                text: root.projectName
-                role: "detail"
-                wrap: true
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
         }
         Icon {
             name: "chevron-down"

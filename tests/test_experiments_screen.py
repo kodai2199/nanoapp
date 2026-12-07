@@ -102,7 +102,7 @@ def test_the_header_names_the_project_and_counts_what_it_found(
         str(header.property("subtitle")),
     )
     crumbs = header.property("crumbs").toVariant()
-    assert crumbs[-1] == "g"
+    assert crumbs[-1] == "Project: g"
 
 
 def test_the_plugin_folders_are_named_under_the_cards(

@@ -571,7 +571,7 @@ FocusScope {
             prevItem: root.prevItem
             nextItem: zeroButton.visible && zeroButton.enabled ? zeroButton : mainButton.visible ? mainButton : grid.visible ? grid : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-            crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0]
             onCrumbPicked: Bench.leave()
             title: qsTr("Bench")

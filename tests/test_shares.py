@@ -55,6 +55,16 @@ def test_bad_share_number_is_refused(k: int, n: int) -> None:
         shares.share(["a"], k, n, {})
 
 
+def test_quick_keeps_the_fast_and_the_new_tests() -> None:
+    durations = {"fast": 0.2, "edge": 1.0, "slow": 1.5}
+    assert shares.quick(["fast", "edge", "slow", "new"], durations) == {
+        "fast",
+        "edge",
+        "new",
+    }
+    assert shares.quick(["fast", "slow"], durations, over=2.0) == {"fast", "slow"}
+
+
 def _write(folder: Path, name: str, data: dict) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name

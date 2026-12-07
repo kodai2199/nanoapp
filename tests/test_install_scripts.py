@@ -250,12 +250,16 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
 def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
     if shutil.which("uv") is None:
         pytest.skip("uv is needed")
+    # From a copy: the build stages the plugins and the SDK into the tree it is run from.
+    staged = REPO / "src" / "nanoapp" / "packages"
+    before = staged.exists()
+    copy = _copy_of_the_checkout(tmp_path)
     out = tmp_path / "files"
     base = "https://github.com/kodai2199/nanoapp/releases/download/v9.9.9"
     done = _run(
         [
             sys.executable,
-            str(REPO / "scripts" / "build_release.py"),
+            str(copy / "scripts" / "build_release.py"),
             "--out",
             str(out),
             "--base-url",
@@ -269,6 +273,7 @@ def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
     for row, prefix in zip(rows, ("nanoapp-", "nanoapp_core-", "nanoapp_sdk-")):
         assert row.split(" @ ")[1].startswith(f"{base}/{prefix}")
         assert re.search(r"-py3-none-any\.whl#sha256=[0-9a-f]{64}$", row)
+    assert staged.exists() == before  # the checkout's own tree is left as it was
 
 
 @pytest.mark.xdist_group("install")

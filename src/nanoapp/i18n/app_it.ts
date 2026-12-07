@@ -1041,6 +1041,64 @@
     </message>
 </context>
 <context>
+    <name>ComparePlotCard</name>
+    <message>
+        <source>Y axis</source>
+        <translation>Asse y</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Lineare</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>No points were saved</source>
+        <translation>Non è stato salvato nessun punto</translation>
+    </message>
+</context>
+<context>
+    <name>CompareView</name>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Compare · %1 runs</source>
+        <translation>Confronto · %1 misure</translation>
+    </message>
+    <message>
+        <source>Compare runs</source>
+        <translation>Confronta misure</translation>
+    </message>
+    <message>
+        <source>All runs</source>
+        <translation>Tutte le misure</translation>
+    </message>
+    <message>
+        <source>Export PNG</source>
+        <translation>Esporta PNG</translation>
+    </message>
+    <message>
+        <source>Export CSV</source>
+        <translation>Esporta CSV</translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>Reading the runs…</source>
+        <translation>Lettura delle misure…</translation>
+    </message>
+    <message>
+        <source>These runs have no plot in common.</source>
+        <translation>Queste misure non hanno nessun grafico in comune.</translation>
+    </message>
+</context>
+<context>
     <name>EditDetailsSheet</name>
     <message>
         <source>Edit details</source>
@@ -4306,6 +4364,14 @@
         <translation>esportare l&apos;elenco</translation>
     </message>
     <message>
+        <source>compare the runs</source>
+        <translation>confrontare le misure</translation>
+    </message>
+    <message>
+        <source>export the comparison</source>
+        <translation>esportare il confronto</translation>
+    </message>
+    <message>
         <source>show it in the file manager</source>
         <translation>mostrarla nel gestore file</translation>
     </message>
@@ -4380,6 +4446,14 @@
     <message>
         <source>this project does not offer its experiment</source>
         <translation>questo progetto non offre il suo esperimento</translation>
+    </message>
+    <message>
+        <source>these runs have no plot in common</source>
+        <translation>queste misure non hanno nessun grafico in comune</translation>
+    </message>
+    <message>
+        <source>it is being written</source>
+        <translation>è in corso di scrittura</translation>
     </message>
     <message>
         <source>something went wrong inside NanoApp</source>

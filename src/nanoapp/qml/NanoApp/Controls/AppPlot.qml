@@ -30,7 +30,9 @@ Control {
     property var hidden: ({})
     readonly property var drawn: curves.length > 0 ? curves
         : feed ? [{ label: "", colour: 0, feed: feed, value: null, others: false }] : []
-    readonly property bool legendShown: curves.length >= 2
+    // the legend lists one entry a curve: the later parts of a curve drawn there and back have none
+    readonly property var legendEntries: curves.filter(entry => entry.legend !== false)
+    readonly property bool legendShown: legendEntries.length >= 2
     readonly property int count: {
         let total = 0
         for (const entry of drawn)
@@ -76,7 +78,9 @@ Control {
     Accessible.focusable: true
 
     function colourOf(entry): color {
-        return Theme.curveColor(entry.colour)
+        const base = Theme.curveColor(entry.colour)
+        // later cycles of a sweep there and back are lighter (`palette.cycle_colour`)
+        return (entry.cycle ?? 1) > 1 ? Qt.lighter(base, Math.pow(1.2, entry.cycle - 1)) : base
     }
     function isHidden(entry): bool {
         return hidden[entry.colour] === true
@@ -172,12 +176,18 @@ Control {
 
     // One shape for each curve; a curve that arrives adds one, and the lines of the others are
     // left as they are (their points, their feeds). The shape of a curve that goes is destroyed.
+    function bind(series, entry): void {
+        series.lineColour = Qt.binding(() => root.colourOf(entry))
+        series.dashed = entry.dashed === true
+        series.visible = Qt.binding(() => !root.isHidden(entry))
+    }
     function syncLines(): void {
         if (!ready)
             return
         const kept = []
         for (const line of lines) {
             if (line.feed && drawn.some(entry => entry.feed === line.feed)) {
+                root.bind(line.series, drawn.find(entry => entry.feed === line.feed))
                 kept.push(line)
                 continue
             }
@@ -189,8 +199,7 @@ Control {
             if (kept.some(line => line.feed === entry.feed))
                 continue
             const series = lineComponent.createObject(curveLayer, { feed: entry.feed })
-            series.lineColour = Qt.binding(() => root.colourOf(entry))
-            series.visible = Qt.binding(() => !root.isHidden(entry))
+            root.bind(series, entry)
             kept.push({ feed: entry.feed, series: series })
             // the size first: attach draws the points already held, and the first frame maps with it
             entry.feed.setWidth(Math.round(area.width))
@@ -248,11 +257,14 @@ Control {
                 id: shape
                 property var feed: null
                 property color lineColour
+                property bool dashed: false
                 anchors.fill: parent
                 antialiasing: true
                 ShapePath {
                     strokeWidth: 1.5
                     strokeColor: shape.lineColour
+                    strokeStyle: shape.dashed ? ShapePath.DashLine : ShapePath.SolidLine
+                    dashPattern: [5, 3]
                     fillColor: Theme.clear
                     capStyle: ShapePath.FlatCap
                     joinStyle: ShapePath.BevelJoin
@@ -501,7 +513,7 @@ Control {
             visible: root.legendShown
             x: parent.width - width - Theme.space1
             y: root.area.y
-            entries: root.curves
+            entries: root.legendEntries
             hidden: root.hidden
             othersText: root.othersText
             maximumWidth: Math.max(Theme.cardMinWidth / 2, root.width * 0.3)

@@ -1,0 +1,207 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+
+// Several runs side by side: the plots they all declare, one card each, a colour per run, the legend naming what
+// differs between the runs, the y axis linear or log, and the figures and their points written out (PNG, CSV).
+// `runIds` are the runs' folders (`Runs.selection`); the view reads them through `Compare` when they are set
+// and lets go of them when it is destroyed. Esc, the "Runs" crumb and "All runs" say `back`.
+FocusScope {
+    id: root
+    objectName: "compareView"
+
+    property var runIds: []
+    property Item prevItem
+    property Item nextItem
+    readonly property Item firstItem: header.firstLink ?? backButton
+    readonly property Item lastItem: cards.count > 0 ? ((cards.itemAt(cards.count - 1) as ComparePlotCard)?.plotItem ?? pngButton) : pngButton
+    readonly property bool overlayOpen: false
+    readonly property alias body: body
+    readonly property alias cards: cards
+    readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
+    readonly property int pad: Theme.space2
+    // what the last export or refusal said, and whether there is a folder to show
+    property string note
+    property bool noteIsDone: false
+    property bool exported: false
+    signal back
+
+    function focusMain(reason) {
+        pngButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
+        return true
+    }
+
+    function holds(ancestor, item) {
+        for (let found = item; found; found = found.parent) {
+            if (found === ancestor)
+                return true
+        }
+        return false
+    }
+
+    function open() {
+        root.note = ""
+        root.exported = false
+        if (root.runIds.length > 0)
+            Compare.open(root.runIds)
+    }
+
+    onRunIdsChanged: root.open()
+    Component.onCompleted: root.open()
+    Component.onDestruction: Compare.close()
+    Keys.onEscapePressed: event => {
+        root.back()
+        event.accepted = true
+    }
+    Keys.onTabPressed: event => {
+        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
+        if (root.nextItem && next && !root.holds(root, next)) {
+            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
+            event.accepted = true
+        }
+    }
+    Keys.onBacktabPressed: event => {
+        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
+        if (root.prevItem && before && !root.holds(root, before)) {
+            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
+            event.accepted = true
+        }
+    }
+
+    Connections {
+        target: Compare
+        function onRefused(action, code, detail) {
+            root.note = RunWords.refusal(action, code, detail)
+            root.noteIsDone = false
+        }
+        function onDone(action, detail) {
+            if (action === "exportPng" || action === "exportCsv") {
+                root.note = RunWords.done(action, detail)
+                root.noteIsDone = true
+                root.exported = true
+            }
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        AppContentHeader {
+            id: header
+            objectName: "compareHeader"
+            prevItem: root.prevItem
+            nextItem: backButton
+            linkedCrumbs: [0]
+            onCrumbPicked: root.back()
+            crumbs: [qsTr("Runs"), qsTr("Compare · %1 runs").arg(Compare.count)]
+            title: qsTr("Compare runs")
+            subtitle: Compare.runs.join(" · ")
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space5
+
+            AppButton {
+                id: backButton
+                objectName: "backButton"
+                text: qsTr("All runs")
+                iconName: "arrow-left"
+                large: true
+                keys: [KeyLabels.esc]
+                KeyNavigation.backtab: header.lastLink ?? root.prevItem
+                onClicked: root.back()
+            }
+        }
+        RowLayout {
+            spacing: Theme.space2
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.space3
+
+            AppButton {
+                id: pngButton
+                objectName: "exportPngButton"
+                text: qsTr("Export PNG")
+                iconName: "external-link"
+                small: true
+                enabled: Compare.shared > 0
+                onClicked: Compare.exportPng("")
+            }
+            AppButton {
+                id: csvButton
+                objectName: "exportCsvButton"
+                text: qsTr("Export CSV")
+                iconName: "external-link"
+                small: true
+                enabled: Compare.shared > 0
+                onClicked: Compare.exportCsv("")
+            }
+            AppButton {
+                id: showButton
+                objectName: "showFolderButton"
+                text: qsTr("Show folder")
+                iconName: "folder"
+                small: true
+                enabled: root.exported
+                onClicked: Compare.show("")
+            }
+            AppLabel {
+                objectName: "compareNote"
+                text: root.note
+                visible: root.note !== ""
+                role: "detail"
+                color: root.noteIsDone ? Theme.textSecondary : Theme.danger
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            Item {
+                visible: root.note === ""
+                Layout.fillWidth: true
+            }
+        }
+        AppScroller {
+            id: body
+            objectName: "compareBody"
+            contentHeight: column.height + column.y * 2
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: -root.pad
+            Layout.rightMargin: -root.pad
+
+            ColumnLayout {
+                id: column
+                x: root.pad
+                y: root.pad
+                width: body.width - root.pad * 2
+                spacing: Theme.gridGap
+
+                AppLabel {
+                    objectName: "compareLoading"
+                    visible: Compare.loading
+                    text: qsTr("Reading the runs…")
+                    role: "muted"
+                }
+                AppLabel {
+                    objectName: "compareNothing"
+                    visible: !Compare.loading && Compare.count > 0 && Compare.shared === 0
+                    text: qsTr("These runs have no plot in common.")
+                    role: "muted"
+                }
+                Repeater {
+                    id: cards
+                    model: Compare.plots
+
+                    ComparePlotCard {
+                        required property var modelData
+                        required property int index
+                        entry: modelData
+                        place: index
+                        onScaleChosen: log => Compare.setLogY(place, log)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -20,6 +20,8 @@ EditDetailsSheet 1.0 EditDetailsSheet.qml
 MoveRunsSheet 1.0 MoveRunsSheet.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
+ComparePlotCard 1.0 ComparePlotCard.qml
+CompareView 1.0 CompareView.qml
 RunLogCard 1.0 RunLogCard.qml
 QueueCard 1.0 QueueCard.qml
 QueueTelling 1.0 QueueTelling.qml

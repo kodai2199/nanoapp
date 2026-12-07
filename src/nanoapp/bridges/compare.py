@@ -263,6 +263,7 @@ class Compare(Bridge):
                 ],
             )
         built.flush()  # stored runs are drawn at once
+        built.group.feed.logYChanged.connect(self._scales_changed)
         return built
 
     def _drop(self) -> None:
@@ -296,15 +297,28 @@ class Compare(Bridge):
 
     @Slot(int, bool)
     def setLogY(self, index: int, on: bool) -> None:
-        """Draw plot `index` with a logarithmic y axis (or a linear one): what the PNG shows too."""
+        """Draw plot `index` with a logarithmic y axis (or a linear one): the PNG follows."""
         if self._comparison is None or not 0 <= index < len(self._plots):
             self.refused.emit("setLogY", "invalid", str(index))
             return
         group = self._plots[index].group
-        if group is not None and group.feed.logY != bool(on):
-            group.feed.logY = bool(on)  # every curve of the plot follows
-        plots = list(self._comparison.plots)
-        plots[index] = replace(plots[index], log_y=bool(on))
+        if group is not None:
+            group.feed.logY = bool(
+                on
+            )  # every curve of the plot follows, and `_scales_changed`
+
+    @Slot()
+    def _scales_changed(self) -> None:
+        """A plot's y axis turned log or linear (here, or by the L key on the plot): what is exported
+        says so too."""
+        if self._comparison is None:
+            return
+        plots = [
+            replace(plot, log_y=built.group.feed.logY)
+            if built.group is not None
+            else plot
+            for plot, built in zip(self._comparison.plots, self._plots)
+        ]
         self._comparison = replace(self._comparison, plots=plots)
 
     # Exports.

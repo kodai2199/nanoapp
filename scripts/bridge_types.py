@@ -133,9 +133,9 @@ def build() -> dict[str, str]:
         Users,
     )
     from nanoapp.bridges.base import Bridge
-    from nanoapp.bridges.compare import (
-        Compare,
-    )  # registered by the app beside the others
+
+    # registered by the app beside the others
+    from nanoapp.bridges.compare import Compare
 
     lines = [
         HEADER.rstrip("\n"),

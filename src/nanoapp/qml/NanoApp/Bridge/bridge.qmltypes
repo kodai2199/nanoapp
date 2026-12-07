@@ -1031,6 +1031,7 @@ Module {
             Parameter { name: "index"; type: "int" }
             Parameter { name: "on"; type: "bool" }
         }
+        Method { name: "_scales_changed" }
         Method {
             name: "exportPng"
             Parameter { name: "folder"; type: "QString" }

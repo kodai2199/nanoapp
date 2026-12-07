@@ -56,3 +56,89 @@ def compare_run(
     final = writer.close(state=state, ended=ended)
     table.seal(folder, final)
     return folder
+
+
+# --- CompareView in a window, with the Compare bridge a test made ------------------------------------------
+
+_VIEW = """
+import QtQuick
+import QtQuick.Controls.Basic
+import NanoApp.Screens
+import NanoApp.Theme
+
+ApplicationWindow {
+    id: win
+    width: %(width)d
+    height: %(height)d
+    color: Theme.surface
+    property var ids: []
+    property int backs: 0
+    Component.onCompleted: Theme.scheme = "%(scheme)s"
+    CompareView {
+        objectName: "view"
+        anchors.fill: parent
+        runIds: win.ids
+        onBack: win.backs += 1
+    }
+}
+"""
+_singleton_made = False
+
+
+def offer_to_qml(engine: Any, bridge: Any) -> None:
+    """Make `Compare` known to QML in `engine`, as the app's registration does for the other bridges (and
+    as it will for this one once it is in the app's list: then that registration is used)."""
+    global _singleton_made
+    from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonType
+
+    from nanoapp import bridges
+
+    if "Compare" in bridges._NAMES:
+        bridges._register_types()
+    elif not _singleton_made:
+        bridges._factories.append(bridges._factory("Compare"))
+        qmlRegisterSingletonType(bridges.URI, 1, 0, "Compare", bridges._factories[-1])
+        _singleton_made = True
+    key = next(bridges._tokens)
+    engine.setProperty(bridges.TOKEN, key)
+    bridges._by_engine[key] = {"Compare": bridge}
+    QQmlEngine.setObjectOwnership(bridge, QQmlEngine.ObjectOwnership.CppOwnership)
+    engine.destroyed.connect(lambda *_: bridges._by_engine.pop(key, None))
+
+
+def show_view(
+    engine: Any,
+    bridge: Any,
+    ids: list[str],
+    scheme: str = "light",
+    width: int = 1000,
+    height: int = 800,
+) -> Any:
+    """A window with `CompareView { runIds: ids }` on `bridge`; a `ShownWindow`, kept by the caller."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent
+    from PySide6.QtTest import QTest
+
+    from nanoapp.icons import IconProvider
+    from tests.conftest import ShownWindow, require_exposed
+
+    offer_to_qml(engine, bridge)
+    engine.addImageProvider("icons", IconProvider())
+    warnings: list[str] = []
+    engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
+    source = _VIEW % {"width": width, "height": height, "scheme": scheme}
+    component = QQmlComponent(engine)
+    component.setData(source.encode("utf-8"), QUrl("compare.qml"))
+    if component.status() != QQmlComponent.Status.Ready:
+        raise AssertionError("QML did not load:\n" + component.errorString())
+    window = component.create()
+    if window is None or component.isError():
+        raise AssertionError("QML object not created:\n" + component.errorString())
+    window.setProperty("ids", ids)
+    window.show()
+    require_exposed(QTest.qWaitForWindowExposed(window))
+    window.requestActivate()
+    QTest.qWaitForWindowActive(window)
+    shown = ShownWindow(window, warnings)
+    shown._component = component  # kept alive with the window
+    return shown

@@ -184,11 +184,20 @@ def _columns(record: Mapping) -> dict[str, str]:
     }
 
 
+def _going(record: Mapping, folder: object = None) -> str:
+    """The sentence that refuses a run still being recorded: it is read once it has ended."""
+    label = record.get("name") or record.get("run") or folder or "a run"
+    return f"Run '{label}' is still being recorded; analyse it once it has finished."
+
+
 def _fit(
     plugins: Sequence[Plugin],
     records: Sequence[Mapping],
     user_folder: Path | str | None,
 ) -> _Fit:
+    for record in records:
+        if record.get("state") == "running":
+            raise Refused(_going(record))
     common: dict[str, str] | None = None
     for record in records:
         units = {name: _split(unit)[1] for name, unit in _columns(record).items()}
@@ -401,6 +410,12 @@ def _read(
     found = []
     for run in runs:
         folder = _folder(run)
+        try:  # a run being recorded is neither read nor sealed: open_run would do both
+            head = read_json(folder / RUN_FILE)
+        except FileNotFoundError:
+            raise ValueError(f"{folder} is not a run: it has no {RUN_FILE}.") from None
+        if head.get("state") == "running":
+            raise ValueError(_going(head, folder.name))
         stored = table.open_run(folder)
         record = stored.record
         label = str(record.get("name") or folder.name)

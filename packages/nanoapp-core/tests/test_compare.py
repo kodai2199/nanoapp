@@ -13,6 +13,7 @@ from nanoapp_core import export as export_module
 from nanoapp_core import palette
 from nanoapp_core.compare import compare, legend, shared_plots, write_csv, write_png
 from nanoapp_core.record import RecordWriter
+from nanoapp_core.runner import Refused
 from nanoapp_core.table import StoredRun, open_run, seal
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
@@ -269,3 +270,39 @@ def test_compare_by_plot_keeps_each_family_apart(tmp_path: Path) -> None:
     ]
     segments = compare(runs).plots[0].series[0].segments
     assert [(g.group, g.rows) for g in segments] == [(0, [0, 1, 2]), (1, [3, 4, 5])]
+
+
+def test_a_run_still_recording_is_not_compared(tmp_path: Path) -> None:
+    done = make(tmp_path / "a", name="A")
+    going = make(tmp_path / "b", name="Live")
+    going.record["state"] = "running"
+    with pytest.raises(Refused, match="Live.*still being recorded"):
+        compare([done, going])
+
+
+def test_units_that_differ_by_a_prefix_are_converted_to_the_first_runs(
+    tmp_path: Path,
+) -> None:
+    milli = [dict(c, unit="mA") if c["name"] == "ids" else c for c in COLUMNS]
+    points = [
+        {"vds": 0.1, "vg": g, "ids": 1e-6 * (g + 1), "ig": 0.0} for g in (0, 1, 2)
+    ]
+    runs = [
+        make(tmp_path / "a", name="A"),
+        make(tmp_path / "b", name="B", columns=milli, points=points),
+    ]
+    first = compare(runs).plots[0]
+    assert first.y_unit == "A"
+    assert first.series[0].y == pytest.approx([1e-9, 2e-9, 3e-9])
+    assert first.series[1].y == pytest.approx([1e-9, 2e-9, 3e-9])  # 1e-6 mA, in A
+
+
+def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
+    tmp_path: Path,
+) -> None:
+    volts = [dict(c, unit="V") if c["name"] == "ig" else c for c in COLUMNS]
+    runs = [make(tmp_path / "a", name="A"), make(tmp_path / "b", columns=volts)]
+    result = compare(runs)
+    assert [p.name for p in result.plots] == ["vg-ids"]
+    assert len(result.notes) == 1 and "ig" in result.notes[0]
+    assert "A" in result.notes[0] and "V" in result.notes[0]

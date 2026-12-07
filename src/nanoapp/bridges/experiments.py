@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import environments
+from nanoapp_core.datafolder import last_values
 from nanoapp_core.declared import sdk_kind_label
 from nanoapp_core.experiments import Blocker, Offer
 from nanoapp_core.names import plain_text
@@ -25,6 +26,7 @@ from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold
+from nanoapp.bridges.runs import _value_text
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
@@ -116,6 +118,27 @@ def _offer_map(
     }
 
 
+def _last_map(offer: Offer | None, last: Mapping | None) -> dict[str, Any]:
+    """The values of the last used experiment's last run in the project, as the Runs list's
+    `values` say them (`name`, `value`, `unit`) and the sample; {} for none. Files are left out."""
+    if offer is None or last is None:
+        return {}
+    specs = {str(p["name"]): p for p in offer.parameters if "name" in p}
+    shown = []
+    for name, value in last["parameters"].items():
+        spec = specs.get(name, {})
+        if spec.get("type") == "file" or value is None:
+            continue
+        shown.append(
+            {
+                "name": name,
+                "value": _value_text(value),
+                "unit": str(spec.get("unit") or ""),
+            }
+        )
+    return {"values": shown, "sample": str(last["sample"])}
+
+
 def _words(text: str, split: re.Pattern[str] = _BLANKS) -> list[str]:
     """The words of `text`, case and accents ignored."""
     return [word for word in split.split(fold(text)) if word]
@@ -131,24 +154,27 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
 
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any
-) -> tuple[list, str, dict[str, Mapping]]:
-    """The offers, the experiment of the project's newest run, as a name ("" when none), and the
-    manifest block of each experiment that can be read (the form's roles, settings and groups)."""
+) -> tuple[list, str, dict[str, Mapping], Mapping | None]:
+    """The offers, the experiment of the project's newest run, as a name ("" when none), the
+    manifest block of each experiment that can be read (the form's roles, settings and groups)
+    and the values of that experiment's last run (what its page starts from; None for none)."""
     offers = list(control.offers())
     newest = ""
+    values = None
     if project_folder is not None:
         runs = data_folder.runs(project_folder, below=False)
         if runs:
             newest = plain_text(
                 max(runs, key=lambda run: (run.started, run.folder.name)).experiment
             )
+            values = last_values(project_folder, newest)
     declared: dict[str, Mapping] = {}
     ask = getattr(control, "declared", None)
     for offer in offers if ask is not None else ():
         block = None if offer.problem else ask(offer.ref)
         if block is not None:
             declared[offer.ref] = block
-    return offers, newest, declared
+    return offers, newest, declared, values
 
 
 def _safely(action: str) -> Callable:
@@ -186,6 +212,7 @@ class Experiments(Bridge):
     filterChanged = Signal()
     shownChanged = Signal()
     lastUsedChanged = Signal()
+    lastValuesChanged = Signal()
     loadingChanged = Signal()
     refused = Signal(str, str, str)  # action, code, detail
     done = Signal(str, str)  # action, detail
@@ -206,6 +233,8 @@ class Experiments(Bridge):
         self._found: dict[str, Offer] = {}
         self._declared: dict[str, Mapping] = {}
         self._last_used = ""
+        self._last_read: Mapping | None = None
+        self._last_values: dict[str, Any] = {}
         self._loading = False
         self._preparing: dict[str, float] = {}
         self._stops: dict[str, threading.Event] = {}
@@ -239,6 +268,9 @@ class Experiments(Bridge):
     offers = Property("QVariantList", lambda self: self._offers, notify=offersChanged)
     shown = Property("QVariantList", lambda self: self._shown, notify=shownChanged)
     lastUsed = Property(str, lambda self: self._last_used, notify=lastUsedChanged)
+    lastValues = Property(
+        "QVariantMap", lambda self: self._last_values, notify=lastValuesChanged
+    )
     loading = Property(bool, lambda self: self._loading, notify=loadingChanged)
     pluginFolders = Property(
         "QVariantList", lambda self: self._plugin_places(), constant=True
@@ -395,6 +427,10 @@ class Experiments(Bridge):
         if last != self._last_used:
             self._last_used = last
             self.lastUsedChanged.emit()
+        values = _last_map(fresh.get(last), self._last_read)
+        if values != self._last_values:
+            self._last_values = values
+            self.lastValuesChanged.emit()
 
     def _on_job(self, job: Job) -> None:
         self._jobs.discard(job)
@@ -413,7 +449,7 @@ class Experiments(Bridge):
                 log.error("The offers were not read: %s", job.error)
                 self.refused.emit("reload", "internal", _one_line(job.error))
             else:
-                offers, newest, declared = job.outcome
+                offers, newest, declared, self._last_read = job.outcome
                 self._listed = True
                 moved = declared != self._declared
                 self._declared = declared

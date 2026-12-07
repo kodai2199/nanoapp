@@ -467,25 +467,6 @@
         <source>search</source>
         <translation>cerca</translation>
     </message>
-    <message numerus="yes">
-        <source>%n channel(s) held</source>
-        <translation>
-            <numerusform>%n&#xa0;canale tenuto</numerusform>
-            <numerusform>%n&#xa0;canali tenuti</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>limits set</source>
-        <translation>limiti impostati</translation>
-    </message>
-    <message>
-        <source>no limits, accepted</source>
-        <translation>senza limiti (accettato)</translation>
-    </message>
-    <message>
-        <source>%1 without limits</source>
-        <translation>%1 senza limiti</translation>
-    </message>
     <message>
         <source>Not ready · %1</source>
         <translation>Non pronto · %1</translation>
@@ -1030,6 +1011,41 @@
     <message>
         <source>Bring outputs to zero to clear this.</source>
         <translation>Porta le uscite a zero per toglierlo.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) held</source>
+        <translation>
+            <numerusform>%n&#xa0;canale tenuto</numerusform>
+            <numerusform>%n&#xa0;canali tenuti</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>limits set</source>
+        <translation>limiti impostati</translation>
+    </message>
+    <message>
+        <source>no limits, accepted</source>
+        <translation>senza limiti (accettato)</translation>
+    </message>
+    <message>
+        <source>%1 without limits</source>
+        <translation>%1 senza limiti</translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation>Apertura del banco di misura…</translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation>Non pronto · %1</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Non pronto</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
@@ -2967,24 +2983,12 @@
         <translation>Banco</translation>
     </message>
     <message>
-        <source>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</source>
-        <translation>Gli strumenti connessi a questo PC e quale canale fa cosa in questo progetto, ciascuno con i suoi limiti di sicurezza.</translation>
-    </message>
-    <message>
         <source>Experiment</source>
         <translation>Esperimento</translation>
     </message>
     <message>
-        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
-        <translation>Un tipo di misura offerto da un plugin: un modulo di valori e un grafico.</translation>
-    </message>
-    <message>
         <source>Run</source>
         <translation>Misura</translation>
-    </message>
-    <message>
-        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
-        <translation>Una misura: un esperimento avviato una volta, con i suoi valori, i dati, il grafico e il registro, salvata nella sua cartella.</translation>
     </message>
     <message>
         <source>Help</source>
@@ -3836,16 +3840,142 @@
 <context>
     <name>OverviewScreen</name>
     <message>
+        <source>Open runs</source>
+        <translation>Apri le misure</translation>
+    </message>
+    <message>
         <source>projects</source>
         <translation>progetti</translation>
+    </message>
+    <message>
+        <source>cards</source>
+        <translation>schede</translation>
     </message>
     <message>
         <source>sections</source>
         <translation>sezioni</translation>
     </message>
     <message>
-        <source>Project</source>
-        <translation>Progetto</translation>
+        <source>Bench</source>
+        <translation>Banco di misura</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Open bench</source>
+        <translation>Apri il banco</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>sample %1</source>
+        <translation>campione %1</translation>
+    </message>
+    <message>
+        <source>Run again</source>
+        <translation>Esegui di nuovo</translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation>Scegli un esperimento</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Latest runs</source>
+        <translation>Ultime misure</translation>
+    </message>
+    <message>
+        <source>Show the run</source>
+        <translation>Mostra la misura</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewWords</name>
+    <message>
+        <source>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</source>
+        <translation>Gli strumenti connessi a questo PC e quale canale fa cosa in questo progetto, ciascuno con i suoi limiti di sicurezza.</translation>
+    </message>
+    <message>
+        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
+        <translation>Un tipo di misura offerto da un plugin: un modulo di valori e un grafico.</translation>
+    </message>
+    <message>
+        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
+        <translation>Una misura: un esperimento avviato una volta, con i suoi valori, i dati, il grafico e il registro, salvata nella sua cartella.</translation>
+    </message>
+    <message>
+        <source>Project · %1 · last %2</source>
+        <translation>Progetto · %1 · ultima %2</translation>
+    </message>
+    <message>
+        <source>Project · new: three steps to the first run</source>
+        <translation>Progetto nuovo: tre passi fino alla prima misura</translation>
+    </message>
+    <message>
+        <source>Run %1 again</source>
+        <translation>Esegui di nuovo %1</translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation>Imposta il banco</translation>
+    </message>
+    <message>
+        <source>Show the run</source>
+        <translation>Mostra la misura</translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation>Scegli un esperimento</translation>
+    </message>
+    <message>
+        <source>Pick an experiment</source>
+        <translation>Scegli un esperimento</translation>
+    </message>
+    <message>
+        <source>Your runs appear here</source>
+        <translation>Le tue misure appariranno qui</translation>
+    </message>
+    <message>
+        <source>Add the instruments connected to this PC, then choose which channel plays each role and its safety limits.</source>
+        <translation>Aggiungi gli strumenti collegati a questo PC, poi scegli quale canale svolge ogni ruolo e i suoi limiti di sicurezza.</translation>
+    </message>
+    <message>
+        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last values.</source>
+        <translation>Scegli cosa misurare: ogni esperimento dice cosa gli serve dal banco e il suo modulo parte dagli ultimi valori.</translation>
+    </message>
+    <message>
+        <source>Every run is saved in this project with its values, data, plot and log.</source>
+        <translation>Ogni misura è salvata in questo progetto con i suoi valori, i dati, il grafico e il registro.</translation>
+    </message>
+    <message>
+        <source>No instruments yet</source>
+        <translation>Ancora nessuno strumento</translation>
+    </message>
+    <message>
+        <source>Running: %1 · %2 left</source>
+        <translation>In corso: %1 · mancano %2</translation>
+    </message>
+    <message>
+        <source>Running: %1</source>
+        <translation>In corso: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more in the queue</source>
+        <translation>
+            <numerusform>%n&#xa0;altra in coda</numerusform>
+            <numerusform>%n&#xa0;altre in coda</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing running · queue empty</source>
+        <translation>Nessuna misura in corso · coda vuota</translation>
     </message>
 </context>
 <context>

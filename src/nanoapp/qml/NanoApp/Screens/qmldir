@@ -53,5 +53,7 @@ BenchChannelRows 1.0 BenchChannelRows.qml
 singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
 singleton RunWords 1.0 RunWords.qml
+singleton OverviewWords 1.0 OverviewWords.qml
+OverviewCard 1.0 OverviewCard.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml
 singleton SettingsWords 1.0 SettingsWords.qml

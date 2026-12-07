@@ -81,7 +81,29 @@ VIEWS: dict[str, View | AppView] = {
     "start-noprojects": AppView("noprojects"),
     "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
     "project": AppView("full", ("enter",)),
-    "overview": AppView("full", ("enter",), section="overview"),
+    "overview": AppView(
+        "full", ("enter",), section="overview", runs="list", run="list"
+    ),
+    # a new project: nothing on its bench, no run; then one with its bench set and no run yet
+    "overview-new": AppView("full", ("right", "enter"), section="overview"),
+    "overview-bench-set": AppView(
+        "full", ("right", "enter"), section="overview", run="list"
+    ),
+    "overview-narrow": AppView(
+        "full",
+        ("enter",),
+        section="overview",
+        runs="list",
+        run="list",
+        width=960,
+        height=600,
+    ),
+    "overview-new-narrow": AppView(
+        "full", ("right", "enter"), section="overview", width=960, height=600
+    ),
+    "overview-running": AppView(
+        "full", ("enter",), section="overview", runs="list", run="running"
+    ),
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),

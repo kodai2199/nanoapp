@@ -3904,6 +3904,10 @@
         <translation>Ultime misure</translation>
     </message>
     <message>
+        <source>Run</source>
+        <translation>Misura</translation>
+    </message>
+    <message>
         <source>Show the run</source>
         <translation>Mostra la misura</translation>
     </message>

@@ -518,6 +518,7 @@ FocusScope {
                         }
                     }
                     AppStateDot {
+                        id: runsStateDot
                         objectName: "runsState"
                         visible: root.hasRuns
                         status: root.going ? "accent" : "idle" // lint-ok: a tone code, not shown
@@ -536,17 +537,22 @@ FocusScope {
                         RowLayout {
                             id: runRow
                             required property var modelData
+                            // what names the run: its name, else its sample, else its experiment (never an empty row)
+                            readonly property string label: runRow.modelData.name || runRow.modelData.sample
+                                || runRow.modelData.experiment || qsTr("Run")
                             objectName: "latestRun"
                             spacing: Theme.space2
                             Layout.fillWidth: true
+                            // the card gives the width: the row's texts never widen it (no layout loop)
+                            Layout.preferredWidth: 0
                             AppLabel {
-                                text: runRow.modelData.name !== "" ? runRow.modelData.name : runRow.modelData.sample
+                                text: runRow.label
                                 role: "strong"
                                 elide: Text.ElideRight
-                                Layout.maximumWidth: Math.round(runRow.width * 0.5)
+                                Layout.maximumWidth: Math.round(runsStateDot.width * 0.5)  // half the card, read off a sibling
                             }
                             AppLabel {
-                                text: runRow.modelData.experiment
+                                text: runRow.label === runRow.modelData.experiment ? "" : runRow.modelData.experiment
                                 role: "detail"
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true

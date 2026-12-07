@@ -76,7 +76,8 @@ def plugin_of(tmp_path: Path, name: str, blocks: list[dict]):
     refs = ", ".join(f'"{b["entry"]}"' for b in blocks)
     (folder / "pyproject.toml").write_text(
         f'[project]\nname = "{name}"\nversion = "1.0"\n\n[tool.nanoapp]\n'
-        f"entries = [{refs}]\n\n{manifest.render(blocks)}"
+        f"entries = [{refs}]\n\n{manifest.render(blocks)}",
+        encoding="utf-8",
     )
     (plugin,) = [p for p in plugins.find([tmp_path / "plugins"]) if p.name == name]
     assert plugin.problem is None, plugin.problem

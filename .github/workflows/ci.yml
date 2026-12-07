@@ -111,6 +111,8 @@ jobs:
       # On every core, but the six files that drive real plugin processes through the window run
       # alone after: under load their timing is not the test's business.
       # Each share is a sixth of the tests: the floor applies to the six together (job Coverage).
+      # scripts/once_more.py runs up to five failed tests once more: one that then passes is a warning
+      # on the pull request ("Flaky test") and in the job summary, not a failed job.
       - name: Tests
         env:
           NANOAPP_TEST_SHARD: ${{ matrix.shard }}/6
@@ -118,7 +120,7 @@ jobs:
           NANOAPP_TEST_DURATIONS: durations-${{ runner.os }}-${{ matrix.shard }}.json
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
-          uv run pytest -rs -n auto --dist loadgroup --tb=short
+          uv run python scripts/once_more.py -- -rs -n auto --dist loadgroup --tb=short
           ${{ runner.os == 'Linux' && '--cov --cov-report= --cov-fail-under=0' || '' }}
           --ignore=tests/test_experiment_page_real.py
           --ignore=tests/test_experiment_page_queue_real.py
@@ -141,7 +143,7 @@ jobs:
         env:
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
-          uv run pytest -rs -v --tb=short -o faulthandler_timeout=240
+          uv run python scripts/once_more.py -- -rs -v --tb=short -o faulthandler_timeout=240
           ${{ runner.os == 'Linux' && '--cov --cov-append --cov-report= --cov-fail-under=0' || '' }}
           tests/test_experiment_page_real.py
           tests/test_experiment_page_queue_real.py

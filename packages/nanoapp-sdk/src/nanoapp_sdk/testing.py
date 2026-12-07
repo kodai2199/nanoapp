@@ -19,6 +19,7 @@ from nanoapp_sdk._form import (
 )
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.analysis import AnalysisSpec, input_runs
 from nanoapp_sdk.experiment import ExperimentSpec
 from nanoapp_sdk.manifest import check_plugin
 from nanoapp_sdk.params import check_values
@@ -36,7 +37,14 @@ __all__ = [
 
 
 def run(
-    experiment, *, params=None, roles=None, limits=None, stop_after=None, at_end=None
+    experiment,
+    *,
+    params=None,
+    roles=None,
+    limits=None,
+    stop_after=None,
+    at_end=None,
+    runs=None,
 ):
     """Run an experiment to its end and return the result.
 
@@ -55,6 +63,21 @@ def run(
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
     argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"hold"``: how the run
     leaves it (see ``result.held``).
+
+    An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
+    {column: [numbers]}, "parameters": {...}, "sample": ...}`` (columns named as the analysis
+    names them, in SI units; ``name``, ``parameters`` and ``sample`` optional) or the result of an
+    earlier ``testing.run`` of an experiment, whose points become the columns (so the
+    experiment's column names must be the analysis's). ``params`` are its parameters, and
+    ``result`` is the same object as for an experiment.
+
+    >>> from nanoapp_sdk import Runs, analysis, testing
+    >>> @analysis(name="Peak", columns={"peak": "A"})
+    ... def peak(run, runs=Runs(ids="A")):
+    ...     for r in runs:
+    ...         run.emit(peak=max(r["ids"]))
+    >>> testing.run(peak, runs=[{"columns": {"ids": [1e-6, 3e-6, 2e-6]}}]).points
+    [{'peak': 3e-06}]
 
     Drivers are used as given: ``connect`` and ``disconnect`` are not called, and
     NanoApp's worker is not involved. For your own driver, build it and call
@@ -93,7 +116,17 @@ def run(
         >>> result.progress
         (3, 3)
     """
-    spec = _spec_of(experiment)
+    spec = _spec_of(experiment, runs is not None)
+    if isinstance(spec, AnalysisSpec):
+        return execute(
+            spec,
+            params,
+            {},
+            limits,
+            Control(),
+            stop_after=stop_after,
+            inputs=_input_runs(spec, runs),
+        )
     roles = _with_defaults(spec, roles)
     return execute(
         spec, params, roles, limits, Control(), stop_after=stop_after, at_end=at_end
@@ -298,13 +331,53 @@ class _Handle:
         return list(self._points)
 
 
-def _spec_of(experiment):
+def _spec_of(experiment, with_runs=False):
     spec = getattr(experiment, "__nanoapp__", None)
+    if isinstance(spec, AnalysisSpec):
+        if not with_runs:
+            raise ParameterError(
+                "an analysis needs the runs it reads: testing.run(analysis, runs=[...])"
+            )
+        return spec
     if not isinstance(spec, ExperimentSpec):
         raise TypeError(
             f"{experiment!r} is not an experiment: write @experiment(...) above the function"
         )
+    if with_runs:
+        raise TypeError(f"{experiment!r} is an experiment: runs= is for an @analysis")
     return spec
+
+
+def _input_runs(spec, runs):
+    """The ``InputRun`` list for the ``runs`` of ``testing.run`` (see ``run``)."""
+    if not isinstance(runs, (list, tuple)):
+        raise ParameterError(
+            "an analysis needs runs=[...]: dicts with 'columns', or results of testing.run"
+        )
+    inputs = []
+    for number, item in enumerate(runs):
+        if hasattr(item, "points"):  # the result of an experiment's testing.run
+            item = {
+                "columns": {
+                    key: [point[key] for point in item.points]
+                    for key in (item.points[0] if item.points else {})
+                }
+            }
+        if not isinstance(item, dict):
+            raise ParameterError(
+                f"runs[{number}] must be a dict or a testing.run result; got {item!r}"
+            )
+        inputs.append(
+            {
+                "id": str(number + 1),
+                "name": item.get("name", f"run {number + 1}"),
+                "sample": item.get("sample"),
+                "parameters": item.get("parameters") or {},
+                "units": dict(spec.runs.columns),
+                "columns": item.get("columns"),
+            }
+        )
+    return input_runs(spec.runs, inputs)
 
 
 _DEFAULT_CHANNELS = (

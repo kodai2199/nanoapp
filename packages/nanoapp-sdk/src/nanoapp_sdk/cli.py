@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import sys
 import threading
 from pathlib import Path
@@ -11,6 +13,7 @@ from nanoapp_sdk import _worker, kinds, manifest
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _run_error, bind, execute
 from nanoapp_sdk._form import layout_parts
+from nanoapp_sdk.analysis import input_runs
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.manifest import ManifestError
 from nanoapp_sdk.params import check_values
@@ -40,6 +43,8 @@ def main(argv=None, folder=None) -> int:
                         ``--set name=value`` changes a parameter (repeatable);
                         ``--role NAME=CHANNEL`` wires a role to a channel of the simulated
                         source meter (repeatable; a list role takes several: ``--role NAME=a,b``);
+                        ``--runs FOLDER...`` runs an analysis on stored runs (their
+                        ``run.json`` and ``points.csv``) instead;
                         Ctrl+C is Stop. To run one against
                         your own driver, call
                         ``testing.run(experiment, roles={...})`` from a test or script
@@ -63,7 +68,7 @@ def main(argv=None, folder=None) -> int:
             return _sync(folder)
         if args.command == "check":
             return _check(folder)
-        return _run(folder, args.entry, args.assignments, args.wirings)
+        return _run(folder, args.entry, args.assignments, args.wirings, args.runs)
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
     except (_CliError, ManifestError, ParameterError) as error:
@@ -85,7 +90,10 @@ def _parser() -> argparse.ArgumentParser:
             "against your driver, write a test or a short script that calls "
             "testing.run(experiment, roles={'gate': (driver_object, 'channel')}) "
             "after driver_object.connect(address); see help(nanoapp_sdk.testing.run). "
-            "Ctrl+C is Stop."
+            "Ctrl+C is Stop. With --runs FOLDER... it runs an analysis instead, on the "
+            "run.json and points.csv of those run folders (columns mapped by name). The SDK "
+            "cannot read Parquet: export a stored run's points to CSV into its folder, or use "
+            "python -m nanoapp_core analyse for stored runs."
         ),
     )
     run.add_argument(
@@ -113,6 +121,13 @@ def _parser() -> argparse.ArgumentParser:
             "or a comma list, --role sources=a,b)"
         ),
     )
+    run.add_argument(
+        "--runs",
+        nargs="+",
+        default=[],
+        metavar="FOLDER",
+        help="run an analysis on these run folders (run.json and points.csv in each)",
+    )
     return parser
 
 
@@ -139,12 +154,17 @@ def _check(folder) -> int:
     return 1
 
 
-def _pick(loaded: dict, entry) -> tuple:
-    """Return ``(entry text, object)`` of the experiment to run."""
+def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
+    """Return ``(entry text, object)`` of the experiment (or analysis) to run."""
     if entry is None:
-        experiments = [
-            e for e, obj in loaded.items() if obj.__nanoapp__.kind == "experiment"
-        ]
+        experiments = [e for e, obj in loaded.items() if obj.__nanoapp__.kind == wanted]
+        if wanted == "analysis":
+            if not experiments:
+                raise _CliError("this plugin has no analysis to run on --runs")
+            if len(experiments) > 1:
+                raise _CliError(
+                    f"this plugin has analyses ({', '.join(experiments)}); say which to run"
+                )
         if not experiments:
             raise _CliError(
                 "this plugin has no experiment to run; to try a driver in an "
@@ -166,11 +186,71 @@ def _pick(loaded: dict, entry) -> tuple:
                 f"'{entry}' is ambiguous ({', '.join(matches)}); write module:object"
             )
         entry = matches[0]
-    if loaded[entry].__nanoapp__.kind != "experiment":
-        kind = loaded[entry].__nanoapp__.kind
+    kind = loaded[entry].__nanoapp__.kind
+    if kind != wanted:
+        if kind == "analysis":
+            raise _CliError(
+                f"'{entry}' is an analysis; run it on stored runs: --runs FOLDER..."
+            )
         article = "an" if kind == "analysis" else "a"
-        raise _CliError(f"'{entry}' is {article} {kind}; only experiments can be run")
+        only = "analyses" if wanted == "analysis" else "experiments"
+        raise _CliError(f"'{entry}' is {article} {kind}; only {only} can be run")
     return entry, loaded[entry]
+
+
+def _read_runs(spec, folders) -> list:
+    """The ``InputRun`` list of run folders: ``run.json`` and ``points.csv`` of each.
+
+    A ``points.csv`` header is ``name`` or ``name [unit]`` (what the app exports); the analysis's
+    columns are taken by name, the case ignored. Parquet is not read (standard library only).
+    """
+    inputs = []
+    for number, text in enumerate(folders, 1):
+        folder = Path(text)
+        try:
+            record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise _CliError(f"{folder}: cannot read run.json: {error}") from None
+        csv_path = folder / "points.csv"
+        if not csv_path.is_file():
+            raise _CliError(
+                f"{folder}: no points.csv; the SDK cannot read Parquet. Export the run's "
+                "points to CSV into its folder, or use python -m nanoapp_core analyse"
+            )
+        try:
+            with open(csv_path, encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.reader(stream))
+        except (OSError, UnicodeDecodeError) as error:
+            raise _CliError(f"{folder}: cannot read points.csv: {error}") from None
+        names = [head.partition(" [")[0].strip() for head in (rows[0] if rows else [])]
+        by_name = {name.casefold(): index for index, name in enumerate(names)}
+        columns = {}
+        for column in spec.runs.columns:
+            index = by_name.get(column.casefold())
+            if index is not None:
+                try:
+                    columns[column] = [
+                        float(row[index]) if row[index] != "" else float("nan")
+                        for row in rows[1:]
+                    ]
+                except (ValueError, IndexError):
+                    raise _CliError(
+                        f"{csv_path}: column '{names[index]}' holds a value that is no number"
+                    ) from None
+        parameters = record.get("parameters") or []
+        if isinstance(parameters, list):
+            parameters = {row["name"]: row.get("value") for row in parameters}
+        inputs.append(
+            {
+                "id": str(record.get("run") or number),
+                "name": record.get("name") or folder.name,
+                "sample": record.get("sample"),
+                "parameters": parameters,
+                "units": dict(spec.runs.columns),
+                "columns": columns,
+            }
+        )
+    return input_runs(spec.runs, inputs)
 
 
 def _convert(spec: dict, text: str):
@@ -283,11 +363,20 @@ def _wait(ended: threading.Event) -> None:
         pass
 
 
-def _run(folder, entry, assignments, wirings=()) -> int:
-    entry, experiment = _pick(manifest.load(folder), entry)
+def _run(folder, entry, assignments, wirings=(), runs=()) -> int:
+    entry, experiment = _pick(
+        manifest.load(folder), entry, "analysis" if runs else "experiment"
+    )
     spec = experiment.__nanoapp__
     params = _params(spec, assignments)
-    roles = _with_defaults(spec, _roles(spec, wirings))
+    inputs = None
+    if runs:
+        roles = {}
+        if wirings:
+            raise _CliError("--role is for experiments; an analysis has no instruments")
+        inputs = _read_runs(spec, runs)
+    else:
+        roles = _with_defaults(spec, _roles(spec, wirings))
     check_values(spec.parameters, params)  # refused before anything starts
     bind(spec, roles, None)
 
@@ -325,7 +414,9 @@ def _run(folder, entry, assignments, wirings=()) -> int:
     def work():
         try:
             outcome.append(
-                execute(spec, params, roles, None, control, on_event=on_event)
+                execute(
+                    spec, params, roles, None, control, on_event=on_event, inputs=inputs
+                )
             )
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             outcome.append(Result(state="failed", error=_run_error(exc)))
@@ -354,7 +445,8 @@ def _run(folder, entry, assignments, wirings=()) -> int:
     count = len(result.points)
     if result.state == "aborted":
         print(
-            f"stopped: {count} points; the instruments are at their safe state",
+            f"stopped: {count} points"
+            + ("" if runs else "; the instruments are at their safe state"),
             file=sys.stderr,
         )
         return 130

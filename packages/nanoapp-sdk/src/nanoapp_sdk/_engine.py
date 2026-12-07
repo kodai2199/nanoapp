@@ -623,6 +623,7 @@ def execute(
     stop_after=None,
     on_event=None,
     at_end: dict | None = None,
+    inputs: list | None = None,
 ) -> Result:
     """Run ``spec.func`` on the calling thread and return the result.
 
@@ -648,6 +649,9 @@ def execute(
     and ``result.held`` says what it was left at (see ``held_state``); a value that could
     not be read is None there and the log says so. When the function never started (the
     layout was refused or raised), no ending runs at all: no channel was touched.
+
+    An analysis passes its ``InputRun`` list as ``inputs``: the function gets it by the name of
+    its ``Runs`` argument, and there is no instrument.
 
     ``on_event``, if given, is called as ``on_event(kind, payload)`` with kind
     "point", "progress", "log" or "layout" as each happens. The control is ``finish``ed at
@@ -681,7 +685,7 @@ def execute(
         started = play(
             spec,
             values,
-            arrange(spec, by_role),
+            arrange(spec, by_role) if inputs is None else {spec.runs_argument: inputs},
             control,
             sink,
             result,

@@ -167,14 +167,14 @@ def pick(channel, **settings):
 GOOD = {"sources": [pick("A:1"), pick("A:2")], "gate": pick("B:1")}
 
 
-def test_the_protocol_is_3():
-    assert _protocol.PROTOCOL == 3
+def test_the_protocol_is_4():
+    assert _protocol.PROTOCOL == 4
     assert "form" in _protocol.__doc__ and "confirm" in _protocol.__doc__
 
 
-def test_the_hello_says_protocol_3(start):
+def test_the_hello_says_protocol_4(start):
     core = start("p3_plugin:rich")
-    assert core.wait_notice("hello")["protocol"] == 3
+    assert core.wait_notice("hello")["protocol"] == 4
 
 
 def test_form_returns_no_problems_and_the_layout(start):

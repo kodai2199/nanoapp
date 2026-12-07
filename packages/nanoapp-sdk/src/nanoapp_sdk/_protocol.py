@@ -66,6 +66,17 @@ The final ``run.state`` notice of an experiment worker also carries ``"started":
 whether the experiment function was called (false when the layout was refused or raised
 first), so a core can skip making channels safe for a run that never touched them; a
 ``start`` refused by ``check`` or ``layout`` sends no notice at all.
+
+Protocol 4 (M8) adds analyses and changes nothing for experiment and driver workers. The
+``hello`` of a worker started on an ``@analysis`` says ``"kind": "analysis"``. Its ``start``
+has no ``roles`` and carries ``"inputs"`` in their place, the runs the person picked:
+``[{"id", "name", "sample", "parameters": {name: value}, "units": {column: SI unit},
+"columns": {analysis column: [numbers]}}]``, each column in SI units and named as the
+analysis names it (the core maps the run's columns), an optional one left out when the run has
+none. The worker refuses a ``start`` (``ParameterError``) whose inputs miss a needed column,
+differ in a column's length, or are fewer than ``Runs(min=)`` or more than ``Runs(max=)``. The
+rest is an experiment's: ``run.points``, ``run.log``, ``run.progress``, ``run.layout``,
+``run.state``, ``run.stop`` and ``form`` (an analysis has no ``confirm``: ``UnknownMethod``).
 """
 
 import json
@@ -75,7 +86,7 @@ import time
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
-PROTOCOL = 3
+PROTOCOL = 4
 
 
 class ProtocolError(Exception):

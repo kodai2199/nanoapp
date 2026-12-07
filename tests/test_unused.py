@@ -81,6 +81,10 @@ for _member in (
     MEMBERS[f"MapItem.{_member}"] = (
         "MapItem is made in QML by AppMap, which reads it through its id (M6.4 step 8)"
     )
+MEMBERS["Shell.restore"] = (
+    "the app opens on the user-select screen now (m4_shell 1.1); the tests' start helper picks the last user "
+    "with it without writing the settings"
+)
 MEMBERS["MapBar.colourScale"] = (
     "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
 )

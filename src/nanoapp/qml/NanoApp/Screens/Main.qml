@@ -129,6 +129,8 @@ ApplicationWindow {
     function back() {
         if (Shell.section === "runs" && runsScreen.back())
             return
+        if (Shell.section === "experiments" && !win.showsExperimentPage && experiments.back())
+            return
         if (Shell.section === "experiments" && win.showsExperimentPage) {
             experimentPage.details.commit()
             win.pageClosed = true
@@ -727,6 +729,8 @@ ApplicationWindow {
                 start.focusFind()
             else if (event.key === Qt.Key_Slash && !ctrl && win.inProject && Shell.section === "runs" && !runsScreen.opened)
                 runsScreen.focusFind()
+            else if (event.key === Qt.Key_Slash && !ctrl && win.inProject && Shell.section === "experiments" && !win.showsExperimentPage)
+                experiments.focusFind()
             else if (event.key === Qt.Key_Escape && !win.inProject && start.query !== "") {
                 start.clearFilter()
                 start.focusMain()

@@ -59,11 +59,23 @@ Control {
         return index < modelCount ? repeater.itemAt(index) : trailingLoader
     }
 
-    function indexOfCard(card: Item): int {
-        for (let i = 0; i < modelCount; i++) {
-            if (repeater.itemAt(i) === card)
-                return i
+    // The place of each card, worked out once for each `layoutRevision`: a loop in every card's bindings
+    // is quadratic, and with a hundred cards each change of the model cost ten thousand steps.
+    readonly property var cardPlaces: {
+        const places = new Map()
+        if (root.layoutRevision >= 0) {
+            for (let i = 0; i < root.modelCount; i++)
+                places.set(repeater.itemAt(i), i)
         }
+        return places
+    }
+
+    function indexOfCard(card: Item): int {
+        if (!card)
+            return -1
+        const place = root.cardPlaces.get(card)
+        if (place !== undefined)
+            return place
         return trailingLoader.item === card ? modelCount : -1
     }
 

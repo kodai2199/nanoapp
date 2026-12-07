@@ -277,6 +277,10 @@ def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
     assert screen.shown.focus_names()[0] == "refreshButton"
     screen.press(Qt.Key.Key_Backtab, 3)
     assert screen.shown.focus_names()[0] == "experimentGrid"
+    screen.press(
+        Qt.Key.Key_Backtab
+    )  # the filter field sits between the list and the header action
+    assert screen.shown.focus_names()[0] == "experimentsFindInput"
     screen.press(Qt.Key.Key_Backtab)
     assert screen.shown.focus_names()[0] == "mainButton"
     screen.press(Qt.Key.Key_Return)

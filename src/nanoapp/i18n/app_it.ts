@@ -1942,6 +1942,10 @@
         <translation>apri</translation>
     </message>
     <message>
+        <source>filter</source>
+        <translation>filtra</translation>
+    </message>
+    <message>
         <source>sections</source>
         <translation>sezioni</translation>
     </message>
@@ -1957,6 +1961,21 @@
         <source>Reading experiments…</source>
         <translation>Lettura degli esperimenti…</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 of %n experiment(s)</source>
+        <translation>
+            <numerusform>%1 su %n&#xa0;esperimento</numerusform>
+            <numerusform>%1 su %n&#xa0;esperimenti</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Filter experiments</source>
+        <translation>Filtra gli esperimenti</translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
+    </message>
     <message>
         <source>No experiments installed yet</source>
         <translation>Nessun esperimento installato</translation>
@@ -1968,6 +1987,14 @@
     <message>
         <source>Refresh</source>
         <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>No experiment matches</source>
+        <translation>Nessun esperimento corrisponde</translation>
+    </message>
+    <message>
+        <source>No experiment matches “%1”.</source>
+        <translation>Nessun esperimento corrisponde a “%1”.</translation>
     </message>
     <message>
         <source>Cannot be opened</source>

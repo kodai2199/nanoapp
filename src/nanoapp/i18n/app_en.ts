@@ -1942,6 +1942,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>filter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>sections</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1957,6 +1961,21 @@
         <source>Reading experiments…</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%1 of %n experiment(s)</source>
+        <translation>
+            <numerusform>%1 of %n experiment</numerusform>
+            <numerusform>%1 of %n experiments</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Filter experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>No experiments installed yet</source>
         <translation type="unfinished"></translation>
@@ -1967,6 +1986,14 @@
     </message>
     <message>
         <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No experiment matches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No experiment matches “%1”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

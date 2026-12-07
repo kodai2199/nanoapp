@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8 Analyses</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-07</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8 · Analyses</h1>
+  <p class="text-xl opacity-90 max-w-3xl">An analysis is written like an experiment, and its result is a run. Instead of instruments it takes runs; it has a form, emits rows and declares plots exactly as an experiment does, and what it leaves behind opens, exports, renames and searches like any run. Three small additions to the SDK, no new kind of record, no new screen.</p>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 1.0</b>: agreed on 7 December; built as <a class="link" href="m8_plan.html">m8_plan</a>. The mockups in m8_analyses_frame/options.html show option C under version 0.1: s1 (Analyse list) and s2 (the form with sample fields) hold; s3 (a Sample sheet) and s4 (a Runs filter) are dropped; results open in the run view. <b>Version 0.3</b>: a result and a run share one record whose only difference is a single block saying where the data came from (see "One record, two sources"). <b>Version 0.2</b> replaced 0.1, which added column meanings, a separate sample-property store, its own result format and a result view. Giulio: "we are overcomplicating". Q1 answered: per user. Q2 answered: yes. Q3 answered: one record, no fields filled by kind.</span></div>
+</header>
+
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in four lines</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>An experiment</th><th>An analysis</th></tr></thead>
+    <tbody>
+      <tr><th>Takes</th><td>instruments: <code class="p">gate: kinds.SourceMeter</code></td><td>runs: <code class="p">runs = Runs(vg="V", ids="A")</code></td></tr>
+      <tr><th>Asks</th><td>a form of <code class="p">Param</code>s</td><td>the same form; a field may be remembered per sample</td></tr>
+      <tr><th>Gives</th><td><code class="p">run.emit(...)</code> rows, declared columns and plots</td><td>the same</td></tr>
+      <tr><th>Leaves</th><td>a record whose source is a <b>bench</b></td><td>a record whose source is its <b>input runs</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">Figures that only put runs side by side need no plugin at all: <b>Compare</b> overlays the selected runs' own plots (F1). Plugins are for what is computed.</p>
+</section>
+
+<section class="space-y-4" id="record"><h2 class="text-2xl font-bold">One record, two sources</h2>
+  <p class="max-w-4xl">Every field of a record means the same thing for a run and for an analysis and is always filled. What differs is where the data came from, and that is one block, present in full, never a set of fields that are empty for one kind.</p>
+<pre class="code">{
+  "id", "name", "sample", "notes", "user", "project",       // the same for both
+  "made_by": {"kind": "experiment" | "analysis", "plugin", "version", "entry", "name", "sdk"},
+  "parameters", "columns", "plots", "in_name",
+  "started", "ended", "offset", "error", "app",
+
+  "source": {"bench":  {"roles", "instruments", "started_held", "safe", "not_safe", "no_limits"}}
+         or {"inputs": [{"run", "name", "folder", "columns": {"vg": "vg", "ids": "ids"}}]}
+}</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Code.</b> The core's record has the common part and a <code class="p">source</code> that is either a <code class="p">Bench</code> or an <code class="p">Inputs</code>, a tagged union. The writer, the Parquet table, the log, the exporters, rename, move, trash, search, the list and the view work on the common part and never ask which kind it is. Two small pieces know the source: the runner that fills it (bench or inputs) and one card in the view (the instruments of a run, the input runs of an analysis, each a link).</li>
+    <li><b>The same in the SDK.</b> <code class="p">@experiment</code> and <code class="p">@analysis</code> share the declaration (form, columns, plots, <code class="p">run.emit</code>, log, progress) and differ only in their inputs: instruments or <code class="p">Runs(...)</code>.</li>
+    <li><b>In the window.</b> The words stay "run" and "analysis", with their own icon; one list, one view.</li>
+    <li><b>Old records.</b> Record format 2. A format-1 record is read as a record whose source is its bench (its fields moved into the block when read); nothing on disk is rewritten until the run is next tidied.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="write"><h2 class="text-2xl font-bold">How an analysis is written</h2>
+<pre class="code">from nanoapp_sdk import Param, Plot, Runs, analysis, device
+
+@analysis(
+    name={"en": "Threshold voltage", "it": "Tensione di soglia"},
+    columns={"run": "", "vds": "V", "direction": "", "vth": "V", "ss": "mV/dec",
+             "on_off": "", "gm_max": "S", "mu_lin": "cm2/Vs"},
+    plots=[Plot("vds", "vth", by="direction")],
+)
+def threshold(
+    run,
+    runs=Runs(vg="V", ids="A", vds=("V", None), min=1),  # vds is optional
+    window: int = Param(5, min=3, label="Fit window (points)"),
+    length: float | None = device.channel_length(),       # optional, remembered per sample
+    width: float | None = device.channel_width(),
+    cox: float | None = device.oxide_capacitance(),
+):
+    for r in runs:                       # r["vg"], r["ids"]: lists of floats, SI units
+        for seg in r.segments("vg"):     # one per sweep direction
+            vth, ss, on_off, gm = extract(seg["vg"], seg["ids"], window)
+            mu = mobility(gm, r.value("vds"), length, width, cox)  # None when any is None
+            run.emit(r.name, r.value("vds"), seg.direction, vth, ss, on_off, gm, mu)
+    if cox is None:
+        run.log("Mobility left out: no oxide capacitance for this sample.")</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b><code class="p">Runs(name="unit", ...)</code></b> says which columns it reads, by unit. In the form each one is a field listing the runs' columns of that unit, pre-chosen by name (<code class="p">vg</code> picks <code class="p">vg</code>, <code class="p">VG</code>, <code class="p">v_g</code>) and then by the last choice for that experiment. <code class="p">("V", None)</code> makes a column optional; <code class="p">min</code>/<code class="p">max</code> bound the number of runs.</li>
+    <li><b><code class="p">r.value("vds")</code></b> is the run's single value of a quantity: the column when it is constant, else the run's parameter of that name, else <code class="p">None</code>. The old app kept V<sub>DS</sub> only in the file name; here it is found either way.</li>
+    <li><b><code class="p">r.segments("vg")</code></b> cuts a run where the swept column changes direction, with <code class="p">direction</code> "forward"/"backward" and <code class="p">cycle</code>.</li>
+    <li><b><code class="p">Param(remember="sample")</code></b> keeps the value per user and sample instead of per experiment. <code class="p">device.channel_length()</code> is just such a <code class="p">Param</code> with a unit and a label; every analysis using it shares the value. A plugin needing another property writes its own <code class="p">Param(None, unit="m", remember="sample")</code>. Default <code class="p">None</code>: optional; no default: needed, and the form will not start without it.</li>
+    <li>Everything else is the experiment SDK: groups, <code class="p">when</code>, <code class="p">run.log</code>, <code class="p">run.progress</code>, Stop, <code class="p">testing.run(threshold, runs=[...])</code> and <code class="p">python -m nanoapp_sdk run</code> on a folder of runs.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="use"><h2 class="text-2xl font-bold">How it is used</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li>Select one run or several on the Runs screen (or open one) and press <b>Analyse…</b> (<kbd>A</kbd>).</li>
+    <li>A list shows only the analyses whose columns the runs have, searchable, the experiment's own suggestions first (<code class="p">@experiment(analyses=["Threshold voltage"])</code>). Hundreds installed still show a handful. (Mockup s1.)</li>
+    <li>Choosing one opens its form, the same form as an experiment's: the column fields, the settings, and the sample fields already filled from earlier (mockup s2). <b>Start</b>.</li>
+    <li>The result is a new run named after the analysis ("Threshold voltage · 4 runs") in the same project; it opens in the run view with its table and plots, as runs do. Its record lists the runs it read; those runs show a link back.</li>
+    <li><b>Compare</b> (<kbd>C</kbd>) on several runs needs no plugin: their plots overlaid, one colour per run, the legend naming what differs between them (V<sub>DS</sub> = 5 V), linear or log.</li>
+  </ol>
+</section>
+
+<section class="space-y-6" id="what"><h2 class="text-2xl font-bold">What changes</h2>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="f1"><h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">F1</span>Compare runs</h3>
+      <p>Built into the app: the selected runs' declared plots on one figure, a colour per run, a legend from the parameters that differ, linear or log, export as PNG and CSV. Any plot may ask to draw sweep directions (<code class="p">Plot(..., directions=True)</code>): forward solid, backward dashed, a shade per cycle; live during a run too. This gives every figure the old app made.</p></div>
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="f2"><h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">F2</span><code class="p">@analysis</code></h3>
+      <p>An experiment whose inputs are runs (<code class="p">Runs(...)</code>) instead of instruments. Same manifest block shape (kind <code class="p">analysis</code>), same worker, same protocol messages plus the input data with <code class="p">start</code>. Its result is a run record with <code class="p">"analysis": {"inputs": [run ids]}</code>.</p></div>
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="f3"><h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">F3</span>Fields remembered per sample</h3>
+      <p><code class="p">Param(remember="sample")</code>, and ready ones in <code class="p">nanoapp_sdk.device</code>: channel length, channel width, oxide capacitance (typed, or from thickness and material). Nothing else is new: optional is a <code class="p">None</code> default, needed is no default, as for any field.</p></div>
+    <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="f4"><h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">F4</span>The FET analyses and their data</h3>
+      <p>A first-party <code class="p">fet-analyses</code> plugin (numpy): Threshold voltage, Transconductance and mobility curve, Output resistance, Gate leakage. The transfer curve records <code class="p">ig</code>, sweeps there and back for N cycles and suggests its analyses; a new output-curve experiment; the simulated source meter models a transistor with known values.</p></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="requirements"><h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>ID</th><th>Requirement</th><th>Checked by</th></tr></thead>
+    <tbody>
+      <tr><th>R1</th><td>Compare: two or more runs selected, <kbd>C</kbd> or "Compare" draws each plot the runs share on one figure, a colour per run, legend from the parameters (or constant columns) that differ, else the run names; linear or log on the y axis; export PNG and CSV.</td><td>Bridge and QML tests; screenshots</td></tr>
+      <tr><th>R2</th><td><code class="p">Plot(directions=True)</code>: forward solid, backward dashed, cycles in shades of the curve's colour, in the live plot, Compare and the PNG export.</td><td>SDK, export and QML tests</td></tr>
+      <tr><th>R3</th><td><code class="p">@analysis</code> takes the arguments of <code class="p">@experiment</code> except instruments, plus one <code class="p">Runs(...)</code> argument (columns by unit, optional ones, <code class="p">min</code>, <code class="p">max</code>). <code class="p">sync</code> and <code class="p">check</code> handle it; the SDK still imports the standard library only.</td><td>SDK tests; <code class="p">test_boundaries.py</code></td></tr>
+      <tr><th>R4</th><td>The input runs reach the analysis as objects with each chosen column as a list of floats in SI units, <code class="p">name</code>, <code class="p">parameters</code>, <code class="p">sample</code>, <code class="p">value(q)</code> and <code class="p">segments(column)</code>. A run of 100 000 points reaches it in under 2 s.</td><td>SDK and core tests, real workers</td></tr>
+      <tr><th>R5</th><td>Record format 2: the common fields, always filled, and one <code class="p">source</code> block, <code class="p">bench</code> or <code class="p">inputs</code>, in full. Format-1 records read as bench records. Writer, table, exporters, tidy, list, search and view use only the common part (a test fails if they read <code class="p">source</code>). An open run lists the analyses that read it; an analysis links its runs and says so when one was trashed.</td><td>Core and tidy tests</td></tr>
+      <tr><th>R6</th><td>Analyse…: the list holds only analyses whose needed columns (by unit) and run count fit the selection, decided from manifests without starting a worker; typing filters; the experiment's suggestions first; Enter, arrows and Esc work. With 300 analyses installed it opens in under 200 ms.</td><td>Core and QML tests; a test plugin with 300 analyses</td></tr>
+      <tr><th>R7</th><td>The form of an analysis is the experiment form: column fields pre-chosen by name then by the last choice for that experiment; fields with <code class="p">remember="sample"</code> filled from the selected runs' sample (per user) and saved back on Start; Start disabled while a needed field is empty. Runs of several samples: a sample field shows one value per sample.</td><td>Bridge and QML tests</td></tr>
+      <tr><th>R8</th><td>An analysis runs with no bench and no instrument, as a job: the window stays usable; Stop works; a crash or error is a readable error and leaves a record marked failed, as a run does.</td><td>Core tests with test analyses</td></tr>
+      <tr><th>R9</th><td><code class="p">fet-analyses</code> finds the simulated transistor's known values: V<sub>th</sub> ±0.1 V, SS ±10 %, on/off within a factor 2, μ<sub>lin</sub> and μ<sub>sat</sub> ±10 %, ΔV<sub>th</sub> ±0.1 V; n-type and p-type; either sweep direction. Methods as in the table below.</td><td>Plugin tests</td></tr>
+      <tr><th>R10</th><td>The transfer curve records <code class="p">ig</code>, takes "Sweep back" and "Cycles", plots I<sub>D</sub> and I<sub>G</sub> with directions and suggests its analyses; a new output-curve experiment sweeps V<sub>DS</sub> at a list of V<sub>G</sub>. Every axis gets its own unit prefix.</td><td>Plugin tests on the simulated source meter</td></tr>
+      <tr><th>R11</th><td>The guide: "Comparing and analysing runs" for users, "Writing an analysis" for authors, English and Italian.</td><td>Guide checks</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="methods"><h2 class="text-2xl font-bold">Methods (fet-analyses)</h2>
+  <p class="max-w-4xl">On |I<sub>D</sub>|; a p-type device (the sign of V<sub>G</sub> at the largest |I<sub>D</sub>|) mirrors V<sub>G</sub>. Every number is per run and per segment.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Quantity</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><th>g<sub>m</sub></th><td>dI<sub>D</sub>/dV<sub>G</sub>, straight-line fit over a sliding window (setting, 5 points).</td></tr>
+      <tr><th>V<sub>th</sub></th><td>Linear regime: tangent at the largest g<sub>m</sub> meets zero at V<sub>ext</sub>, V<sub>th</sub> = V<sub>ext</sub> − V<sub>DS</sub>/2. Saturation: tangent to √I<sub>D</sub> at its largest slope. Regime Auto: linear when |V<sub>DS</sub>| &lt; |V<sub>G</sub>(g<sub>m,max</sub>) − V<sub>ext</sub>|; the row says which.</td></tr>
+      <tr><th>SS</th><td>Smallest dV<sub>G</sub>/d log<sub>10</sub>|I<sub>D</sub>| over the sliding window, between ten times I<sub>off</sub> and V<sub>th</sub>; mV/dec.</td></tr>
+      <tr><th>on/off</th><td>Largest |I<sub>D</sub>| over I<sub>off</sub>, the median of the lowest 10 %.</td></tr>
+      <tr><th>ΔV<sub>th</sub></th><td>Backward minus forward, per cycle.</td></tr>
+      <tr><th>μ<sub>lin</sub>, μ<sub>sat</sub></th><td>L/(W C<sub>ox</sub> |V<sub>DS</sub>|) · g<sub>m</sub>; 2L/(W C<sub>ox</sub>) · (d√I<sub>D</sub>/dV<sub>G</sub>)<sup>2</sup>. Only with L, W, C<sub>ox</sub>, each in its own regime.</td></tr>
+      <tr><th>R<sub>on</sub></th><td>Output curves: inverse slope over the first 10 % of V<sub>DS</sub>, per V<sub>G</sub>.</td></tr>
+      <tr><th>Gate leakage</th><td>Largest |I<sub>G</sub>|, and I<sub>D</sub>/I<sub>G</sub> at the largest |I<sub>D</sub>|.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="under"><h2 class="text-2xl font-bold">Under the hood</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>SDK.</b> <code class="p">analysis.py</code> (the decorator, <code class="p">Runs</code>, the run objects), <code class="p">device.py</code> (ready fields), <code class="p">Param(remember=)</code>, <code class="p">Plot(directions=)</code>, <code class="p">@experiment(analyses=)</code>. The worker's experiment path runs analyses: the only difference is the inputs handed to the function.</li>
+    <li><b>Protocol 4.</b> <code class="p">start</code> may carry <code class="p">inputs</code>: per run its id, name, parameters, sample and the chosen columns as JSON lists. Everything else is the run protocol. Protocol 3 workers are still accepted for experiments and drivers.</li>
+    <li><b>Core.</b> The runner runs a plan with no bench; <code class="p">analyses.py</code> matches manifests to runs and reads the inputs from Parquet; <code class="p">samples.json</code> beside the user's projects holds the remembered sample fields; the record becomes format 2 (<code class="p">record.py</code>: <code class="p">Record</code>, <code class="p">Bench</code>, <code class="p">Inputs</code>). Compare is a core function over stored runs that the PNG and CSV exporters also use.</li>
+    <li><b>App.</b> <code class="p">Analyse…</code> and <code class="p">Compare</code> on the Runs screen and in the run view; the analysis form is the run form; results open in the run view. No new page.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Analyses that start by themselves when a run ends; analyses of analyses (an analysis's result is a run, so it already works, but nothing is built for it).</li>
+    <li>Maps (M8.1). Exporter plugins. A QCoDeS database export (P3).</li>
+    <li>Choosing a fit window by dragging on the plot.</li>
+  </ul>
+</section>
+
+
+
+<section class="space-y-3" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>7 Dec: option C; the UI must stay usable with hundreds of analyses; properties may be added by plugins and be optional. Giulio.</li>
+    <li>7 Dec: Q1 sample fields per user; Q2 methods as proposed. Giulio.</li>
+    <li>7 Dec: version 0.2: an analysis is an experiment over runs; figures that only overlay runs are Compare, not plugins. Replaces 0.1 after "we are overcomplicating".</li>
+    <li>7 Dec: Q3: runs and analyses are one record, with no fields filled depending on the kind: a common part and one source block. Giulio.</li>
+    <li>Hysteresis cycles in the transfer curve move from M9 to M8.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

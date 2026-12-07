@@ -574,16 +574,16 @@ QtObject {
     // `bench` is `{opening, inRun, ready, notSafe, canZero, waiting, instruments, roles, lists}`.
     function summary(bench) {
         if (bench.opening)
-            return { tone: "busy", text: qsTr("Opening the bench…"), action: "" } // lint-ok: tone and action codes, not shown
+            return { tone: "busy", text: qsTr("Opening the bench…"), action: "" }
         if (bench.notSafe.length > 0)
             return { tone: "bad", text: notSafeBanner(bench.notSafe, bench.roles).text, action: bench.canZero ? "zero" : "bench" } // lint-ok: tone and action codes, not shown
         const away = awayTexts(bench.roles)
         if (bench.ready || bench.inRun) {
-            return { tone: bench.inRun ? "accent" : away.length > 0 || bench.roles.some(entry => entry.channel !== "" && entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, bench.roles), // lint-ok: tone codes, not shown
+            return { tone: bench.inRun ? "accent" : away.length > 0 || bench.roles.some(entry => entry.channel !== "" && entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, bench.roles),
                 action: away.length > 0 && bench.canZero && !bench.inRun ? "zero" : "" } // lint-ok: action codes, not shown
         }
         const reasons = waitingTexts(bench.waiting, bench.instruments, bench.roles, bench.lists)
-        return { tone: "warn", text: reasons.length > 0 ? qsTr("Not ready · %1").arg(reasons[0]) : qsTr("Not ready"), action: "bench" } // lint-ok: tone and action codes, not shown
+        return { tone: "warn", text: reasons.length > 0 ? qsTr("Not ready · %1").arg(reasons[0]) : qsTr("Not ready"), action: "bench" } // lint-ok: tone code warn and action code bench, not shown
     }
 
     // One role on one line: "smu1 · a · 25 V" (its channel and limits), or what is missing.

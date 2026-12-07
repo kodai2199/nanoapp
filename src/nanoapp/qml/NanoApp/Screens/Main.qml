@@ -319,10 +319,10 @@ ApplicationWindow {
 
     // A side bar section row: where a project opens, and a way in.
     function openSectionMenu(name, title, keys, anchor, where) {
-        win.menuTarget = { kind: "section", name: name }  // lint-ok: code or format, not shown
+        win.menuTarget = { kind: "section", name: name }
         menu.items = [
-            { id: "landing", text: qsTr("Open this when a project opens"), checked: Shell.landing === name },  // lint-ok: id of menu entry, not shown
-            { id: "go", text: qsTr("Go to %1").arg(title), keys: keys, iconName: "chevron-right" }  // lint-ok: id of menu entry, not shown
+            { id: "landing", text: qsTr("Open this when a project opens"), checked: Shell.landing === name },  // lint-ok: id landing of menu entry, not shown
+            { id: "go", text: qsTr("Go to %1").arg(title), keys: keys, iconName: "chevron-right" }  // lint-ok: id go of menu entry, not shown
         ]
         menu.openAt(anchor, where)
     }

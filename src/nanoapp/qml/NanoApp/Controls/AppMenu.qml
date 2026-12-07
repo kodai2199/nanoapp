@@ -49,12 +49,17 @@ Popup {
         triggered(picked)
     }
 
+    // A row of the menu; `rowWidth` is what it wants of the menu's width (set by its delegate).
+    component MenuRow: ColumnLayout {
+        property real rowWidth: 0
+    }
+
     // The width the widest action's row wants (a long label gives way to nothing: the menu grows).
     property real wide: 0
     function measure(): void {
         let widest = 0
         for (let i = 0; i < rows.count; i++)
-            widest = Math.max(widest, rows.itemAt(i)?.rowWidth ?? 0)
+            widest = Math.max(widest, (rows.itemAt(i) as MenuRow)?.rowWidth ?? 0)
         wide = widest + leftPadding + rightPadding
     }
 
@@ -168,7 +173,7 @@ Popup {
             id: rows
             model: root.items
 
-            ColumnLayout {
+            MenuRow {
                 id: entry
 
                 required property int index
@@ -178,7 +183,7 @@ Popup {
                 readonly property bool danger: modelData.danger === true
                 readonly property bool off: modelData.off === true
                 // What the action's row wants of the menu's width, its margins counted.
-                readonly property real rowWidth: action || off ? rowContent.implicitWidth + (Theme.space3 - Theme.space1 / 2) * 2 : 0
+                rowWidth: action || off ? rowContent.implicitWidth + (Theme.space3 - Theme.space1 / 2) * 2 : 0
                 readonly property bool checkable: modelData.checked !== undefined
                 readonly property string icon: modelData.iconName ?? ""
 

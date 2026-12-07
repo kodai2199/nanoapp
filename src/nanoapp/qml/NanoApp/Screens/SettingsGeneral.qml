@@ -67,11 +67,11 @@ ColumnLayout {
             objectName: "settingsLanding"
             accessibleName: qsTr("When a project opens")
             currentValue: Shell.landing
-            model: [{ value: "overview", text: qsTr("Overview") },  // lint-ok: code or format, not shown
-                    { value: "bench", text: qsTr("Bench") },  // lint-ok: code or format, not shown
-                    { value: "experiments", text: qsTr("Experiments") },  // lint-ok: code or format, not shown
-                    { value: "runs", text: qsTr("Runs") },  // lint-ok: code or format, not shown
-                    { value: "last", text: qsTr("The section I left") }]  // lint-ok: code or format, not shown
+            model: [{ value: "overview", text: qsTr("Overview") },  // lint-ok: code overview, not shown
+                    { value: "bench", text: qsTr("Bench") },  // lint-ok: code bench, not shown
+                    { value: "experiments", text: qsTr("Experiments") },  // lint-ok: code experiments, not shown
+                    { value: "runs", text: qsTr("Runs") },  // lint-ok: code runs, not shown
+                    { value: "last", text: qsTr("The section I left") }]  // lint-ok: code last, not shown
             implicitWidth: Theme.settingChoiceWidth
             onActivated: value => Shell.setLanding(value)
         }

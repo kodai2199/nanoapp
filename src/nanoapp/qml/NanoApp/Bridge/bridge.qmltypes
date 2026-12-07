@@ -563,10 +563,14 @@ Module {
         isSingleton: true
         exportMetaObjectRevisions: [256]
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
-        Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 1; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 2; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 3; isReadonly: true; isConstant: true }
+        Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
+        Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 3; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 4; isReadonly: true; isConstant: true }
+        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 5 }
         Signal { name: "offersChanged" }
+        Signal { name: "filterChanged" }
+        Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
         Signal { name: "loadingChanged" }
         Signal {

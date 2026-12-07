@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -23,6 +24,7 @@ from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.finder import fold
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
@@ -31,6 +33,8 @@ REFRESH_MS = (
     300  # the offers are worked out at most this often (the bench changes all the time)
 )
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
+_BLANKS = re.compile(r"\s+")
+_PLUGIN_WORDS = re.compile(r"[\s\-_.]+")
 
 
 def _one_line(text: object) -> str:
@@ -112,6 +116,19 @@ def _offer_map(
     }
 
 
+def _words(text: str, split: re.Pattern[str] = _BLANKS) -> list[str]:
+    """The words of `text`, case and accents ignored."""
+    return [word for word in split.split(fold(text)) if word]
+
+
+def _haystack(offer: Mapping[str, Any]) -> list[str]:
+    """The words a filter looks in: the name's, the plugin's and, for a damaged plugin, the file's."""
+    words = _words(str(offer["name"])) + _words(str(offer["plugin"]), _PLUGIN_WORDS)
+    if offer["file"]:
+        words += _words(Path(offer["file"]).name, _PLUGIN_WORDS)
+    return words
+
+
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any
 ) -> tuple[list, str, dict[str, Mapping]]:
@@ -155,6 +172,8 @@ def _safely(action: str) -> Callable:
 class Experiments(Bridge):
     """The experiments of the open project.
 
+    `shown` (the offers that match `filter`, in the same order: every word of the filter starts a word
+    of an offer's name or plugin; all of them when it is blank),
     `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
     preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `pluginFolders`
     and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
@@ -164,6 +183,8 @@ class Experiments(Bridge):
     """
 
     offersChanged = Signal()
+    filterChanged = Signal()
+    shownChanged = Signal()
     lastUsedChanged = Signal()
     loadingChanged = Signal()
     refused = Signal(str, str, str)  # action, code, detail
@@ -180,6 +201,8 @@ class Experiments(Bridge):
         self._shell = shell
         self._hub = bench.hub
         self._offers: list[dict[str, Any]] = []
+        self._shown: list[dict[str, Any]] = []
+        self._filter = ""
         self._found: dict[str, Offer] = {}
         self._declared: dict[str, Mapping] = {}
         self._last_used = ""
@@ -209,15 +232,49 @@ class Experiments(Bridge):
         bench.notSafeChanged.connect(self.refresh)
         bench.readyChanged.connect(self.refresh)
         shell.projectChanged.connect(self._control_moved)
+        shell.projectChanged.connect(self._clear_filter)
 
     # Properties.
 
     offers = Property("QVariantList", lambda self: self._offers, notify=offersChanged)
+    shown = Property("QVariantList", lambda self: self._shown, notify=shownChanged)
     lastUsed = Property(str, lambda self: self._last_used, notify=lastUsedChanged)
     loading = Property(bool, lambda self: self._loading, notify=loadingChanged)
     pluginFolders = Property(
         "QVariantList", lambda self: self._plugin_places(), constant=True
     )
+
+    def _get_filter(self) -> str:
+        return self._filter
+
+    def _set_filter(self, text: str) -> None:
+        if text != self._filter:
+            self._filter = text
+            self._apply_filter()
+            self.filterChanged.emit()
+
+    filter = Property(str, _get_filter, _set_filter, notify=filterChanged)
+
+    def _clear_filter(self) -> None:
+        self._set_filter("")
+
+    def _apply_filter(self) -> None:
+        """Keep the offers in which every word of the filter starts a word."""
+        words = _words(self._filter)
+        if words:
+            shown = [
+                offer
+                for offer in self._offers
+                if all(
+                    any(one.startswith(word) for one in _haystack(offer))
+                    for word in words
+                )
+            ]
+        else:
+            shown = list(self._offers)
+        if shown != self._shown:
+            self._shown = shown
+            self.shownChanged.emit()
 
     def _plugin_places(self) -> list[str]:
         folders = plugin_folders(
@@ -330,6 +387,7 @@ class Experiments(Bridge):
         self._found = fresh
         if maps != self._offers or moved:
             self._offers = maps
+            self._apply_filter()
             self.offersChanged.emit()
         last = next(
             (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
@@ -476,4 +534,4 @@ class Experiments(Bridge):
         release_feed(self._feed)
         self.on_open = None
         self.on_listed = None
-        self._offers, self._found, self._declared = [], {}, {}
+        self._offers, self._shown, self._found, self._declared = [], [], {}, {}

@@ -385,6 +385,7 @@ def _run_views() -> dict[str, AppView]:
             views[name] = view(state, "pick:sources:1:use=inner", "none:meter")
         else:
             views[name] = view(state)
+    views["experiments-filter"] = view("list", "slash", "type:res")
     views["series"] = view(
         "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
     )

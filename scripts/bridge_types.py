@@ -135,10 +135,7 @@ def build() -> dict[str, str]:
     )
     from nanoapp.bridges.base import Bridge
 
-    try:
-        from nanoapp.bridges.compare import Compare
-    except ImportError:  # a later step's bridge
-        Compare = None
+    from nanoapp.bridges.compare import Compare
 
     lines = [
         HEADER.rstrip("\n"),
@@ -163,7 +160,7 @@ def build() -> dict[str, str]:
         Doctor,
         Updates,
         Analyses,
-        *([Compare] if Compare is not None else []),
+        Compare,
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`

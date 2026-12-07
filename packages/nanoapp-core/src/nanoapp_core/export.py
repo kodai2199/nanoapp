@@ -445,11 +445,11 @@ def _axis_prefix(lo: float, hi: float) -> tuple[str, float]:
     biggest = max((abs(v) for v in (lo, hi) if math.isfinite(v)), default=0.0)
     if biggest == 0:
         return "", 1.0
-    group = math.floor(math.log10(biggest) / 3) * 3
-    if biggest / 10.0**group >= 500 and group < 9:
-        group += 3
-    group = max(-15, min(9, group))
-    return _PREFIXES[group], 10.0**group
+    power = math.floor(math.log10(biggest) / 3) * 3
+    if biggest / 10.0**power >= 500 and power < 9:
+        power += 3
+    power = max(-15, min(9, power))
+    return _PREFIXES[power], 10.0**power
 
 
 def _axis_scale(unit: str, arrays: Sequence[Sequence[float]]) -> tuple[str, float]:
@@ -464,17 +464,17 @@ def _axis_scale(unit: str, arrays: Sequence[Sequence[float]]) -> tuple[str, floa
 
 
 class _Part(NamedTuple):
-    """One run of rows of a curve: a sweep direction (``group`` tells curves of a
+    """One run of rows of a curve: a sweep direction (``curve`` tells curves of a
     family apart)."""
 
     direction: str
     cycle: int
     rows: list[int]
-    group: int = 0
+    curve: int = 0
 
 
 def _parts(
-    xs: Sequence[float], rows: Sequence[int] | None = None, group: int = 0
+    xs: Sequence[float], rows: Sequence[int] | None = None, curve: int = 0
 ) -> list[_Part]:
     """The ``rows`` of a curve cut where ``xs`` turns, by the SDK's rule (``segments``);
     a row whose x is not a number belongs to no part."""
@@ -483,7 +483,7 @@ def _parts(
     ]
     run = InputRun("", "", None, {}, {}, {"x": [xs[i] for i in kept]})
     return [
-        _Part(seg.direction, seg.cycle, kept[seg.start : seg.stop], group)
+        _Part(seg.direction, seg.cycle, kept[seg.start : seg.stop], curve)
         for seg in run.segments("x")
     ]
 
@@ -518,7 +518,7 @@ def _plot_curves(
         before = None
         for n, part in enumerate(parts):
             rows = part.rows
-            if directions and before is not None and before.group == part.group:
+            if directions and before is not None and before.curve == part.curve:
                 rows = [before.rows[-1], *rows]
             before = part
             px, py = [cx[i] for i in rows], [cy[i] for i in rows]

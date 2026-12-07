@@ -42,6 +42,9 @@ ALLOWED = {
     # the one place that asks a record for its source, for the run view's instruments card
     # (`_roles`) and the "use these values" picks (`_picks_of`); it hands back a Bench
     "runs.py:_bench_of",
+    # and one place asks it for an analysis, the view's input card (`_inputs_of`): whether the
+    # record has inputs to look up; the lookup itself is the core's `resolve_inputs`
+    "runs.py:_inputs_of",
     # not the record's source: a log line has its own "source" field ("core", "experiment")
     "runs.py:_read_opened",
     "table.py:append_log",

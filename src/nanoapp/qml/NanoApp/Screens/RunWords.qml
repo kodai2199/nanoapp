@@ -204,6 +204,11 @@ QtObject {
             return qsTr("export the run")
         case "exportList":
             return qsTr("export the list")
+        case "compare":
+            return qsTr("compare the runs")
+        case "exportPng":
+        case "exportCsv":
+            return qsTr("export the comparison")
         case "show":
             return qsTr("show it in the file manager")
         case "trash":
@@ -245,6 +250,12 @@ QtObject {
             return qsTr("that format is not known")
         case "not-here":
             return qsTr("this project does not offer its experiment")
+        case "nothing-shared":
+            return qsTr("these runs have no plot in common")
+        case "refused":
+            return detail
+        case "busy":
+            return qsTr("it is being written")
         default:
             return qsTr("something went wrong inside NanoApp")
         }
@@ -351,7 +362,8 @@ QtObject {
 
     // What a finished action says (nothing for the ones that show themselves).
     function done(action, detail) {
-        return action === "export" || action === "exportList" ? qsTr("Exported: %1").arg(fileName(detail)) : ""
+        return action === "export" || action === "exportList" || action === "exportPng" || action === "exportCsv"
+            ? qsTr("Exported: %1").arg(fileName(detail)) : ""
     }
 
     // "2026-11-29 14:02": a stamp as the lists show it, in local time.

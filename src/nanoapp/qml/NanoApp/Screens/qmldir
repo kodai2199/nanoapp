@@ -21,7 +21,12 @@ MoveRunsSheet 1.0 MoveRunsSheet.qml
 AnalyseSheet 1.0 AnalyseSheet.qml
 AnalyseForm 1.0 AnalyseForm.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
+RunInputsCard 1.0 RunInputsCard.qml
+RunAnalysesCard 1.0 RunAnalysesCard.qml
+RunSourceCard 1.0 RunSourceCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
+ComparePlotCard 1.0 ComparePlotCard.qml
+CompareView 1.0 CompareView.qml
 RunLogCard 1.0 RunLogCard.qml
 QueueCard 1.0 QueueCard.qml
 QueueTelling 1.0 QueueTelling.qml

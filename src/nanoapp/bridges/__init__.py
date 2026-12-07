@@ -27,18 +27,13 @@ from nanoapp.bridges.notifier import Notifier
 from nanoapp.bridges.plugins import Plugins
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.updates import Updates
 from nanoapp.bridges.users import Users
 
-try:
-    from nanoapp.bridges.compare import Compare
-except (
-    ImportError
-):  # the Compare bridge is a later step's: absent, nothing registers it
-    Compare = None
 from nanoapp.plot import PlotFeed, register_type
 
 __all__ = [
@@ -92,7 +87,7 @@ class Bridges:
     doctor: Doctor | None = None
     updates: Updates | None = None
     analyses: Analyses | None = None
-    compare: Any = None
+    compare: Compare | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
@@ -105,6 +100,8 @@ class Bridges:
             self.plugins.shutdown()
         if self.analyses is not None:
             self.analyses.shutdown()
+        if self.compare is not None:
+            self.compare.shutdown()
         self.runs.shutdown()
         if run_wait is None:
             self.bench.shutdown()
@@ -168,7 +165,7 @@ _NAMES = (
     "Doctor",
     "Updates",
     "Analyses",
-    *(("Compare",) if Compare is not None else ()),
+    "Compare",
 )
 
 
@@ -221,7 +218,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     doctor = Doctor(context, plugins)
     updates = Updates(context, bench)
     analyses = Analyses(context, shell)
-    compare = Compare(context, shell) if Compare is not None else None
+    compare = Compare(context, shell)
     updates.gate = (
         run.gate
     )  # the update leaves through the same question as any way out
@@ -273,7 +270,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     doctor,
                     updates,
                     analyses,
-                    *((compare,) if compare is not None else ()),
+                    compare,
                 ),
             )
         )

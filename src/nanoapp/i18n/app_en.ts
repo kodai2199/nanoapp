@@ -1219,6 +1219,64 @@
     </message>
 </context>
 <context>
+    <name>ComparePlotCard</name>
+    <message>
+        <source>Y axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation type="unfinished">Linear</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation type="unfinished">Log</translation>
+    </message>
+    <message>
+        <source>No points were saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CompareView</name>
+    <message>
+        <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare · %1 runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading the runs…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These runs have no plot in common.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>EditDetailsSheet</name>
     <message>
         <source>Edit details</source>
@@ -4051,6 +4109,17 @@
     </message>
 </context>
 <context>
+    <name>RunAnalysesCard</name>
+    <message>
+        <source>Analyses of this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>and %1 more</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>RunBar</name>
     <message>
         <source>%1 · %2</source>
@@ -4143,6 +4212,25 @@
     </message>
     <message>
         <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunInputsCard</name>
+    <message>
+        <source>Input runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No input run is recorded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not found</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4488,6 +4576,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>compare the runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>export the comparison</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>show it in the file manager</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4561,6 +4657,14 @@
     </message>
     <message>
         <source>this project does not offer its experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>these runs have no plot in common</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>it is being written</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

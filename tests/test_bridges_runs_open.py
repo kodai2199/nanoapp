@@ -91,6 +91,10 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         ],
         "exports": [],
         "interrupted": False,
+        # what the source card and "Analyses of this run" read (M8)
+        "kind": "experiment",
+        "inputs": [],
+        "analyses": [],
     }
     assert [line["text"] for line in project.runs.log] == ["started", "slow"]
     assert (

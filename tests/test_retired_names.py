@@ -108,7 +108,7 @@ ALLOWED: list[Allowed] = [
         "GitHub Actions `concurrency: group`",
     ),
     Allowed(
-        r"^(tests/test_guide\.py|tests/test_packaging\.py|tests/test_install_scripts\.py|tests/test_selftest\.py|packages/nanoapp-core/tests/test_updates_handover\.py|\.github/workflows/ci\.yml)$",
+        r"^(tests/test_guide\.py|tests/test_packaging\.py|tests/test_install_scripts\.py|tests/test_selftest\.py|packages/nanoapp-core/tests/test_updates_handover\.py|packages/nanoapp-core/tests/test_analyses_real\.py|\.github/workflows/ci\.yml)$",
         r"xdist_group|loadgroup|`--dist loadgroup`",
         "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
     ),

@@ -39,13 +39,13 @@ _SAME = 1e-9  # relative: two numbers closer than this are the same value
 @dataclass
 class Segment:
     """Some rows of a series: one sweep direction of one cycle (or all rows, forward,
-    cycle 1, when the plot has no directions). ``group`` numbers the curves of a ``by``
+    cycle 1, when the plot has no directions). ``curve`` numbers the curves of a ``by``
     plot (0 for the rest)."""
 
     direction: str
     cycle: int
     rows: list[int]
-    group: int = 0
+    curve: int = 0
 
 
 @dataclass
@@ -202,22 +202,22 @@ def legend(runs: Sequence[StoredRun]) -> list[str]:
 def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Segment]:
     """The rows of one run's curve: by family (when ``by``), and by direction when asked."""
     if by_values is None:
-        groups = [list(range(len(xs)))]
+        curves = [list(range(len(xs)))]
     else:
         try:
             families, others = _families(by_values, _MAX_CURVES)
         except TypeError:  # values that cannot tell curves apart: one curve
             families, others = [(None, list(range(len(xs))))], []
-        groups = [rows for _, rows in families]
+        curves = [rows for _, rows in families]
         if others:
-            groups.append(others)
+            curves.append(others)
     found: list[Segment] = []
-    for group, rows in enumerate(groups):
+    for curve, rows in enumerate(curves):
         if spec.directions:
-            parts = _parts(xs, rows, group)
+            parts = _parts(xs, rows, curve)
         else:
-            parts = [_Part("forward", 1, rows, group)]
-        found.extend(Segment(p.direction, p.cycle, p.rows, p.group) for p in parts)
+            parts = [_Part("forward", 1, rows, curve)]
+        found.extend(Segment(p.direction, p.cycle, p.rows, p.curve) for p in parts)
     return found
 
 
@@ -337,7 +337,7 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
                 s.x,
                 s.y,
                 s.colour,
-                [_Part(g.direction, g.cycle, g.rows, g.group) for g in s.segments],
+                [_Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
             )
             for s in plot.series
         ]

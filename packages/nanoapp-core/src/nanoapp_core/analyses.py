@@ -46,6 +46,7 @@ __all__ = [
     "prepare",
     "resolve_inputs",
     "run_analysis",
+    "sample_fields",
     "same_unit",
     "scale",
     "system_trash",
@@ -455,11 +456,23 @@ def _numbers(
         raise ValueError(f"{where}: {error}.") from None
 
 
+def sample_fields(decl: AnalysisDecl) -> list[str]:
+    """The names of the analysis's ``remember="sample"`` parameters, in declared order."""
+    return [str(p["name"]) for p in decl.parameters if p.get("remember") == "sample"]
+
+
 def _read(
-    offer: Offer, runs: Sequence[object], chosen: Mapping[str, str]
+    offer: Offer,
+    runs: Sequence[object],
+    chosen: Mapping[str, str],
+    values: Mapping[str, Mapping[str, object]] | None = None,
 ) -> list[tuple[dict, dict[str, str]]]:
-    """`(the input of one run as `start` carries it, the columns it used)` for each run."""
+    """`(the input of one run as `start` carries it, the columns it used)` for each run.
+
+    `values` is `{sample: {field: value}}`: each run's input carries its own sample's.
+    """
     found = []
+    fields = sample_fields(offer.decl)
     for run in runs:
         folder = _folder(run)
         try:  # a run being recorded is neither read nor sealed: open_run would do both
@@ -494,10 +507,13 @@ def _read(
             for p in record.get("parameters") or ()
             if isinstance(p, Mapping) and "name" in p
         }
+        sample = str(record.get("sample") or "")
+        mine = (values or {}).get(sample) or {}
         item = {
             "id": str(record.get("run") or ""),
             "name": label,
-            "sample": str(record.get("sample") or ""),
+            "sample": sample,
+            "fields": {name: mine[name] for name in fields if name in mine},
             "parameters": parameters,
             "units": have,
             "columns": columns,
@@ -507,18 +523,23 @@ def _read(
 
 
 def prepare(
-    offer: Offer, runs: Sequence[object], mapping: Mapping[str, str] | None = None
+    offer: Offer,
+    runs: Sequence[object],
+    mapping: Mapping[str, str] | None = None,
+    values: Mapping[str, Mapping[str, object]] | None = None,
 ) -> list[dict]:
     """The ``inputs`` of the ``start`` an analysis gets (protocol 4), one item per run.
 
-    Each item is ``{"id", "name", "sample", "parameters": {name: value}, "units", "columns":
-    {input column: [floats]}}``, the columns read from the run's Parquet table in the unit
+    Each item is ``{"id", "name", "sample", "fields": {name: value}, "parameters": {name:
+    value}, "units", "columns": {input column: [floats]}}``. ``fields`` holds the values of
+    the analysis's sample fields that `values` (``{sample: {field: value}}``) has for the
+    run's own sample. The columns read from the run's Parquet table in the unit
     the analysis declares for them (``mA`` becomes ``A``). `mapping` overrides the pre-picks:
     ``{input column: run column}``. A column missing from a run is left out when the analysis
     says it is optional. ValueError, a sentence, when a needed column is not chosen or a
     chosen one is missing, is text, or is of another unit.
     """
-    return [item for item, _ in _read(offer, runs, _chosen(offer, mapping))]
+    return [item for item, _ in _read(offer, runs, _chosen(offer, mapping), values)]
 
 
 # --- running --------------------------------------------------------------------------
@@ -558,20 +579,24 @@ def run_analysis(
     *,
     name: str | None = None,
     user_folder: Path | str | None = None,
+    sample_values: Mapping[str, Mapping[str, object]] | None = None,
 ) -> str:
     """Start the analysis `ref` on `runs` through `runner` (no bench); returns the run id.
 
-    `runs` are folders (or ``RunSummary`` / ``StoredRun``) of finished runs. `params` are the
-    analysis's form values (a ``Param(remember="sample")`` field left out is filled from
-    what is remembered for the runs' sample); `mapping` the run column of each input column
-    (default: the pre-picks). Like ``Runner.start`` it returns once the worker is going and
-    the runner's events and ``wait()`` tell the rest; Stop is ``runner.stop()``.
+    `runs` are folders (or ``RunSummary`` / ``StoredRun``) of finished runs. `params` are
+    the analysis's form values; `mapping` the run column for each input column (default:
+    the pre-picks). A ``Param(remember="sample")`` field has one value per sample:
+    `sample_values` is ``{sample: {field: value}}`` (a sample missing there takes the
+    field from `params`, else what the sample remembers), and each run's input carries its
+    own sample's values. Like ``Runner.start`` it returns once the worker is going and the
+    runner's events and ``wait()`` tell the rest; Stop is ``runner.stop()``.
 
     The result is saved in the project of the first run, named `name` or
-    ``<analysis> · <n> runs`` (``<analysis> · <run's name>`` for one run), its sample the
-    runs' when they share one. `user_folder`, when given, is where ``samples.json`` is read
-    and written: the sample fields and the columns chosen are remembered once it started.
-    `Refused` (a sentence) when the analysis does not fit the runs or is refused.
+    ``<analysis> · <n> runs`` (``<analysis> · <run's name>`` for one run), with the sample
+    when the runs share one. `user_folder`, when given, is where ``samples.json`` is read
+    and written: the sample fields of each sample and the columns chosen are remembered
+    once it has started. `Refused` (a sentence) when the analysis does not fit the runs or
+    is refused.
     """
     try:
         folders = [_folder(run) for run in runs]
@@ -582,20 +607,34 @@ def run_analysis(
     decl = offer.decl
     project, _ = _home(folders[0], records[0])
     owner = Path(user_folder) if user_folder else None
-    shared = {str(r.get("sample") or "") for r in records}
-    sample = shared.pop() if len(shared) == 1 else ""
+    present = list(dict.fromkeys(str(r.get("sample") or "") for r in records))
+    sample = present[0] if len(present) == 1 else ""
     values = dict(params or {})
-    remembered_fields = [
-        p["name"] for p in decl.parameters if p.get("remember") == "sample"
-    ]
-    if owner is not None and sample:
-        kept = samples.remembered(owner, sample)
-        for field_name in remembered_fields:
-            if field_name not in values and field_name in kept:
-                values[field_name] = kept[field_name]
+    fields = sample_fields(decl)
+    each: dict[str, dict[str, object]] = {}
+    for one in present:
+        mine = dict((sample_values or {}).get(one) or {})
+        kept = samples.remembered(owner, one) if owner is not None and one else {}
+        for field_name in fields:
+            if field_name in mine:
+                continue
+            if field_name in values:
+                mine[field_name] = values[field_name]
+            elif field_name in kept:
+                mine[field_name] = kept[field_name]
+        each[one] = mine
+    for field_name in fields:  # the record shows the value the samples agree on
+        values.pop(field_name, None)
+        agreed = [mine[field_name] for mine in each.values() if field_name in mine]
+        if (
+            len(agreed) == len(each)
+            and agreed[0] is not None
+            and all(v == agreed[0] for v in agreed)
+        ):
+            values[field_name] = agreed[0]
     try:
         chosen = _chosen(offer, mapping)
-        read = _read(offer, runs, chosen)
+        read = _read(offer, runs, chosen, each)
     except (ValueError, OSError) as error:
         raise Refused(str(error)) from None
     sources = [
@@ -615,9 +654,9 @@ def run_analysis(
         ref, values, inputs=[item for item, _ in read], sources=sources, save=save
     )
     if owner is not None:
-        if sample:
-            fields = {k: values[k] for k in remembered_fields if k in values}
-            samples.remember(owner, sample, fields)
+        for one, mine in each.items():
+            if one:
+                samples.remember(owner, one, {k: mine[k] for k in fields if k in mine})
         experiment = _fit(runner.plugins, records, None).experiment
         if experiment:
             samples.remember_mapping(owner, experiment, offer.ref, chosen)

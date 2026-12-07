@@ -77,7 +77,12 @@ class Rig:
         )
 
     def wait(self, predicate, what, timeout=WAIT):
-        until(lambda: predicate(self.q.view()), what, timeout)
+        try:
+            until(lambda: predicate(self.q.view()), what, timeout)
+        except AssertionError as error:  # say where the queue stood
+            raise AssertionError(
+                f"{error}; {self.q.view()}; seen {self.seen[-6:]}"
+            ) from None
         return self.q.view()
 
     def positions(self):
@@ -97,6 +102,17 @@ class Rig:
         until(lambda: self.b.order[-1:] == ["runner closed"], "the last ending")
         assert self.b.order == ["loan back", "released", "runner closed"] * runs
         until(lambda: not self.b.rig.view().lent, "the bench not to be lent")
+
+    def proceed(self):
+        """Continue, once the control is out of the last run's ending. The queue's own ending
+        listener shows a hold while the control still holds that run for the other listeners
+        (`busy` already false): a Continue in that moment is told run-active, and no ending is
+        left to call the queue again. A person cannot press it that fast; a test can."""
+        until(
+            lambda: self.b.rc.view().busy or not self.b.rc._active,
+            "the run's ending listeners to return",
+        )
+        self.q.proceed()
 
     def held(self, reason):
         view = self.wait(lambda v: v.held and v.held[0] == reason, f"hold {reason}")
@@ -204,7 +220,7 @@ def test_a_run_that_was_stopped_holds_the_queue_and_continue_goes_on(rig):
     r.b.rc.wait(WAIT)
     assert len(r.b.spy.loans) == 1
     assert [h.released for h in r.awake.holds] == [1]  # held only while it fed
-    r.q.proceed()
+    r.proceed()
     r.over(2)
     assert [x.state for x in r.b.spy.given] == [RunState.ABORTED, RunState.DONE]
     assert len(r.awake.calls) == 2 and [h.released for h in r.awake.holds] == [1, 1]
@@ -222,7 +238,7 @@ def test_a_run_that_failed_holds_the_queue_with_its_sentence(rig):
     assert view.held == ("failed", (result.error,))
     assert [e.id for e in view.entries] == [waiting.id]
     assert len(r.b.spy.loans) == 1
-    r.q.proceed()
+    r.proceed()
     r.over(2)
     assert r.b.spy.given[1].state is RunState.DONE
 
@@ -256,13 +272,13 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     assert any(drain in b.detail for b in blockers) and not problems
     assert len(r.b.spy.loans) == 1
     # still refused: the same hold again, the entry still first
-    r.q.proceed()
+    r.proceed()
     view = r.held("refused")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
     stop[0]()
     bench.live.set_limit(drain, "max_voltage", "30")
     bench.wait_until(lambda v: bench.role(drain).limits_state == "set", what="limit")
-    r.q.proceed()
+    r.proceed()
     r.over(2)
     assert r.b.spy.given[1].state is RunState.DONE
 
@@ -291,7 +307,7 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     monkeypatch.setattr(Runner, "_ask_safe", real)
     until(lambda: bool(bench.view().zero.not_safe), "the bench to know it")
     # the bench still lists the output: Continue tests it and holds again, starting nothing
-    r.q.proceed()
+    r.proceed()
     view = r.held("not-safe")
     blockers, problems = view.held[1]
     assert "not-safe" in [b.code for b in blockers] and not problems
@@ -303,7 +319,7 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     bench.wait_until(
         lambda v: v.zero.state == "idle" and not v.zero.not_safe, what="the zero end"
     )
-    r.q.proceed()
+    r.proceed()
     r.over(2)
     assert r.b.spy.given[1].state is RunState.DONE and len(r.b.spy.loans) == 2
 
@@ -327,7 +343,7 @@ def test_a_hold_after_this_run_asks_for_it_and_continue_goes_on(rig):
     assert not view.hold_after
     until(lambda: len(r.b.spy.given) == 1, "the first run to end")
     assert len(r.b.spy.loans) == 1
-    r.q.proceed()
+    r.proceed()
     r.over(3)
     assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 3
 
@@ -412,7 +428,7 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     assert view.held == ("refused", ((), {"": ("error", ("RuntimeError: boom",))}))
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(r.b.rc, "start", real)
-    r.q.proceed()
+    r.proceed()
     r.over(2)
 
 
@@ -464,11 +480,11 @@ def test_a_series_with_waits_holds_between_runs_and_finishes_after_two_continues
     view = r.held("point")
     until(lambda: len(r.b.spy.given) == 1, "the first run to end")
     assert [e.kind for e in view.entries] == ["hold", "run", "hold", "run"]
-    r.q.proceed()
+    r.proceed()
     view = r.held("point")
     until(lambda: len(r.b.spy.given) == 2, "the second run to end")
     assert [e.kind for e in view.entries] == ["hold", "run"]
-    r.q.proceed()
+    r.proceed()
     r.over(3)
     assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 3
     view = r.q.view()

@@ -10,6 +10,7 @@ holds plain data, never the bridge or a QObject.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +25,7 @@ from nanoapp_core.plugins import Plugin
 from nanoapp_core.record import read_record
 from nanoapp_core.runner import Refused, Runner, StoppedBeforeStart
 from nanoapp_core.settings import plugin_folders
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
@@ -72,22 +73,29 @@ def _work(
     params: Mapping[str, object],
     mapping: Mapping[str, str],
     owner: Path | None,
-    single: str,
-    cleared: Mapping[str, None],
-    per_sample: Mapping[str, Mapping[str, object | None]],
+    sample_values: Mapping[str, Mapping[str, object | None]],
+    stopped: threading.Event,
 ) -> tuple[str, str, str]:
     """The job: start the analysis, wait for its end, give `(folder, state, error)`.
 
-    A field left empty is forgotten before the start (the core would fill it from what the
-    sample remembers); runs of several samples remember each sample's own values.
+    `sample_values` is `{sample: {field: value}}`: the core gives each run its own sample's
+    values and remembers them (a field left empty is forgotten, the analysis then has no
+    value for it). A Stop asked while the runs are still being read ends it unstarted.
     """
     try:
-        if owner is not None and cleared:
-            samples.remember(owner, single, cleared)
-        analyses.run_analysis(runner, ref, folders, params, mapping, user_folder=owner)
-        if owner is not None:
-            for sample, fields in per_sample.items():
-                samples.remember(owner, sample, fields)
+        if stopped.is_set():
+            raise StoppedBeforeStart("Stopped before the analysis began.")
+        analyses.run_analysis(
+            runner,
+            ref,
+            folders,
+            params,
+            mapping,
+            user_folder=owner,
+            sample_values=sample_values,
+        )
+        if stopped.is_set():  # asked while the runs were read: the runner has one now
+            runner.stop()
         result = None
         while result is None:
             result = runner.wait(0.1)
@@ -195,7 +203,8 @@ class Analyses(Bridge):
         self._shell = shell
         self._running = False
         self._runner_now: Runner | None = None
-        self._form: tuple[str, tuple[str, ...], analyses.Offer] | None = None
+        self._form: tuple[str, tuple[str, ...], analyses.Offer, list[str]] | None = None
+        self._stopped = threading.Event()  # Stop was asked since the last Start
         self._jobs: set[Job] = set()
         self._shut = False
         self._feed = Feed(self._on_job, self)
@@ -256,24 +265,22 @@ class Analyses(Bridge):
     # the form
 
     def _offer_of(self, ref: str, run_ids: Sequence[Any]) -> analyses.Offer:
-        """The core's offer for `ref` on `run_ids`; the last one asked is kept for `check`."""
+        """The core's offer for `ref` on `run_ids`; the last one asked is kept for `check`
+        (with the samples of the runs, `""` for a run with none, in first-seen order)."""
         key = tuple(str(r) for r in run_ids)
         if self._form is not None and self._form[:2] == (ref, key):
             return self._form[2]
+        records = self._records(run_ids)
         found = analyses.offer_for(
-            self._plugins(),
-            ref,
-            self._records(run_ids),
-            user_folder=self._user_folder(),
+            self._plugins(), ref, records, user_folder=self._user_folder()
         )
-        self._form = (ref, key, found)
+        names = list(dict.fromkeys(str(r.get("sample") or "") for r in records))
+        self._form = (ref, key, found, names)
         return found
 
-    def _sample_names(self, run_ids: Sequence[Any]) -> list[str]:
-        names: dict[str, None] = {}
-        for record in self._records(run_ids):
-            names[str(record.get("sample") or "")] = None
-        return [n for n in names if n]
+    def _samples_of(self) -> list[str]:
+        """The samples of the runs of the last offer (`""` for a run with none)."""
+        return list(self._form[3]) if self._form is not None else []
 
     @Slot(str, "QVariantList", result="QVariantMap")
     def formFor(self, ref: str, runIds: list) -> dict:
@@ -285,7 +292,7 @@ class Analyses(Bridge):
             specs = list(offer.decl.parameters)
             fields = _sample_fields(specs)
             values = {str(s["name"]): _typed(s, s.get("default")) for s in specs}
-            names = self._sample_names(runIds)
+            names = [n for n in self._samples_of() if n]
             owner = self._user_folder()
             kept = {n: samples.remembered(owner, n) for n in names} if owner else {}
             if len(names) == 1:
@@ -322,18 +329,16 @@ class Analyses(Bridge):
         offer: analyses.Offer,
         values: Mapping[str, Any],
         mapping: Mapping[str, Any],
+        samples_of: Sequence[str] = (),
     ) -> tuple[dict[str, object], dict[str, dict[str, Any]]]:
-        """`(converted values, problems)`: what a field holds that is wrong, a column not chosen."""
+        """`(converted values, problems)`: what a field holds that is wrong, a column not chosen.
+
+        A sample field of several samples is a `{sample: text}` map and is checked for each of
+        `samples_of` (a sample with no text counts as empty): no value stands for another.
+        """
         specs = list(offer.decl.parameters)
         fields = _sample_fields(specs)
-        flat = {
-            k: (
-                next((v for v in x.values() if str(v).strip()), "")
-                if isinstance(x, Mapping)
-                else x
-            )
-            for k, x in values.items()
-        }
+        flat = {k: ("" if isinstance(x, Mapping) else x) for k, x in values.items()}
         converted, found = _checked(specs, flat)
         problems: dict[str, dict[str, Any]] = {
             name: {"code": code, "detail": _plain(detail)}
@@ -344,7 +349,8 @@ class Analyses(Bridge):
             if not isinstance(each, Mapping):
                 continue
             problems.pop(field, None)
-            for sample, text in each.items():
+            for sample in (n for n in samples_of if n):
+                text = each.get(sample, "")
                 _, wrong = _checked(specs, {**flat, field: text})
                 if field in wrong:
                     code, detail = wrong[field]
@@ -371,7 +377,7 @@ class Analyses(Bridge):
         """`{ok, problems}` of the form as filled; Start is allowed while `ok`."""
         try:
             offer = self._offer_of(ref, runIds)
-            _, problems = self._problems(offer, values, mapping)
+            _, problems = self._problems(offer, values, mapping, self._samples_of())
             return {"ok": not problems, "problems": problems}
         except Refused as error:
             self.refused.emit("check", "not-fit", _one_line(error))
@@ -394,36 +400,29 @@ class Analyses(Bridge):
                 self.refused.emit("start", "busy", "")
                 return
             offer = self._offer_of(ref, runIds)
-            converted, problems = self._problems(offer, values, mapping)
+            converted, problems = self._problems(
+                offer, values, mapping, self._samples_of()
+            )
             if problems:
                 self.refused.emit("start", "invalid", next(iter(problems)))
                 return
             specs = list(offer.decl.parameters)
             fields = _sample_fields(specs)
             owner = self._user_folder()
-            per_sample: dict[str, dict[str, object | None]] = {}
+            sample_values: dict[str, dict[str, object | None]] = {
+                name: {} for name in self._samples_of()
+            }
             for field in fields:
                 each = values.get(field)
-                if isinstance(each, Mapping):
-                    for sample, text in each.items():
-                        per_sample.setdefault(str(sample), {})[field] = _single(
-                            specs, field, text
-                        )
-            params = {k: v for k, v in converted.items() if v is not None}
+                for sample, mine in sample_values.items():
+                    text = each.get(sample, "") if isinstance(each, Mapping) else each
+                    if isinstance(each, Mapping) and not sample:
+                        continue  # a run with no sample has no card to fill
+                    mine[field] = _single(specs, field, text)
+            params = {
+                k: v for k, v in converted.items() if v is not None and k not in fields
+            }
             folders = [Path(str(r)) for r in runIds]
-            names = self._sample_names(runIds)
-            single = names[0] if len(names) == 1 else ""
-            cleared = (
-                {
-                    f: None
-                    for f in fields
-                    if single
-                    and f not in params
-                    and f in samples.remembered(owner, single)
-                }
-                if owner
-                else {}
-            )
             runner = _runner(_folders(self._context))
         except Refused as error:
             self.refused.emit("start", "not-fit", _one_line(error))
@@ -432,6 +431,7 @@ class Analyses(Bridge):
             self._guard("start", error)
             return
         self._runner_now = runner
+        self._stopped.clear()
         self._set_running(True)
         chosen = {str(k): str(v) for k, v in mapping.items() if v}
         self._jobs.add(
@@ -446,19 +446,28 @@ class Analyses(Bridge):
                     params,
                     chosen,
                     owner,
-                    single,
-                    cleared,
-                    per_sample,
+                    sample_values,
+                    self._stopped,
                 ),
             )
         )
 
     @Slot()
     def stop(self) -> None:
-        """Stop the analysis that is running."""
+        """Stop the analysis that is running (also while it still reads the runs)."""
+        if not self._running:
+            return
+        self._stopped.set()
+        self._push_stop()
+
+    def _push_stop(self) -> None:
+        """Ask the runner to stop; until it takes it (it has none while the runs are read) ask
+        again every 100 ms, until the job ends. The job itself ends unstarted when it sees it."""
         runner = self._runner_now
-        if runner is not None:
-            runner.stop()
+        if runner is None or not self._running:
+            return
+        if not runner.stop() and not self._shut:
+            QTimer.singleShot(100, self._push_stop)
 
     def _on_job(self, job: Job) -> None:
         self._jobs.discard(job)

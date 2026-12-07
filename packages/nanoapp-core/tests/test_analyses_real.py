@@ -115,3 +115,47 @@ def test_threshold_voltage_on_two_transfer_curves_finds_the_models_threshold(
         "Vds 20": "saturation",
     }
     assert read_record(done.folder).raw["sample"] == "chip 1"
+
+
+def test_mobility_on_two_samples_uses_each_runs_own_channel_length(
+    real_runner, tmp_path
+):
+    project = tmp_path / "data" / "giulio" / "FETs"
+    user = {"folder": "giulio", "name": "Giulio"}
+    runner = real_runner(tmp_path)
+    folders = []
+    for sample in ("chip 1", "chip 2"):
+        params = {
+            "vds": 0.1,
+            "vg_start": -5.0,
+            "vg_stop": 15.0,
+            "step": 0.25,
+            "settle": 0.0,
+        }
+        runner.start(
+            "transfer-curve",
+            params,
+            save=SaveTo(project, user, "FETs", f"{sample} curve", sample),
+        )
+        result = runner.wait(240.0)
+        assert result is not None and result.state == RunState.DONE, result
+        folders.append(result.folder)
+    device = {"channel_width": 1e-3, "oxide_capacitance": 1e-8}
+    analyses.run_analysis(
+        runner,
+        THRESHOLD,
+        folders,
+        sample_values={
+            "chip 1": {"channel_length": 5e-5, **device},
+            "chip 2": {"channel_length": 1e-4, **device},
+        },
+    )
+    done = runner.wait(240.0)
+    assert done is not None and done.state == RunState.DONE, done
+    rows = table.open_run(done.folder).table().to_pylist()
+    mobility = {r["run"]: r["mu_lin"] for r in rows if r["direction"] == "forward"}
+    assert set(mobility) == {"chip 1 curve", "chip 2 curve"}
+    # the same sweep, so the mobility only differs by the length each sample gave
+    assert mobility["chip 2 curve"] / mobility["chip 1 curve"] == pytest.approx(
+        2.0, rel=0.1
+    )

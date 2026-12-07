@@ -149,3 +149,25 @@ def test_an_elided_crumb_says_its_whole_text_on_hover(
     app.hover(link)
     app.wait_until(lambda: tip.property("visible") is True, "the tip")
     assert tip.property("text") == user
+
+
+def test_the_side_bar_card_names_only_the_user(
+    start_app: Start, tmp_path: Path
+) -> None:
+    app = alice(start_app, tmp_path)
+    inside(app)
+    card = app.find("userProjectCard")
+    texts = [
+        str(item.property("text"))
+        for item in walk(card, "the side bar card")
+        if item.property("text") not in (None, "") and item.isVisible()
+    ]
+    # the avatar's initials and the name, and no project
+    assert texts == ["A", "Alice"] or texts == ["Alice", "A"]
+    assert card.property("accessibleTitle") == "Alice"
+    # the avatar and the name sit on the card's middle line
+    middle = card.height() / 2
+    for item in walk(card, "the side bar card"):
+        if item.property("text") == "Alice":
+            centre = item.mapToItem(card, item.boundingRect().center()).y()
+            assert abs(centre - middle) <= 1

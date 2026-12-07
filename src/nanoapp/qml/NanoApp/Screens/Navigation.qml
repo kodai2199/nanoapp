@@ -194,7 +194,6 @@ AppSidebar {
         visible: root.inProject
         initials: root.chosen?.initials ?? ""
         userName: Shell.userName
-        projectName: Shell.project.split("/").pop()
         Layout.fillWidth: true
         onClicked: root.cardMenu(card, Qt.point(0, card.height))
         onActivated: root.cardMenu(card, Qt.point(0, card.height))

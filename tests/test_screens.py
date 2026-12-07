@@ -284,7 +284,10 @@ def test_the_side_bar_lists_users_at_the_start_and_the_project_inside_one(
     app.key(Key.Key_Return)
     wait_project(app, "Curves")
     assert not rows(app, "userRow") and rows(app, "benchRow") and rows(app, "backRow")
-    assert app.find("benchHeader").property("crumbs").toVariant() == ["Alice", "Curves"]
+    assert app.find("benchHeader").property("crumbs").toVariant() == [
+        "Alice",
+        "Project: Curves",
+    ]
     app.key(Key.Key_Escape)  # Esc steps out
     app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
     assert selected(app) == "Curves" and app.focus_name() == "projectGrid"

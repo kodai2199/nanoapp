@@ -118,8 +118,10 @@ def test_a_format_2_record_reads_with_its_bench() -> None:
     )
 
 
-def test_a_sparse_format_2_record_reads_with_an_empty_bench() -> None:
-    record = read_record({"format": 2, "started": STARTED})
+def test_a_format_2_record_with_a_bench_that_says_little_reads_with_an_empty_bench() -> (
+    None
+):
+    record = read_record({"format": 2, "started": STARTED, "source": {"bench": {}}})
     assert record.kind == "experiment" and record.made_by == {}
     assert record.source == Bench()
     assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
@@ -128,6 +130,37 @@ def test_a_sparse_format_2_record_reads_with_an_empty_bench() -> None:
         (),
         (),
     )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        None,
+        "bench",
+        {},
+        {"bench": None},
+        {"inputs": {}},
+        {"bench": {}, "inputs": []},
+        {"stuff": {}},
+    ],
+    ids=[
+        "none",
+        "text",
+        "empty",
+        "no-bench",
+        "inputs-not-a-list",
+        "both",
+        "unknown-key",
+    ],
+)
+def test_a_format_2_record_without_one_complete_source_block_is_refused(
+    source: object,
+) -> None:
+    data = {"format": 2, "started": STARTED}
+    if source is not None:
+        data["source"] = source
+    with pytest.raises(RecordFormatError, match="another development version"):
+        read_record(data)
 
 
 def test_a_record_whose_source_is_inputs() -> None:

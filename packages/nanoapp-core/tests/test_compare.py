@@ -42,6 +42,7 @@ def make(
         "run": folder.name,
         "name": name,
         "made_by": {"kind": "experiment", "name": "Transfer"},
+        "source": {"bench": {}},
         "columns": columns or COLUMNS,
         "plots": PLOTS if plots is None else plots,
         "parameters": parameters or [],

@@ -253,12 +253,16 @@ class Record:
 class RecordFormatError(ValueError):
     """A record not in the format this version reads (``found`` is the format it says)."""
 
-    def __init__(self, found: object) -> None:
+    def __init__(self, found: object, why: str | None = None) -> None:
         self.found = found
         super().__init__(
             "This run was written by another development version of NanoApp "
-            f"(record format {found if found is not None else 'unknown'}); "
-            f"this version reads format {RECORD_FORMAT} only."
+            + (
+                f"({why})."
+                if why
+                else f"(record format {found if found is not None else 'unknown'}); "
+                f"this version reads format {RECORD_FORMAT} only."
+            )
         )
 
 
@@ -278,12 +282,22 @@ def read_record(source: Path | str | Mapping) -> Record:
     check_format(data)
     raw = dict(data)
     block = raw.get("source")
-    if isinstance(block, Mapping) and "inputs" in block:
+    # format 2 carries one source block, in full: the bench, or the runs an analysis read
+    if (
+        not isinstance(block, Mapping)
+        or ("bench" in block) == ("inputs" in block)
+        or len(block) != 1
+        or not isinstance(block.get("bench", block.get("inputs")), (Mapping, list))
+        or isinstance(block.get("bench"), list)
+        or isinstance(block.get("inputs"), Mapping)
+    ):
+        raise RecordFormatError(
+            data.get("format"), "its record has no complete source block"
+        )
+    if "inputs" in block:
         found: Bench | Inputs = Inputs.from_json(block["inputs"])
     else:
-        found = Bench.from_json(
-            block.get("bench") if isinstance(block, Mapping) else None
-        )
+        found = Bench.from_json(block["bench"])
     return Record(raw, found)
 
 

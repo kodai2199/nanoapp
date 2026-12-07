@@ -65,8 +65,13 @@ def _load(path: Path) -> tuple[dict, bool]:
 
 
 def _save(path: Path, data: dict, damaged: bool) -> None:
-    if damaged:
-        os.replace(path, path.with_name(path.name + ".damaged"))
+    if damaged:  # an earlier damaged copy stays: the next gets the next free number
+        aside = path.with_name(path.name + ".damaged")
+        number = 0
+        while aside.exists():
+            number += 1
+            aside = path.with_name(f"{path.name}.damaged.{number}")
+        os.replace(path, aside)
     write_json(path, data)
 
 

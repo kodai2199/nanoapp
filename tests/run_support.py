@@ -365,6 +365,7 @@ def record_run(
         folder / "run.json",
         {
             "format": RECORD_FORMAT,
+            "source": {"bench": {}},
             "started": started,
             "state": "done",
             "made_by": {"kind": "experiment", "name": experiment},

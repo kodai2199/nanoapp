@@ -54,7 +54,12 @@ def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     write_json(
         folder / "run.json",
-        {"format": RECORD_FORMAT, "started": started, "state": "done"},
+        {
+            "format": RECORD_FORMAT,
+            "source": {"bench": {}},
+            "started": started,
+            "state": "done",
+        },
     )
     return folder
 

@@ -40,6 +40,7 @@ def _warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 def _record(started: str = "2026-11-28T13:02:13.512+00:00", **fields: object) -> dict:
     record: dict = {
         "format": RECORD_FORMAT,
+        "source": {"bench": {}},
         "run": "r1",
         "name": "S12",
         "sample": "chip 4",

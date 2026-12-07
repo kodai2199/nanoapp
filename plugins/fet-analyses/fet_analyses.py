@@ -211,8 +211,8 @@ def output_resistance(
     for r in runs:
         vds, ids, vg = (np.asarray(r[name]) for name in ("vds", "ids", "vg"))
         steady = np.round(vg, 9)
-        for value in dict.fromkeys(steady.tolist()):  # the gate voltages, in order seen
-            here = steady == value
+        for value in dict.fromkeys(steady[np.isfinite(steady)].tolist()):
+            here = steady == value  # the gate voltages, in order seen; a gap is none
             run.emit(
                 run=r.name,
                 vg=float(value),
@@ -231,10 +231,12 @@ def gate_leakage(run, runs=Runs(vg="V", ids="A", ig="A", min=1)):
         if not len(ids):
             continue
         vds = _vds(r)
-        at = int(np.argmax(ids))
+        ig_max = float(np.nanmax(ig)) if np.isfinite(ig).any() else NAN
+        both = np.isfinite(ids) & np.isfinite(ig)  # a point missing either is left out
+        at = int(np.argmax(np.where(both, ids, -np.inf))) if both.any() else None
         run.emit(
             run=r.name,
             vds=vds if vds is not None else NAN,
-            ig_max=float(ig.max()),
-            ratio=float(ids[at] / ig[at]) if ig[at] > 0 else NAN,
+            ig_max=ig_max,
+            ratio=float(ids[at] / ig[at]) if at is not None and ig[at] > 0 else NAN,
         )

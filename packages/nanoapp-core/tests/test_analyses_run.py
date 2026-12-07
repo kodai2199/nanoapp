@@ -420,3 +420,44 @@ def test_a_folder_that_is_not_a_run_is_refused_in_a_sentence(rig, tmp_path):
     with pytest.raises(Refused, match="is not a run: it has no run.json"):
         analyses.run_analysis(r.runner, MEAN, [tmp_path])
     assert r.pids == []
+
+
+# --- big inputs ---------------------------------------------------------------------
+
+
+def test_a_run_of_100_000_points_in_3_columns_reaches_a_real_worker_in_under_2_s(
+    rig, project
+):
+    rows = [
+        {"vg": i * 1e-3, "ids": 1e-6 * (i % 50), "vds": 0.1} for i in range(100_000)
+    ]
+    big = make_run(project, "big", rows, {"vg": "V", "ids": "A", "vds": "V"}, run="big")
+    r = rig()
+    start = time.perf_counter()
+    analyses.run_analysis(r.runner, MEAN, [big])  # returns when the worker has started
+    elapsed = time.perf_counter() - start
+    assert elapsed < 2.0, f"{elapsed:.2f} s to start"
+    result = r.finish()
+    assert result.state is RunState.DONE, result.error
+    (row,) = table.open_run(result.folder).table().to_pylist()
+    assert row["mean"] == pytest.approx(
+        sum(1e-6 * (i % 50) for i in range(100_000)) / 1e5
+    )
+    assert row["vds"] == pytest.approx(0.1)
+
+
+def test_start_has_a_timeout_of_its_own(rig, monkeypatch, runs):
+    asked = {}
+    real = WorkerProcess.request
+
+    def recording(self, method, /, timeout=30.0, **params):
+        asked[method] = timeout
+        return real(self, method, timeout=timeout, **params)
+
+    monkeypatch.setattr(WorkerProcess, "request", recording)
+    r = rig()
+    r.runner._settings = Settings(
+        env=support.ENV, stop_grace=2.0, hello_timeout=20.0, start_timeout=77.0
+    )
+    run_to_the_end(r, MEAN, list(runs))
+    assert asked["start"] == 77.0

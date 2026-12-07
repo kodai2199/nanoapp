@@ -351,3 +351,14 @@ def test_unfit_names_each_analysis_left_out_and_what_the_runs_lack(tmp_path):
         "Power",
     ]
     assert analyses.unfit([plugin], []) == []
+
+
+def test_a_run_still_recording_is_not_offered_for_analysis(tmp_path):
+    plugin = plugin_of(tmp_path, "ana", [block("ana:a", "A", {"vg": "V"})])
+    done = support.record_of({"vg": "V"}, state="done")
+    going = support.record_of({"vg": "V"}, state="running", name="Live sweep")
+    assert analyses.offers([plugin], [done])
+    with pytest.raises(analyses.Refused, match="Live sweep.*still being recorded"):
+        analyses.offers([plugin], [done, going])
+    with pytest.raises(analyses.Refused, match="still being recorded"):
+        analyses.offer_for([plugin], "ana", [going])

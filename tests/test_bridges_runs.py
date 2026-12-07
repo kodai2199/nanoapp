@@ -154,7 +154,12 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     (project.project / "old").mkdir()
     write_json(
         project.project / "old" / "run.json",
-        {"format": RECORD_FORMAT, "started": stamp(2), "state": "done"},
+        {
+            "format": RECORD_FORMAT,
+            "source": {"bench": {}},
+            "started": stamp(2),
+            "state": "done",
+        },
     )
     project.reload()
     (row,) = project.runs.rows

@@ -3254,6 +3254,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3313,6 +3317,10 @@
     </message>
     <message>
         <source>new project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>switch user</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5543,6 +5551,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5687,6 +5699,58 @@
     </message>
     <message>
         <source>Hide until the next version</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UserSelectScreen</name>
+    <message>
+        <source>No runs yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · %1</source>
+        <translation type="unfinished">
+            <numerusform>%n run · %1</numerusform>
+            <numerusform>%n runs · %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n run</numerusform>
+            <numerusform>%n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Who is measuring?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n user(s)</source>
+        <translation>
+            <numerusform>%n user</numerusform>
+            <numerusform>%n users</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New user</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

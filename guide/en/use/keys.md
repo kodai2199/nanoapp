@@ -33,6 +33,15 @@ Inside a project, these work on every section:
 
 ## Screen by screen {#by-screen}
 
+### Who is measuring {#keys-users}
+
+| Keys | What they do |
+|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
+| <kbd>↵</kbd> <kbd>Space</kbd> | Choose the user. |
+| <kbd>Ctrl U</kbd> | New user. |
+| <kbd>Del</kbd> | Move the user to the trash. NanoApp asks first. |
+
 ### The projects {#keys-start}
 
 | Keys | What they do |
@@ -42,7 +51,7 @@ Inside a project, these work on every section:
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
 | <kbd>↵</kbd> | Open the project. On a user in the side bar, show their projects. |
 | <kbd>/</kbd> | Go to **Find a project**{.ui}. |
-| <kbd>Esc</kbd> | Clear the filter. |
+| <kbd>Esc</kbd> | Clear the filter; with no filter, switch user (back to **Who is measuring?**{.ui}). |
 | <kbd>F2</kbd> | Rename the project (it must not be open). |
 | <kbd>Del</kbd> | Move the project, or the user in the side bar, to the trash. NanoApp asks first. |
 

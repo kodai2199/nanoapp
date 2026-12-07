@@ -13,6 +13,8 @@ AppSidebar {
 
     name: qsTr("NanoApp")
     property bool inProject: false
+    // The screen of users is on: the side bar keeps only its brand and its foot (the screen lists the users).
+    property bool selecting: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
     readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
@@ -42,7 +44,7 @@ AppSidebar {
     // The run bar, when it shows: it comes first in the Tab order, before the first row of the top.
     property RunBar runBar
     readonly property bool barShown: root.runBar !== null && root.runBar.visible
-    readonly property Item firstStop: root.inProject ? card : usersLabel.plus
+    readonly property Item firstStop: root.inProject ? card : root.selecting ? settingsRow : usersLabel.plus
     readonly property Item lastTop: root.inProject ? runsRow : newUserRow
     readonly property Item firstFoot: settingsRow
     readonly property Item lastFoot: schemeSwitch
@@ -141,7 +143,7 @@ AppSidebar {
 
     AppNavLabel {
         id: usersLabel
-        visible: !root.inProject
+        visible: !root.inProject && !root.selecting
         text: qsTr("Who is measuring?")
         actionLabel: qsTr("New user")
         actionEnabled: root.blockedReason === ""
@@ -152,7 +154,7 @@ AppSidebar {
         Component.onCompleted: plus.objectName = "newUserPlus"
     }
     Repeater {
-        model: root.inProject ? [] : Users.users
+        model: root.inProject || root.selecting ? [] : Users.users
 
         AppNavItem {
             id: row
@@ -175,7 +177,7 @@ AppSidebar {
     AppNavItem {
         id: newUserRow
         objectName: "newUserRow"
-        visible: !root.inProject
+        visible: !root.inProject && !root.selecting
         small: true
         title: qsTr("New user")
         iconName: "user-plus"
@@ -301,6 +303,8 @@ AppSidebar {
                         root.runBar.firstItem.forceActiveFocus(Qt.TabFocusReason)
                     else if (usersLabel.visible)
                         usersLabel.plus.forceActiveFocus(Qt.TabFocusReason)
+                    else if (root.selecting && root.afterTop)
+                        root.afterTop.forceActiveFocus(Qt.TabFocusReason)
                     else
                         root.focusRow(0)
                     event.accepted = true

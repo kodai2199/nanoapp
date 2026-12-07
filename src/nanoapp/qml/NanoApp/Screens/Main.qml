@@ -17,6 +17,10 @@ ApplicationWindow {
     // The window drew a frame: the startup screen may go.
     property bool drawn: false
     readonly property bool inProject: Shell.project !== ""
+    // The screen of users: no project, no user chosen, and there are users to choose from (none: the welcome).
+    readonly property bool selecting: !win.inProject && Shell.user === "" && Users.users.length > 0
+    // The user last chosen in this session: the screen of users shows it highlighted when it comes back.
+    property string previousUser
     // The window draws its own title bar and frame (Windows, Linux). On macOS the system keeps the
     // traffic lights, moving and resizing, and our content extends under its bar. The one place
     // this is decided; `Theme` and the title bar controls follow it.
@@ -30,7 +34,6 @@ ApplicationWindow {
     property string message
     property var found: []
     property var menuTarget
-    property int removedAt: -1
     // One line in the status line for a change that was made (it goes after a while), and the
     // project its "Show" opens the Runs of ("" for none).
     property string notice
@@ -72,7 +75,9 @@ ApplicationWindow {
         if (leavingSheet.opened || menu.opened)
             return
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
-        if (win.inProject && Shell.section === "runs") {
+        if (win.selecting) {
+            select.focusMain(reason)
+        } else if (win.inProject && Shell.section === "runs") {
             if (!runsScreen.focusMain(reason))
                 nav.focusSection(reason)
         } else if (win.inProject && Shell.section === "experiments") {
@@ -84,7 +89,7 @@ ApplicationWindow {
                 nav.focusBench(reason)
         } else if (win.toUsers) {
             nav.focusChosen(reason)
-        } else
+        } else if (!start.entering)
             start.focusMain(reason)
     }
 
@@ -163,16 +168,31 @@ ApplicationWindow {
             win.focusMain()
     }
 
-    // A user is chosen whenever there are users: after one was removed or the folder changed.
+    // No user is chosen on its own (not at start, not after one was removed or the folder changed): the
+    // screen of users shows. The lists are read again and the focus goes to what is shown.
     function ensureUser() {
         Users.refresh()
-        if (Shell.user === "" && Users.users.length > 0) {
-            if (win.removedAt >= 0)
-                Shell.chooseUser(Users.users[Math.min(win.removedAt, Users.users.length - 1)].folder)
-            else
-                Shell.restore()
+        win.changed()
+    }
+
+    // The card of a user was chosen on the screen of users: choose, then the screen slides out and the
+    // Projects slide in.
+    function chooseFromSelect(folder) {
+        select.beginLeave()
+        if (Shell.chooseUser(folder)) {
+            start.enter()
+            select.playLeave()
+        } else {
+            select.cancelLeave()
         }
-        win.removedAt = -1
+        win.changed()
+    }
+
+    // Esc, "Switch user": back to the screen of users.
+    function switchUser() {
+        if (win.inProject || Shell.user === "" || start.entering)
+            return
+        Shell.leaveUser()
         win.changed()
     }
 
@@ -412,6 +432,8 @@ ApplicationWindow {
             win.askNewProject()
         } else if (id === "new-user") {
             win.askNewUser()
+        } else if (id === "switch-user") {
+            win.switchUser()
         } else if (id === "settings") {
             settings.open()
         } else if (id === "help") {
@@ -452,6 +474,8 @@ ApplicationWindow {
         }
         for (const entry of Language.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
+        if (!win.inProject && Shell.user !== "")
+            commands.push({ id: "switch-user", title: qsTr("Switch user") })  // lint-ok: switch-user is a command id, not shown
         if (win.inProject) {
             commands.push({ id: "section-bench", title: qsTr("Go to the bench") }, // lint-ok: section-bench are codes or formats, not shown
                           { id: "section-experiments", title: qsTr("Go to experiments") }, // lint-ok: section-experiments are codes or formats, not shown
@@ -487,7 +511,7 @@ ApplicationWindow {
             return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "settings": "settings", "help": "circle-question-mark", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -524,7 +548,6 @@ ApplicationWindow {
            + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp"))
 
     Component.onCompleted: {
-        Shell.restore()
         win.registerCommands()
         win.changed()
     }
@@ -601,10 +624,13 @@ ApplicationWindow {
         target: Shell
         function onDataFolderChanged() { Qt.callLater(win.ensureUser) }
         function onUserChanged() {
-            if (Shell.user === "")
+            win.registerCommands()
+            if (Shell.user === "") {
                 Qt.callLater(win.ensureUser)
-            else
+            } else {
+                win.previousUser = Shell.user
                 win.changed()
+            }
         }
         function onFailed(code, detail) { win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
     }
@@ -734,7 +760,12 @@ ApplicationWindow {
             else if (event.key === Qt.Key_Escape && !win.inProject && start.query !== "") {
                 start.clearFilter()
                 start.focusMain()
-            } else if ((event.key === Qt.Key_Escape
+            } else if (event.key === Qt.Key_Escape && !win.inProject && Shell.user !== "" && start.findField.field.activeFocus) {
+                // Out of an empty find field first: back to the cards, as before.
+                start.focusMain()
+            } else if (event.key === Qt.Key_Escape && !win.inProject && Shell.user !== "")
+                win.switchUser()
+            else if ((event.key === Qt.Key_Escape
                         || event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier)) && win.inProject)
                 win.back()
             else if (win.inProject && !ctrl && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
@@ -780,8 +811,9 @@ ApplicationWindow {
                     onBack: win.leaveProject()
                     onSectionChosen: name => win.chooseSection(name)
                     onEnterContent: win.focusMain()
-                    afterTop: win.inProject ? win.sectionScreen.firstItem : start.firstItem
-                    beforeFoot: win.inProject ? win.sectionScreen.lastItem : start.lastItem
+                    selecting: win.selecting
+                    afterTop: win.inProject ? win.sectionScreen.firstItem : win.selecting ? select.firstItem : start.firstItem
+                    beforeFoot: win.inProject ? win.sectionScreen.lastItem : win.selecting ? select.lastItem : start.lastItem
                 }
                 ColumnLayout {
                     spacing: 0
@@ -813,9 +845,11 @@ ApplicationWindow {
                         StartScreen {
                             id: start
                             anchors.fill: parent
-                            visible: !win.inProject
+                            visible: !win.inProject && !win.selecting
                             message: win.message
                             onMessageClosed: win.message = ""
+                            onSwitchUser: win.switchUser()
+                            onEntered: win.changed()
                             onOpenSettings: settings.open()
                             onNewUser: win.askNewUser()
                             onNewProject: win.askNewProject()
@@ -824,6 +858,22 @@ ApplicationWindow {
                             onProjectMenu: (row, anchor, where) => win.openProjectMenu(row, anchor, where)
                             onEnterSidebar: nav.focusChosen(Qt.TabFocusReason)
                             prevItem: nav.lastTop
+                            nextItem: nav.firstFoot
+                        }
+                        UserSelectScreen {
+                            id: select
+                            anchors.fill: parent
+                            wanted: win.selecting
+                            leftUser: win.previousUser
+                            message: win.message
+                            onMessageClosed: win.message = ""
+                            onChosen: folder => win.chooseFromSelect(folder)
+                            onNewUser: win.askNewUser()
+                            onOpenSettings: settings.open()
+                            onRemoveUser: row => win.askRemoveUser(row)
+                            onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
+                            onEnterSidebar: nav.firstFoot.forceActiveFocus(Qt.TabFocusReason)
+                            prevItem: nav.lastFoot
                             nextItem: nav.firstFoot
                         }
                         BenchScreen {
@@ -891,6 +941,11 @@ ApplicationWindow {
             hints: {
                 if (win.inProject)
                     return win.sectionScreen.hints
+                if (win.selecting)
+                    return [{ keys: KeyLabels.arrows, label: qsTr("move") },
+                            { keys: [KeyLabels.enter], label: qsTr("choose") },
+                            { keys: [KeyLabels.ctrlU], label: qsTr("new user") },
+                            { keys: [KeyLabels.del], label: qsTr("move to trash") }]
                 if (nav.onUser)
                     return [{ keys: KeyLabels.vertical, label: qsTr("move") },
                             { keys: [KeyLabels.enter], label: qsTr("show projects") },
@@ -905,6 +960,7 @@ ApplicationWindow {
                 if (start.noProjects)
                     return [{ keys: [KeyLabels.ctrlN], label: qsTr("new project") },
                             { keys: [KeyLabels.ctrlU], label: qsTr("new user") },
+                            { keys: [KeyLabels.esc], label: qsTr("switch user") },
                             { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
                 if (start.nothingFound)
                     return [{ keys: [KeyLabels.esc], label: qsTr("clear the filter") },
@@ -913,7 +969,8 @@ ApplicationWindow {
                         { keys: [KeyLabels.enter], label: qsTr("open") },
                         { keys: [KeyLabels.ctrlN], label: qsTr("new project") },
                         { keys: [KeyLabels.slash], label: qsTr("find") },
-                        { keys: [KeyLabels.del], label: qsTr("move to trash") }]
+                        { keys: [KeyLabels.del], label: qsTr("move to trash") },
+                        { keys: [KeyLabels.esc], label: qsTr("switch user") }]
             }
             Layout.fillWidth: true
 
@@ -1128,7 +1185,6 @@ ApplicationWindow {
         cancelText: qsTr("Cancel")
         danger: true
         onConfirmed: {
-            win.removedAt = Users.users.findIndex(user => user.folder === folder)
             Users.remove(folder, runs)
             Qt.callLater(win.ensureUser)
             win.changed()

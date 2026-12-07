@@ -286,7 +286,19 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     confirm_removal("removeUserDialog")
     app.wait_until(lambda: shell.user != f"Zed{round_}", "the user is gone")
     settled(app, "user removed")
+    # No user is chosen for us: the screen of users shows; Alice's card and Enter bring the projects back.
+    app.wait_until(
+        lambda: shell.user == "" and app.find("userSelect").isVisible(),
+        "the screen of users",
+    )
+    app.wait_until(
+        lambda: app.focus_name() == "userGrid", "the focus on the user cards"
+    )
+    names = [u["name"] for u in app.bridges.users.property("users")]
+    app.find("userGrid").setProperty("currentIndex", names.index("Alice"))
+    press(Key.Key_Return, "Enter on Alice")
     app.wait_until(lambda: shell.user == "Alice", "back to Alice")
+    settled(app, "Alice chosen")
     app.wait_until(lambda: f"Fresh{round_}" in titles(app), "the project card")
     app.find("projectGrid").forceActiveFocus(Qt.FocusReason.TabFocusReason)
     # Select the new project card by name, remove it.
@@ -325,9 +337,13 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     check(app, "the data folder emptied")
     assert app.focus_name() == "mainButton"
     assert app.bridges.settings.setDataFolder(str(data))
-    app.wait_until(lambda: shell.user != "", "a user again")
+    # The users are there again, but none is chosen for us: the screen of users has the focus.
+    app.wait_until(
+        lambda: app.find("userSelect").isVisible() and app.focus_name() == "userGrid",
+        "the screen of users",
+    )
+    assert shell.user == ""
     check(app, "the data folder back")
-    assert app.focus_name() == "projectGrid"
     assert DataFolder(data).users()
 
 

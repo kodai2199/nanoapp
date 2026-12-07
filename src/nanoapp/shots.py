@@ -209,8 +209,10 @@ VIEWS: dict[str, View | AppView] = {
             "enter",
             "3",
             "menu",
+            "down",
+            "down",
             "enter",
-        ),  # the menu opens on Move: the rest acts on one run
+        ),  # the menu opens on Analyse, then Compare, then Move: the rest acts on one run
         "moveRunsSheet",
         runs="all-selected",
         height=800,
@@ -221,6 +223,8 @@ VIEWS: dict[str, View | AppView] = {
             "enter",
             "3",
             "menu",
+            "down",
+            "down",
             "enter",
             "wait:moveRunsSheet",
             "end",

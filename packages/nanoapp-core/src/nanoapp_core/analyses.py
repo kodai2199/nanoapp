@@ -38,6 +38,7 @@ __all__ = [
     "InputColumn",
     "Offer",
     "Resolved",
+    "Unfit",
     "analyses_of",
     "offer_for",
     "offers",
@@ -308,6 +309,56 @@ def offers(
             if not isinstance(offer, str):
                 found.append(offer)
     return _ordered(found, fit)
+
+
+@dataclass(frozen=True)
+class Unfit:
+    """An installed analysis that does not fit the runs, and what they lack."""
+
+    ref: str
+    name: str | Mapping[str, str]
+    plugin: str
+    code: str  # "few-runs", "many-runs" or "column"
+    detail: tuple  # (the count,) or (the input column, its unit)
+
+
+def _lack(decl: AnalysisDecl, fit: _Fit) -> tuple[str, tuple] | None:
+    """Why `decl` does not fit (the code and detail of `Unfit`), None when it does."""
+    runs = decl.runs
+    if fit.count < runs.min:
+        return "few-runs", (runs.min,)
+    if runs.max is not None and fit.count > runs.max:
+        return "many-runs", (runs.max,)
+    for name, unit in runs.columns.items():
+        if name not in runs.optional and not fit.by_base.get(_split(unit)[1]):
+            return "column", (name, unit)
+    return None
+
+
+def unfit(
+    plugins: Sequence[Plugin],
+    runs: Sequence[object],
+    *,
+    user_folder: Path | str | None = None,
+) -> list[Unfit]:
+    """Every installed analysis `offers` leaves out for `runs`, by name, and why: too few or
+    too many runs, or the first input column the runs lack. Manifests and records alone."""
+    records = [_record(run) for run in runs]
+    if not records:
+        return []
+    fit = _fit(plugins, records, user_folder)
+    found: list[Unfit] = []
+    for plugin in plugins:
+        if plugin.problem is not None:
+            continue
+        for decl in plugin.analyses:
+            lack = _lack(decl, fit)
+            if lack is not None:
+                found.append(
+                    Unfit(f"{plugin.name}:{decl.ref}", decl.name, plugin.name, *lack)
+                )
+    found.sort(key=lambda u: (names.plain_text(u.name).casefold(), u.ref))
+    return found
 
 
 def _ordered(found: list[Offer], fit: _Fit) -> list[Offer]:

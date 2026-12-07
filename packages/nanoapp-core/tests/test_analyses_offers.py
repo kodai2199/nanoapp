@@ -321,3 +321,33 @@ def _timed(call) -> float:
     start = time.perf_counter()
     call()
     return time.perf_counter() - start
+
+
+# --- what does not fit ------------------------------------------------------------
+
+
+def test_unfit_names_each_analysis_left_out_and_what_the_runs_lack(tmp_path):
+    blocks = [
+        block("a:fits", "Fits", {"vg": "V"}),
+        block("a:needs_vds", "Needs VDS", {"vg": "V", "r": "ohm"}),
+        block("a:pairs", "Pairs", {"vg": "V"}, min=2),
+        block("a:single", "Single", {"vg": "V"}, max=1),
+        block("a:z_power", "Power", {"p": "W"}),
+    ]
+    plugin = plugin_of(tmp_path, "ana", blocks)
+    run = record_of({"vg": "V", "ids": "mA"})
+    found = {u.ref: u for u in analyses.unfit([plugin], [run])}
+    assert sorted(found) == ["ana:a:needs_vds", "ana:a:pairs", "ana:a:z_power"]
+    assert found["ana:a:pairs"].code == "few-runs"
+    assert found["ana:a:pairs"].detail == (2,)
+    assert found["ana:a:needs_vds"].code == "column"
+    assert found["ana:a:needs_vds"].detail == ("r", "ohm")
+    assert found["ana:a:z_power"].detail == ("p", "W")
+    both = analyses.unfit([plugin], [run, record_of({"vg": "V", "ids": "A"})])
+    assert {u.ref: u.code for u in both}["ana:a:single"] == "many-runs"
+    assert [u.name for u in analyses.unfit([plugin], [run])] == [
+        "Needs VDS",
+        "Pairs",
+        "Power",
+    ]
+    assert analyses.unfit([plugin], []) == []

@@ -221,6 +221,8 @@ def _release_bridges(bridges: Any) -> None:
     bridges.experiments.release()
     bridges.run.release()
     bridges.queue.release()
+    if bridges.analyses is not None:
+        bridges.analyses.release()
     if bridges.notifier is not None:
         bridges.notifier.release()
     bridges.shell.gate = None

@@ -115,6 +115,7 @@ def _component(
 def build() -> dict[str, str]:
     """The text of each file of the module, by file name."""
     from nanoapp.bridges import (
+        Analyses,
         Bench,
         Doctor,
         Experiments,
@@ -133,6 +134,11 @@ def build() -> dict[str, str]:
         Users,
     )
     from nanoapp.bridges.base import Bridge
+
+    try:
+        from nanoapp.bridges.compare import Compare
+    except ImportError:  # a later step's bridge
+        Compare = None
 
     lines = [
         HEADER.rstrip("\n"),
@@ -156,6 +162,8 @@ def build() -> dict[str, str]:
         Plugins,
         Doctor,
         Updates,
+        Analyses,
+        *([Compare] if Compare is not None else []),
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`

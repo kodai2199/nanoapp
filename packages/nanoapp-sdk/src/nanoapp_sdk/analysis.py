@@ -6,7 +6,7 @@ import inspect
 from dataclasses import dataclass, field
 
 from ._text import check_text
-from .errors import DeclarationError
+from .errors import DeclarationError, ParameterError
 from .experiment import (
     _check_columns,
     _check_in_name,
@@ -20,7 +20,7 @@ from .experiment import (
 )
 from .params import Param, _check_folding, _check_when
 
-__all__ = ["AnalysisSpec", "Runs", "analysis"]
+__all__ = ["AnalysisSpec", "InputRun", "Runs", "Segment", "analysis"]
 
 
 class Runs:
@@ -106,9 +106,215 @@ class AnalysisSpec:
     layout: object = None  # layout(form), if given: it returns the columns and plots
 
     @property
+    def roles(self) -> tuple:
+        """An analysis has no instruments; the form and the engine ask all the same."""
+        return ()
+
+    @property
+    def confirm(self):
+        """An analysis has no ``confirm``; the form asks all the same."""
+        return None
+
+    @property
     def log_columns(self) -> frozenset:
         """Names of the columns a plot draws on a log axis (see ``log_columns_of``)."""
         return log_columns_of(self.plots)
+
+
+_SAME = (
+    1e-9  # relative: steps and spreads below this part of a column's range are noise
+)
+
+
+class Segment:
+    """One sweep direction of a run, from ``InputRun.segments``.
+
+    ``direction`` is ``"forward"`` (the swept column rises) or ``"backward"``; ``cycle`` counts
+    the forward segments from 1, a backward one taking the cycle of the forward before it (1 when
+    it comes first). ``seg["vg"]`` is the slice of any input column; ``start`` and ``stop`` are
+    its indices in the run (``stop`` excluded), segments of a run not overlapping.
+    """
+
+    def __init__(self, run, direction, cycle, start, stop):
+        self._run = run
+        self.direction = direction
+        self.cycle = cycle
+        self.start = start
+        self.stop = stop
+
+    def __getitem__(self, column):
+        return self._run[column][self.start : self.stop]
+
+    def has(self, column) -> bool:
+        """Whether the run has this (optional) column."""
+        return self._run.has(column)
+
+    def __len__(self) -> int:
+        return self.stop - self.start
+
+    def __repr__(self):
+        return (
+            f"Segment({self.direction!r}, cycle={self.cycle}, "
+            f"start={self.start}, stop={self.stop})"
+        )
+
+
+class InputRun:
+    """One input run of an analysis, as the function receives it; authors do not build it.
+
+    ``r["vg"]`` is the column the person chose for the analysis's ``vg``, a list of floats in SI
+    units; ``r.has("vds")`` tells whether an optional column came. ``r.name``, ``r.id``,
+    ``r.sample``, ``r.parameters`` (name -> value) and ``r.units`` (analysis column -> SI unit)
+    describe the run. ``r.value("vds")`` is one number for a quantity the run holds (see
+    ``value``), ``r.segments("vg")`` cuts it at the turns of a swept column.
+
+    Example:
+        >>> from nanoapp_sdk.analysis import InputRun
+        >>> r = InputRun("1", "Sweep", None, {"vds": 0.1}, {"vg": "V"},
+        ...              {"vg": [0.0, 1.0, 2.0, 1.0, 0.0]})
+        >>> [(s.direction, s.cycle, s["vg"]) for s in r.segments("vg")]
+        [('forward', 1, [0.0, 1.0, 2.0]), ('backward', 1, [1.0, 0.0])]
+        >>> r.value("vds"), r.value("vg")
+        (0.1, None)
+    """
+
+    def __init__(self, id, name, sample, parameters, units, columns):
+        self.id = id
+        self.name = name
+        self.sample = sample
+        self.parameters = dict(parameters)
+        self.units = dict(units)
+        self._columns = columns
+
+    def __getitem__(self, column) -> list:
+        try:
+            return self._columns[column]
+        except KeyError:
+            raise KeyError(self._missing(column)) from None
+
+    def _missing(self, column) -> str:
+        have = ", ".join(self._columns)
+        return f"run '{self.name}' has no column '{column}'; it has: {have}"
+
+    def has(self, column) -> bool:
+        """Whether this run has the column (an optional one may be missing)."""
+        return column in self._columns
+
+    def __len__(self) -> int:
+        return len(next(iter(self._columns.values()), ()))
+
+    def value(self, quantity):
+        """The run's single value of ``quantity``, or None.
+
+        The column of that name if all its values are equal (within 1e-9 of their scale), else
+        the run's parameter of that name, else None.
+        """
+        values = self._columns.get(quantity)
+        if values:
+            low, high = min(values), max(values)
+            if high - low <= _SAME * max(abs(low), abs(high)):
+                return values[0]
+        return self.parameters.get(quantity)
+
+    def segments(self, column) -> list:
+        """The run cut where ``column`` changes direction: a list of ``Segment``.
+
+        A step smaller than 1e-9 of the column's range is no step, so a point repeated at the
+        turn makes no segment. A run that goes one way is one segment ("forward" if it is flat).
+        A turn point belongs to the segment it ends; the segment after starts at the next point.
+        """
+        values = self[column]
+        if not values:
+            return []
+        floor = _SAME * (max(values) - min(values))
+        cuts, direction = [0], []  # start index of each segment; the sign of each
+        sign = 0
+        for index in range(1, len(values)):
+            step = values[index] - values[index - 1]
+            if abs(step) <= floor:
+                continue
+            now = 1 if step > 0 else -1
+            if sign == 0:
+                direction.append(now)
+            elif now != sign:
+                cuts.append(index)
+                direction.append(now)
+            sign = now
+        if not direction:
+            direction.append(1)
+        found, cycle = [], 0
+        stops = cuts[1:] + [len(values)]
+        for start, stop, now in zip(cuts, stops, direction):
+            if now > 0:
+                cycle += 1
+            found.append(
+                Segment(
+                    self,
+                    "forward" if now > 0 else "backward",
+                    max(cycle, 1),
+                    start,
+                    stop,
+                )
+            )
+        return found
+
+
+def _numbers(values, where):
+    """``values`` as a list of floats; null reads as NaN."""
+    try:
+        return [float("nan") if v is None else float(v) for v in values]
+    except (TypeError, ValueError):
+        raise ParameterError(f"{where}: the values must be numbers") from None
+
+
+def input_runs(runs: Runs, inputs) -> list:
+    """The ``InputRun`` list for the ``inputs`` of a ``start`` (see ``_protocol``).
+
+    Refused with ``ParameterError``: inputs not a list, fewer or more runs than ``runs``
+    allows, a run without a needed column, or columns of different lengths.
+    """
+    if not isinstance(inputs, list):
+        raise ParameterError("the request needs 'inputs': the list of runs to read")
+    count = len(inputs)
+    if count < runs.min:
+        raise ParameterError(
+            f"{count} run{'' if count == 1 else 's'} given; "
+            f"the analysis needs at least {runs.min}"
+        )
+    if runs.max is not None and count > runs.max:
+        raise ParameterError(
+            f"{count} runs given; the analysis takes at most {runs.max}"
+        )
+    found = []
+    for item in inputs:
+        if not isinstance(item, dict) or not isinstance(item.get("columns"), dict):
+            raise ParameterError("each input must be an object with 'columns'")
+        name = item.get("name")
+        given = item["columns"]
+        columns = {}
+        for column, unit in runs.columns.items():
+            if column in given:
+                columns[column] = _numbers(
+                    given[column], f"run '{name}', column '{column}'"
+                )
+            elif column not in runs.optional:
+                raise ParameterError(
+                    f"run '{name}' has no column for '{column}' "
+                    f"({unit or 'no unit'}): a column is needed"
+                )
+        if len({len(values) for values in columns.values()}) > 1:
+            raise ParameterError(f"run '{name}': its columns differ in length")
+        found.append(
+            InputRun(
+                item.get("id"),
+                name,
+                item.get("sample"),
+                item.get("parameters") or {},
+                item.get("units") or {},
+                columns,
+            )
+        )
+    return found
 
 
 class _NotAnArgument(Exception):

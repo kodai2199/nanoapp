@@ -42,7 +42,7 @@ class Hello:
 
 # Protocol 3 is this SDK's; 2 is the one plugins built with SDK 0.5 speak (format 1
 # manifests, `start` without `roles`).
-PROTOCOLS = (2, _protocol.PROTOCOL)
+PROTOCOLS = (2, 3, _protocol.PROTOCOL)
 
 
 def worker_command(python: Path, entry: str) -> list[str]:

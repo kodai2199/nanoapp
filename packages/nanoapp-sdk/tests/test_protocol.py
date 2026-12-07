@@ -77,7 +77,7 @@ def echo(method, params):
 
 
 def test_the_protocol_version():
-    assert PROTOCOL == 3
+    assert PROTOCOL == 4
 
 
 # encode / decode

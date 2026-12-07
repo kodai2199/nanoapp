@@ -61,7 +61,21 @@ progetto dello stesso utente.
 ## Aprire un progetto {#open}
 
 Fai clic sulla scheda di un progetto, oppure spostati su di essa con i tasti freccia e premi <kbd>↵</kbd>. La schermata mostra
-il **Banco di misura**{.ui} del progetto.
+la **Panoramica**{.ui} del progetto.
+
+La Panoramica è il progetto stesso, non una quarta sezione. Sotto il nome del progetto una riga dice quante misure contiene e
+quando è stata l'ultima. Seguono tre schede, **Banco di misura**{.ui}, **Esperimenti**{.ui} e **Misure**{.ui}, nell'ordine in cui
+lavori, ognuna con il suo stato e la sua azione principale: **Apri il banco**{.ui}, **Esegui di nuovo**{.ui} o **Scegli un esperimento**{.ui},
+**Apri le misure**{.ui}. Il pulsante in alto a destra fa il passo successivo, e lo fa anche <kbd>↵</kbd>: per esempio
+**Esegui di nuovo Transfer curve** apre la pagina di quell'esperimento con i valori dell'ultima misura e il cursore su
+**Avvia**{.ui}. Ti sposti tra le schede con <kbd>←</kbd> <kbd>→</kbd>.
+
+![La Panoramica di un progetto](../assets/pictures/overview.png)
+
+Un progetto senza misure mostra le stesse schede come una lista di passi: **Prepara il banco di misura**{.ui},
+**Scegli un esperimento**{.ui} e **Le misure appaiono qui**{.ui}. Il passo da fare è acceso; gli altri aspettano.
+
+![La Panoramica di un progetto nuovo](../assets/pictures/overview-new.png)
 
 Le schede sono ordinate per data dell'ultima apertura, e l'ultima che hai usato porta l'etichetta **Ultimo aperto**{.ui}. Con
 molti progetti, premi <kbd>/</kbd> e scrivi in **Cerca un progetto**{.ui}: le schede che non corrispondono spariscono. Premi
@@ -72,10 +86,18 @@ Il menu di un progetto (i tre puntini, oppure il clic destro) ha **Apri**{.ui}, 
 aperto. Come un utente, anche un progetto va nel cestino del sistema e non sparisce per sempre.
 
 Dentro un progetto la barra laterale mostra tre sezioni sotto **In questo progetto**{.ui}: **Banco di misura**{.ui} (<kbd>1</kbd>),
-**Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>). **Tutti i progetti**{.ui} nella barra laterale lascia subito il progetto. <kbd>Esc</kbd> torna indietro di un livello: dalla pagina di
-un esperimento alla lista degli esperimenti, e da una misura aperta in Misure alla lista delle misure (poi toglie la selezione e il
-filtro); dal Banco di misura, dalla lista degli esperimenti e dalla lista delle misure lascia il progetto. Se uno strumento non è a zero volt, NanoApp lo porta prima a zero e ti fa
+**Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>). L'ultima riga della barra laterale torna indietro: dentro una
+sezione dice **Panoramica**{.ui} e porta alla Panoramica; sulla Panoramica dice **Tutti i progetti**{.ui} e lascia il progetto.
+<kbd>Esc</kbd> fa lo stesso un passo alla volta: dalla pagina di un esperimento alla lista degli esperimenti, e da una misura
+aperta in Misure alla lista delle misure (poi toglie la selezione e il filtro); dal Banco di misura, dalla lista degli esperimenti e
+dalla lista delle misure alla Panoramica; dalla Panoramica fuori dal progetto. Anche il percorso **Progetto: …** sopra il titolo
+torna alla Panoramica. Se quando lasci il progetto uno strumento non è a zero volt, NanoApp lo porta prima a zero e ti fa
 vedere che lo sta facendo; vedi [Tutte le uscite a 0 V](bench.md#zero).
+
+Un progetto non deve per forza aprirsi sulla Panoramica. Fai clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o
+**Misure**{.ui} nella barra laterale e scegli **Apri questa sezione all'apertura di un progetto**{.ui}, oppure scegli
+**Quando si apre un progetto**{.ui} in [Impostazioni](settings.md#general). Le scelte sono **Panoramica**{.ui},
+**Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} e **La sezione lasciata**{.ui}. Ogni utente ha la sua scelta.
 
 Se dimentichi come stanno insieme i pezzi, premi il pulsante **?** nella barra laterale (<kbd>F1</kbd>). **Aiuto**{.ui} li
 spiega in cinque righe ed elenca i tasti della schermata in cui ti trovi. Il suo pulsante **Apri la guida**{.ui} apre questa

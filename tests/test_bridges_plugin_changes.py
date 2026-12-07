@@ -232,6 +232,37 @@ def test_a_folder_added_during_a_run_is_read_when_the_run_ends(
         queue.shutdown()
 
 
+def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
+    plugins_set: PluginsSet, tmp_path: Path
+) -> None:
+    """The check's end is the hub going idle too: with nothing else to come (no run, no queue),
+    the reread that waited on it would otherwise never be made."""
+    ps = plugins_set
+    queue, _ = ready(ps)
+    gate = threading.Event()
+    try:
+        hub = ps.rs.base.bench.hub
+        first = ps.rs.controls.control
+        real = first.form
+
+        def held(request: Any) -> Any:
+            assert gate.wait(30)
+            return real(request)
+
+        first.form = held
+        ps.rs.run._recheck()
+        until(lambda: hub.checking is not None, what="the check flag")
+        make_plugin(tmp_path / "extra", "extra")
+        ps.plugins.addFolder(str(tmp_path / "extra"))
+        assert ps.rs.controls.control is first  # not replaced: a check is out
+        gate.set()
+        until(lambda: ps.rs.controls.control is not first, what="the control replaced")
+        assert str(tmp_path / "extra") in [str(f) for f in hub._folders]
+    finally:
+        gate.set()
+        queue.shutdown()
+
+
 # --- item 11: the bench's own instruments ----------------------------------------------------
 
 

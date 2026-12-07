@@ -6,7 +6,7 @@ Due cose che puoi fare con le misure che hai già. **Confronta** disegna i loro 
 ## Confrontare {#compare}
 
 Nella schermata **Misure**{.ui} seleziona due o più misure (vedi [Cestino](runs.md#trash) per selezionarne più d'una) e premi
-<kbd>C</kbd>, oppure il pulsante **Confronta** accanto a **Analizza…**{.ui}. NanoApp legge le misure e disegna ogni grafico che
+<kbd>C</kbd>, oppure il pulsante **Confronta**{.ui} accanto a **Analizza…**{.ui}. NanoApp legge le misure e disegna ogni grafico che
 dichiarano tutte su un'unica figura, una scheda per grafico, un colore per misura.
 
 - Si condividono solo i grafici con le stesse colonne sui due assi. Un grafico con più curve o una mappa viene lasciato

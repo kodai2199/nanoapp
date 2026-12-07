@@ -6,7 +6,7 @@ Two things you can do with runs you already have. **Compare** draws their plots 
 ## Compare {#compare}
 
 On the **Runs**{.ui} screen select two or more runs (see [Trash](runs.md#trash) for how to select several) and press
-<kbd>C</kbd>, or the **Compare** button beside **Analyse…**{.ui}. NanoApp reads the runs and draws each plot they all
+<kbd>C</kbd>, or the **Compare**{.ui} button beside **Analyse…**{.ui}. NanoApp reads the runs and draws each plot they all
 declare on one figure, one card per plot, one colour per run.
 
 - Only plots with the same columns on both axes are shared. A plot of several curves or a map is left out, and a

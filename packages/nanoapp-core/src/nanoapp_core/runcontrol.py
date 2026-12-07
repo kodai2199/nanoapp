@@ -482,6 +482,7 @@ class RunControl:
         self._pace: Callable[[], float] = time.monotonic  # seams of the throttle
         self._make_timer: Callable = threading.Timer
         self._ended: list[Callable[[RunResult | None], None]] = []
+        self._free: list[Callable[[], None]] = []
         self._reported: set[str] = set()  # once per label and run
         self._local = threading.local()  # `go` while this thread calls the listeners
         self._notes_lock = threading.Lock()
@@ -562,6 +563,23 @@ class RunControl:
 
         return remove
 
+    def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call `listener()` each time the control lets a run go: after the ending
+        listeners have all returned and `start` is allowed again. Not called when a
+        listener's own start took the control over. It is the call owed to a caller that
+        was told `run-active` during the ending listeners, when no ending call is left to
+        come for it. Same thread and rules as `on_ended`: outside every lock, one that
+        raises is logged once. Returns the call that removes the listener."""
+        with self._lock:
+            self._free.append(listener)
+
+        def remove() -> None:
+            with self._lock:
+                if listener in self._free:
+                    self._free.remove(listener)
+
+        return remove
+
     def start(self, request: Request) -> str:
         """Check, lend, run: the run id once the experiment is going.
 
@@ -579,7 +597,9 @@ class RunControl:
         they are called. The thread that is itself calling those listeners may start the
         next run (its start takes the control over); no other may. A start refused before
         the loan (nothing lent) tells the listeners `None` when a start was refused
-        meanwhile. A caller told `run-active` can therefore always wait for the next ending.
+        meanwhile. A caller told `run-active` can therefore always wait for the next ending,
+        or, when it was told during the ending's own listeners (no ending call is left for
+        it), for the free call of `on_free`, made once the control is released.
         """
         with self._lock:
             if self._closed:
@@ -713,7 +733,9 @@ class RunControl:
             with self._lock:
                 if self._go is go:
                     self._go = go.previous
-                self._release(go)
+                released = self._release(go)
+            if released:
+                self._notify_free()
             return
         unknown = bool(getattr(error, "not_safe_unknown", False))
         self._end(go, getattr(error, "run_result", None), error if unknown else None)
@@ -840,6 +862,14 @@ class RunControl:
                 released = self._release(go)
             if released:
                 self._changed()  # a check made while it was held was told run-active
+                self._notify_free()
+
+    def _notify_free(self) -> None:
+        """Outside the lock, after `_release` freed the control: the free listeners."""
+        with self._lock:
+            listeners = list(self._free)
+        for listener in listeners:
+            self._guarded("the free listener", listener)
 
     def _release(self, go: _Go) -> bool:
         """Under the lock: this run lets the control go (unless a later run took it); whether it did."""

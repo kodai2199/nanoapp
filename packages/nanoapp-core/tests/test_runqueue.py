@@ -59,6 +59,7 @@ class FakeControl:
 
     def __init__(self):
         self.listeners = []
+        self.free_listeners = []
         self.started = []
         self.blockers = ()
         self.last = None
@@ -97,6 +98,15 @@ class FakeControl:
         def remove():
             if listener in self.listeners:
                 self.listeners.remove(listener)
+
+        return remove
+
+    def on_free(self, listener):
+        self.free_listeners.append(listener)
+
+        def remove():
+            if listener in self.free_listeners:
+                self.free_listeners.remove(listener)
 
         return remove
 

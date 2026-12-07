@@ -197,6 +197,35 @@ def test_callbacks_that_raise_are_logged_once_and_change_nothing(control, caplog
         assert sum(label in text for text in texts) == 1, (label, texts)
 
 
+def test_the_free_listener_is_called_once_after_the_ending_listeners_returned(control):
+    b = control()
+    seen = []
+    b.rc.on_ended(lambda result: seen.append("ended"))
+    b.rc.on_free(lambda: seen.append(("free", b.rc._active, b.rc.view().busy)))
+    b.rc.start(tagged())
+    b.rc.wait(WAIT)
+    until(lambda: len(seen) >= 2, "the free call")
+    b.settled()
+    assert seen == ["ended", ("free", False, False)]
+
+
+def test_the_free_listener_is_not_called_when_a_listeners_start_took_over(control):
+    b = control()
+    told, freed = [], []
+    b.rc.on_ended(told.append)
+
+    def again(result):
+        if len(told) == 1:
+            b.rc.start(tagged())
+
+    b.rc.on_ended(again)
+    b.rc.on_free(lambda: freed.append(len(told)))
+    b.rc.start(tagged())
+    until(lambda: freed, "the free call")
+    assert freed == [2]  # only after the second run's ending, never the first's
+    assert len(told) == 2
+
+
 # 3. once the run exists, only the runner ends it
 
 

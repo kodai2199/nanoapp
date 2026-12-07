@@ -7,6 +7,7 @@ between, counted on the fake meter.
 """
 
 import importlib.util
+import threading
 from pathlib import Path
 
 import pytest
@@ -106,8 +107,9 @@ class Rig:
     def proceed(self):
         """Continue, once the control is out of the last run's ending. The queue's own ending
         listener shows a hold while the control still holds that run for the other listeners
-        (`busy` already false): a Continue in that moment is told run-active, and no ending is
-        left to call the queue again. A person cannot press it that fast; a test can."""
+        (`busy` already false): a Continue in that moment is told run-active. The core now
+        retries on its own (`on_free`), and a test covers that window; this helper keeps the
+        other tests' Continue presses away from it, so they stay deterministic."""
         until(
             lambda: self.b.rc.view().busy or not self.b.rc._active,
             "the run's ending listeners to return",
@@ -429,6 +431,39 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(r.b.rc, "start", real)
     r.proceed()
+    r.over(2)
+
+
+def test_a_continue_in_the_endings_window_is_not_lost(rig, monkeypatch):
+    r = rig()
+    r.q.add(tagged(drain_v="0,1"))
+    r.q.add(tagged(drain_v="0,2"))
+    real = r.b.rc.start
+    calls = []
+
+    def start(request):
+        calls.append(request)
+        if len(calls) == 2:
+            raise RuntimeError("boom")
+        return real(request)
+
+    monkeypatch.setattr(r.b.rc, "start", start)
+    hold_open, entered = threading.Event(), threading.Event()
+
+    def linger(result):  # after the queue's listener: the control is still held
+        entered.set()
+        hold_open.wait(WAIT)
+
+    r.b.rc.on_ended(linger)
+    try:
+        r.q.run()
+        r.held("refused")
+        assert entered.wait(WAIT)
+        monkeypatch.setattr(r.b.rc, "start", real)
+        r.q.proceed()  # told run-active: the control frees later, with no ending
+        assert r.b.rc._active and not r.b.rc.view().busy
+    finally:
+        hold_open.set()
     r.over(2)
 
 

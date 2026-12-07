@@ -120,6 +120,7 @@ class FakeControl:
         self.threads: dict[str, str] = {}
         self.closed_with: list[float | None] = []
         self.ended_listeners: list[Callable[[Any], None]] = []
+        self.free_listeners: list[Callable[[], None]] = []
         # the form's answer (step 6a): the manifest blocks `declared` gives, the plugin's own problems
         # (`{"field", "message"}`), its layout and error; `form_hook` replaces the whole answer
         self.declared_blocks: dict[str, dict[str, Any]] = {}
@@ -233,10 +234,17 @@ class FakeControl:
         self.ended_listeners.append(listener)
         return lambda: self.ended_listeners.remove(listener)
 
+    def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """As the core's: `listener()` once a run's ending let the control go."""
+        self.free_listeners.append(listener)
+        return lambda: self.free_listeners.remove(listener)
+
     def end(self, result: Any) -> None:
-        """A run ended: tell the listeners, on the calling thread."""
+        """A run ended: tell the listeners, then the free listeners, on the calling thread."""
         for listener in list(self.ended_listeners):
             listener(result)
+        for listener in list(self.free_listeners):
+            listener()
 
     def show(self, **changes: Any) -> None:
         """Make the view what `changes` say and tell the bridge, as the core does."""

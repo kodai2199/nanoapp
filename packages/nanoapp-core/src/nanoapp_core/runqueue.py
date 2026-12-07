@@ -112,10 +112,13 @@ class RunQueue:
         self._starting = False
         self._stop_asked = False  # a Stop came while an entry was being started
         self._dropped = False  # a `clear` came while an entry was being started
+        self._freed = False  # the control let a run go while a start was in hand
+        self._busy = False  # a start came back busy and no ending is owed to it
         self._late: tuple | None = None  # a run ended while this queue was starting one
         self._closed = False
         self._hold = None
         self._remove = control.on_ended(self._ended)
+        self._remove_free = control.on_free(self._free)
 
     # adding
 
@@ -493,6 +496,7 @@ class RunQueue:
             self._items.clear()
             self._started = 0
         self._remove()
+        self._remove_free()
         self._sync_awake()
         self._changed()
 
@@ -500,7 +504,21 @@ class RunQueue:
 
     def _ended(self, result) -> None:
         """The control's listener: a run is over (a core thread)."""
+        with self._lock:
+            self._busy = False
         self._settle((result,))
+
+    def _free(self) -> None:
+        """The control's listener: it let a run go. A start told "busy" during that
+        run's ending listeners has no ending coming: look again."""
+        with self._lock:
+            if self._starting:
+                self._freed = True  # the start in hand looks again when it returns
+                return
+            if not self._busy:
+                return
+            self._busy = False
+        self._settle(None)
 
     def _settle(self, ended: tuple | None) -> None:
         """Take the next step: `ended` is `(result,)` of a run that just ended, or
@@ -545,6 +563,7 @@ class RunQueue:
                 stopped, self._stop_asked = self._stop_asked, False
                 dropped, self._dropped = self._dropped, False
                 closed = self._closed
+                freed, self._freed = self._freed, False
                 if stopped and outcome != "started":
                     outcome = "stopped", ()
                 if not closed and dropped and outcome != "started":
@@ -562,6 +581,7 @@ class RunQueue:
                         # the run's ending has not been called yet, or came while the
                         # start was answered (`late`): it is processed now, never dropped
                         ended = late
+                        self._busy = late is None and not freed
                     else:
                         self._hold_it(outcome)
                 elif outcome == "started":
@@ -577,11 +597,11 @@ class RunQueue:
                 raise raised
             if closed or outcome not in ("started", "busy"):
                 break
-            if outcome == "busy" and ended is None:
+            if outcome == "busy" and ended is None and not freed:
                 break
             self._changed()
-            if ended is None:
-                return
+            if ended is None and not (outcome == "busy" and freed):
+                return  # told busy, but the control was freed meanwhile: look again
         self._sync_awake()
         self._changed()
 

@@ -12,7 +12,7 @@ from PySide6.QtCore import QRectF, Qt
 from nanoapp import _bench_fake as bench_fake
 from tests.bench_screen_support import Make, Screen, overflows, ready
 from tests.bridges_support import until
-from tests.item_walk import ancestors, checked
+from tests.item_walk import ancestors, walk
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 
@@ -66,21 +66,19 @@ def _clipped(item: Any, rect: QRectF) -> QRectF:
     return rect
 
 
+def _unseen(item: Any) -> bool:
+    """Hidden, transparent, or the focus ring (meant to sit just outside its control)."""
+    return (
+        not item.isVisible() or item.opacity() == 0 or item.objectName() == "focusRing"
+    )
+
+
 def problems(screen: Screen) -> list[str]:
     """What is wrong with the visible texts: painted outside the window, outside the column, or cut."""
     window = screen.shown.window
     body = screen.find("benchBody")
     found = []
-    stack = [window.contentItem()]
-    while stack:
-        item = checked(stack.pop(), "the visible texts")
-        if (
-            not item.isVisible()
-            or item.opacity() == 0
-            or item.objectName() == "focusRing"
-        ):
-            continue
-        stack.extend(item.childItems())
+    for item in walk(window.contentItem(), "the visible texts", prune=_unseen):
         width, height = item.width(), item.height()
         if width <= 0 or height <= 0:
             continue

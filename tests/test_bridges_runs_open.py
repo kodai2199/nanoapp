@@ -556,8 +556,13 @@ def _record_of_roles(limit_units: dict | None) -> dict:
         "source": {"max_level": 5.0, "max_voltage": 10.0, "max_frequency": 1000.0}
     }
     return {
-        "roles": [row],
-        "instruments": [{"name": "m", "simulated": False, "limits": limits}],
+        "format": 2,
+        "source": {
+            "bench": {
+                "roles": [row],
+                "instruments": [{"name": "m", "simulated": False, "limits": limits}],
+            }
+        },
     }
 
 

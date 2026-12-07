@@ -17,7 +17,15 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from nanoapp_core.names import folder_name, plain_text, unique_folder
-from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json
+from nanoapp_core.record import (
+    RUN_FILE,
+    RecordFormatError,
+    SETTINGS_FORMAT,
+    check_format,
+    read_json,
+    read_record,
+    write_json,
+)
 
 __all__ = [
     "SETTINGS",
@@ -56,7 +64,7 @@ class Settings:
     def to_json(self) -> dict:
         """The ``settings.json`` content, ``export_after_run`` as a list."""
         data: dict = {
-            "format": RECORD_FORMAT,
+            "format": SETTINGS_FORMAT,
             "name": self.name,
             "language": self.language,
             "theme": self.theme,
@@ -223,9 +231,9 @@ class RunStats:
     last_started: str | None
 
 
-def _recorded_name(experiment: object) -> str | Mapping[str, str]:
+def _recorded_name(made_by: object) -> str | Mapping[str, str]:
     """The experiment's name as the record has it: a text, or one text per language ("" if none)."""
-    name = experiment.get("name") if isinstance(experiment, dict) else None
+    name = made_by.get("name") if isinstance(made_by, dict) else None
     if isinstance(name, Mapping):
         return {str(code): str(text) for code, text in name.items()}
     return "" if name is None else str(name)
@@ -233,14 +241,13 @@ def _recorded_name(experiment: object) -> str | Mapping[str, str]:
 
 def _summary(folder: Path, record: object) -> RunSummary:
     """Build a summary from a record; ValueError when it is not one."""
-    if not isinstance(record, dict):
-        raise ValueError("not a JSON object")
+    found = read_record(record)  # ValueError if it is not a JSON object
+    record = found.raw
     started = record.get("started")
     if not isinstance(started, str):
         raise ValueError("no start time")
     ended = record.get("ended")
-    experiment = record.get("experiment")
-    user = record.get("user")
+    user = found.user
     parameters = tuple(
         (str(p["name"]), p.get("value"), p.get("unit") or None)
         for p in record.get("parameters") or ()
@@ -255,7 +262,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         name=str(record.get("name") or ""),
         sample=str(record.get("sample") or ""),
         notes=str(record.get("notes") or ""),
-        experiment=_recorded_name(experiment),
+        experiment=_recorded_name(found.made_by),
         parameters=parameters,
         state=str(record.get("state") or ""),
         started=started,
@@ -263,13 +270,13 @@ def _summary(folder: Path, record: object) -> RunSummary:
         points=points,
         user=str(user.get("name") or "") if isinstance(user, dict) else "",
         project=str(record.get("project") or ""),
-        simulated=_simulated(record),
-        no_limits=_names(record.get("no_limits"), "instruments"),
-        safe=record["safe"] if isinstance(record.get("safe"), bool) else None,
-        not_safe=_names(record.get("not_safe")),
+        simulated=found.simulated,
+        no_limits=found.unlimited,
+        safe=found.safe,
+        not_safe=found.not_safe,
         in_name=_names(record.get("in_name")),
         duration=_seconds(started, ended),
-        entry=_entry(experiment),
+        entry=_entry(found.made_by),
     )
 
 
@@ -289,17 +296,8 @@ def _seconds(started: str, ended: object) -> float | None:
     return max(0.0, span.total_seconds())
 
 
-def _simulated(record: dict) -> bool:
-    instruments = record.get("instruments")
-    return isinstance(instruments, list) and any(
-        isinstance(item, dict) and item.get("simulated") is True for item in instruments
-    )
-
-
-def _names(value: object, key: str | None = None) -> tuple[str, ...]:
-    """The names in a list, or in the list under `key` of a mapping; () for anything else."""
-    if key is not None:
-        value = value.get(key) if isinstance(value, dict) else None
+def _names(value: object) -> tuple[str, ...]:
+    """The names in a list; () for anything else."""
     if not isinstance(value, list):
         return ()
     return tuple(str(item) for item in value)
@@ -563,9 +561,9 @@ def last_values(project_folder: Path, experiment: str) -> Mapping | None:
     best: tuple[str, str, dict] | None = None
     for entry in _subfolders(Path(project_folder)):
         try:
-            record = read_json(Path(entry.path) / RUN_FILE)
+            record = read_record(Path(entry.path)).raw
             started = record["started"]
-            declared = record["experiment"]
+            declared = record["made_by"]
             if not isinstance(started, str) or plain_text(
                 declared["name"]
             ) != plain_text(experiment):
@@ -607,8 +605,12 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
         raise ValueError(f"{folder}: the record cannot be read ({error})") from None
     if not isinstance(record, dict):
         raise ValueError(f"{folder}: the record is not a JSON object")
+    try:
+        check_format(record)
+    except RecordFormatError as error:
+        raise ValueError(f"{folder}: {error}") from None
     if record.get("state") == "running":  # not active, so left unfinished
-        from nanoapp_core.table import RecordFormatError, open_run
+        from nanoapp_core.table import open_run
 
         try:
             record = open_run(folder).record

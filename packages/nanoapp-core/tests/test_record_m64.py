@@ -66,7 +66,7 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
         {"name": "vg", "unit": "V"},
         {"name": "elapsed", "unit": "s"},
     ]
-    assert record["ran"] is True and record["started_held"] == []
+    assert record["ran"] is True and record["source"]["bench"]["started_held"] == []
     assert "problems" not in record
 
 
@@ -92,7 +92,7 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     names = [c["name"] for c in record["columns"]]
     assert names[:2] == ["aux3", "aux1"] and names[-1] == "elapsed"
     assert "X" in names and record["plots"]
-    by_name = {r["name"]: r for r in record["roles"]}
+    by_name = {r["name"]: r for r in record["source"]["bench"]["roles"]}
     assert set(by_name) >= {"lockin", "sources[0]", "sources[1]"}
     first, second = by_name["sources[0]"], by_name["sources[1]"]
     assert (first["instrument"], first["channel"]) == ("lockin1", "aux3")
@@ -193,17 +193,17 @@ def test_a_channel_left_held_is_in_the_record_and_a_take_over_says_so(
 ):
     bench = rig.two_rig(make_rig, tmp_path)
     first = run(bench, BOTH, exp("holds_gate"), {"level": 0.5})
-    roles = {r["name"]: r for r in read(folder_of(first))["roles"]}
+    roles = {r["name"]: r for r in read(folder_of(first))["source"]["bench"]["roles"]}
     assert roles["gate"]["at_end"] == "hold"
     assert roles["gate"]["held"] == {"value": 0.5, "unit": "V"}
     assert roles["drain"]["held"] is None
-    assert read(folder_of(first))["started_held"] == []
+    assert read(folder_of(first))["source"]["bench"]["started_held"] == []
     out = run(bench, BOTH, exp("refused"))
     record = read(folder_of(out))
-    assert record["started_held"] == ["gate"]
+    assert record["source"]["bench"]["started_held"] == ["gate"]
     assert record["ran"] is False
     assert [p["field"] for p in record["problems"]] == ["level"]
-    assert {r["name"]: r["held"] for r in record["roles"]} == {
+    assert {r["name"]: r["held"] for r in record["source"]["bench"]["roles"]} == {
         "gate": None,
         "drain": None,
     }

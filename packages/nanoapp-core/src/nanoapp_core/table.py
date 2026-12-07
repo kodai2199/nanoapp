@@ -15,8 +15,9 @@ import pyarrow.parquet as pq
 from nanoapp_core.record import (
     JOURNAL,
     LOG,
-    RECORD_FORMAT,
     RUN_FILE,
+    RecordFormatError,  # noqa: F401  (re-exported: it is raised by open_run)
+    check_format,
     now_iso,
     read_journal,
     read_json,
@@ -31,10 +32,6 @@ _INTERRUPTED = (
     "The run was interrupted: the app stopped before it ended. "
     "Its points up to then are kept."
 )
-
-
-class RecordFormatError(Exception):
-    """The run was saved in a record format newer than this version reads."""
 
 
 def _kind(value: object) -> str | None:
@@ -207,7 +204,8 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
     Completing it seals the journal, sets ``interrupted``, its end and point count, logs
     what happened and rewrites run.json. A finished run whose journal was never sealed is
     sealed, keeping its state. An active run is returned as is. Raises FileNotFoundError
-    for a folder without run.json and RecordFormatError for a newer record format.
+    for a folder without run.json and RecordFormatError for a record that is not in
+    format 2 (newer, or from an older development version).
     """
     folder = Path(folder)
     path = folder / RUN_FILE
@@ -217,23 +215,13 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         raise FileNotFoundError(
             f"{folder} is not a run: it has no {RUN_FILE}"
         ) from None
-    found = record.get("format", RECORD_FORMAT)
-    if found > RECORD_FORMAT:
-        raise RecordFormatError(
-            f"This run was saved by a newer NanoApp (record format {found}); "
-            f"this version reads format {RECORD_FORMAT}. Update NanoApp to open it."
-        )
+    check_format(record)
     if record.get("state") == "running":
         if record.get("run") in active:
             return StoredRun(folder, record, False)
         ended = _ended(folder, record)
         warnings, rows = _seal(folder, record)
-        record.update(
-            state="interrupted",
-            ended=ended,
-            points=rows,
-            safe=record.get("safe"),
-        )
+        record.update(state="interrupted", ended=ended, points=rows)
         append_log(folder, [_INTERRUPTED, *warnings])
         write_json(path, record)
         return StoredRun(folder, record, True)

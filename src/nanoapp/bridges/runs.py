@@ -22,8 +22,9 @@ from typing import Any
 from nanoapp_core import export as core_export
 from nanoapp_core import tidy
 from nanoapp_core.names import folder_name
-from nanoapp_core.record import RUN_FILE, read_json
-from nanoapp_core.table import RecordFormatError, StoredRun, open_run
+from nanoapp_core.record import RUN_FILE, Bench, read_json, read_record
+from nanoapp_core.record import RECORD_FORMAT, RecordFormatError
+from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, User
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
@@ -209,8 +210,7 @@ def _declared_labels(
 
 def _entry_ref(record: Mapping[str, Any]) -> str | None:
     """The experiment entry a run's record names, or None."""
-    experiment = record.get("experiment")
-    ref = experiment.get("entry") if isinstance(experiment, Mapping) else None
+    ref = read_record(record).made_by.get("entry")
     return ref if isinstance(ref, str) and ref else None
 
 
@@ -340,7 +340,13 @@ def _refs_of(summaries: list[RunSummary], project: Path) -> dict[str, str]:
 
 def _read_record(path: Path) -> dict[str, Any] | None:
     """A run's record, None when `path` is no run (any more)."""
-    return read_json(path / RUN_FILE) if is_run(path) else None
+    return read_record(read_json(path / RUN_FILE)).raw if is_run(path) else None
+
+
+def _bench_of(record: Mapping[str, Any]) -> Bench:
+    """The bench a run's record says it ran on (empty for a record that has none)."""
+    source = read_record(record).source
+    return source if isinstance(source, Bench) else Bench()
 
 
 def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
@@ -399,13 +405,14 @@ def _limits_text(limits: object) -> str:
 
 
 def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[dict]:
+    bench = _bench_of(record)
     instruments = {
         item.get("name"): item
-        for item in record.get("instruments") or ()
+        for item in bench.instruments
         if isinstance(item, Mapping)
     }
     found = []
-    for role in record.get("roles") or ():
+    for role in bench.roles:
         if not isinstance(role, Mapping):
             continue
         argument, name, channel = (
@@ -436,7 +443,7 @@ def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
     """The record's roles in the run form's `picks` shape: role -> [{channel, settings,
     atEnd}], a list role's items in order (`sources[0]`, `sources[1]` are `sources`)."""
     found: dict[str, list[dict[str, Any]]] = {}
-    for row in record.get("roles") or ():
+    for row in _bench_of(record).roles:
         if not isinstance(row, Mapping) or not row.get("name"):
             continue
         owner, channel = row.get("instrument"), row.get("channel")
@@ -497,7 +504,7 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
     that is going or ending (`active`) is only read: its record, journal and log as they are
     on disk, nothing completed, sealed or rewritten."""
     if active:
-        stored = StoredRun(folder, read_json(folder / RUN_FILE), False)
+        stored = StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
     else:
         stored = open_run(folder)
     record = stored.record
@@ -517,18 +524,10 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
             )
         except ValueError:
             seconds = None
-    experiment = record.get("experiment")
-    experiment = experiment if isinstance(experiment, Mapping) else {}
-    no_limits = record.get("no_limits")
-    without = (
-        {str(name) for name in no_limits.get("instruments") or ()}
-        if isinstance(no_limits, Mapping)
-        else set()
-    )
-    simulated = any(
-        isinstance(item, Mapping) and item.get("simulated") is True
-        for item in record.get("instruments") or ()
-    )
+    found = read_record(record)
+    experiment = found.made_by
+    without = set(found.unlimited)
+    simulated = found.simulated
     units = {
         str(column.get("name")): str(column.get("unit") or "")
         for column in record.get("columns") or ()
@@ -574,8 +573,8 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
             }
         )
     error = _first_line(str(record.get("error") or ""))
-    not_safe = [str(item) for item in record.get("not_safe") or ()]
-    safe = record.get("safe")
+    not_safe = list(found.not_safe)
+    safe = found.safe
     shown = [
         {
             "time": str(line.get("time") or ""),
@@ -687,8 +686,9 @@ def _write_code(error: BaseException) -> str:
 
 
 def _code_of(error: BaseException) -> str:
-    if isinstance(error, RecordFormatError):
-        return "newer-format"
+    if isinstance(error, RecordFormatError) and isinstance(error.found, int):
+        if error.found > RECORD_FORMAT:
+            return "newer-format"  # an older one is "unreadable", its message says why
     if isinstance(error, FileNotFoundError):
         return "not-found"
     return "unreadable"

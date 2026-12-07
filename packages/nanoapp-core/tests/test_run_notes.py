@@ -13,20 +13,26 @@ from nanoapp_core.datafolder import DataFolder, last_values, set_notes
 
 def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve", **kw):
     data = {
-        "format": 1,
+        "format": 2,
         "run": "r1",
         "name": "S12",
         "sample": "chip 4",
         "notes": "first",
         "user": {"name": "Giulio"},
         "project": "g",
-        "experiment": {"name": experiment},
+        "made_by": {"kind": "experiment", "name": experiment},
         "parameters": [{"name": "vds", "value": 0.1, "unit": "V"}],
         "state": "done",
         "started": started,
         "ended": started,
         "points": 3,
     }
+    bench = {
+        key: kw.pop(key)
+        for key in ("roles", "instruments", "safe", "not_safe", "no_limits")
+        if key in kw
+    }
+    data["source"] = {"bench": bench}
     data.update(kw)
     return data
 
@@ -146,8 +152,11 @@ def test_last_values_does_not_look_in_subprojects_or_at_broken_records(
     put(project / "sub" / "deeper" / "r", record("2027-01-01T00:00:00.000+00:00"))
     (project / "bad").mkdir(parents=True)
     (project / "bad" / RUN_FILE).write_text("{", encoding="utf-8")
-    put(project / "nostart", {"format": 1, "experiment": {"name": "Transfer curve"}})
-    put(project / "noexp", {"format": 1, "started": "2027-01-01T00:00:00.000+00:00"})
+    put(
+        project / "nostart",
+        {"format": 2, "made_by": {"kind": "experiment", "name": "Transfer curve"}},
+    )
+    put(project / "noexp", {"format": 2, "started": "2027-01-01T00:00:00.000+00:00"})
     assert last_values(project, "Transfer curve") is None
     put(project / "good", record("2026-01-01T00:00:00.000+00:00", sample=None))
     assert last_values(project, "Transfer curve") == {

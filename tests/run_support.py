@@ -364,10 +364,10 @@ def record_run(
     write_json(
         folder / "run.json",
         {
-            "format": 1,
+            "format": 2,
             "started": started,
             "state": "done",
-            "experiment": {"name": experiment},
+            "made_by": {"kind": "experiment", "name": experiment},
             "sample": sample,
             "parameters": [{"name": k, "value": v} for k, v in (values or {}).items()],
         },

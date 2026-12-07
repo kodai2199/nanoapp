@@ -18,6 +18,7 @@ import pyarrow.feather as feather
 
 from nanoapp_core import palette
 from nanoapp_core.names import folder_name, plain_text
+from nanoapp_core.record import read_record
 from nanoapp_core.table import StoredRun, append_log, open_run
 
 log = logging.getLogger("nanoapp.core.export")
@@ -156,9 +157,8 @@ def _for_log(
 
 
 def _title(record: Mapping) -> str:
-    experiment = record.get("experiment")
-    if isinstance(experiment, Mapping):
-        experiment = plain_text(experiment.get("name"))
+    found = read_record(record)
+    experiment = plain_text(found.made_by.get("name"))
     started = record.get("started")
     date = ""
     if isinstance(started, str):
@@ -168,18 +168,9 @@ def _title(record: Mapping) -> str:
             date = started[:10]
     parts = [experiment, record.get("name"), date]
     text = " · ".join(str(part) for part in parts if part)
-    if _simulated(record):
+    if found.simulated:
         text += " (simulated)"
     return text
-
-
-def _simulated(record: Mapping) -> bool:
-    """Whether any instrument of the record only pretended (older records say nothing)."""
-    instruments = record.get("instruments")
-    return isinstance(instruments, list) and any(
-        isinstance(item, Mapping) and item.get("simulated") is True
-        for item in instruments
-    )
 
 
 _MAX_CURVES = 24  # a family past this folds its other curves into one grey one

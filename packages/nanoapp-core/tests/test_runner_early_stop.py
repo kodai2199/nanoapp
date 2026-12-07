@@ -422,7 +422,7 @@ def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     stored = table.open_run(runner.run_folder())
     assert stored.record["state"] == "failed"
     assert "the runner broke" in stored.record["error"]
-    assert stored.record["safe"] is True
+    assert stored.record["source"]["bench"]["safe"] is True
     assert runner.wait(0.1) is None and runner._starting is False
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # a later start works

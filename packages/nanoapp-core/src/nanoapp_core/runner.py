@@ -33,7 +33,13 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
-from nanoapp_core.record import RecordError, RecordWriter, local_offset, now_iso
+from nanoapp_core.record import (
+    RecordError,
+    RecordWriter,
+    bench_changed,
+    local_offset,
+    now_iso,
+)
 from nanoapp_core.runstate import (
     FINAL,
     Change,
@@ -972,7 +978,7 @@ class Runner:
         )
         run.worker = worker
         hello = worker.start(self._settings.hello_timeout)
-        self._update_record(run, "experiment", {"sdk": hello.sdk})
+        self._update_record(run, "made_by", {"sdk": hello.sdk})
         worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
         sent = {}
         if worker.protocol != 2:  # a protocol 2 worker binds the plain roles itself
@@ -1176,7 +1182,8 @@ class Runner:
             "notes": save.notes,
             "user": dict(save.user),
             "project": save.project_name,
-            "experiment": {
+            "made_by": {
+                "kind": "experiment",
                 "plugin": entry.plugin,
                 "version": plugin.version,
                 "entry": entry.ref,
@@ -1184,30 +1191,33 @@ class Runner:
                 "sdk": None,
             },
             "parameters": [],  # below, once the files are in the folder
-            "roles": self._record_roles(entry, run, kinds),
-            "started_held": list(run.started_held),
-            "instruments": run.instrument_rows,
             "columns": columns,
             "plots": plots,
             "in_name": in_name,
             "started": started,
             "offset": local_offset(),
-            "safe": None,
-            "not_safe": [],
             "error": None,
-            "no_limits": None,
             "app": {
                 "core": _core_version(),
                 "system": platform.system(),
                 "python": platform.python_version(),
             },
         }
+        bench = {
+            "roles": self._record_roles(entry, run, kinds),
+            "started_held": list(run.started_held),
+            "instruments": run.instrument_rows,
+            "safe": None,
+            "not_safe": [],
+            "no_limits": None,
+        }
+        record["source"] = {"bench": bench}
         if run.layout_run:
             record["layout"] = True
         if run.confirmation:
             record["confirmation"] = list(run.confirmation)
         if missing:
-            record["no_limits"] = {
+            bench["no_limits"] = {
                 "accepted": started,
                 "instruments": list(missing),
                 "text": _NO_LIMITS,
@@ -1317,7 +1327,9 @@ class Runner:
             row["sdk"] = self._instruments.sdk_version(row["name"])
             row["simulated"] = self._simulated(row["name"])
         try:
-            run.writer.update(instruments=run.instrument_rows)
+            run.writer.update(
+                source=bench_changed(run.writer.record, instruments=run.instrument_rows)
+            )
         except RecordError as exc:
             raise Refused(f"The run cannot be saved: {exc}.") from None
 
@@ -1454,10 +1466,15 @@ class Runner:
         record = writer.close(
             state=state,
             ended=now_iso(),
-            safe=safe,
-            not_safe=list(not_safe),
+            source=bench_changed(
+                writer.record,
+                safe=safe,
+                not_safe=list(not_safe),
+                roles=_with_held(
+                    writer.record["source"]["bench"]["roles"], run.held_channels
+                ),
+            ),
             error=error,
-            roles=_with_held(writer.record.get("roles", ()), run.held_channels),
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )

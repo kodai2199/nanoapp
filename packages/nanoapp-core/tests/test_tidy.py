@@ -28,7 +28,11 @@ def _run(project: Path, folder: str, **fields: object) -> Path:
         "notes": "first try",
         "user": {"folder": "Giulio", "name": "Giulio"},
         "project": project.name,
-        "experiment": {"plugin": "transfer-curve", "name": "Transfer curve"},
+        "made_by": {
+            "kind": "experiment",
+            "plugin": "transfer-curve",
+            "name": "Transfer curve",
+        },
         "parameters": [{"name": "vds", "value": 0.1, "unit": "V"}],
         "in_name": ["vds"],
         "started": "2026-11-28T13:02:13.512+00:00",

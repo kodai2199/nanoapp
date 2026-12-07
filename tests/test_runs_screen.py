@@ -304,6 +304,7 @@ def test_the_menu_of_a_row_reaches_the_bridge(
         "open",
         "use",
         "analyse",
+        "compare",
         "edit",
         "move",
         "csv",

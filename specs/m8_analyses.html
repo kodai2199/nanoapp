@@ -134,12 +134,12 @@ def threshold(
     <thead><tr><th>Quantity</th><th>How</th></tr></thead>
     <tbody>
       <tr><th>g<sub>m</sub></th><td>dI<sub>D</sub>/dV<sub>G</sub>, straight-line fit over a sliding window (setting, 5 points).</td></tr>
-      <tr><th>V<sub>th</sub></th><td>Linear regime: tangent at the largest g<sub>m</sub> meets zero at V<sub>ext</sub>, V<sub>th</sub> = V<sub>ext</sub> − V<sub>DS</sub>/2. Saturation: tangent to √I<sub>D</sub> at its largest slope. Regime Auto: linear when |V<sub>DS</sub>| &lt; |V<sub>G</sub>(g<sub>m,max</sub>) − V<sub>ext</sub>|; the row says which.</td></tr>
+      <tr><th>V<sub>th</sub></th><td>The tangent is fitted over the stretch where the slope stays within 90 % of its peak (found on a span of at least an eighth of the sweep): a five-point tangent missed by up to 1.6 V at 1 % noise. Linear regime: that tangent meets zero at V<sub>ext</sub>, V<sub>th</sub> = V<sub>ext</sub> − V<sub>DS</sub>/2. Saturation: tangent to √I<sub>D</sub> at its largest slope. Regime Auto: linear when |V<sub>DS</sub>| &lt; |V<sub>G</sub>(g<sub>m,max</sub>) − V<sub>ext</sub>|; the row says which.</td></tr>
       <tr><th>SS</th><td>Smallest dV<sub>G</sub>/d log<sub>10</sub>|I<sub>D</sub>| over the sliding window, between ten times I<sub>off</sub> and V<sub>th</sub>; mV/dec.</td></tr>
       <tr><th>on/off</th><td>Largest |I<sub>D</sub>| over I<sub>off</sub>, the median of the lowest 10 %.</td></tr>
       <tr><th>ΔV<sub>th</sub></th><td>Backward minus forward, per cycle.</td></tr>
       <tr><th>μ<sub>lin</sub>, μ<sub>sat</sub></th><td>L/(W C<sub>ox</sub> |V<sub>DS</sub>|) · g<sub>m</sub>; 2L/(W C<sub>ox</sub>) · (d√I<sub>D</sub>/dV<sub>G</sub>)<sup>2</sup>. Only with L, W, C<sub>ox</sub>, each in its own regime.</td></tr>
-      <tr><th>R<sub>on</sub></th><td>Output curves: inverse slope over the first 10 % of V<sub>DS</sub>, per V<sub>G</sub>.</td></tr>
+      <tr><th>R<sub>on</sub></th><td>Output curves: inverse of the slope at V<sub>DS</sub> = 0 of a parabola fitted over the first 10 % of V<sub>DS</sub> (a straight line there is biased by the curvature, up to 13 %), per V<sub>G</sub>.</td></tr>
       <tr><th>Gate leakage</th><td>Largest |I<sub>G</sub>|, and I<sub>D</sub>/I<sub>G</sub> at the largest |I<sub>D</sub>|.</td></tr>
     </tbody>
   </table></div>

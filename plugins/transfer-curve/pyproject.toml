@@ -51,7 +51,7 @@ parameters = [
   { name = "vds", type = "float", unit = "V", default = 0.1, min = -40.0, max = 40.0, label = { en = "Drain voltage Vds", it = "Tensione di drain Vds" } },
   { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" } },
   { name = "vg_stop", type = "float", unit = "V", default = 20.0, label = { en = "Gate to", it = "Gate a" } },
-  { name = "step", type = "float", unit = "V", default = 0.5, min = 0.001, label = { en = "Gate step", it = "Passo del gate" } },
+  { name = "step", type = "float", unit = "V", default = 0.1, min = 0.001, label = { en = "Gate step", it = "Passo del gate" } },
   { name = "sweep_back", type = "bool", default = false, label = { en = "Sweep back", it = "Ritorno" }, help = { en = "After the gate reaches its end, sweep it back to where it started.", it = "Dopo l'arrivo del gate, lo riporta al punto di partenza." } },
   { name = "cycles", type = "int", default = 1, min = 1, max = 50, label = { en = "Cycles", it = "Cicli" }, help = { en = "How many times the gate goes there and back.", it = "Quante volte il gate va e torna." }, when = { name = "sweep_back", values = [true] } },
   { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" } },

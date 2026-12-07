@@ -33,7 +33,7 @@ def transfer_curve(
     vg_start: float = Param(-20, unit="V", label={"en": "Gate from", "it": "Gate da"}),
     vg_stop: float = Param(20, unit="V", label={"en": "Gate to", "it": "Gate a"}),
     step: float = Param(
-        0.5,
+        0.1,  # fine enough for the subthreshold swing: about ten points per volt
         unit="V",
         min=0.001,
         label={"en": "Gate step", "it": "Passo del gate"},

@@ -89,6 +89,10 @@ class WorkerProcess:
         self._on_exit = on_exit
         self._on_stderr = on_stderr
         self._proc: subprocess.Popen[bytes] | None = None
+        self._launch_lock = (
+            threading.Lock()
+        )  # a launch and `refuse_start` never overlap
+        self._refused = False
         self._channel: Channel | None = None
         self._hello: Hello | None = None
         self._hello_params: dict | None = None
@@ -140,8 +144,6 @@ class WorkerProcess:
         (the process is killed) and WorkerRefused for a protocol this core does not speak (the
         process is killed).
         """
-        if self._proc is not None:
-            raise RuntimeError(f"{self.name}: already started")
         env = dict(os.environ)
         env.pop("VIRTUAL_ENV", None)
         env["PYTHONUTF8"] = "1"
@@ -149,19 +151,24 @@ class WorkerProcess:
         extra = {}
         if sys.platform == "win32":
             extra["creationflags"] = subprocess.CREATE_NO_WINDOW
-        try:
-            proc = subprocess.Popen(
-                self._command,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=self._cwd,
-                env=env,
-                **extra,
-            )
-        except OSError as exc:
-            raise WorkerDied(f"{self.name}: cannot start: {exc}") from exc
-        self._proc = proc
+        with self._launch_lock:
+            if self._proc is not None:
+                raise RuntimeError(f"{self.name}: already started")
+            if self._refused:
+                raise WorkerDied(f"{self.name}: not started, it was ended first")
+            try:
+                proc = subprocess.Popen(
+                    self._command,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    cwd=self._cwd,
+                    env=env,
+                    **extra,
+                )
+            except OSError as exc:
+                raise WorkerDied(f"{self.name}: cannot start: {exc}") from exc
+            self._proc = proc
         assert proc.stdin is not None and proc.stdout is not None
         assert proc.stderr is not None
         self._channel = Channel(
@@ -305,6 +312,15 @@ class WorkerProcess:
             self.kill()
         self._settle()
         return proc.poll()
+
+    def refuse_start(self) -> None:
+        """Make a `start` that has not launched the process yet raise WorkerDied instead.
+
+        `kill` alone does nothing to a process not launched yet, so a caller that ends a
+        worker which another thread is about to start calls this first, then `kill`.
+        """
+        with self._launch_lock:
+            self._refused = True
 
     def kill(self) -> None:
         """Kill the process at once. Safe to repeat, and on a dead or never-started process."""

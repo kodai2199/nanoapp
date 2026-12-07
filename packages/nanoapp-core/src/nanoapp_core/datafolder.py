@@ -550,7 +550,7 @@ class DataFolder:
 
 
 def last_values(project_folder: Path, experiment: str) -> Mapping | None:
-    """What a form starts from: the newest run of `experiment` directly in this project.
+    """What a form starts from: the newest run of `experiment` (not an analysis) directly in this project.
 
     `experiment` is the name the experiment declares. Folders below it are not looked at, nor are
     runs whose record cannot be read. Returns `{"parameters": {name: value}, "sample": text}`,
@@ -562,11 +562,13 @@ def last_values(project_folder: Path, experiment: str) -> Mapping | None:
             record = read_record(Path(entry.path)).raw
             started = record["started"]
             declared = record["made_by"]
-            if not isinstance(started, str) or plain_text(
-                declared["name"]
-            ) != plain_text(experiment):
+            if (
+                not isinstance(started, str)
+                or declared.get("kind", "experiment") != "experiment"
+                or plain_text(declared["name"]) != plain_text(experiment)
+            ):
                 continue
-        except OSError, ValueError, KeyError, TypeError:
+        except OSError, ValueError, KeyError, TypeError, AttributeError:
             continue
         if best is None or (started, entry.name) > best[:2]:
             best = (started, entry.name, record)

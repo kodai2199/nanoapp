@@ -1,6 +1,8 @@
 """M8 4a: the links between a run and the analyses of it, both ways, through renames and moves."""
 
 import importlib.util
+import json
+import time
 from pathlib import Path
 
 import pytest
@@ -246,3 +248,27 @@ def test_the_system_trash_is_the_folder_the_desktop_keeps_when_it_exists(
     assert analyses.system_trash() == [tmp_path / "share" / "Trash" / "files"]
     monkeypatch.setattr(analyses.sys, "platform", "win32")
     assert analyses.system_trash() == []
+
+
+def test_the_links_of_a_run_among_500_records_take_under_200_ms(project):
+    target = run(project, "target", "t1")
+    record = json.loads((target / "run.json").read_text(encoding="utf-8"))
+    record["columns"] = [{"name": f"c{n}", "unit": "A"} for n in range(12)]
+    record["parameters"] = [
+        {"name": f"p{n}", "value": n, "unit": ""} for n in range(30)
+    ]
+    for n in range(500):
+        folder = project / f"run{n:03d}"
+        folder.mkdir()
+        mine = {**record, "run": f"id{n}", "name": f"Run {n}"}
+        if n % 100 == 7:  # five of them are analyses of the target
+            mine["made_by"] = {**mine["made_by"], "kind": "analysis", "entry": "ana:a"}
+            mine["source"] = {
+                "inputs": [Input("t1", "target", "target", {"vg": "vg"}).to_json()]
+            }
+        (folder / "run.json").write_text(json.dumps(mine), encoding="utf-8")
+    start = time.perf_counter()
+    found = analyses.analyses_of(target)
+    elapsed = time.perf_counter() - start
+    assert len(found) == 5
+    assert elapsed < 0.2, f"{elapsed * 1000:.0f} ms"

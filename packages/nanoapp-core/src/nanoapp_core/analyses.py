@@ -13,6 +13,7 @@ Standard library, ``pyarrow``, the core's own modules (never a plugin's code).
 from __future__ import annotations
 
 import functools
+import json
 import os
 import sys
 from collections.abc import Collection, Mapping, Sequence
@@ -607,8 +608,14 @@ def analyses_of(
         return []
     root = Path(within) if within else folder.parent
     found = []
+    # the id as a record writes it, with or without \\u escapes
+    needles = {json.dumps(wanted, ensure_ascii=a).encode() for a in (True, False)}
     for path in _walk(root):
         try:
+            # only a record that holds the id can name it: the rest is not parsed
+            text = (path / RUN_FILE).read_bytes()
+            if not any(needle in text for needle in needles):
+                continue
             record = read_record(path)
             if not isinstance(record.source, Inputs):
                 continue

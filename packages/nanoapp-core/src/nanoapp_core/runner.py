@@ -384,6 +384,9 @@ class _Run:
             None  # the one whose run.begin was sent, unanswered
         )
         self.held = False  # the instruments are held for this run
+        # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
+        self.inputs: list[dict] | None = None
+        self.sources: list[Input] = []
         self.abandon = False  # the end was forced: kill the experiment before `safe`
         self.finisher: threading.Thread | None = None
         self.launching = threading.Lock()  # one start of the finisher at a time

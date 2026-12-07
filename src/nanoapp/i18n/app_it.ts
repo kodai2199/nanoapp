@@ -4904,6 +4904,14 @@
         <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
+        <source>analyse</source>
+        <translation>analizza</translation>
+    </message>
+    <message>
+        <source>compare</source>
+        <translation>confronta</translation>
+    </message>
+    <message>
         <source>Not in this project</source>
         <translation>Non è in questo progetto</translation>
     </message>

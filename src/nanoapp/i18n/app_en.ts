@@ -4904,6 +4904,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>analyse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>compare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not in this project</source>
         <translation type="unfinished"></translation>
     </message>

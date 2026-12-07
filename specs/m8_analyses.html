@@ -73,7 +73,8 @@ def threshold(
         for seg in r.segments("vg"):     # one per sweep direction
             vth, ss, on_off, gm = extract(seg["vg"], seg["ids"], window)
             mu = mobility(gm, r.value("vds"), length, width, cox)  # None when any is None
-            run.emit(r.name, r.value("vds"), seg.direction, vth, ss, on_off, gm, mu)
+            run.emit(run=r.name, vds=r.value("vds"), direction=seg.direction, vth=vth,
+                     ss=ss, on_off=on_off, gm_max=gm, mu_lin=mu)
     if cox is None:
         run.log("Mobility left out: no oxide capacitance for this sample.")</pre>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">

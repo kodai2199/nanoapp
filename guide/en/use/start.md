@@ -22,9 +22,19 @@ NanoApp chooses the new user at once and shows their projects.
 
 A name needs at least one letter or digit. If a user of that name exists already (capital letters do not count), NanoApp says so; choose another name.
 
-While you are not inside a project, the side bar lists every user under **Who is measuring?**{.ui}. Click a user, or move to
-one with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>↵</kbd>, to see their projects. To add another person, press
-**New user**{.ui} again.
+NanoApp does not choose a user for you: when there is at least one, it opens on **Who is measuring?**{.ui}, a card for each
+user. The one used last is selected and tagged **Last used**{.ui}. Press <kbd>↵</kbd>, press <kbd>Space</kbd> or click a card
+to choose that user and see their projects; move between the cards with the arrow keys. To add another person, press the
+**New user**{.ui} card or <kbd>Ctrl U</kbd>.
+
+![Who is measuring](../assets/pictures/users.png)
+
+To come back to this screen, press <kbd>Esc</kbd> on the projects, press **Switch user**{.ui} beside **Open**{.ui}, or
+choose **Switch user**{.ui} in the finder (<kbd>Ctrl K</kbd>). The user you left is selected again.
+
+Once a user is chosen, and while you are not inside a project, the side bar lists every user under **Who is measuring?**{.ui}.
+Click a user, or move to one with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>↵</kbd>, to see their projects; it changes user
+at once. To add another person, press **New user**{.ui} again.
 
 Each user in the list has a menu (the three dots, or a right click). It offers **Show in the file manager**{.ui} and
 **Move to trash**{.ui}. The trash entry sends the user's whole folder, runs included, to your system's trash. NanoApp asks

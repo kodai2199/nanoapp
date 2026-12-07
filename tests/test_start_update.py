@@ -190,7 +190,7 @@ def test_a_stay_at_the_leaving_question_forgets_the_prepared_update(
 
 def test_the_keyboard_reaches_every_button_of_the_line(app: ShownApp) -> None:
     offer(app)
-    app.find("mainButton").forceActiveFocus()
+    app.find("switchUserButton").forceActiveFocus()  # the stop before the line
     app.settle()
     names = []
     for _ in range(3):
@@ -294,7 +294,7 @@ def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
     install_kind("brew")
     app = make_app()
     offer(app)
-    app.find("mainButton").forceActiveFocus()
+    app.find("switchUserButton").forceActiveFocus()  # the stop before the line
     app.settle()
     names = []
     for _ in range(3):
@@ -305,7 +305,7 @@ def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
     for _ in range(3):
         app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
         back.append(app.focus_name())
-    assert back == ["updateNews", "updateCommand", "mainButton"]
+    assert back == ["updateNews", "updateCommand", "switchUserButton"]
 
 
 def test_backtab_walks_back_over_the_buttons_of_a_self_updating_install(
@@ -320,7 +320,7 @@ def test_backtab_walks_back_over_the_buttons_of_a_self_updating_install(
     for _ in range(3):
         app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
         back.append(app.focus_name())
-    assert back == ["updateNews", "updateButton", "mainButton"]
+    assert back == ["updateNews", "updateButton", "switchUserButton"]
 
 
 def test_the_update_button_is_off_while_the_update_is_prepared(app: ShownApp) -> None:

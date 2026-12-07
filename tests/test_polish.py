@@ -93,6 +93,8 @@ FOR_THE_QUEUE = {
     "Remove the hold before this run",
     "Rimuovi",
 }
+# The tag of the user last used on the screen of users (a project is "Last opened").
+FOR_USERS = {"Last used", "Ultimo usato"}
 EXPECTED = {
     "en": {
         "Move to trash",
@@ -152,6 +154,7 @@ def test_no_action_has_a_second_name(language: str) -> None:
             if re.search(rf"\b{word}", text)
             and not FOR_INSTRUMENTS.search(text)
             and text not in FOR_THE_QUEUE
+            and text not in FOR_USERS
         )
         for word in FORBIDDEN[language]
     }

@@ -24,9 +24,19 @@ NanoApp sceglie subito il nuovo utente e mostra i suoi progetti.
 Un nome ha bisogno di almeno una lettera o una cifra. Se esiste già un utente con quel nome (le maiuscole non contano), NanoApp
 te lo dice: scegli un altro nome.
 
-Quando non sei dentro un progetto, la barra laterale elenca tutti gli utenti sotto **Chi sta misurando?**{.ui}. Fai clic su un
-utente, oppure spostati su uno con <kbd>↑</kbd> <kbd>↓</kbd> e premi <kbd>↵</kbd>, per vedere i suoi progetti. Per aggiungere
-un'altra persona, premi di nuovo **Nuovo utente**{.ui}.
+NanoApp non sceglie un utente al posto tuo: quando ce n'è almeno uno, si apre su **Chi sta misurando?**{.ui}, con una scheda per
+ogni utente. Quello usato per ultimo è selezionato e porta l'etichetta **Ultimo usato**{.ui}. Premi <kbd>↵</kbd>, premi
+<kbd>Spazio</kbd> o fai clic su una scheda per scegliere quell'utente e vedere i suoi progetti; ti sposti tra le schede con le
+frecce. Per aggiungere un'altra persona, premi la scheda **Nuovo utente**{.ui} oppure <kbd>Ctrl U</kbd>.
+
+![Chi sta misurando](../assets/pictures/users.png)
+
+Per tornare a questa schermata premi <kbd>Esc</kbd> sui progetti, premi **Cambia utente**{.ui} accanto a **Apri**{.ui}, oppure
+scegli **Cambia utente**{.ui} nel cercatore (<kbd>Ctrl K</kbd>). L'utente che hai lasciato è di nuovo selezionato.
+
+Dopo aver scelto un utente, e finché non sei dentro un progetto, la barra laterale elenca tutti gli utenti sotto
+**Chi sta misurando?**{.ui}. Fai clic su un utente, oppure spostati su uno con <kbd>↑</kbd> <kbd>↓</kbd> e premi <kbd>↵</kbd>,
+per vedere i suoi progetti: l'utente cambia subito. Per aggiungere un'altra persona, premi di nuovo **Nuovo utente**{.ui}.
 
 Ogni utente della lista ha un menu (i tre puntini, oppure il clic destro). Offre **Mostra nel gestore file**{.ui} e
 **Sposta nel cestino**{.ui}. La voce del cestino manda l'intera cartella dell'utente, misure comprese, nel cestino del tuo

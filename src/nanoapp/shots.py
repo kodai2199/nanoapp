@@ -60,6 +60,9 @@ class AppView:
     # The Settings page shown ("plugins", "doctor" or "updates"): the Plugins, Doctor and Updates
     # bridges then answer from fakes (see `_fake_settings`): no network, no real plugin.
     settings: str = ""
+    # Stay on the screen of users the app opens on; else the last user is chosen first, so the steps
+    # start on the Projects as they always did.
+    select: bool = False
 
 
 VIEWS: dict[str, View | AppView] = {
@@ -70,6 +73,7 @@ VIEWS: dict[str, View | AppView] = {
     "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
     "parts-plot": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "plot"'),
     "parts-run": View("NanoApp.Dev", "Gallery", 1120, 1100, 'showPart: "run"'),
+    "users": AppView("full", select=True),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
     "start-noprojects": AppView("noprojects"),
@@ -385,6 +389,7 @@ def _run_views() -> dict[str, AppView]:
             views[name] = view(state, "pick:sources:1:use=inner", "none:meter")
         else:
             views[name] = view(state)
+    views["experiments-filter"] = view("list", "slash", "type:res")
     views["series"] = view(
         "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
     )
@@ -859,6 +864,22 @@ def _draw_steps(
         window.requestActivate()
         QTest.qWaitForWindowActive(window)
         _wait(lambda: window.activeFocusItem() is not None, "no item got the focus")
+        if view.select:
+            _wait(
+                lambda: _find(window, "userSelect", visible=True) is not None,
+                "the screen of users did not show",
+            )
+        elif running.bridges.users.property("users"):
+            running.bridges.shell.restore()
+            _wait(
+                lambda: (
+                    _find(window, "userSelect", visible=True) is None
+                    and window.activeFocusItem() is not None
+                    and window.activeFocusItem().objectName()
+                    in ("projectGrid", "mainButton")
+                ),
+                "the Projects did not show after the user was chosen",
+            )
         bench = running.bridges.bench
         entered = False
         for step in view.steps:

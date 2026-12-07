@@ -143,7 +143,6 @@ Item {
                     AppUserProjectCard {
                         initials: qsTr("AR")
                         userName: qsTr("Anna Rossi")
-                        projectName: qsTr("Transfer curves")
                         Layout.fillWidth: true
                     }
 

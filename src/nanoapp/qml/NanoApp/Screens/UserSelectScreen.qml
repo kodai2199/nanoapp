@@ -179,6 +179,8 @@ FocusScope {
     }
     MouseArea {
         anchors.fill: parent
+        // shown only while busy: at rest nothing lies over the cards
+        visible: root.busy
         enabled: root.busy
         z: 100
         acceptedButtons: Qt.AllButtons

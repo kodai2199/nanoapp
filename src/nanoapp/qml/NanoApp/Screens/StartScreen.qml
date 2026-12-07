@@ -185,6 +185,8 @@ FocusScope {
     // While the entrance plays, input is ignored.
     MouseArea {
         anchors.fill: parent
+        // shown only while entering: at rest nothing lies over the screen
+        visible: root.entering
         enabled: root.entering
         z: 100
         acceptedButtons: Qt.AllButtons

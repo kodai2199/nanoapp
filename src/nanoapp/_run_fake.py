@@ -1095,6 +1095,10 @@ class StillControl:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
 
+    def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """As the core's; a replayed run never takes the control, so it is never called."""
+        return lambda: None
+
     def replay(self) -> None:
         self.begun = True
         run = self.scene.view.run

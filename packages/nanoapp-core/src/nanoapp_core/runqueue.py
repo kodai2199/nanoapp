@@ -600,8 +600,8 @@ class RunQueue:
             if outcome == "busy" and ended is None and not freed:
                 break
             self._changed()
-            if ended is None:
-                return
+            if ended is None and not (outcome == "busy" and freed):
+                return  # told busy, but the control was freed meanwhile: look again
         self._sync_awake()
         self._changed()
 

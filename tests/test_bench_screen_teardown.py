@@ -51,6 +51,7 @@ def test_leaving_the_project_with_cards_and_limits_shown_raises_no_warning(
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
     assert cards(screen) == 2
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.shown.bridges.shell.project == "", what="the projects")
     screen.shown.settle()

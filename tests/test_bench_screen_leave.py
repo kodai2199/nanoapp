@@ -57,6 +57,7 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     bench_screen: Make,
 ) -> None:
     screen, gate = gated(bench_screen)
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.bench.closing, what="closing")
     screen.open_sheet("zeroingSheet")
@@ -78,6 +79,7 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
 
 def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
+    screen.to_overview()
     screen.key(Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
     screen.open_sheet("zeroingSheet")
     gate.set()
@@ -86,6 +88,7 @@ def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
 
 def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
+    screen.to_overview()
     screen.shown.click(screen.find("backRow"))
     screen.open_sheet("zeroingSheet")
     assert at_the_projects(screen) is False
@@ -137,6 +140,7 @@ def test_a_window_close_request_shows_the_sheet_and_closes_after(
 
 
 def stuck(screen: Screen, gate: threading.Event) -> None:
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.bench.closing, what="closing")
     gate.set()
@@ -226,11 +230,13 @@ def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
     assert not screen.bench.stuck and not screen.bench.opening
     assert len(screen.fake.made) == 1 and count(screen, "close") == 0
     assert [r["name"] for r in screen.bench.roles] == ["gate", "drain"]
+    screen.to_bench()
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
     # The channels are still not safe, and the bench says so where the user works.
     until(lambda: screen.items("notSafeMessage") != [], what="the banner")
     # The user can leave again later, and it tries the zero again.
     screen.live.zero_not_safe = ()
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: at_the_projects(screen), what="the projects")
     assert count(screen, "zero") == 2 and count(screen, "close") == 1
@@ -242,6 +248,7 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     screen, gate = gated(bench_screen)
     screen.live.not_safe = bench_fake.stuck_notes()
     gate.set()
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: screen.items("startMessage") != [], what="the message")

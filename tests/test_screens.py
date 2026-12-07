@@ -122,7 +122,7 @@ def test_a_fresh_start_chooses_the_first_user_selects_a_card_and_opens_nothing(
     assert app.warnings == []
 
 
-def test_the_last_user_and_project_come_back_and_one_enter_opens_the_bench(
+def test_the_last_user_and_project_come_back_and_one_enter_opens_the_overview(
     start_app: Start, tmp_path: Path
 ) -> None:
     populate(tmp_path / "data", last_project="Noise")
@@ -131,7 +131,8 @@ def test_the_last_user_and_project_come_back_and_one_enter_opens_the_bench(
     app.key(keys()[0].Key_Return)
     wait_project(app, "Noise")
     assert (
-        app.find("benchScreen").isVisible() and not app.find("startScreen").isVisible()
+        app.find("overviewScreen").isVisible()
+        and not app.find("startScreen").isVisible()
     )
 
 
@@ -362,8 +363,8 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     wait_project(app, "Curves")
     app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     hints = app.find("statusLine").property("hints").toVariant()
-    assert [h["label"] for h in hints] == ["add instrument", "find", "projects"]
-    assert [h["keys"] for h in hints] == [[ctrl_cap("I")], [ctrl_cap("K")], ["Esc"]]
+    assert [h["label"] for h in hints] == ["projects", "sections"]
+    assert [h["keys"] for h in hints] == [["Esc"], ["1", "2", "3"]]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.project == "", "Esc steps out")
     ctrl(app, Key.Key_U)

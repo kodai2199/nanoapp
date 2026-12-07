@@ -294,6 +294,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
     field = drain.named_below("limitField")
     screen.focus_on(screen.field(field))
     stops = len(screen.live.called("stop"))
+    screen.to_overview()  # Esc stops nothing, and goes to the overview
     screen.key(Qt.Key.Key_Escape)
     until(
         lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,

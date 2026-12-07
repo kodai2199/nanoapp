@@ -125,6 +125,11 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "find":
         ctrl(app, Key.Key_K)
         app.wait_until(lambda: open_state(app, "finder"), label)
+    elif label == "sections":
+        app.key(Key.Key_2)
+        app.wait_until(lambda: app.bridges.shell.section == "experiments", label)
+        app.key(Key.Key_Escape)  # back on the overview, where the hints are
+        app.wait_until(lambda: app.bridges.shell.section == "overview", "overview")
     elif label == "projects":
         app.key(Key.Key_Escape)
         app.wait_until(lambda: app.bridges.shell.project == "", label)
@@ -172,8 +177,8 @@ def test_every_hinted_key_does_what_its_hint_says(
     hints = app.find("statusLine").property("hints").toVariant()
     labels = [hint["label"] for hint in hints]
     assert labels, state
-    # Opening a project changes the state, so it goes last.
-    for label in sorted(labels, key=lambda text: text == "open"):
+    # Opening a project changes the state, and so does leaving it: those go last.
+    for label in sorted(labels, key=lambda text: text in ("open", "projects")):
         press_hint(app, state, label)
     assert app.warnings == []
 

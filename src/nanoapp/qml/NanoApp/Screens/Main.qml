@@ -969,7 +969,7 @@ ApplicationWindow {
             stateText: entriesShown || !win.inProject ? "" : qsTr("No instruments in use")
             hints: {
                 if (win.inProject)
-                    return win.sectionScreen.hints
+                    return bench.leaving ? bench.hints : win.sectionScreen.hints  // the leave sheet, wherever it began
                 if (win.selecting)
                     return [{ keys: KeyLabels.arrows, label: qsTr("move") },
                             { keys: [KeyLabels.enter], label: qsTr("choose") },

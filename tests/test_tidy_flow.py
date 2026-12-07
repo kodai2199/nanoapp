@@ -417,9 +417,10 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.wait(lambda: shown.bridges.shell.project == RENAMED, "the project", SLOW)
         flow.wait(
             lambda: (
-                flow.visible("benchScreen") or shown.find("benchScreen").isVisible()
+                shown.bridges.shell.section == "overview"
+                and flow.visible("overviewScreen")
             ),
-            "the bench screen",
+            "the overview",
         )
         flow.key(Qt.Key.Key_3)
         flow.wait(lambda: shown.bridges.shell.section == "runs", "the Runs section")

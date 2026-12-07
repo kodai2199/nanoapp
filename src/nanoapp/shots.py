@@ -165,13 +165,20 @@ VIEWS: dict[str, View | AppView] = {
     "bench-walking": AppView("full", ("enter",), bench="walking"),
     "bench-missing": AppView("full", ("enter",), bench="missing"),
     "bench-zeroing": AppView(
-        "full", ("enter", "escape"), "zeroingSheet", bench="zeroing"
+        "full", ("enter", "escape", "escape"), "zeroingSheet", bench="zeroing"
     ),
     "bench-zeroing-long": AppView(
-        "full", ("enter", "escape", "late"), "zeroingSheet", bench="zeroing-long"
+        "full",
+        ("enter", "escape", "escape", "late"),
+        "zeroingSheet",
+        bench="zeroing-long",
     ),
     "bench-stuck": AppView(
-        "full", ("enter", "escape"), "zeroingSheet", bench="stuck", ready="stuck"
+        "full",
+        ("enter", "escape", "escape"),
+        "zeroingSheet",
+        bench="stuck",
+        ready="stuck",
     ),
     "bench-away": AppView("full", ("enter",), bench="away"),
     "bench-problem": AppView("full", ("enter",), bench="problem"),

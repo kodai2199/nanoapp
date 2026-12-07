@@ -110,17 +110,25 @@ def at_the_projects(screen: ExperimentsScreen) -> bool:
 # --- every way out --------------------------------------------------------------------------
 
 
+def via_overview(screen: ExperimentsScreen, way: Callable[[], None]) -> None:
+    """A way out of a section goes to the overview first, and the same again leaves."""
+    shell = screen.shown.bridges.shell
+    way()
+    until(lambda: shell.section == "overview", what="the overview")
+    way()
+
+
 def way_escape(screen: ExperimentsScreen) -> None:
-    screen.key(Qt.Key.Key_Escape)
+    via_overview(screen, lambda: screen.key(Qt.Key.Key_Escape))
 
 
 def way_mouse_back(screen: ExperimentsScreen) -> None:
     """The back button of the mouse does what Esc does."""
-    mouse_back(screen.shown)
+    via_overview(screen, lambda: mouse_back(screen.shown))
 
 
 def way_all_projects(screen: ExperimentsScreen) -> None:
-    screen.shown.click(screen.find("backRow"))
+    via_overview(screen, lambda: screen.shown.click(screen.find("backRow")))
 
 
 def way_project(screen: ExperimentsScreen) -> None:

@@ -469,11 +469,10 @@ jobs:
         run: |
           uv sync --locked
           uv run python scripts/build_release.py --out "$WHEELS_THIS"
-      # The base may predate the build script and shipped plugins: plain wheels will do, the update
-      # check needs a working base only.
+      # The base is built like this commit: the update check needs a working base.
       - name: Build the wheels of the base
         shell: bash
-        run: uv run python scripts/build_release.py --root "$RUNNER_TEMP/base" --plain --out "$WHEELS_BASE"
+        run: uv run python scripts/build_release.py --root "$RUNNER_TEMP/base" --out "$WHEELS_BASE"
       # uv is taken off the script's PATH, so the script installs uv itself (R1).
       - name: The script, on a machine with no uv (R1)
         shell: bash

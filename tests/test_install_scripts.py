@@ -260,7 +260,6 @@ def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
             str(out),
             "--base-url",
             base + "/",
-            "--plain",
         ],
         timeout=600,
     )

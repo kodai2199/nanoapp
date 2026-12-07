@@ -1,13 +1,12 @@
 """Build what a release installs: the app, core and SDK wheels and `install-requirements.txt`.
-uv run python scripts/build_release.py --out DIR [--base-url URL] [--root DIR] [--plain]
+uv run python scripts/build_release.py --out DIR [--base-url URL] [--root DIR]
 A release installs its own built wheels (plan 1.3), not a Git source: uv_build packs only the
 package's own folder, so the first-party plugins (with the SDK they need) and the guide are staged
 into `src/nanoapp/` before the build, and neither is in Git. Steps: stage the plugins, build the
 guide, `uv build` the three wheels into DIR, and write `install-requirements.txt` there, three
 lines `nanoapp @ <base>/<wheel>#sha256=<hex>`, `nanoapp-core @ ...`, `nanoapp-sdk @ ...`. `--base-url` is where
 the files will be (the release's download URL); the default is DIR itself as a file:// URL, for CI
-and tests. `--root` is the checkout to build (default: this one); `--plain` skips the plugins and
-the guide (an older commit CI only needs to run). The package and release jobs both call it.
+and tests. `--root` is the checkout to build (default: this one). The package and release jobs both call it.
 """
 
 from __future__ import annotations
@@ -48,7 +47,6 @@ def build(
     base_url: str | None = None,
     *,
     root: Path = REPO,
-    plain: bool = False,
     uv: str = "uv",
 ) -> Path:
     """Build the wheels of the checkout ``root`` into ``out``; returns the requirements file."""
@@ -57,17 +55,16 @@ def build(
     out.mkdir(parents=True, exist_ok=True)
     for stale in [*out.glob("*.whl"), out / REQUIREMENTS]:
         stale.unlink(missing_ok=True)
-    if not plain:
-        ship_plugins.stage(
-            root / "src" / "nanoapp" / "plugins",
-            root / "plugins",
-            root / "packages" / "nanoapp-sdk",
-        )
-        _run(
-            [sys.executable, str(root / "scripts" / "guide.py"), "build"],
-            root,
-            "the guide build",
-        )
+    ship_plugins.stage(
+        root / "src" / "nanoapp" / "plugins",
+        root / "plugins",
+        root / "packages" / "nanoapp-sdk",
+    )
+    _run(
+        [sys.executable, str(root / "scripts" / "guide.py"), "build"],
+        root,
+        "the guide build",
+    )
     _run(
         [uv, "build", "--all-packages", "--wheel", "--out-dir", str(out)],
         root,
@@ -92,14 +89,9 @@ def main(argv: list[str] | None = None) -> int:
         "--base-url", help="where the files will be; default: --out as a file:// URL"
     )
     parser.add_argument("--root", type=Path, default=REPO, help="checkout to build")
-    parser.add_argument(
-        "--plain", action="store_true", help="no plugins and no guide (older commits)"
-    )
     parser.add_argument("--uv", default=shutil.which("uv") or "uv")
     args = parser.parse_args(argv)
-    requirements = build(
-        args.out, args.base_url, root=args.root, plain=args.plain, uv=args.uv
-    )
+    requirements = build(args.out, args.base_url, root=args.root, uv=args.uv)
     print(requirements.read_text(encoding="utf-8"), end="")
     return 0
 

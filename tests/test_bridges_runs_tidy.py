@@ -998,13 +998,11 @@ def test_use_values_and_use_blocked_read_no_record_on_the_gui_thread(
     refused, _ = signals(project.runs)
     wanted: list[tuple] = []
     project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
-    with_roles: list[tuple] = []
-    project.runs.valuesWantedWithRoles.connect(lambda *a: with_roles.append(a))
     assert project.runs.useBlocked(str(there)) is True
     assert project.runs.useBlocked(str(here)) is False
     project.runs.useValues(str(here))
-    until(lambda: wanted and with_roles, what="the values")
-    assert wanted[0][2] == "chip 1" and with_roles[0][2] == "chip 1"
+    until(lambda: wanted, what="the values")
+    assert wanted[0][2] == "chip 1"
     project.runs.useValues(str(there))
     until(lambda: refused, what="the refusal")
     assert [item[:2] for item in refused] == [("useValues", "not-here")]

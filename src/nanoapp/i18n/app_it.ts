@@ -4342,8 +4342,8 @@
         <translation>i suoi dati non si possono leggere</translation>
     </message>
     <message>
-        <source>it was written by a newer NanoApp</source>
-        <translation>è stata scritta da una versione più recente di NanoApp</translation>
+        <source>it was written by another development version of NanoApp</source>
+        <translation>è stata scritta da un&apos;altra versione di sviluppo di NanoApp</translation>
     </message>
     <message>
         <source>it is still being measured</source>
@@ -4398,8 +4398,8 @@
         <translation>I dati della misura non si possono leggere.</translation>
     </message>
     <message>
-        <source>The run was written by a newer NanoApp.</source>
-        <translation>La misura è stata scritta da una versione più recente di NanoApp.</translation>
+        <source>The run was written by another development version of NanoApp.</source>
+        <translation>La misura è stata scritta da un&apos;altra versione di sviluppo di NanoApp.</translation>
     </message>
     <message>
         <source>The folder cannot be written to.</source>

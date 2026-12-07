@@ -475,12 +475,6 @@ Module {
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QVariantMap" }
             Parameter { name: "arg3"; type: "QString" }
-        }
-        Signal {
-            name: "valuesWantedWithRoles"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QVariantMap" }
-            Parameter { name: "arg3"; type: "QString" }
             Parameter { name: "arg4"; type: "QVariantMap" }
         }
         Method { name: "reload" }

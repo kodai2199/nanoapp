@@ -229,8 +229,8 @@ QtObject {
             return qsTr("it is not in this project any more")
         case "unreadable":
             return qsTr("its record cannot be read")
-        case "newer-format":
-            return qsTr("it was written by a newer NanoApp")
+        case "other-format":
+            return qsTr("it was written by another development version of NanoApp")
         case "in-run":
             return qsTr("it is still being measured")
         case "no-run":
@@ -259,8 +259,8 @@ QtObject {
             return qsTr("A run is going: it cannot be changed until it ends.")
         case "unreadable":
             return qsTr("The record of the run cannot be read.")
-        case "newer-format":
-            return qsTr("The run was written by a newer NanoApp.")
+        case "other-format":
+            return qsTr("The run was written by another development version of NanoApp.")
         case "not-writable":
             return qsTr("The folder cannot be written to.")
         case "os-error":

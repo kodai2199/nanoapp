@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core import table
-from nanoapp_core.record import RecordWriter, write_json
+from nanoapp_core.record import RECORD_FORMAT, RecordWriter, write_json
 from nanoapp.bridges import runs as runs_module
 from nanoapp.bridges.runs import Runs
 
@@ -116,7 +116,10 @@ def record_of(
 def quick_run(folder: Path, **fields: Any) -> Path:
     """Only `run.json`: what the list reads."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / "run.json", {"format": 2, "points": 0, **record_of(**fields)})
+    write_json(
+        folder / "run.json",
+        {"format": RECORD_FORMAT, "points": 0, **record_of(**fields)},
+    )
     return folder
 
 

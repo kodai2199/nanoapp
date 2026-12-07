@@ -555,7 +555,7 @@ def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> N
     screen.runs.valuesWanted.connect(lambda *a: wanted.append(a))
     screen.shown.click(screen.one("useButton"))
     screen.wait(lambda: wanted, "the values asked for")
-    experiment, values, sample = wanted[0]
+    experiment, values, sample, _picks = wanted[0]
     assert experiment == "scenarios:scenarios:tagged"
     assert dict(values) == {"vds": 0.1, "start": 0.0, "stop": 2.0}
     assert sample == "chip 4"

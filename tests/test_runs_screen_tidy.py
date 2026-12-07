@@ -639,7 +639,7 @@ def test_every_refusal_of_a_change_is_said_under_the_fields_in_words(
         "not-found",
         "in-run",
         "unreadable",
-        "newer-format",
+        "other-format",
         "not-writable",
         "os-error",
         "invalid",

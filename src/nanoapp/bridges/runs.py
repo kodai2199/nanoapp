@@ -23,7 +23,7 @@ from nanoapp_core import export as core_export
 from nanoapp_core import tidy
 from nanoapp_core.names import folder_name
 from nanoapp_core.record import RUN_FILE, Bench, read_json, read_record
-from nanoapp_core.record import RECORD_FORMAT, RecordFormatError
+from nanoapp_core.record import RecordFormatError
 from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, User
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
@@ -686,9 +686,8 @@ def _write_code(error: BaseException) -> str:
 
 
 def _code_of(error: BaseException) -> str:
-    if isinstance(error, RecordFormatError) and isinstance(error.found, int):
-        if error.found > RECORD_FORMAT:
-            return "newer-format"  # an older one is "unreadable", its message says why
+    if isinstance(error, RecordFormatError):
+        return "other-format"
     if isinstance(error, FileNotFoundError):
         return "not-found"
     return "unreadable"
@@ -707,7 +706,7 @@ class Runs(Bridge):
     that did says ``done(action, detail)`` (``edit``: the run's new folder; ``move``: the count,
     a tab and the project; ``trash``: the folder, or the count after ``trashMany``).
 
-    Codes: ``not-found``, ``in-run``, ``unreadable``, ``newer-format``, ``not-writable``,
+    Codes: ``not-found``, ``in-run``, ``unreadable``, ``other-format``, ``not-writable``,
     ``os-error``, ``no-trash``, ``busy`` (a run being written: an export, its notes),
     ``invalid``, ``internal``; from tidying a run or moving runs:
     ``same-project`` (the run is already there), ``not-a-project``, ``exists`` (a project of that
@@ -728,13 +727,9 @@ class Runs(Bridge):
     logChanged = Signal()
     refused = Signal(str, str, str)  # action, code, detail
     done = Signal(str, str)  # action, detail
-    valuesWanted = Signal(
-        str, "QVariantMap", str
-    )  # experiment, parameter values, sample
-    # the same and the record's picks: role -> [{channel, settings, atEnd}] ({} for an old
-    # record); the plain signal comes first, always, for old listeners: the run bridge
-    # connects only this one, so a screen connects exactly one of the two
-    valuesWantedWithRoles = Signal(str, "QVariantMap", str, "QVariantMap")
+    # experiment, parameter values, sample, and the record's picks: role -> [{channel, settings,
+    # atEnd}] ({} for a record without any)
+    valuesWanted = Signal(str, "QVariantMap", str, "QVariantMap")
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -1384,8 +1379,7 @@ class Runs(Bridge):
             if isinstance(item, Mapping) and "name" in item
         }
         sample = str(record.get("sample") or "")
-        self.valuesWanted.emit(ref, values, sample)
-        self.valuesWantedWithRoles.emit(ref, values, sample, _picks_of(record))
+        self.valuesWanted.emit(ref, values, sample, _picks_of(record))
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

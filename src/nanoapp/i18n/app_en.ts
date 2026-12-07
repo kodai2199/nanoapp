@@ -4342,7 +4342,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>it was written by a newer NanoApp</source>
+        <source>it was written by another development version of NanoApp</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4398,7 +4398,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The run was written by a newer NanoApp.</source>
+        <source>The run was written by another development version of NanoApp.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

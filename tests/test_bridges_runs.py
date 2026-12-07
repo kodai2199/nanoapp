@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges import runs as runs_module
-from nanoapp_core.record import write_json
+from nanoapp_core.record import RECORD_FORMAT, write_json
 
 from tests.bridges_support import until
 from tests.runs_support import paths, quick_run, stamp
@@ -154,7 +154,7 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     (project.project / "old").mkdir()
     write_json(
         project.project / "old" / "run.json",
-        {"format": 2, "started": stamp(2), "state": "done"},
+        {"format": RECORD_FORMAT, "started": stamp(2), "state": "done"},
     )
     project.reload()
     (row,) = project.runs.rows

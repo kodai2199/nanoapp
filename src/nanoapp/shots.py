@@ -474,7 +474,7 @@ def _build_sample(
     `fake_runs`: the last project of each person gets no runs here (`_runs_fake` writes its own)."""
     from dataclasses import replace
 
-    from nanoapp_core.record import write_json
+    from nanoapp_core.record import RECORD_FORMAT, write_json
     from nanoapp_core.datafolder import DataFolder
 
     data_folder = DataFolder(data)
@@ -496,7 +496,8 @@ def _build_sample(
                 run = folder / f"run-{number + 1}"
                 run.mkdir()
                 write_json(
-                    run / "run.json", {"format": 2, "started": started, "state": "done"}
+                    run / "run.json",
+                    {"format": RECORD_FORMAT, "started": started, "state": "done"},
                 )
 
 

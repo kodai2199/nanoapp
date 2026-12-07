@@ -22,7 +22,7 @@ def mean(
             run=r.name,
             sample=r.sample or "",
             mean=sum(values) / len(values) * scale,
-            vds=r.value("vds"),
+            vds=r.value("vds") or 0.0,
         )
     run.log(f"{len(runs)} runs read")
     if length is None:

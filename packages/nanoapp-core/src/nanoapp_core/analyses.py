@@ -506,8 +506,8 @@ def run_analysis(
     records = [_record(run) for run in runs]
     offer = offer_for(runner.plugins, ref, runs, user_folder=user_folder)
     decl = offer.decl
-    project, found_user = _home(folders[0], records[0])
-    owner = Path(user_folder) if user_folder else found_user
+    project, _ = _home(folders[0], records[0])
+    owner = Path(user_folder) if user_folder else None
     shared = {str(r.get("sample") or "") for r in records}
     sample = shared.pop() if len(shared) == 1 else ""
     values = dict(params or {})

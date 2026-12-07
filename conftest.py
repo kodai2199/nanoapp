@@ -9,6 +9,7 @@ Python 3.11 loads this file too, so it keeps to 3.11 syntax.
 """
 
 import atexit
+import json
 import os
 import shutil
 import subprocess
@@ -165,19 +166,47 @@ def pytest_configure(config) -> None:
 
 def pytest_collection_modifyitems(config, items) -> None:
     """``NANOAPP_TEST_SHARD=k/n`` keeps the k-th of n shares of the tests (CI runs the shares on
-    separate machines); a share is chosen from each test's id, so it never depends on the order."""
-    import zlib
-
+    separate machines). The shares are balanced by the seconds each test took on this system
+    (`tests/durations.json`, refreshed from CI with `scripts/shares.py merge`); a test with no
+    recorded time counts as the median one. The choice depends on the ids only, never on the order."""
     shard = os.environ.get("NANOAPP_TEST_SHARD", "")
     if not shard:
         return
     k, n = (int(part) for part in shard.split("/"))
     if not 1 <= k <= n:
         raise ValueError(f"NANOAPP_TEST_SHARD={shard!r}: k must be 1 to n")
+    from scripts.shares import share
+
+    try:
+        recorded = json.loads((_ROOT / "tests" / "durations.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        recorded = {}
+    mine = share([item.nodeid for item in items], k, n, recorded.get(sys.platform, {}))
     kept, left = [], []
     for item in items:
-        share = zlib.crc32(item.nodeid.encode()) % n + 1
-        (kept if share == k else left).append(item)
+        (kept if item.nodeid in mine else left).append(item)
     if left:
         config.hook.pytest_deselected(items=left)
     items[:] = kept
+
+
+_seconds: dict[str, float] = {}
+
+
+def pytest_runtest_logreport(report) -> None:
+    """With ``NANOAPP_TEST_DURATIONS=FILE``, add up the seconds of each test's set-up, call and
+    tear-down (the file is written at the end). Under pytest-xdist the main process gets every
+    worker's reports, and only it writes the file."""
+    if os.environ.get("NANOAPP_TEST_DURATIONS"):
+        _seconds[report.nodeid] = _seconds.get(report.nodeid, 0.0) + report.duration
+
+
+def pytest_sessionfinish(session) -> None:
+    target = os.environ.get("NANOAPP_TEST_DURATIONS")
+    if not target or hasattr(session.config, "workerinput"):
+        return
+    Path(target).write_text(
+        json.dumps({k: round(v, 3) for k, v in sorted(_seconds.items())}, indent=1)
+        + "\n",
+        encoding="utf-8",
+    )

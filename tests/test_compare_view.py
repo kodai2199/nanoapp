@@ -198,3 +198,14 @@ def test_what_the_core_left_out_shows_as_a_muted_line(view) -> None:
     one.shown.settle()
     assert one.visible("compareNotes")
     assert "left out" in one.text("compareNotes")
+
+
+def test_a_left_out_plot_is_said_in_the_window_s_words_from_the_facts(view) -> None:
+    one = view()
+    one.bridge._comparison.notes = ["core sentence"]
+    one.bridge._comparison.clashes = [("vg", "ig", [("ig", "A", "")])]
+    one.bridge.runsChanged.emit()
+    one.shown.settle()
+    assert one.text("compareNotes") == (
+        "Plot ig against vg left out: not the same quantity (ig in A and in no unit)."
+    )

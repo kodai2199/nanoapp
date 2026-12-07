@@ -47,7 +47,11 @@ FocusScope {
         root.exported = false
         if (root.runIds.length > 0)
             Compare.open(root.runIds)
+        else
+            Compare.close()
     }
+    // Left (Esc, "All runs", a result opened): let go of the plots and stop a read still going.
+    onVisibleChanged: if (!root.visible) Compare.close()
 
     onRunIdsChanged: root.open()
     Component.onCompleted: root.open()
@@ -186,7 +190,7 @@ FocusScope {
                 AppLabel {
                     objectName: "compareNotes"
                     visible: Compare.notes.length > 0
-                    text: Compare.notes.join(" ")
+                    text: Compare.notes.map(note => RunWords.compareNote(note)).join(" ")
                     role: "muted"
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true

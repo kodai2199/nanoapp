@@ -307,3 +307,7 @@ def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
     assert [p.name for p in result.plots] == ["vg-ids"]
     assert len(result.notes) == 1 and "ig" in result.notes[0]
     assert "A" in result.notes[0] and "V" in result.notes[0]
+    [(x, y, found)] = (
+        result.clashes
+    )  # the facts behind the sentence, for a window to say its own way
+    assert (x, y) == ("vg", "ig") and found == [("ig", "A", "V")]

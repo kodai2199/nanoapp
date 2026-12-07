@@ -16,6 +16,9 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property bool opened: Runs.opened.folder !== undefined
+    // The runs side by side (C on a selection of two or more); empty when no comparison is open.
+    property var compareIds: []
+    readonly property bool comparing: root.compareIds.length > 0
     readonly property bool loading: Runs.loading && Runs.rows.length === 0
     readonly property bool noRuns: !Runs.loading && Runs.total === 0
     readonly property bool nothingFound: !Runs.loading && Runs.total > 0 && Runs.rows.length === 0
@@ -24,6 +27,7 @@ FocusScope {
     readonly property alias list: list
     readonly property alias findField: find
     readonly property alias view: view
+    readonly property alias compareView: compareView
     readonly property alias rowMenu: rowMenu
     readonly property var current: Runs.rows[list.currentIndex]
     // Columns of the list: a row's own width, or the header word when that is wider (never elided).
@@ -53,8 +57,8 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property alias analyseSheet: analyseSheet
     readonly property alias analyseForm: analyseForm
     readonly property alias scopeSwitch: scopeSwitch
-    readonly property Item firstItem: root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
-    readonly property Item lastItem: root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
+    readonly property Item firstItem: root.comparing ? compareView.firstItem : root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
+    readonly property Item lastItem: root.comparing ? compareView.lastItem : root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
     // The run the list's selection follows through changes of the list (by its folder).
     property string currentFolder
     // Where the selection was: a list that is read again starts at the top, so this is what it goes back to.
@@ -69,6 +73,9 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     property string pendingExport
     readonly property string goingReason: qsTr("A run is going")
     readonly property var hints: {
+        if (root.comparing)
+            return [{ keys: [KeyLabels.esc], label: qsTr("back") },
+                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.opened)
             return [{ keys: [KeyLabels.esc], label: qsTr("back") },
                     { keys: [KeyLabels.ctrlE], label: qsTr("export") },
@@ -77,6 +84,8 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             return [{ keys: [KeyLabels.enter], label: qsTr("open") },
                     { keys: [KeyLabels.slash], label: qsTr("filter") },
                     { keys: ["A"], label: qsTr("all projects") },
+                    { keys: [KeyLabels.shiftA], label: qsTr("analyse") },
+                    { keys: ["C"], label: qsTr("compare") },
                     { keys: [KeyLabels.del], label: qsTr("move to trash") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         return [{ keys: [KeyLabels.slash], label: qsTr("filter") },
@@ -287,6 +296,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
 
     function focusMain(reason) {
         const how = reason ?? Qt.TabFocusReason
+        if (root.comparing) {
+            compareView.focusMain(how)
+            return true
+        }
         if (root.opened)
             return view.focusMain(how)
         if (root.showList) {
@@ -303,6 +316,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
 
     // Esc: from a run to the list, then a filter off; false when the screen has no step back (the project is left).
     function back() {
+        if (root.comparing) {
+            root.compareIds = []
+            return true
+        }
         if (root.opened) {
             view.commit()
             Runs.close()
@@ -327,6 +344,14 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     }
 
     onOpenedChanged: root.leftOpened()
+    // C: the selected runs side by side; the view is left by its own back.
+    function askCompare() {
+        if (Runs.selection.length < 2)
+            return
+        root.compareIds = Runs.selection.slice()
+        Qt.callLater(root.focusMain)
+    }
+    onComparingChanged: if (!root.comparing) root.leftOpened()
     // A list that arrives (or empties) while nothing of this screen holds the focus: the screen takes it.
     function keepFocus() {
         const item = Window.window ? Window.window.activeFocusItem : null
@@ -335,7 +360,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             if (found === listPage)
                 inside = true
         }
-        if (root.visible && !root.opened && !inside)
+        if (root.visible && !root.opened && !root.comparing && !inside)
             root.focusMain()
     }
     onShowListChanged: Qt.callLater(root.keepFocus)
@@ -399,7 +424,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         ColumnLayout {
             id: listPage
             objectName: "runsList"
-            visible: !root.opened
+            visible: !root.opened && !root.comparing
             spacing: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -807,6 +832,16 @@ parametersOn: probe.parametersFit
                 Layout.fillHeight: true
             }
         }
+        CompareView {
+            id: compareView
+            visible: root.comparing
+            runIds: root.compareIds
+            prevItem: root.prevItem
+            nextItem: root.nextItem
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            onBack: root.compareIds = []
+        }
         RunView {
             id: view
             visible: root.opened
@@ -956,13 +991,16 @@ parametersOn: probe.parametersFit
     // The names of the columns are the ones of AppRunRow; the keys of Tab, Home and the like are the table's.
     // A switches the scope when no field has the focus (a field takes the letter as its own); F2 asks for the details.
     Keys.onPressed: event => {
-        if (root.opened || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+        if (root.opened || root.comparing || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
             return
         if (event.key === Qt.Key_A && !(event.modifiers & Qt.ShiftModifier)) {
             Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
             event.accepted = true
         } else if (event.key === Qt.Key_A) {
             root.askAnalyse(root.chosenFolders())
+            event.accepted = true
+        } else if (event.key === Qt.Key_C && Runs.selection.length > 1) {
+            root.askCompare()
             event.accepted = true
         }
     }

@@ -20,9 +20,9 @@ AppDialog {
     readonly property var fits: [
         { name: qsTr("User"), text: qsTr("Who is measuring. Each user has their own projects and settings.") },
         { name: qsTr("Project"), text: qsTr("One line of work: its bench and every run made in it, kept together in one folder.") },
-        { name: qsTr("Bench"), text: OverviewWords.fit("bench") },
-        { name: qsTr("Experiment"), text: OverviewWords.fit("experiment") },
-        { name: qsTr("Run"), text: OverviewWords.fit("run") }
+        { name: qsTr("Bench"), text: OverviewWords.fit("bench") }, // lint-ok: code, not shown
+        { name: qsTr("Experiment"), text: OverviewWords.fit("experiment") }, // lint-ok: code, not shown
+        { name: qsTr("Run"), text: OverviewWords.fit("run") } // lint-ok: code, not shown
     ]
 
     title: qsTr("Help")

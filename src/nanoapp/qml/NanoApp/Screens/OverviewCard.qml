@@ -123,17 +123,23 @@ Control {
                 Layout.minimumWidth: 0
             }
             AppKeys {
-                visible: root.keyName !== ""
+                visible: root.keyName !== "" && root.number === 0
                 keys: [root.keyName]
                 small: true
             }
         }
 
-        ColumnLayout {
-            id: body
-            spacing: Theme.space2
+        // The content stands at the top of the space the card gives it (a layout would centre it).
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            implicitHeight: body.implicitHeight
+
+            ColumnLayout {
+                id: body
+                spacing: Theme.space2
+                width: parent.width
+            }
         }
 
         AppLabel {

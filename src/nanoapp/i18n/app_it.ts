@@ -3940,7 +3940,7 @@
     </message>
     <message>
         <source>Your runs appear here</source>
-        <translation>Le tue misure appariranno qui</translation>
+        <translation>Le misure appaiono qui</translation>
     </message>
     <message>
         <source>Add the instruments connected to this PC, then choose which channel plays each role and its safety limits.</source>

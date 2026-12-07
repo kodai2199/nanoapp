@@ -906,7 +906,7 @@ ApplicationWindow {
                             onGoTo: name => win.chooseSection(name)
                             // The experiment's page, its last values in the form, Start in focus.
                             onRunAgainAsked: ref => {
-                                experimentPage.focusPending = true
+                                experimentPage.startOnOpen(ref)
                                 Experiments.open(ref)
                             }
                             onShowRunAsked: win.showRun()

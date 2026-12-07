@@ -81,29 +81,6 @@ VIEWS: dict[str, View | AppView] = {
     "start-noprojects": AppView("noprojects"),
     "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
     "project": AppView("full", ("enter",)),
-    "overview": AppView(
-        "full", ("enter",), section="overview", runs="list", run="list"
-    ),
-    # a new project: nothing on its bench, no run; then one with its bench set and no run yet
-    "overview-new": AppView("full", ("right", "enter"), section="overview"),
-    "overview-bench-set": AppView(
-        "full", ("right", "enter"), section="overview", run="list"
-    ),
-    "overview-narrow": AppView(
-        "full",
-        ("enter",),
-        section="overview",
-        runs="list",
-        run="list",
-        width=960,
-        height=600,
-    ),
-    "overview-new-narrow": AppView(
-        "full", ("right", "enter"), section="overview", width=960, height=600
-    ),
-    "overview-running": AppView(
-        "full", ("enter",), section="overview", runs="list", run="running"
-    ),
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
@@ -187,13 +164,20 @@ VIEWS: dict[str, View | AppView] = {
     "bench-walking": AppView("full", ("enter",), bench="walking"),
     "bench-missing": AppView("full", ("enter",), bench="missing"),
     "bench-zeroing": AppView(
-        "full", ("enter", "escape"), "zeroingSheet", bench="zeroing"
+        "full", ("enter", "escape", "escape"), "zeroingSheet", bench="zeroing"
     ),
     "bench-zeroing-long": AppView(
-        "full", ("enter", "escape", "late"), "zeroingSheet", bench="zeroing-long"
+        "full",
+        ("enter", "escape", "escape", "late"),
+        "zeroingSheet",
+        bench="zeroing-long",
     ),
     "bench-stuck": AppView(
-        "full", ("enter", "escape"), "zeroingSheet", bench="stuck", ready="stuck"
+        "full",
+        ("enter", "escape", "escape"),
+        "zeroingSheet",
+        bench="stuck",
+        ready="stuck",
     ),
     "bench-away": AppView("full", ("enter",), bench="away"),
     "bench-problem": AppView("full", ("enter",), bench="problem"),
@@ -438,6 +422,44 @@ VIEWS["bench-inrun"] = AppView(
     "full", ("enter",), run="running", bench="inrun", height=800
 )
 
+# The project's Overview: after the run views, which own the fake's states (a test keeps them first).
+VIEWS.update(
+    {
+        "overview": AppView(
+            "full", ("enter",), section="overview", runs="list", run="list"
+        ),
+        # a new project: nothing on its bench, no run; then one with its bench set and no run yet
+        "overview-new": AppView("full", ("enter",), section="overview", runs="empty"),
+        "overview-bench-set": AppView(
+            "full", ("enter",), section="overview", runs="empty", run="list"
+        ),
+        "overview-narrow": AppView(
+            "full",
+            ("enter",),
+            section="overview",
+            runs="list",
+            run="list",
+            width=960,
+            height=600,
+        ),
+        "overview-new-narrow": AppView(
+            "full",
+            ("enter",),
+            section="overview",
+            runs="empty",
+            width=960,
+            height=600,
+        ),
+        "overview-running": AppView(
+            "full",
+            ("enter", "2", "page", "1", "escape"),
+            section="overview",
+            runs="list",
+            run="running",
+        ),
+    }
+)
+
 _WRAPPER = """
 import QtQuick
 import QtQuick.Controls.Basic
@@ -627,6 +649,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             ",": Qt.Key.Key_Comma,
             "slash": Qt.Key.Key_Slash,
             "left": Qt.Key.Key_Left,
+            "right": Qt.Key.Key_Right,
             "menu": Qt.Key.Key_Menu,
             "enter": Qt.Key.Key_Return,
             "down": Qt.Key.Key_Down,
@@ -752,15 +775,15 @@ def _find(window, name: str, visible: bool = False):  # noqa: ANN001, ANN202
     return None
 
 
-def _in_bench(window) -> bool:  # noqa: ANN001
-    """The keyboard focus is inside the bench screen."""
+def _in_bench(window, screen: str = "benchScreen") -> bool:  # noqa: ANN001
+    """The keyboard focus is inside the bench screen (or the screen called `screen`)."""
     item = window.activeFocusItem()
     while item is not None:
         import shiboken6
 
         if not shiboken6.isValid(item):
             raise ShotTimeout("the focus item is a stale wrapper")
-        if item.objectName() == "benchScreen":
+        if item.objectName() == screen:
             return True
         item = item.parentItem() if hasattr(item, "parentItem") else None
     return False
@@ -924,7 +947,13 @@ def _draw_steps(
                 else:
                     _wait(lambda: bench.active, "the bench did not open")
                     _wait(
-                        lambda: _in_bench(window), "the focus did not reach the bench"
+                        lambda: _in_bench(
+                            window,
+                            "overviewScreen"
+                            if view.section == "overview"
+                            else "benchScreen",
+                        ),
+                        f"the focus did not reach the {view.section}",
                     )
         if view.settings == "doctor":
             _wait(

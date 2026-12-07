@@ -159,6 +159,14 @@ FocusScope {
     // The page follows the focus.
     onFocusedChanged: root.reveal(root.focused)
 
+    // ... and the cards growing under it (their content arrives after the page opens).
+    Connections {
+        target: scroller
+        function onContentHeightChanged() {
+            root.reveal(root.focused)
+        }
+    }
+
     // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
     ColumnLayout {
         id: column

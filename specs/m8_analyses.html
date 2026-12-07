@@ -14,7 +14,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">2026-12-07</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-07</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8 · Analyses</h1>
   <p class="text-xl opacity-90 max-w-3xl">An analysis is written like an experiment, and its result is a run. Instead of instruments it takes runs; it has a form, emits rows and declares plots exactly as an experiment does, and what it leaves behind opens, exports, renames and searches like any run. Three small additions to the SDK, no new kind of record, no new screen.</p>
   <div class="alert alert-info max-w-4xl"><span><b>Version 1.0</b>: agreed on 7 December; built as <a class="link" href="m8_plan.html">m8_plan</a>. The mockups in m8_analyses_frame/options.html show option C under version 0.1: s1 (Analyse list) and s2 (the form with sample fields) hold; s3 (a Sample sheet) and s4 (a Runs filter) are dropped; results open in the run view. <b>Version 0.3</b>: a result and a run share one record whose only difference is a single block saying where the data came from (see "One record, two sources"). <b>Version 0.2</b> replaced 0.1, which added column meanings, a separate sample-property store, its own result format and a result view. Giulio: "we are overcomplicating". Q1 answered: per user. Q2 answered: yes. Q3 answered: one record, no fields filled by kind.</span></div>
@@ -164,6 +164,17 @@ def threshold(
 
 
 
+<section class="space-y-3" id="built"><h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-4xl">
+    <li>All eight steps of the plan are done on <code class="p">m8-analyses</code>: the SDK's <code class="p">@analysis</code>, <code class="p">Runs</code>, <code class="p">device</code> and <code class="p">Param(remember="sample")</code>; record format 2; the simulated transistor; the core's matching, running, samples and Compare; <code class="p">fet-analyses</code>; the transfer curve and the output curve; the window; the guide in English and Italian (<em>Comparing and analysing runs</em>, <em>Writing an analysis</em>).</li>
+    <li>R1 to R11 each have their tests. The done-when flow (a transfer curve there and back at four VDS, Compare, Threshold voltage with L, W and Cox typed once) is covered piece by piece by tests on the simulated meter; trying it end to end in the window is Giulio's.</li>
+    <li>Differs from the plan: Analyse is <kbd>Shift A</kbd>, not <kbd>A</kbd>, because <kbd>A</kbd> already switches This project and All projects; it is also in the run's menu and on an open run. The analysis form stays open with <b>Stop</b> until the result opens, instead of closing at once. Plots reach the window as explicit curves and parts (<code class="p">BuiltPlot</code>'s curve feed, the live one cuts at turns), so a comparison and a run draw through one path. The core's list row carries <code class="p">RunSummary.kind</code>, which gives the analysis icon without reading the record.</li>
+    <li>Differs from the plan: only protocol 4 and record format 2 are read. The plan kept protocol 3 workers and format 1 records; nothing had been released, so they went (decision 7 Dec).</li>
+    <li>Beyond the plan, after the review of wave 2: with runs from several samples the analysis function is called once for each set whose sample fields have the same values, all the rows go into one result, and each input of <code class="p">start</code> carries <code class="p">"fields"</code>; a <b>Compare</b> button beside <b>Analyse…</b>; <code class="p">start</code> has its own timeout, and 100 000 points are tested (R4).</li>
+    <li>Left for later: maps (M8.1); analyses that start by themselves; a UI for analyses of analyses (they already work); choosing the fit window on the plot; the SDK's <code class="p">run --runs</code> reads <code class="p">points.csv</code> only, not Parquet; Compare leaves out maps and plots of several curves; Windows and macOS are checked by CI alone.</li>
+  </ul>
+</section>
+
 <section class="space-y-3" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>7 Dec: option C; the UI must stay usable with hundreds of analyses; properties may be added by plugins and be optional. Giulio.</li>
@@ -171,6 +182,7 @@ def threshold(
     <li>7 Dec: version 0.2: an analysis is an experiment over runs; figures that only overlay runs are Compare, not plugins. Replaces 0.1 after "we are overcomplicating".</li>
     <li>7 Dec: Q3: runs and analyses are one record, with no fields filled depending on the kind: a common part and one source block. Giulio.</li>
     <li>Hysteresis cycles in the transfer curve move from M9 to M8.</li>
+    <li>7 Dec: version 1.1, as built: see "As built" above and the M8 plan 1.1 for what grew beyond it and what is left.</li>
   </ul>
 </section>
 

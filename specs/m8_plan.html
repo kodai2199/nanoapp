@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8 plan</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">2026-12-07</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8 plan</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-07</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8 · The plan</h1>
   <p class="text-xl opacity-90 max-w-3xl">How <a class="link" href="m8_analyses.html">M8 Analyses</a> (version 1.0, agreed) gets built: eight steps on <code class="p">m8-analyses</code>, in three waves, one pull request into master.</p>
 </header>
@@ -71,6 +71,14 @@
   </ul>
 </section>
 
+<section class="space-y-3" id="built"><h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-4xl">
+    <li>All eight steps done on <code class="p">m8-analyses</code>, each in a worktree of its own with a status file; steps 4 and 7 ran as two contracts each (4a and 4b, 7a and 7b), and an agent that reached its limit was replaced by a fresh one that went on from the status file. The review after wave 2 found issues that were fixed (records need a complete source block, running runs are refused by offers and Compare, <code class="p">samples.json</code> keeps a damaged file); a review of the whole branch follows the guide.</li>
+    <li>Differs from the plan: step 3's simulator became <code class="p">_simfet.FetModel</code> with a smooth join of the square law and the exponential; the transfer curve steps 0.1 V by default, for enough swing. Analyse is <kbd>Shift A</kbd> (<kbd>A</kbd> switches scope); the form stays open with Stop until the result opens; plots reach the window as explicit curves and parts (<code class="p">BuiltPlot</code>'s curve feed); the core's <code class="p">RunSummary.kind</code> gives the list row its analysis icon. Protocol 3 and record format 1 are not read at all (D5 narrowed: the core accepts protocol 4 only), since nothing was released.</li>
+    <li>Beyond the plan: the function is called once for each set of runs whose sample fields agree (D3 extended), <code class="p">start</code>'s inputs carry <code class="p">"fields"</code>, and a <b>Compare</b> button sits beside <b>Analyse…</b>. Step 8 also fixed a test that staged the plugins into the real <code class="p">src/nanoapp/packages</code> (<code class="p">test_the_build_writes_the_base_url_it_is_given</code> built the checkout itself), which made <code class="p">test_bridges_register</code> fail on the next run; and the guide's own Python is run by <code class="p">tests/test_guide_snippets.py</code>.</li>
+    <li>Left for later: the spec's list under "Not in this milestone", the maps of M8.1, Parquet in the SDK's <code class="p">run --runs</code>, and trying the done-when flow in the window by hand. The pull request is not open yet; CI has not run.</li>
+  </ul>
+</section>
 </main>
 </body>
 </html>

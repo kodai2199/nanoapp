@@ -133,6 +133,9 @@ def build() -> dict[str, str]:
         Users,
     )
     from nanoapp.bridges.base import Bridge
+    from nanoapp.bridges.compare import (
+        Compare,
+    )  # registered by the app beside the others
 
     lines = [
         HEADER.rstrip("\n"),
@@ -156,6 +159,7 @@ def build() -> dict[str, str]:
         Plugins,
         Doctor,
         Updates,
+        Compare,
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`

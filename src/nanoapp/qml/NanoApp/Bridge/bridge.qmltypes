@@ -994,6 +994,57 @@ Module {
         Method { name: "dismissOutcome" }
     }
     Component {
+        name: "Compare"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Compare 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 0; isReadonly: true }
+        Property { name: "runs"; type: "QVariantList"; notify: "runsChanged"; index: 1; isReadonly: true }
+        Property { name: "legend"; type: "QVariantList"; notify: "runsChanged"; index: 2; isReadonly: true }
+        Property { name: "count"; type: "int"; notify: "runsChanged"; index: 3; isReadonly: true }
+        Property { name: "shared"; type: "int"; notify: "plotsChanged"; index: 4; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
+        Signal { name: "plotsChanged" }
+        Signal { name: "runsChanged" }
+        Signal { name: "loadingChanged" }
+        Signal {
+            name: "refused"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+            Parameter { name: "arg3"; type: "QString" }
+        }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Method {
+            name: "open"
+            Parameter { name: "run_ids"; type: "QVariantList" }
+        }
+        Method { name: "close" }
+        Method {
+            name: "setLogY"
+            Parameter { name: "index"; type: "int" }
+            Parameter { name: "on"; type: "bool" }
+        }
+        Method {
+            name: "exportPng"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "exportCsv"
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "show"
+            Parameter { name: "folder"; type: "QString" }
+        }
+    }
+    Component {
         name: "Notifier"
         accessSemantics: "reference"
         prototype: "QObject"

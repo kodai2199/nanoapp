@@ -363,8 +363,14 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     wait_project(app, "Curves")
     app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     hints = app.find("statusLine").property("hints").toVariant()
-    assert [h["label"] for h in hints] == ["projects", "sections"]
-    assert [h["keys"] for h in hints] == [["Esc"], ["1", "2", "3"]]
+    # The Overview opens with the card of the next step in focus: its keys come before the sections'.
+    assert [h["label"] for h in hints] == [
+        "projects",
+        "cards",
+        "Open bench",
+        "sections",
+    ]
+    assert [h["keys"] for h in hints] == [["Esc"], ["←", "→"], ["↵"], ["1", "2", "3"]]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.project == "", "Esc steps out")
     ctrl(app, Key.Key_U)

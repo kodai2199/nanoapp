@@ -125,6 +125,18 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "find":
         ctrl(app, Key.Key_K)
         app.wait_until(lambda: open_state(app, "finder"), label)
+    elif label == "cards":
+        first = app.focus_name()
+        assert first == "benchCard"  # a new project: the card of the next step
+        app.key(Key.Key_Right)
+        app.wait_until(lambda: app.focus_name() == "experimentsCard", label)
+        app.key(Key.Key_Left)
+        app.wait_until(lambda: app.focus_name() == first, "back on the first card")
+    elif label == "Open bench":  # Enter acts on the card in focus: its first action
+        app.key(Key.Key_Return)
+        app.wait_until(lambda: app.bridges.shell.section == "bench", label)
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda: app.bridges.shell.section == "overview", "overview")
     elif label == "sections":
         app.key(Key.Key_2)
         app.wait_until(lambda: app.bridges.shell.section == "experiments", label)

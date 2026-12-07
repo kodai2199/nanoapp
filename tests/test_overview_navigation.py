@@ -26,6 +26,7 @@ SCREENS = {
     "runs": "runsScreen",
 }
 ROWS = ["benchRow", "experimentsRow", "runsRow"]
+CARDS = ["benchCard", "experimentsCard", "runsCard"]
 
 
 def opened(start_app: Start, tmp_path: Path) -> ShownApp:
@@ -189,7 +190,7 @@ def test_the_finder_goes_to_the_overview(start_app: Start, tmp_path: Path) -> No
 def test_the_tab_loop_of_the_overview_closes(start_app: Start, tmp_path: Path) -> None:
     app = opened(start_app, tmp_path)
     app.wait_until(lambda: app.focus_item() is not None, "a focus")
-    app.wait_until(lambda: app.focus_names()[0] == "benchRow", "the focus on Bench")
+    app.wait_until(lambda: app.focus_names()[0] in CARDS, "the focus on a card")
     app.settle()
     first: tuple[Any, ...] = tuple(app.focus_names())
     seen = [first]

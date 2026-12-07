@@ -150,10 +150,12 @@ def test_the_experiments_section_shows_the_list_of_experiments(
 
 
 @pytest.mark.parametrize("section", ["runs", "experiments"])
-def test_esc_on_the_first_screen_of_a_section_leaves_the_project(
+def test_esc_on_the_first_screen_of_a_section_goes_to_the_overview_and_leaves(
     runs_screen: Make, section: str
 ) -> None:
     screen = runs_screen(lambda project: write_runs(project, 2), section=section)
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.section() == "overview", "the overview")
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "left the project")
 

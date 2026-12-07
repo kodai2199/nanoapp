@@ -17,6 +17,7 @@ The sheet has five sections, chosen with the buttons at its top: **General**{.ui
 |---|---|
 | **Language**{.ui} | The language of the app. See [Languages](#languages). |
 | **Appearance**{.ui} | **System**{.ui} follows your computer; **Light**{.ui} and **Dark**{.ui} stay as chosen. Kept for each user. |
+| **When a project opens**{.ui} | Where a project opens: **Overview**{.ui}, **Bench**{.ui}, **Experiments**{.ui}, **Runs**{.ui} or **The section I left**{.ui}, the one you were in when you last left a project, while NanoApp stays open (after a restart it opens on the Overview). The same choice is in the side bar: right click **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui} and choose **Open this when a project opens**{.ui}. Kept for each user. |
 | **Font**{.ui} | **Inter**{.ui} is the typeface that ships with NanoApp and looks the same on every computer. **System**{.ui} uses your computer's. |
 | **Simulated instruments**{.ui} | **On**{.ui} lets you add the simulated source meter, for training and for trying an experiment before touching a sample. Everything made with it is tagged **Simulated**{.ui}. **Off**{.ui} hides it. |
 | **After each run also write**{.ui} | Two switches, **CSV**{.ui} and **PNG**{.ui}, both on for a new user. When on, NanoApp writes that file by itself each time a run ends, into the run's `exports` folder. Kept for each user. |

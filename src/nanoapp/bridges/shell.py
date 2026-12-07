@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from nanoapp_core.settings import FONTS
-from nanoapp_core.datafolder import THEMES, SettingsDamaged, User
+from nanoapp_core.datafolder import LANDINGS, THEMES, SettingsDamaged, User
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp import __version__, fonts
@@ -16,7 +16,7 @@ from nanoapp.bridges.context import AppContext
 
 DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
-SECTIONS = ("bench", "experiments", "runs")
+SECTIONS = ("overview", "bench", "experiments", "runs")
 # The guide the app ships (plain HTML, opened in the browser); none yet, so Help has no row for it.
 GUIDE_FILE = Path(__file__).resolve().parent.parent / "guide" / "index.html"
 # The pages of the guide's "use" part that Help opens, by the screen in hand.
@@ -31,6 +31,7 @@ class Shell(Bridge):
     projectChanged = Signal()
     sectionChanged = Signal()
     lastProjectChanged = Signal()
+    landingChanged = Signal()
     schemeChanged = Signal()
     windowSizeChanged = Signal()
     fontChanged = Signal()
@@ -42,7 +43,9 @@ class Shell(Bridge):
         super().__init__(context, parent)
         self._user: User | None = None
         self._project = ""
-        self._section = "bench"
+        self._section = "overview"
+        # the section each user was last in, by user folder: what "last" opens.
+        self._left: dict[str, str] = {}
         # The user's last project as it was before the latest `chooseProject` saved the new one: the
         # bench of a project that is new starts from it.
         self.previous_project = ""
@@ -70,11 +73,14 @@ class Shell(Bridge):
             return
         settings = replace(self._user.settings, **changes)
         before = self._get_last_project()
+        landing = self._get_landing()
         if "last_project" in changes:
             self.previous_project = before
         self._user = self._context.data_folder.save_settings(self._user, settings)
         if self._get_last_project() != before:
             self.lastProjectChanged.emit()
+        if self._get_landing() != landing:
+            self.landingChanged.emit()
 
     def adopt_user(self, user: User, renamed: tuple[str, str] | None = None) -> None:
         """Take ``user`` as the chosen user's settings, saved by another bridge (nothing is written).
@@ -89,6 +95,8 @@ class Shell(Bridge):
             self.previous_project = renamed[1]
         if user.settings.last_project != before.settings.last_project:
             self.lastProjectChanged.emit()
+        if user.settings.landing != before.settings.landing:
+            self.landingChanged.emit()
         if user.settings.name != before.settings.name:
             self.userNameChanged.emit()
 
@@ -130,6 +138,9 @@ class Shell(Bridge):
 
     def _get_last_project(self) -> str:
         return "" if self._user is None else self._user.settings.last_project or ""
+
+    def _get_landing(self) -> str:
+        return "overview" if self._user is None else self._user.settings.landing
 
     def _get_project(self) -> str:
         return self._project
@@ -192,6 +203,7 @@ class Shell(Bridge):
     userName = Property(str, _get_user_name, notify=userNameChanged)
     project = Property(str, _get_project, notify=projectChanged)
     lastProject = Property(str, _get_last_project, notify=lastProjectChanged)
+    landing = Property(str, _get_landing, notify=landingChanged)
     section = Property(str, _get_section, notify=sectionChanged)
     scheme = Property(str, _get_scheme, notify=schemeChanged)
     font = Property(str, _get_font, notify=fontChanged)
@@ -208,13 +220,21 @@ class Shell(Bridge):
     def _set_project(self, project: str) -> None:
         if project != self._project:
             self._project = project
-            moved = self._section != "bench"
-            self._section = (
-                "bench"  # a project is opened or left: its first section shows
-            )
+            section = self._landing_section() if project else "overview"
+            moved = self._section != section
+            self._section = section  # a project is opened or left
             self.projectChanged.emit()
             if moved:
                 self.sectionChanged.emit()
+
+    def _landing_section(self) -> str:
+        """The section a project opens on: the user's choice, "last" being the one left."""
+        if self._user is None:
+            return "overview"
+        landing = self._user.settings.landing
+        if landing == "last":
+            return self._left.get(self._user.folder.name, "overview")
+        return landing if landing in SECTIONS else "overview"
 
     def _set_scheme(self, scheme: str) -> None:
         if scheme != self._scheme:
@@ -258,6 +278,7 @@ class Shell(Bridge):
         self._user = user
         self._set_project("")
         self._set_scheme(user.settings.theme)
+        self.landingChanged.emit()
         self.userChanged.emit()
         self.lastProjectChanged.emit()
         self.userNameChanged.emit()
@@ -272,6 +293,7 @@ class Shell(Bridge):
             return
         if self._user is not None:
             self._user = None
+            self.landingChanged.emit()
             self.userChanged.emit()
             self.lastProjectChanged.emit()
             self.userNameChanged.emit()
@@ -302,14 +324,30 @@ class Shell(Bridge):
     @Slot(str, result=bool)
     @guarded(False)
     def setSection(self, name: str) -> bool:
-        """Show ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
+        """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
             self._fail("invalid", name)
             return False
+        if self._project and self._user is not None:
+            self._left[self._user.folder.name] = name
         if name != self._section:
             self._section = name
             self.sectionChanged.emit()
         return True
+
+    @Slot(str, result=bool)
+    @guarded(False)
+    def setLanding(self, value: str) -> bool:
+        """Open projects on ``value``, one of `LANDINGS`; kept in the user's settings."""
+        if value not in LANDINGS:
+            self._fail("invalid", value)
+            return False
+        try:
+            self.update_settings(landing=value)
+        except SettingsDamaged as error:
+            self._fail("damaged-user-settings", str(error.path))
+            return False
+        return self._user is not None
 
     @Slot()
     @guarded()

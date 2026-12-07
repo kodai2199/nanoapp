@@ -96,6 +96,7 @@ def test_long_crumbs_elide_at_the_smallest_window_and_keep_their_prefix(
     app.wait_until(lambda: app.window.width() == 960, "the minimum size")
     assert app.bridges.shell.chooseProject(project)
     app.wait_until(lambda: app.bridges.shell.project == project, "the project")
+    app.bridges.shell.setSection("bench")  # a project opens on its overview
     if section != "bench":
         go_to(app, section)
     prefix = "Project: " if language == "en" else "Progetto: "
@@ -139,6 +140,7 @@ def test_an_elided_crumb_says_its_whole_text_on_hover(
     assert folder != "" and app.bridges.shell.chooseUser(folder)
     assert app.bridges.projects.create("Short") != ""
     assert app.bridges.shell.chooseProject("Short")
+    app.bridges.shell.setSection("bench")  # a project opens on its overview
     app.window.resize(960, 600)
     app.wait_until(lambda: app.window.width() == 960, "the minimum size")
     link = Handle.named(app.window.contentItem, "benchHeaderCrumb0")

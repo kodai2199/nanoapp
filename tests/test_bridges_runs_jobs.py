@@ -163,11 +163,14 @@ def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
     project.runs._relay._on_job = on_job
     project.runs.reload()
     until(gate.started.is_set, what="the job")
-    (job,) = project.runs._jobs
-    assert not reaches_qobject(job.on_done) and not reaches_qobject(job.work)
+    # A reload is two jobs: the list and the latest runs (the Overview's card).
+    jobs = list(project.runs._jobs)
+    assert jobs
+    for job in jobs:
+        assert not reaches_qobject(job.on_done) and not reaches_qobject(job.work)
     gate.let_go()
-    until(lambda: told, what="the job's end")
-    assert told == [threading.get_ident()]
+    until(lambda: not project.runs._jobs, what="the jobs' end")
+    assert told and set(told) == {threading.get_ident()}
     assert paths(project.runs.rows) == ["a"]
 
 

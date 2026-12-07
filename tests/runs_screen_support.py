@@ -127,6 +127,7 @@ def runs_screen(
         assert bridges.shell.chooseUser(user.folder.name)
         bridges.projects.refresh()
         assert bridges.shell.chooseProject(PROJECT)
+        assert bridges.shell.setSection("bench")  # a project opens on its overview
         screen = RunsScreen(shown, project)
         shown.wait_until(
             lambda: shown.find("benchScreen").property("visible"), "the bench screen"

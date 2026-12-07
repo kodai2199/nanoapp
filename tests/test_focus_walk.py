@@ -103,6 +103,7 @@ def in_the_project(app: ShownApp, what: str) -> None:
     action (when the bench has one): both orders end on the same item, which is what this waits for.
     """
     bench = app.bridges.bench
+    app.bridges.shell.setSection("bench")  # a project opens on its overview
     app.wait_until(
         lambda: (
             bench.active
@@ -145,6 +146,8 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
 
     def leave() -> None:
         if shell.project != "":
+            app.key(Key.Key_Escape)  # the bench goes back to the overview
+            app.wait_until(lambda: shell.section == "overview", "the overview")
             app.key(Key.Key_Escape)
             app.wait_until(lambda: shell.project == "", "out of the project")
         check(app, "stepped out")

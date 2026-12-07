@@ -392,7 +392,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                 initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
                 crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
                 linkedCrumbs: [0, 1]
-                onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
+                onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("overview") // lint-ok: code, not shown
                 title: qsTr("Runs")
                 subtitle: root.subtitle
                 Layout.fillWidth: true

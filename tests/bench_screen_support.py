@@ -48,6 +48,7 @@ def enter(shown: ShownApp, name: str = "g", person: str = "Anna Rossi") -> None:
     made = data_folder.project_folder(user, name)
     bridges.projects.refresh()
     assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
+    assert bridges.shell.setSection("bench")  # a project opens on its overview
     until(lambda: bridges.bench.active or bridges.bench.opening, what="the bench")
     shown.settle()
 
@@ -181,6 +182,22 @@ class Screen:
 
     def key(self, key: Any, modifier: Any = None) -> None:
         self.shown.key(key, modifier)
+
+    def to_overview(self) -> None:
+        """Esc from the Bench: the project's overview, from where Esc leaves the project."""
+        from PySide6.QtCore import Qt
+
+        shell = self.shown.bridges.shell
+        self.key(Qt.Key.Key_Escape)
+        until(lambda: shell.section == "overview", what="the overview")
+
+    def to_bench(self) -> None:
+        """Key 1: back on the Bench from the overview (Stay in the leave sheet stays there)."""
+        from PySide6.QtCore import Qt
+
+        shell = self.shown.bridges.shell
+        self.key(Qt.Key.Key_1)
+        until(lambda: shell.section == "bench", what="the Bench")
 
     def ctrl(self, key: Any) -> None:
         from PySide6.QtCore import Qt

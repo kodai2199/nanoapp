@@ -1,4 +1,4 @@
-"""`Shell.section`: Bench, Experiments or Runs of the open project (M6 step 7a)."""
+"""`Shell.section`: Overview, Bench, Experiments or Runs of the open project (M6 step 7a)."""
 
 import pytest
 
@@ -15,8 +15,8 @@ def inside(bridges: Set) -> Set:
     return bridges
 
 
-def test_it_starts_at_the_bench(bridges: Set) -> None:
-    assert bridges.shell.section == "bench"
+def test_it_starts_at_the_overview(bridges: Set) -> None:
+    assert bridges.shell.section == "overview"
 
 
 def test_each_section_can_be_chosen_and_the_change_is_told_once(inside: Set) -> None:
@@ -43,20 +43,20 @@ def test_another_name_is_refused_and_changes_nothing(inside: Set) -> None:
     assert [code for code, _ in failures] == ["invalid"] * 4
 
 
-def test_opening_or_leaving_a_project_goes_back_to_the_bench(inside: Set) -> None:
+def test_opening_or_leaving_a_project_goes_back_to_the_overview(inside: Set) -> None:
     shell = inside.shell
     assert shell.setSection("runs")
     shell.leaveProject()
-    assert shell.section == "bench"
+    assert shell.section == "overview"
     assert shell.setSection("experiments")  # no project: still a name of a section
     assert shell.chooseProject(make_project(inside, "h"))
-    assert shell.section == "bench"
+    assert shell.section == "overview"
     assert shell.setSection("runs")
     assert shell.chooseProject(make_project(inside, "i"))  # from one project to another
-    assert shell.section == "bench"
+    assert shell.section == "overview"
 
 
-def test_a_change_of_project_tells_the_section_changed_only_when_it_was_not_the_bench(
+def test_a_change_of_project_tells_the_section_changed_only_when_it_was_not_the_overview(
     inside: Set,
 ) -> None:
     shell = inside.shell
@@ -67,7 +67,7 @@ def test_a_change_of_project_tells_the_section_changed_only_when_it_was_not_the_
     assert shell.chooseProject(make_project(inside, "h"))
     assert shell.setSection("runs")
     shell.leaveProject()
-    assert seen == ["runs", "bench"]
+    assert seen == ["runs", "overview"]
 
 
 def test_changing_section_leaves_the_live_bench_alone(inside: Set) -> None:

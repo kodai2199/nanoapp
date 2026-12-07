@@ -32,6 +32,8 @@ AppSidebar {
     signal help
     // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.section).
     signal sectionChosen(string name)
+    // a section row's menu asked for (right click, Menu key, Shift+F10): its name, title and key caps, `where` in `anchor`.
+    signal sectionMenu(string name, string title, var keys, Item anchor, point where)
     signal back
     // The user and project card was activated: its menu opens at `where` of `anchor`.
     signal cardMenu(Item anchor, point where)
@@ -206,7 +208,7 @@ AppSidebar {
         objectName: "backRow"
         visible: root.inProject
         small: true
-        title: qsTr("All projects")
+        title: Shell.section === "overview" ? qsTr("All projects") : qsTr("Overview")
         iconName: "arrow-left"
         keys: [KeyLabels.esc]
         onClicked: root.back()
@@ -227,6 +229,9 @@ AppSidebar {
         small: true
         keys: ["1"]
         selected: Shell.section === "bench"
+        hasMenu: true
+        menuLabel: qsTr("Section menu")
+        onMenuRequested: where => root.sectionMenu("bench", title, keys, benchRow, where) // lint-ok: code or format, not shown
         onClicked: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("bench")  // lint-ok: a code or a format, not shown
     }
@@ -239,6 +244,9 @@ AppSidebar {
         small: true
         keys: ["2"]
         selected: Shell.section === "experiments"
+        hasMenu: true
+        menuLabel: qsTr("Section menu")
+        onMenuRequested: where => root.sectionMenu("experiments", title, keys, experimentsRow, where) // lint-ok: code or format, not shown
         running: Run.busy
         onClicked: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("experiments")  // lint-ok: a code or a format, not shown
@@ -252,6 +260,9 @@ AppSidebar {
         small: true
         keys: ["3"]
         selected: Shell.section === "runs"
+        hasMenu: true
+        menuLabel: qsTr("Section menu")
+        onMenuRequested: where => root.sectionMenu("runs", title, keys, runsRow, where) // lint-ok: code or format, not shown
         KeyNavigation.tab: root.afterTop
         onClicked: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown
         onActivated: root.sectionChosen("runs")  // lint-ok: a code or a format, not shown

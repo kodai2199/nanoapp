@@ -58,7 +58,21 @@ cannot repeat the name of another project of the same user.
 ## Open a project {#open}
 
 Click a project's card, or move to it with the arrow keys and press <kbd>↵</kbd>. The screen shows the project's
-**Bench**{.ui}.
+**Overview**{.ui}.
+
+The Overview is the project itself, not a fourth section. Under the project's name, a line says how many runs it holds and
+when the last was. Three cards follow, **Bench**{.ui}, **Experiments**{.ui} and **Runs**{.ui}, in the order you work, each with its
+state and its main action: **Open bench**{.ui}, **Use these values**{.ui} or **Choose experiment**{.ui}, **Open runs**{.ui}.
+The button at the top right does the next step, and so does <kbd>↵</kbd>: for example **Open Transfer curve**
+opens that experiment's page with the values of the last run and the focus on **Start**{.ui}. Move between the cards with
+<kbd>←</kbd> <kbd>→</kbd>.
+
+![The Overview of a project](../assets/pictures/overview.png)
+
+A project with no run yet shows the same cards as a checklist: **Set up the bench**{.ui}, **Pick an experiment**{.ui} and
+**Your runs appear here**{.ui}. The step to do is lit; the others wait.
+
+![The Overview of a new project](../assets/pictures/overview-new.png)
 
 Cards are sorted by when you last opened them, and the card you used last is marked **Last opened**{.ui}. With many
 projects, press <kbd>/</kbd> and type in **Find a project**{.ui}; the cards that do not match go away. Press <kbd>Esc</kbd>
@@ -69,10 +83,17 @@ A project's own menu (the three dots, or a right click) has **Open**{.ui}, **Ren
 not open. Like a user, a project goes to the system's trash, not out of existence.
 
 Inside a project the side bar shows three sections under **In this project**{.ui}: **Bench**{.ui} (<kbd>1</kbd>),
-**Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui} (<kbd>3</kbd>). **All projects**{.ui} in the side bar leaves the project at once. <kbd>Esc</kbd> goes back one level: from an experiment's page
-to the list of experiments, and from an open run in Runs to the list of runs (then it clears a selection and the filter); from
-the Bench, the list of experiments and the list of runs it leaves the project. If an instrument is not at zero volts, NanoApp brings it to zero first and shows
+**Experiments**{.ui} (<kbd>2</kbd>) and **Runs**{.ui} (<kbd>3</kbd>). The last row of the side bar goes back: inside a section it
+reads **Overview**{.ui} and takes you to the Overview; on the Overview it reads **All projects**{.ui} and leaves the project.
+<kbd>Esc</kbd> does the same one step at a time: from an experiment's page to the list of experiments, and from an open run
+in Runs to the list of runs (then it clears a selection and the filter); from the Bench, the list of experiments and the list of
+runs to the Overview; and from the Overview out of the project. The crumb **Project: …** above the title also returns to the
+Overview. If an instrument is not at zero volts when you leave the project, NanoApp brings it to zero first and shows
 you that it is doing so; see [All outputs to 0 V](bench.md#zero).
+
+A project does not have to open on its Overview. Right click **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui} in the side bar and
+choose **Open this when a project opens**{.ui}, or choose **When a project opens**{.ui} in [Settings](settings.md#general). The choices
+are **Overview**{.ui}, **Bench**{.ui}, **Experiments**{.ui}, **Runs**{.ui} and **The section I left**{.ui}. Each user has their own choice.
 
 If you forget how the pieces fit, press the **?** button in the side bar (<kbd>F1</kbd>). **Help**{.ui} explains them in
 five lines and lists the keys of the screen you are on. Its **Open guide**{.ui} button opens this guide at the page for

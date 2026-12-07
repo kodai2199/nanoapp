@@ -28,10 +28,11 @@ Dentro un progetto, questi funzionano in ogni sezione:
 |---|---|
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Vanno a **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
 | <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | Lo stesso, e funzionano anche mentre scrivi in un campo, dove una cifra semplice verrebbe scritta. |
-| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro di un livello: dalla pagina di un esperimento alla lista degli esperimenti, da una misura aperta alla lista delle misure; dal Banco di misura e dalle liste, fuori dal progetto. |
+| <kbd>Esc</kbd> oppure <kbd>Alt ←</kbd> | Tornano indietro di un livello: dalla pagina di un esperimento alla lista degli esperimenti, da una misura aperta alla lista delle misure; dal Banco di misura e dalle liste, alla Panoramica; dalla Panoramica, fuori dal progetto. |
 | <kbd>Ctrl I</kbd> | Aggiunge uno strumento. |
 
-**Tutti i progetti**{.ui} nella barra laterale lascia subito il progetto, da qualunque sezione.
+L'ultima riga della barra laterale fa come <kbd>Esc</kbd> da una sezione: dice **Panoramica**{.ui} e porta alla Panoramica. Sulla
+Panoramica dice **Tutti i progetti**{.ui} e lascia subito il progetto.
 
 ## Schermata per schermata {#by-screen}
 
@@ -57,6 +58,15 @@ Dentro un progetto, questi funzionano in ogni sezione:
 | <kbd>F2</kbd> | Rinomina il progetto (non deve essere aperto). |
 | <kbd>Canc</kbd> | Sposta nel cestino il progetto, o l'utente nella barra laterale. NanoApp chiede prima conferma. |
 
+### La panoramica {#keys-overview}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> | Si spostano tra le schede (<kbd>↑</kbd> <kbd>↓</kbd> quando sono in colonna in una finestra stretta). |
+| <kbd>↵</kbd> | Il passo successivo, per esempio **Esegui di nuovo Transfer curve**. |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Vanno a **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}. |
+| <kbd>Esc</kbd> | Lascia il progetto, torna ai suoi progetti. |
+
 ### Il banco di misura {#keys-bench}
 
 | Tasti | Che cosa fanno |
@@ -68,7 +78,7 @@ Dentro un progetto, questi funzionano in ogni sezione:
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Su un canale nella lista di un ruolo, lo spostano in su o in giù. |
 | <kbd>Tab</kbd> | Campo successivo, nelle schede dei ruoli e nei pannelli. |
 | <kbd>↵</kbd> | In un campo, salva il valore. Su un pulsante, lo preme. |
-| <kbd>Esc</kbd> | Ferma un canale che sta andando a un valore. Altrimenti chiude il pannello, o lascia il progetto. |
+| <kbd>Esc</kbd> | Ferma un canale che sta andando a un valore. Altrimenti chiude il pannello, o va alla Panoramica. |
 
 Nel pannello **Aggiungi strumento**{.ui}, <kbd>↑</kbd> <kbd>↓</kbd> scorrono la lista, <kbd>↵</kbd> sceglie ed <kbd>Esc</kbd> chiude.
 Nella lista dei canali di un ruolo è lo stesso.

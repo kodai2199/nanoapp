@@ -456,10 +456,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>projects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>stop</source>
         <translation type="unfinished"></translation>
     </message>
@@ -469,25 +465,6 @@
     </message>
     <message>
         <source>search</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s) held</source>
-        <translation>
-            <numerusform>%n channel held</numerusform>
-            <numerusform>%n channels held</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>limits set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no limits, accepted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 without limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -540,6 +517,10 @@
     </message>
     <message>
         <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>overview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1029,6 +1010,41 @@
     </message>
     <message>
         <source>Bring outputs to zero to clear this.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) held</source>
+        <translation type="unfinished">
+            <numerusform>%n channel held</numerusform>
+            <numerusform>%n channels held</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>limits set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no limits, accepted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 without limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2967,23 +2983,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Experiment</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3166,6 +3170,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Open this when a project opens</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All projects</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3255,6 +3267,10 @@
     </message>
     <message>
         <source>Switch user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to the overview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3700,6 +3716,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Section menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3822,6 +3846,151 @@
     </message>
     <message>
         <source>Work without limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>Open runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sample %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use these values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latest runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OverviewWords</name>
+    <message>
+        <source>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project · %1 · last %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project · new: three steps to the first run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pick an experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your runs appear here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add the instruments connected to this PC, then choose which channel plays each role and its safety limits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last values.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every run is saved in this project with its values, data, plot and log.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instruments yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running: %1 · %2 left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more in the queue</source>
+        <translation>
+            <numerusform>%n more in the queue</numerusform>
+            <numerusform>%n more in the queue</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing running · queue empty</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4892,6 +5061,30 @@
     </message>
     <message>
         <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When a project opens</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The section I left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

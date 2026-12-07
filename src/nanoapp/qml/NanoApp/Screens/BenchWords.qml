@@ -549,6 +549,51 @@ QtObject {
         return { text: sentences.join(" "), back: back.length > 0 }
     }
 
+    // The state line of a ready bench: "Ready · limits set", "Ready · gate at 2.000 V · limits set". The
+    // voltage comes first while a channel is away from zero: never a plain "Ready" then.
+    function readyLine(inRun, roles) {
+        const bound = roles.filter(entry => entry.channel !== "")
+        const unlimited = bound.filter(entry => entry.accepted)
+        const parts = [readyWord(inRun)]
+        const away = awayTexts(roles)
+        if (away.length > 0)
+            parts.push(away.join(", "))
+        const held = heldCount(roles)
+        if (held > 0)
+            parts.push(qsTr("%n channel(s) held", "", held))
+        if (bound.length > 0) {
+            parts.push(unlimited.length === 0 ? qsTr("limits set")
+                : unlimited.length === bound.length ? qsTr("no limits, accepted")
+                : qsTr("%1 without limits").arg(unlimited.map(entry => roleName(entry)).join(", ")))
+        }
+        return parts.join(" · ")
+    }
+
+    // The bench in one line, for a card: `{tone, text, action}`. `tone` is an AppStateDot status; `action`
+    // is the way out: "zero" (All outputs to 0 V), "bench" (the Bench section) or "" (none).
+    // `bench` is `{opening, inRun, ready, notSafe, canZero, waiting, instruments, roles, lists}`.
+    function summary(bench) {
+        if (bench.opening)
+            return { tone: "busy", text: qsTr("Opening the bench…"), action: "" }
+        if (bench.notSafe.length > 0)
+            return { tone: "bad", text: notSafeBanner(bench.notSafe, bench.roles).text, action: bench.canZero ? "zero" : "bench" } // lint-ok: tone and action codes, not shown
+        const away = awayTexts(bench.roles)
+        if (bench.ready || bench.inRun) {
+            return { tone: bench.inRun ? "accent" : away.length > 0 || bench.roles.some(entry => entry.channel !== "" && entry.accepted) ? "warn" : "ok", text: readyLine(bench.inRun, bench.roles),
+                action: away.length > 0 && bench.canZero && !bench.inRun ? "zero" : "" } // lint-ok: action codes, not shown
+        }
+        const reasons = waitingTexts(bench.waiting, bench.instruments, bench.roles, bench.lists)
+        return { tone: "warn", text: reasons.length > 0 ? qsTr("Not ready · %1").arg(reasons[0]) : qsTr("Not ready"), action: "bench" } // lint-ok: tone code warn and action code bench, not shown
+    }
+
+    // One role on one line: "smu1 · a · 25 V" (its channel and limits), or what is missing.
+    function roleLine(entry) {
+        if (entry.channel === "")
+            return qsTr("no channel chosen")
+        const limits = entry.limitsState === "set" ? limitsSummary(entry) : limitsTag(entry)
+        return limits !== "" ? qsTr("%1 · %2").arg(channelName(entry.channel)).arg(limits) : channelName(entry.channel)
+    }
+
     function found(item) {
         return item.description !== "" ? item.description : item.driverName
     }

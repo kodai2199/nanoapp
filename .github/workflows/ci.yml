@@ -24,7 +24,8 @@ permissions:
 jobs:
   # A pull request that changes only the specs, or Markdown outside the guide, runs no tests, builds or
   # installs: those jobs are skipped, and the checks master requires pass on Lint and the SDK alone.
-  # The guide is built and tested, so a change to it counts as code. Pushes and tags run everything.
+  # The guide is built and tested, so a change to it counts as code. A push to master is a merged pull
+  # request whose merge commit CI has run already: it runs no tests either. Tags run everything.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -41,7 +42,9 @@ jobs:
         id: files
         run: |
           code=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; then
+            code=false
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             git diff --name-only HEAD^1 HEAD > changed.txt
             cat changed.txt
             if ! grep -q '^guide/' changed.txt && ! grep -v -E '^specs/|\.md$' changed.txt | grep -q .; then
@@ -49,6 +52,25 @@ jobs:
             fi
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  # A push to master runs no tests, but it keeps uv's cache warm on each system: pull requests start
+  # from master's cache.
+  cache:
+    name: Cache (${{ matrix.os }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - name: Install the workspace
+        run: uv sync --locked
 
   # The checks master requires are named "Tests (<os>)": this job gives each that name and
   # passes only when every share of the tests passed.

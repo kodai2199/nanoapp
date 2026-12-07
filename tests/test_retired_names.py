@@ -75,7 +75,8 @@ SKIPPED_FOLDERS = {
     "dist",
 }
 # Built output, gitignored and absent on a clean checkout: its words come from `guide/`, which is searched.
-GENERATED = ("src/nanoapp/guide",)
+# The tests' recorded times (scripts/shares.py merge) only repeat the test ids, whose names are searched.
+GENERATED = ("src/nanoapp/guide", "tests/durations.json")
 # The pages that list the retired names are the one place they are written on purpose.
 LISTS_THEM = {
     "specs/m6_words.html": "the glossary: it names every retired name to retire it",

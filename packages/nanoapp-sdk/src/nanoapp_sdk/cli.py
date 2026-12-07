@@ -75,7 +75,7 @@ def main(argv=None, folder=None) -> int:
             args.assignments,
             args.wirings,
             args.runs,
-            args.run_fields,
+            args.input_fields,
         )
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
@@ -138,7 +138,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument(
         "--field",
-        dest="run_fields",
+        dest="input_fields",
         nargs=2,
         action="append",
         default=[],
@@ -218,7 +218,7 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
     return entry, loaded[entry]
 
 
-def _run_fields(spec, folders, given) -> dict:
+def _input_fields(spec, folders, given) -> dict:
     """``{folder text: {name: value}}`` of the ``--field FOLDER NAME=VALUE`` options."""
     sample_fields = [p for p in spec.parameters if p.get("remember") == "sample"]
     found = {text: {} for text in folders}
@@ -242,7 +242,7 @@ def _read_runs(spec, folders, given=()) -> list:
     columns are taken by name, the case ignored. Parquet is not read (standard library only).
     """
     inputs = []
-    fields = _run_fields(spec, folders, given)
+    fields = _input_fields(spec, folders, given)
     for number, text in enumerate(folders, 1):
         folder = Path(text)
         try:
@@ -402,7 +402,7 @@ def _wait(ended: threading.Event) -> None:
         pass
 
 
-def _run(folder, entry, assignments, wirings=(), runs=(), run_fields=()) -> int:
+def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> int:
     entry, experiment = _pick(
         manifest.load(folder), entry, "analysis" if runs else "experiment"
     )
@@ -413,7 +413,7 @@ def _run(folder, entry, assignments, wirings=(), runs=(), run_fields=()) -> int:
         roles = {}
         if wirings:
             raise _CliError("--role is for experiments; an analysis has no instruments")
-        inputs = _read_runs(spec, runs, run_fields)
+        inputs = _read_runs(spec, runs, input_fields)
     else:
         roles = _with_defaults(spec, _roles(spec, wirings))
     check_values(spec.parameters, params)  # refused before anything starts

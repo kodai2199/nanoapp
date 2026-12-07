@@ -115,8 +115,10 @@ def make_run(
     experiment: tuple[str, str] = ("transfer-curve", "transfer_curve:transfer_curve"),
     started: str = "2026-12-01T10:00:00.000+00:00",
     project_name: str | None = None,
+    inputs: list[dict] | None = None,
 ) -> Path:
-    """A finished, sealed run in `project`, written as the runner writes one."""
+    """A finished, sealed run in `project`, written as the runner writes one; with `inputs`
+    (``source.inputs`` rows) it is an analysis of those runs."""
     path = project / folder
     path.mkdir(parents=True)
     record = {
@@ -155,6 +157,9 @@ def make_run(
             }
         },
     }
+    if inputs is not None:
+        record["made_by"].update(kind="analysis", entry="ana:a", plugin="ana")
+        record["source"] = {"inputs": inputs}
     writer = RecordWriter(path, record)
     writer.points(rows)
     final = writer.close(state="done")

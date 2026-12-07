@@ -629,7 +629,7 @@ FRAMES["s5"] = frame_doc(
 
 DESIGN_RULES = """<ul class="list-disc pl-5 space-y-2 text-sm">
 <li><b>One entry point.</b> "Analyse…" (key A) on selected runs, or inside an open run. The sheet lists only analyses whose needed column meanings the runs have. Type to filter, Enter runs the highlighted one.</li>
-<li><b>Sheet order.</b> "Suggested" first: the analyses the experiment names, then those last used on this experiment, at most 3. Then the rest grouped by plugin, with groups collapsed past 7 items. One muted line, "9 more need columns these runs lack", expands to say which columns.</li>
+<li><b>Sheet order.</b> "Suggested" first: the analyses the experiment names, then those last used on this experiment, at most 3. Then the rest listed under their plugin, each plugin folded past 7 items. One muted line, "9 more need columns these runs lack", expands to say which columns.</li>
 <li><b>Two kinds of input, never mixed.</b> Analysis settings (a fit window, a V<sub>G</sub> range) have defaults, live in the Analyse sheet and are remembered per experiment. Sample properties (physical facts: L, W, C<sub>ox</sub>, or any property a plugin declares, such as "Hall bar width") are stored on the sample, entered once and reused by every analysis.</li>
 <li><b>Needed or optional.</b> An analysis declares each property it uses. Needed and missing: the sheet shows just those fields inline ("Sample S12: L and W are missing") and saves them to the sample. Optional and missing: it runs, leaves out what depends on it and says so in one line ("Contact resistance not set: μ not corrected").</li>
 <li><b>Results are records in the project, listed with the runs.</b> The Runs screen filter has Runs · Analyses · Both. A run row shows a badge with its analyses count. An open run has an Analyses tab listing its results plus up to 3 pinned one-click buttons. The same analysis on the same runs, settings and properties replaces its result instead of adding one.</li></ul>"""
@@ -649,7 +649,7 @@ SEC_DESIGN = (
     )
     + fig(
         "s3",
-        "Sample sheet for S12: properties grouped by the analyses that use them. Only properties an installed analysis uses are shown.",
+        "Sample sheet for S12: properties listed under the analyses that use them. Only properties an installed analysis uses are shown.",
     )
     + fig(
         "s4",
@@ -690,7 +690,7 @@ PARITY_MD = """Answer: No. Master today has a transfer-curve and an IV-curve plu
 | Data | V_DS only in the file name | Fixed | V_DS is a column |
 | Data | QCoDeS .db, logbook.txt, Origin files | Dropped by decision | run.json, Parquet and log.jsonl instead |
 | Data | Pulse input CSV kept with the run | Planned M6.4 file parameter / M9.2 | |
-| App | Users, language, experiment groups, roles, errors | Done | M4 to M6.1 |
+| App | Users, language, experiment folders (projects), roles, errors | Done | M4 to M6.1 |
 | App | Desktop icon, no terminal | Planned M7 | |
 | Analyses | Figure chosen by file name | Replaced in M8 | By the columns a run has |
 | Analyses | Mobility, V_th, fits | Never existed | The old code only plotted |
@@ -742,7 +742,7 @@ def parity():
     b = b.replace("What M8 should close:", "<b>What M8 should close:</b>")
     return f"""<section id="parity" class="card bg-base-100 border border-base-300 min-w-0"><div class="card-body min-w-0 gap-3">
 <h2 class="card-title text-xl">Does the new app do 100% of the old one?</h2><p><b>{html.escape(answer)}</b></p>
-<table class="table table-sm table-fixed w-full"><thead><tr><th class="w-[11%]">Group</th><th class="w-[33%]">Old app capability</th><th class="w-[24%]">New status</th><th>Note</th></tr></thead><tbody>{body}</tbody></table>
+<table class="table table-sm table-fixed w-full"><thead><tr><th class="w-[11%]">Area</th><th class="w-[33%]">Old app capability</th><th class="w-[24%]">New status</th><th>Note</th></tr></thead><tbody>{body}</tbody></table>
 <div class="alert alert-info alert-soft items-start text-base-content"><div class="min-w-0 space-y-1"><p>{a}</p><p>{b}</p></div></div></div></section>"""
 
 

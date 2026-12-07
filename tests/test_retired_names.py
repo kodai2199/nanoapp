@@ -177,8 +177,8 @@ ALLOWED: list[Allowed] = [
     # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
     # project sense of the word.
     Allowed(
-        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|__init__)\.py|public_names\.txt|"
-        r"tests/test_(params|settings|file_param|group_folded)\.py)$",
+        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|device|__init__)\.py|public_names\.txt|"
+        r"tests/test_(params|settings|file_param|group_folded|analysis_decl)\.py)$",
         r"(?i)group",
         "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
     ),

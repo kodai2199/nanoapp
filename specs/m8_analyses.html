@@ -81,7 +81,7 @@ def threshold(
     <li><b><code class="p">r.value("vds")</code></b> is the run's single value of a quantity: the column when it is constant, else the run's parameter of that name, else <code class="p">None</code>. The old app kept V<sub>DS</sub> only in the file name; here it is found either way.</li>
     <li><b><code class="p">r.segments("vg")</code></b> cuts a run where the swept column changes direction, with <code class="p">direction</code> "forward"/"backward" and <code class="p">cycle</code>.</li>
     <li><b><code class="p">Param(remember="sample")</code></b> keeps the value per user and sample instead of per experiment. <code class="p">device.channel_length()</code> is just such a <code class="p">Param</code> with a unit and a label; every analysis using it shares the value. A plugin needing another property writes its own <code class="p">Param(None, unit="m", remember="sample")</code>. Default <code class="p">None</code>: optional; no default: needed, and the form will not start without it.</li>
-    <li>Everything else is the experiment SDK: groups, <code class="p">when</code>, <code class="p">run.log</code>, <code class="p">run.progress</code>, Stop, <code class="p">testing.run(threshold, runs=[...])</code> and <code class="p">python -m nanoapp_sdk run</code> on a folder of runs.</li>
+    <li>Everything else is the experiment SDK: form headings, <code class="p">when</code>, <code class="p">run.log</code>, <code class="p">run.progress</code>, Stop, <code class="p">testing.run(threshold, runs=[...])</code> and <code class="p">python -m nanoapp_sdk run</code> on a folder of runs.</li>
   </ul>
 </section>
 

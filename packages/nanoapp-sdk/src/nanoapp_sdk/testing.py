@@ -9,6 +9,7 @@ import threading
 from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _roles_data, _run_error, bind, execute
+from nanoapp_sdk._simfet import FetModel, drain_current, gate_current
 from nanoapp_sdk._form import (
     PluginError,
     build_form,
@@ -363,9 +364,13 @@ class SimSourceMeter(_kinds.SourceMeter):
     ``SimSourceMeter(seed=0, noise=1e-9)``: the noise on a current reading is repeatable
     from the seed; ``noise=0`` switches it off. ``voltages`` is the present voltage of
     each channel (``{"a": 0.0, "b": 0.0, "c": 0.0}`` at first) and ``history`` every
-    ``(channel, volts)`` it was asked for, in order. The drain current grows with the gate
-    voltage above a threshold and with the drain voltage; the gate current is a small
-    leak. The diode's current follows Shockley's law with a series resistance: about
+    ``(channel, volts)`` it was asked for, in order. The transistor is ``FET``, a
+    ``_simfet.FetModel`` with known values (``meter.FET = FetModel(...)`` changes them for one
+    meter): a square law above its threshold, an exponential below it (``ss`` volts per decade),
+    a threshold ``vth_forward`` while the gate rises and ``vth_backward`` while it falls, and a gate
+    current of ``gate_leak`` per volt. With a noise, the transistor's currents get a relative noise
+    of ``FET.noise``; ``noise`` itself is in amperes, for the diode. The diode's current follows
+    Shockley's law with a series resistance: about
     ``-IS`` in reverse, rising steeply from about 0.5 V to a milliampere near 0.7 V and bending to a straight line
     of slope ``1 / RS`` far above. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
     other raw command is a ``ValueError``.
@@ -384,9 +389,7 @@ class SimSourceMeter(_kinds.SourceMeter):
         True
     """
 
-    THRESHOLD = 0.5  # volts of gate voltage below which the channel does not conduct
-    GAIN = 1.3e-7  # amperes per volt squared
-    LEAK = 1e-12  # amperes of gate current per volt
+    FET = FetModel()  # the transistor's true values; set ``meter.FET`` to change them
     IS = 1e-14  # amperes: the diode's saturation current, about its reverse current
     N = 1.0  # the diode's ideality factor, 1 for an ideal silicon junction
     VT = 0.02585  # volts: thermal voltage near 300 K
@@ -397,6 +400,7 @@ class SimSourceMeter(_kinds.SourceMeter):
         self.history = []
         self._noise = noise
         self._random = random.Random(seed)
+        self._rising = True  # the gate's last step direction, which picks the threshold
 
     def connect(self, address=None):
         return None
@@ -416,22 +420,31 @@ class SimSourceMeter(_kinds.SourceMeter):
 
     def set_voltage(self, channel, volts):
         volts = float(volts)
-        self.voltages[self._channel(channel)] = volts
+        if self._channel(channel) == "a":
+            if volts > self.voltages["a"]:
+                self._rising = True
+            elif volts < self.voltages["a"]:
+                self._rising = False
+        self.voltages[channel] = volts
         self.history.append((channel, volts))
 
     def measure_voltage(self, channel):
         return self.voltages[self._channel(channel)]
 
     def measure_current(self, channel):
+        fet = self.FET
         if self._channel(channel) == "a":
-            current = self.LEAK * self.voltages["a"]
+            current = gate_current(fet, self.voltages["a"])
         elif channel == "c":
             current = self._diode(self.voltages["c"])
         else:
-            overdrive = max(self.voltages["a"] - self.THRESHOLD, 0.0)
-            current = self.GAIN * overdrive**2 * math.tanh(self.voltages["b"] / 0.5)
+            vth = fet.polarity * (fet.vth_forward if self._rising else fet.vth_backward)
+            current = drain_current(fet, self.voltages["a"], self.voltages["b"], vth)
         if self._noise:
-            current += self._random.gauss(0.0, self._noise)
+            if channel == "c":
+                current += self._random.gauss(0.0, self._noise)
+            else:  # the transistor's noise is relative to its current
+                current *= 1.0 + self._random.gauss(0.0, fet.noise)
         return float(current)
 
     def _diode(self, volts):

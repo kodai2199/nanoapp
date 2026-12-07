@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.item_walk import checked, walk, within
+from tests.item_walk import address_of, walk, within
 
 ROOT = Path(__file__).resolve().parent.parent
 QML_DIR = ROOT / "src" / "nanoapp" / "qml" / "NanoApp"
@@ -709,21 +709,24 @@ MIN_WIDTH = 720
 SPACINGS = [100, 160]
 
 
+def _unseen(item: Any) -> bool:
+    """Hidden, transparent, or the focus ring."""
+    return (
+        not item.isVisible() or item.opacity() == 0 or item.objectName() == "focusRing"
+    )
+
+
 def paints_outside(root: Any) -> list[str]:
     """What is wrong with the items under `root`: painted outside it, or text with no room."""
     from PySide6.QtCore import QRectF
 
     problems = []
-    stack = list(root.childItems())
-    while stack:
-        item = checked(stack.pop(), "an item to check")
-        if (
-            not item.isVisible()
-            or item.opacity() == 0
-            or item.objectName() == "focusRing"
-        ):
-            continue  # the focus ring is meant to sit just outside its control
-        stack.extend(item.childItems())
+    top = address_of(root)
+    # the focus ring is meant to sit just outside its control; `root` itself is not checked
+    items = walk(
+        root, "an item to check", lambda i: address_of(i) != top and _unseen(i)
+    )
+    for item in (found for found in items if address_of(found) != top):
         width, height = item.width(), item.height()
         text = item.property("text")
         shown_text = (

@@ -91,7 +91,9 @@ def _live(item: Any) -> bool:
     return shiboken6.isValid(item) and isinstance(item, QQuickItem)
 
 
-def _walk_once(root: Any, where: str, final: bool) -> list[Any]:
+def _walk_once(
+    root: Any, where: str, final: bool, prune: Callable[[Any], bool] | None
+) -> list[Any]:
     found = []
     stack = [root]
     while stack:
@@ -100,13 +102,18 @@ def _walk_once(root: Any, where: str, final: bool) -> list[Any]:
             if not final:
                 raise _Stale(item)
             checked(item, where)  # fails the test, saying what it found
+        if prune is not None and prune(item):
+            continue  # neither it nor anything below it
         stack.extend(item.childItems())
         found.append(item)
     return found
 
 
-def walk(root: Any, where: str = "") -> Iterator[Any]:
-    """`root` and every item below it, each checked; depth first, last child first.
+def walk(
+    root: Any, where: str = "", prune: Callable[[Any], bool] | None = None
+) -> Iterator[Any]:
+    """`root` and every item below it, each checked; depth first, last child first. An item
+    for which `prune(item)` is true is left out with everything below it.
 
     A stale wrapper (a `QMetaObject` of a window that is gone, say) stays in shiboken's table, at
     its address, while anything still refers to it, and a new item at that address comes back as
@@ -117,7 +124,8 @@ def walk(root: Any, where: str = "") -> Iterator[Any]:
     """
     for attempt in range(_WALK_TRIES):
         try:
-            return iter(_walk_once(root, where, final=attempt == _WALK_TRIES - 1))
+            final = attempt == _WALK_TRIES - 1
+            return iter(_walk_once(root, where, final, prune))
         except _Stale as stale:
             try:
                 shiboken6.invalidate(stale.item)

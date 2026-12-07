@@ -13,6 +13,9 @@ RowControl {
 
     property string when
     property string experiment
+    // An analysis record: the experiment cell carries a small mark before its name.
+    property bool analysis: false
+    readonly property int markWidth: Theme.iconTiny + Theme.space1
     // The run's project (a column only in the list of all projects: `showProject`).
     property string projectName
     property bool showProject: false
@@ -48,7 +51,7 @@ RowControl {
     // tag: the column is never narrower, a tag is never cut.
     property real endingNeed: cell.need
     property real endingSingle: cell.widest
-    property real experimentNeed: experimentLabel.implicitWidth
+    property real experimentNeed: experimentLabel.implicitWidth + (analysis ? markWidth : 0)
     // The parameters keep at least their header word, and a little more so that they never vanish.
     readonly property real parametersFloor: !parametersOn ? 0 : showProject ? parametersMinWidth : Math.max(parametersMinWidth, Theme.space7 * 2)
     // In the list of all projects the Parameters column goes first when the others, at their least, do not fit:
@@ -121,13 +124,33 @@ RowControl {
             Layout.preferredWidth: root.whenWidth
             Layout.maximumWidth: root.whenWidth
         }
-        AppLabel {
-            id: experimentLabel
-
-            objectName: "experiment"
-            text: root.experiment
+        Item {
+            implicitHeight: experimentLabel.implicitHeight
             Layout.preferredWidth: root.experimentColumn
             Layout.maximumWidth: root.experimentColumn
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
+
+            Icon {
+                id: analysisMark
+
+                objectName: "analysisMark"
+                visible: root.analysis
+                name: "chart-line"
+                size: Theme.iconTiny
+                color: Theme.textSecondary
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            AppLabel {
+                id: experimentLabel
+
+                objectName: "experiment"
+                text: root.experiment
+                anchors.left: root.analysis ? analysisMark.right : parent.left
+                anchors.leftMargin: root.analysis ? Theme.space1 : 0
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
         AppLabel {
             objectName: "project"

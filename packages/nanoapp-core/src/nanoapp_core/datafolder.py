@@ -189,6 +189,7 @@ class RunSummary:
     in_name: tuple[str, ...] = ()
     duration: float | None = None
     entry: str = ""  # the experiment entry the record names ("" if none)
+    kind: str = "experiment"  # what made the record: "experiment" or "analysis"
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -275,6 +276,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         in_name=_names(record.get("in_name")),
         duration=_seconds(started, ended),
         entry=_entry(found.made_by),
+        kind=found.kind,
     )
 
 

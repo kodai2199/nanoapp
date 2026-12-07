@@ -237,6 +237,7 @@ def _row(
         "project": summary.folder.parent.name,
         "when": summary.started,
         "experiment": in_language(summary.experiment, language),
+        "kind": summary.kind,  # "experiment", or "analysis" (the list marks it)
         "name": summary.name,
         "sample": summary.sample,
         "parameters": ", ".join(

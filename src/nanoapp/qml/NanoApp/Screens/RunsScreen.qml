@@ -49,7 +49,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property real experimentColumn: probe.experimentColumn
     // One row for each kind of ending and each experiment: what the two probes below measure.
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
-    readonly property var experimentKinds: distinct(Runs.rows, row => row.experiment)
+    readonly property var experimentKinds: distinct(Runs.rows, row => row.kind + "|" + row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
     readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || analyseSheet.opened || analyseForm.opened || view.overlayOpen
     readonly property alias editSheet: editSheet
@@ -780,6 +780,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                                 width: list.width
                                 when: RunWords.when(modelData.when)
                                 experiment: modelData.experiment
+                                analysis: modelData.kind === "analysis"
                                 showProject: root.all
                                 projectName: modelData.project
                                 projectWidth: root.projectColumn
@@ -964,6 +965,7 @@ parametersOn: probe.parametersFit
                     required property var modelData
 
                     text: modelData.experiment
+                    leftPadding: modelData.kind === "analysis" ? Theme.iconTiny + Theme.space1 : 0
                 }
             }
         }

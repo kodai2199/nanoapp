@@ -63,6 +63,7 @@ def test_a_row_has_every_field(rig) -> None:
         "project": "g",
         "when": stamp(0),
         "experiment": "Transfer curve",
+        "kind": "experiment",
         "name": "S12",
         "sample": "chip 4",
         "parameters": "vds = 0.1 V, n = 3",

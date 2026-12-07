@@ -184,18 +184,31 @@ BATCHES = 100
 BATCH = 1000
 
 
-def run_f11(shown: Any, feed: PlotFeed) -> float:
-    """Append 100,000 points as a run sends them; the worst update on the GUI thread, in ms.
+F11_CPU_MS = (
+    50  # the GUI thread computing: its own CPU time, which a busy runner cannot inflate
+)
+F11_WALL_MS = 250  # the GUI thread blocked (a lock, a read): wall time, wide for a descheduled runner
 
-    Measured in the thread's own CPU time, not the wall clock: a busy shared runner descheduling
-    the process mid-update would otherwise count as the app holding the thread."""
+
+def run_f11(shown: Any, feed: PlotFeed) -> tuple[float, float]:
+    """Append 100,000 points as a run sends them; the worst update on the GUI thread, in ms:
+    (CPU time, wall time).
+
+    The CPU time is the 50 ms bound: a busy shared runner descheduling the process mid-update
+    would count as the app holding the thread on the wall clock. A thread that blocks without
+    computing shows only on the wall clock, so that has its own, wider bound."""
     from PySide6.QtCore import QThread
     from PySide6.QtGui import QGuiApplication
 
-    def cpu_ms(begin: int) -> float:
-        return (time.thread_time_ns() - begin) / 1e6
+    worst = worst_wall = 0.0
 
-    worst = 0.0
+    def timed(update: Any) -> None:
+        nonlocal worst, worst_wall
+        cpu, wall = time.thread_time_ns(), time.perf_counter_ns()
+        update()
+        worst = max(worst, (time.thread_time_ns() - cpu) / 1e6)
+        worst_wall = max(worst_wall, (time.perf_counter_ns() - wall) / 1e6)
+
     for batch in range(BATCHES):
         start = batch * BATCH
         xs = [(start + i) / (BATCHES * BATCH) for i in range(BATCH)]
@@ -203,21 +216,15 @@ def run_f11(shown: Any, feed: PlotFeed) -> float:
             1e-6 * math.sin((start + i) / 4000) * (1 + (start + i) % 7 / 50)
             for i in range(BATCH)
         ]
-        began = time.thread_time_ns()
-        feed.append(xs, ys)
-        worst = max(worst, cpu_ms(began))
+        timed(lambda: feed.append(xs, ys))
         QThread.msleep(11)
-        began = time.thread_time_ns()
-        QGuiApplication.processEvents()  # the timer, the series, the frame
-        worst = max(worst, cpu_ms(began))
+        timed(QGuiApplication.processEvents)  # the timer, the series, the frame
     deadline = time.monotonic() + 5
     while feed.pending:  # the last update, timed the same way
         assert time.monotonic() < deadline, "the last update did not come"
         QThread.msleep(1)
-        began = time.thread_time_ns()
-        QGuiApplication.processEvents()
-        worst = max(worst, cpu_ms(began))
-    return worst
+        timed(QGuiApplication.processEvents)
+    return worst, worst_wall
 
 
 PLOT = """
@@ -235,14 +242,15 @@ def test_f11_a_run_of_100000_points_never_holds_the_gui_thread_50_ms(
         feed = make()
         shown.window.setProperty("feed", feed)
         shown.settle()
-        worst = run_f11(shown, feed)
+        results.append(run_f11(shown, feed))
         assert feed.count == BATCHES * BATCH
-        results.append(worst)
         shown.window.setProperty("feed", None)
-        if results[-1] < 50:
+        if results[-1][0] < F11_CPU_MS and results[-1][1] < F11_WALL_MS:
             break
-    print(f"F11 worst update (ms), per try: {[round(r, 1) for r in results]}")
-    assert min(results) < 50, results
+    print(
+        f"F11 worst update (cpu, wall ms), per try: {[(round(c, 1), round(w, 1)) for c, w in results]}"
+    )
+    assert any(c < F11_CPU_MS and w < F11_WALL_MS for c, w in results), results
 
 
 def test_the_curve_is_drawn_and_log_differs_from_linear(

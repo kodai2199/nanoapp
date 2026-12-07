@@ -115,6 +115,15 @@ def test_analyse_runs_the_analysis_prints_its_rows_and_the_result_folder(
     assert record.raw["name"] == "Mean current · 2 runs"
 
 
+def test_the_output_is_utf_8_whatever_the_console_encoding(env, runs):
+    """A pipe on Windows takes the ANSI code page (cp1252), where the reader
+    of the output decodes UTF-8 and loses all of it: the CLI says UTF-8."""
+    code, out, err = analyse({**env, "PYTHONIOENCODING": "cp1252"}, MEAN, *runs)
+    assert code == 0, err
+    assert out is not None and "Sweep A" in out
+    assert read_record(result_folder(out)).raw["name"] == "Mean current · 2 runs"
+
+
 def test_set_map_and_name_reach_the_analysis(env, runs):
     code, out, err = analyse(
         env,

@@ -52,7 +52,7 @@ class Set:
 def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
     """A run folder: just a ``run.json`` with a start time, as the core reads it."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / "run.json", {"format": 1, "started": started, "state": "done"})
+    write_json(folder / "run.json", {"format": 2, "started": started, "state": "done"})
     return folder
 
 

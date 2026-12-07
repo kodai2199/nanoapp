@@ -29,6 +29,8 @@ from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.bench import Bench, BenchError
 from nanoapp_core.instruments import State
 from nanoapp_core.plugins import PluginNotFound
+from nanoapp_core.record import Bench as RecordBench
+from nanoapp_core.record import RecordFormatError, read_record
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runstate import RunState
 from nanoapp_core.settings import instruments_path
@@ -44,7 +46,7 @@ from nanoapp_core.runner import (
     _channel_text,
     _offered,
 )
-from nanoapp_core.table import RecordFormatError, StoredRun, open_run
+from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import User, DataFolder
 
 
@@ -929,7 +931,9 @@ def _open(folder) -> StoredRun:
 def _show(folder) -> int:
     run = _open(folder)
     record = run.record
-    experiment = record.get("experiment") or {}
+    found = read_record(record)
+    experiment = found.made_by
+    bench = found.source if isinstance(found.source, RecordBench) else RecordBench()
     user = record.get("user") or {}
     out = []
 
@@ -952,13 +956,13 @@ def _show(folder) -> int:
         unit = f" {item['unit']}" if item.get("unit") else ""
         out.append(f"  {item['name']} = {item.get('value')}{unit}")
     line("roles", "")
-    for item in record.get("roles") or ():
+    for item in bench.roles:
         where = item["instrument"] + (
             f":{item['channel']}" if item.get("channel") else ""
         )
         out.append(f"  {item['name']} ({item['kind']}): {where}")
     line("instruments", "")
-    for item in record.get("instruments") or ():
+    for item in bench.instruments:
         identity = item.get("identity") or "identity not read"
         out.append(
             f"  {item['name']}: {item['plugin']} {item.get('version') or ''}, "
@@ -969,11 +973,11 @@ def _show(folder) -> int:
     line("state", record.get("state"))
     if record.get("state") == "interrupted":
         out.append("interrupted: the app stopped before it ended")
-    safe = record.get("safe")
+    safe = bench.safe
     if safe is True:
         line("safe", "yes: the instruments were left at their safe state")
     elif safe is False:
-        why = "; ".join(_one_line(x) for x in record.get("not_safe") or ())
+        why = "; ".join(_one_line(x) for x in bench.not_safe)
         line("safe", f"NO: {why or 'the instruments were not made safe'}")
     else:
         line("safe", "not known")

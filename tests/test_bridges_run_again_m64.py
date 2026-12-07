@@ -171,9 +171,9 @@ def _with_roles(project: Any, name: str, rows: list | None) -> Path:
     )
     record = read_json(folder / "run.json")
     if rows is None:
-        record.pop("roles", None)
+        record["source"]["bench"].pop("roles", None)
     else:
-        record["roles"] = rows
+        record["source"]["bench"]["roles"] = rows
     write_json(folder / "run.json", record)
     return folder
 

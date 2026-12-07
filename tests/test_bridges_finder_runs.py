@@ -46,7 +46,7 @@ def put_run(
     record = read_json(run / RUN_FILE)
     record.update(name=name, sample=sample)
     if experiment:
-        record["experiment"] = {"plugin": "p", "name": experiment}
+        record["made_by"] = {"kind": "experiment", "plugin": "p", "name": experiment}
     write_json(run / RUN_FILE, record)
     return run
 
@@ -99,7 +99,8 @@ def test_the_title_skips_empty_parts(found: Set) -> None:
 def test_the_experiment_is_shown_in_the_language_of_the_app(found: Set) -> None:
     folder = found.context.data_folder.path / "Anna" / "Tubes" / "t1"
     record = read_json(folder / RUN_FILE)
-    record["experiment"] = {
+    record["made_by"] = {
+        "kind": "experiment",
         "plugin": "p",
         "name": {"en": "Tube sweep", "it": "Scansione"},
     }

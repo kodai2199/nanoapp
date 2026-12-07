@@ -53,14 +53,19 @@ def record_of(
     entry: str = "scenarios:scenarios:tagged",
 ) -> dict[str, Any]:
     """A record with the fields the runner writes (what the core's tests and its writer know)."""
-    return {
+    record = {
         "run": f"id-{started}",
         "name": name,
         "sample": sample,
         "notes": notes,
         "user": {"folder": "u", "name": "u"},
         "project": PROJECT,
-        "experiment": {"plugin": "scenarios", "entry": entry, "name": experiment},
+        "made_by": {
+            "kind": "experiment",
+            "plugin": "scenarios",
+            "entry": entry,
+            "name": experiment,
+        },
         "parameters": [{"name": n, "value": v, "unit": u} for n, v, u in parameters],
         "roles": [
             {"name": "gate", "role": "SourceMeter", "instrument": "m", "channel": "a"},
@@ -92,12 +97,26 @@ def record_of(
         if no_limits
         else None,
     }
+    bench = {
+        key: record.pop(key)
+        for key in (
+            "roles",
+            "started_held",
+            "instruments",
+            "safe",
+            "not_safe",
+            "no_limits",
+        )
+        if key in record
+    }
+    record["source"] = {"bench": bench}
+    return record
 
 
 def quick_run(folder: Path, **fields: Any) -> Path:
     """Only `run.json`: what the list reads."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / "run.json", {"format": 1, "points": 0, **record_of(**fields)})
+    write_json(folder / "run.json", {"format": 2, "points": 0, **record_of(**fields)})
     return folder
 
 

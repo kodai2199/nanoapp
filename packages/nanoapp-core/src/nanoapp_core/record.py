@@ -8,11 +8,13 @@ import os
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-RECORD_FORMAT = 1
+RECORD_FORMAT = 2
+SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"
@@ -71,6 +73,225 @@ def read_json(path: Path) -> dict:
     """Read a JSON file written by ``write_json``."""
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+# The record as the rest of the program reads it: the common part, and one source block.
+
+_BENCH_KEYS = (
+    "roles",
+    "started_held",
+    "instruments",
+    "safe",
+    "not_safe",
+    "no_limits",
+)
+
+
+def _list(value: object) -> list:
+    return list(value) if isinstance(value, (list, tuple)) else []
+
+
+@dataclass(frozen=True)
+class Bench:
+    """Where an experiment's data came from: the bench it ran on (`source.bench`)."""
+
+    roles: list = field(default_factory=list)
+    started_held: list = field(default_factory=list)
+    instruments: list = field(default_factory=list)
+    safe: bool | None = None
+    not_safe: list = field(default_factory=list)
+    no_limits: Mapping | None = None
+
+    @classmethod
+    def from_json(cls, data: object) -> Bench:
+        data = data if isinstance(data, Mapping) else {}
+        safe = data.get("safe")
+        no_limits = data.get("no_limits")
+        return cls(
+            roles=_list(data.get("roles")),
+            started_held=_list(data.get("started_held")),
+            instruments=_list(data.get("instruments")),
+            safe=safe if isinstance(safe, bool) else None,
+            not_safe=_list(data.get("not_safe")),
+            no_limits=no_limits if isinstance(no_limits, Mapping) else None,
+        )
+
+    def to_json(self) -> dict:
+        return {key: getattr(self, key) for key in _BENCH_KEYS}
+
+    @property
+    def simulated(self) -> bool:
+        """Whether any instrument only pretended (older records say nothing)."""
+        return any(
+            isinstance(item, Mapping) and item.get("simulated") is True
+            for item in self.instruments
+        )
+
+    @property
+    def unlimited(self) -> tuple[str, ...]:
+        """The instruments the run accepted without limits."""
+        found = self.no_limits.get("instruments") if self.no_limits else None
+        return tuple(str(item) for item in _list(found))
+
+
+@dataclass(frozen=True)
+class Input:
+    """One run an analysis read: its id, name, folder (relative to the project) and
+    which of its columns stood for each name the analysis asked for."""
+
+    run: str
+    name: str
+    folder: str
+    columns: dict[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_json(cls, data: Mapping) -> Input:
+        columns = data.get("columns")
+        return cls(
+            run=str(data.get("run") or ""),
+            name=str(data.get("name") or ""),
+            folder=str(data.get("folder") or ""),
+            columns=(
+                {str(k): str(v) for k, v in columns.items()}
+                if isinstance(columns, Mapping)
+                else {}
+            ),
+        )
+
+    def to_json(self) -> dict:
+        return {
+            "run": self.run,
+            "name": self.name,
+            "folder": self.folder,
+            "columns": dict(self.columns),
+        }
+
+
+@dataclass(frozen=True)
+class Inputs:
+    """Where an analysis's data came from: the runs it read (`source.inputs`)."""
+
+    items: tuple[Input, ...] = ()
+
+    @classmethod
+    def from_json(cls, data: object) -> Inputs:
+        return cls(
+            tuple(
+                Input.from_json(item)
+                for item in _list(data)
+                if isinstance(item, Mapping)
+            )
+        )
+
+    def to_json(self) -> list[dict]:
+        return [item.to_json() for item in self.items]
+
+
+def bench_changed(record: Mapping, **fields: object) -> dict:
+    """The `source` block of a bench record with `fields` of the bench replaced."""
+    source = record.get("source")
+    bench = source.get("bench") if isinstance(source, Mapping) else None
+    return {"bench": {**(bench or Bench().to_json()), **fields}}
+
+
+@dataclass(frozen=True)
+class Record:
+    """A run's record, in format 2. The common part is read the same
+    way for every kind; `source` is a `Bench` or an `Inputs` and only the few places that
+    show it should ask. `raw` is the format-2 dict, to write back or to read other keys."""
+
+    raw: dict
+    source: Bench | Inputs
+
+    def get(self, key: str, default: object = None) -> object:
+        return self.raw.get(key, default)
+
+    @property
+    def made_by(self) -> dict:
+        found = self.raw.get("made_by")
+        return found if isinstance(found, dict) else {}
+
+    @property
+    def kind(self) -> str:
+        """`experiment` or `analysis`."""
+        return str(self.made_by.get("kind") or "experiment")
+
+    @property
+    def user(self) -> dict:
+        found = self.raw.get("user")
+        return found if isinstance(found, dict) else {}
+
+    @property
+    def parameters(self) -> list:
+        return _list(self.raw.get("parameters"))
+
+    @property
+    def in_name(self) -> list:
+        return _list(self.raw.get("in_name"))
+
+    # What a list or a search may say of any run, whatever its source.
+
+    @property
+    def simulated(self) -> bool:
+        return isinstance(self.source, Bench) and self.source.simulated
+
+    @property
+    def safe(self) -> bool | None:
+        return self.source.safe if isinstance(self.source, Bench) else None
+
+    @property
+    def not_safe(self) -> tuple[str, ...]:
+        if isinstance(self.source, Bench):
+            return tuple(str(item) for item in self.source.not_safe)
+        return ()
+
+    @property
+    def unlimited(self) -> tuple[str, ...]:
+        return self.source.unlimited if isinstance(self.source, Bench) else ()
+
+
+class RecordFormatError(ValueError):
+    """The record is not in the format this version reads (``found`` is the format it says)."""
+
+    def __init__(self, found: object) -> None:
+        self.found = found
+        if isinstance(found, int) and found > RECORD_FORMAT:
+            text = (
+                f"This run was saved by a newer NanoApp (record format {found}); "
+                f"this version reads format {RECORD_FORMAT}. Update NanoApp to open it."
+            )
+        else:
+            text = (
+                "This run was written by an older development version of NanoApp "
+                f"(record format {found if found is not None else 'unknown'}); "
+                f"this version reads format {RECORD_FORMAT} only."
+            )
+        super().__init__(text)
+
+
+def check_format(data: Mapping) -> None:
+    """RecordFormatError unless `data` is a record in the current format."""
+    found = data.get("format")
+    if found != RECORD_FORMAT or isinstance(found, bool):
+        raise RecordFormatError(found)
+
+
+def read_record(source: Path | str | Mapping) -> Record:
+    """The record in a run folder, or an already read `run.json` dict.
+    ValueError if it is not a JSON object; RecordFormatError if its format is not 2."""
+    data = source if isinstance(source, Mapping) else read_json(Path(source) / RUN_FILE)
+    if not isinstance(data, Mapping):
+        raise ValueError("not a JSON object")
+    check_format(data)
+    raw = dict(data)
+    block = raw.get("source")
+    if isinstance(block, Mapping) and "inputs" in block:
+        found: Bench | Inputs = Inputs.from_json(block["inputs"])
+    else:
+        found = Bench.from_json(
+            block.get("bench") if isinstance(block, Mapping) else None
+        )
+    return Record(raw, found)
 
 
 def _read_lines(path: Path) -> tuple[list[dict], bool]:

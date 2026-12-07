@@ -496,7 +496,7 @@ def _build_sample(
                 run = folder / f"run-{number + 1}"
                 run.mkdir()
                 write_json(
-                    run / "run.json", {"format": 1, "started": started, "state": "done"}
+                    run / "run.json", {"format": 2, "started": started, "state": "done"}
                 )
 
 

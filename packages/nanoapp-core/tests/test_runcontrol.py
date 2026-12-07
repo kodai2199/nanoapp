@@ -821,7 +821,9 @@ def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
     result = run_to_the_end(b, tagged())
     assert result.state is RunState.DONE
     assert b.rc.view().no_limits == ("drain",)
-    assert record.read_json(result.folder / "run.json")["no_limits"]["instruments"]
+    assert record.read_json(result.folder / "run.json")["source"]["bench"]["no_limits"][
+        "instruments"
+    ]
 
 
 def test_an_output_that_is_not_zero_refuses_the_start(make_rig, tmp_path, control):

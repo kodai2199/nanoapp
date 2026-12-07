@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from nanoapp_core.record import RECORD_FORMAT, read_json, write_json
+from nanoapp_core.record import SETTINGS_FORMAT, read_json, write_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
@@ -246,7 +246,7 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     keep_damaged_copy(folder)  # what is about to be replaced is not lost
     data = {
-        "format": RECORD_FORMAT,
+        "format": SETTINGS_FORMAT,
         "data_folder": None
         if settings.data_folder is None
         else str(settings.data_folder),

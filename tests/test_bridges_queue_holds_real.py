@@ -95,14 +95,14 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     assert not queue.on and queue.waiting == 1 and not run.busy
     at_zero(bench)
     (first,) = records(run)  # the second run never started
-    assert first["state"] == "aborted" and first["safe"] is True
-    assert first["not_safe"] == []
+    assert first["state"] == "aborted" and first["source"]["bench"]["safe"] is True
+    assert first["source"]["bench"]["not_safe"] == []
 
     queue.proceed()
     until(lambda: ended == ["aborted", "done"], timeout=60, what="the second run")
     until(lambda: not queue.on and not queue.held, what="the queue over")
     assert queue.waiting == 0 and run.points == 3
-    states = [(r["state"], r["safe"]) for r in records(run)]
+    states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
     assert states == [("aborted", True), ("done", True)]
     at_zero(bench)
     finish(qs, pids)
@@ -130,12 +130,14 @@ def test_a_hold_point_holds_the_real_queue_and_continue_goes_on(
     assert ended == ["done"] and not queue.on and queue.waiting == 1
     at_zero(bench)
     (first,) = records(run)  # the second run waits
-    assert (first["state"], first["safe"]) == ("done", True)
+    assert (first["state"], first["source"]["bench"]["safe"]) == ("done", True)
     queue.proceed()
     until(lambda: ended == ["done", "done"], timeout=60, what="the second run")
     until(lambda: not queue.on and not queue.held, what="the queue over")
     assert queue.waiting == 0
-    assert [(r["state"], r["safe"]) for r in records(run)] == [("done", True)] * 2
+    assert [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)] == [
+        ("done", True)
+    ] * 2
     at_zero(bench)
     finish(qs, pids)
 
@@ -159,7 +161,9 @@ def test_refused_holds_an_entry_the_bench_cannot_take_with_its_blocker(
     assert "stage" in held["blockers"][0]["detail"] and held["problems"] == {}
     assert ended == ["done"] and not queue.on and queue.waiting == 1
     at_zero(bench)
-    assert [(r["state"], r["safe"]) for r in records(run)] == [("done", True)]
+    assert [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)] == [
+        ("done", True)
+    ]
 
     # Continue looks at the bench again: still refused, and nothing is dropped
     queue.proceed()
@@ -191,7 +195,11 @@ def test_failed_holds_after_a_run_that_raised_and_keeps_its_points(
     assert run.result["safe"] is True and run.points == 1  # the first point is kept
     at_zero(bench)
     (record,) = records(run)  # the second run never started
-    assert (record["state"], record["safe"], record["not_safe"]) == (
+    assert (
+        record["state"],
+        record["source"]["bench"]["safe"],
+        record["source"]["bench"]["not_safe"],
+    ) == (
         "failed",
         True,
         [],
@@ -249,8 +257,8 @@ def test_not_safe_holds_when_the_meter_cannot_be_zeroed_and_says_so(
     assert ended == ["failed"] and not queue.on and queue.waiting == 1
     assert run.result["safe"] is False and len(queue.held["notSafe"]) >= 1
     (record,) = records(run)  # the second run never started
-    assert (record["state"], record["safe"]) == ("failed", False)
-    assert record["not_safe"] == list(queue.held["notSafe"])
+    assert (record["state"], record["source"]["bench"]["safe"]) == ("failed", False)
+    assert record["source"]["bench"]["not_safe"] == list(queue.held["notSafe"])
     until(lambda: bench.notSafe, what="the bench tells it")
     meter.set_flags(directory)  # the meter works again: put it right for the exit
     finish(qs, pids)

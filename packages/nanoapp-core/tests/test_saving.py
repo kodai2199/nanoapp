@@ -102,27 +102,38 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
 
     points = emitted(rig)
     assert len(points) == 5
-    assert record["run"] == result.run and record["format"] == 1
+    assert record["run"] == result.run and record["format"] == 2
+    # the bench keys are in `source.bench` only, and `experiment` is `made_by`
+    assert set(record["source"]) == {"bench"}
+    assert set(record["source"]["bench"]) == {
+        "roles",
+        "started_held",
+        "instruments",
+        "safe",
+        "not_safe",
+        "no_limits",
+    }
+    assert not {"experiment", "roles", "instruments", "safe", "no_limits"} & set(record)
     assert (record["name"], record["sample"], record["notes"]) == (
         "S12",
         "chip 4",
         "first try",
     )
     assert record["user"] == USER and record["project"] == "Graphene FETs"
-    experiment = record["experiment"]
+    experiment = record["made_by"]
     assert (experiment["plugin"], experiment["entry"]) == (
         "scenarios",
         "scenarios:tagged",
     )
     assert experiment["name"] == "Tagged" and experiment["version"] == "0.1.0"
-    assert experiment["sdk"]
+    assert experiment["sdk"] and experiment["kind"] == "experiment"
     assert record["parameters"] == [
         {"name": "start", "value": 0.0, "unit": "V"},
         {"name": "stop", "value": 2.0, "unit": "V"},
         {"name": "step", "value": 0.5, "unit": "V"},
         {"name": "drain_v", "value": 0.25, "unit": "V"},
     ]
-    assert record["roles"] == [
+    assert record["source"]["bench"]["roles"] == [
         {
             "name": name,
             "kind": "SourceMeter",
@@ -135,7 +146,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
         }
         for name, channel in (("gate", "a"), ("drain", "b"))
     ]
-    (instrument,) = record["instruments"]
+    (instrument,) = record["source"]["bench"]["instruments"]
     assert instrument["name"] == "m" and instrument["plugin"] == "file-source-meter"
     assert instrument["address"] == str(tmp_path / "m")
     assert instrument["identity"] and instrument["sdk"] and instrument["version"]
@@ -148,8 +159,11 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     ]
     assert record["plots"] == [["vg", "i"]] and record["in_name"] == ["drain_v"]
     assert record["started"] <= record["ended"] and record["offset"]
-    assert record["safe"] is True and record["not_safe"] == []
-    assert record["error"] is None and record["no_limits"] is None
+    assert (
+        record["source"]["bench"]["safe"] is True
+        and record["source"]["bench"]["not_safe"] == []
+    )
+    assert record["error"] is None and record["source"]["bench"]["no_limits"] is None
     assert record["points"] == 5
     assert set(record["app"]) == {"core", "system", "python"}
 
@@ -179,7 +193,7 @@ def test_a_stopped_run_is_saved_as_aborted(make, tmp_path):
     result = rig.finish()
     assert result.state is RunState.ABORTED and result.safe
     run = saved(rig, result)
-    assert run.record["safe"] is True and run.record["error"] is None
+    assert run.record["source"]["bench"]["safe"] is True and run.record["error"] is None
     assert run.table().to_pylist() == emitted(rig)
     assert 1 <= run.record["points"] < 21
     assert "State: stopping" in lines(run) and "State: aborted" in lines(run)
@@ -235,7 +249,10 @@ def test_a_driver_killed_mid_run_is_saved_with_its_recovery(make, tmp_path):
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe
     run = saved(rig, result)
-    assert run.record["safe"] is True and run.record["not_safe"] == []
+    assert (
+        run.record["source"]["bench"]["safe"] is True
+        and run.record["source"]["bench"]["not_safe"] == []
+    )
     core = lines(run, "core")
     assert any(m.startswith("m stopped answering: ") for m in core), core
     assert "m was started again and reconnected" in core
@@ -253,8 +270,11 @@ def test_an_instrument_not_made_safe_is_saved_as_not_safe(make, tmp_path):
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe is False
     run = saved(rig, result)
-    assert run.record["safe"] is False
-    assert run.record["not_safe"] == list(result.not_safe) and len(result.not_safe) == 1
+    assert run.record["source"]["bench"]["safe"] is False
+    assert (
+        run.record["source"]["bench"]["not_safe"] == list(result.not_safe)
+        and len(result.not_safe) == 1
+    )
     assert result.not_safe[0] in lines(run, "core")
 
 
@@ -270,8 +290,8 @@ def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
     assert result.state is RunState.FAILED and result.safe is False
     assert len(result.not_safe) >= 1
     run = saved(rig, result)  # its record says the state the run ended in
-    assert run.record["safe"] is False
-    assert run.record["not_safe"] == list(result.not_safe)
+    assert run.record["source"]["bench"]["safe"] is False
+    assert run.record["source"]["bench"]["not_safe"] == list(result.not_safe)
     assert result.not_safe[0].startswith("gate (m:a): ")
 
 
@@ -309,7 +329,7 @@ def test_a_run_without_limits_says_so_in_its_record_and_log(make, tmp_path):
     result = rig.run(exp("sweep"), save=target(tmp_path), accept_no_limits=True)
     assert result.state is RunState.DONE
     run = saved(rig, result)
-    no_limits = run.record["no_limits"]
+    no_limits = run.record["source"]["bench"]["no_limits"]
     assert no_limits["instruments"] == ["m:a", "m:b"]
     assert no_limits["accepted"] and "responsibility" in no_limits["text"]
     (warning,) = [line for line in run.log() if line["level"] == "warning"]
@@ -343,7 +363,7 @@ def test_a_limit_the_driver_refuses_leaves_a_failed_record(make, tmp_path):
         rig.runner.start(exp("sweep"), save=target(tmp_path))
     run = table.open_run(rig.runner.run_folder())
     assert run.record["state"] == "failed" and "bogus" in run.record["error"]
-    assert run.record["safe"] is True
+    assert run.record["source"]["bench"]["safe"] is True
     assert lines(run, level="error") == [run.record["error"]]
     assert filemeter.voltages(tmp_path / "m") == []
 
@@ -410,7 +430,10 @@ def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):
         for e in rig.of_kind("log")
     )
     run = saved(rig, result)
-    assert run.record["error"] == result.error and run.record["safe"] is True
+    assert (
+        run.record["error"] == result.error
+        and run.record["source"]["bench"]["safe"] is True
+    )
     assert run.table().to_pylist() == emitted(rig)[: sum(batches[:2])]
     assert lines(run, level="error") == [result.error]
     directory = tmp_path / "m"

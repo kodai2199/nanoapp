@@ -52,7 +52,7 @@ def make(folder: Path, *, points=POINTS, plots=(("vg", "ids"),), end=True) -> St
     record = {
         "run": "r1",
         "name": "S12",
-        "experiment": {"name": "Transfer curve"},
+        "made_by": {"kind": "experiment", "name": "Transfer curve"},
         "columns": COLUMNS,
         "plots": [list(p) for p in plots],
         "started": STARTED,

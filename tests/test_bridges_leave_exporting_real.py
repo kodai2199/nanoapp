@@ -67,8 +67,11 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
 
     # the record is whole already; the exports finish in the background and are not dropped
     record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    assert record["state"] == "done" and record["safe"] is True
-    assert record["not_safe"] == [] and not (folder / "points.jsonl").exists()
+    assert record["state"] == "done" and record["source"]["bench"]["safe"] is True
+    assert (
+        record["source"]["bench"]["not_safe"] == []
+        and not (folder / "points.jsonl").exists()
+    )
     assert not list((folder / "exports").glob("*.csv"))
     gate.set()
     until(

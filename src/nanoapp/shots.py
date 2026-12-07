@@ -85,7 +85,11 @@ VIEWS: dict[str, View | AppView] = {
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
+    "section-menu": AppView(
+        "full", ("enter", "focus:experimentsRow", "menu"), "menu", section="overview"
+    ),
     "settings": AppView("full", ("ctrl+,",), "settingsSheet"),
+    "settings-landing": AppView("full", ("ctrl+,",), "settingsSheet"),
     "help": AppView("full", ("f1",), "helpSheet"),
     "help-project": AppView("full", ("enter", "f1"), "helpSheet", bench="ready"),
     "new-project": AppView(

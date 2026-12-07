@@ -3166,6 +3166,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Open this when a project opens</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All projects</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3705,6 +3713,10 @@
     </message>
     <message>
         <source>Overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Section menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4915,6 +4927,30 @@
     </message>
     <message>
         <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When a project opens</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The section I left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

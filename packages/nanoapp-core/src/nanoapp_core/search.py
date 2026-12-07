@@ -254,6 +254,7 @@ class Search:
         for wake in wakes:
             wake.set()
         for worker in workers:
+            worker.refuse_start()  # one still about to launch must not
             worker.kill()
         self._finish()
 

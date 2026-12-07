@@ -1,4 +1,4 @@
-"""M6.4 D4: protocol 3, the experiment worker's ``form`` and ``confirm`` requests.
+"""The experiment worker's ``form`` and ``confirm`` requests.
 
 A real worker and a test playing the app core over pipes, as ``test_worker_form.py`` does.
 Waits are on events (5 s at most).
@@ -144,7 +144,7 @@ class Core:
 
 @pytest.fixture
 def start(tmp_path):
-    (tmp_path / "p3_plugin.py").write_text(PLUGIN, encoding="utf-8")
+    (tmp_path / "form_plugin.py").write_text(PLUGIN, encoding="utf-8")
     (tmp_path / "p3_plain.py").write_text(PLAIN, encoding="utf-8")
     cores = []
 
@@ -167,18 +167,17 @@ def pick(channel, **settings):
 GOOD = {"sources": [pick("A:1"), pick("A:2")], "gate": pick("B:1")}
 
 
-def test_the_protocol_is_4():
-    assert _protocol.PROTOCOL == 4
+def test_the_protocol_describes_form_and_confirm():
     assert "form" in _protocol.__doc__ and "confirm" in _protocol.__doc__
 
 
-def test_the_hello_says_protocol_4(start):
-    core = start("p3_plugin:rich")
-    assert core.wait_notice("hello")["protocol"] == 4
+def test_the_hello_says_the_protocol(start):
+    core = start("form_plugin:rich")
+    assert core.wait_notice("hello")["protocol"] == _protocol.PROTOCOL
 
 
 def test_form_returns_no_problems_and_the_layout(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={}, roles=GOOD)
     assert reply["problems"] == []
     assert [c["name"] for c in reply["layout"]["columns"]] == ["x", "y"]
@@ -187,7 +186,7 @@ def test_form_returns_no_problems_and_the_layout(start):
 
 
 def test_form_returns_the_check_problems_in_order_with_language_dicts(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     roles = {"sources": [pick("A:1"), pick("A:1")], "gate": pick("B:1")}
     reply = core.request("form", params={"top": 0.5}, roles=roles)
     assert reply["problems"] == [
@@ -201,7 +200,7 @@ def test_form_returns_the_check_problems_in_order_with_language_dicts(start):
 
 
 def test_form_answers_before_during_and_without_a_start(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     assert core.request("form", params={}, roles=GOOD)["problems"] == []
     core.request("start", run=1, params={}, roles=GOOD)
     core.wait_notice("run.state", state="done")
@@ -215,7 +214,7 @@ def test_form_without_check_or_layout_is_empty(start):
 
 
 def test_a_parameter_out_of_range_is_a_problem_on_its_field(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={"top": 99}, roles=GOOD)
     assert reply["layout"] is None and "error" not in reply
     assert [p["field"] for p in reply["problems"]] == ["top"]
@@ -223,68 +222,68 @@ def test_a_parameter_out_of_range_is_a_problem_on_its_field(start):
 
 
 def test_an_unknown_parameter_is_a_problem_on_that_name(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={"nope": 1}, roles=GOOD)
     assert [p["field"] for p in reply["problems"]] == ["nope"]
 
 
 def test_a_missing_required_role_is_a_problem_on_the_role(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={}, roles={"sources": [pick("A:1")]})
     assert [p["field"] for p in reply["problems"]] == ["gate"]
 
 
 def test_a_list_role_over_its_maximum_is_a_problem_on_the_role(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     roles = {**GOOD, "sources": [pick(f"A:{i}") for i in range(4)]}
     reply = core.request("form", params={}, roles=roles)
     assert [p["field"] for p in reply["problems"]] == ["sources"]
 
 
 def test_a_setting_out_of_range_is_a_problem_on_the_setting(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     roles = {**GOOD, "sources": [pick("A:1"), pick("A:2", value=99)]}
     reply = core.request("form", params={}, roles=roles)
     assert [p["field"] for p in reply["problems"]] == ["sources[1].value"]
 
 
 def test_an_unknown_setting_is_a_problem_on_the_pick(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     roles = {**GOOD, "sources": [pick("A:1", nope=1)]}
     reply = core.request("form", params={}, roles=roles)
     assert [p["field"] for p in reply["problems"]] == ["sources[0]"]
 
 
 def test_a_malformed_pick_is_a_problem_on_the_role(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={}, roles={**GOOD, "gate": "B:1"})
     assert [p["field"] for p in reply["problems"]] == ["gate"]
 
 
 def test_an_unknown_field_from_check_is_the_plugins_error(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={"wrong": True}, roles=GOOD)
     assert reply["problems"] == [] and reply["layout"] is None
     assert "unknown field 'nowhere'" in reply["error"]["message"]
 
 
 def test_an_exception_in_check_comes_back_with_the_authors_file_and_line(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={"boom": True}, roles=GOOD)
     assert reply["problems"] == [] and reply["layout"] is None
     error = reply["error"]
     assert error["type"] == "RuntimeError" and "boom in check" in error["message"]
-    assert error["file"].endswith("p3_plugin.py") and error["line"] > 0
+    assert error["file"].endswith("form_plugin.py") and error["line"] > 0
 
 
 def test_a_layout_that_is_not_a_layout_is_the_plugins_error(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("form", params={"badlayout": True}, roles=GOOD)
     assert "layout must return Layout" in reply["error"]["message"]
 
 
 def test_confirm_returns_the_lines(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("confirm", params={"top": 3}, roles=GOOD)
     assert reply == {
         "lines": ["Sweep to 3.0 V", {"en": "Two sources", "it": "Due sorgenti"}]
@@ -297,16 +296,16 @@ def test_confirm_without_a_function_has_no_lines(start):
 
 
 def test_an_exception_in_confirm_comes_back_as_an_error(start):
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("confirm", params={"boom": True}, roles=GOOD)
     assert reply["lines"] == []
     assert reply["error"]["type"] == "RuntimeError"
-    assert reply["error"]["file"].endswith("p3_plugin.py")
+    assert reply["error"]["file"].endswith("form_plugin.py")
 
 
 def test_confirm_with_a_bad_parameter_returns_problems_on_fields(start):
     # was an error reply (ParameterError); now the shape ``form`` uses
-    core = start("p3_plugin:rich")
+    core = start("form_plugin:rich")
     reply = core.request("confirm", params={"top": 99}, roles=GOOD)
     assert reply["lines"] == [] and "error" not in reply
     assert [p["field"] for p in reply["problems"]] == ["top"]

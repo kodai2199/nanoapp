@@ -1,4 +1,4 @@
-"""M8 1b: running an analysis: input run objects, ``testing.run``, protocol 4 worker, the CLI.
+"""M8 1b: running an analysis: input run objects, ``testing.run``, the analysis worker, the CLI.
 
 The worker tests start a real worker on a temp plugin and play the app core over pipes; every
 wait is on an event (5 s at most).
@@ -344,21 +344,22 @@ def item(name, vg, ids=None, **more):
     }
 
 
-def test_the_protocol_is_4_and_documents_inputs():
-    assert _protocol.PROTOCOL == 4
+def test_the_protocol_documents_inputs():
     assert "inputs" in _protocol.__doc__ and "analysis" in _protocol.__doc__
 
 
-def test_hello_says_kind_analysis_and_protocol_4(start):
+def test_hello_says_kind_analysis_and_the_protocol(start):
     core = start()
     hello = core.wait_notice("hello")
-    assert hello["kind"] == "analysis" and hello["protocol"] == 4
+    assert hello["kind"] == "analysis" and hello["protocol"] == _protocol.PROTOCOL
 
 
-def test_an_experiment_worker_still_says_experiment(start):
+def test_an_experiment_worker_says_experiment(start):
     core = start("an_plugin:plain")
     assert core.wait_notice("hello")["kind"] == "experiment"
-    assert core.request("start", run="r1", params={"top": 2.0}) == {"started": True}
+    assert core.request("start", run="r1", params={"top": 2.0}, roles={}) == {
+        "started": True
+    }
     assert core.wait_notice("run.state", run="r1")["state"] == "done"
 
 

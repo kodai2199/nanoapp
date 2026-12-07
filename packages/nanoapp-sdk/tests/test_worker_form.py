@@ -264,11 +264,13 @@ def test_an_optional_role_left_out_is_none_and_a_binding_name_may_be_given(start
     assert [c["name"] for c in core.on_call.calls] == ["first"]
 
 
-def test_a_start_without_roles_binds_the_plain_roles_as_a_protocol_2_core_does(start):
+def test_a_start_without_roles_is_refused(start):
     core = start("late")
     core.on_call = Answers()
-    assert core.request("start", run=1, params={}) == {"started": True}
-    assert core.wait_notice("run.state")["state"] == "done"
+    with pytest.raises(RemoteError) as caught:
+        core.request("start", run=1, params={})
+    assert caught.value.type == "ParameterError" and "roles" in caught.value.message
+    assert core.on_call.calls == [] and core.count("run.state") == 0
 
 
 def test_bad_roles_are_refused_before_anything_happens(start):
@@ -300,7 +302,7 @@ def wire(name, data):
 def test_a_file_value_arrives_as_a_file(start):
     core = start("table")
     data = b"1 2 3\n"
-    core.request("start", run=1, params={"voltages": wire("v.csv", data)})
+    core.request("start", run=1, params={"voltages": wire("v.csv", data)}, roles={})
     assert core.wait_notice("run.state")["state"] == "done"
     assert logs_of(core) == [f"v.csv 6 {hashlib.sha256(data).hexdigest()[:6]}"]
     assert [p["n"] for p in points_of(core)] == [3]
@@ -314,7 +316,7 @@ def test_a_bad_file_is_refused_before_the_run_starts(start):
         ({**wire("v.csv", b"1"), "sha256": "0" * 64}, "sha256"),
     ):
         with pytest.raises(RemoteError) as caught:
-            core.request("start", run=1, params={"voltages": value})
+            core.request("start", run=1, params={"voltages": value}, roles={})
         assert caught.value.type == "ParameterError" and word in caught.value.message
     assert core.count("run.state") == 0
 
@@ -343,7 +345,7 @@ def test_the_layout_is_sent_before_the_first_point(start):
 
 def test_an_experiment_with_fixed_columns_sends_no_layout(start):
     core = start("late")
-    core.request("start", run=1, params={})
+    core.request("start", run=1, params={}, roles={})
     assert core.wait_notice("run.state")["state"] == "done"
     assert core.count("run.layout") == 0
 
@@ -388,7 +390,7 @@ def test_a_problem_on_a_field_the_form_shows_still_refuses_the_start(start):
 
 def test_the_layout_is_called_once_per_start(start):
     core = start("counted_run")
-    core.request("start", run=1, params={})
+    core.request("start", run=1, params={}, roles={})
     assert core.wait_notice("run.state")["state"] == "done"
     assert logs_of(core) == ["layout calls 1"]
     assert core.count("run.layout") == 1

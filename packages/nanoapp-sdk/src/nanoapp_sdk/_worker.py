@@ -1180,12 +1180,6 @@ class _ExperimentWorker(_Worker):
         """``(values, form, plan)`` of a ``start``; ``plan`` is what ``_ports`` turns to ports."""
         values = check_values(spec.parameters, params.get("params"))
         roles = params.get("roles")
-        if roles is None:  # a core that sends none: plain required roles, as before
-            roles = {
-                role.name: {"channel": "", "kind": role.kind.__name__}
-                for role in spec.roles
-                if role.shape == "one"
-            }
         if not isinstance(roles, dict):
             raise ParameterError("'roles' must be an object")
         form = build_form(spec, values, roles)

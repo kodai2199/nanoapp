@@ -34,7 +34,7 @@ __all__ = [
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 SYSTEMS = ("windows", "linux", "macos")
-FORMAT = 2  # the format of the blocks written; a block without ``format`` is format 1
+FORMAT = 2  # the format of the blocks written and the only one read
 
 _KEYS = ("entries", "systems", "requires", "declared")
 _REQUIRES_KEYS = ("name", "why", "url")
@@ -87,11 +87,13 @@ def read(folder) -> dict:
     ``why`` and ``url``) and ``declared`` (a list, empty before the first sync).
     In each experiment block of ``declared``, ``plots`` holds a list ``[x, y]`` for a
     plain pair and a dict ``{"x", "y", "log_x"?, "log_y"?}`` for a plot with options
-    (only the true ones): read as written, so a manifest of SDK 0.4.0 has pairs only.
+    (only the true ones): read as written.
 
     ``ManifestError`` naming the key: no file, no ``[tool.nanoapp]``, ``entries`` missing,
     empty or not ``"module:object"`` text, an unknown system, a ``requires`` item without
-    ``name``, any unknown or misspelt key (in ``[tool.nanoapp]`` or in a ``requires`` item).
+    ``name``, any unknown or misspelt key (in ``[tool.nanoapp]`` or in a ``requires`` item), a
+    generated block without ``format`` or with a format other than ``FORMAT`` (out of date:
+    run ``python -m nanoapp_sdk sync``).
     The plugin's code is not imported.
 
     Example:
@@ -123,6 +125,22 @@ def read(folder) -> dict:
         >>> data["name"], data["entries"]
         ('demo', ['demo_plugin:demo'])
     """
+    path = _pyproject(folder)
+    data = _read_any(folder)
+    for block in data["declared"]:
+        version = block.get("format")
+        if type(version) is not int or version != FORMAT:
+            raise ManifestError(
+                f"{path}: the generated block {block.get('entry', '?')} is out of "
+                f"date (it has format {version!r}, this SDK writes "
+                f"{FORMAT}). {_ADVICE}"
+            )
+    return data
+
+
+def _read_any(folder) -> dict:
+    """``read`` without the check of the blocks' format: ``sync`` and ``load`` need
+    the author's part of an out-of-date file to rewrite it."""
     path = _pyproject(folder)
     try:
         with open(path, "rb") as handle:
@@ -188,16 +206,6 @@ def read(folder) -> dict:
     declared = nano.get("declared", [])
     if not isinstance(declared, list) or not all(isinstance(d, dict) for d in declared):
         raise ManifestError(f"{path}: 'declared' must be a list of tables")
-    for block in declared:
-        version = block.get("format", 1)
-        if type(version) is not int or version not in (1, 2):
-            raise ManifestError(
-                f"{path}: the generated block of {block.get('entry', '?')} has "
-                f"format {version!r}, which this SDK does not know (it reads formats "
-                "1 and 2); update nanoapp-sdk, or run 'python -m nanoapp_sdk sync' to "
-                "write the block again"
-            )
-
     project = data.get("project")
     project = project if isinstance(project, dict) else {}
     return {
@@ -240,9 +248,8 @@ def describe(entry: str, obj) -> dict:
     A driver: ``entry``, ``kind``, ``format``, ``name``, ``kinds`` (what
     ``Kind.describe()`` gives for each kind it plays) and ``channels``
     (``[{"name", "kinds": [kind names]}]``), then ``simulated`` and ``discover`` (each
-    ``true``, and left out when not: a driver that says neither has the block it always
-    had). Keys in that order. A manifest without ``format`` is format 1 and is read as
-    written.
+    ``true``, and left out when not: a driver that says neither has only the
+    keys above). Keys in that order.
 
     Example:
 
@@ -484,7 +491,7 @@ def load(folder) -> dict:
         'Demo'
     """
     path = _pyproject(folder)
-    entries = read(folder)["entries"]
+    entries = _read_any(folder)["entries"]
     root = Path(folder).resolve()
     saved_path = list(sys.path)
     saved_modules = dict(sys.modules)
@@ -624,7 +631,7 @@ def sync(folder) -> bool:
             text += eol
         new = (text + eol if text else "") + block
     else:
-        if read(folder)["declared"] == code:
+        if _read_any(folder)["declared"] == code:
             return False
         start, end = span
         new = text[:start] + block + text[end:]
@@ -826,13 +833,8 @@ def _lines(text: str) -> list:
 
 def _differences(entry: str, old: dict, new: dict) -> list:
     problems = []
-    if old.get("format", 1) != new.get("format", 1):  # the reason the rest differs
-        problems.append(
-            f"{entry}: written in manifest format {old.get('format', 1)}, "
-            f"the code gives format {new.get('format', 1)}"
-        )
     for key in dict.fromkeys([*old, *new]):
-        if old.get(key) == new.get(key) or key == "format":
+        if old.get(key) == new.get(key):
             continue
         if key != "parameters":
             problems.append(f"{entry}: {key} differs")

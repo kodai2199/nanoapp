@@ -1,4 +1,4 @@
-"""M6 (SDK 0.5.0): text for people in several languages, and ``Column`` with a label."""
+"""M6: text for people in several languages, and ``Column`` with a label."""
 
 import pytest
 

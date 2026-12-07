@@ -1,4 +1,4 @@
-"""M6 (SDK 0.5.0): ``Plot``, a plot that may ask for a log axis, beside the plain pair."""
+"""M6: ``Plot``, a plot that may ask for a log axis, beside the plain pair."""
 
 import dataclasses
 import tomllib
@@ -237,30 +237,3 @@ def test_check_names_a_plot_that_changed(tmp_path):
     )
     problems = manifest.check(folder)
     assert any("plots differ" in problem for problem in problems)
-
-
-def test_a_manifest_written_by_0_4_0_still_reads_and_checks(tmp_path):
-    old = (
-        "[project]\n"
-        'name = "demo"\nversion = "0.1.0"\n\n'
-        '[tool.nanoapp]\nentries = ["demo_plugin:demo"]\n\n'
-        "# >>> nanoapp: "
-        'written by "python -m nanoapp_sdk sync". Do not edit.\n'
-        "[[tool.nanoapp.declared]]\n"
-        'entry = "demo_plugin:demo"\nkind = "experiment"\nname = "Demo"\n'
-        "roles = []\n"
-        'columns = [\n  { name = "vg", unit = "V" },\n  { name = "ids", unit = "A" },\n]\n'
-        'plots = [["vg", "ids"]]\n'
-        "parameters = []\n"
-        "# <<< nanoapp\n"
-    )
-    code = (
-        "from nanoapp_sdk import experiment\n\n\n"
-        '@experiment(name="Demo", columns={"vg": "V", "ids": "A"}, plots=[("vg", "ids")])\n'
-        "def demo(run):\n    pass\n"
-    )
-    folder = plugin(tmp_path, code=code, toml=old)
-    assert manifest.read(folder)["declared"][0]["plots"] == [["vg", "ids"]]
-    # format 1 is read as written; since 0.6 the code gives format 2, so it is out of date
-    problems = manifest.check(folder)
-    assert any("format" in problem for problem in problems)

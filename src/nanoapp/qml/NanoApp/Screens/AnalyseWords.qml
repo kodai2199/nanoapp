@@ -50,6 +50,11 @@ QtObject {
         }
     }
 
+    // What an analysis that ended with an error says, under its form (the error is the analysis' own text).
+    function failure(error) {
+        return qsTr("The analysis failed: %1").arg(error)
+    }
+
     // Under a column's choice: what is wrong with it (`Analyses.check` problem for "column@<name>").
     function columnProblem(problem) {
         return problem.code === "empty" ? qsTr("choose a column") : qsTr("not a column of these runs")

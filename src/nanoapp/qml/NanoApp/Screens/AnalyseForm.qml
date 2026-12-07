@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
@@ -134,6 +135,8 @@ AppDialog {
         root.recheck()
     }
 
+    // Esc must not close the form while the analysis runs: Stop is only here
+    closePolicy: Analyses.running ? Popup.NoAutoClose : Popup.CloseOnEscape
     title: root.form.name ?? ""
     width: parent ? Math.min(Theme.finderWidth + Theme.space7 * 4, parent.width - Theme.space6 * 2) : Theme.finderWidth
     bodyShare: 0.7
@@ -148,7 +151,7 @@ AppDialog {
             if (!root.opened)
                 return
             if (folder === "" && error !== "")
-                root.error = error
+                root.error = AnalyseWords.failure(error)
             else
                 root.close()
         }

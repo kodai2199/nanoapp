@@ -234,7 +234,7 @@ def test_the_guide_walk(
         assert run_folder.name.split("_", 2)[2] == shown_name.split("_", 2)[2]
         assert (
             csvs[0].stat().st_size > 0
-            and len(csvs[0].read_text(encoding="utf-8-sig").splitlines()) == 82
+            and len(csvs[0].read_text(encoding="utf-8-sig").splitlines()) == 402
         )
         # "To go back to the projects, press All projects."
         me.press("All projects")

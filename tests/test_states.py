@@ -128,6 +128,11 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "cards":
         first = app.focus_name()
         assert first == "benchCard"  # a new project: the card of the next step
+        # The cards stand side by side once the layout has its width; a key before that does nothing.
+        app.wait_until(
+            lambda: app.find("overviewScreen").property("stacked") is False,
+            "side by side",
+        )
         app.key(Key.Key_Right)
         app.wait_until(lambda: app.focus_name() == "experimentsCard", label)
         app.key(Key.Key_Left)

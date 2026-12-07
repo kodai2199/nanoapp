@@ -35,6 +35,15 @@ Dentro un progetto, questi funzionano in ogni sezione:
 
 ## Schermata per schermata {#by-screen}
 
+### Chi sta misurando {#keys-users}
+
+| Tasti | Che cosa fanno |
+|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede. |
+| <kbd>↵</kbd> <kbd>Spazio</kbd> | Sceglie l'utente. |
+| <kbd>Ctrl U</kbd> | Nuovo utente. |
+| <kbd>Canc</kbd> | Sposta l'utente nel cestino. NanoApp chiede prima conferma. |
+
 ### I progetti {#keys-start}
 
 | Tasti | Che cosa fanno |
@@ -44,7 +53,7 @@ Dentro un progetto, questi funzionano in ogni sezione:
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede. |
 | <kbd>↵</kbd> | Apre il progetto. Su un utente nella barra laterale, mostra i suoi progetti. |
 | <kbd>/</kbd> | Va a **Cerca un progetto**{.ui}. |
-| <kbd>Esc</kbd> | Toglie il filtro. |
+| <kbd>Esc</kbd> | Toglie il filtro; senza filtro, cambia utente (torna a **Chi sta misurando?**{.ui}). |
 | <kbd>F2</kbd> | Rinomina il progetto (non deve essere aperto). |
 | <kbd>Canc</kbd> | Sposta nel cestino il progetto, o l'utente nella barra laterale. NanoApp chiede prima conferma. |
 

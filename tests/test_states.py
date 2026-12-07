@@ -144,6 +144,17 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "open":
         app.key(Key.Key_Return)
         wait_project(app, "Curves")
+    elif label == "switch user":
+        user = app.bridges.shell.user
+        app.key(Key.Key_Escape)
+        app.wait_until(
+            lambda: app.bridges.shell.user == "" and app.find("userSelect").isVisible(),
+            label,
+        )
+        assert app.bridges.shell.chooseUser(user)  # back where the state was
+        app.wait_until(
+            lambda: app.focus_name() in ("projectGrid", "mainButton"), "back on start"
+        )
     else:
         pytest.fail(f"a hint nobody tests: {label!r}")
     if opened(app):

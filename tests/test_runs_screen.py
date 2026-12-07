@@ -96,7 +96,7 @@ def test_the_list_shows_the_runs_newest_first_with_one_word_per_ending(
     assert screen.one("runsHeader").property("subtitle").startswith("7 runs · last ")
     assert [c for c in screen.one("runsHeader").property("crumbs").toVariant()] == [
         "Anna Rossi",
-        "g",
+        "Project: g",
     ]
 
 

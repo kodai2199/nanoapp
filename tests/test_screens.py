@@ -284,7 +284,10 @@ def test_the_side_bar_lists_users_at_the_start_and_the_project_inside_one(
     app.key(Key.Key_Return)
     wait_project(app, "Curves")
     assert not rows(app, "userRow") and rows(app, "benchRow") and rows(app, "backRow")
-    assert app.find("benchHeader").property("crumbs").toVariant() == ["Alice", "Curves"]
+    assert app.find("benchHeader").property("crumbs").toVariant() == [
+        "Alice",
+        "Project: Curves",
+    ]
     app.key(Key.Key_Escape)  # Esc steps out
     app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
     assert selected(app) == "Curves" and app.focus_name() == "projectGrid"
@@ -331,8 +334,14 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
         "new project",
         "find",
         "move to trash",
+        "switch user",
     ]
-    assert [h["keys"] for h in hints][2:] == [[ctrl_cap("N")], ["/"], ["Del"]]
+    assert [h["keys"] for h in hints][2:] == [
+        [ctrl_cap("N")],
+        ["/"],
+        ["Del"],
+        ["Esc"],
+    ]
     app.key(Key.Key_Right)
     assert app.find("projectGrid").property("currentIndex") == 1
     app.key(Key.Key_Left)
@@ -399,8 +408,8 @@ def test_tab_walks_side_bar_button_find_field_cards_and_foot(
         order.append(app.focus_name())
     squashed = [n for i, n in enumerate(order) if i == 0 or n != order[i - 1]]
     assert squashed[:12] == [
-        "userRow", "newUserRow", "mainButton", "findInput", "projectGrid", "settingsRow",
-        "helpRow", "languageSwitch", "schemeSwitch", "newUserPlus", "userRow", "newUserRow",
+        "userRow", "newUserRow", "mainButton", "switchUserButton", "findInput", "projectGrid",
+        "settingsRow", "helpRow", "languageSwitch", "schemeSwitch", "newUserPlus", "userRow",
     ]  # fmt: skip
     app.find("projectGrid").forceActiveFocus()
     app.key(keys()[0].Key_Backtab)
@@ -616,7 +625,7 @@ def test_removing_a_project_counts_its_runs_and_moves_it_to_the_trash(
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the cards")
 
 
-def test_removing_the_chosen_user_chooses_a_neighbour(
+def test_removing_the_chosen_user_lands_on_the_screen_of_users(
     start_app: Start, tmp_path: Path, trashed: list[Path]
 ) -> None:
     Key, _ = keys()
@@ -628,11 +637,13 @@ def test_removing_the_chosen_user_chooses_a_neighbour(
     assert "2 runs" in app.find("removeUserDialog").property("message")
     app.tab()
     app.key(Key.Key_Return)
-    app.wait_until(lambda: app.bridges.shell.user == "Bob", "the neighbour is chosen")
-    assert [r.property("title") for r in rows(app, "userRow")] == ["Bob", "Carla"]
+    # No neighbour is chosen: the screen of users shows, Bob and Carla on it.
     app.wait_until(
-        lambda: app.focus_item() is not None and app.focus_item().isVisible(), "focus"
+        lambda: app.bridges.shell.user == "" and app.find("userSelect").isVisible(),
+        "the screen of users",
     )
+    app.wait_until(lambda: app.focus_name() == "userGrid", "focus on the cards")
+    assert [u["name"] for u in app.bridges.users.property("users")] == ["Bob", "Carla"]
 
 
 def test_a_refusing_trash_shows_the_sentence_and_nothing_goes(

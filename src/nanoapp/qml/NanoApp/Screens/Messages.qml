@@ -22,6 +22,11 @@ QtObject {
         return qsTr("The data folder cannot be used. Choose another one in Settings first.")
     }
 
+    // The header's second crumb inside a project: its path, named as a project.
+    function projectCrumb(path) {
+        return qsTr("Project: %1").arg(path.split("/").join(" / "))
+    }
+
     // A refusal of the core, as one sentence.
     function bench(code, detail) {
         switch (code) {

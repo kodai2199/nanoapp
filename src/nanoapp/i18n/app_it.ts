@@ -2182,6 +2182,10 @@
         <translation>apri</translation>
     </message>
     <message>
+        <source>filter</source>
+        <translation>filtra</translation>
+    </message>
+    <message>
         <source>sections</source>
         <translation>sezioni</translation>
     </message>
@@ -2197,6 +2201,21 @@
         <source>Reading experiments…</source>
         <translation>Lettura degli esperimenti…</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 of %n experiment(s)</source>
+        <translation>
+            <numerusform>%1 su %n&#xa0;esperimento</numerusform>
+            <numerusform>%1 su %n&#xa0;esperimenti</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Filter experiments</source>
+        <translation>Filtra gli esperimenti</translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
+    </message>
     <message>
         <source>No experiments installed yet</source>
         <translation>Nessun esperimento installato</translation>
@@ -2208,6 +2227,14 @@
     <message>
         <source>Refresh</source>
         <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>No experiment matches</source>
+        <translation>Nessun esperimento corrisponde</translation>
+    </message>
+    <message>
+        <source>No experiment matches “%1”.</source>
+        <translation>Nessun esperimento corrisponde a “%1”.</translation>
     </message>
     <message>
         <source>Cannot be opened</source>
@@ -3467,6 +3494,10 @@
         <translation>Lingua: %1</translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation>Vai al banco di misura</translation>
     </message>
@@ -3527,6 +3558,10 @@
     <message>
         <source>new project</source>
         <translation>nuovo progetto</translation>
+    </message>
+    <message>
+        <source>switch user</source>
+        <translation>cambia utente</translation>
     </message>
     <message>
         <source>Show</source>
@@ -3808,6 +3843,10 @@
     <message>
         <source>The data folder cannot be used. Choose another one in Settings first.</source>
         <translation>La cartella dei dati non è utilizzabile. Scegline prima un’altra nelle Impostazioni.</translation>
+    </message>
+    <message>
+        <source>Project: %1</source>
+        <translation>Progetto: %1</translation>
     </message>
     <message>
         <source>Choose a model first.</source>
@@ -5842,6 +5881,10 @@
         <translation>Apri %1</translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -5987,6 +6030,58 @@
     <message>
         <source>Hide until the next version</source>
         <translation>Nascondi fino alla prossima versione</translation>
+    </message>
+</context>
+<context>
+    <name>UserSelectScreen</name>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · %1</source>
+        <translation>
+            <numerusform>%n&#xa0;misura · %1</numerusform>
+            <numerusform>%n&#xa0;misure · %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Who is measuring?</source>
+        <translation>Chi sta misurando?</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n user(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;utente</numerusform>
+            <numerusform>%n&#xa0;utenti</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Ultimo usato</translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation>Menu utente</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
     </message>
 </context>
 <context>

@@ -2182,6 +2182,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>filter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>sections</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2197,6 +2201,21 @@
         <source>Reading experiments…</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%1 of %n experiment(s)</source>
+        <translation>
+            <numerusform>%1 of %n experiment</numerusform>
+            <numerusform>%1 of %n experiments</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Filter experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear the filter</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>No experiments installed yet</source>
         <translation type="unfinished"></translation>
@@ -2207,6 +2226,14 @@
     </message>
     <message>
         <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No experiment matches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No experiment matches “%1”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3467,6 +3494,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3526,6 +3557,10 @@
     </message>
     <message>
         <source>new project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>switch user</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3807,6 +3842,10 @@
     </message>
     <message>
         <source>The data folder cannot be used. Choose another one in Settings first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5842,6 +5881,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5986,6 +6029,58 @@
     </message>
     <message>
         <source>Hide until the next version</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UserSelectScreen</name>
+    <message>
+        <source>No runs yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · %1</source>
+        <translation type="unfinished">
+            <numerusform>%n run · %1</numerusform>
+            <numerusform>%n runs · %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n run</numerusform>
+            <numerusform>%n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Who is measuring?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n user(s)</source>
+        <translation>
+            <numerusform>%n user</numerusform>
+            <numerusform>%n users</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished">Settings</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New user</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

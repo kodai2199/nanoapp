@@ -101,14 +101,13 @@ Item {
 
                         required property int index
                         required property string modelData
-                        readonly property bool linkedHere: crumb.index === root.linkedCrumb || root.linkedCrumbs.indexOf(crumb.index) >= 0
 
                         spacing: Theme.space2
                         Layout.fillWidth: true
                         Layout.maximumWidth: Math.ceil(implicitWidth)
-                        // A crumb that goes somewhere is a button: it keeps its text (up to a quarter of the head) and the
-                        // crumbs after it give way.
-                        Layout.minimumWidth: linkedHere ? Math.min(Math.ceil(implicitWidth), Math.round(root.width * 0.25)) : 0
+                        // A crumb keeps its text (up to a quarter of the head) and the crumbs after it give way: the one
+                        // that goes somewhere is a button, and the last one ("Project: ...") keeps its prefix.
+                        Layout.minimumWidth: Math.min(Math.ceil(implicitWidth), Math.round(root.width * 0.25))
 
                         Icon {
                             visible: crumb.index > 0
@@ -180,6 +179,15 @@ Item {
                             FocusRing {
                                 visible: crumbLabel.linked && crumbLabel.activeFocus
                                 controlRadius: Theme.radiusMedium
+                            }
+                            // A crumb that elides says its whole text on hover.
+                            HoverHandler {
+                                id: crumbHovered
+                            }
+                            AppToolTip {
+                                objectName: "crumbTip"
+                                text: crumb.modelData
+                                visible: crumbHovered.hovered && crumbLabel.truncated
                             }
                         }
                     }

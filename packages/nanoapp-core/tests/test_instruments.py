@@ -225,6 +225,7 @@ def test_a_relative_plugins_folder_connects_an_instrument(tmp_path, monkeypatch)
         "plugin": "file-source-meter",
         "address": str(tmp_path / "m"),
         **DEFAULTS,
+        "connect_timeout": WAIT,  # about the folder, not about how fast a runner answers
     }
     found = plugins.find([Path("plugins")])
     assert not Path("plugins").is_absolute()
@@ -243,7 +244,7 @@ def test_a_relative_plugins_folder_connects_an_instrument(tmp_path, monkeypatch)
 
 
 def test_connect_reports_connecting_then_connected(make):
-    rig = make()
+    rig = make({"m": {"connect_timeout": WAIT}})  # a late connect is not what is tested
     status = rig.instruments.connect("m")
     assert status.state is State.CONNECTED
     assert status.identity == "File source meter m"
@@ -402,7 +403,7 @@ def test_a_request_that_times_out_loses_the_instrument(make):
 
 
 def test_reconnect_after_not_responding(make):
-    rig = make({"m": {"check_every": 0}})
+    rig = make({"m": {"check_every": 0, "connect_timeout": WAIT}})
     rig.connected()
     rig.flags("m", hang=["identify"])
     with pytest.raises(InstrumentLost):
@@ -496,7 +497,7 @@ def test_close_ends_a_call_in_progress(make):
 
 
 def test_with_closes(make):
-    rig = make()
+    rig = make({"m": {"connect_timeout": WAIT}})
     with rig.instruments as opened:
         assert opened.connect("m").state is State.CONNECTED
     assert rig.state("m") is State.NOT_CONNECTED
@@ -1010,7 +1011,7 @@ def test_disconnect_during_a_build_returns_at_once(make, slow_build):
     assert rig.state("m") is State.NOT_CONNECTED
     slow_build.gate.set()
     assert rig.pids == []
-    assert rig.instruments.connect("m").state is State.CONNECTED  # and it still can
+    rig.connected("m")  # and it still can
 
 
 def test_a_replace_that_disconnects_during_a_build_returns_at_once(make, slow_build):

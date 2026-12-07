@@ -300,7 +300,8 @@ def hint_keys(screen: ExperimentsScreen, label: str) -> list[str]:
 def test_the_list_says_arrows_move_and_enter_opens(experiments_screen: Make) -> None:
     screen = experiments_screen(state="list")
     until(
-        lambda: hints(screen) == ["move", "open", "sections"], what=str(hints(screen))
+        lambda: hints(screen) == ["move", "open", "filter", "sections"],
+        what=str(hints(screen)),
     )
     assert hint_keys(screen, "open") == ["\u21b5"]
 

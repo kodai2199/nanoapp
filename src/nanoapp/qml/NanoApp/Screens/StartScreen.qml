@@ -27,6 +27,9 @@ FocusScope {
     readonly property var current: root.rows[grid.currentIndex]
     // The project the selection follows by name, so that a refresh does not move it.
     property string currentPath
+    // The slide of the entrance (see `enter`).
+    property real shift: 0
+    readonly property bool entering: enterAnimation.running
 
     signal openSettings
     signal newUser
@@ -34,6 +37,10 @@ FocusScope {
     signal removeProject(var row)
     signal projectMenu(var row, Item anchor, point where)
     signal enterSidebar
+    // "Switch user" (Esc): back to the screen where a user is chosen.
+    signal switchUser
+    // The entrance played to the end: the focus may go to the cards.
+    signal entered
     signal messageClosed
     // What the screen shows changed (welcome, no projects, nothing found, the grid, the main button).
     signal viewChanged
@@ -106,6 +113,11 @@ FocusScope {
         find.text = ""
     }
 
+    // Fades in sliding from the right: a user was just chosen on the screen of users.
+    function enter() {
+        enterAnimation.restart()
+    }
+
     function focusFind() {
         if (find.visible)
             find.field.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -126,7 +138,33 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property alias firstItem: mainButton
+    // The last control of the header: after the main button, the one that switches user.
+    readonly property Item headerLast: switchButton.visible ? switchButton : mainButton
     readonly property Item lastItem: root.showGrid ? grid : root.nothingFound ? clearButton : (steps.lastItem ?? mainButton)
+
+    transform: Translate { x: root.shift }
+
+    ParallelAnimation {
+        id: enterAnimation
+        alwaysRunToEnd: true
+        onFinished: root.entered()
+        NumberAnimation {
+            target: root
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Theme.durationNormal
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root
+            property: "shift"
+            from: Theme.space5
+            to: 0
+            duration: Theme.durationNormal
+            easing.type: Easing.OutCubic
+        }
+    }
 
     onRowsChanged: root.reselect()
     onWelcomeChanged: root.viewChanged()
@@ -142,6 +180,16 @@ FocusScope {
             find.text = ""
             root.reselect()
         }
+    }
+
+    // While the entrance plays, input is ignored.
+    MouseArea {
+        anchors.fill: parent
+        // shown only while entering: at rest nothing lies over the screen
+        visible: root.entering
+        enabled: root.entering
+        z: 100
+        acceptedButtons: Qt.AllButtons
     }
 
     // The column is at most `contentMaxWidth` wide and centred in the area right of the side bar.
@@ -172,7 +220,8 @@ FocusScope {
                 variant: "accent"
                 large: true
                 KeyNavigation.backtab: root.prevItem
-                KeyNavigation.tab: updateLine.firstItem ?? (find.visible ? null : (steps.firstItem ?? root.nextItem))
+                KeyNavigation.tab: switchButton.visible ? switchButton
+                    : updateLine.firstItem ?? (find.visible ? null : (steps.firstItem ?? root.nextItem))
                 enabled: root.blocked || root.welcome || root.noProjects || root.current !== undefined
                 keys: root.blocked ? [KeyLabels.ctrlComma]
                     : root.welcome ? [KeyLabels.ctrlU]
@@ -180,11 +229,23 @@ FocusScope {
                 onEnabledChanged: root.viewChanged()
                 onClicked: root.mainAction()
             }
+            AppButton {
+                id: switchButton
+                objectName: "switchUserButton"
+                text: qsTr("Switch user")
+                variant: "quiet"
+                large: true
+                visible: !root.welcome
+                keys: [KeyLabels.esc]
+                KeyNavigation.backtab: mainButton
+                KeyNavigation.tab: updateLine.firstItem ?? (find.visible ? null : (steps.firstItem ?? root.nextItem))
+                onClicked: root.switchUser()
+            }
         }
 
         UpdateLine {
             id: updateLine
-            before: mainButton
+            before: root.headerLast
             after: find.visible ? null : (steps.firstItem ?? root.nextItem)
             Layout.fillWidth: true
             Layout.bottomMargin: visible ? Theme.space3 : 0
@@ -256,7 +317,7 @@ FocusScope {
             live: true
             keys: [KeyLabels.enter]
             tabTarget: root.nextItem
-            backtabTarget: mainButton
+            backtabTarget: root.headerLast
             // Each step that can be done is a button doing it; "Set up the bench" needs a project.
             onStepActivated: index => {
                 if (root.blocked)

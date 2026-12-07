@@ -17,20 +17,32 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property alias grid: grid
+    readonly property alias findField: find
+    // Every experiment offered, and those the filter keeps (the grid shows these).
     readonly property var offers: Experiments.offers
+    readonly property var shown: Experiments.shown
     readonly property bool loading: Experiments.loading && root.offers.length === 0
     readonly property bool none: !Experiments.loading && root.offers.length === 0
-    readonly property bool showList: root.offers.length > 0
-    readonly property var current: root.offers[grid.currentIndex]
+    readonly property bool hasOffers: root.offers.length > 0
+    readonly property bool filtering: Experiments.filter.trim() !== ""
+    readonly property bool nothingFound: root.hasOffers && root.shown.length === 0
+    readonly property bool showList: root.shown.length > 0
+    readonly property var current: root.shown[grid.currentIndex]
     readonly property bool overlayOpen: false
-    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.none ? emptyRefreshButton : null)
-    readonly property Item lastItem: root.showList ? refreshButton : root.none ? emptyRefreshButton : null
+    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null)
+    readonly property Item lastItem: root.hasOffers ? refreshButton : root.none ? emptyRefreshButton : null
+    // The last stop before the folder links (and Refresh).
+    readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : find.field
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
     readonly property var hints: root.showList
         ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
            { keys: [KeyLabels.enter], label: qsTr("open") },
+           { keys: [KeyLabels.slash], label: qsTr("filter") },
            { keys: ["1", "2", "3"], label: qsTr("sections") }].concat(
                root.current && root.current.problem !== "" ? [{ keys: ["D"], label: qsTr("details") }] : [])
+        : root.hasOffers
+        ? [{ keys: [KeyLabels.slash], label: qsTr("filter") },
+           { keys: ["1", "2", "3"], label: qsTr("sections") }]
         : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
     // The last refusal, as a sentence.
     property string message
@@ -47,11 +59,11 @@ FocusScope {
     signal goTo(string section)
 
     function lastIndex() {
-        return root.offers.findIndex(offer => offer.ref === Experiments.lastUsed)
+        return root.shown.findIndex(offer => offer.ref === Experiments.lastUsed)
     }
 
     function pickLast() {
-        if (root.chosen || root.offers.length === 0)
+        if (root.chosen || root.shown.length === 0)
             return
         const index = root.lastIndex()
         root.picking = true
@@ -104,21 +116,49 @@ FocusScope {
         }
     }
 
-    // The folder links join the Tab order between the cards and Refresh.
+    // The folder links join the Tab order between the cards (or what stands for them) and Refresh.
     function linkFolders() {
         const n = folderLinks.count
+        const before = root.listStop
         for (let i = 0; i < n; i++) {
             const link = folderLinks.itemAt(i)
-            link.KeyNavigation.backtab = i > 0 ? folderLinks.itemAt(i - 1) : grid
+            link.KeyNavigation.backtab = i > 0 ? folderLinks.itemAt(i - 1) : before
             link.KeyNavigation.tab = i < n - 1 ? folderLinks.itemAt(i + 1) : refreshButton
         }
-        grid.KeyNavigation.tab = n > 0 ? folderLinks.itemAt(0) : refreshButton
-        refreshButton.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : grid
+        const after = n > 0 ? folderLinks.itemAt(0) : refreshButton
+        grid.KeyNavigation.tab = after
+        clearButton.KeyNavigation.tab = after
+        find.field.KeyNavigation.tab = root.showList ? grid : root.nothingFound ? clearButton : after
+        find.field.KeyNavigation.backtab = root.showList ? mainButton : (header.lastLink ?? root.prevItem)
+        refreshButton.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : before
+    }
+
+    function clearFilter() {
+        find.text = ""
+    }
+
+    function focusFind() {
+        if (find.visible)
+            find.field.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
+    // Esc: a filter on is cleared and the focus goes to the list; false when there is none (the project is left).
+    function back() {
+        if (Experiments.filter !== "" || find.text !== "") {
+            root.clearFilter()
+            root.focusMain()
+            return true
+        }
+        return false
     }
 
     function focusMain(reason) {
         if (root.showList) {
             grid.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
+        if (root.nothingFound) {
+            find.field.forceActiveFocus(reason ?? Qt.TabFocusReason)
             return true
         }
         if (root.none) {
@@ -149,13 +189,21 @@ FocusScope {
         }
     }
 
-    onShowListChanged: Qt.callLater(root.keepFocus)
+    onShowListChanged: {
+        Qt.callLater(root.keepFocus)
+        Qt.callLater(root.linkFolders)
+    }
+    onNothingFoundChanged: Qt.callLater(root.linkFolders)
     onNoneChanged: Qt.callLater(root.keepFocus)
-    onOffersChanged: Qt.callLater(root.pickLast)
-    Component.onCompleted: root.pickLast()
+    onShownChanged: Qt.callLater(root.pickLast)
+    Component.onCompleted: {
+        root.pickLast()
+        Qt.callLater(root.linkFolders)
+    }
 
     Connections {
         target: Experiments
+        function onFilterChanged() { if (find.text !== Experiments.filter) find.text = Experiments.filter }
         function onLastUsedChanged() { Qt.callLater(root.pickLast) }
         function onRefused(action, code, detail) {
             root.message = ExperimentWords.refusal(action, code, detail)
@@ -183,13 +231,14 @@ FocusScope {
             id: header
             objectName: "experimentsHeader"
             prevItem: root.prevItem
-            nextItem: root.showList ? mainButton : root.none ? emptyRefreshButton : null
+            nextItem: root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-            crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0, 1]
             onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
             title: qsTr("Experiments")
-            subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : ExperimentWords.count(root.offers)
+            subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : root.filtering ? qsTr("%1 of %n experiment(s)", "", root.offers.length).arg(root.shown.length)
+                : ExperimentWords.count(root.offers)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 
@@ -205,9 +254,31 @@ FocusScope {
                 large: true
                 keys: [KeyLabels.enter]
                 KeyNavigation.backtab: header.lastLink ?? root.prevItem
-                KeyNavigation.tab: grid
+                KeyNavigation.tab: find.field
                 onClicked: root.enter(root.current)
             }
+        }
+
+        AppSearchField {
+            id: find
+            objectName: "experimentsFindField"
+            visible: root.hasOffers
+            field.objectName: "experimentsFindInput"
+            field.maximumLength: 80
+            placeholderText: qsTr("Filter experiments")
+            clearLabel: qsTr("Clear the filter")
+            keys: [KeyLabels.slash]
+            Layout.fillWidth: false
+            Layout.preferredWidth: Theme.findFieldWidth
+            Layout.bottomMargin: Theme.space4
+            onTextChanged: if (Experiments.filter !== text) Experiments.filter = text
+            onAccepted: {
+                if (root.showList) {
+                    grid.currentIndex = 0
+                    root.focusMain()
+                }
+            }
+            Keys.onDownPressed: if (root.showList) grid.forceActiveFocus(Qt.TabFocusReason)
         }
 
         AppMessage {
@@ -260,13 +331,33 @@ FocusScope {
             }
         }
 
+        AppEmptyState {
+            objectName: "experimentsNothingFound"
+            visible: root.nothingFound
+            iconName: "search"
+            title: qsTr("No experiment matches")
+            text: qsTr("No experiment matches “%1”.").arg(find.text.trim())
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            AppButton {
+                id: clearButton
+                objectName: "experimentsClearFilter"
+                text: qsTr("Clear the filter")
+                onClicked: {
+                    root.clearFilter()
+                    root.focusMain()
+                }
+            }
+        }
+
         AppCardGrid {
             id: grid
             objectName: "experimentGrid"
             clickOpens: true
             visible: root.showList
             label: qsTr("Experiments")
-            model: root.offers
+            model: root.shown
             keyRole: "ref" // lint-ok: a field of the offer, not shown
             minCardWidth: Theme.cardMinWidth
             // As tall as its cards while they fit, scrolling when they do not.
@@ -278,10 +369,10 @@ FocusScope {
             Layout.leftMargin: -margin
             Layout.rightMargin: -margin
             Layout.topMargin: -margin
-            KeyNavigation.backtab: mainButton
+            KeyNavigation.backtab: find.field
             KeyNavigation.tab: refreshButton
             onCurrentIndexChanged: if (grid.activeFocus && !root.picking) root.chosen = true
-            onActivated: index => root.enter(root.offers[index])
+            onActivated: index => root.enter(root.shown[index])
             onLeftEdge: root.enterSidebar()
 
             delegate: AppExperimentCard {
@@ -316,7 +407,7 @@ FocusScope {
 
         RowLayout {
             objectName: "pluginsLine"
-            visible: root.showList
+            visible: root.hasOffers
             spacing: Theme.space3
             Layout.fillWidth: true
             Layout.topMargin: Theme.space3
@@ -365,7 +456,7 @@ FocusScope {
                 text: qsTr("Refresh")
                 variant: "quiet"
                 small: true
-                KeyNavigation.backtab: grid
+                KeyNavigation.backtab: root.listStop
                 KeyNavigation.tab: root.nextItem
                 onClicked: Experiments.reload()
             }

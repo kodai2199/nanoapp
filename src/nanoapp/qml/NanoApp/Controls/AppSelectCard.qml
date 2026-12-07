@@ -13,6 +13,10 @@ RowControl {
     property string tag
     property string leftText
     property string rightText
+    // Optional: round badge with these initials before the title (a user).
+    property string initials
+    // The choice under way: the accent ring stays on, as on a card with the keyboard on it.
+    property bool chosen: false
 
     implicitHeight: Theme.cardHeight
     implicitWidth: Theme.cardMinWidth
@@ -28,11 +32,11 @@ RowControl {
         radius: Theme.radiusLarge
         color: root.selected ? Theme.accentSoft : root.down ? Theme.surfacePressed : root.hot ? Theme.surfaceHover : Theme.surfaceCard
         border.width: Theme.borderWidth
-        border.color: root.selected || root.focusShown ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
+        border.color: root.selected || root.focusShown || root.chosen ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
 
         Rectangle {
             objectName: "selectionRing"
-            visible: root.focusShown
+            visible: root.focusShown || root.chosen
             anchors.fill: parent
             anchors.margins: -Theme.selectionRingWidth
             radius: parent.radius + Theme.selectionRingWidth
@@ -51,6 +55,13 @@ RowControl {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.controlHeightSmall
 
+            AppAvatar {
+                visible: root.initials !== ""
+                initials: root.initials
+                tone: root.selected ? "accent" : "neutral"
+                size: Theme.avatarSizeSmall
+                Layout.alignment: Qt.AlignVCenter
+            }
             AppLabel {
                 text: root.title
                 role: "card"

@@ -377,6 +377,33 @@ def test_a_build_that_ends_after_cancel_starts_no_worker(run, build):
     assert got.pids == [] and got.found == [] and got.searched == {}
 
 
+def test_a_cancel_just_before_a_worker_launches_starts_no_process(run, monkeypatch):
+    # the search thread has made its worker but not launched it when `cancel` kills it
+    about_to_launch, go = threading.Event(), threading.Event()
+    made = []
+    Base = search.WorkerProcess
+
+    class Slow(Base):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+        def start(self, hello_timeout=20.0):
+            about_to_launch.set()
+            assert go.wait(WAIT)
+            return super().start(hello_timeout)
+
+    monkeypatch.setattr(search, "WorkerProcess", Slow)
+    got = run(only("Pair"))
+    got.search.start()
+    assert about_to_launch.wait(WAIT)
+    got.search.cancel()
+    go.set()
+    join_threads(got)
+    assert [w.pid for w in made] == [None]  # no process was started
+    assert got.pids == [] and got.found == [] and got.searched == {}
+
+
 def test_start_after_cancel_does_nothing(run, monkeypatch):
     asked = []
     monkeypatch.setattr(environments, "is_ready", lambda *a: asked.append(a) or True)

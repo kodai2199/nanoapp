@@ -159,8 +159,11 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
     until(lambda: control.called("start"), what="the first start")
     assert control.called("start")[0][0].name == "first"
     until(lambda: queue.on, what="the queue on")  # the view reaches the bridge later
-    until(lambda: (queue.position, queue.total) == (1, 2), what="run 1 of 2")
-    assert queue.waiting == 1
+    # (1, 2) already holds before the first entry is taken: waiting tells the views apart
+    until(
+        lambda: (queue.position, queue.total, queue.waiting) == (1, 2, 1),
+        what="run 1 of 2",
+    )
     control.end(ended())
     until(lambda: len(control.called("start")) == 2, what="the second start")
     assert control.called("start")[1][0].name == "second"

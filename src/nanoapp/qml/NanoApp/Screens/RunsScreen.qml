@@ -390,7 +390,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                 prevItem: root.prevItem
                 nextItem: exportButton.enabled ? exportButton : find
                 initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-                crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+                crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
                 linkedCrumbs: [0, 1]
                 onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
                 title: qsTr("Runs")

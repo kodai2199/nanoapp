@@ -3931,6 +3931,17 @@
     </message>
 </context>
 <context>
+    <name>RunAnalysesCard</name>
+    <message>
+        <source>Analyses of this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>and %1 more</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>RunBar</name>
     <message>
         <source>%1 · %2</source>
@@ -4023,6 +4034,25 @@
     </message>
     <message>
         <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunInputsCard</name>
+    <message>
+        <source>Input runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No input run is recorded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not found</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

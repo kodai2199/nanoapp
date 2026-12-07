@@ -258,8 +258,15 @@ FocusScope {
                         saved: root.saved
                         onNotesCommitted: text => Runs.setNotes(text)
                     }
-                    RunInstrumentsCard {
+                    RunSourceCard {
+                        kind: root.run.kind ?? ""
                         roles: root.roles
+                        inputs: root.run.inputs ?? []
+                        onInputOpened: folder => Runs.openLinked(folder)
+                    }
+                    RunAnalysesCard {
+                        analyses: root.run.analyses ?? []
+                        onOpenRequested: folder => Runs.openLinked(folder)
                     }
                 }
                 ColumnLayout {

@@ -186,3 +186,15 @@ def test_runs_with_no_plot_in_common_say_so_and_cannot_be_exported(view) -> None
     assert one.visible("compareNothing")
     assert not one.shown.find("exportPngButton").property("enabled")
     assert "no plot in common" in one.text("compareNote")
+
+
+def test_what_the_core_left_out_shows_as_a_muted_line(view) -> None:
+    one = view()
+    assert not one.visible("compareNotes")
+    one.bridge._comparison.notes = [
+        "The plot Ig against Vg was left out: its units differ."
+    ]
+    one.bridge.runsChanged.emit()
+    one.shown.settle()
+    assert one.visible("compareNotes")
+    assert "left out" in one.text("compareNotes")

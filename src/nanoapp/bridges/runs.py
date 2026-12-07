@@ -19,10 +19,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
 from nanoapp_core import tidy
 from nanoapp_core.names import folder_name
-from nanoapp_core.record import RUN_FILE, Bench, read_json, read_record
+from nanoapp_core.record import RUN_FILE, Bench, Inputs, read_json, read_record
 from nanoapp_core.record import RecordFormatError
 from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, User
@@ -349,6 +350,54 @@ def _bench_of(record: Mapping[str, Any]) -> Bench:
     return source if isinstance(source, Bench) else Bench()
 
 
+def _inputs_of(
+    folder: Path,
+    record: Mapping[str, Any],
+    within: Path | None,
+    trash: Collection[Path] | None,
+) -> list[dict[str, str]]:
+    """The runs an analysis's record says it read, as the input card lists them: name, date and
+    state (``found`` with its folder, ``trashed`` or ``not found``), each looked up by its id now
+    (`resolve_inputs`: a rename or a move is followed). Empty for a record that has no inputs."""
+    if not isinstance(read_record(record).source, Inputs):
+        return []
+    rows = []
+    for item in core_analyses.resolve_inputs(folder, within=within, trash=trash):
+        found = item.folder if item.state == "found" else None
+        rows.append(
+            {
+                "name": item.input.name,
+                "state": item.state,
+                "folder": str(found) if found is not None else "",
+                "when": _started_of(found) if found is not None else "",
+            }
+        )
+    return rows
+
+
+def _started_of(folder: Path) -> str:
+    """When a run started, as its record says (empty when it cannot be read)."""
+    try:
+        return str(read_json(folder / RUN_FILE).get("started") or "")
+    except OSError, ValueError, AttributeError:
+        return ""
+
+
+def _analyses_of(folder: Path, within: Path | None) -> list[dict[str, Any]]:
+    """The analyses that read the run in `folder`, newest first (`analyses_of`): folder, the
+    experiment's name as written (a text or one per language), name, when and how they ended."""
+    return [
+        {
+            "folder": str(summary.folder),
+            "experiment": summary.experiment,
+            "name": summary.name,
+            "when": summary.started,
+            "ending": ENDINGS.get(summary.state, "failed"),
+        }
+        for summary in core_analyses.analyses_of(folder, within=within)
+    ]
+
+
 def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
     """A declared plot as (x column, y column, log y): a pair or a mapping; None if neither."""
     if isinstance(plot, Mapping):
@@ -499,10 +548,16 @@ def _error_details(error: str, lines: list[dict]) -> str:
     return "\n".join(parts)
 
 
-def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
+def _read_opened(
+    folder: Path,
+    active: bool,
+    within: Path | None = None,
+    trash: Collection[Path] | None = None,
+) -> dict[str, Any]:
     """Open the run (the core completes an interrupted one) and read its table and log. A run
     that is going or ending (`active`) is only read: its record, journal and log as they are
-    on disk, nothing completed, sealed or rewritten."""
+    on disk, nothing completed, sealed or rewritten. `within` is the user's folder: where the runs an
+    analysis read, and the analyses that read this run, are looked for (`trash`: where trashed ones are)."""
     if active:
         stored = StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
     else:
@@ -608,7 +663,9 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
         if error
         else "",
         "parameters": parameters,
+        "kind": found.kind,
         "roles": _roles(record, without),
+        "inputs": _inputs_of(folder, record, within, trash),
         "exports": _exports_of(folder),
         "interrupted": stored.interrupted_now or state == "interrupted",
     }
@@ -616,6 +673,7 @@ def _read_opened(folder: Path, active: bool) -> dict[str, Any]:
         "opened": opened,
         "plots": plots,
         "log": shown,
+        "analyses": _analyses_of(folder, within),
         "completed": stored.interrupted_now,
     }
 
@@ -751,6 +809,9 @@ class Runs(Bridge):
         self._loading = False
         self._opened: dict[str, Any] = {}
         self._opened_title: object = ""  # the experiment's name as the record has it
+        self._opened_analyses: list[
+            dict[str, Any]
+        ] = []  # the analyses of the opened run, as read
         self._opened_folder: Path | None = None
         self._opening: Path | None = None  # the run an open job in flight reads
         self._plots: list[BuiltPlot] = []
@@ -1090,13 +1151,44 @@ class Runs(Bridge):
             return
         self._start_open(path)
 
+    @Slot(str)
+    @_safely("open")
+    def openLinked(self, folder: str) -> None:
+        """Open a run an opened run points to (an input of an analysis, an analysis of a run): any
+        run directly in a project of the user, in or out of the open one."""
+        user = self._shell.current_user()
+        path = Path(folder) if folder else None
+        if (
+            user is None
+            or path is None
+            or path.parent.parent != user.folder
+            or path.parent.name.startswith(".")
+            or not is_run(path)
+        ):
+            self.refused.emit("open", "not-found", folder)
+            return
+        self._start_open(path)
+
     def _start_open(self, path: Path) -> None:
         active = _is_active(path, self._active())
+        user = self._shell.current_user()
+        within = user.folder if user is not None else None
+        trash = core_analyses.system_trash()
         self._opening = path
-        self._launch("open", lambda: _read_opened(path, active))
+        self._launch("open", lambda: _read_opened(path, active, within, trash))
 
     def _shown_title(self) -> str:
         return in_language(self._opened_title, self._context.language)
+
+    def _shown_analyses(self) -> list[dict[str, Any]]:
+        """The analyses that read the opened run, their experiment's name in the app's language."""
+        return [
+            {
+                **{key: value for key, value in item.items() if key != "experiment"},
+                "title": in_language(item["experiment"], self._context.language),
+            }
+            for item in self._opened_analyses
+        ]
 
     def declared_from(self, experiments: Any) -> None:
         """Label the parameters of the list with the declared labels of `experiments`'s offers
@@ -1130,8 +1222,15 @@ class Runs(Bridge):
                 built.relabel(self._context.language)
             self.plotsChanged.emit()  # the series' labels and the title words follow too
         self._rebuild_rows()
-        if self._opened and self._opened.get("title") != self._shown_title():
-            self._opened = {**self._opened, "title": self._shown_title()}
+        if self._opened and (
+            self._opened.get("title") != self._shown_title()
+            or self._opened.get("analyses") != self._shown_analyses()
+        ):
+            self._opened = {
+                **self._opened,
+                "title": self._shown_title(),
+                "analyses": self._shown_analyses(),
+            }
             self.openedChanged.emit()
 
     def _done_open(self, job: _Job) -> None:
@@ -1145,9 +1244,11 @@ class Runs(Bridge):
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._opened_title = found["opened"]["title"]
+        self._opened_analyses = found["analyses"]
         self._opened = {
             **found["opened"],
             "title": self._shown_title(),
+            "analyses": self._shown_analyses(),
             **self._place(Path(found["opened"]["folder"])),
         }
         self._opened_folder = Path(found["opened"]["folder"])
@@ -1178,6 +1279,7 @@ class Runs(Bridge):
         if not (self._opened or self._plots or self._log):
             return
         self._opened, self._opened_folder, self._log = {}, None, []
+        self._opened_analyses = []
         self._drop_plots()
         self.openedChanged.emit()
         self.plotsChanged.emit()

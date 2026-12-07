@@ -73,6 +73,10 @@ def _write_csv(comparison: core_compare.Comparison, folder: Path) -> list[str]:
 
 
 def _code_of(error: BaseException) -> str:
+    if (
+        type(error).__name__ == "Refused"
+    ):  # the core says why in a sentence (a run still recording)
+        return "refused"
     if isinstance(error, RecordFormatError):
         return "other-format"
     if isinstance(error, FileNotFoundError):
@@ -87,7 +91,7 @@ class Compare(Bridge):
     directions, series, map}``, the shape the run's own ``plots`` has, so the same plot code draws them;
     a series is ``{label, colour, feed, value, legend, dashed, cycle, ...}`` and every run is one colour),
     ``runs`` (the runs' names, in the order given), ``legend`` (what tells the runs apart, one text per
-    run: "VDS = 5 V"), ``count`` (runs), ``shared`` (plots), ``loading``.
+    run: "VDS = 5 V"), ``notes`` (sentences: plots the core left out), ``count`` (runs), ``shared`` (plots), ``loading``.
 
     ``open(runIds)`` takes run folders. ``setLogY(index, on)`` turns a plot's y axis log or linear, on
     screen and in the PNG. ``exportPng(folder)`` and ``exportCsv(folder)`` write ``compare-<x>-<y>.png``
@@ -97,7 +101,7 @@ class Compare(Bridge):
     ``refused(action, code, detail)``; ``done("compare", "")`` says the runs were read.
 
     Codes: ``not-found`` (a folder is no run of the user), ``unreadable``, ``other-format``,
-    ``nothing-shared`` (no plot in common), ``not-writable``, ``os-error``, ``busy`` (an export going),
+    ``nothing-shared`` (no plot in common), ``refused`` (the detail is the core's sentence), ``not-writable``, ``os-error``, ``busy`` (an export going),
     ``invalid`` (fewer than two runs, a plot that is not there), ``internal``.
     """
 
@@ -138,6 +142,11 @@ class Compare(Bridge):
     def _get_legend(self) -> list:
         return list(self._comparison.legend) if self._comparison is not None else []
 
+    def _get_notes(self) -> list:
+        """What the core left out of the figure, in sentences (plots it could not compare)."""
+        found = getattr(self._comparison, "notes", None) or []
+        return [str(note) for note in found]
+
     def _get_count(self) -> int:
         return len(self._folders)
 
@@ -150,6 +159,7 @@ class Compare(Bridge):
     plots = Property("QVariantList", _get_plots, notify=plotsChanged)
     runs = Property("QVariantList", _get_runs, notify=runsChanged)
     legend = Property("QVariantList", _get_legend, notify=runsChanged)
+    notes = Property("QVariantList", _get_notes, notify=runsChanged)
     count = Property(int, _get_count, notify=runsChanged)
     shared = Property(int, _get_shared, notify=plotsChanged)
     loading = Property(bool, _get_loading, notify=loadingChanged)

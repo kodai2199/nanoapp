@@ -184,6 +184,15 @@ FocusScope {
                     role: "muted"
                 }
                 AppLabel {
+                    objectName: "compareNotes"
+                    visible: Compare.notes.length > 0
+                    text: Compare.notes.join(" ")
+                    role: "muted"
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                AppLabel {
                     objectName: "compareNothing"
                     visible: !Compare.loading && Compare.count > 0 && Compare.shared === 0
                     text: qsTr("These runs have no plot in common.")

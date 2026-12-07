@@ -19,6 +19,9 @@ RunDetailsCard 1.0 RunDetailsCard.qml
 EditDetailsSheet 1.0 EditDetailsSheet.qml
 MoveRunsSheet 1.0 MoveRunsSheet.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
+RunInputsCard 1.0 RunInputsCard.qml
+RunAnalysesCard 1.0 RunAnalysesCard.qml
+RunSourceCard 1.0 RunSourceCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
 ComparePlotCard 1.0 ComparePlotCard.qml
 CompareView 1.0 CompareView.qml

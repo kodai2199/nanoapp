@@ -3931,6 +3931,17 @@
     </message>
 </context>
 <context>
+    <name>RunAnalysesCard</name>
+    <message>
+        <source>Analyses of this run</source>
+        <translation>Analisi di questa misura</translation>
+    </message>
+    <message>
+        <source>and %1 more</source>
+        <translation>e altre %1</translation>
+    </message>
+</context>
+<context>
     <name>RunBar</name>
     <message>
         <source>%1 · %2</source>
@@ -4024,6 +4035,25 @@
     <message>
         <source>Show more</source>
         <translation>Mostra altro</translation>
+    </message>
+</context>
+<context>
+    <name>RunInputsCard</name>
+    <message>
+        <source>Input runs</source>
+        <translation>Misure in ingresso</translation>
+    </message>
+    <message>
+        <source>No input run is recorded</source>
+        <translation>Nessuna misura in ingresso registrata</translation>
+    </message>
+    <message>
+        <source>In the trash</source>
+        <translation>Nel cestino</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>Non trovata</translation>
     </message>
 </context>
 <context>

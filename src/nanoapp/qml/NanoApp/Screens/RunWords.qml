@@ -252,6 +252,8 @@ QtObject {
             return qsTr("this project does not offer its experiment")
         case "nothing-shared":
             return qsTr("these runs have no plot in common")
+        case "refused":
+            return detail
         case "busy":
             return qsTr("it is being written")
         default:

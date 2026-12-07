@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -318,6 +318,24 @@ def _close_gate(window: Any, ask: Any) -> Any:
     return gate
 
 
+def _system_dialogs(
+    env: MutableMapping[str, str], platform: str = sys.platform
+) -> None:
+    """On Linux, file and folder pickers are the desktop's own, through its file-chooser portal.
+
+    Qt asks the platform theme for native dialogs. PySide6 ships no KDE theme, so on KDE (and any
+    desktop but GNOME) Qt drew its own QML picker instead. The xdg-desktop-portal theme asks the
+    desktop's portal, which KDE, GNOME and the others provide; where there is none Qt falls back to
+    its own picker as before. A theme already chosen in the environment, and the off-screen
+    platform of tests, are left alone. Call before the application is made.
+    """
+    if not platform.startswith("linux") or env.get("QT_QPA_PLATFORMTHEME"):
+        return
+    if env.get("QT_QPA_PLATFORM", "") in ("offscreen", "minimal"):
+        return
+    env["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+
+
 def _create(
     context: AppContext | None = None,
     *,
@@ -349,6 +367,8 @@ def _create(
         log_handler = setup_app_log(context.folders.logs)
     app = QGuiApplication.instance()
     if app is None:
+        if real_start:
+            _system_dialogs(os.environ)
         QQuickStyle.setStyle("Basic")
         # a QApplication, not a QGuiApplication: the tray icon that shows the notifications
         # (`bridges/notifier.py`) is a widgets class.

@@ -6,6 +6,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 OFFSCREEN = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
 
@@ -57,3 +59,30 @@ def test_check_fails_and_names_the_qml_error(tmp_path: Path) -> None:
     )
     assert done.returncode == 1
     assert "nonexistentProperty" in done.stderr
+
+
+def test_linux_pickers_go_through_the_desktop_portal() -> None:
+    from nanoapp.app import _system_dialogs
+
+    env: dict[str, str] = {}
+    _system_dialogs(env, "linux")
+    assert env == {"QT_QPA_PLATFORMTHEME": "xdgdesktopportal"}
+
+
+@pytest.mark.parametrize(
+    ("env", "platform"),
+    [
+        ({"QT_QPA_PLATFORMTHEME": "gtk3"}, "linux"),  # chosen by the user: kept
+        ({"QT_QPA_PLATFORM": "offscreen"}, "linux"),  # tests
+        ({}, "win32"),  # native pickers already
+        ({}, "darwin"),
+    ],
+)
+def test_a_chosen_theme_other_systems_and_tests_are_left_alone(
+    env: dict[str, str], platform: str
+) -> None:
+    from nanoapp.app import _system_dialogs
+
+    before = dict(env)
+    _system_dialogs(env, platform)
+    assert env == before

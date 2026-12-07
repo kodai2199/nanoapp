@@ -3166,6 +3166,14 @@
         <translation>Rinomina…</translation>
     </message>
     <message>
+        <source>Open this when a project opens</source>
+        <translation>Apri questa sezione all&apos;apertura di un progetto</translation>
+    </message>
+    <message>
+        <source>Go to %1</source>
+        <translation>Vai a %1</translation>
+    </message>
+    <message>
         <source>All projects</source>
         <translation>Tutti i progetti</translation>
     </message>
@@ -3706,6 +3714,10 @@
     <message>
         <source>Overview</source>
         <translation>Panoramica</translation>
+    </message>
+    <message>
+        <source>Section menu</source>
+        <translation>Menu della sezione</translation>
     </message>
     <message>
         <source>Experiments</source>
@@ -4916,6 +4928,30 @@
     <message>
         <source>Dark</source>
         <translation>Scuro</translation>
+    </message>
+    <message>
+        <source>When a project opens</source>
+        <translation>Quando si apre un progetto</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Panoramica</translation>
+    </message>
+    <message>
+        <source>Bench</source>
+        <translation>Banco di misura</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>The section I left</source>
+        <translation>La sezione lasciata</translation>
     </message>
     <message>
         <source>Font</source>

@@ -4,7 +4,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// A floating menu. `items`: `{id, text, iconName, keys, danger, separator, note, off, reason}` (an `off` entry is muted, skipped
+// A floating menu. `items`: `{id, text, iconName, keys, danger, separator, note, off, reason, checked}` (a `checked`
+// entry, true or false, is a checkable one: a tick shows while it is true; an `off` entry is muted, skipped
 // by the keys and does nothing; its `reason` is said under it). Up, Down, Home, End,
 // Enter and Esc work; a letter jumps to the next item starting with it; a click outside closes it; focus
 // goes back to where it was.
@@ -48,8 +49,18 @@ Popup {
         triggered(picked)
     }
 
+    // The width the widest action's row wants (a long label gives way to nothing: the menu grows).
+    property real wide: 0
+    function measure(): void {
+        let widest = 0
+        for (let i = 0; i < rows.count; i++)
+            widest = Math.max(widest, rows.itemAt(i)?.rowWidth ?? 0)
+        wide = widest + leftPadding + rightPadding
+    }
+
     // Opens the menu with its top left corner at `where` in `anchor`'s coordinates, kept inside the window.
     function openAt(anchor: Item, where: point): void {
+        measure()
         const area = Overlay.overlay
         const spot = anchor.mapToItem(area, where.x, where.y)
         x = Math.max(Theme.space2, Math.min(spot.x, area.width - width - Theme.space2))
@@ -64,10 +75,11 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: Theme.space2 - Theme.space1 / 2
-    width: Math.min(Theme.menuWidth, parent ? parent.width - Theme.space4 : Theme.menuWidth)
+    width: Math.min(Math.max(Theme.menuWidth, wide), parent ? parent.width - Theme.space4 : Theme.menuWidth)
     implicitHeight: contentHeight + topPadding + bottomPadding
 
     onAboutToShow: {
+        measure()
         previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
         keyboard = hasRing(previousFocus)
         currentIndex = first()
@@ -153,6 +165,7 @@ Popup {
         }
 
         Repeater {
+            id: rows
             model: root.items
 
             ColumnLayout {
@@ -164,11 +177,16 @@ Popup {
                 readonly property bool current: action && root.currentIndex === index
                 readonly property bool danger: modelData.danger === true
                 readonly property bool off: modelData.off === true
+                // What the action's row wants of the menu's width, its margins counted.
+                readonly property real rowWidth: action || off ? rowContent.implicitWidth + (Theme.space3 - Theme.space1 / 2) * 2 : 0
+                readonly property bool checkable: modelData.checked !== undefined
                 readonly property string icon: modelData.iconName ?? ""
 
                 spacing: 0
                 Layout.fillWidth: true
                 Accessible.role: action ? Accessible.MenuItem : Accessible.StaticText
+                Accessible.checkable: checkable
+                Accessible.checked: modelData.checked === true
                 Accessible.name: modelData.text ?? ""
 
                 Item {
@@ -203,14 +221,16 @@ Popup {
                     Layout.preferredHeight: Theme.menuItemHeight
 
                     RowLayout {
+                        id: rowContent
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space3 - Theme.space1 / 2
                         anchors.rightMargin: Theme.space3 - Theme.space1 / 2
                         spacing: Theme.space3 - Theme.borderWidth * 2
 
                         Icon {
-                            visible: entry.icon !== ""
-                            name: entry.icon
+                            visible: entry.icon !== "" || entry.checkable
+                            opacity: entry.checkable && entry.modelData.checked !== true ? 0 : 1
+                            name: entry.checkable ? "check" : entry.icon
                             size: Theme.iconSmall
                             color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.textMuted
                             Layout.alignment: Qt.AlignVCenter

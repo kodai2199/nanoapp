@@ -317,6 +317,16 @@ ApplicationWindow {
         menu.openAt(anchor, where)
     }
 
+    // A side bar section row: where a project opens, and a way in.
+    function openSectionMenu(name, title, keys, anchor, where) {
+        win.menuTarget = { kind: "section", name: name }  // lint-ok: code or format, not shown
+        menu.items = [
+            { id: "landing", text: qsTr("Open this when a project opens"), checked: Shell.landing === name },  // lint-ok: id of menu entry, not shown
+            { id: "go", text: qsTr("Go to %1").arg(title), keys: keys, iconName: "chevron-right" }  // lint-ok: id of menu entry, not shown
+        ]
+        menu.openAt(anchor, where)
+    }
+
     // The card of the user and the project: the way out of the project, or to the users.
     function openCardMenu(anchor, where) {
         win.menuTarget = { kind: "card" }
@@ -346,7 +356,12 @@ ApplicationWindow {
         const target = win.menuTarget
         if (!target)
             return
-        if (target.kind === "card") {
+        if (target.kind === "section") {
+            if (id === "landing")
+                Shell.setLanding(Shell.landing === target.name ? "overview" : target.name)  // lint-ok: codes, not shown
+            else if (id === "go")
+                win.chooseSection(target.name)
+        } else if (target.kind === "card") {
             win.cardChoice = id
             if (!menu.visible)
                 win.afterMenu()
@@ -826,6 +841,7 @@ ApplicationWindow {
                     onRemoveUser: row => win.askRemoveUser(row)
                     onUserMenu: (row, anchor, where) => win.openUserMenu(row, anchor, where)
         onCardMenu: (anchor, where) => win.openCardMenu(anchor, where)
+        onSectionMenu: (name, title, keys, anchor, where) => win.openSectionMenu(name, title, keys, anchor, where)
                     onSettings: settings.open()
                     onHelp: win.openHelp()
                     onBack: win.backRow()

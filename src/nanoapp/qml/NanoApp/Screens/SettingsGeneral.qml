@@ -57,6 +57,32 @@ ColumnLayout {
         Layout.preferredHeight: Theme.borderWidth
     }
     AppSettingRow {
+        objectName: "settingsLandingRow"
+        visible: Shell.user !== ""
+        title: qsTr("When a project opens")
+        note: qsTr("Kept for each user.")
+        Layout.topMargin: Theme.space3
+        Layout.bottomMargin: Theme.space3
+        AppComboBox {
+            objectName: "settingsLanding"
+            accessibleName: qsTr("When a project opens")
+            currentValue: Shell.landing
+            model: [{ value: "overview", text: qsTr("Overview") },  // lint-ok: code or format, not shown
+                    { value: "bench", text: qsTr("Bench") },  // lint-ok: code or format, not shown
+                    { value: "experiments", text: qsTr("Experiments") },  // lint-ok: code or format, not shown
+                    { value: "runs", text: qsTr("Runs") },  // lint-ok: code or format, not shown
+                    { value: "last", text: qsTr("The section I left") }]  // lint-ok: code or format, not shown
+            implicitWidth: Theme.settingChoiceWidth
+            onActivated: value => Shell.setLanding(value)
+        }
+    }
+    Rectangle {
+        visible: Shell.user !== ""
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+    }
+    AppSettingRow {
         title: qsTr("Font")
         note: qsTr("Inter looks the same on every computer.")
         Layout.topMargin: Theme.space3

@@ -236,6 +236,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], off: several, reason: several ? one : "", iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
             { id: "use", text: qsTr("Use these values"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
             { id: "analyse", text: qsTr("Analyse…"), keys: [KeyLabels.shiftA], off: busy, reason: busy ? run : "", iconName: "chart-line" }, // lint-ok: id analyse menu entry, not shown
+            { id: "compare", text: qsTr("Compare"), keys: ["C"], off: !several || busy, reason: !several ? qsTr("Choose two or more runs") : busy ? run : "" }, // lint-ok: id compare menu entry, not shown
         { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
             { id: "move", text: qsTr("Move to project…"), off: busy, reason: busy ? run : "", iconName: "folder" },  // lint-ok: the id move of a menu entry, not shown
             { separator: true },
@@ -273,6 +274,8 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             root.askEdit(row)
         } else if (id === "analyse") {
             root.askAnalyse(root.targetsOf(root.menuIndex))
+        } else if (id === "compare") {
+            root.askCompare()
         } else if (id === "move") {
             root.askMove(root.targetsOf(root.menuIndex))
         } else if (id === "show") {
@@ -346,7 +349,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     onOpenedChanged: root.leftOpened()
     // C: the selected runs side by side; the view is left by its own back.
     function askCompare() {
-        if (Runs.selection.length < 2)
+        if (Runs.selection.length < 2 || root.refuseGoing(Runs.selection))
             return
         root.compareIds = Runs.selection.slice()
         Qt.callLater(root.focusMain)
@@ -452,6 +455,14 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     enabled: root.showList
                     KeyNavigation.backtab: header.lastLink ?? root.prevItem
                     onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
+                }
+                AppButton {
+                    id: compareButton
+                    objectName: "compareButton"
+                    text: qsTr("Compare")
+                    large: true
+                    enabled: root.showList && Runs.selection.length > 1
+                    onClicked: root.askCompare()
                 }
                 AppButton {
                     id: mainButton
@@ -1072,7 +1083,8 @@ parametersOn: probe.parametersFit
         function onFinished(folder, state, error) {
             if (folder === "")
                 return
-            Runs.open(folder)
+            root.compareIds = [] // a Compare left open would show under the result
+            Runs.openLinked(folder) // saved in the project of the first run read, not always this one
             root.goTo("runs") // lint-ok: a section code, not shown
         }
     }

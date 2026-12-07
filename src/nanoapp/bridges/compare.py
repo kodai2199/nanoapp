@@ -90,7 +90,7 @@ class Compare(Bridge):
     ``plots`` (a list of ``{name, title, titleIds, titleLabels, kind: "lines", feed, logX, logY,
     directions, series, map}``, the shape the run's own ``plots`` has, so the same plot code draws them;
     a series is ``{label, colour, feed, value, legend, dashed, cycle, ...}`` and every run is one colour),
-    ``runs`` (the runs' names, in the order given), ``notes`` (sentences: plots the core left out), ``count`` (runs), ``shared`` (plots), ``loading``.
+    ``runs`` (the runs' names, in the order given), ``notes`` (plots the core left out: ``{text, x, y, parts}``, ``parts`` the units that clash), ``count`` (runs), ``shared`` (plots), ``loading``.
 
     ``open(runIds)`` takes run folders. ``setLogY(index, on)`` turns a plot's y axis log or linear, on
     screen and in the PNG. ``exportPng(folder)`` and ``exportCsv(folder)`` write ``compare-<x>-<y>.png``
@@ -141,7 +141,23 @@ class Compare(Bridge):
     def _get_notes(self) -> list:
         """What the core left out of the figure, in sentences (plots it could not compare)."""
         found = getattr(self._comparison, "notes", None) or []
-        return [str(note) for note in found]
+        facts = getattr(self._comparison, "clashes", None) or []
+        notes = []
+        for n, note in enumerate(found):
+            note_facts = facts[n] if n < len(facts) else None
+            notes.append(
+                {
+                    "text": str(note),
+                    "x": note_facts[0] if note_facts else "",
+                    "y": note_facts[1] if note_facts else "",
+                    "parts": [
+                        {"name": name, "a": a, "b": b} for name, a, b in note_facts[2]
+                    ]
+                    if note_facts
+                    else [],
+                }
+            )
+        return notes
 
     def _get_count(self) -> int:
         return len(self._folders)

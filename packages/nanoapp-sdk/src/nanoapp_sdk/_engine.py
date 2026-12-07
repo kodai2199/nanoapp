@@ -535,6 +535,47 @@ def play(
     return result.started
 
 
+class _NoLayout:
+    """A sink that passes on everything but ``layout`` (told once, by the first call)."""
+
+    def __init__(self, sink):
+        self._sink = sink
+
+    def __getattr__(self, name):
+        return getattr(self._sink, name)
+
+    def layout(self, layout):
+        pass
+
+
+def play_sets(spec, sets, control, sink, result, stop_after=None) -> bool:
+    """Call an analysis once per set: ``sets`` is ``[(values, form, layout, runs)]``.
+
+    The rows, the log and the plots of every call go to the one ``result``; a call that
+    ends in Stop or an error ends the whole (``result.state`` says how). Returns whether
+    the function started.
+    """
+    started = False
+    for number, (values, form, layout, runs) in enumerate(sets):
+        if result.state != "done":
+            break
+        started = (
+            play(
+                spec,
+                values,
+                {spec.runs_argument: runs},
+                control,
+                sink if number == 0 else _NoLayout(sink),
+                result,
+                stop_after,
+                form,
+                layout,
+            )
+            or started
+        )
+    return started
+
+
 def _number(value):
     """``value`` as a float when it is a finite number (not a bool), else None."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -614,6 +655,33 @@ def _vet(spec, form, result) -> tuple:
     return True, layout
 
 
+def _analyse(spec, params, inputs, control, stop_after, on_event) -> Result:
+    """``execute`` of an analysis: one call per set of input runs (see ``play_sets``)."""
+    sets = []
+    for fields, runs in inputs:
+        values = check_values(spec.parameters, {**(params or {}), **fields})
+        form = (
+            build_form(spec, values, {})
+            if spec.layout is not None or spec.check is not None
+            else None
+        )
+        sets.append((values, form, runs))
+    result = Result()
+    sink = _Sink(result, on_event)
+    try:
+        vetted = []
+        for values, form, runs in sets:  # every set is checked before any call
+            ok, layout = _vet(spec, form, result)
+            if not ok:
+                return result
+            vetted.append((values, form, layout, runs))
+        play_sets(spec, vetted, control, sink, result, stop_after)
+        control.disarm()
+    finally:
+        control.finish()
+    return result
+
+
 def execute(
     spec,
     params: dict | None,
@@ -650,13 +718,16 @@ def execute(
     not be read is None there and the log says so. When the function never started (the
     layout was refused or raised), no ending runs at all: no channel was touched.
 
-    An analysis passes its ``InputRun`` list as ``inputs``: the function gets it by the name of
-    its ``Runs`` argument, and there is no instrument.
+    An analysis passes ``inputs``, the ``[(fields, [InputRun])]`` of ``input_sets``: the
+    function is called once per set, gets the runs by the name of its ``Runs`` argument and
+    the ``fields`` over ``params``, and there is no instrument.
 
     ``on_event``, if given, is called as ``on_event(kind, payload)`` with kind
     "point", "progress", "log" or "layout" as each happens. The control is ``finish``ed at
     the end.
     """
+    if inputs is not None:
+        return _analyse(spec, params, inputs, control, stop_after, on_event)
     values = check_values(spec.parameters, params)
     bindings = bind(spec, roles, limits, at_end)
     form = (

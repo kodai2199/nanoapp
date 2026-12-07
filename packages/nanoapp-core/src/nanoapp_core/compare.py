@@ -85,6 +85,10 @@ class Comparison:
     legend: list[str]
     plots: list[ComparedPlot]
     notes: list[str] = field(default_factory=list)  # plots left out, and why
+    # The facts behind each note, one per note: (x, y, [(column, unit of the first run, unit of another)])
+    clashes: list[tuple[str, str, list[tuple[str, str, str]]]] = field(
+        default_factory=list
+    )
 
 
 def _line_spec(plot: object) -> _Lines | None:
@@ -259,6 +263,7 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
     tables = [run.table() for run in runs]
     plots = []
     notes = []
+    clashes = []
     for plot in shared_plots(runs):
         spec = _line_spec(plot)
         assert spec is not None
@@ -272,6 +277,7 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
         ]
         if clash:
             notes.append(_unit_note(spec.x, y, clash))
+            clashes.append((spec.x, y, clash))
             log.warning(notes[-1])
             continue
         series = []
@@ -316,7 +322,7 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
                 series,
             )
         )
-    return Comparison([_name(run) for run in runs], labels, plots, notes)
+    return Comparison([_name(run) for run in runs], labels, plots, notes, clashes)
 
 
 def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:

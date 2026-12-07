@@ -230,6 +230,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The analysis failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>choose a column</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4652,6 +4656,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>at least two runs are needed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no runs are compared yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>that format is not known</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4733,6 +4745,18 @@
     </message>
     <message>
         <source>Something went wrong inside NanoApp.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 in %2 and in %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plot %1 against %2 left out: not the same quantity (%3).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4917,6 +4941,14 @@
     </message>
     <message>
         <source>Analyse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

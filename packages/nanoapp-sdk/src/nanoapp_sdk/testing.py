@@ -19,7 +19,7 @@ from nanoapp_sdk._form import (
 )
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.analysis import AnalysisSpec, input_runs
+from nanoapp_sdk.analysis import AnalysisSpec, input_sets
 from nanoapp_sdk.experiment import ExperimentSpec
 from nanoapp_sdk.manifest import check_plugin
 from nanoapp_sdk.params import check_values
@@ -65,11 +65,13 @@ def run(
     leaves it (see ``result.held``).
 
     An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
-    {column: [numbers]}, "parameters": {...}, "sample": ...}`` (columns named as the analysis
-    names them, in SI units; ``name``, ``parameters`` and ``sample`` optional) or the result of an
+    {column: [numbers]}, "parameters": {...}, "sample": ..., "fields": {...}}`` (columns named as
+    the analysis names them, in SI units; all but ``columns`` optional) or the result of an
     earlier ``testing.run`` of an experiment, whose points become the columns (so the
     experiment's column names must be the analysis's). ``params`` are its parameters, and
-    ``result`` is the same object as for an experiment.
+    ``result`` is the same object as for an experiment. ``fields`` are the values of the
+    analysis's ``remember="sample"`` parameters for that run: the function is called once
+    per set of runs with the same ``fields`` (and all the rows go to the one result).
 
     >>> from nanoapp_sdk import Runs, analysis, testing
     >>> @analysis(name="Peak", columns={"peak": "A"})
@@ -349,7 +351,7 @@ def _spec_of(experiment, with_runs=False):
 
 
 def _input_runs(spec, runs):
-    """The ``InputRun`` list for the ``runs`` of ``testing.run`` (see ``run``)."""
+    """The ``input_sets`` of the ``runs`` of ``testing.run`` (see ``run``)."""
     if not isinstance(runs, (list, tuple)):
         raise ParameterError(
             "an analysis needs runs=[...]: dicts with 'columns', or results of testing.run"
@@ -372,12 +374,13 @@ def _input_runs(spec, runs):
                 "id": str(number + 1),
                 "name": item.get("name", f"run {number + 1}"),
                 "sample": item.get("sample"),
+                "fields": item.get("fields") or {},
                 "parameters": item.get("parameters") or {},
                 "units": dict(spec.runs.columns),
                 "columns": item.get("columns"),
             }
         )
-    return input_runs(spec.runs, inputs)
+    return input_sets(spec.runs, inputs)
 
 
 _DEFAULT_CHANNELS = (

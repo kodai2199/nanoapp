@@ -393,6 +393,64 @@ def test_the_sample_fields_and_the_columns_are_remembered_and_filled_next_time(
     assert samples.remembered(user, "chip 4") == {"length": 3e-5}
 
 
+LENGTHS = "means:means:lengths"
+
+
+def two_samples(project):
+    return [
+        make_run(project, f"s{i}", sweep(3), FET, run=f"s{i}", name=name, sample=sample)
+        for i, (name, sample) in enumerate(
+            [("Run 1", "chip 4"), ("Run 2", "chip 5"), ("Run 3", "chip 4")]
+        )
+    ]
+
+
+def test_each_run_is_analysed_with_the_field_of_its_own_sample(rig, project, data):
+    runs = two_samples(project)
+    user = data / "giulio"
+    r = rig()
+    values = {"chip 4": {"length": 2e-5}, "chip 5": {"length": 3e-5}}
+    result = run_to_the_end(r, LENGTHS, runs, user_folder=user, sample_values=values)
+    assert result.state == RunState.DONE, result.error
+    assert {p["run"]: p["length"] for p in r.points()} == {
+        "Run 1": 2e-5,
+        "Run 3": 2e-5,
+        "Run 2": 3e-5,
+    }
+    assert samples.remembered(user, "chip 4") == {"length": 2e-5}
+    assert samples.remembered(user, "chip 5") == {"length": 3e-5}
+    record = read_record(result.folder).raw
+    shown = {p["name"]: p["value"] for p in record["parameters"]}
+    assert shown["length"] is None  # the samples differ: no one value to show
+
+
+def test_a_sample_without_a_value_takes_what_it_remembers(rig, project, data):
+    runs = two_samples(project)
+    user = data / "giulio"
+    samples.remember(user, "chip 5", {"length": 7e-5})
+    r = rig()
+    run_to_the_end(r, LENGTHS, runs, user_folder=user)
+    assert {p["run"]: p["length"] for p in r.points()} == {
+        "Run 1": -1.0,  # chip 4 has none
+        "Run 3": -1.0,
+        "Run 2": 7e-5,
+    }
+
+
+def test_a_form_value_without_a_sample_is_every_sample_s_own(rig, project, data):
+    runs = two_samples(project)
+    r = rig()
+    run_to_the_end(
+        r, LENGTHS, runs, {"length": 1e-5}, user_folder=data / "giulio",
+        sample_values={"chip 5": {"length": 4e-5}},
+    )  # fmt: skip
+    assert {p["run"]: p["length"] for p in r.points()} == {
+        "Run 1": 1e-5,
+        "Run 3": 1e-5,
+        "Run 2": 4e-5,
+    }
+
+
 def test_without_a_user_folder_nothing_is_remembered_or_filled(rig, runs, data):
     r = rig()
     run_to_the_end(r, MEAN, list(runs), {"length": 2e-5})

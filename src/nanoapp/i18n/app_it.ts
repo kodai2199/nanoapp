@@ -230,6 +230,10 @@
         <translation>Qualcosa è andato storto dentro NanoApp.</translation>
     </message>
     <message>
+        <source>The analysis failed: %1</source>
+        <translation>L’analisi è fallita: %1</translation>
+    </message>
+    <message>
         <source>choose a column</source>
         <translation>scegli una colonna</translation>
     </message>
@@ -4652,6 +4656,14 @@
         <translation>il sistema ha rifiutato</translation>
     </message>
     <message>
+        <source>at least two runs are needed</source>
+        <translation>servono almeno due misure</translation>
+    </message>
+    <message>
+        <source>no runs are compared yet</source>
+        <translation>nessuna misura è ancora confrontata</translation>
+    </message>
+    <message>
         <source>that format is not known</source>
         <translation>formato non riconosciuto</translation>
     </message>
@@ -4734,6 +4746,18 @@
     <message>
         <source>Something went wrong inside NanoApp.</source>
         <translation>Qualcosa è andato storto dentro NanoApp.</translation>
+    </message>
+    <message>
+        <source>%1 in %2 and in %3</source>
+        <translation>%1 in %2 e in %3</translation>
+    </message>
+    <message>
+        <source>no unit</source>
+        <translation>senza unità</translation>
+    </message>
+    <message>
+        <source>Plot %1 against %2 left out: not the same quantity (%3).</source>
+        <translation>Grafico %1 contro %2 escluso: non è la stessa grandezza (%3).</translation>
     </message>
     <message>
         <source>Could not %1: %2.</source>
@@ -4918,6 +4942,14 @@
     <message>
         <source>Analyse…</source>
         <translation>Analizza…</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Confronta</translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
+        <translation>Scegli due o più misure</translation>
     </message>
     <message>
         <source>Del moves the selected runs to the trash</source>

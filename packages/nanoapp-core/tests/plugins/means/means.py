@@ -29,6 +29,16 @@ def mean(
         run.log("No channel length given.")
 
 
+@analysis(name="Lengths", columns={"run": "", "length": "m"}, plots=[])
+def lengths(
+    run,
+    runs=Runs(vg="V", ids="A", min=1),
+    length: float | None = Param(None, unit="m", remember="sample"),
+):
+    for r in runs:
+        run.emit(run=r.name, length=-1.0 if length is None else length)
+
+
 @analysis(name="Breaks", columns={"x": ""}, plots=[])
 def breaks(run, runs=Runs(vg="V")):
     run.emit(x=1.0)

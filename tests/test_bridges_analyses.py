@@ -3,6 +3,7 @@ run through a worker process (no bench), and the links between a record and the 
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core import analyses as core_analyses
-from nanoapp_core import samples
+from nanoapp_core import samples, table
 from nanoapp_core.bench import Bench as CoreBench
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, Settings
@@ -277,6 +278,76 @@ def test_start_with_a_wrong_field_or_the_wrong_runs_is_refused(lab: Lab) -> None
     lab.bridge.start(MEAN, [lab.run("r2", units={"x": "A"})], {}, MAPPING)
     assert lab.refused[-1][:2] == ("start", "not-fit")
     assert not lab.bridge.running and not lab.finished
+
+
+LENGTHS = "means:means:lengths"
+
+
+def test_two_samples_with_other_lengths_reach_the_analysis_as_two_calls(
+    lab: Lab,
+) -> None:
+    runs = [
+        lab.run("r1", name="One", sample="A"),
+        lab.run("r2", name="Two", sample="B"),
+        lab.run("r3", name="Three", sample="A"),
+    ]
+    values = {"length": {"A": "5e-5", "B": "1e-4"}}
+    assert lab.bridge.check(LENGTHS, runs, values, MAPPING)["ok"]
+    lab.bridge.start(LENGTHS, runs, values, MAPPING)
+    folder, state, error = lab.wait_finished()
+    assert state == "done", error
+    rows = table.open_run(Path(folder)).table().to_pylist()
+    assert {r["run"]: r["length"] for r in rows} == {
+        "One": 5e-5,
+        "Three": 5e-5,
+        "Two": 1e-4,
+    }
+    assert samples.remembered(lab.user, "A") == {"length": 5e-5}
+    assert samples.remembered(lab.user, "B") == {"length": 1e-4}
+
+
+def test_a_needed_field_empty_for_one_sample_disables_start_and_names_it(
+    lab: Lab, tmp_path: Path
+) -> None:
+    needed = {"name": "width", "type": "float", "unit": "m", "remember": "sample"}
+    lab.plugin(
+        tmp_path,
+        [support.analysis_block("a:wide", "Wide", {"vg": "V"}, parameters=[needed])],
+    )
+    ref = "ana:a:wide"
+    runs = [lab.run("r1", sample="A"), lab.run("r2", sample="B")]
+    mapping = {"vg": "vg"}
+    both = lab.bridge.check(ref, runs, {"width": {"A": "1e-6", "B": "2e-6"}}, mapping)
+    assert both == {"ok": True, "problems": {}}
+    one = lab.bridge.check(ref, runs, {"width": {"A": "1e-6", "B": ""}}, mapping)
+    assert not one["ok"] and list(one["problems"]) == ["width@B"]
+    other = lab.bridge.check(ref, runs, {"width": {"B": "2e-6"}}, mapping)
+    assert list(other["problems"]) == ["width@A"]  # a sample with no text is empty too
+    lab.bridge.start(ref, runs, {"width": {"A": "", "B": "2e-6"}}, mapping)
+    assert lab.refused[-1] == ("start", "invalid", "width@A")
+    assert not lab.bridge.running
+
+
+def test_a_stop_asked_while_the_runs_are_read_is_not_lost(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one = lab.run("r1")
+    real = core_analyses.run_analysis
+    reading = threading.Event()
+    go = threading.Event()
+
+    def slow(*args: Any, **kwargs: Any) -> str:
+        reading.set()
+        assert go.wait(30)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(core_analyses, "run_analysis", slow)
+    lab.bridge.start("means:means:slow", [one], {}, {"vg": "vg"})
+    assert reading.wait(30)
+    lab.bridge.stop()  # the runner has no run yet: the first stop finds nothing
+    go.set()
+    folder, state, _ = lab.wait_finished()
+    assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"
 
 
 def test_one_analysis_runs_at_a_time_and_stop_ends_it_as_stopped(lab: Lab) -> None:

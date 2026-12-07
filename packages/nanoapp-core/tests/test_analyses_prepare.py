@@ -44,6 +44,7 @@ def test_the_inputs_carry_the_run_its_parameters_and_the_chosen_columns(
         "id": "id1",
         "name": "Sweep A",
         "sample": "chip 4",
+        "fields": {},
         "parameters": {"vds": 0.1, "mode": "fast"},
         "units": {"vg": "V", "ids": "A"},
         "columns": {"vg": [-1.0, 0.0, 1.0, 2.0], "ids": [0.0, 2.0, 4.0, 6.0]},
@@ -161,6 +162,32 @@ def test_several_runs_come_in_the_order_given(tmp_path, project):
     b = make_run(project, "r2", support.sweep(3), FET, run="b")
     offer = offer_of(tmp_path, {"vg": "V"}, [b, a])
     assert [i["id"] for i in analyses.prepare(offer, [b, a])] == ["b", "a"]
+
+
+LENGTH = {
+    "name": "length",
+    "type": "float",
+    "optional": True,
+    "unit": "m",
+    "remember": "sample",
+}
+
+
+def test_each_run_carries_the_sample_fields_of_its_own_sample(tmp_path, project):
+    runs = [
+        make_run(project, f"r{i}", support.sweep(2), FET, run=f"id{i}", sample=sample)
+        for i, sample in enumerate(["A", "B", "A", ""])
+    ]
+    offer = offer_of(tmp_path, {"vg": "V"}, runs, parameters=[LENGTH])
+    values = {"A": {"length": 5e-5, "other": 1}, "B": {"length": 1e-4}}
+    items = analyses.prepare(offer, runs, values=values)
+    assert [i["fields"] for i in items] == [
+        {"length": 5e-5},
+        {"length": 1e-4},
+        {"length": 5e-5},
+        {},
+    ]
+    assert [i["fields"] for i in analyses.prepare(offer, runs)] == [{}] * 4
 
 
 def _make_running(run):

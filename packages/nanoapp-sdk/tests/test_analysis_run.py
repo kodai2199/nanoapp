@@ -159,6 +159,17 @@ def peak(run, runs=Runs(vg="V", ids="A", vds=("V", None), min=1), top: int = Par
             )
 
 
+@analysis(name="Sets", columns={"run": "", "length": "m"})
+def sets_analysis(
+    run,
+    runs=Runs(vg="V", ids="A", min=2),
+    length: float = Param(1.0, unit="m", remember="sample"),
+):
+    run.log(f"call with {len(runs)} runs")
+    for r in runs:
+        run.emit(run=r.name, length=length)
+
+
 def test_testing_run_takes_dict_runs():
     result = testing.run(
         peak,
@@ -250,6 +261,17 @@ def rows(
         )
 
 
+@analysis(name="Sets", columns={"run": "", "length": "m"})
+def sets(
+    run,
+    runs=Runs(vg="V", ids="A", min=2, max=3),
+    length: float = Param(1.0, unit="m", remember="sample"),
+):
+    run.log(f"call with {len(runs)} runs")
+    for r in runs:
+        run.emit(run=r.name, length=length)
+
+
 @experiment(name="Plain", columns={"x": "V"})
 def plain(run, top: float = Param(1.0)):
     run.emit(x=top)
@@ -338,6 +360,7 @@ def item(name, vg, ids=None, **more):
         "id": more.pop("id", name),
         "name": name,
         "sample": more.pop("sample", None),
+        "fields": more.pop("fields", {}),
         "parameters": more.pop("parameters", {}),
         "units": {"vg": "V", "ids": "A"},
         "columns": {"vg": vg, "ids": ids, **more.pop("columns", {})},
@@ -450,6 +473,7 @@ def test_100_000_points_of_3_columns_reach_the_function_in_under_2_seconds(start
         "id": "big",
         "name": "Big",
         "sample": None,
+        "fields": {},
         "parameters": {},
         "units": {"vg": "V", "ids": "A", "vds": "V"},
         "columns": {"vg": vg, "ids": [1e-9 * v for v in vg], "vds": [0.1] * count},
@@ -494,7 +518,7 @@ requires-python = ">=3.11"
 dependencies = ["nanoapp-sdk"]
 
 [tool.nanoapp]
-entries = ["an_plugin:rows", "an_plugin:plain"]
+entries = ["an_plugin:rows", "an_plugin:sets", "an_plugin:plain"]
 """
 
 
@@ -556,3 +580,178 @@ def test_segments_ignore_a_gap_in_the_swept_column():
     r = run_of([NAN, 0, 1, 2, 1, NAN, 0])
     assert shape(r) == [("forward", 1, 0, 4), ("backward", 1, 4, 7)]
     assert shape(run_of([NAN, NAN])) == [("forward", 1, 0, 2)]
+
+
+# --- sample fields: one call per set of runs whose fields agree ---------------------
+
+
+def lengths(core, run):
+    return [(p["run"], p["length"]) for p in core.points(run)]
+
+
+def test_runs_with_other_sample_fields_are_called_in_sets_one_result(start):
+    core = start("an_plugin:sets")
+    a, b = {"length": 5e-5}, {"length": 1e-4}
+    assert core.request(
+        "start",
+        run="r1",
+        inputs=[
+            item("A1", [0.0, 1.0], sample="A", fields=a),
+            item("B1", [0.0, 1.0], sample="B", fields=b),
+            item("A2", [0.0, 1.0], sample="A", fields=a),
+            item("B2", [0.0, 1.0], sample="B", fields=b),
+        ],
+    ) == {"started": True}
+    state = core.wait_notice("run.state", run="r1")
+    assert state["state"] == "done" and state["error"] is None
+    assert lengths(core, "r1") == [
+        ("A1", 5e-5),
+        ("A2", 5e-5),
+        ("B1", 1e-4),
+        ("B2", 1e-4),
+    ]
+    logs = [p["text"] for n, p in core.notices if n == "run.log"]
+    assert logs == ["call with 2 runs", "call with 2 runs"]
+
+
+def test_runs_sharing_their_fields_are_one_call_and_the_form_value_is_the_default(
+    start,
+):
+    core = start("an_plugin:sets")
+    core.request(
+        "start",
+        run="r1",
+        params={"length": 3.0},
+        inputs=[item("A", [0.0], fields={}), item("B", [0.0], fields={})],
+    )
+    assert core.wait_notice("run.state", run="r1")["state"] == "done"
+    assert lengths(core, "r1") == [("A", 3.0), ("B", 3.0)]
+    logs = [p["text"] for n, p in core.notices if n == "run.log"]
+    assert logs == ["call with 2 runs"]
+
+
+def test_a_sample_with_too_few_runs_refuses_the_start_before_any_call(start):
+    core = start("an_plugin:sets")
+    with pytest.raises(RemoteError) as refused:
+        core.request(
+            "start",
+            run="r1",
+            inputs=[
+                item("A1", [0.0], sample="A", fields={"length": 5e-5}),
+                item("A2", [0.0], sample="A", fields={"length": 5e-5}),
+                item("B1", [0.0], sample="B", fields={"length": 1e-4}),
+            ],
+        )
+    assert str(refused.value) == (
+        "sample B has 1 run with its own length; "
+        "this analysis needs at least 2 runs with the same values"
+    )
+    assert not [n for n, _ in core.notices if n == "run.points"]
+
+
+def test_the_upper_bound_counts_per_set(start):
+    core = start("an_plugin:sets")
+    four = [item(f"A{i}", [0.0], sample="A", fields={"length": 1.0}) for i in range(4)]
+    other = [item(f"B{i}", [0.0], sample="B", fields={"length": 2.0}) for i in range(2)]
+    with pytest.raises(RemoteError, match="sample A has 4 runs with its own length"):
+        core.request("start", run="r1", inputs=four + other)
+    assert core.request("start", run="r1", inputs=four[:3] + other) == {"started": True}
+    assert core.wait_notice("run.state", run="r1")["state"] == "done"
+
+
+def test_an_input_without_fields_or_with_an_unknown_one_is_refused(start):
+    core = start("an_plugin:sets")
+    bare = item("A", [0.0])
+    del bare["fields"]
+    with pytest.raises(RemoteError, match="'fields'"):
+        core.request("start", run="r1", inputs=[bare, bare])
+    with pytest.raises(RemoteError, match="unknown parameter 'width'"):
+        core.request(
+            "start",
+            run="r1",
+            inputs=[item("A", [0.0], fields={"width": 1.0})] * 2,
+        )
+
+
+def test_a_field_value_that_does_not_fit_refuses_the_start(start):
+    core = start("an_plugin:sets")
+    with pytest.raises(RemoteError, match="length"):
+        core.request(
+            "start",
+            run="r1",
+            inputs=[item(n, [0.0], fields={"length": "wide"}) for n in ("A", "B")],
+        )
+    assert not [n for n, _ in core.notices if n == "run.points"]
+
+
+def test_testing_run_splits_by_the_fields_of_each_run():
+    result = testing.run(
+        sets_analysis,
+        runs=[
+            {
+                "name": "A1",
+                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
+                "fields": {"length": 1.0},
+            },
+            {
+                "name": "B1",
+                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
+                "fields": {"length": 2.0},
+            },
+            {
+                "name": "A2",
+                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
+                "fields": {"length": 1.0},
+            },
+            {
+                "name": "B2",
+                "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
+                "fields": {"length": 2.0},
+            },
+        ],
+    )
+    assert result.state == "done", result.error
+    assert [(p["run"], p["length"]) for p in result.points] == [
+        ("A1", 1.0),
+        ("A2", 1.0),
+        ("B1", 2.0),
+        ("B2", 2.0),
+    ]
+    assert result.log == ["call with 2 runs", "call with 2 runs"]
+    with pytest.raises(ParameterError, match="sample B has 1 run with its own length"):
+        testing.run(
+            sets_analysis,
+            runs=[
+                {"columns": {"vg": [0], "ids": [1.0]}, "fields": {"length": 1.0}},
+                {"columns": {"vg": [0], "ids": [1.0]}, "fields": {"length": 1.0}},
+                {
+                    "sample": "B",
+                    "columns": {"vg": [0], "ids": [1.0]},
+                    "fields": {"length": 2.0},
+                },
+            ],
+        )
+
+
+def test_cli_run_takes_the_sample_field_of_each_run(tmp_path, capsys, monkeypatch):
+    folder = cli_plugin(tmp_path)
+    monkeypatch.syspath_prepend(str(folder))
+    runs = [
+        stored_run(tmp_path / name, name, [(0, 1e-6), (1, 2e-6)])
+        for name in ("r1", "r2", "r3", "r4")
+    ]
+    given = [str(r) for r in runs]
+    fields = []
+    for run, value in zip(given, ("1", "1", "2", "2")):
+        fields += ["--field", run, f"length={value}"]
+    capsys.readouterr()
+    assert main(["run", "sets", "--runs", *given, *fields], folder=folder) == 0
+    out = capsys.readouterr()
+    assert "done: 4 points" in out.err and out.err.count("call with 2 runs") == 2
+    assert (
+        main(
+            ["run", "sets", "--runs", *given, "--field", given[0], "x=1"], folder=folder
+        )
+        == 1
+    )
+    assert "not a sample field" in capsys.readouterr().err

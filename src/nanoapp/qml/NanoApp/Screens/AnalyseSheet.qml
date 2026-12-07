@@ -125,6 +125,8 @@ AppDialog {
         }
     }
 
+    property bool asking: false
+
     // Opens for the runs in `folders`.
     function ask(folders) {
         root.runIds = folders
@@ -132,7 +134,9 @@ AppDialog {
         root.query = ""
         root.expanded = ({})
         root.lackingShown = false
+        root.asking = true // `offer` says its refusal at once, before the sheet is open
         root.offers = Analyses.offer(folders)
+        root.asking = false
         root.current = root.first()
         search.text = ""
         root.open()
@@ -148,7 +152,7 @@ AppDialog {
     Connections {
         target: Analyses
         function onRefused(action, code, detail) {
-            if (action === "offer" && root.opened)
+            if (action === "offer" && (root.opened || root.asking))
                 root.error = AnalyseWords.refusal(action, code, detail)
         }
     }

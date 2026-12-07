@@ -88,7 +88,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Started:
         def stop(self) -> None:
             pass
 
-    def work(runner, ref, folders, params, chosen, owner, single, cleared, per_sample):
+    def work(runner, ref, folders, params, chosen, owner, per_sample, stopped):
         found.calls.append((ref, [str(f) for f in folders], params, chosen, per_sample))
         return found.folder, "done", ""
 
@@ -194,7 +194,8 @@ def test_start_runs_the_analysis_with_the_form_and_the_result_opens_in_the_run_v
     assert ref.endswith("a:cond")
     assert folders == [r["folder"] for r in screen.rows()[:2]]
     assert chosen["vg"] == "vg" and chosen["i"] == "i"
-    assert params == {"width": 1e-6, "length": 3e-6}
+    assert params == {"width": 1e-6}  # a sample field goes with its sample
+    assert [v["length"] for v in per_sample.values()] == [3e-6]
     sheet_gone(screen, "analyseForm")
 
 

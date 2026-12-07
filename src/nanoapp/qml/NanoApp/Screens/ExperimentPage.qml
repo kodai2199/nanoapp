@@ -75,6 +75,8 @@ FocusScope {
     property bool showGoing: false
     // The run ended with the focus on Pause or Stop and Start has not taken it yet.
     property bool focusPending: false
+    // The experiment whose page is wanted with Start in focus (the Overview's "Run again"): `focusPending` once it is open.
+    property string startFor: ""
     // Where the focus waits meanwhile: Start takes it from there, and only from there.
     property Item parkedOn: null
     readonly property string ref: root.experiment.ref ?? ""
@@ -141,6 +143,14 @@ FocusScope {
                 return found
         }
         return null
+    }
+
+    // Open for a run again: the page of `ref` takes Start (not the first field) once it is up.
+    function startOnOpen(ref) {
+        if (root.ref === ref)
+            root.focusPending = true
+        else
+            root.startFor = ref
     }
 
     // The first thing to type in; Start never takes the focus first (a held Enter must not start a run).
@@ -320,7 +330,8 @@ FocusScope {
 
     onFocusedChanged: root.reveal(root.focused)
     onRefChanged: {
-        root.focusPending = false
+        root.focusPending = root.startFor !== "" && root.startFor === root.ref
+        root.startFor = ""
         root.parkedOn = null
     }
     onGoingChanged: {

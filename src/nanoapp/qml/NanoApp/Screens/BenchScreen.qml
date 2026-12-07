@@ -588,22 +588,8 @@ FocusScope {
                 text: {
                     if (Bench.opening)
                         return qsTr("Opening the bench…")
-                    if (Bench.ready || root.inRun) {
-                        const bound = Bench.roles.filter(entry => entry.channel !== "")
-                        // Never plain "Ready" while a channel is away from zero: the voltage comes first.
-                        const parts = [BenchWords.readyWord(root.inRun)]
-                        if (root.away.length > 0)
-                            parts.push(root.away.join(", "))
-                        const held = BenchWords.heldCount(Bench.roles)
-                        if (held > 0)
-                            parts.push(qsTr("%n channel(s) held", "", held))
-                        if (bound.length > 0) {
-                            parts.push(root.unlimited.length === 0 ? qsTr("limits set")
-                                : root.unlimited.length === bound.length ? qsTr("no limits, accepted")
-                                : qsTr("%1 without limits").arg(root.unlimited.map(entry => BenchWords.roleName(entry)).join(", ")))
-                        }
-                        return parts.join(" · ")
-                    }
+                    if (Bench.ready || root.inRun)
+                        return BenchWords.readyLine(root.inRun, Bench.roles)
                     return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
                 }
                 Layout.fillWidth: true

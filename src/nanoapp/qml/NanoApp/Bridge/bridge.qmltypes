@@ -449,15 +449,19 @@ Module {
         isSingleton: true
         exportMetaObjectRevisions: [256]
         Property { name: "rows"; type: "QVariantList"; notify: "rowsChanged"; index: 0; isReadonly: true }
-        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 1 }
-        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 2 }
-        Property { name: "selection"; type: "QVariantList"; notify: "selectionChanged"; index: 3; isReadonly: true }
-        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
-        Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 6; isReadonly: true }
-        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 7; isReadonly: true }
-        Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 8; isReadonly: true }
+        Property { name: "latest"; type: "QVariantList"; notify: "latestChanged"; index: 1; isReadonly: true }
+        Property { name: "runCount"; type: "int"; notify: "runCountChanged"; index: 2; isReadonly: true }
+        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 3 }
+        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 4 }
+        Property { name: "selection"; type: "QVariantList"; notify: "selectionChanged"; index: 5; isReadonly: true }
+        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 6; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 7; isReadonly: true }
+        Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 8; isReadonly: true }
+        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 9; isReadonly: true }
+        Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 10; isReadonly: true }
         Signal { name: "rowsChanged" }
+        Signal { name: "latestChanged" }
+        Signal { name: "runCountChanged" }
         Signal { name: "filterChanged" }
         Signal { name: "scopeChanged" }
         Signal { name: "selectionChanged" }
@@ -572,13 +576,15 @@ Module {
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
         Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
         Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 3; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 4; isReadonly: true; isConstant: true }
-        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 5 }
+        Property { name: "lastValues"; type: "QVariantMap"; notify: "lastValuesChanged"; index: 3; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 4; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 5; isReadonly: true; isConstant: true }
+        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 6 }
         Signal { name: "offersChanged" }
         Signal { name: "filterChanged" }
         Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
+        Signal { name: "lastValuesChanged" }
         Signal { name: "loadingChanged" }
         Signal {
             name: "refused"

@@ -34,6 +34,10 @@ def opened(start_app: Start, tmp_path: Path) -> ShownApp:
     app.click(cards(app)[0])
     wait_project(app, "Curves")
     wait_on(app, "overview")
+    app.wait_until(
+        lambda: "2 runs" in app.find("overviewHeader").property("subtitle"),
+        "the runs counted",
+    )
     return app
 
 
@@ -66,7 +70,7 @@ def test_a_project_opens_on_its_overview(start_app: Start, tmp_path: Path) -> No
     header = app.find("overviewHeader")
     assert header.property("crumbs").toVariant() == ["Alice"]
     assert header.property("title") == app.bridges.shell.project == "Curves"
-    assert header.property("subtitle") == "Project"
+    assert header.property("subtitle").startswith("Project · 2 runs · last ")
     assert app.find("overviewCards") is not None
     assert selected_rows(app) == []
     assert app.find("backRow").property("title") == "All projects"
@@ -154,8 +158,11 @@ def test_the_overview_hints_name_esc_and_the_sections(
 ) -> None:
     app = opened(start_app, tmp_path)
     hints = app.find("statusLine").property("hints").toVariant()
+    # the focus is on the card of the next step: the cards' keys come with it
     assert {tuple(h["keys"]): h["label"] for h in hints} == {
         ("Esc",): "projects",
+        ("←", "→"): "cards",
+        ("↵",): "Open bench",
         ("1", "2", "3"): "sections",
     }
     go_to(app, "bench")
@@ -197,16 +204,23 @@ def test_the_tab_loop_of_the_overview_closes(start_app: Start, tmp_path: Path) -
         pytest.fail(f"the Tab loop did not close: {seen}")
     flat = [names[0] for names in seen]
     assert flat == [
-        "benchRow",
-        "experimentsRow",
-        "runsRow",
-        "overviewHeaderCrumb0",
+        "benchCard",
+        "benchOpen",
+        "experimentsCard",
+        "chooseExperiment",
+        "runsCard",
+        "openRuns",
         "settingsRow",
         "helpRow",
         "languageSwitch",
         "schemeSwitch",
         "userProjectCard",
         "backRow",
+        "benchRow",
+        "experimentsRow",
+        "runsRow",
+        "overviewHeaderCrumb0",
+        "overviewMain",
     ]
 
 

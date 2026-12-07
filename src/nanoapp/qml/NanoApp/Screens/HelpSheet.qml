@@ -20,9 +20,9 @@ AppDialog {
     readonly property var fits: [
         { name: qsTr("User"), text: qsTr("Who is measuring. Each user has their own projects and settings.") },
         { name: qsTr("Project"), text: qsTr("One line of work: its bench and every run made in it, kept together in one folder.") },
-        { name: qsTr("Bench"), text: qsTr("The instruments connected to this PC, and which channel does what in this project, each with its safety limits.") },
-        { name: qsTr("Experiment"), text: qsTr("A kind of measurement that a plugin offers: a form of values and a plot.") },
-        { name: qsTr("Run"), text: qsTr("One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.") }
+        { name: qsTr("Bench"), text: OverviewWords.fit("bench") }, // lint-ok: code, not shown
+        { name: qsTr("Experiment"), text: OverviewWords.fit("experiment") }, // lint-ok: code, not shown
+        { name: qsTr("Run"), text: OverviewWords.fit("run") } // lint-ok: code, not shown
     ]
 
     title: qsTr("Help")

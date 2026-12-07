@@ -64,7 +64,7 @@ FocusScope {
             list.push({ keys: root.stacked ? KeyLabels.vertical : [KeyLabels.arrows[0], KeyLabels.arrows[1]], label: qsTr("cards") },
                       { keys: [KeyLabels.enter], label: action })
         }
-        list.push({ keys: ["1", "2", "3"], label: qsTr("sections") }) // lint-ok: keys, not shown
+        list.push({ keys: ["1", "2", "3"], label: qsTr("sections") })
         return list
     }
 
@@ -224,10 +224,10 @@ FocusScope {
                     KeyNavigation.backtab: root.neighbour(benchCard, -1)
                     objectName: "benchCard"
                     title: root.benchLive ? qsTr("Bench") : OverviewWords.stepTitle(1)
-                    iconName: "cable" // lint-ok: an icon name, not shown
+                    iconName: "cable"
                     number: root.benchLive ? 0 : 1
                     ringed: root.stepNow === 1
-                    keyName: "1" // lint-ok: a key, not shown
+                    keyName: "1"
                     help: OverviewWords.fit("bench") // lint-ok: code, not shown
                     stacked: root.stacked
                     Layout.fillWidth: true
@@ -246,7 +246,7 @@ FocusScope {
                     }
                     AppStateDot {
                         objectName: "benchState"
-                        status: root.benchLive ? root.benchLine.tone : "warn" // lint-ok: a tone code, not shown
+                        status: root.benchLive ? root.benchLine.tone : "warn"
                         text: root.benchLive ? root.benchLine.text : OverviewWords.noInstruments()
                         Layout.fillWidth: true
                     }
@@ -327,7 +327,7 @@ FocusScope {
 
                 Icon {
                     objectName: "overviewArrow"
-                    name: root.stacked ? "arrow-down" : "arrow-right" // lint-ok: icon names, not shown
+                    name: root.stacked ? "arrow-down" : "arrow-right"
                     size: Theme.iconMedium
                     color: Theme.dividerStrong
                     Layout.alignment: Qt.AlignCenter
@@ -341,11 +341,11 @@ FocusScope {
                     KeyNavigation.backtab: root.neighbour(experimentsCard, -1)
                     objectName: "experimentsCard"
                     title: root.hasRuns ? qsTr("Experiments") : OverviewWords.stepTitle(2)
-                    iconName: "flask-conical" // lint-ok: an icon name, not shown
+                    iconName: "flask-conical"
                     number: root.hasRuns ? 0 : 2
                     ringed: root.stepNow === 2
                     dimmed: root.stepNow === 1
-                    keyName: "2" // lint-ok: a key, not shown
+                    keyName: "2"
                     help: OverviewWords.fit("experiment") // lint-ok: code, not shown
                     stacked: root.stacked
                     Layout.fillWidth: true
@@ -379,7 +379,7 @@ FocusScope {
                     AppStateDot {
                         id: experimentState
                         objectName: "experimentState"
-                        readonly property var line: root.offer !== undefined ? ExperimentWords.status(root.offer, Date.now() / 1000) : ({ tone: "idle", text: "" }) // lint-ok: a tone code, not shown
+                        readonly property var line: root.offer !== undefined ? ExperimentWords.status(root.offer, Date.now() / 1000) : ({ tone: "idle", text: "" })
                         visible: root.hasRuns && root.offer !== undefined
                         status: experimentState.line.tone
                         text: experimentState.line.text
@@ -435,7 +435,7 @@ FocusScope {
                             KeyNavigation.backtab: root.neighbour(runAgain, -1)
                             objectName: "runAgain"
                             visible: root.hasRuns && root.canRun
-                            text: qsTr("Run again")
+                            text: qsTr("Use these values")
                             small: true
                             variant: "accent"
                             keys: root.step === "run" ? [KeyLabels.enter] : []
@@ -457,7 +457,7 @@ FocusScope {
 
                 Icon {
                     objectName: "overviewArrow"
-                    name: root.stacked ? "arrow-down" : "arrow-right" // lint-ok: icon names, not shown
+                    name: root.stacked ? "arrow-down" : "arrow-right"
                     size: Theme.iconMedium
                     color: Theme.dividerStrong
                     Layout.alignment: Qt.AlignCenter
@@ -471,10 +471,10 @@ FocusScope {
                     KeyNavigation.backtab: root.neighbour(runsCard, -1)
                     objectName: "runsCard"
                     title: root.hasRuns ? qsTr("Runs") : OverviewWords.stepTitle(3)
-                    iconName: "list" // lint-ok: an icon name, not shown
+                    iconName: "list"
                     number: root.hasRuns ? 0 : 3
                     dimmed: root.stepNow !== 0
-                    keyName: "3" // lint-ok: a key, not shown
+                    keyName: "3"
                     help: OverviewWords.fit("run") // lint-ok: code, not shown
                     stacked: root.stacked
                     Layout.fillWidth: true
@@ -521,7 +521,7 @@ FocusScope {
                         id: runsStateDot
                         objectName: "runsState"
                         visible: root.hasRuns
-                        status: root.going ? "accent" : "idle" // lint-ok: a tone code, not shown
+                        status: root.going ? "accent" : "idle"
                         text: OverviewWords.runLine(Run.busy, Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(Run.experiment.name ?? "") : (Run.experiment.name ?? ""), Run.remaining, Queue.waiting)
                         Layout.fillWidth: true
                     }
@@ -596,7 +596,7 @@ FocusScope {
                     model: root.stacked ? [] : ["bench", "", "experiment", "", "run"] // lint-ok: codes, not shown
                     AppLabel {
                         required property string modelData
-                        objectName: modelData !== "" ? "overviewHelp" : "" // lint-ok: an item's name, not shown
+                        objectName: modelData !== "" ? "overviewHelp" : ""
                         text: OverviewWords.fit(modelData)
                         wrap: true
                         role: "detail"

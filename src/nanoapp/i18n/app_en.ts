@@ -3888,7 +3888,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Run again</source>
+        <source>Use these values</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

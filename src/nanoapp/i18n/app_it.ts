@@ -3888,8 +3888,8 @@
         <translation>campione %1</translation>
     </message>
     <message>
-        <source>Run again</source>
-        <translation>Esegui di nuovo</translation>
+        <source>Use these values</source>
+        <translation>Usa questi valori</translation>
     </message>
     <message>
         <source>Choose experiment</source>

@@ -1,0 +1,334 @@
+"""Compare: the plots several runs share, drawn on one figure per plot, as PNG and CSV.
+
+`compare(runs)` is the data (one series per run and shared plot, a colour per run, the
+legend from what differs among the runs); `write_png` and `write_csv` write it out. The
+window draws the same `Comparison` with the run plot (M8 D7).
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from nanoapp_core import palette
+from nanoapp_core.export import (
+    _Lines,
+    _MAX_CURVES,
+    _Part,
+    _families,
+    _number_text,
+    _numbers,
+    _parts,
+    _plot_spec,
+    _write_csv,
+    free_path,
+)
+from nanoapp_core.names import folder_name, plain_text
+from nanoapp_core.table import StoredRun
+
+log = logging.getLogger("nanoapp.core.compare")
+
+_SAME = 1e-9  # relative: two numbers closer than this are the same value
+
+
+@dataclass
+class Segment:
+    """Some rows of a series: one sweep direction of one cycle (or all rows, forward,
+    cycle 1, when the plot has no directions). ``group`` numbers the curves of a ``by``
+    plot (0 for the rest)."""
+
+    direction: str
+    cycle: int
+    rows: list[int]
+    group: int = 0
+
+
+@dataclass
+class Series:
+    """One run's curve on one shared plot: ``x`` and ``y`` in the run's own units, the
+    run's legend ``label`` and ``colour`` (the palette's, in run order)."""
+
+    run: str
+    label: str
+    colour: str
+    x: list[float]
+    y: list[float]
+    segments: list[Segment] = field(default_factory=list)
+
+
+@dataclass
+class ComparedPlot:
+    """A shared plot with one series per run; ``directions`` tells that the segments
+    are drawn forward solid and backward dashed."""
+
+    name: str
+    x: str
+    y: str
+    x_unit: str
+    y_unit: str
+    log_x: bool
+    log_y: bool
+    directions: bool
+    series: list[Series]
+
+
+@dataclass
+class Comparison:
+    """The runs compared (their names), the legend of each and the plots they share."""
+
+    runs: list[str]
+    legend: list[str]
+    plots: list[ComparedPlot]
+
+
+def _line_spec(plot: object) -> _Lines | None:
+    """The plot as one curve per run: a single y column (maps and several y do not compare)."""
+    spec = _plot_spec(plot)
+    if isinstance(spec, _Lines) and len(spec.ys) == 1:
+        return spec
+    return None
+
+
+def shared_plots(runs: Sequence[StoredRun]) -> list:
+    """The plots every run declares (the same x and y columns), as the first run
+    declares them (``by``, ``log_x``, ``log_y`` and ``directions`` are its), in its order."""
+    if not runs:
+        return []
+    keys = [
+        {
+            (spec.x, spec.ys[0])
+            for plot in run.record.get("plots") or []
+            if (spec := _line_spec(plot))
+        }
+        for run in runs
+    ]
+    found, seen = [], set()
+    for plot in runs[0].record.get("plots") or []:
+        spec = _line_spec(plot)
+        if spec is None:
+            continue
+        key = (spec.x, spec.ys[0])
+        if key in seen or not all(key in other for other in keys[1:]):
+            continue
+        seen.add(key)
+        found.append(plot)
+    return found
+
+
+def _name(run: StoredRun) -> str:
+    return str(run.record.get("name") or run.record.get("run") or "")
+
+
+def _same(a: object, b: object) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=_SAME, abs_tol=0.0) or a == b
+    return a == b
+
+
+def _quantities(
+    run: StoredRun, with_columns: bool
+) -> dict[str, tuple[str, object, str]]:
+    """What describes the run: name -> (label, value, unit); its parameters, then its
+    columns that hold one value for the whole run."""
+    found: dict[str, tuple[str, object, str]] = {}
+    for p in run.record.get("parameters") or []:
+        if isinstance(p, Mapping) and isinstance(p.get("name"), str):
+            label = plain_text(p.get("label")) or p["name"]
+            found[p["name"]] = (label, p.get("value"), p.get("unit") or "")
+    if with_columns:
+        table = run.table()
+        labels = {
+            c["name"]: plain_text(c.get("label")) or c["name"]
+            for c in run.record.get("columns") or []
+            if isinstance(c, Mapping) and "name" in c
+        }
+        for name in table.schema.names:
+            if name in found:
+                continue
+            try:
+                values = [v for v in table.column(name).to_pylist() if v is not None]
+            except Exception:  # a column Python cannot read as plain values
+                continue
+            if values and all(_same(values[0], v) for v in values[1:]):
+                found[name] = (
+                    labels.get(name, name),
+                    values[0],
+                    run.units.get(name, ""),
+                )
+    return found
+
+
+def _text(label: str, value: object, unit: str) -> str:
+    if isinstance(value, bool):
+        value = "yes" if value else "no"
+    return f"{label} = {_number_text(value)}" + (f" {unit}" if unit else "")
+
+
+def legend(runs: Sequence[StoredRun]) -> list[str]:
+    """One legend entry per run: the parameters (and the columns constant within each
+    run) whose values differ among the runs, as ``V_DS = 5 V``, joined with ", "; the
+    run names when nothing differs."""
+    names = [_name(run) for run in runs]
+    if len(runs) < 2:
+        return names
+    # a column is only a constant of a run that has several points
+    with_columns = all(
+        (run.record.get("points") or run.table().num_rows) > 1 for run in runs
+    )
+    per_run = [_quantities(run, with_columns) for run in runs]
+    order = list(dict.fromkeys(name for found in per_run for name in found))
+    differing = []
+    for name in order:
+        values = [found[name][1] if name in found else None for found in per_run]
+        if not all(_same(values[0], v) for v in values[1:]):
+            differing.append(name)
+    if not differing:
+        return names
+    texts = []
+    for found in per_run:
+        parts = [_text(*found[name]) for name in differing if name in found]
+        texts.append(", ".join(parts))
+    return [text or name for text, name in zip(texts, names)]
+
+
+def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Segment]:
+    """The rows of one run's curve: by family (when ``by``), and by direction when asked."""
+    if by_values is None:
+        groups = [list(range(len(xs)))]
+    else:
+        try:
+            families, others = _families(by_values, _MAX_CURVES)
+        except TypeError:  # values that cannot tell curves apart: one curve
+            families, others = [(None, list(range(len(xs))))], []
+        groups = [rows for _, rows in families]
+        if others:
+            groups.append(others)
+    found: list[Segment] = []
+    for group, rows in enumerate(groups):
+        if spec.directions:
+            parts = _parts(xs, rows, group)
+        else:
+            parts = [_Part("forward", 1, rows, group)]
+        found.extend(Segment(p.direction, p.cycle, p.rows, p.group) for p in parts)
+    return found
+
+
+def compare(runs: Sequence[StoredRun]) -> Comparison:
+    """The plots the runs share, each with one series per run: its points, the legend
+    label, a colour from the palette in run order, and its direction segments."""
+    runs = list(runs)
+    labels = legend(runs)
+    tables = [run.table() for run in runs]
+    plots = []
+    for plot in shared_plots(runs):
+        spec = _line_spec(plot)
+        assert spec is not None
+        y = spec.ys[0]
+        series = []
+        for n, (run, table) in enumerate(zip(runs, tables)):
+            xs, ys = _numbers(table, spec.x), _numbers(table, y)
+            if xs is None or ys is None:
+                log.warning(
+                    "Run %s has no numbers for %s against %s.",
+                    run.record.get("name"),
+                    y,
+                    spec.x,
+                )
+                xs, ys = [], []
+            by_values = None
+            if spec.by is not None and spec.by in table.schema.names and xs:
+                by_values = table.column(spec.by).to_pylist()
+            series.append(
+                Series(
+                    _name(run),
+                    labels[n],
+                    palette.curve_colour(n),
+                    xs,
+                    ys,
+                    _segments(spec, xs, by_values) if xs else [],
+                )
+            )
+        units = runs[0].units
+        plots.append(
+            ComparedPlot(
+                folder_name(f"{spec.x}-{y}", fallback="plot"),
+                spec.x,
+                y,
+                units.get(spec.x, ""),
+                units.get(y, ""),
+                spec.log_x,
+                spec.log_y,
+                spec.directions,
+                series,
+            )
+        )
+    return Comparison([_name(run) for run in runs], labels, plots)
+
+
+def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
+    """One PNG per shared plot, ``compare-x-y.png``: the run export's look, the legend
+    inside, y linear or log as the plot says (|y| on a log axis). Returns the files
+    written; never overwrites one."""
+    from nanoapp_core.export import _new_axes, _plot_curves, _save_figure
+
+    out = Path(out_folder)
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for plot in comparison.plots:
+        figure, axes = _new_axes()
+        units = {plot.x: plot.x_unit, plot.y: plot.y_unit}
+        curves = [
+            (
+                s.label,
+                s.x,
+                s.y,
+                s.colour,
+                [_Part(g.direction, g.cycle, g.rows, g.group) for g in s.segments],
+            )
+            for s in plot.series
+        ]
+        _plot_curves(
+            axes,
+            curves,
+            plot.x,
+            [plot.y],
+            units,
+            plot.log_x,
+            plot.log_y,
+            plot.directions,
+        )
+        axes.set_title(f"Comparison of {len(plot.series)} runs")
+        path = free_path(out, f"compare-{plot.name}.png")
+        _save_figure(figure, path)
+        written.append(path)
+    return written
+
+
+def write_csv(comparison: Comparison, out_folder: Path) -> Path:
+    """``compare.csv`` in long format: run, plot, x, y, direction, cycle. Direction and
+    cycle are empty for a plot without directions. Returns the file written."""
+    out = Path(out_folder)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for plot in comparison.plots:
+        for s in plot.series:
+            for seg in s.segments:
+                for i in seg.rows:
+                    rows.append(
+                        [
+                            s.run,
+                            plot.name,
+                            s.x[i],
+                            s.y[i],
+                            seg.direction if plot.directions else "",
+                            seg.cycle if plot.directions else "",
+                        ]
+                    )
+    path = free_path(out, "compare.csv")
+    _write_csv(path, ["run", "plot", "x", "y", "direction", "cycle"], rows)
+    return path

@@ -83,3 +83,13 @@ def curve_colour(slot: int, dark: bool = False) -> str:
     if round_ == 0:
         return base
     return _shade(base, 1 / DARKER) if round_ == 1 else _shade(base, LIGHTER)
+
+
+# Each later cycle of a sweep drawn there and back is this much lighter than the one before.
+CYCLE_LIGHTER = 1.2
+
+
+def cycle_colour(colour: str, cycle: int) -> str:
+    """The shade of ``colour`` for sweep cycle ``cycle`` (1 first): the colour itself,
+    then lighter and lighter, so the cycles of one curve stay apart."""
+    return colour if cycle <= 1 else _shade(colour, CYCLE_LIGHTER ** (cycle - 1))

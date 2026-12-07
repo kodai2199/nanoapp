@@ -16,6 +16,8 @@ from typing import NamedTuple, Protocol
 import pyarrow as pa
 import pyarrow.feather as feather
 
+from nanoapp_sdk.analysis import InputRun
+
 from nanoapp_core import palette
 from nanoapp_core.names import folder_name, plain_text
 from nanoapp_core.record import read_record
@@ -136,9 +138,11 @@ def _numbers(table: pa.Table, name: str) -> list[float] | None:
     return [math.nan if v is None else float(v) for v in column.to_pylist()]
 
 
-def _label(name: str, units: Mapping[str, str], absolute: bool = False) -> str:
+def _label(
+    name: str, units: Mapping[str, str], absolute: bool = False, prefix: str = ""
+) -> str:
     shown = f"|{name}|" if absolute else name
-    return f"{shown} [{units[name]}]" if units.get(name) else shown
+    return f"{shown} [{prefix}{units[name]}]" if units.get(name) else shown
 
 
 def _for_log(
@@ -189,6 +193,7 @@ class _Lines(NamedTuple):
     by: str | None
     log_x: bool
     log_y: bool
+    directions: bool = False
 
 
 class _MapSpec(NamedTuple):
@@ -237,15 +242,16 @@ def _plot_spec(plot: object) -> _Lines | _MapSpec | None:
             x, y, z, scale, xs, ys, label if isinstance(label, str) else None
         )
     log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
+    directions = bool(plot.get("directions"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
             return None
-        return _Lines(x, [y], by, log_x, log_y)
+        return _Lines(x, [y], by, log_x, log_y, directions)
     if isinstance(y, str):
-        return _Lines(x, [y], None, log_x, log_y)
+        return _Lines(x, [y], None, log_x, log_y, directions)
     if isinstance(y, list) and y and all(isinstance(name, str) for name in y):
-        return _Lines(x, list(y), None, log_x, log_y)
+        return _Lines(x, list(y), None, log_x, log_y, directions)
     return None
 
 
@@ -416,6 +422,172 @@ def _ticks(axis_set, grid: Sequence[float], set_labels) -> None:
     set_labels([_number_text(grid[i]) for i in at])
 
 
+_BASE_UNITS = {"V", "A", "Ω", "Ohm", "W", "S", "Hz", "s", "F", "H", "C", "J"}
+_PREFIXES = {
+    -15: "f",
+    -12: "p",
+    -9: "n",
+    -6: "µ",
+    -3: "m",
+    0: "",
+    3: "k",
+    6: "M",
+    9: "G",
+}
+
+
+def _axis_prefix(lo: float, hi: float) -> tuple[str, float]:
+    """One SI prefix and its factor ("µ", 1e-6) for a whole axis, from its larger end.
+
+    A value of 500 or more moves up to the next prefix (0.9 A stays "0.9 A", not "900 mA"),
+    as the screen's axes do.
+    """
+    biggest = max((abs(v) for v in (lo, hi) if math.isfinite(v)), default=0.0)
+    if biggest == 0:
+        return "", 1.0
+    group = math.floor(math.log10(biggest) / 3) * 3
+    if biggest / 10.0**group >= 500 and group < 9:
+        group += 3
+    group = max(-15, min(9, group))
+    return _PREFIXES[group], 10.0**group
+
+
+def _axis_scale(unit: str, arrays: Sequence[Sequence[float]]) -> tuple[str, float]:
+    """The prefix and factor an axis of ``unit`` holding ``arrays`` takes: each axis
+    picks its own from its own numbers; a unit that is not a plain SI one keeps its own."""
+    if unit not in _BASE_UNITS:
+        return "", 1.0
+    finite = [v for values in arrays for v in values if math.isfinite(v)]
+    if not finite:
+        return "", 1.0
+    return _axis_prefix(min(finite), max(finite))
+
+
+class _Part(NamedTuple):
+    """One run of rows of a curve: a sweep direction (``group`` tells curves of a
+    family apart)."""
+
+    direction: str
+    cycle: int
+    rows: list[int]
+    group: int = 0
+
+
+def _parts(
+    xs: Sequence[float], rows: Sequence[int] | None = None, group: int = 0
+) -> list[_Part]:
+    """The ``rows`` of a curve cut where ``xs`` turns, by the SDK's rule (``segments``);
+    a row whose x is not a number belongs to no part."""
+    kept = [
+        i for i in (range(len(xs)) if rows is None else rows) if math.isfinite(xs[i])
+    ]
+    run = InputRun("", "", None, {}, {}, {"x": [xs[i] for i in kept]})
+    return [
+        _Part(seg.direction, seg.cycle, kept[seg.start : seg.stop], group)
+        for seg in run.segments("x")
+    ]
+
+
+def _plot_curves(
+    axes,
+    curves: Sequence[tuple],
+    x_name: str,
+    y_names: Sequence[str],
+    units: Mapping[str, str],
+    log_x: bool,
+    log_y: bool,
+    directions: bool,
+) -> None:
+    """Draw ``curves`` (label, x, y, colour, and optionally their ``_Part`` list) on
+    ``axes``: log axes, a prefix on each linear axis, a legend, the axis labels.
+
+    With ``directions`` a forward part is solid and a backward one dashed, each cycle a
+    lighter shade of the curve's colour; a part starts at the last point of the one before.
+    """
+    pieces: list[tuple[str, list[float], list[float], object, str]] = []
+    dropped = 0
+    for label, cx, cy, colour, *more in curves:
+        if log_x or log_y:  # absolute values; zero has no place on a log axis
+            dropped += _for_log(cx, cy, log_x, log_y)[2]
+        if more:
+            parts = more[0]
+        elif directions:
+            parts = _parts(cx)
+        else:
+            parts = [_Part("forward", 1, list(range(len(cx))))]
+        before = None
+        for n, part in enumerate(parts):
+            rows = part.rows
+            if directions and before is not None and before.group == part.group:
+                rows = [before.rows[-1], *rows]
+            before = part
+            px, py = [cx[i] for i in rows], [cy[i] for i in rows]
+            if log_x or log_y:
+                px, py, _ = _for_log(px, py, log_x, log_y)
+            back = directions and part.direction == "backward"
+            shade = colour
+            if directions and colour is not None:
+                shade = palette.cycle_colour(colour, part.cycle)
+            pieces.append(
+                (label if n == 0 else "", px, py, shade, "--" if back else "-")
+            )
+    drawn = sum(len(piece[1]) for piece in pieces)
+    y_units = {units.get(name, "") for name in y_names}
+    x_prefix, x_factor = (
+        ("", 1.0)
+        if log_x
+        else _axis_scale(units.get(x_name, ""), [p[1] for p in pieces])
+    )
+    y_prefix, y_factor = (
+        ("", 1.0)
+        if log_y or len(y_units) != 1
+        else _axis_scale(next(iter(y_units)), [p[2] for p in pieces])
+    )
+    for label, px, py, colour, style in pieces:
+        kwargs = {"color": colour} if colour is not None else {}
+        axes.plot(
+            [v / x_factor for v in px],
+            [v / y_factor for v in py],
+            marker="o",
+            markersize=3,
+            linewidth=1,
+            linestyle=style,
+            label=label,
+            **kwargs,
+        )
+    if log_x and drawn:  # a log axis with no point to show cannot be drawn
+        axes.set_xscale("log")
+    if log_y and drawn:
+        axes.set_yscale("log")
+    if dropped:
+        axes.text(
+            0.02,
+            0.02,
+            f"{dropped} point(s) not shown: zero on log axis",
+            transform=axes.transAxes,
+            fontsize=8,
+        )
+    entries = sum(1 for piece in pieces if piece[0])
+    if entries > _MAX_LEGEND:
+        axes.legend(
+            fontsize=7,
+            ncol=2 if entries > 16 else 1,
+            loc="upper left",
+            bbox_to_anchor=(1.01, 1.0),
+            borderaxespad=0.0,
+        )
+    elif len(curves) > 1:
+        axes.legend(
+            fontsize=7 if len(curves) > 6 else None, ncol=2 if len(curves) > 12 else 1
+        )
+    axes.grid(True)
+    axes.set_xlabel(_label(x_name, units, log_x, x_prefix))
+    if len(y_names) == 1:
+        axes.set_ylabel(_label(y_names[0], units, log_y, y_prefix))
+    elif len(y_units) == 1 and (unit := next(iter(y_units))):
+        axes.set_ylabel(f"[{y_prefix}{unit}]")
+
+
 def _draw_lines(
     axes,
     table: pa.Table,
@@ -508,48 +680,9 @@ def _draw_lines(
                         palette.curve_colour(len(curves)),
                     )
                 )
-    dropped = 0
-    drawn = 0  # points that reach the axes
-    for label, cx, cy, colour in curves:
-        if spec.log_x or spec.log_y:  # absolute values; zero has no place on a log axis
-            cx, cy, gone = _for_log(cx, cy, spec.log_x, spec.log_y)
-            dropped += gone
-        drawn += len(cx)
-        kwargs = {"color": colour} if colour is not None else {}
-        axes.plot(cx, cy, marker="o", markersize=3, linewidth=1, label=label, **kwargs)
-    if spec.log_x and drawn:  # a log axis with no point to show cannot be drawn
-        axes.set_xscale("log")
-    if spec.log_y and drawn:
-        axes.set_yscale("log")
-    if dropped:
-        axes.text(
-            0.02,
-            0.02,
-            f"{dropped} point(s) not shown: zero on log axis",
-            transform=axes.transAxes,
-            fontsize=8,
-        )
-    entries = sum(1 for curve in curves if curve[0])
-    if entries > _MAX_LEGEND:
-        axes.legend(
-            fontsize=7,
-            ncol=2 if entries > 16 else 1,
-            loc="upper left",
-            bbox_to_anchor=(1.01, 1.0),
-            borderaxespad=0.0,
-        )
-    elif len(curves) > 1:
-        axes.legend(
-            fontsize=7 if len(curves) > 6 else None, ncol=2 if len(curves) > 12 else 1
-        )
-    axes.grid(True)
-    axes.set_xlabel(_label(spec.x, units, spec.log_x))
-    if len(spec.ys) == 1:
-        axes.set_ylabel(_label(spec.ys[0], units, spec.log_y))
-    else:
-        shared = {units.get(name, "") for name in spec.ys}
-        if len(shared) == 1 and (unit := shared.pop()):
-            axes.set_ylabel(f"[{unit}]")
+    _plot_curves(
+        axes, curves, spec.x, spec.ys, units, spec.log_x, spec.log_y, spec.directions
+    )
     return True
 
 
@@ -634,6 +767,22 @@ def _png_name(spec: _Lines | _MapSpec, shared_z: set[str]) -> str:
     if spec.by is not None:
         name += f"-by-{spec.by}"
     return folder_name(name, fallback="plot")
+
+
+def _new_axes():
+    """A new figure of the PNG export's size and its axes; no window is opened."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    figure = Figure(figsize=_FIGURE_SIZE, layout="tight")
+    FigureCanvasAgg(figure)
+    return figure, figure.subplots()
+
+
+def _save_figure(figure, path: Path) -> None:
+    """``figure`` as a 300 dpi PNG at ``path``, whole or not at all."""
+    with _whole(path) as part:
+        figure.savefig(part, dpi=_DPI, format="png")
 
 
 class _Png:

@@ -1,0 +1,271 @@
+"""Compare: shared plots, legend, series, directions, PNG and CSV; directions and per-axis prefixes in a run's PNG (M8 step 4b)."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import matplotlib.image
+import pytest
+
+from nanoapp_core import compare as compare_module
+from nanoapp_core import export as export_module
+from nanoapp_core import palette
+from nanoapp_core.compare import compare, legend, shared_plots, write_csv, write_png
+from nanoapp_core.record import RecordWriter
+from nanoapp_core.table import StoredRun, open_run, seal
+
+STARTED = "2026-11-28T13:02:13.512+00:00"
+COLUMNS = [
+    {"name": "vds", "unit": "V"},
+    {"name": "vg", "unit": "V"},
+    {"name": "ids", "unit": "A"},
+    {"name": "ig", "unit": "A"},
+]
+PLOTS = [["vg", "ids"], {"x": "vg", "y": "ig", "log_y": True}]
+BACK = [0.0, 1.0, 2.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0]  # two cycles there and back
+
+
+def make(
+    folder: Path,
+    name: str = "S",
+    vds: float = 0.1,
+    vg: list[float] | None = None,
+    plots: list | None = None,
+    parameters: list | None = None,
+    columns: list | None = None,
+    points: list[dict] | None = None,
+) -> StoredRun:
+    gate = vg if vg is not None else [0.0, 1.0, 2.0]
+    record = {
+        "run": folder.name,
+        "name": name,
+        "made_by": {"kind": "experiment", "name": "Transfer"},
+        "columns": columns or COLUMNS,
+        "plots": PLOTS if plots is None else plots,
+        "parameters": parameters or [],
+        "started": STARTED,
+        "safe": True,
+    }
+    folder.mkdir(parents=True, exist_ok=True)
+    writer = RecordWriter(folder, record)
+    writer.points(
+        points
+        or [
+            {"vds": vds, "vg": v, "ids": 1e-9 * (i + 1), "ig": 2e-12 * (i + 1)}
+            for i, v in enumerate(gate)
+        ]
+    )
+    writer.close(state="done", ended=STARTED, safe=True)
+    seal(folder, writer.record)
+    return open_run(folder)
+
+
+def param(name: str, value: object, unit: str = "") -> dict:
+    return {"name": name, "value": value, "unit": unit}
+
+
+def spy_axes(monkeypatch) -> list:
+    seen: list = []
+    real = export_module._plot_curves
+
+    def spy(axes, *args, **kwargs):
+        real(axes, *args, **kwargs)
+        seen.append(axes)
+
+    monkeypatch.setattr(export_module, "_plot_curves", spy)
+    return seen
+
+
+def test_shared_plots_keeps_what_every_run_declares(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", plots=PLOTS + [["vg", "vds"]])
+    b = make(tmp_path / "b", plots=[["vg", "ig"], ["vg", "ids"]])
+    assert shared_plots([a, b]) == PLOTS  # first run's order and options
+    assert shared_plots([a]) == PLOTS + [["vg", "vds"]]
+
+
+def test_shared_plots_none_in_common(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", plots=[["vg", "ids"]])
+    b = make(tmp_path / "b", plots=[["vds", "ids"]])
+    assert shared_plots([a, b]) == []
+    assert shared_plots([]) == []
+
+
+def test_shared_plots_leaves_out_maps(tmp_path: Path) -> None:
+    plots = [{"x": "vg", "y": "vds", "z": "ids", "map": True}, ["vg", "ids"]]
+    a = make(tmp_path / "a", plots=plots)
+    b = make(tmp_path / "b", plots=plots)
+    assert shared_plots([a, b]) == [["vg", "ids"]]
+
+
+def test_legend_a_differing_parameter(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", parameters=[param("vds", 5, "V"), param("n", 3)])
+    b = make(tmp_path / "b", parameters=[param("vds", 0.1, "V"), param("n", 3)])
+    assert legend([a, b]) == ["vds = 5 V", "vds = 0.1 V"]
+
+
+def test_legend_a_differing_constant_column(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", vds=0.1)
+    b = make(tmp_path / "b", vds=0.5)
+    assert legend([a, b]) == ["vds = 0.1 V", "vds = 0.5 V"]
+
+
+def test_legend_uses_the_label(tmp_path: Path) -> None:
+    columns = [{**c, "label": "V_DS"} if c["name"] == "vds" else c for c in COLUMNS]
+    a = make(tmp_path / "a", vds=1.0, columns=columns)
+    b = make(tmp_path / "b", vds=2.0, columns=columns)
+    assert legend([a, b]) == ["V_DS = 1 V", "V_DS = 2 V"]
+
+
+def test_legend_two_differing_join_with_a_comma(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", vds=0.1, parameters=[param("temp", 20, "°C")])
+    b = make(tmp_path / "b", vds=0.5, parameters=[param("temp", 30, "°C")])
+    assert legend([a, b]) == [
+        "temp = 20 °C, vds = 0.1 V",
+        "temp = 30 °C, vds = 0.5 V",
+    ]
+
+
+def test_legend_none_differing_gives_the_names(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", name="First")
+    b = make(tmp_path / "b", name="Second")
+    assert legend([a, b]) == ["First", "Second"]
+
+
+def test_compare_series_and_colours(tmp_path: Path) -> None:
+    runs = [
+        make(tmp_path / "a", name="A", vds=1.0),
+        make(tmp_path / "b", name="B", vds=2.0),
+        make(tmp_path / "c", name="C", vds=3.0),
+    ]
+    result = compare(runs)
+    assert result.runs == ["A", "B", "C"]
+    assert result.legend == ["vds = 1 V", "vds = 2 V", "vds = 3 V"]
+    assert [p.name for p in result.plots] == ["vg-ids", "vg-ig"]
+    first = result.plots[0]
+    assert (first.x, first.y, first.directions) == ("vg", "ids", False)
+    assert [s.colour for s in first.series] == [
+        palette.curve_colour(i) for i in range(3)
+    ]
+    assert [s.label for s in first.series] == result.legend
+    assert first.series[0].x == [0.0, 1.0, 2.0]
+    assert first.series[0].y == pytest.approx([1e-9, 2e-9, 3e-9])
+    assert result.plots[1].log_y is True
+    # without directions one forward segment holds every row
+    assert [(g.direction, g.cycle, g.rows) for g in first.series[0].segments] == [
+        ("forward", 1, [0, 1, 2])
+    ]
+
+
+def test_compare_directions_split_there_and_back_by_cycle(tmp_path: Path) -> None:
+    plots = [{"x": "vg", "y": "ids", "directions": True}]
+    runs = [
+        make(tmp_path / "a", vg=BACK, plots=plots),
+        make(tmp_path / "b", vg=BACK, plots=plots, vds=0.2),
+    ]
+    plot = compare(runs).plots[0]
+    assert plot.directions
+    segments = plot.series[0].segments
+    assert [(g.direction, g.cycle, g.rows) for g in segments] == [
+        ("forward", 1, [0, 1, 2]),
+        ("backward", 1, [3, 4]),
+        ("forward", 2, [5, 6]),
+        ("backward", 2, [7, 8]),
+    ]
+
+
+def test_png_one_per_shared_plot_and_log_axis(tmp_path: Path, monkeypatch) -> None:
+    runs = [make(tmp_path / "a", vds=1.0), make(tmp_path / "b", vds=2.0)]
+    seen = spy_axes(monkeypatch)
+    paths = write_png(compare(runs), tmp_path / "out")
+    assert [p.name for p in paths] == ["compare-vg-ids.png", "compare-vg-ig.png"]
+    for path in paths:
+        assert matplotlib.image.imread(path, format="png").shape[2] == 4
+    assert [a.get_yscale() for a in seen] == ["linear", "log"]
+    assert "|ig|" in seen[1].get_ylabel()
+    assert len(seen[0].get_lines()) == 2
+    assert [t.get_text() for t in seen[0].get_legend().get_texts()] == [
+        "vds = 1 V",
+        "vds = 2 V",
+    ]
+    # nothing is overwritten
+    again = write_png(compare(runs), tmp_path / "out")
+    assert not set(again) & set(paths)
+
+
+def test_png_directions_draw_backward_dashed(tmp_path: Path, monkeypatch) -> None:
+    plots = [{"x": "vg", "y": "ids", "directions": True}]
+    runs = [
+        make(tmp_path / "a", vg=BACK, plots=plots),
+        make(tmp_path / "b", vg=BACK, plots=plots, vds=0.2),
+    ]
+    seen = spy_axes(monkeypatch)
+    write_png(compare(runs), tmp_path / "out")
+    styles = [line.get_linestyle() for line in seen[0].get_lines()]
+    assert styles == ["-", "--", "-", "--"] * 2
+    colours = [line.get_color() for line in seen[0].get_lines()]
+    assert colours[0] == palette.curve_colour(0)
+    assert colours[2] == palette.cycle_colour(palette.curve_colour(0), 2)
+    assert colours[0] != colours[2]
+    assert colours[4] == palette.curve_colour(1)
+
+
+def test_csv_columns_and_rows(tmp_path: Path) -> None:
+    plots = [{"x": "vg", "y": "ids", "directions": True}, ["vg", "ig"]]
+    runs = [
+        make(tmp_path / "a", name="A", vg=BACK, plots=plots),
+        make(tmp_path / "b", name="B", vg=BACK, plots=plots, vds=0.2),
+    ]
+    path = write_csv(compare(runs), tmp_path / "out")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    assert rows[0] == ["run", "plot", "x", "y", "direction", "cycle"]
+    assert len(rows) - 1 == 2 * 2 * len(BACK)  # runs x plots x points
+    assert rows[1] == ["A", "vg-ids", "0.0", "1e-09", "forward", "1"]
+    assert rows[4][4:] == ["backward", "1"]
+    assert {r[4:] == ["", ""] for r in rows[1:] if r[1] == "vg-ig"} == {True}
+
+
+def test_run_png_directions_dashed_and_per_axis_prefixes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    plots = [
+        {"x": "vg", "y": "ids", "directions": True},
+        {"x": "vg", "y": "ig"},
+    ]
+    run = make(tmp_path / "a", vg=BACK, plots=plots)
+    seen = spy_axes(monkeypatch)
+    export_module.export(run, ["png"], tmp_path / "out")
+    first, second = seen
+    styles = [line.get_linestyle() for line in first.get_lines()]
+    assert styles == ["-", "--", "-", "--"]
+    assert (
+        len({line.get_color() for line in first.get_lines()}) == 2
+    )  # a shade per cycle
+    # ids reaches 9 nA, ig 18 pA: each axis its own prefix, ig does not take ids's
+    assert first.get_ylabel() == "ids [nA]"
+    assert second.get_ylabel() == "ig [pA]"
+    assert first.get_xlabel() == "vg [V]"
+    assert max(first.get_lines()[0].get_ydata()) < 1000
+    assert max(second.get_lines()[0].get_ydata()) < 1000
+
+
+def test_module_exposes_the_api() -> None:
+    assert {"shared_plots", "legend", "compare", "write_png", "write_csv"} <= set(
+        dir(compare_module)
+    )
+
+
+def test_compare_by_plot_keeps_each_family_apart(tmp_path: Path) -> None:
+    plots = [{"x": "vg", "y": "ids", "by": "vds"}]
+    points = [
+        {"vds": v, "vg": g, "ids": 1e-9 * (g + 1), "ig": 0.0}
+        for v in (0.1, 0.2)
+        for g in (0.0, 1.0, 2.0)
+    ]
+    runs = [
+        make(tmp_path / "a", plots=plots, points=points),
+        make(tmp_path / "b", plots=plots, points=points, parameters=[param("n", 1)]),
+    ]
+    segments = compare(runs).plots[0].series[0].segments
+    assert [(g.group, g.rows) for g in segments] == [(0, [0, 1, 2]), (1, [3, 4, 5])]

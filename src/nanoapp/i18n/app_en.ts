@@ -61,6 +61,142 @@
     </message>
 </context>
 <context>
+    <name>AnalyseSheet</name>
+    <message>
+        <source>Suggested</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Analyse %n run(s)</source>
+        <translation>
+            <numerusform>Analyse %n run</numerusform>
+            <numerusform>Analyse %n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search the analyses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear the search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more</source>
+        <translation>
+            <numerusform>%n more</numerusform>
+            <numerusform>%n more</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Show %n more</source>
+        <translation>
+            <numerusform>Show %n more</numerusform>
+            <numerusform>Show %n more</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No analysis is installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No analysis matches “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseWords</name>
+    <message numerus="yes">
+        <source>needs at least %n run(s)</source>
+        <translation>
+            <numerusform>needs at least %n run</numerusform>
+            <numerusform>needs at least %n runs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>takes at most %n run(s)</source>
+        <translation>
+            <numerusform>takes at most %n run</numerusform>
+            <numerusform>takes at most %n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>needs a column in %1 for “%2”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>needs a column without unit for “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>does not fit these runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more need columns these runs lack</source>
+        <translation>
+            <numerusform>%n more needs columns these runs lack</numerusform>
+            <numerusform>%n more need columns these runs lack</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>One of the runs is not there any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This analysis does not fit these runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A field of the form is not right.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An analysis is running: wait for it to end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The analysis could not start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The analysis was stopped before it began.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project folder cannot be written to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system said: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>choose a column</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not a column of these runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AppLegend</name>
     <message>
         <source>Curves</source>
@@ -4110,6 +4246,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Analyse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit details…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4619,6 +4759,10 @@
     </message>
     <message>
         <source>Not in this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

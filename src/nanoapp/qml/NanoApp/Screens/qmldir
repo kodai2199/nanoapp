@@ -18,6 +18,7 @@ RunPickSetting 1.0 RunPickSetting.qml
 RunDetailsCard 1.0 RunDetailsCard.qml
 EditDetailsSheet 1.0 EditDetailsSheet.qml
 MoveRunsSheet 1.0 MoveRunsSheet.qml
+AnalyseSheet 1.0 AnalyseSheet.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
 RunLogCard 1.0 RunLogCard.qml
@@ -51,5 +52,6 @@ BenchChannelRows 1.0 BenchChannelRows.qml
 singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
 singleton RunWords 1.0 RunWords.qml
+singleton AnalyseWords 1.0 AnalyseWords.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml
 singleton SettingsWords 1.0 SettingsWords.qml

@@ -3,8 +3,6 @@ run through a worker process (no bench), and the links between a record and the 
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,32 +18,15 @@ from nanoapp_core.runner import Runner, Settings
 
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp.bridges.analyses import Analyses
+from tests.analyses_core_support import support
 from tests.bridges_support import until
 from tests.runs_support import Rig
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
-CORE_TESTS = (
-    Path(__file__).resolve().parent.parent / "packages" / "nanoapp-core" / "tests"
-)
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 MEAN = "means:means:mean"
 EXPERIMENT = ("ana", "a:exp")
-
-
-def _load() -> Any:
-    name = "analyses_support"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            name, CORE_TESTS / "analyses_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
-
-
-support = _load()
 
 
 @dataclass

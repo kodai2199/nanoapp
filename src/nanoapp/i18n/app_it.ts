@@ -61,6 +61,142 @@
     </message>
 </context>
 <context>
+    <name>AnalyseSheet</name>
+    <message>
+        <source>Suggested</source>
+        <translation>Suggerite</translation>
+    </message>
+    <message numerus="yes">
+        <source>Analyse %n run(s)</source>
+        <translation>
+            <numerusform>Analizza %n&#xa0;misura</numerusform>
+            <numerusform>Analizza %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search the analyses</source>
+        <translation>Cerca tra le analisi</translation>
+    </message>
+    <message>
+        <source>Clear the search</source>
+        <translation>Cancella la ricerca</translation>
+    </message>
+    <message>
+        <source>Analyses</source>
+        <translation>Analisi</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more</source>
+        <translation>
+            <numerusform>%n&#xa0;altra</numerusform>
+            <numerusform>%n&#xa0;altre</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Show %n more</source>
+        <translation>
+            <numerusform>Mostra %n&#xa0;altra</numerusform>
+            <numerusform>Mostra %n&#xa0;altre</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No analysis is installed.</source>
+        <translation>Nessuna analisi è installata.</translation>
+    </message>
+    <message>
+        <source>No analysis matches “%1”.</source>
+        <translation>Nessuna analisi corrisponde a «%1».</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseWords</name>
+    <message numerus="yes">
+        <source>needs at least %n run(s)</source>
+        <translation>
+            <numerusform>richiede almeno %n&#xa0;misura</numerusform>
+            <numerusform>richiede almeno %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>takes at most %n run(s)</source>
+        <translation>
+            <numerusform>accetta al massimo %n&#xa0;misura</numerusform>
+            <numerusform>accetta al massimo %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>needs a column in %1 for “%2”</source>
+        <translation>richiede una colonna in %1 per «%2»</translation>
+    </message>
+    <message>
+        <source>needs a column without unit for “%1”</source>
+        <translation>richiede una colonna senza unità per «%1»</translation>
+    </message>
+    <message>
+        <source>does not fit these runs</source>
+        <translation>non si adatta a queste misure</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more need columns these runs lack</source>
+        <translation>
+            <numerusform>%n&#xa0;altra richiede colonne che queste misure non hanno</numerusform>
+            <numerusform>%n&#xa0;altre richiedono colonne che queste misure non hanno</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>One of the runs is not there any more.</source>
+        <translation>Una delle misure non c’è più.</translation>
+    </message>
+    <message>
+        <source>This analysis does not fit these runs.</source>
+        <translation>Questa analisi non si adatta a queste misure.</translation>
+    </message>
+    <message>
+        <source>A field of the form is not right.</source>
+        <translation>Un campo del modulo non è corretto.</translation>
+    </message>
+    <message>
+        <source>An analysis is running: wait for it to end.</source>
+        <translation>Un’analisi è in corso: aspetta che finisca.</translation>
+    </message>
+    <message>
+        <source>The analysis could not start.</source>
+        <translation>L’analisi non è potuta partire.</translation>
+    </message>
+    <message>
+        <source>The analysis was stopped before it began.</source>
+        <translation>L’analisi è stata fermata prima di iniziare.</translation>
+    </message>
+    <message>
+        <source>The project folder cannot be written to.</source>
+        <translation>Non si può scrivere nella cartella del progetto.</translation>
+    </message>
+    <message>
+        <source>The system said: %1</source>
+        <translation>Il sistema ha risposto: %1</translation>
+    </message>
+    <message>
+        <source>The system refused.</source>
+        <translation>Il sistema ha rifiutato.</translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp.</source>
+        <translation>Qualcosa è andato storto dentro NanoApp.</translation>
+    </message>
+    <message>
+        <source>choose a column</source>
+        <translation>scegli una colonna</translation>
+    </message>
+    <message>
+        <source>not a column of these runs</source>
+        <translation>non è una colonna di queste misure</translation>
+    </message>
+</context>
+<context>
     <name>AppLegend</name>
     <message>
         <source>Curves</source>
@@ -4110,6 +4246,10 @@
         <translation>Mostra nel gestore file</translation>
     </message>
     <message>
+        <source>Analyse…</source>
+        <translation>Analizza…</translation>
+    </message>
+    <message>
         <source>Edit details…</source>
         <translation>Modifica dettagli…</translation>
     </message>
@@ -4620,6 +4760,10 @@
     <message>
         <source>Not in this project</source>
         <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation>Analizza…</translation>
     </message>
     <message>
         <source>Del moves the selected runs to the trash</source>

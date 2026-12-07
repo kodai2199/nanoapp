@@ -213,6 +213,11 @@ ALLOWED: list[Allowed] = [
         "the form's parameter groups and the key `group` the Run bridge sends to QML (M6.4 F10)",
     ),
     Allowed(
+        r"^src/nanoapp/bridges/analyses\.py$",
+        r"(?i)\bgroups?\b|_groups?\b",
+        "the form's parameter groups, which the analysis form takes from the Run bridge (M8)",
+    ),
+    Allowed(
         r"^src/nanoapp/bridges/experiments\.py$",
         r"settings and groups",
         "the form's parameter groups, part of the manifest block the bridge reads (M6.4 F10)",

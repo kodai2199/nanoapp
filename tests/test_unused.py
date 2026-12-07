@@ -52,6 +52,14 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
+for _member in "analysesOf inputsOf".split():
+    MEMBERS[f"Analyses.{_member}"] = (
+        "the links of an analysis record and the runs it read: the run view's cards read them (M8 step 7b)"
+    )
+
+for _member in "formFor start stop running".split():
+    MEMBERS[f"Analyses.{_member}"] = "the analysis form reads it (M8 step 7a, part 3)"
+
 MEMBERS["Shell.dataFolder"] = (
     "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
 )

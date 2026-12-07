@@ -47,9 +47,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
     readonly property var experimentKinds: distinct(Runs.rows, row => row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
-    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || view.overlayOpen
+    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || analyseSheet.opened || view.overlayOpen
     readonly property alias editSheet: editSheet
     readonly property alias moveSheet: moveSheet
+    readonly property alias analyseSheet: analyseSheet
     readonly property alias scopeSwitch: scopeSwitch
     readonly property Item firstItem: root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
     readonly property Item lastItem: root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
@@ -155,6 +156,21 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return true
     }
 
+    // The runs an action on the selection takes: the selected ones, else the run the list stands on.
+    function chosenFolders() {
+        if (Runs.selection.length > 0)
+            return Runs.selection
+        const row = Runs.rows[list.currentIndex]
+        return row ? [row.folder] : []
+    }
+
+    // The Analyse sheet for `folders` (a run going has no table to read yet).
+    function askAnalyse(folders) {
+        if (folders.length === 0 || root.refuseGoing(folders))
+            return
+        analyseSheet.ask(folders)
+    }
+
     function askMove(folders, projects) {
         if (root.refuseGoing(folders))
             return
@@ -209,7 +225,8 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], off: several, reason: several ? one : "", iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
             { id: "use", text: qsTr("Use these values"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
-            { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
+            { id: "analyse", text: qsTr("Analyse…"), keys: [KeyLabels.shiftA], off: busy, reason: busy ? run : "", iconName: "chart-line" }, // lint-ok: id analyse menu entry, not shown
+        { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
             { id: "move", text: qsTr("Move to project…"), off: busy, reason: busy ? run : "", iconName: "folder" },  // lint-ok: the id move of a menu entry, not shown
             { separator: true },
             { id: "csv", text: qsTr("Export as CSV"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
@@ -244,6 +261,8 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             Runs.useValues(row.folder)
         } else if (id === "edit") {
             root.askEdit(row)
+        } else if (id === "analyse") {
+            root.askAnalyse(root.targetsOf(root.menuIndex))
         } else if (id === "move") {
             root.askMove(root.targetsOf(root.menuIndex))
         } else if (id === "show") {
@@ -798,6 +817,7 @@ parametersOn: probe.parametersFit
             onEnterSidebar: root.enterSidebar()
             onEditRequested: root.askEdit()
             onMoveRequested: root.askMove([Runs.opened.folder], [Runs.opened.project])
+        onAnalyseRequested: root.askAnalyse([Runs.opened.folder])
             onTrashRequested: {
                 trash.folders = [Runs.opened.folder]
                 trash.label = view.crumbName
@@ -940,6 +960,9 @@ parametersOn: probe.parametersFit
         if (event.key === Qt.Key_A && !(event.modifiers & Qt.ShiftModifier)) {
             Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
             event.accepted = true
+        } else if (event.key === Qt.Key_A) {
+            root.askAnalyse(root.chosenFolders())
+            event.accepted = true
         }
     }
     Keys.onTabPressed: event => {
@@ -986,5 +1009,8 @@ parametersOn: probe.parametersFit
     }
     MoveRunsSheet {
         id: moveSheet
+    }
+    AnalyseSheet {
+        id: analyseSheet
     }
 }

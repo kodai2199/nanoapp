@@ -121,7 +121,7 @@
     </message>
     <message>
         <source>Clear the search</source>
-        <translation>Cancella la ricerca</translation>
+        <translation>Svuota la ricerca</translation>
     </message>
     <message>
         <source>Analyses</source>

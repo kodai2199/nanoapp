@@ -206,7 +206,7 @@ AppSidebar {
         objectName: "backRow"
         visible: root.inProject
         small: true
-        title: qsTr("All projects")
+        title: Shell.section === "overview" ? qsTr("All projects") : qsTr("Overview")
         iconName: "arrow-left"
         keys: [KeyLabels.esc]
         onClicked: root.back()

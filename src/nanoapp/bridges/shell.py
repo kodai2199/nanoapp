@@ -16,7 +16,7 @@ from nanoapp.bridges.context import AppContext
 
 DEFAULT_SIZE = (1120, 720)
 MIN_SIZE, MAX_SIZE = 200, 20000
-SECTIONS = ("bench", "experiments", "runs")
+SECTIONS = ("overview", "bench", "experiments", "runs")
 # The guide the app ships (plain HTML, opened in the browser); none yet, so Help has no row for it.
 GUIDE_FILE = Path(__file__).resolve().parent.parent / "guide" / "index.html"
 # The pages of the guide's "use" part that Help opens, by the screen in hand.
@@ -42,7 +42,7 @@ class Shell(Bridge):
         super().__init__(context, parent)
         self._user: User | None = None
         self._project = ""
-        self._section = "bench"
+        self._section = "overview"
         # The user's last project as it was before the latest `chooseProject` saved the new one: the
         # bench of a project that is new starts from it.
         self.previous_project = ""
@@ -208,9 +208,9 @@ class Shell(Bridge):
     def _set_project(self, project: str) -> None:
         if project != self._project:
             self._project = project
-            moved = self._section != "bench"
+            moved = self._section != "overview"
             self._section = (
-                "bench"  # a project is opened or left: its first section shows
+                "overview"  # a project is opened or left: its overview shows
             )
             self.projectChanged.emit()
             if moved:
@@ -302,7 +302,7 @@ class Shell(Bridge):
     @Slot(str, result=bool)
     @guarded(False)
     def setSection(self, name: str) -> bool:
-        """Show ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
+        """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
             self._fail("invalid", name)
             return False

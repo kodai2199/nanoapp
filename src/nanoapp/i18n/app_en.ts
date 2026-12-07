@@ -456,10 +456,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>projects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>stop</source>
         <translation type="unfinished"></translation>
     </message>
@@ -540,6 +536,10 @@
     </message>
     <message>
         <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>overview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3258,6 +3258,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Go to the overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3700,6 +3704,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3822,6 +3830,21 @@
     </message>
     <message>
         <source>Work without limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -77,6 +77,9 @@ ApplicationWindow {
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
         if (win.selecting) {
             select.focusMain(reason)
+        } else if (win.inProject && Shell.section === "overview") {
+            if (!overview.focusMain(reason))
+                nav.focusSection(reason)
         } else if (win.inProject && Shell.section === "runs") {
             if (!runsScreen.focusMain(reason))
                 nav.focusSection(reason)
@@ -113,7 +116,8 @@ ApplicationWindow {
     }
 
     // The section of the project that is shown: its screen.
-    readonly property var sectionScreen: Shell.section === "runs" ? runsScreen
+    readonly property var sectionScreen: Shell.section === "overview" ? overview
+        : Shell.section === "runs" ? runsScreen
         : Shell.section === "experiments" ? (win.showsExperimentPage ? experimentPage : experiments) : bench
 
     // The guide page of the screen in hand (what Help's Open guide opens).
@@ -142,7 +146,20 @@ ApplicationWindow {
             win.changed()
             return
         }
+        // A section goes back to the overview; the overview leaves the project.
+        if (Shell.section !== "overview") {
+            win.chooseSection("overview") // lint-ok: a code, not shown
+            return
+        }
         win.leaveProject()
+    }
+
+    // The side bar's last row: the overview from a section, the projects from the overview.
+    function backRow() {
+        if (Shell.section === "overview")
+            win.leaveProject()
+        else
+            win.chooseSection("overview") // lint-ok: a code, not shown
     }
 
     // Does the focus sit on something that can be used, in the frame?
@@ -477,7 +494,8 @@ ApplicationWindow {
         if (!win.inProject && Shell.user !== "")
             commands.push({ id: "switch-user", title: qsTr("Switch user") })  // lint-ok: switch-user is a command id, not shown
         if (win.inProject) {
-            commands.push({ id: "section-bench", title: qsTr("Go to the bench") }, // lint-ok: section-bench are codes or formats, not shown
+            commands.push({ id: "section-overview", title: qsTr("Go to the overview") }, // lint-ok: section-overview is a code, not shown
+                          { id: "section-bench", title: qsTr("Go to the bench") }, // lint-ok: section-bench are codes or formats, not shown
                           { id: "section-experiments", title: qsTr("Go to experiments") }, // lint-ok: section-experiments are codes or formats, not shown
                           { id: "section-runs", title: qsTr("Go to runs") }) // lint-ok: section-runs are codes or formats, not shown
         }
@@ -511,7 +529,7 @@ ApplicationWindow {
             return "list" // lint-ok: an icon name, not shown
         if (entry.kind === "project")
             return "folder"  // lint-ok: a code or a format, not shown
-        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
+        const icons = { "bench-add": "plus", "bench-search": "search", "bench-connect": "circle-check", "bench-disconnect": "x", "bench-zero": "circle-alert", "new-project": "folder-plus", "new-user": "user-plus", "switch-user": "users", "settings": "settings", "help": "circle-question-mark", "section-overview": "folder-open", "section-bench": "cable", "section-experiments": "flask-conical", "section-runs": "list", "scheme-light": "sun", "scheme-dark": "moon", "scheme-system": "monitor" }  // lint-ok: command ids and icon names, not shown
         return icons[entry.command] ?? "languages"  // lint-ok: a code or a format, not shown
     }
 
@@ -623,6 +641,8 @@ ApplicationWindow {
     Connections {
         target: Shell
         function onDataFolderChanged() { Qt.callLater(win.ensureUser) }
+        // A section set from the code (a test, a link): the focus follows it, as after a key.
+        function onSectionChanged() { if (win.inProject) win.changed() }
         function onUserChanged() {
             win.registerCommands()
             if (Shell.user === "") {
@@ -808,7 +828,7 @@ ApplicationWindow {
         onCardMenu: (anchor, where) => win.openCardMenu(anchor, where)
                     onSettings: settings.open()
                     onHelp: win.openHelp()
-                    onBack: win.leaveProject()
+                    onBack: win.backRow()
                     onSectionChosen: name => win.chooseSection(name)
                     onEnterContent: win.focusMain()
                     selecting: win.selecting
@@ -876,6 +896,14 @@ ApplicationWindow {
                             prevItem: nav.lastFoot
                             nextItem: nav.firstFoot
                         }
+                        OverviewScreen {
+                            id: overview
+                            anchors.fill: parent
+                            visible: win.inProject && Shell.section === "overview"
+                            prevItem: nav.lastTop
+                            nextItem: nav.firstFoot
+                            onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
+                        }
                         BenchScreen {
                             id: bench
                             anchors.fill: parent
@@ -883,6 +911,7 @@ ApplicationWindow {
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
+                            onGoTo: name => win.chooseSection(name)
                             onLeavingChanged: if (!leaving) {
                                 win.changed()
                                 Qt.callLater(() => win.toUsers = false)

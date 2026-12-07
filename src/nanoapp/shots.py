@@ -63,6 +63,8 @@ class AppView:
     # Stay on the screen of users the app opens on; else the last user is chosen first, so the steps
     # start on the Projects as they always did.
     select: bool = False
+    # The section the project shows once opened: the views are of the bench unless they say otherwise.
+    section: str = "bench"
 
 
 VIEWS: dict[str, View | AppView] = {
@@ -79,6 +81,7 @@ VIEWS: dict[str, View | AppView] = {
     "start-noprojects": AppView("noprojects"),
     "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
     "project": AppView("full", ("enter",)),
+    "overview": AppView("full", ("enter",), section="overview"),
     "finder": AppView("full", ("ctrl+k",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
@@ -882,8 +885,12 @@ def _draw_steps(
             )
         bench = running.bridges.bench
         entered = False
+        landed = False
         for step in view.steps:
             _step(window, step, work)
+            if not landed and running.bridges.shell.project:  # opened on its overview
+                landed = True
+                running.bridges.shell.setSection(view.section)
             if view.runs:
                 _after_runs_step(window, running, view, step)
             if seams is not None:

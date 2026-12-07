@@ -6,6 +6,7 @@ UserSelectScreen 1.0 UserSelectScreen.qml
 UpdateLine 1.0 UpdateLine.qml
 BenchScreen 1.0 BenchScreen.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
+OverviewScreen 1.0 OverviewScreen.qml
 ExperimentPage 1.0 ExperimentPage.qml
 RunsScreen 1.0 RunsScreen.qml
 RunView 1.0 RunView.qml

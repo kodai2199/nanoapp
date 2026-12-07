@@ -48,6 +48,7 @@ def enter(shown: ShownApp, name: str = "g", person: str = "Anna Rossi") -> None:
     made = data_folder.project_folder(user, name)
     bridges.projects.refresh()
     assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
+    assert bridges.shell.setSection("bench")  # a project opens on its overview
     until(lambda: bridges.bench.active or bridges.bench.opening, what="the bench")
     shown.settle()
 

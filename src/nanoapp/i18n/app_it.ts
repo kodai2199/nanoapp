@@ -456,10 +456,6 @@
         <translation>apri</translation>
     </message>
     <message>
-        <source>projects</source>
-        <translation>progetti</translation>
-    </message>
-    <message>
         <source>stop</source>
         <translation>ferma</translation>
     </message>
@@ -541,6 +537,10 @@
     <message>
         <source>Set limits</source>
         <translation>Imposta limiti</translation>
+    </message>
+    <message>
+        <source>overview</source>
+        <translation>panoramica</translation>
     </message>
     <message>
         <source>All outputs to 0 V · %1</source>
@@ -3258,6 +3258,10 @@
         <translation>Cambia utente</translation>
     </message>
     <message>
+        <source>Go to the overview</source>
+        <translation>Vai alla panoramica</translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation>Vai al banco di misura</translation>
     </message>
@@ -3700,6 +3704,10 @@
         <translation>Menu utente</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Panoramica</translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
     </message>
@@ -3823,6 +3831,21 @@
     <message>
         <source>Work without limits</source>
         <translation>Lavora senza limiti</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>projects</source>
+        <translation>progetti</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Progetto</translation>
     </message>
 </context>
 <context>

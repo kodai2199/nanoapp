@@ -59,7 +59,7 @@ FocusScope {
     }
     readonly property var hints: {
         const find = { keys: [KeyLabels.ctrlK], label: qsTr("find") }
-        const projects = { keys: [KeyLabels.esc], label: qsTr("projects") }
+        const projects = { keys: [KeyLabels.esc], label: qsTr("overview") }
         const add = { keys: [KeyLabels.ctrlI], label: qsTr("add instrument") }
         const tab = { keys: [KeyLabels.tab], label: qsTr("next field") }
         const pick = [{ keys: KeyLabels.vertical, label: qsTr("move") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
@@ -112,6 +112,8 @@ FocusScope {
     property bool closeOverlays: false
 
     signal enterSidebar
+    // A section is wanted: "overview" (the crumb of the project).
+    signal goTo(string section)
 
     function holds(ancestor, item) {
         for (let found = item; found; found = found.parent) {
@@ -572,8 +574,8 @@ FocusScope {
             nextItem: zeroButton.visible && zeroButton.enabled ? zeroButton : mainButton.visible ? mainButton : grid.visible ? grid : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
-            linkedCrumbs: [0]
-            onCrumbPicked: Bench.leave()
+            linkedCrumbs: [0, 1]
+            onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("overview") // lint-ok: code, not shown
             title: qsTr("Bench")
             subtitle: BenchWords.nextText(Bench.todo, Bench.roles)
             Layout.fillWidth: true

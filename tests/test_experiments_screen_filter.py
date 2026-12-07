@@ -124,7 +124,9 @@ def test_esc_clears_the_filter_first_and_leaves_the_project_next(
     assert screen.focus_name() == "experimentGrid"
     assert screen.section() == "experiments"
     assert screen.shown.bridges.shell.project == "g"
-    screen.key(Qt.Key.Key_Escape)  # nothing to clear: the project is left
+    screen.key(Qt.Key.Key_Escape)  # nothing to clear: back to the overview
+    screen.wait(lambda: screen.section() == "overview", "the overview")
+    screen.key(Qt.Key.Key_Escape)  # and the project is left
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "the project left")
 
 
@@ -138,6 +140,8 @@ def test_esc_in_the_field_clears_it_then_a_second_esc_leaves_the_project(
     screen.wait(lambda: screen.cards() == 4, "cleared")
     assert screen.focus_name() == "experimentsFindInput"
     assert screen.shown.bridges.shell.project == "g"
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.section() == "overview", "the overview")
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: screen.shown.bridges.shell.project == "", "the project left")
 

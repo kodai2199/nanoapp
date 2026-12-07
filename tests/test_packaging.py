@@ -17,7 +17,13 @@ import pytest
 pytestmark = pytest.mark.xdist_group("packaging")
 
 REPO = Path(__file__).resolve().parent.parent
-SHIPPED = ["iv-curve", "sim-lock-in", "sim-source-meter", "transfer-curve"]
+SHIPPED = [
+    "iv-curve",
+    "output-curve",
+    "sim-lock-in",
+    "sim-source-meter",
+    "transfer-curve",
+]
 # What a plugin needs next to its sources to run, and what must stay behind.
 NEEDED = ["pyproject.toml", "uv.lock", "LICENSE"]
 LEFT_OUT = (".venv", "__pycache__", ".pytest_cache", "tests")

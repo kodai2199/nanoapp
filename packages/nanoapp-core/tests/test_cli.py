@@ -831,7 +831,12 @@ def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
     assert "vds" in folder.name  # the experiment lists vds for the name
     assert str(folder) in out
     exported = sorted(p.suffix for p in (folder / "exports").iterdir())
-    assert exported == [".csv", ".png"]  # the settings's default
+    assert exported == [
+        ".csv",
+        ".png",
+        ".png",
+        ".png",
+    ]  # the default: one image per plot
     assert all(str(p) in out for p in (folder / "exports").iterdir())
 
     code, out, err = cli_run(env, "show", folder)

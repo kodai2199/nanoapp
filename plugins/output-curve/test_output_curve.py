@@ -1,0 +1,97 @@
+from nanoapp_sdk import testing
+
+from output_curve import check_gate_voltages, output_curve, parse_gate_voltages
+
+
+def sim_roles():
+    smu = testing.SimSourceMeter(noise=0)
+    return smu, {"gate": (smu, "a"), "drain": (smu, "b")}
+
+
+def test_three_gate_voltages_give_three_drain_sweeps_in_order():
+    result = testing.run(
+        output_curve,
+        params={"gate_voltages": "0, 10, 20", "vds_step": 10.0, "vds_stop": 20},
+    )
+    assert result.state == "done"
+    assert [(p["vg"], p["vds"]) for p in result.points] == [
+        (vg, vds) for vg in (0.0, 10.0, 20.0) for vds in (0.0, 10.0, 20.0)
+    ]
+    assert set(result.points[0]) == {"vds", "vg", "ids", "ig"}
+
+
+def test_the_gate_list_is_read_with_spaces_signs_and_decimals():
+    assert parse_gate_voltages("-5,0 , 2.5,  10") == [-5.0, 0.0, 2.5, 10.0]
+
+
+def test_a_bad_gate_list_is_refused_readably_before_any_instrument_is_touched():
+    smu, roles = sim_roles()
+    for text, words in [
+        ("0, five, 10", "'five' is not a number"),
+        ("0, , 10", "empty entry"),
+        ("", "empty entry"),
+        ("0, nan", "not a finite number"),
+        (", ".join(["1"] * 51), "at most 50"),
+    ]:
+        result = testing.run(output_curve, params={"gate_voltages": text}, roles=roles)
+        assert result.state == "failed" and result.started is False
+        assert result.points == []
+        assert [p["field"] for p in result.problems] == ["gate_voltages"]
+        assert words in result.problems[0]["message"]["en"]
+    assert smu.history == []
+
+
+def test_the_refusal_is_given_in_italian_too():
+    problem = check_gate_voltages(type("Form", (), {"gate_voltages": "0, x"})())
+    assert problem["gate_voltages"]["it"].startswith("'x' non è un numero")
+
+
+def test_every_gate_voltage_shows_saturation_on_the_simulated_transistor():
+    smu, roles = sim_roles()
+    result = testing.run(
+        output_curve,
+        params={"gate_voltages": "8, 12, 16", "vds_stop": 30, "vds_step": 1.0},
+        roles=roles,
+    )
+    for vg in (8.0, 12.0, 16.0):
+        ids = [p["ids"] for p in result.points if p["vg"] == vg]
+        assert len(ids) == 31
+        assert all(b >= a for a, b in zip(ids, ids[1:]))
+        # Overdrive is below 30 V, so past it the current no longer changes with vds.
+        assert ids[-1] == ids[-2] == ids[-10]
+        assert ids[2] < ids[-1]
+
+
+def test_the_gate_current_is_recorded():
+    smu, roles = sim_roles()
+    result = testing.run(
+        output_curve,
+        params={"gate_voltages": "10", "vds_stop": 1, "vds_step": 1},
+        roles=roles,
+    )
+    assert [p["ig"] for p in result.points] == [smu.FET.gate_leak * 10] * 2
+
+
+def test_stop_leaves_both_outputs_at_zero():
+    smu, roles = sim_roles()
+    result = testing.run(output_curve, roles=roles, stop_after=7)
+    assert result.state == "aborted"
+    assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
+
+
+def test_the_manifest_matches_the_code():
+    testing.check_plugin()
+
+
+def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
+    spec = output_curve.__nanoapp__
+    assert spec.name == {"en": "Output curve", "it": "Curva di uscita"}
+    assert spec.analyses == ("Output resistance",)
+    labels = {p["name"]: p["label"] for p in spec.parameters}
+    assert labels["gate_voltages"] == {"en": "Gate voltages", "it": "Tensioni di gate"}
+    assert all(label["it"] for label in labels.values())
+    assert set(spec.column_labels) == {"vds", "vg", "ids", "ig"}
+    assert [(p.x, p.y, p.by) for p in spec.plots] == [
+        ("vds", "ids", "vg"),
+        ("vds", "ig", "vg"),
+    ]

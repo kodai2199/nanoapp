@@ -167,7 +167,9 @@ def _pick(loaded: dict, entry) -> tuple:
             )
         entry = matches[0]
     if loaded[entry].__nanoapp__.kind != "experiment":
-        raise _CliError(f"'{entry}' is a driver; only experiments can be run")
+        kind = loaded[entry].__nanoapp__.kind
+        article = "an" if kind == "analysis" else "a"
+        raise _CliError(f"'{entry}' is {article} {kind}; only experiments can be run")
     return entry, loaded[entry]
 
 

@@ -24,7 +24,10 @@ nanoapp_sdk.Plot
 nanoapp_sdk.Role
 nanoapp_sdk.RoleSpec
 nanoapp_sdk.Roles
+nanoapp_sdk.Runs
 nanoapp_sdk.Settings
+nanoapp_sdk.analysis
+nanoapp_sdk.device
 nanoapp_sdk.driver
 nanoapp_sdk.experiment
 nanoapp_sdk.kinds

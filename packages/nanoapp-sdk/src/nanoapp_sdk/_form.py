@@ -177,7 +177,7 @@ def _check_each(specs, given: dict) -> tuple:
             problems.append((name, f"parameter '{name}' needs a file"))
             value = None
         else:
-            value = spec["default"]
+            value = spec.get("default")
         found[name] = (True, value)
         return found[name]
 

@@ -234,7 +234,13 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     with zipfile.ZipFile(app) as wheel:
         files = set(wheel.namelist())
     assert "nanoapp/guide/en/index.html" in files
-    for plugin in ("iv-curve", "sim-lock-in", "sim-source-meter", "transfer-curve"):
+    for plugin in (
+        "iv-curve",
+        "output-curve",
+        "sim-lock-in",
+        "sim-source-meter",
+        "transfer-curve",
+    ):
         assert f"nanoapp/plugins/{plugin}/pyproject.toml" in files
     assert "nanoapp/packages/nanoapp-sdk/pyproject.toml" in files
 
@@ -324,7 +330,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     # No script left a temporary folder behind.
     assert not list((home / "tmp").glob("nanoapp-install.*"))
 
-    # The installed package holds what the build staged: the four plugins and the guide.
+    # The installed package holds what the build staged: the five plugins and the guide.
     python = home / "tools" / "nanoapp" / "bin" / "python"
     probe = (
         "import json, pathlib, nanoapp, nanoapp._shipped as shipped\n"
@@ -340,6 +346,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     found = json.loads(seen.stdout)
     assert found["plugins"] == [
         "iv-curve",
+        "output-curve",
         "sim-lock-in",
         "sim-source-meter",
         "transfer-curve",

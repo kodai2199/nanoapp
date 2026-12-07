@@ -224,8 +224,18 @@ def describe(entry: str, obj) -> dict:
     0), ``max`` (when set), ``at_end`` (when not the kind's own), ``settings`` (the
     parameters of ``each``), ``label`` and ``help``. A column is
     ``{"name", "unit", "label"?}``. A plot is the pair ``[x, y]``, or a table:
-    ``{"x", "y", "by"?, "log_x"?, "log_y"?}`` (``y`` a list for several curves; only the
-    true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
+    ``{"x", "y", "by"?, "log_x"?, "log_y"?, "directions"?}`` (``y`` a list for several
+    curves; only the true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
+
+    An experiment also has ``analyses`` (a list of analysis names, left out when empty)
+    right before ``parameters``.
+
+    An analysis: ``entry``, ``kind`` (``"analysis"``), ``format``, ``name``, ``runs``,
+    then ``columns``, ``plots``, ``layout``, ``check``, ``in_name`` and ``parameters`` as
+    for an experiment (no roles, no ``confirm``). ``runs`` is ``{"argument", "min",
+    "max"?, "columns"}``: ``columns`` maps each input column to its unit, or to
+    ``{"unit", "optional": true}`` when a run may lack it. A parameter may also hold
+    ``optional`` and ``remember`` (see ``nanoapp_sdk.params``).
 
     A driver: ``entry``, ``kind``, ``format``, ``name``, ``kinds`` (what
     ``Kind.describe()`` gives for each kind it plays) and ``channels``
@@ -261,6 +271,28 @@ def describe(entry: str, obj) -> dict:
             ]
             block["plots"] = [_plot(plot) for plot in spec.plots]
         for key in ("layout", "check", "confirm"):
+            if getattr(spec, key) is not None:
+                block[key] = True
+        if spec.in_name:
+            block["in_name"] = list(spec.in_name)
+        if spec.analyses:
+            block["analyses"] = list(spec.analyses)
+        block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
+        return block
+    if spec.kind == "analysis":
+        block = {
+            "entry": entry,
+            "kind": "analysis",
+            "format": FORMAT,
+            "name": spec.name,
+            "runs": _runs(spec),
+        }
+        if spec.layout is None:
+            block["columns"] = [
+                _column(spec, n, unit) for n, unit in spec.columns.items()
+            ]
+            block["plots"] = [_plot(plot) for plot in spec.plots]
+        for key in ("layout", "check"):
             if getattr(spec, key) is not None:
                 block[key] = True
         if spec.in_name:
@@ -332,6 +364,19 @@ def _column(spec, name: str, unit: str) -> dict:
     return block
 
 
+def _runs(spec) -> dict:
+    """The input runs of an analysis written: argument, bounds and columns by unit."""
+    runs = spec.runs
+    block = {"argument": spec.runs_argument, "min": runs.min}
+    if runs.max is not None:
+        block["max"] = runs.max
+    block["columns"] = {
+        name: {"unit": unit, "optional": True} if name in runs.optional else unit
+        for name, unit in runs.columns.items()
+    }
+    return block
+
+
 def _plot(plot) -> list | dict:
     """A plot written: the pair ``[x, y]``, or a table of what it asks for."""
     if isinstance(plot, Map):
@@ -355,6 +400,8 @@ def _plot(plot) -> list | dict:
             block["log_x"] = True
         if plot.log_y:
             block["log_y"] = True
+        if plot.directions:
+            block["directions"] = True
         return block
     return [plot[0], plot[1]]
 
@@ -470,9 +517,9 @@ def load(folder) -> dict:
                 )
             obj = getattr(module, name)
             kind = getattr(getattr(obj, "__nanoapp__", None), "kind", None)
-            if kind not in ("experiment", "driver"):
+            if kind not in ("experiment", "analysis", "driver"):
                 raise ManifestError(
-                    f"{path}: entry '{entry}' is neither an @experiment nor a @driver"
+                    f"{path}: entry '{entry}' is neither an @experiment, an @analysis nor a @driver"
                 )
             loaded_objects[entry] = obj
     finally:

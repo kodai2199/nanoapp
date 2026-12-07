@@ -114,6 +114,8 @@ jobs:
       - name: Tests
         env:
           NANOAPP_TEST_SHARD: ${{ matrix.shard }}/6
+          # Each test's seconds, kept below: scripts/shares.py merge refreshes tests/durations.json from them.
+          NANOAPP_TEST_DURATIONS: durations-${{ runner.os }}-${{ matrix.shard }}.json
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
           uv run pytest -rs -n auto --dist loadgroup --tb=short
@@ -124,6 +126,14 @@ jobs:
           --ignore=tests/test_author_flow.py
           --ignore=tests/test_tidy_flow.py
           --ignore=tests/test_guide_walk.py
+      - name: Keep this share's test durations
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: durations-${{ runner.os }}-${{ matrix.shard }}
+          path: durations-${{ runner.os }}-${{ matrix.shard }}.json
+          if-no-files-found: warn
+          retention-days: 7
       # -v names each test as it starts; a test still going after 4 minutes prints every thread's
       # stack (pytest's faulthandler), so a hang says where it is before the job's time runs out.
       - name: Tests with real plugin processes

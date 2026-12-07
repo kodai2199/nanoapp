@@ -1739,6 +1739,7 @@ class Run(Bridge):
             self._show_check(job)
         if again:
             self._recheck()
+        self._hub.idle()  # a plugin folders change may have waited on this check
 
     def _unavailable_blocker(self) -> dict[str, Any]:
         return {"code": "unavailable", "detail": [self._d["unavailable"]]}

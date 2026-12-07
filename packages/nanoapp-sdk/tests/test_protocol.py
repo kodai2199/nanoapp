@@ -590,9 +590,11 @@ def test_a_request_times_out_and_the_late_reply_is_dropped(pair):
 
 
 def test_quiet_allows_a_long_call_that_keeps_sending_notices(pair):
+    # A notice every 0.05 s against a quiet of 1 s: a loaded CI runner may stall a thread for a
+    # few tenths of a second, never for 1 s. The call outlasts the quiet: notices kept it alive.
     def handler(method, params):
-        for _ in range(20):
-            time.sleep(0.02)
+        for _ in range(30):
+            time.sleep(0.05)
             channels["b"].notify("progress")
         return "done"
 
@@ -600,8 +602,8 @@ def test_quiet_allows_a_long_call_that_keeps_sending_notices(pair):
     a, b = pair.wire(b={"on_request": handler})
     channels["b"] = b
     started = time.monotonic()
-    assert a.request("long", quiet=0.2) == "done"
-    assert time.monotonic() - started >= 0.35
+    assert a.request("long", quiet=1.0) == "done"
+    assert time.monotonic() - started >= 1.4
 
 
 def test_quiet_raises_when_the_other_side_stays_silent(pair):

@@ -19,9 +19,6 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.compute as pc
-
 from nanoapp_core import names, samples, table
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
@@ -379,27 +376,18 @@ def _chosen(offer: Offer, mapping: Mapping[str, str] | None) -> dict[str, str]:
 
 
 def _numbers(
-    data: pa.Table, column: str, unit: str, wanted: str, where: str
+    data, column: str, unit: str, wanted: str, where: str
 ) -> list[float | None]:
     """The values of `column` as floats in the unit `wanted` (they are in `unit`)."""
-    if column not in data.column_names:
-        raise ValueError(f"{where} has no column '{column}'.")
-    array = data.column(column)
-    kind = array.type
-    if not (pa.types.is_floating(kind) or pa.types.is_integer(kind)):
-        raise ValueError(f"{where}: column '{column}' holds text, not numbers.")
     if not same_unit(unit, wanted):
         raise ValueError(
             f"{where}: column '{column}' is in {unit or 'no unit'}, "
             f"but the analysis needs {wanted or 'no unit'}."
         )
-    values = pc.cast(array, pa.float64())
-    power = scale(unit, wanted)
-    if power > 0:
-        values = pc.multiply(values, float(10**power))
-    elif power < 0:
-        values = pc.divide(values, float(10**-power))
-    return values.to_pylist()
+    try:
+        return table.numbers(data, column, scale(unit, wanted))
+    except ValueError as error:
+        raise ValueError(f"{where}: {error}.") from None
 
 
 def _read(

@@ -1,7 +1,6 @@
 """Test analyses: the mean of a column per run, one that raises, one that is slow, one that dies."""
 
 import os
-import time
 
 from nanoapp_sdk import Param, Plot, Runs, analysis
 

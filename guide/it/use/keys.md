@@ -107,6 +107,8 @@ Nella lista dei canali di un ruolo è lo stesso.
 | <kbd>/</kbd> | Va a **Filtra le misure**{.ui}. |
 | <kbd>A</kbd> | Passa da **Questo progetto**{.ui} a **Tutti i progetti**{.ui}. Solo quando nessun campo di testo ha il cursore. |
 | <kbd>Ctrl A</kbd> | Seleziona tutte le righe. |
+| <kbd>Shift A</kbd> | Analizza le misure selezionate (o la riga su cui sei), o la misura aperta: **Analizza…**{.ui}. Vedi [Confrontare e analizzare le misure](analyse.md#analyse). |
+| <kbd>C</kbd> | Confronta le misure selezionate, quando sono due o più. <kbd>Esc</kbd> torna alla lista. Vedi [Confrontare](analyse.md#compare). |
 | <kbd>F2</kbd> | Modifica i dettagli della misura. |
 | <kbd>Canc</kbd> | Sposta nel cestino la misura, o le misure selezionate. NanoApp chiede prima conferma. |
 | <kbd>Ctrl E</kbd> | In una misura aperta, la esporta. |

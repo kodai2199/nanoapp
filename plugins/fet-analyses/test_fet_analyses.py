@@ -33,6 +33,7 @@ def sibling(folder, module):
     return loaded
 
 
+# --8<-- [start:feed]
 def recorded(result, name, vds=None):
     """A run for ``runs=[...]``: the experiment's points as columns, and its Vds as a parameter."""
     assert result.state == "done", result.error
@@ -42,6 +43,7 @@ def recorded(result, name, vds=None):
         "columns": {key: [p[key] for p in result.points] for key in keys},
         "parameters": {} if vds is None else {"vds": vds},
     }
+    # --8<-- [end:feed]
 
 
 def transfer(vds, polarity=1, noise=1e-9, step=0.25):
@@ -119,6 +121,7 @@ def test_threshold_gives_a_row_per_run_and_segment_with_directions_and_cycles(sw
     assert set(rows[0]) == set(threshold_voltage.__nanoapp__.columns)
 
 
+# --8<-- [start:test]
 def test_threshold_ss_on_off_and_mobility_find_the_models_values(sweeps):
     pol, m, runs = sweeps
     rows = rows_of(testing.run(threshold_voltage, runs=runs, params=geometry(m)))
@@ -136,6 +139,7 @@ def test_threshold_ss_on_off_and_mobility_find_the_models_values(sweeps):
         off = m.i_off * min(1.0, abs(r["vds"]) / (2 * m.ss / math.log(10)))
         on = abs(drain_current(m, pol * 20, r["vds"], pol * m.vth_forward))
         assert on / off / 2 <= r["on_off"] <= on / off * 2
+        # --8<-- [end:test]
 
 
 def test_dvth_is_backward_minus_forward_of_the_same_cycle_and_empty_otherwise(sweeps):

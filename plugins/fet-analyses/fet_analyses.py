@@ -44,6 +44,7 @@ def _log_geometry(run, length, width, cox):
         run.log(f"Mobility left out: no {', '.join(missing)} given.")
 
 
+# --8<-- [start:declaration]
 @analysis(
     name={"en": "Threshold voltage", "it": "Tensione di soglia"},
     columns={
@@ -82,6 +83,7 @@ def threshold_voltage(
     channel_width: float | None = device.channel_width(),
     oxide_capacitance: float | None = device.oxide_capacitance(),
 ):
+    # --8<-- [end:declaration]
     for r in runs:
         vds = _vds(r)
         sign = fm.polarity(r["vg"], r["ids"])
@@ -163,6 +165,7 @@ def transconductance(
     channel_width: float | None = device.channel_width(),
     oxide_capacitance: float | None = device.oxide_capacitance(),
 ):
+    # --8<-- [start:segments]
     for r in runs:
         vds = _vds(r)
         sign = fm.polarity(r["vg"], r["ids"])
@@ -183,6 +186,7 @@ def transconductance(
                         )
                     ),
                 )
+    # --8<-- [end:segments]
     _log_geometry(run, channel_length, channel_width, oxide_capacitance)
 
 
@@ -220,6 +224,7 @@ def output_resistance(
             )
 
 
+# --8<-- [start:leakage]
 @analysis(
     name={"en": "Gate leakage", "it": "Perdita di gate"},
     columns={"run": "", "vds": "V", "ig_max": "A", "ratio": ""},
@@ -240,3 +245,4 @@ def gate_leakage(run, runs=Runs(vg="V", ids="A", ig="A", min=1)):
             ig_max=ig_max,
             ratio=float(ids[at] / ig[at]) if at is not None and ig[at] > 0 else NAN,
         )
+    # --8<-- [end:leakage]

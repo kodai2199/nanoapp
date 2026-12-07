@@ -65,7 +65,7 @@ la **Panoramica**{.ui} del progetto.
 
 La Panoramica è il progetto stesso, non una quarta sezione. Sotto il nome del progetto una riga dice quante misure contiene e
 quando è stata l'ultima. Seguono tre schede, **Banco di misura**{.ui}, **Esperimenti**{.ui} e **Misure**{.ui}, nell'ordine in cui
-lavori, ognuna con il suo stato e la sua azione principale: **Apri il banco**{.ui}, **Esegui di nuovo**{.ui} o **Scegli un esperimento**{.ui},
+lavori, ognuna con il suo stato e la sua azione principale: **Apri il banco**{.ui}, **Usa questi valori**{.ui} o **Scegli un esperimento**{.ui},
 **Apri le misure**{.ui}. Il pulsante in alto a destra fa il passo successivo, e lo fa anche <kbd>↵</kbd>: per esempio
 **Esegui di nuovo Transfer curve** apre la pagina di quell'esperimento con i valori dell'ultima misura e il cursore su
 **Avvia**{.ui}. Ti sposti tra le schede con <kbd>←</kbd> <kbd>→</kbd>.

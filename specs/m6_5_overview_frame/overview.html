@@ -375,7 +375,7 @@ body{background:#d9dde4;padding:40px 80px;width:1280px;height:800px}
 <div class="lab">Last used · its values</div>
 <div class="chips"><span class="chip">vds 0.1 V</span><span class="chip">vg −2 … 2 V</span><span class="chip">step 50 mV</span><span class="chip">sample S12</span></div>
 <div class="rows"><div class="r"><span>3 experiments on this bench</span></div></div>
-<div class="ofoot"><button class="sbtn p">Run again <kbd>↵</kbd></button><button class="sbtn">Choose experiment</button></div></section>
+<div class="ofoot"><button class="sbtn p">Use these values <kbd>↵</kbd></button><button class="sbtn">Choose experiment</button></div></section>
 <div class="arrow"><svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h20"/><path d="M17 6l6 6-6 6"/></svg></div>
 <section class="oc"><div class="oh"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3.5"/><path d="M18 14.5V16l1 .8"/></svg><b>Runs</b><kbd>3</kbd></div><p class="expl1">One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</p>
 <div class="st" style="color:var(--tx2)"><span class="d8" style="color:var(--mu)"></span>Nothing running · queue empty</div>
@@ -389,7 +389,7 @@ body{background:#d9dde4;padding:40px 80px;width:1280px;height:800px}
 </div><div class="expl"><div>The instruments connected to this PC, and which channel does what in this project, each with its safety limits.</div><div></div><div>A kind of measurement that a plugin offers: a form of values and a plot.</div><div></div><div>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</div></div></main></div><div class="status"><span class="k"><kbd>←</kbd><kbd>→</kbd> move</span><span class="k"><kbd>↵</kbd> run again</span><span class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> sections</span><span class="k"><kbd>Esc</kbd> projects</span><span class="grow"></span><span class="k st"><span class="live-dot g"></span>smu1 connected · Simulated</span></div></div></div>
 <div class="notes">
 <div class="note"><b>Bench</b> · Ready, or the first warning in red/amber words (variants below). The roles say which channel plays each and its limit.</div>
-<div class="note"><b>Experiments</b> · The last used one with the values of its last run in this project; “Run again” is the main action when it can start, else its line says why (same words as the list).</div>
+<div class="note"><b>Experiments</b> · The last used one with the values of its last run in this project; “Use these values” is the main action when it can start, else its line says why (same words as the list).</div>
 <div class="note"><b>Runs</b> · What is running or queued first, then the three latest. Once M8 lands, the latest analyses join this card.</div>
 </div>
 
@@ -479,7 +479,7 @@ body{background:#d9dde4;padding:40px 80px;width:1280px;height:800px}
 <div class="lab">Last used · its values</div>
 <div class="chips"><span class="chip">vds 0.1 V</span><span class="chip">vg −2 … 2 V</span><span class="chip">step 50 mV</span><span class="chip">sample S12</span></div>
 <div class="rows"><div class="r"><span>3 experiments on this bench</span></div></div>
-<div class="ofoot"><button class="sbtn p">Run again <kbd>↵</kbd></button><button class="sbtn">Choose experiment</button></div></section>
+<div class="ofoot"><button class="sbtn p">Use these values <kbd>↵</kbd></button><button class="sbtn">Choose experiment</button></div></section>
 <div class="arrow"><svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h20"/><path d="M17 6l6 6-6 6"/></svg></div>
 <section class="oc"><div class="oh"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3.5"/><path d="M18 14.5V16l1 .8"/></svg><b>Runs</b><kbd>3</kbd></div><p class="expl1">One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</p>
 <div class="st" style="color:var(--tx2)"><span class="d8" style="color:var(--mu)"></span>Nothing running · queue empty</div>
@@ -538,11 +538,11 @@ body{background:#d9dde4;padding:40px 80px;width:1280px;height:800px}
 <button type="submit">Queue this answer</button></form>
 <form class="q" data-lavish-question="enter" onsubmit="event.preventDefault();const v=new FormData(this).get('enter');if(v)window.lavish.queuePrompt('Overview, header action: '+v,{tag:'choice',element:this,data:{question:'enter',answer:v}});">
 <h3>Q2 · The Overview's main action (Enter)</h3>
-<label><input type="radio" name="enter" value="a: the next step: Run again when the bench is ready and an experiment was used; else the first thing missing (Set up the bench / Choose experiment)" checked> <b>a (recommended)</b> — the next step: “Run Transfer curve again” when it can start, else the first thing missing</label>
+<label><input type="radio" name="enter" value="a: the next step: Run <experiment> again when the bench is ready and an experiment was used; else the first thing missing (Set up the bench / Choose experiment)" checked> <b>a (recommended)</b> — the next step: “Run Transfer curve again” when it can start, else the first thing missing</label>
 <label><input type="radio" name="enter" value="b: always Open bench"> b — always “Open bench”</label>
 <button type="submit">Queue this answer</button></form>
-<form class="q" data-lavish-question="runagain" onsubmit="event.preventDefault();const v=new FormData(this).get('ra');if(v)window.lavish.queuePrompt('Overview, Run again: '+v,{tag:'choice',element:this,data:{question:'runagain',answer:v}});">
-<h3>Q3 · “Run again”</h3>
+<form class="q" data-lavish-question="runagain" onsubmit="event.preventDefault();const v=new FormData(this).get('ra');if(v)window.lavish.queuePrompt('Overview, Use these values: '+v,{tag:'choice',element:this,data:{question:'runagain',answer:v}});">
+<h3>Q3 · “Use these values”</h3>
 <label><input type="radio" name="ra" value="a: opens the experiment's page with the last values, focus on Start (one more Enter runs)" checked> <b>a (recommended)</b> — opens the experiment's page with the last values and the focus on Start: one more Enter runs (you see the form first)</label>
 <label><input type="radio" name="ra" value="b: starts the run at once with the last values"> b — starts at once with the last values</label>
 <button type="submit">Queue this answer</button></form>

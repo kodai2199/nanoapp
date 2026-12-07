@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_core import palette
+from nanoapp_core.analyses import same_unit, scale
 from nanoapp_core.export import (
     _Lines,
     _MAX_CURVES,
@@ -27,6 +28,7 @@ from nanoapp_core.export import (
     free_path,
 )
 from nanoapp_core.names import folder_name, plain_text
+from nanoapp_core.runner import Refused
 from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")
@@ -82,6 +84,7 @@ class Comparison:
     runs: list[str]
     legend: list[str]
     plots: list[ComparedPlot]
+    notes: list[str] = field(default_factory=list)  # plots left out, and why
 
 
 def _line_spec(plot: object) -> _Lines | None:
@@ -218,17 +221,59 @@ def _segments(spec: _Lines, xs: list[float], by_values: list | None) -> list[Seg
     return found
 
 
+def _converted(values: list[float], power: int) -> list[float]:
+    """`values` times ten to `power` (divided for a negative one, so it stays exact)."""
+    if power == 0:
+        return values
+    if power > 0:
+        return [v * 10**power for v in values]
+    return [v / 10**-power for v in values]
+
+
+def _unit_note(x: str, y: str, found: list[tuple[str, str, str]]) -> str:
+    """Why a plot is left out: the units the first run and another give a column."""
+    parts = [
+        f"{name} in {a or 'no unit'} and in {b or 'no unit'}" for name, a, b in found
+    ]
+    return (
+        f"Plot {y} against {x} is left out: not the same quantity ({'; '.join(parts)})."
+    )
+
+
 def compare(runs: Sequence[StoredRun]) -> Comparison:
     """The plots the runs share, each with one series per run: its points, the legend
-    label, a colour from the palette in run order, and its direction segments."""
+    label, a colour from the palette in run order, and its direction segments.
+
+    The units are the first run's: another run's column in the same unit with another
+    prefix (``mA`` for ``A``) is converted. A plot whose columns are not the same quantity
+    in every run is left out, and `notes` says so. `Refused` when a run is still being
+    recorded."""
     runs = list(runs)
+    for run in runs:
+        if run.record.get("state") == "running":
+            label = run.record.get("name") or run.record.get("run") or "a run"
+            raise Refused(
+                f"Run '{label}' is still being recorded; compare it once it has finished."
+            )
     labels = legend(runs)
     tables = [run.table() for run in runs]
     plots = []
+    notes = []
     for plot in shared_plots(runs):
         spec = _line_spec(plot)
         assert spec is not None
         y = spec.ys[0]
+        units = runs[0].units
+        clash = [
+            (name, units.get(name, ""), run.units.get(name, ""))
+            for name in (spec.x, y)
+            for run in runs[1:]
+            if not same_unit(units.get(name, ""), run.units.get(name, ""))
+        ]
+        if clash:
+            notes.append(_unit_note(spec.x, y, clash))
+            log.warning(notes[-1])
+            continue
         series = []
         for n, (run, table) in enumerate(zip(runs, tables)):
             xs, ys = _numbers(table, spec.x), _numbers(table, y)
@@ -240,6 +285,11 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
                     spec.x,
                 )
                 xs, ys = [], []
+            else:
+                xs = _converted(
+                    xs, scale(run.units.get(spec.x, ""), units.get(spec.x, ""))
+                )
+                ys = _converted(ys, scale(run.units.get(y, ""), units.get(y, "")))
             by_values = None
             if spec.by is not None and spec.by in table.schema.names and xs:
                 by_values = table.column(spec.by).to_pylist()
@@ -253,7 +303,6 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
                     _segments(spec, xs, by_values) if xs else [],
                 )
             )
-        units = runs[0].units
         plots.append(
             ComparedPlot(
                 folder_name(f"{spec.x}-{y}", fallback="plot"),
@@ -267,7 +316,7 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
                 series,
             )
         )
-    return Comparison([_name(run) for run in runs], labels, plots)
+    return Comparison([_name(run) for run in runs], labels, plots, notes)
 
 
 def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:

@@ -124,3 +124,16 @@ def test_only_the_user_folder_is_touched_never_the_home(user, monkeypatch):
     samples.remember(user, "s", {"f": 1.0})
     samples.remember_mapping(user, "e", "a", {"i": "c"})
     assert samples.remembered(user, "s") == {"f": 1.0}
+
+
+def test_an_earlier_damaged_copy_is_never_overwritten(user):
+    path = user / "samples.json"
+    for n, text in enumerate(["{first", "{second", "[3]"]):
+        path.write_text(text, encoding="utf-8")
+        samples.remember(user, "s", {"f": float(n)})
+    kept = {p.name: p.read_text(encoding="utf-8") for p in user.glob("*.damaged*")}
+    assert kept == {
+        "samples.json.damaged": "{first",
+        "samples.json.damaged.1": "{second",
+        "samples.json.damaged.2": "[3]",
+    }

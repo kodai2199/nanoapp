@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import math
 from dataclasses import dataclass, field
 
 from ._text import check_text
@@ -209,8 +210,8 @@ class InputRun:
         The column of that name if all its values are equal (within 1e-9 of their scale), else
         the run's parameter of that name, else None.
         """
-        values = self._columns.get(quantity)
-        if values:
+        values = [v for v in self._columns.get(quantity) or () if math.isfinite(v)]
+        if values:  # a gap (NaN) is no value
             low, high = min(values), max(values)
             if high - low <= _SAME * max(abs(low), abs(high)):
                 return values[0]
@@ -226,11 +227,18 @@ class InputRun:
         values = self[column]
         if not values:
             return []
-        floor = _SAME * (max(values) - min(values))
+        known = [v for v in values if math.isfinite(v)]  # a gap (NaN) turns nothing
+        floor = _SAME * (max(known) - min(known)) if known else 0.0
         cuts, direction = [0], []  # start index of each segment; the sign of each
         sign = 0
-        for index in range(1, len(values)):
-            step = values[index] - values[index - 1]
+        before = None
+        for index, here in enumerate(values):
+            if not math.isfinite(here):
+                continue
+            last, before = before, here
+            if last is None:
+                continue
+            step = here - last
             if abs(step) <= floor:
                 continue
             now = 1 if step > 0 else -1

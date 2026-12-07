@@ -35,6 +35,7 @@ def make(folder: Path, points: list[dict], plots: list) -> StoredRun:
         "run": "r1",
         "name": "S12",
         "made_by": {"kind": "experiment", "name": "Map"},
+        "source": {"bench": {}},
         "columns": COLUMNS,
         "plots": plots,
         "started": STARTED,

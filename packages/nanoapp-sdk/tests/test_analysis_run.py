@@ -532,3 +532,27 @@ def test_cli_run_says_what_is_missing(tmp_path, capsys, monkeypatch):
     assert "--runs" in capsys.readouterr().err
     assert main(["run", "--help"]) == 0
     assert "Parquet" in " ".join(capsys.readouterr().out.split())
+
+
+# --- gaps: a point with no number reads NaN and is left out of the arithmetic -------------
+
+NAN = float("nan")
+
+
+def test_value_of_a_constant_column_ignores_a_gap():
+    assert run_of([0, 1, 2], columns={"vds": [NAN, 0.1, 0.1]}).value("vds") == 0.1
+    r = run_of([0, 1, 2], columns={"vds": [0.1, NAN, 0.1]}, parameters={"vds": 9.0})
+    assert r.value("vds") == 0.1
+    r = run_of([0, 1, 2], columns={"vds": [NAN, NAN, NAN]}, parameters={"vds": 9.0})
+    assert (
+        r.value("vds") == 9.0
+    )  # nothing finite: the parameter, as for a column that varies
+
+
+def test_segments_ignore_a_gap_in_the_swept_column():
+    # the gap stays in the segment it falls in; it makes no turn of its own
+    r = run_of([0, 1, 2, NAN, 3, 2, 1, 0])
+    assert shape(r) == [("forward", 1, 0, 5), ("backward", 1, 5, 8)]
+    r = run_of([NAN, 0, 1, 2, 1, NAN, 0])
+    assert shape(r) == [("forward", 1, 0, 4), ("backward", 1, 4, 7)]
+    assert shape(run_of([NAN, NAN])) == [("forward", 1, 0, 2)]

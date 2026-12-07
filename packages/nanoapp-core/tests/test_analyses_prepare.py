@@ -163,10 +163,8 @@ def test_several_runs_come_in_the_order_given(tmp_path, project):
     assert [i["id"] for i in analyses.prepare(offer, [b, a])] == ["b", "a"]
 
 
-def test_an_unfinished_run_is_read_from_its_journal(tmp_path, project):
-    run = make_run(project, "r1", support.sweep(3), FET)
-    offer = offer_of(tmp_path, {"vg": "V"}, [run])
-    # an interrupted run: a journal, no table (the core completes it as it opens it)
+def _make_running(run):
+    """Turn a sealed run into one still being recorded: journal, no table, state running."""
     (run / "points.parquet").unlink()
     (run / "points.jsonl").write_text(
         "".join(json.dumps(p) + "\n" for p in support.sweep(2)), encoding="utf-8"
@@ -174,7 +172,20 @@ def test_an_unfinished_run_is_read_from_its_journal(tmp_path, project):
     data = json.loads((run / "run.json").read_text(encoding="utf-8"))
     data["state"] = "running"
     (run / "run.json").write_text(json.dumps(data), encoding="utf-8")
-    assert analyses.prepare(offer, [run])[0]["columns"]["vg"] == [-1.0, 0.0]
+
+
+def _bytes_of(folder):
+    return {p.name: p.read_bytes() for p in sorted(folder.iterdir())}
+
+
+def test_a_run_still_recording_is_not_read_nor_sealed(tmp_path, project):
+    run = make_run(project, "r1", support.sweep(3), FET)
+    offer = offer_of(tmp_path, {"vg": "V"}, [run])
+    _make_running(run)
+    before = _bytes_of(run)
+    with pytest.raises(ValueError, match="still being recorded"):
+        analyses.prepare(offer, [run])
+    assert _bytes_of(run) == before  # not sealed, not marked interrupted
 
 
 def test_a_run_of_100_000_points_is_prepared_and_encoded_in_well_under_2_s(

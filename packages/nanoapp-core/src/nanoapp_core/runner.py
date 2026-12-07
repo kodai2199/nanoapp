@@ -110,6 +110,9 @@ class Event:
 @dataclass(frozen=True)
 class Settings:
     hello_timeout: float = 20.0
+    start_timeout: float = (
+        60.0  # the `start` request, which carries an analysis's input runs
+    )
     stop_grace: float = 5.0  # how long an experiment may ignore Stop before its kill
     env: Mapping[str, object] = field(default_factory=dict)  # for environments.ensure
 
@@ -1041,7 +1044,7 @@ class Runner:
         try:
             worker.request(
                 "start",
-                timeout=self._settings.hello_timeout,
+                timeout=self._settings.start_timeout,
                 run=run.id,
                 params=_wire(values),
                 **sent,

@@ -40,6 +40,7 @@ from nanoapp_sdk._engine import (
     bind,
     held_state,
     play,
+    play_sets,
 )
 from nanoapp_sdk._form import (
     PluginError,
@@ -52,7 +53,7 @@ from nanoapp_sdk._form import (
     run_layout,
 )
 from nanoapp_sdk._text import plain
-from nanoapp_sdk.analysis import input_runs
+from nanoapp_sdk.analysis import input_sets
 from nanoapp_sdk._protocol import (
     PROTOCOL,
     Channel,
@@ -1337,16 +1338,7 @@ class _ExperimentWorker(_Worker):
         points.start()
         watcher.start()
         try:
-            play(
-                spec,
-                values,
-                self._ports(run, spec, plan, control),
-                control,
-                sink,
-                result,
-                form=form,
-                layout=layout,
-            )
+            self._play(spec, values, form, layout, plan, run, control, sink, result)
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             result.state, result.error = "failed", _run_error(exc)
         watcher.end()
@@ -1358,6 +1350,18 @@ class _ExperimentWorker(_Worker):
             state=result.state,
             error=error,
             started=result.started,
+        )
+
+    def _play(self, spec, values, form, layout, plan, run, control, sink, result):
+        play(
+            spec,
+            values,
+            self._ports(run, spec, plan, control),
+            control,
+            sink,
+            result,
+            form=form,
+            layout=layout,
         )
 
     def _ports(self, run, spec, plan, control) -> dict:
@@ -1399,6 +1403,8 @@ class _AnalysisWorker(_ExperimentWorker):
     """An analysis: the experiment's run path, the finished runs handed in place of ports.
 
     ``start`` carries ``inputs`` (see ``_protocol``); no roles, no instrument, no ``confirm``.
+    The function is called once per set of runs whose sample fields agree; ``values``,
+    ``form``, ``layout`` and ``plan`` are lists with one item per call.
     """
 
     kind = "analysis"
@@ -1408,9 +1414,19 @@ class _AnalysisWorker(_ExperimentWorker):
         del self._handlers["confirm"]
 
     def _arrange(self, spec, params) -> tuple:
-        values = check_values(spec.parameters, params.get("params"))
-        runs = input_runs(spec.runs, params.get("inputs"))
-        return values, build_form(spec, values, {}), runs
+        given = params.get("params")
+        if given is not None and not isinstance(given, dict):
+            raise ParameterError("'params' must be an object")
+        values, forms, plan = [], [], []
+        for fields, runs in input_sets(spec.runs, params.get("inputs")):
+            values.append(check_values(spec.parameters, {**(given or {}), **fields}))
+            forms.append(build_form(spec, values[-1], {}))
+            plan.append(runs)
+        return values, forms, plan
 
-    def _ports(self, run, spec, plan, control) -> dict:
-        return {spec.runs_argument: plan}
+    def _vet(self, spec, form):
+        return [super(_AnalysisWorker, self)._vet(spec, each) for each in form]
+
+    def _play(self, spec, values, form, layout, plan, run, control, sink, result):
+        sets = list(zip(values, form, layout, plan))
+        play_sets(spec, sets, control, sink, result)

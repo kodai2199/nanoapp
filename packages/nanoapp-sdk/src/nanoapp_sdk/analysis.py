@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import math
 from dataclasses import dataclass, field
 
@@ -275,28 +276,27 @@ def _numbers(values, where):
         raise ParameterError(f"{where}: the values must be numbers") from None
 
 
-def input_runs(runs: Runs, inputs) -> list:
-    """The ``InputRun`` list for the ``inputs`` of a ``start`` (see ``_protocol``).
+def input_sets(runs: Runs, inputs) -> list:
+    """The ``[(fields, [InputRun])]`` of the ``inputs`` of ``start`` (see ``_protocol``).
 
-    Refused with ``ParameterError``: inputs not a list, fewer or more runs than ``runs``
-    allows, a run without a needed column, or columns of different lengths.
+    The runs are split by their ``fields`` (the values of the analysis's sample fields for
+    the run's sample), sets in first-seen order and runs in the order given: the analysis
+    is called once per set. Refused with ``ParameterError``: inputs not a list, an input
+    without ``columns`` or ``fields``, a run without a needed column, columns of different
+    lengths, or a number of runs outside ``Runs(min=, max=)`` (counted per set; when the
+    runs hold several sets the message names the samples).
     """
     if not isinstance(inputs, list):
         raise ParameterError("the request needs 'inputs': the list of runs to read")
-    count = len(inputs)
-    if count < runs.min:
-        raise ParameterError(
-            f"{count} run{'' if count == 1 else 's'} given; "
-            f"the analysis needs at least {runs.min}"
-        )
-    if runs.max is not None and count > runs.max:
-        raise ParameterError(
-            f"{count} runs given; the analysis takes at most {runs.max}"
-        )
     found = []
     for item in inputs:
         if not isinstance(item, dict) or not isinstance(item.get("columns"), dict):
             raise ParameterError("each input must be an object with 'columns'")
+        if not isinstance(item.get("fields"), dict):
+            raise ParameterError(
+                "each input must be an object with 'fields': the values of the "
+                "analysis's sample fields for the run's sample ({} when it has none)"
+            )
         name = item.get("name")
         given = item["columns"]
         columns = {}
@@ -308,21 +308,75 @@ def input_runs(runs: Runs, inputs) -> list:
             elif column not in runs.optional:
                 raise ParameterError(
                     f"run '{name}' has no column for '{column}' "
-                    f"({unit or 'no unit'}): a column is needed"
+                    f"({unit or 'no unit'}): the column is needed"
                 )
         if len({len(values) for values in columns.values()}) > 1:
             raise ParameterError(f"run '{name}': its columns differ in length")
         found.append(
-            InputRun(
-                item.get("id"),
-                name,
-                item.get("sample"),
-                item.get("parameters") or {},
-                item.get("units") or {},
-                columns,
+            (
+                item["fields"],
+                InputRun(
+                    item.get("id"),
+                    name,
+                    item.get("sample"),
+                    item.get("parameters") or {},
+                    item.get("units") or {},
+                    columns,
+                ),
             )
         )
-    return found
+    sets: dict = {}
+    for fields, run in found:
+        key = json.dumps(fields, sort_keys=True, default=str)
+        sets.setdefault(key, (fields, []))[1].append(run)
+    _check_counts(runs, list(sets.values()), len(found))
+    return [(dict(fields), members) for fields, members in sets.values()]
+
+
+def _who(members) -> tuple:
+    """``(sample text, verb, own)`` for the runs of one set of sample fields."""
+    samples = []
+    for run in members:
+        if run.sample and run.sample not in samples:
+            samples.append(run.sample)
+    if not samples:
+        return "the runs with no sample", "have", "the same"
+    if len(samples) == 1:
+        return f"sample {samples[0]}", "has", "its own"
+    return f"samples {', '.join(samples)}", "have", "the same"
+
+
+def _check_counts(runs: Runs, sets: list, count: int) -> None:
+    """Refuse a number of runs outside ``Runs(min, max)``: of all (one set) or of each set."""
+    if len(sets) <= 1:
+        if count < runs.min:
+            raise ParameterError(
+                f"{count} run{'' if count == 1 else 's'} given; "
+                f"the analysis needs at least {runs.min}"
+            )
+        if runs.max is not None and count > runs.max:
+            raise ParameterError(
+                f"{count} runs given; the analysis takes at most {runs.max}"
+            )
+        return
+    fields = ", ".join(sorted({name for fields, _ in sets for name in fields}))
+    fields = fields.replace("_", " ")
+    problems = []
+    for _, members in sets:
+        number = len(members)
+        who, verb, own = _who(members)
+        if number < runs.min:
+            need = f"at least {runs.min}"
+        elif runs.max is not None and number > runs.max:
+            need = f"at most {runs.max}"
+        else:
+            continue
+        problems.append(
+            f"{who} {verb} {number} run{'' if number == 1 else 's'} with {own} "
+            f"{fields}; this analysis needs {need} runs with the same values"
+        )
+    if problems:
+        raise ParameterError("; ".join(problems))
 
 
 class _NotAnArgument(Exception):

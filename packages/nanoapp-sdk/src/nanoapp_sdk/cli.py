@@ -13,7 +13,7 @@ from nanoapp_sdk import _worker, kinds, manifest
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _run_error, bind, execute
 from nanoapp_sdk._form import layout_parts
-from nanoapp_sdk.analysis import input_runs
+from nanoapp_sdk.analysis import input_sets
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.manifest import ManifestError
 from nanoapp_sdk.params import check_values
@@ -44,7 +44,8 @@ def main(argv=None, folder=None) -> int:
                         ``--role NAME=CHANNEL`` wires a role to a channel of the simulated
                         source meter (repeatable; a list role takes several: ``--role NAME=a,b``);
                         ``--runs FOLDER...`` runs an analysis on stored runs (their
-                        ``run.json`` and ``points.csv``) instead;
+                        ``run.json`` and ``points.csv``) instead, ``--field FOLDER NAME=VALUE``
+                        giving a run its sample field;
                         Ctrl+C is Stop. To run one against
                         your own driver, call
                         ``testing.run(experiment, roles={...})`` from a test or script
@@ -68,7 +69,14 @@ def main(argv=None, folder=None) -> int:
             return _sync(folder)
         if args.command == "check":
             return _check(folder)
-        return _run(folder, args.entry, args.assignments, args.wirings, args.runs)
+        return _run(
+            folder,
+            args.entry,
+            args.assignments,
+            args.wirings,
+            args.runs,
+            args.run_fields,
+        )
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
     except (_CliError, ManifestError, ParameterError) as error:
@@ -127,6 +135,18 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         metavar="FOLDER",
         help="run an analysis on these run folders (run.json and points.csv in each)",
+    )
+    run.add_argument(
+        "--field",
+        dest="run_fields",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("FOLDER", "NAME=VALUE"),
+        help=(
+            'with --runs: the value of a sample field (remember="sample") for the run in '
+            "FOLDER (repeatable); runs with other values are analysed in separate calls"
+        ),
     )
     return parser
 
@@ -198,13 +218,31 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
     return entry, loaded[entry]
 
 
-def _read_runs(spec, folders) -> list:
+def _run_fields(spec, folders, given) -> dict:
+    """``{folder text: {name: value}}`` of the ``--field FOLDER NAME=VALUE`` options."""
+    sample_fields = [p for p in spec.parameters if p.get("remember") == "sample"]
+    found = {text: {} for text in folders}
+    for text, assignment in given:
+        if text not in found:
+            raise _CliError(f"--field: '{text}' is not one of the --runs folders")
+        name = assignment.partition("=")[0]
+        if name not in [p["name"] for p in sample_fields]:
+            names = ", ".join(p["name"] for p in sample_fields) or "none"
+            raise _CliError(
+                f"--field: '{name}' is not a sample field; the sample fields are: {names}"
+            )
+        found[text].update(_params(spec, [assignment]))
+    return found
+
+
+def _read_runs(spec, folders, given=()) -> list:
     """The ``InputRun`` list of run folders: ``run.json`` and ``points.csv`` of each.
 
     A ``points.csv`` header is ``name`` or ``name [unit]`` (what the app exports); the analysis's
     columns are taken by name, the case ignored. Parquet is not read (standard library only).
     """
     inputs = []
+    fields = _run_fields(spec, folders, given)
     for number, text in enumerate(folders, 1):
         folder = Path(text)
         try:
@@ -245,12 +283,13 @@ def _read_runs(spec, folders) -> list:
                 "id": str(record.get("run") or number),
                 "name": record.get("name") or folder.name,
                 "sample": record.get("sample"),
+                "fields": fields[text],
                 "parameters": parameters,
                 "units": dict(spec.runs.columns),
                 "columns": columns,
             }
         )
-    return input_runs(spec.runs, inputs)
+    return input_sets(spec.runs, inputs)
 
 
 def _convert(spec: dict, text: str):
@@ -363,7 +402,7 @@ def _wait(ended: threading.Event) -> None:
         pass
 
 
-def _run(folder, entry, assignments, wirings=(), runs=()) -> int:
+def _run(folder, entry, assignments, wirings=(), runs=(), run_fields=()) -> int:
     entry, experiment = _pick(
         manifest.load(folder), entry, "analysis" if runs else "experiment"
     )
@@ -374,7 +413,7 @@ def _run(folder, entry, assignments, wirings=(), runs=()) -> int:
         roles = {}
         if wirings:
             raise _CliError("--role is for experiments; an analysis has no instruments")
-        inputs = _read_runs(spec, runs)
+        inputs = _read_runs(spec, runs, run_fields)
     else:
         roles = _with_defaults(spec, _roles(spec, wirings))
     check_values(spec.parameters, params)  # refused before anything starts

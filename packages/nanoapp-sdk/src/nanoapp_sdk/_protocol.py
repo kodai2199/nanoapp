@@ -67,10 +67,17 @@ a ``start`` refused by ``check`` or ``layout`` sends no notice at all.
 The ``hello`` of a worker started on an ``@analysis`` says ``"kind": "analysis"``. Its
 ``start`` has no ``roles`` and carries ``"inputs"`` in their place, the runs the person
 picked: ``[{"id", "name", "sample", "parameters": {name: value}, "units": {column: SI unit},
-"columns": {analysis column: [numbers]}}]``, each column in SI units and named as the
-analysis names it (the core maps the run's columns), an optional one left out when the run has
-none. The worker refuses a ``start`` (``ParameterError``) whose inputs miss a needed column,
-differ in a column's length, or are fewer than ``Runs(min=)`` or more than ``Runs(max=)``. The
+"fields": {name: value}, "columns": {analysis column: [numbers]}}]``, each column in SI units
+and named as the analysis names it (the core maps the run's columns), an optional one left
+out when the run has none. ``"fields"`` (always there, ``{}`` when the analysis has none) holds
+the values of the analysis's ``remember="sample"`` parameters for the run's sample, which
+differ from sample to sample; the top-level ``params`` keep the other settings. The worker
+calls the analysis once per set of runs whose ``fields`` are the same (sets in first-seen
+order), with ``fields`` merged over ``params``; the rows, plots and log of all calls are the
+one result. It refuses a ``start`` (``ParameterError``) whose inputs miss a needed column or
+``fields``, differ in a column's length, or hold a set (all the runs when there is one)
+fewer than ``Runs(min=)`` or more than ``Runs(max=)``; with several sets the message names
+the samples. The
 rest is an experiment's: ``run.points``, ``run.log``, ``run.progress``, ``run.layout``,
 ``run.state``, ``run.stop`` and ``form`` (an analysis has no ``confirm``: ``UnknownMethod``).
 """

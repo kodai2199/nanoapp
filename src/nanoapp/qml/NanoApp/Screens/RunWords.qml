@@ -384,6 +384,11 @@ QtObject {
         return new Date(stamp).toLocaleString(Qt.locale(Language.language), "yyyy-MM-dd HH:mm")
     }
 
+    // "21 May" or, with the year, "21 May 2026": the day a stamp falls on, in local time.
+    function day(stamp, withYear) {
+        return new Date(stamp).toLocaleDateString(Qt.locale(Language.language), withYear ? "d MMM yyyy" : "d MMM")
+    }
+
     function longWhen(stamp) {
         return new Date(stamp).toLocaleString(Qt.locale(Language.language), "d MMM yyyy HH:mm")
     }
@@ -404,8 +409,13 @@ QtObject {
     // name), else the name. A start, stop and step with one stem ("vg_start", "vg_stop", "step") read as
     // one sweep, labelled by the stem.
     function parameterSummary(values, offers, experiment) {
+        return parameterParts(values, offers, experiment).join(" · ")
+    }
+
+    // The same, one entry each (a sweep is one): the chips of the Overview's Experiments card.
+    function parameterParts(values, offers, experiment) {
         if (!values || values.length === 0)
-            return ""
+            return []
         const offer = (offers ?? []).find(item => item.name === experiment)
         const labels = {}
         for (const declared of offer?.parameters ?? [])
@@ -443,6 +453,6 @@ QtObject {
                 parts.push((item.label || labels[item.name] || item.name) + " " + number(item.value) + unit(item))
             }
         }
-        return parts.join(" · ")
+        return parts
     }
 }

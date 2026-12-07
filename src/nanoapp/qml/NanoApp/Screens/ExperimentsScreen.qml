@@ -235,7 +235,7 @@ FocusScope {
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0, 1]
-            onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
+            onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("overview") // lint-ok: code, not shown
             title: qsTr("Experiments")
             subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : root.filtering ? qsTr("%1 of %n experiment(s)", "", root.offers.length).arg(root.shown.length)
                 : ExperimentWords.count(root.offers)

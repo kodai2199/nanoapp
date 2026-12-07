@@ -26,10 +26,11 @@ Inside a project, these work on every section:
 |---|---|
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
 | <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | The same, and they also work while you type in a field, where a plain digit would be typed. |
-| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back one level: from an experiment's page to the list of experiments, from an open run to the list of runs; from the Bench and from the lists, out of the project. |
+| <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back one level: from an experiment's page to the list of experiments, from an open run to the list of runs; from the Bench and from the lists, to the Overview; from the Overview, out of the project. |
 | <kbd>Ctrl I</kbd> | Add an instrument. |
 
-**All projects**{.ui} in the side bar leaves the project at once, from any section.
+The last row of the side bar does the same as <kbd>Esc</kbd> from a section: it reads **Overview**{.ui} and goes to the Overview. On
+the Overview it reads **All projects**{.ui} and leaves the project at once.
 
 ## Screen by screen {#by-screen}
 
@@ -55,6 +56,15 @@ Inside a project, these work on every section:
 | <kbd>F2</kbd> | Rename the project (it must not be open). |
 | <kbd>Del</kbd> | Move the project, or the user in the side bar, to the trash. NanoApp asks first. |
 
+### The overview {#keys-overview}
+
+| Keys | What they do |
+|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> | Move between the cards (<kbd>↑</kbd> <kbd>↓</kbd> when they are stacked in a narrow window). |
+| <kbd>↵</kbd> | The next step, for example **Run Transfer curve again**. |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
+| <kbd>Esc</kbd> | Leave the project, back to its projects. |
+
 ### The bench {#keys-bench}
 
 | Keys | What they do |
@@ -66,7 +76,7 @@ Inside a project, these work on every section:
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | On a channel in the list of a role, move it up or down. |
 | <kbd>Tab</kbd> | Next field, in the cards of the roles and in the sheets. |
 | <kbd>↵</kbd> | In a field, save the value. On a button, press it. |
-| <kbd>Esc</kbd> | Stop a channel that is going to a value. Otherwise close the sheet, or leave the project. |
+| <kbd>Esc</kbd> | Stop a channel that is going to a value. Otherwise close the sheet, or go to the Overview. |
 
 In the **Add instrument**{.ui} sheet, <kbd>↑</kbd> <kbd>↓</kbd> move through the list, <kbd>↵</kbd> chooses and <kbd>Esc</kbd> closes.
 In the list of channels of a role it is the same.

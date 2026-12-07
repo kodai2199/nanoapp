@@ -6,6 +6,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 OFFSCREEN = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
 
@@ -57,3 +59,104 @@ def test_check_fails_and_names_the_qml_error(tmp_path: Path) -> None:
     )
     assert done.returncode == 1
     assert "nonexistentProperty" in done.stderr
+
+
+# The real app, started as `nanoapp` is, says when its signal handlers are in; the test then
+# presses Ctrl+C from outside, while Qt's event loop runs and no Python code would otherwise.
+CTRL_C = """
+import sys
+import nanoapp.app as entry
+
+real = entry._on_signals
+
+def on_signals(running):
+    restore = real(running)
+    print("ready", flush=True)
+    return restore
+
+entry._on_signals = on_signals
+sys.exit(entry.main([]))
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGINT from outside is POSIX")
+def test_ctrl_c_in_the_terminal_closes_the_app() -> None:
+    import signal
+
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-X",
+            "faulthandler",
+            "-c",
+            CTRL_C,
+        ],  # a crash prints its stack
+        env=OFFSCREEN,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout is not None
+        assert child.stdout.readline().strip() == "ready"
+        child.send_signal(signal.SIGINT)
+        _, err = child.communicate(timeout=60)
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.communicate()
+    assert child.returncode == 0, err
+    assert "nanoapp: closing" in err
+    assert "KeyboardInterrupt" not in err
+
+
+class _Window:
+    def __init__(self) -> None:
+        self.closed = 0
+
+    def close(self) -> None:
+        self.closed += 1  # held: a run going is being asked about
+
+
+class _App:
+    def __init__(self) -> None:
+        self.quit_calls = 0
+
+    def quit(self) -> None:
+        self.quit_calls += 1
+
+
+def _until(done, seconds: float = 5.0) -> None:
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+
+    end = time.monotonic() + seconds
+    while not done():
+        assert time.monotonic() < end, "timed out"
+        QCoreApplication.processEvents()
+
+
+def test_a_second_ctrl_c_quits_while_the_close_is_held(qapp) -> None:
+    import signal
+    from types import SimpleNamespace
+
+    from nanoapp.app import _on_signals
+
+    before = signal.getsignal(signal.SIGINT)
+    running = SimpleNamespace(window=_Window(), app=_App())
+    restore = _on_signals(running)
+    try:
+        handle = signal.getsignal(signal.SIGINT)
+        handle(signal.SIGINT, None)
+        assert (running.window.closed, running.app.quit_calls) == (
+            0,
+            0,
+        )  # posted, not done
+        _until(lambda: running.window.closed == 1)
+        handle(signal.SIGINT, None)
+        _until(lambda: running.app.quit_calls == 1)
+        assert running.window.closed == 1
+    finally:
+        restore()
+    assert signal.getsignal(signal.SIGINT) is before

@@ -156,6 +156,10 @@ def test_the_guide_walk(
         # Open project: "Click the project's card".
         me.press("Transfer curves")
         me.wait(lambda: bool(shown.bridges.shell.project), "the project open")
+        # It opens on its overview: "press Bench in the side bar, or press 1."
+        me.wait(lambda: shown.bridges.shell.section == "overview", "the overview")
+        me.press("Bench")
+        me.wait(lambda: shown.bridges.shell.section == "bench", "the Bench")
         # Turn on simulated instruments: "press Show simulated instruments on empty bench".
         me.press("Show simulated instruments")
         me.wait(
@@ -236,7 +240,9 @@ def test_the_guide_walk(
             csvs[0].stat().st_size > 0
             and len(csvs[0].read_text(encoding="utf-8-sig").splitlines()) == 402
         )
-        # "To go back to the projects, press All projects."
+        # "To go back to the projects, press Overview, then All projects."
+        me.press("Overview")
+        me.wait(lambda: shown.bridges.shell.section == "overview", "the overview")
         me.press("All projects")
         me.wait(lambda: not shown.bridges.shell.project, "back to the projects", 60_000)
     finally:

@@ -322,6 +322,57 @@ def _close_gate(window: Any, ask: Any) -> Any:
     return gate
 
 
+def _on_signals(running: Running) -> Any:
+    """Ctrl+C in the terminal (SIGINT), or SIGTERM, closes the window as its close button does: a run
+    going is asked about and the bench closes safely. A second one quits at once; `Running.close` then
+    gives a run still going RUN_WAIT s and puts the outputs to zero.
+
+    Qt's event loop runs in C++, where Python never sees a signal until some Python code runs: a timer
+    hands control back to Python five times a second. Returns the function that puts the previous
+    handlers back.
+    """
+    import signal
+
+    from PySide6.QtCore import QCoreApplication, QTimer
+
+    numbers = [signal.SIGINT] + ([signal.SIGTERM] if hasattr(signal, "SIGTERM") else [])
+    before = {number: signal.getsignal(number) for number in numbers}
+    asked: list[int] = []
+
+    def act() -> None:
+        if asked or running.window is None:
+            print("nanoapp: quitting now", file=sys.stderr, flush=True)
+            running.app.quit()
+            return
+        asked.append(1)
+        print(
+            "nanoapp: closing (press Ctrl+C again to quit now)",
+            file=sys.stderr,
+            flush=True,
+        )
+        running.window.close()
+
+    def handle(_number: int, _frame: Any) -> None:
+        # Python runs a handler at its next line, which may be inside a QML binding or a
+        # paint: closing there pulls objects from under Qt. The event loop does it instead.
+        QTimer.singleShot(0, act)
+
+    for number in numbers:
+        signal.signal(number, handle)
+    timer = QTimer(
+        QCoreApplication.instance()
+    )  # goes with the application, not after it
+    timer.timeout.connect(lambda: None)
+    timer.start(200)
+
+    def restore() -> None:
+        timer.stop()
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+    return restore
+
+
 def _create(
     context: AppContext | None = None,
     *,
@@ -487,6 +538,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if check:
             return 0
-        return running.app.exec()
+        restore = _on_signals(running)
+        try:
+            return running.app.exec()
+        finally:
+            restore()
     finally:
         running.close()  # the bench ends, the window and the engine go, the collector comes back

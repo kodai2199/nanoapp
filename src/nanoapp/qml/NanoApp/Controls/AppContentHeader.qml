@@ -132,7 +132,8 @@ Item {
                             Layout.preferredHeight: linked ? Theme.controlHeightSmall : -1
                             verticalAlignment: Text.AlignVCenter
                             Keys.onTabPressed: event => {
-                                const to = linked && crumb.index === root.links[root.links.length - 1] ? root.nextItem : null
+                                const last = linked && crumb.index === root.links[root.links.length - 1]
+                                const to = !linked ? null : last ? root.nextItem : crumbLabel.nextItemInFocusChain(true)
                                 event.accepted = to !== null
                                 if (to)
                                     to.forceActiveFocus(Qt.TabFocusReason)

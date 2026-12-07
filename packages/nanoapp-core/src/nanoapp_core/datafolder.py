@@ -44,14 +44,18 @@ __all__ = [
 SETTINGS = "settings.json"
 _BENCH_FILE = "bench.toml"
 THEMES = ("system", "light", "dark")
+# Where a project opens: its overview, a section, or the section left last ("last").
+LANDINGS = ("overview", "bench", "experiments", "runs", "last")
 log = logging.getLogger("nanoapp.core.datafolder")
 
 
 @dataclass(frozen=True)
 class Settings:
-    """A user's settings: the name as typed, language, theme, last project, exports after a run.
+    """A user's settings: the name as typed, language, theme, last project, exports after a run,
+    where a project opens.
 
-    ``theme`` is one of ``THEMES``; anything else in a file falls back to ``"system"``.
+    ``theme`` is one of ``THEMES``; anything else in a file falls back to ``"system"``. ``landing``
+    is one of ``LANDINGS``; anything else falls back to ``"overview"``.
     """
 
     name: str
@@ -60,6 +64,7 @@ class Settings:
     last_project: str | None = None
     export_after_run: tuple[str, ...] = ("csv", "png")
     other_language: str | None = None
+    landing: str = "overview"
 
     def to_json(self) -> dict:
         """The ``settings.json`` content, ``export_after_run`` as a list."""
@@ -70,6 +75,7 @@ class Settings:
             "theme": self.theme,
             "last_project": self.last_project,
             "export_after_run": list(self.export_after_run),
+            "landing": self.landing,
         }
         if self.other_language is not None:  # absent until one is chosen
             data["other_language"] = self.other_language
@@ -96,6 +102,11 @@ class Settings:
         settings_name = text("name", default.name)
         language = text("language", default.language)
         theme = text("theme", default.theme)
+        landing = text("landing", default.landing)
+        if landing not in LANDINGS:
+            if "landing" not in bad:
+                bad.append("landing")
+            landing = default.landing
         other_language = data.get("other_language")
         if not (isinstance(other_language, str) and other_language):
             if other_language is not None:
@@ -133,6 +144,7 @@ class Settings:
             default.last_project if last_project is ... else last_project,
             export_after_run,
             other_language,
+            landing,
         )
 
 

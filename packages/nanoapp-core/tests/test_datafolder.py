@@ -17,6 +17,7 @@ from nanoapp_core.record import (
     write_json,
 )
 from nanoapp_core.datafolder import (
+    LANDINGS,
     SETTINGS,
     THEMES,
     Settings,
@@ -94,6 +95,7 @@ def test_settings_defaults_and_json() -> None:
         "theme": "system",
         "last_project": None,
         "export_after_run": ["csv", "png"],
+        "landing": "overview",
     }
 
 
@@ -164,6 +166,33 @@ def test_settings_from_json_other_theme_falls_back_and_is_listed(
     assert settings == Settings(name="a", language="fr", theme="system")
     (warning,) = _warnings(caplog)
     assert "theme" in warning.getMessage()
+
+
+def test_a_project_opens_on_its_overview_by_default() -> None:
+    assert LANDINGS == ("overview", "bench", "experiments", "runs", "last")
+    assert Settings(name="a").landing == "overview"
+    assert Settings.from_json({"name": "a"}, name="a").landing == "overview"
+
+
+@pytest.mark.parametrize("landing", LANDINGS)
+def test_settings_keep_where_a_project_opens(
+    landing: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=_LOGGER)
+    settings = Settings(name="a", landing=landing)
+    assert Settings.from_json(settings.to_json(), name="a") == settings
+    assert _warnings(caplog) == []
+
+
+@pytest.mark.parametrize("landing", ["plots", "Bench", "", 3, None])
+def test_settings_other_landing_falls_back_and_is_listed(
+    landing: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=_LOGGER)
+    settings = Settings.from_json({"name": "a", "landing": landing}, name="a")
+    assert settings == Settings(name="a")
+    (warning,) = _warnings(caplog)
+    assert "landing" in warning.getMessage()
 
 
 # --- users -----------------------------------------------------------------------

@@ -125,6 +125,28 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
     elif label == "find":
         ctrl(app, Key.Key_K)
         app.wait_until(lambda: open_state(app, "finder"), label)
+    elif label == "cards":
+        first = app.focus_name()
+        assert first == "benchCard"  # a new project: the card of the next step
+        # The cards stand side by side once the layout has its width; a key before that does nothing.
+        app.wait_until(
+            lambda: app.find("overviewScreen").property("stacked") is False,
+            "side by side",
+        )
+        app.key(Key.Key_Right)
+        app.wait_until(lambda: app.focus_name() == "experimentsCard", label)
+        app.key(Key.Key_Left)
+        app.wait_until(lambda: app.focus_name() == first, "back on the first card")
+    elif label == "Open bench":  # Enter acts on the card in focus: its first action
+        app.key(Key.Key_Return)
+        app.wait_until(lambda: app.bridges.shell.section == "bench", label)
+        app.key(Key.Key_Escape)
+        app.wait_until(lambda: app.bridges.shell.section == "overview", "overview")
+    elif label == "sections":
+        app.key(Key.Key_2)
+        app.wait_until(lambda: app.bridges.shell.section == "experiments", label)
+        app.key(Key.Key_Escape)  # back on the overview, where the hints are
+        app.wait_until(lambda: app.bridges.shell.section == "overview", "overview")
     elif label == "projects":
         app.key(Key.Key_Escape)
         app.wait_until(lambda: app.bridges.shell.project == "", label)
@@ -172,8 +194,8 @@ def test_every_hinted_key_does_what_its_hint_says(
     hints = app.find("statusLine").property("hints").toVariant()
     labels = [hint["label"] for hint in hints]
     assert labels, state
-    # Opening a project changes the state, so it goes last.
-    for label in sorted(labels, key=lambda text: text == "open"):
+    # Opening a project changes the state, and so does leaving it: those go last.
+    for label in sorted(labels, key=lambda text: text in ("open", "projects")):
         press_hint(app, state, label)
     assert app.warnings == []
 

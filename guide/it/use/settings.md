@@ -17,6 +17,7 @@ Il pannello ha cinque sezioni, che scegli con i pulsanti in alto: **Generale**{.
 |---|---|
 | **Lingua**{.ui} | La lingua dell'app. Vedi [Lingue](#languages). |
 | **Aspetto**{.ui} | **Sistema**{.ui} segue il tuo computer; **Chiaro**{.ui} e **Scuro**{.ui} restano come li scegli. Conservato per ogni utente. |
+| **Quando si apre un progetto**{.ui} | Dove si apre un progetto: **Panoramica**{.ui}, **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} oppure **La sezione lasciata**{.ui}, quella in cui eri l'ultima volta che hai lasciato un progetto, finché NanoApp resta aperto (dopo un riavvio si apre sulla Panoramica). La stessa scelta è nella barra laterale: fai clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui} e scegli **Apri questa sezione all'apertura di un progetto**{.ui}. Conservato per ogni utente. |
 | **Carattere**{.ui} | **Inter**{.ui} è il carattere che arriva con NanoApp e ha lo stesso aspetto su ogni computer. **Sistema**{.ui} usa quello del tuo computer. |
 | **Strumenti simulati**{.ui} | **Attivo**{.ui} ti lascia aggiungere il source meter simulato, per allenarti e per provare un esperimento prima di toccare un campione. Tutto quello che fai con lui porta l'etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
 | **Dopo ogni misura scrivi anche**{.ui} | Due interruttori, **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Quando sono accesi, NanoApp scrive quel file da solo ogni volta che una misura finisce, nella cartella `exports` della misura. Conservato per ogni utente. |

@@ -51,6 +51,8 @@ ALLOWED = {
     "runs.py:_error_details",
     # not the record's source: the list's column names, `not_safe` and `no_limits` among them
     "datafolder.py:RunSummary",
+    # not the record's source: the sections a project may open on, the bench among them
+    "datafolder.py:LANDINGS",
 }
 
 
@@ -65,6 +67,11 @@ def _asks_source(path: Path, allowed: set[str] | None = None) -> list[str]:
             inner = scope
             if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
                 inner = [*scope, child.name]
+            elif (
+                not scope and isinstance(child, ast.Assign) and len(child.targets) == 1
+            ):
+                if isinstance(child.targets[0], ast.Name):  # a module constant
+                    inner = [child.targets[0].id]
             where = f"{path.name}:{scope[0] if scope else '<module>'}"
             if where not in allowed:
                 if isinstance(child, ast.Constant) and child.value in SOURCE_KEYS:
@@ -103,7 +110,11 @@ def test_every_allowed_place_exists_and_is_needed() -> None:
         (path,) = [p for p in MODULES if p.name == name]
         tree = ast.parse(path.read_text(encoding="utf-8"))
         assert any(
-            isinstance(node, ast.FunctionDef | ast.ClassDef) and node.name == place
+            (isinstance(node, ast.FunctionDef | ast.ClassDef) and node.name == place)
+            or (
+                isinstance(node, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == place for t in node.targets)
+            )
             for node in tree.body
         ), entry
         assert any(

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M6.5 Project overview</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M6.5</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Approved 7 Dec 2026</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M6.5 · Project overview</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Opening a project lands on the project itself: three connected cards, Bench → Experiments → Runs, that make the relationship between them obvious, each with its live state and one main action. A new project shows the same cards as a checklist.</p>
+</header>
+
+<section class="space-y-4" id="picture">
+  <h2 class="text-2xl font-bold">The picture</h2>
+  <p class="max-w-3xl">The approved mockup, in the app’s own look: <a class="link" href="m6_5_overview_frame/overview.html">m6_5_overview_frame/overview.html</a> (a project in use, a new project, the smallest window, the way back from a section, the card states, where a project opens).</p>
+</section>
+
+<section class="space-y-4" id="what">
+  <h2 class="text-2xl font-bold">What it does</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>#</th><th>Requirement</th><th>Checked by</th></tr></thead>
+    <tbody>
+    <tr><th>O1</th><td>Opening a project shows its Overview. It is not a fourth section of the side bar: it is the project itself. Its header: the user’s crumb, the project’s name as the title, “Project · N runs · last …” under it.</td><td>Screen tests</td></tr>
+    <tr><th>O2</th><td>Three cards left to right with arrows between them. <b>Bench</b>: ready and the roles with their channel and limit, or the first warning in words (NOT safe with “All outputs to 0 V”, a role with no channel or no limits); “Open bench”. <b>Experiments</b>: the last used experiment with the values of its last run in this project and whether it can start (the list’s words); “Use these values” and “Choose experiment”. <b>Runs</b>: what is running or queued, then the three latest runs, then the latest analyses once M8 lists them (one list, one view), “Open runs” and “Analyse… A” once M8 provides it. Under each card the Help sheet’s own sentence.</td><td>Screen tests on fake instruments</td></tr>
+    <tr><th>O3</th><td>A new project (no instrument, no run) shows the cards as a checklist: 1 Set up the bench, 2 Pick an experiment, 3 Your runs appear here; the step to do now is ringed, the others dimmed but usable. Each step turns into its live card once done.</td><td>Screen tests from each starting point</td></tr>
+    <tr><th>O4</th><td>Enter (the header’s main action) does the next step: “Open &lt;experiment&gt;” (its page with the last values, the focus on Start) when it can start, else the first thing missing (“Set up the bench”, “Choose experiment”). “Use these values” opens the experiment’s page with the last values and the focus on Start: one more Enter runs.</td><td>Screen tests</td></tr>
+    <tr><th>O5</th><td>The way back: inside Bench, Experiments or Runs, Esc and the side bar’s last row (“Overview”) go to the Overview; on the Overview that row reads “All projects” and Esc leaves the project. The crumb “Project: …” goes to the Overview from any section. 1, 2, 3 still choose the sections.</td><td>Key tests</td></tr>
+    <tr><th>O6</th><td>Below about 760 px of content width the cards stack top to bottom, the arrows point down, each card carries its Help sentence, the page scrolls; ↑/↓ move between cards, ←/→ when they are side by side.</td><td>A test at 960 × 600 and at 1120 × 720</td></tr>
+    <tr><th>O7</th><td>Where a project opens, per user (Q1): Overview for new users; a checkable “Open this when a project opens” on Bench, Experiments and Runs in the side bar (right click, Menu key) and the same choice in Settings: Overview / Bench / Experiments / Runs / The section I left.</td><td>Bridge and screen tests</td></tr>
+    <tr><th>O8</th><td>English and Italian complete; the guide’s pages on opening a project follow.</td><td>The text checks; guide walk</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="answers">
+  <h2 class="text-2xl font-bold">Your answers, on record</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+    <tr><th>The idea</th><td>“agreed on all points. yes, the overview should be where a new project starts.” (7 Dec 2026)</td></tr>
+    <tr><th>The mockup</th><td>“it’s ok”; cards stack vertically when the window is not wide; the side bar’s “All projects” inside a section leads to the Overview; “where are analyses?” → in the Runs card, as M8 lists them with the runs.</td></tr>
+    <tr><th>Esc in a section</th><td>a: to the Overview; a second Esc leaves the project.</td></tr>
+    <tr><th>Enter on the Overview</th><td>a: the next step.</td></tr>
+    <tr><th>Use these values</th><td>a: the page with the last values, focus on Start.</td></tr>
+    <tr><th>Q1 · where the landing choice is kept</th><td>In the user’s settings, the one store: <code class="p">landing</code>, one of overview, bench, experiments, runs, last; anything else is refused on load and falls back to overview (main session, 7 Dec). “The section I left” is remembered while the app runs; after a restart it opens the Overview, since nothing else is kept.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>1.0</td><td>2026-12-07</td><td>Mockup approved with the notes above; spec written from it.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

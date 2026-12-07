@@ -159,11 +159,11 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     real = experiments_module._read
 
     def read(*args: Any) -> tuple[list, str, dict]:
-        _, newest, declared = real(*args)
+        _, newest, declared, values = real(*args)
         offer = make_offer(
             plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
         )
-        return [offer], newest, declared
+        return [offer], newest, declared, values
 
     monkeypatch.setattr(experiments_module, "_read", read)
     screen = opened(runs_screen)

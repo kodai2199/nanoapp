@@ -80,6 +80,7 @@ def test_esc_in_a_field_with_unsaved_text_restores_it_and_a_second_esc_leaves(
     assert fields[0].property("text") == "25"
     assert screen.shown.bridges.shell.project != ""
     assert screen.live.called("set_limit") == []
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(
         lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,
@@ -138,6 +139,7 @@ def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_
     assert gate_set.property("text") == ""
     assert screen.shown.bridges.shell.project != ""
     assert not [c for c in screen.live.calls if c[:3] == ("set", "gate", "7")]
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(
         lambda: screen.shown.bridges.shell.project == "" or screen.bench.closing,

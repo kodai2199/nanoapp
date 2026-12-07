@@ -64,6 +64,7 @@ def zeroing(make: Make, seconds: float = 12.0) -> tuple[Screen, threading.Event]
     screen = make(bench_fake.view(), setup=setup)
     until(lambda: screen.bench.active, what="the bench")
     screen.shown.settle()
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.bench.closing, what="closing")
     until(lambda: ("zero",) in screen.live.calls, what="the zero started")
@@ -123,6 +124,7 @@ def test_stay_goes_back_to_the_bench_where_the_zero_goes_on(
     try:
         screen.shown.click(screen.one("stayButton"))
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
+        screen.to_bench()
         assert not screen.bench.closing and screen.bench.active
         assert not at_the_projects(screen) and count_close(screen) == 0
         assert screen.bench.zeroing and screen.bench.zeroRemaining == 12
@@ -170,6 +172,7 @@ def test_the_new_words_of_the_sheet_and_the_banner_are_in_italian(
         assert screen.prop("stayButton", "text") == "Resta"
         screen.shown.click(screen.one("stayButton"))
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
+        screen.to_bench()
         screen.show(bench_fake.back_view())
         assert (
             screen.prop("notSafeMessage", "text")
@@ -664,6 +667,7 @@ def test_a_close_that_failed_says_which_reason_in_words_on_the_next_screen(
     screen, gate = gated(bench_screen)
     screen.live.not_safe = (NotSafe("", "", reason),)
     gate.set()
+    screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: screen.items("startMessage") != [], what="the message")

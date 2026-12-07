@@ -216,6 +216,7 @@ class Flow:
         else:
             self.click("mainButton")
         self.wait(lambda: self.bench.active, "the bench opens", SLOW)
+        self.bridges.shell.setSection("bench")  # a project opens on its overview
         self.wait(
             lambda: Handle.object(self.shown.window, "benchScreen").property("visible"),
             "the bench screen",
@@ -425,16 +426,17 @@ class Flow:
         )
         closing: list[bool] = []
         self.bench.closingChanged.connect(lambda: closing.append(self.bench.closing))
+        shell = self.bridges.shell
         if keys:
+            # A field with unsaved text, an open page or a filter takes an Esc before the section does.
+            for _ in range(3):
+                if shell.section != "overview":
+                    self.key(Qt.Key.Key_Escape)
+            self.wait(lambda: shell.section == "overview", "back at the overview")
             self.key(Qt.Key.Key_Escape)
-            # A field with unsaved text takes the first Esc; the gate's field holds saved text.
-            if (
-                self.bridges.shell.project != ""
-                and not self.bench.closing
-                and not closing
-            ):
-                self.key(Qt.Key.Key_Escape)
         else:
+            self.click("backRow")
+            self.wait(lambda: shell.section == "overview", "back at the overview")
             self.click("backRow")
         self.wait(
             lambda: self.bridges.shell.project == "", "back at the projects", SLOW

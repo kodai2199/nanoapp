@@ -6,6 +6,7 @@ UserSelectScreen 1.0 UserSelectScreen.qml
 UpdateLine 1.0 UpdateLine.qml
 BenchScreen 1.0 BenchScreen.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
+OverviewScreen 1.0 OverviewScreen.qml
 ExperimentPage 1.0 ExperimentPage.qml
 RunsScreen 1.0 RunsScreen.qml
 RunView 1.0 RunView.qml
@@ -60,5 +61,7 @@ singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
 singleton RunWords 1.0 RunWords.qml
 singleton AnalyseWords 1.0 AnalyseWords.qml
+singleton OverviewWords 1.0 OverviewWords.qml
+OverviewCard 1.0 OverviewCard.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml
 singleton SettingsWords 1.0 SettingsWords.qml

@@ -85,6 +85,7 @@ def inside(app: ShownApp) -> None:
     """Open the first project (Alice's Curves) and wait for its bench."""
     app.click(cards(app)[0])
     wait_project(app, "Curves")
+    app.bridges.shell.setSection("bench")  # a project opens on its overview
     app.wait_until(lambda: app.focus_name() == "mainButton", "the bench's focus")
 
 
@@ -202,6 +203,8 @@ def test_mouse_back_leaves_the_project_as_esc_does(
 ) -> None:
     app = alice(start_app, tmp_path)
     inside(app)
+    mouse_back(app)  # from the bench to the overview, as Esc does
+    app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
     mouse_back(app)
     app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
 
@@ -225,6 +228,8 @@ def test_mouse_back_closes_an_open_sheet_first(
     mouse_back(app)
     app.wait_until(lambda: not open_state(app, "settingsSheet"), "the sheet closed")
     assert app.bridges.shell.project == "Curves"
+    mouse_back(app)
+    app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
     mouse_back(app)
     app.wait_until(lambda: app.bridges.shell.project == "", "then out")
 
@@ -263,7 +268,7 @@ def test_the_user_crumb_is_a_link_to_the_projects(
 
 
 @pytest.mark.parametrize("section", ["experiments", "runs"])
-def test_the_project_crumb_is_a_link_to_the_bench(
+def test_the_project_crumb_is_a_link_to_the_overview(
     start_app: Start, tmp_path: Path, section: str
 ) -> None:
     app = alice(start_app, tmp_path)
@@ -272,16 +277,18 @@ def test_the_project_crumb_is_a_link_to_the_bench(
     link = crumb(app, section, 1)
     assert link.property("activeFocusOnTab") is True
     app.click(link)
-    app.wait_until(lambda: app.bridges.shell.section == "bench", "the bench")
+    app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
     assert app.bridges.shell.project == "Curves"
 
 
 def test_the_last_crumb_is_not_a_link(start_app: Start, tmp_path: Path) -> None:
     app = alice(start_app, tmp_path)
     inside(app)
-    assert crumb(app, "bench", 0) is not None
-    with pytest.raises(AssertionError):  # the project: this is its bench
-        crumb(app, "bench", 1)
+    app.bridges.shell.setSection("overview")
+    app.wait_until(lambda: app.find("overviewScreen").property("visible"), "overview")
+    assert app.find("overviewHeaderCrumb0") is not None
+    with pytest.raises(AssertionError):  # the project: this is its overview
+        app.find("overviewHeaderCrumb1")
 
 
 @pytest.mark.parametrize("key", ["Key_Return", "Key_Enter", "Key_Space"])
@@ -297,7 +304,7 @@ def test_enter_on_a_focused_crumb_follows_it(
         lambda: app.focus_name() == "experimentsHeaderCrumb1", "on the crumb"
     )
     app.key(getattr(Key, key))
-    app.wait_until(lambda: app.bridges.shell.section == "bench", "the bench")
+    app.wait_until(lambda: app.bridges.shell.section == "overview", "the overview")
 
 
 def test_enter_on_the_user_crumb_leaves_the_project(

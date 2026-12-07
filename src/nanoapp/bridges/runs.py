@@ -53,6 +53,7 @@ LIST_KINDS = ("csv", "feather")
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 LOG_TAIL = 5  # log lines the error's details end with
 SCOPES = ("project", "all")
+LATEST = 3  # the runs the Overview shows
 # Words of the filter's haystack: split on spaces and on these.
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
 # How the core's refusals of a change (`tidy.Refused.code`) are told here; any other code is kept.
@@ -776,6 +777,8 @@ class Runs(Bridge):
     """
 
     rowsChanged = Signal()
+    latestChanged = Signal()
+    runCountChanged = Signal()
     filterChanged = Signal()
     scopeChanged = Signal()
     selectionChanged = Signal()
@@ -803,6 +806,9 @@ class Runs(Bridge):
         self._haystacks: list[str] = []
         self._shown: list[int] = []
         self._rows: list[dict[str, Any]] = []
+        self._latest_summaries: list[RunSummary] = []
+        self._latest: list[dict[str, Any]] = []
+        self._run_count = 0
         self._filter = ""
         self._scope = "project"
         self._selection: list[str] = []
@@ -818,7 +824,7 @@ class Runs(Bridge):
         self._plots: list[BuiltPlot] = []
         self._log: list[dict[str, str]] = []
         self._epoch = 0
-        self._tokens = {"list": 0, "open": 0, "useValues": 0}
+        self._tokens = {"list": 0, "latest": 0, "open": 0, "useValues": 0}
         self._jobs: set[_Job] = set()
         self._shut = False
         self._relay = _Relay(self._on_job, self)
@@ -832,6 +838,9 @@ class Runs(Bridge):
 
     def _get_rows(self) -> list:
         return self._rows
+
+    def _get_latest(self) -> list:
+        return self._latest
 
     def _get_filter(self) -> str:
         return self._filter
@@ -886,6 +895,8 @@ class Runs(Bridge):
         return self._log
 
     rows = Property("QVariantList", _get_rows, notify=rowsChanged)
+    latest = Property("QVariantList", _get_latest, notify=latestChanged)
+    runCount = Property(int, lambda self: self._run_count, notify=runCountChanged)
     filter = Property(str, _get_filter, _set_filter, notify=filterChanged)
     scope = Property(str, _get_scope, _set_scope, notify=scopeChanged)
     selection = Property("QVariantList", _get_selection, notify=selectionChanged)
@@ -912,9 +923,12 @@ class Runs(Bridge):
         self._place_opened()
         if folder is None:
             self._set_list([], [], [])
+            self._set_latest([])
+            self._set_run_count(0)
             self._set_loading(False)
         else:
             self._load()
+            self._load_latest()
 
     def _place_opened(self) -> None:
         """The opened run is, or is not, in the open project now."""
@@ -975,12 +989,42 @@ class Runs(Bridge):
                 return True
         return False
 
+    def _load_latest(self) -> None:
+        """The project's newest runs again, whatever the list's scope: its own job."""
+        folder = self._project_folder
+        if folder is None or self._shut:
+            return
+        data_folder = self._context.data_folder
+
+        def read() -> tuple[int, list[RunSummary]]:
+            found = data_folder.runs(folder, below=False)
+            return len(found), found[:LATEST]
+
+        self._launch("latest", read)
+
+    def _set_run_count(self, count: int) -> None:
+        if count != self._run_count:
+            self._run_count = count
+            self.runCountChanged.emit()
+
+    def _set_latest(self, summaries: list[RunSummary]) -> None:
+        """Keep the newest runs and their rows (in the app's language, declared labels known)."""
+        self._latest_summaries = summaries
+        rows = [
+            _row(summary, self._active(), self._context.language, self._declared())
+            for summary in summaries
+        ]
+        if rows != self._latest:
+            self._latest = rows
+            self.latestChanged.emit()
+
     @Slot()
     def reload(self) -> None:
         """Read the runs of the open project again, off the window's thread."""
         if self._project_folder is None:
             return
         self._load()
+        self._load_latest()
 
     def _set_loading(self, loading: bool) -> None:
         if loading != self._loading:
@@ -1090,6 +1134,12 @@ class Runs(Bridge):
 
     def _current(self, job: _Job) -> bool:
         return job.epoch == self._epoch and job.token == self._tokens[job.kind]
+
+    def _done_latest(self, job: _Job) -> None:
+        if self._current(job) and job.error is None:
+            count, summaries = job.outcome
+            self._set_run_count(count)
+            self._set_latest(summaries)
 
     def _done_list(self, job: _Job) -> None:
         if not self._current(job):
@@ -1211,6 +1261,7 @@ class Runs(Bridge):
         haystacks = [
             _haystack(summary, language, declared) for summary in self._summaries
         ]
+        self._set_latest(self._latest_summaries)
         if rows != self._all or haystacks != self._haystacks:
             self._all, self._haystacks = rows, haystacks
             self._apply_filter(force=True)

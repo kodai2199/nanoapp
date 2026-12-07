@@ -84,7 +84,13 @@ def test_ctrl_c_in_the_terminal_closes_the_app() -> None:
     import signal
 
     child = subprocess.Popen(
-        [sys.executable, "-c", CTRL_C],
+        [
+            sys.executable,
+            "-X",
+            "faulthandler",
+            "-c",
+            CTRL_C,
+        ],  # a crash prints its stack
         env=OFFSCREEN,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -120,6 +126,17 @@ class _App:
         self.quit_calls += 1
 
 
+def _until(done, seconds: float = 5.0) -> None:
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+
+    end = time.monotonic() + seconds
+    while not done():
+        assert time.monotonic() < end, "timed out"
+        QCoreApplication.processEvents()
+
+
 def test_a_second_ctrl_c_quits_while_the_close_is_held(qapp) -> None:
     import signal
     from types import SimpleNamespace
@@ -132,9 +149,14 @@ def test_a_second_ctrl_c_quits_while_the_close_is_held(qapp) -> None:
     try:
         handle = signal.getsignal(signal.SIGINT)
         handle(signal.SIGINT, None)
-        assert (running.window.closed, running.app.quit_calls) == (1, 0)
+        assert (running.window.closed, running.app.quit_calls) == (
+            0,
+            0,
+        )  # posted, not done
+        _until(lambda: running.window.closed == 1)
         handle(signal.SIGINT, None)
-        assert (running.window.closed, running.app.quit_calls) == (1, 1)
+        _until(lambda: running.app.quit_calls == 1)
+        assert running.window.closed == 1
     finally:
         restore()
     assert signal.getsignal(signal.SIGINT) is before

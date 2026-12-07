@@ -329,18 +329,18 @@ def _on_signals(running: Running) -> Any:
     """
     import signal
 
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QCoreApplication, QTimer
 
     numbers = [signal.SIGINT] + ([signal.SIGTERM] if hasattr(signal, "SIGTERM") else [])
     before = {number: signal.getsignal(number) for number in numbers}
     asked: list[int] = []
 
-    def handle(number: int, _frame: Any) -> None:
+    def act() -> None:
         if asked or running.window is None:
             print("nanoapp: quitting now", file=sys.stderr, flush=True)
             running.app.quit()
             return
-        asked.append(number)
+        asked.append(1)
         print(
             "nanoapp: closing (press Ctrl+C again to quit now)",
             file=sys.stderr,
@@ -348,9 +348,16 @@ def _on_signals(running: Running) -> Any:
         )
         running.window.close()
 
+    def handle(_number: int, _frame: Any) -> None:
+        # Python runs a handler at its next line, which may be inside a QML binding or a
+        # paint: closing there pulls objects from under Qt. The event loop does it instead.
+        QTimer.singleShot(0, act)
+
     for number in numbers:
         signal.signal(number, handle)
-    timer = QTimer()
+    timer = QTimer(
+        QCoreApplication.instance()
+    )  # goes with the application, not after it
     timer.timeout.connect(lambda: None)
     timer.start(200)
 

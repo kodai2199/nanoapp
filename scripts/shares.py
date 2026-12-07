@@ -43,6 +43,14 @@ def share(nodeids: list[str], k: int, n: int, durations: dict[str, float]) -> se
     return kept
 
 
+def quick(
+    nodeids: list[str], durations: dict[str, float], over: float = 1.0
+) -> set[str]:
+    """The tests that took at most ``over`` seconds in CI, and those with no recorded time (new ones):
+    what ``pytest --quick`` keeps. The slower ones are left to CI."""
+    return {nodeid for nodeid in nodeids if durations.get(nodeid, 0.0) <= over}
+
+
 def merge(paths) -> dict[str, dict[str, float]]:
     """{platform: {nodeid: seconds}} from files named `durations-<RunnerOS>-<anything>.json`.
 

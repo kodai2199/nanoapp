@@ -397,7 +397,7 @@ def _read(
     found = []
     for run in runs:
         folder = _folder(run)
-        stored = table.open_run(folder, ())
+        stored = table.open_run(folder)
         record = stored.record
         label = str(record.get("name") or folder.name)
         data = stored.table()
@@ -407,8 +407,12 @@ def _read(
         have: dict[str, str] = {}
         for column in offer.columns:
             source = chosen.get(column.name)
-            if source is None or (column.optional and source not in data.column_names):
+            if source is None:
                 continue
+            if source not in data.column_names:
+                if column.optional:
+                    continue
+                raise ValueError(f"Run '{label}' has no column '{source}'.")
             columns[column.name] = _numbers(
                 data, source, units.get(source, ""), column.unit, f"Run '{label}'"
             )

@@ -22,11 +22,39 @@ permissions:
   contents: read
 
 jobs:
+  # A pull request that changes only the specs, or Markdown outside the guide, runs no tests, builds or
+  # installs: those jobs are skipped, and the checks master requires pass on Lint and the SDK alone.
+  # The guide is built and tested, so a change to it counts as code. Pushes and tags run everything.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as its merge commit: against its first parent, the diff is the
+          # pull request's own.
+          fetch-depth: 2
+      - name: Does the change touch code
+        id: files
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD > changed.txt
+            cat changed.txt
+            if ! grep -q '^guide/' changed.txt && ! grep -v -E '^specs/|\.md$' changed.txt | grep -q .; then
+              code=false
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   # The checks master requires are named "Tests (<os>)": this job gives each that name and
   # passes only when every share of the tests passed.
   tests:
     name: Tests (${{ matrix.os }})
-    needs: [test-shares, coverage]
+    needs: [changes, test-shares, coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -35,22 +63,28 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Every share of the tests passed
-        run: test "${{ needs.test-shares.result }}" = success
+        run: >
+          test "${{ needs.changes.outputs.code }}" = false
+          || test "${{ needs.test-shares.result }}" = success
       # Coverage is measured on Linux only: its floor is part of the Linux check.
       - name: Coverage is at its floor
         if: matrix.os == 'ubuntu-latest'
-        run: test "${{ needs.coverage.result }}" = success
+        run: >
+          test "${{ needs.changes.outputs.code }}" = false
+          || test "${{ needs.coverage.result }}" = success
 
   test-shares:
-    name: Tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    name: Tests (${{ matrix.os }}, ${{ matrix.shard }}/6)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        # A third of the tests each: all of them on one runner take about half an hour.
-        shard: [1, 2, 3]
+        # A sixth of the tests each: all of them on one runner take about an hour on Windows and macOS.
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       # Qt tests need no display and no graphics card: the software scene graph draws off-screen.
       QT_QPA_PLATFORM: offscreen
@@ -76,10 +110,10 @@ jobs:
       # crashes the worker and hides the failure.
       # On every core, but the six files that drive real plugin processes through the window run
       # alone after: under load their timing is not the test's business.
-      # Each share is a third of the tests: the floor applies to the three together (job Coverage).
+      # Each share is a sixth of the tests: the floor applies to the six together (job Coverage).
       - name: Tests
         env:
-          NANOAPP_TEST_SHARD: ${{ matrix.shard }}/3
+          NANOAPP_TEST_SHARD: ${{ matrix.shard }}/6
           COVERAGE_FILE: coverage-${{ matrix.shard }}.dat
         run: >
           uv run pytest -rs -n auto --dist loadgroup --tb=short
@@ -120,12 +154,12 @@ jobs:
         continue-on-error: true
         run: uv run python packages/nanoapp-core/tests/call_time.py
 
-  # The three Linux shares together, held to the floor in pyproject.toml. It runs whatever
+  # The six Linux shares together, held to the floor in pyproject.toml. It runs whatever
   # Windows and macOS did: a Linux share that failed uploaded nothing, and so fails it too.
   coverage:
     name: Coverage
-    needs: test-shares
-    if: ${{ !cancelled() }}
+    needs: [changes, test-shares]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -142,7 +176,7 @@ jobs:
       - name: Install the workspace
         run: uv sync --locked
       - name: Combine the shares
-        run: uv run coverage combine coverage-1.dat coverage-2.dat coverage-3.dat
+        run: uv run coverage combine coverage-1.dat coverage-2.dat coverage-3.dat coverage-4.dat coverage-5.dat coverage-6.dat
       - name: Coverage report
         run: |
           uv run coverage report --skip-covered --sort=cover --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
@@ -176,6 +210,8 @@ jobs:
 
   plugin:
     name: Plugin (Python ${{ matrix.python }}, ${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -269,6 +305,8 @@ jobs:
   # installed package, and the build output is gitignored so nothing else would tell us it was left out.
   package:
     name: Package
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -317,6 +355,8 @@ jobs:
   # pushes; the release jobs wait for it.
   install:
     name: Install (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -419,6 +459,8 @@ jobs:
   # its own folder (scripts/build_zip.py); the plugin environments are mended when the app starts.
   zip:
     name: Zip (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -491,6 +533,8 @@ jobs:
   # shows as the missing app, and the installer's exit code is printed.
   installers:
     name: Installer (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:

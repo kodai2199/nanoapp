@@ -54,7 +54,7 @@ Rectangle {
             RowLayout {
                 id: row
                 required property var modelData
-                readonly property bool found: modelData.state === "found"  // lint-ok: a code, not shown
+                readonly property bool found: modelData.state === "found"
                 objectName: "inputRow"
                 spacing: Theme.space2
                 Layout.fillWidth: true
@@ -89,7 +89,7 @@ Rectangle {
                 AppTag {
                     objectName: "inputState"
                     visible: !row.found
-                    text: row.modelData.state === "trashed" ? qsTr("In the trash") : qsTr("Not found")  // lint-ok: a code compared, not shown
+                    text: row.modelData.state === "trashed" ? qsTr("In the trash") : qsTr("Not found")
                     tone: "neutral"
                 }
             }

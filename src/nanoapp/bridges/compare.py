@@ -90,8 +90,7 @@ class Compare(Bridge):
     ``plots`` (a list of ``{name, title, titleIds, titleLabels, kind: "lines", feed, logX, logY,
     directions, series, map}``, the shape the run's own ``plots`` has, so the same plot code draws them;
     a series is ``{label, colour, feed, value, legend, dashed, cycle, ...}`` and every run is one colour),
-    ``runs`` (the runs' names, in the order given), ``legend`` (what tells the runs apart, one text per
-    run: "VDS = 5 V"), ``notes`` (sentences: plots the core left out), ``count`` (runs), ``shared`` (plots), ``loading``.
+    ``runs`` (the runs' names, in the order given), ``notes`` (sentences: plots the core left out), ``count`` (runs), ``shared`` (plots), ``loading``.
 
     ``open(runIds)`` takes run folders. ``setLogY(index, on)`` turns a plot's y axis log or linear, on
     screen and in the PNG. ``exportPng(folder)`` and ``exportCsv(folder)`` write ``compare-<x>-<y>.png``
@@ -139,9 +138,6 @@ class Compare(Bridge):
     def _get_runs(self) -> list:
         return list(self._comparison.runs) if self._comparison is not None else []
 
-    def _get_legend(self) -> list:
-        return list(self._comparison.legend) if self._comparison is not None else []
-
     def _get_notes(self) -> list:
         """What the core left out of the figure, in sentences (plots it could not compare)."""
         found = getattr(self._comparison, "notes", None) or []
@@ -158,7 +154,6 @@ class Compare(Bridge):
 
     plots = Property("QVariantList", _get_plots, notify=plotsChanged)
     runs = Property("QVariantList", _get_runs, notify=runsChanged)
-    legend = Property("QVariantList", _get_legend, notify=runsChanged)
     notes = Property("QVariantList", _get_notes, notify=runsChanged)
     count = Property(int, _get_count, notify=runsChanged)
     shared = Property(int, _get_shared, notify=plotsChanged)
@@ -317,7 +312,6 @@ class Compare(Bridge):
                 on
             )  # every curve of the plot follows, and `_scales_changed`
 
-    @Slot()
     def _scales_changed(self) -> None:
         """A plot's y axis turned log or linear (here, or by the L key on the plot): what is exported
         says so too."""

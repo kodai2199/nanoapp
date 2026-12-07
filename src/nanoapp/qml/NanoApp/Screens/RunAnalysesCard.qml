@@ -70,7 +70,7 @@ Rectangle {
                 }
                 AppTag {
                     objectName: "analysisEnding"
-                    visible: row.modelData.ending !== "done"  // lint-ok: a code compared, not shown
+                    visible: row.modelData.ending !== "done"
                     text: RunWords.ending(row.modelData.ending)
                     tone: RunWords.endingTone(row.modelData.ending)
                 }

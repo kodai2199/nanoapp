@@ -62,17 +62,16 @@ def test_open_gives_the_shared_plots_with_a_curve_per_run(compare) -> None:
     assert plots[0]["kind"] == "lines"
     series = plots[0]["series"]
     assert [s["colour"] for s in series if s["legend"]] == [0, 1]
-    assert [s["label"] for s in series if s["legend"]] == bridge.legend
     assert all(s["feed"].count > 0 for s in series)
 
 
 def test_the_legend_names_what_differs(compare) -> None:
     bridge, one = compare
     opened(bridge, *two(one))
-    assert bridge.legend == ["vds = 0.1 V", "vds = 0.5 V"]
-    assert [
-        s["label"] for s in bridge.plots[0]["series"] if s["legend"]
-    ] == bridge.legend
+    assert [s["label"] for s in bridge.plots[0]["series"] if s["legend"]] == [
+        "vds = 0.1 V",
+        "vds = 0.5 V",
+    ]
     assert [s["label"] for s in bridge.plots[0]["series"] if s["colour"] == 1] == [
         "vds = 0.5 V"
     ] * 4
@@ -85,7 +84,6 @@ def test_the_legend_is_the_run_names_when_nothing_differs(compare) -> None:
         compare_run(one.project / "a", "A"),
         compare_run(one.project / "b", "B"),
     )
-    assert bridge.legend == ["A", "B"]
     assert [s["label"] for s in bridge.plots[0]["series"] if s["legend"]] == ["A", "B"]
 
 
@@ -214,4 +212,8 @@ def test_a_second_open_replaces_the_first(compare) -> None:
     opened(bridge, a, b)
     opened(bridge, a, b, c)
     assert bridge.count == 3
-    assert bridge.legend == ["vds = 0.1 V", "vds = 0.5 V", "vds = 0.9 V"]
+    assert [s["label"] for s in bridge.plots[0]["series"] if s["legend"]] == [
+        "vds = 0.1 V",
+        "vds = 0.5 V",
+        "vds = 0.9 V",
+    ]

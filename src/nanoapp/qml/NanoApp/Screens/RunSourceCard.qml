@@ -13,7 +13,7 @@ ColumnLayout {
     property var inputs: []
     signal inputOpened(string folder)
 
-    readonly property bool analysis: root.kind === "analysis"  // lint-ok: a code compared, not shown
+    readonly property bool analysis: root.kind === "analysis"
 
     spacing: 0
     Layout.fillWidth: true

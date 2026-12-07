@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from nanoapp_core.record import (
@@ -125,6 +126,26 @@ def read_points(folder: Path) -> pa.Table:
         return pq.read_table(path)
     points, _ = read_journal(folder / JOURNAL)
     return build_table(points, read_json(folder / RUN_FILE))[0]
+
+
+def numbers(data: pa.Table, column: str, power: int = 0) -> list[float | None]:
+    """The values of `column` as floats times ten to the `power` (a gap is None).
+
+    ValueError when the column is missing or does not hold numbers.
+    """
+    if column not in data.column_names:
+        raise ValueError(f"no column '{column}'")
+    array = data.column(column)
+    if not (pa.types.is_floating(array.type) or pa.types.is_integer(array.type)):
+        raise ValueError(f"column '{column}' holds text, not numbers")
+    values = pc.cast(array, pa.float64())
+    if power > 0:
+        values = pc.multiply(values, float(10**power))
+    elif power < 0:
+        values = pc.divide(
+            values, float(10**-power)
+        )  # divided: 0.1 mA is exactly 1e-4 A
+    return values.to_pylist()
 
 
 @dataclass

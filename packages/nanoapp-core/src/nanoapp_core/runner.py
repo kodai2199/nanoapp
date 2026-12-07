@@ -34,6 +34,8 @@ from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.record import (
+    Input,
+    Inputs,
     RecordError,
     RecordWriter,
     bench_changed,
@@ -382,6 +384,9 @@ class _Run:
             None  # the one whose run.begin was sent, unanswered
         )
         self.held = False  # the instruments are held for this run
+        # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
+        self.inputs: list[dict] | None = None
+        self.sources: list[Input] = []
         self.abandon = False  # the end was forced: kill the experiment before `safe`
         self.finisher: threading.Thread | None = None
         self.launching = threading.Lock()  # one start of the finisher at a time
@@ -613,6 +618,41 @@ class Runner:
         install a signal handler that sets a flag, and have another thread call `stop()`
         (the command line does).
         """
+        return self._start(
+            lambda: self._check(experiment, params, accept_no_limits, roles),
+            accept_no_limits,
+            held,
+            save,
+            tuple(confirmation),
+        )
+
+    def start_analysis(
+        self,
+        analysis: str,
+        params: Mapping[str, object] | None = None,
+        *,
+        inputs: Sequence[Mapping],
+        sources: Sequence[Input],
+        save: SaveTo,
+    ) -> str:
+        """Begin an analysis of finished runs; returns its id once the worker is going.
+
+        The runner path of `start` with no bench: no instrument is asked, held or made safe.
+        `inputs` is what `start` carries to the analysis (see `analyses.prepare`), `sources`
+        the record's `source.inputs`; the record is saved as `save` says (an analysis is
+        always saved). Stop, a crash, an error and a timeout end it as they end a run.
+        """
+        return self._start(
+            lambda: self._check_analysis(analysis, params),
+            False,
+            None,
+            save,
+            (),
+            (list(inputs), list(sources)),
+        )
+
+    def _start(self, check, accept_no_limits, held, save, confirmation, analysis=None):
+        """`start`'s body; `check` says what runs, `analysis` the inputs of an analysis."""
         pending: _Run | None = None
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
         with self._lock:
@@ -633,14 +673,14 @@ class Runner:
             self._stop_early = False
             previous = run
         try:
-            entry, bound, used, values, chosen = self._check(
-                experiment, params, accept_no_limits, roles
-            )
+            entry, bound, used, values, chosen = check()
             taken = self._take_over(bound, held or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
             pending.picks = chosen
-            pending.confirmation = tuple(confirmation)
+            pending.confirmation = confirmation
             pending.started_held = taken
+            if analysis is not None:
+                pending.inputs, pending.sources = analysis
             with self._lock:
                 self._folder = None
             if save is not None:
@@ -816,6 +856,19 @@ class Runner:
         ]
         return entry, roles, used, values, chosen
 
+    def _check_analysis(self, analysis, params):
+        """`_check` of an analysis: no roles, no bench, nothing touched."""
+        try:
+            entry = plugins.resolve(self.plugins, analysis, "analysis")
+        except PluginNotFound as exc:
+            raise Refused(str(exc)) from None
+        self._warn(entry.plugin, set())
+        try:
+            values = check_values(entry.declared["parameters"], dict(params or {}))
+        except ParameterError as exc:
+            raise Refused(str(exc)) from None
+        return entry, {}, [], values, {}
+
     def _allowed_endings(self, item, channel: str) -> tuple[str, ...]:
         """The endings the driver bound to `channel` declares for the role's kind."""
         try:
@@ -980,7 +1033,11 @@ class Runner:
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "made_by", {"sdk": hello.sdk})
         worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
-        sent = {"roles": _start_roles(entry, run)}
+        sent = (
+            {"roles": _start_roles(entry, run)}
+            if run.inputs is None
+            else {"inputs": run.inputs}
+        )
         try:
             worker.request(
                 "start",
@@ -1181,7 +1238,7 @@ class Runner:
             "user": dict(save.user),
             "project": save.project_name,
             "made_by": {
-                "kind": "experiment",
+                "kind": entry.kind,
                 "plugin": entry.plugin,
                 "version": plugin.version,
                 "entry": entry.ref,
@@ -1209,7 +1266,10 @@ class Runner:
             "not_safe": [],
             "no_limits": None,
         }
-        record["source"] = {"bench": bench}
+        if run.inputs is None:
+            record["source"] = {"bench": bench}
+        else:  # an analysis read runs: its source is them, no bench is described
+            record["source"] = {"inputs": Inputs(tuple(run.sources)).to_json()}
         if run.layout_run:
             record["layout"] = True
         if run.confirmation:
@@ -1318,7 +1378,7 @@ class Runner:
 
     def _record_instruments(self, run: _Run) -> None:
         """After connecting: put each instrument's identity and SDK in the record."""
-        if run.writer is None:
+        if run.writer is None or run.inputs is not None:
             return
         for row in run.instrument_rows:
             row["identity"] = self._instruments.status(row["name"]).identity
@@ -1461,17 +1521,25 @@ class Runner:
             if writer is None or run.record_closed:
                 return
             run.record_closed = True
+        # an analysis has no bench to close: its source stays as it was opened
+        closing = (
+            {}
+            if run.inputs is not None
+            else {
+                "source": bench_changed(
+                    writer.record,
+                    safe=safe,
+                    not_safe=list(not_safe),
+                    roles=_with_held(
+                        writer.record["source"]["bench"]["roles"], run.held_channels
+                    ),
+                )
+            }
+        )
         record = writer.close(
             state=state,
             ended=now_iso(),
-            source=bench_changed(
-                writer.record,
-                safe=safe,
-                not_safe=list(not_safe),
-                roles=_with_held(
-                    writer.record["source"]["bench"]["roles"], run.held_channels
-                ),
-            ),
+            **closing,
             error=error,
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),

@@ -506,8 +506,10 @@ class ShownApp(ShownWindow):
 def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
     """Start the app on a temporary settings folder, off-screen.
 
-    `start(data=None, context=None, i18n=None)`: the data folder defaults to `tmp_path/data` (made by the
-    test when it needs users). Nothing outside `tmp_path` is read or written.
+    `start(data=None, context=None, i18n=None, pick_user=True)`: the data folder defaults to `tmp_path/data`
+    (made by the test when it needs users). The app opens on the screen of users; with `pick_user` and users
+    to choose from, the helper chooses the last one (`Shell.restore()`) and waits for the Projects, so tests
+    about other things start where they always did. Nothing outside `tmp_path` is read or written.
     """
     from PySide6.QtTest import QTest
 
@@ -519,7 +521,10 @@ def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
     started: list[Any] = []
 
     def start(
-        data: Path | None = None, context: Any = None, i18n: Path | None = None
+        data: Path | None = None,
+        context: Any = None,
+        i18n: Path | None = None,
+        pick_user: bool = True,
     ) -> ShownApp:
         if context is None:
             folders = SystemFolders(
@@ -541,6 +546,19 @@ def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:
         shown.wait_until(
             lambda: shown.focus_item() is not None, "no focus in the window"
         )
+        if pick_user and shown.bridges.users.property("users"):
+            assert shown.bridges.shell.restore()
+            shown.wait_until(
+                lambda: (
+                    shown.find("startScreen").property("visible")
+                    and not shown.find("userSelect").property("visible")
+                ),
+                "the Projects after choosing the last user",
+            )
+            shown.wait_until(
+                lambda: shown.focus_name() in ("projectGrid", "mainButton"),
+                "the focus on the Projects after the user",
+            )
         return shown
 
     yield start

@@ -3227,6 +3227,10 @@
         <translation>Lingua: %1</translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
         <source>Go to the bench</source>
         <translation>Vai al banco di misura</translation>
     </message>
@@ -3287,6 +3291,10 @@
     <message>
         <source>new project</source>
         <translation>nuovo progetto</translation>
+    </message>
+    <message>
+        <source>switch user</source>
+        <translation>cambia utente</translation>
     </message>
     <message>
         <source>Show</source>
@@ -5512,6 +5520,10 @@
         <translation>Apri %1</translation>
     </message>
     <message>
+        <source>Switch user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -5657,6 +5669,58 @@
     <message>
         <source>Hide until the next version</source>
         <translation>Nascondi fino alla prossima versione</translation>
+    </message>
+</context>
+<context>
+    <name>UserSelectScreen</name>
+    <message>
+        <source>No runs yet</source>
+        <translation>Ancora nessuna misura</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · %1</source>
+        <translation>
+            <numerusform>%n&#xa0;misura · %1</numerusform>
+            <numerusform>%n&#xa0;misure · %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;misura</numerusform>
+            <numerusform>%n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Who is measuring?</source>
+        <translation>Chi sta misurando?</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n user(s)</source>
+        <translation>
+            <numerusform>%n&#xa0;utente</numerusform>
+            <numerusform>%n&#xa0;utenti</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Ultimo usato</translation>
+    </message>
+    <message>
+        <source>User menu</source>
+        <translation>Menu utente</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
     </message>
 </context>
 <context>

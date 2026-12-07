@@ -282,3 +282,43 @@ def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
         ("vg", "gm", "run", True),
         ("vg", "mu", "run", True),
     ]
+
+
+def test_gate_leakage_uses_the_points_that_have_numbers():
+    # one point whose gate current could not be read, one whose drain current could not
+    run = {
+        "columns": {
+            "vg": [0.0, 1.0, 2.0, 3.0],
+            "ids": [0.0, 1e-6, math.nan, 4e-6],
+            "ig": [1e-12, math.nan, 5e-12, 2e-12],
+        }
+    }
+    (row,) = rows_of(testing.run(gate_leakage, runs=[run]))
+    assert row["ig_max"] == pytest.approx(5e-12)
+    assert row["ratio"] == pytest.approx(
+        4e-6 / 2e-12
+    )  # at the largest I_D that has a gate current
+
+
+def test_output_resistance_skips_a_gate_voltage_that_is_a_gap():
+    run = {
+        "columns": {
+            "vds": [0.0, 1.0, 2.0, 0.0, 1.0, 2.0],
+            "ids": [0.0, 1e-6, 2e-6, 0.0, 1e-6, 2e-6],
+            "vg": [5.0, 5.0, 5.0, math.nan, math.nan, math.nan],
+        }
+    }
+    rows = rows_of(testing.run(output_resistance, runs=[run]))
+    assert [r["vg"] for r in rows] == [5.0]
+
+
+def test_a_gap_in_the_gate_voltage_makes_no_extra_segment_rows(sweeps):
+    clean = sweeps[2][0]
+    cols = {k: list(v) for k, v in clean["columns"].items()}
+    cols["vg"][3] = math.nan
+    gap = {**clean, "columns": cols}
+    base = rows_of(testing.run(threshold_voltage, runs=[clean]))
+    holed = rows_of(testing.run(threshold_voltage, runs=[gap]))
+    assert [(r["direction"], r["cycle"]) for r in holed] == [
+        (r["direction"], r["cycle"]) for r in base
+    ]

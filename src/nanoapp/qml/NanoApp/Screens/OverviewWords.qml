@@ -27,7 +27,7 @@ QtObject {
     function nextText(step, name) {
         switch (step) {
         case "run":
-            return qsTr("Run %1 again").arg(name)
+            return qsTr("Open %1").arg(name)
         case "bench":
             return qsTr("Set up the bench")
         case "show":

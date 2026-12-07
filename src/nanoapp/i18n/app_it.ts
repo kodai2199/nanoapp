@@ -3935,8 +3935,8 @@
         <translation>Progetto nuovo: tre passi fino alla prima misura</translation>
     </message>
     <message>
-        <source>Run %1 again</source>
-        <translation>Esegui di nuovo %1</translation>
+        <source>Open %1</source>
+        <translation>Apri %1</translation>
     </message>
     <message>
         <source>Set up the bench</source>

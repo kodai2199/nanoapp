@@ -3935,7 +3935,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Run %1 again</source>
+        <source>Open %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

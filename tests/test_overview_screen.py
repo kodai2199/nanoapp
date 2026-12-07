@@ -81,7 +81,7 @@ def click(screen: ExperimentsScreen, name: str) -> None:
 
 def test_the_cards_of_a_project_in_use(overview: Overview) -> None:
     screen = overview()
-    assert main_text(screen) == "Run Transfer curve again"
+    assert main_text(screen) == "Open Transfer curve"
     header = screen.find("overviewHeader")
     assert str(header.property("subtitle")).startswith("Project · 1 run · last ")
     bench = says(screen, "benchState")

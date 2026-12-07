@@ -185,7 +185,7 @@ FocusScope {
             prevItem: root.prevItem
             nextItem: root.showList ? mainButton : root.none ? emptyRefreshButton : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-            crumbs: [Shell.userName, Shell.project.split("/").join(" / ")]
+            crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0, 1]
             onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("bench") // lint-ok: code, not shown
             title: qsTr("Experiments")

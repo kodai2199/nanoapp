@@ -3570,6 +3570,10 @@
         <translation>La cartella dei dati non è utilizzabile. Scegline prima un’altra nelle Impostazioni.</translation>
     </message>
     <message>
+        <source>Project: %1</source>
+        <translation>Progetto: %1</translation>
+    </message>
+    <message>
         <source>Choose a model first.</source>
         <translation>Scegli prima un modello.</translation>
     </message>

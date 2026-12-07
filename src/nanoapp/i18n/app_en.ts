@@ -3570,6 +3570,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Project: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose a model first.</source>
         <translation type="unfinished"></translation>
     </message>

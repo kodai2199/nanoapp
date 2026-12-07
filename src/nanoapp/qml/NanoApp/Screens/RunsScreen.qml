@@ -47,10 +47,11 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
     readonly property var experimentKinds: distinct(Runs.rows, row => row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
-    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || analyseSheet.opened || view.overlayOpen
+    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || analyseSheet.opened || analyseForm.opened || view.overlayOpen
     readonly property alias editSheet: editSheet
     readonly property alias moveSheet: moveSheet
     readonly property alias analyseSheet: analyseSheet
+    readonly property alias analyseForm: analyseForm
     readonly property alias scopeSwitch: scopeSwitch
     readonly property Item firstItem: root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
     readonly property Item lastItem: root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
@@ -1012,5 +1013,27 @@ parametersOn: probe.parametersFit
     }
     AnalyseSheet {
         id: analyseSheet
+        // the form of the analysis chosen; the sheet stays, with the reason, when it is refused.
+        onChosen: item => {
+            const back = analyseSheet.previousFocus
+            const keyboard = analyseSheet.keyboard
+            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard))
+                analyseSheet.close()
+            else
+                analyseSheet.error = analyseForm.error
+        }
+    }
+    AnalyseForm {
+        id: analyseForm
+    }
+    // The result of an analysis opens like a run does.
+    Connections {
+        target: Analyses
+        function onFinished(folder, state, error) {
+            if (folder === "")
+                return
+            Runs.open(folder)
+            root.goTo("runs") // lint-ok: a section code, not shown
+        }
     }
 }

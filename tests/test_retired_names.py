@@ -193,6 +193,11 @@ ALLOWED: list[Allowed] = [
         "a test plugin's parameter group: `Param(group=...)` and the manifest key `group` (M6.4 F10)",
     ),
     Allowed(
+        r"^plugins/fet-analyses/pyproject\.toml$",
+        r"\bgroup\s*=",
+        "the device fields' parameter group in the generated manifest: the key `group` (M6.4 F10)",
+    ),
+    Allowed(
         r"^packages/nanoapp-core/tests/test_lockin_sweep_labels\.py$",
         r"(?i)group",
         "the lock-in sweep's parameter group and the manifest key `group` (M6.4 F10)",

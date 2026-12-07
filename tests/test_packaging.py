@@ -18,6 +18,7 @@ pytestmark = pytest.mark.xdist_group("packaging")
 
 REPO = Path(__file__).resolve().parent.parent
 SHIPPED = [
+    "fet-analyses",
     "iv-curve",
     "output-curve",
     "sim-lock-in",

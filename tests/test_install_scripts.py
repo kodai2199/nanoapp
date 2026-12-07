@@ -235,6 +235,7 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
         files = set(wheel.namelist())
     assert "nanoapp/guide/en/index.html" in files
     for plugin in (
+        "fet-analyses",
         "iv-curve",
         "output-curve",
         "sim-lock-in",
@@ -330,7 +331,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     # No script left a temporary folder behind.
     assert not list((home / "tmp").glob("nanoapp-install.*"))
 
-    # The installed package holds what the build staged: the five plugins and the guide.
+    # The installed package holds what the build staged: the six plugins and the guide.
     python = home / "tools" / "nanoapp" / "bin" / "python"
     probe = (
         "import json, pathlib, nanoapp, nanoapp._shipped as shipped\n"
@@ -345,6 +346,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     assert seen.returncode == 0, seen.stdout + seen.stderr
     found = json.loads(seen.stdout)
     assert found["plugins"] == [
+        "fet-analyses",
         "iv-curve",
         "output-curve",
         "sim-lock-in",

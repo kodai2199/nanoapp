@@ -270,7 +270,7 @@ def test_compare_by_plot_keeps_each_family_apart(tmp_path: Path) -> None:
         make(tmp_path / "b", plots=plots, points=points, parameters=[param("n", 1)]),
     ]
     segments = compare(runs).plots[0].series[0].segments
-    assert [(g.group, g.rows) for g in segments] == [(0, [0, 1, 2]), (1, [3, 4, 5])]
+    assert [(g.curve, g.rows) for g in segments] == [(0, [0, 1, 2]), (1, [3, 4, 5])]
 
 
 def test_a_run_still_recording_is_not_compared(tmp_path: Path) -> None:

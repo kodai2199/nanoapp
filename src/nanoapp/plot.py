@@ -985,10 +985,10 @@ class BuiltPlot:
             units,
             language,
         )
-        self.group: CurvesFeed | None = None
+        self.curves: CurvesFeed | None = None
         self.map: MapFeed | None = None
         if isinstance(spec, LineSpec):
-            self.group = CurvesFeed(
+            self.curves = CurvesFeed(
                 spec.x,
                 spec.ys,
                 spec.by,
@@ -1001,8 +1001,8 @@ class BuiltPlot:
                 explicit=explicit,
             )
             if on_series is not None:
-                self.group.seriesChanged.connect(on_series)
-            self.feed: QObject = self.group.feed
+                self.curves.seriesChanged.connect(on_series)
+            self.feed: QObject = self.curves.feed
         else:
             self.map = MapFeed(spec.scale, spec.xs, spec.ys, parent)
             self._name_map()
@@ -1021,8 +1021,8 @@ class BuiltPlot:
         self.map.zName, self.map.zUnit = self._label(spec.z), units.get(spec.z, "")
 
     def append_rows(self, rows: list[Mapping[str, object]]) -> None:
-        if self.group is not None:
-            self.group.append_rows(rows)
+        if self.curves is not None:
+            self.curves.append_rows(rows)
         elif self.map is not None:
             spec = self.spec
             assert isinstance(spec, MapSpec)
@@ -1033,8 +1033,8 @@ class BuiltPlot:
             )
 
     def append_columns(self, columns: Mapping[str, Sequence[object]]) -> None:
-        if self.group is not None:
-            self.group.append_columns(columns)
+        if self.curves is not None:
+            self.curves.append_columns(columns)
         elif self.map is not None:
             spec = self.spec
             assert isinstance(spec, MapSpec)
@@ -1047,8 +1047,8 @@ class BuiltPlot:
 
     def relabel(self, language: str) -> None:
         self.language = language
-        if self.group is not None:
-            self.group.relabel(self._label)
+        if self.curves is not None:
+            self.curves.relabel(self._label)
         elif self.map is not None:
             self._name_map()
 
@@ -1062,8 +1062,8 @@ class BuiltPlot:
 
     def flush(self) -> None:
         """Bring the feeds up to date now (a saved run is drawn at once)."""
-        if self.group is not None:
-            for entry in self.group.series():
+        if self.curves is not None:
+            for entry in self.curves.series():
                 entry["feed"].flush()
         elif self.map is not None:
             self.map.flush()
@@ -1088,18 +1088,18 @@ class BuiltPlot:
                 "series": [],
                 "map": {"x": spec.x, "y": spec.y, "z": spec.z, "scale": spec.scale},
             }
-        assert self.group is not None
+        assert self.curves is not None
         return {
             "title": self.title(),
             **self._title_parts(),
             "kind": "lines",
-            "feed": self.group.feed,
+            "feed": self.curves.feed,
             "logX": spec.log_x,
             "logY": spec.log_y,
             "directions": spec.directions,
-            "series": self.group.series(),
+            "series": self.curves.series(),
             "map": {},
         }
 
     def delete(self) -> None:
-        (self.group or self.map).deleteLater()  # type: ignore[union-attr]
+        (self.curves or self.map).deleteLater()  # type: ignore[union-attr]

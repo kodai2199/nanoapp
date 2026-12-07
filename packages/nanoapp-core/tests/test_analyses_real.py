@@ -1,6 +1,6 @@
 """M8 4a: the real fet-analyses plugin on runs of the real transfer curve, on the simulated
 source meter. Real worker processes in environments of their own, as the other real-plugin
-tests: one xdist group, and a stack dump if one hangs."""
+tests: one xdist worker, and a stack dump if one hangs."""
 
 import faulthandler
 import importlib.util

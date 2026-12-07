@@ -255,9 +255,9 @@ class Compare(Bridge):
         built = BuiltPlot(
             spec, labels, units, self._context.language, self, explicit=True
         )
-        assert built.group is not None
+        assert built.curves is not None
         for number, series in enumerate(plot.series):
-            built.group.add_run(
+            built.curves.add_run(
                 series.label,
                 number,
                 series.x,
@@ -267,13 +267,13 @@ class Compare(Bridge):
                         plot.directions and one.direction == "backward",
                         one.cycle if plot.directions else 1,
                         one.rows,
-                        one.group,
+                        one.curve,
                     )
                     for one in series.segments
                 ],
             )
         built.flush()  # stored runs are drawn at once
-        built.group.feed.logYChanged.connect(self._scales_changed)
+        built.curves.feed.logYChanged.connect(self._scales_changed)
         return built
 
     def _drop(self) -> None:
@@ -311,9 +311,9 @@ class Compare(Bridge):
         if self._comparison is None or not 0 <= index < len(self._plots):
             self.refused.emit("setLogY", "invalid", str(index))
             return
-        group = self._plots[index].group
-        if group is not None:
-            group.feed.logY = bool(
+        curves = self._plots[index].curves
+        if curves is not None:
+            curves.feed.logY = bool(
                 on
             )  # every curve of the plot follows, and `_scales_changed`
 
@@ -324,8 +324,8 @@ class Compare(Bridge):
         if self._comparison is None:
             return
         plots = [
-            replace(plot, log_y=built.group.feed.logY)
-            if built.group is not None
+            replace(plot, log_y=built.curves.feed.logY)
+            if built.curves is not None
             else plot
             for plot, built in zip(self._comparison.plots, self._plots)
         ]

@@ -413,3 +413,10 @@ def test_the_record_json_is_plain_json(rig, runs):
     r = rig()
     result = run_to_the_end(r, MEAN, list(runs))
     json.loads((result.folder / "run.json").read_text(encoding="utf-8"))
+
+
+def test_a_folder_that_is_not_a_run_is_refused_in_a_sentence(rig, tmp_path):
+    r = rig()
+    with pytest.raises(Refused, match="is not a run: it has no run.json"):
+        analyses.run_analysis(r.runner, MEAN, [tmp_path])
+    assert r.pids == []

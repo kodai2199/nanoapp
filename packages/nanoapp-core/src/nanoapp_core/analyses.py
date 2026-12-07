@@ -145,7 +145,11 @@ def _record(run: object) -> Mapping:
         return run
     if isinstance(run, StoredRun):
         return run.record
-    return read_record(_folder(run)).raw
+    folder = _folder(run)
+    try:
+        return read_record(folder).raw
+    except FileNotFoundError:
+        raise ValueError(f"{folder} is not a run: it has no {RUN_FILE}.") from None
 
 
 def _folder(run: object) -> Path:
@@ -502,8 +506,11 @@ def run_analysis(
     and written: the sample fields and the columns chosen are remembered once it started.
     `Refused` (a sentence) when the analysis does not fit the runs or is refused.
     """
-    folders = [_folder(run) for run in runs]
-    records = [_record(run) for run in runs]
+    try:
+        folders = [_folder(run) for run in runs]
+        records = [_record(run) for run in runs]
+    except (OSError, ValueError, TypeError) as error:
+        raise Refused(str(error)) from None
     offer = offer_for(runner.plugins, ref, runs, user_folder=user_folder)
     decl = offer.decl
     project, _ = _home(folders[0], records[0])

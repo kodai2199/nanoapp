@@ -63,24 +63,7 @@ def _record(
     no_limits: tuple[str, ...] = (),
     plots: tuple[tuple[str, str], ...] = (("vg", "i"),),
 ) -> dict[str, Any]:
-    return {
-        "run": f"id-{started}",
-        "name": name,
-        "sample": sample,
-        "notes": notes,
-        "user": {"folder": "anna-rossi", "name": "Anna Rossi"},
-        "project": project,
-        "experiment": {
-            "plugin": "transfer-curve",
-            "entry": "transfer_curve:transfer_curve:tagged",
-            "name": experiment,
-        },
-        "parameters": [
-            {"name": "vds", "value": 0.1, "unit": "V"},
-            {"name": "vg_from", "value": -1.0, "unit": "V"},
-            {"name": "vg_to", "value": 2.0, "unit": "V"},
-            {"name": "step", "value": 0.075, "unit": "V"},
-        ],
+    bench: dict[str, Any] = {
         "roles": [
             {
                 "name": "gate",
@@ -103,18 +86,39 @@ def _record(
                 "limits": {"gate": {"max_voltage": 10, "max_step": 0.5}, "drain": {}},
             }
         ],
+        "safe": safe,
+        "not_safe": list(not_safe),
+        "no_limits": {"instruments": list(no_limits), "text": "x"}
+        if no_limits
+        else None,
+    }
+    return {
+        "run": f"id-{started}",
+        "name": name,
+        "sample": sample,
+        "notes": notes,
+        "user": {"folder": "anna-rossi", "name": "Anna Rossi"},
+        "project": project,
+        "made_by": {
+            "kind": "experiment",
+            "plugin": "transfer-curve",
+            "entry": "transfer_curve:transfer_curve:tagged",
+            "name": experiment,
+        },
+        "parameters": [
+            {"name": "vds", "value": 0.1, "unit": "V"},
+            {"name": "vg_from", "value": -1.0, "unit": "V"},
+            {"name": "vg_to", "value": 2.0, "unit": "V"},
+            {"name": "step", "value": 0.075, "unit": "V"},
+        ],
         "columns": COLUMNS,
         "plots": [list(plot) for plot in plots],
         "in_name": ["vds"],
         "started": started,
         "state": state,
         "ended": ended,
-        "safe": safe,
-        "not_safe": list(not_safe),
         "error": error,
-        "no_limits": {"instruments": list(no_limits), "text": "x"}
-        if no_limits
-        else None,
+        "source": {"bench": bench},
     }
 
 

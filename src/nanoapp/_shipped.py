@@ -29,9 +29,10 @@ def shipped_plugins() -> Path | None:
 
 
 def zip_root() -> Path | None:
-    """The unzipped folder of a zip install (the one holding `install.toml`), None for any other install."""
+    """The unzipped folder of a zip install (the one holding `install.toml`), None for any other install.
+    An AppImage is the Linux zip mounted read-only: its mount is that folder (specs/m7_appimage.html)."""
     prefix = Path(sys.prefix)
-    if read_install(prefix).kind != "zip":
+    if read_install(prefix).kind not in ("zip", "appimage"):
         return None
     return prefix if (prefix / "install.toml").is_file() else prefix.parent
 
@@ -43,8 +44,9 @@ def envs_folder(
 ) -> Path:
     """Where the shipped plugins' environments are built: the user's local app data, never the install.
 
-    In a zip install (`install.toml` with `kind = "zip"` beside or above `sys.prefix`) they are
-    prepared inside the zip, in `<zip root>/envs`, so the zip needs no write rights and no network.
+    In a zip install (`install.toml` with `kind = "zip"` beside or above `sys.prefix`) or an AppImage
+    (`kind = "appimage"`) they are prepared inside, in `<zip root>/envs`, so it needs no write rights
+    and no network.
 
     The per-OS places are those of `nanoapp_core.names.system_folders`: Windows `%LOCALAPPDATA%`, macOS
     `~/Library/Application Support`, Linux `$XDG_DATA_HOME` or `~/.local/share`. Nothing is created.

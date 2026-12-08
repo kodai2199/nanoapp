@@ -67,14 +67,34 @@ def refusal() -> str | None:
     """Why no icon is made here (one line), or None: a zip install makes none."""
     from nanoapp_core import updates
 
-    if updates.read_install(Path(sys.prefix)).kind == "zip":
+    kind = updates.read_install(Path(sys.prefix)).kind
+    if kind == "zip":
         return "a zip install makes no icons: start NanoApp from where you unpacked it"
+    if kind == "appimage" and _appimage() is None:
+        return (
+            "an unpacked AppImage makes no icons: start NanoApp from its .AppImage file"
+        )
     return None
 
 
+def _appimage() -> Path | None:
+    """The .AppImage file this app was started from (its runtime sets ``$APPIMAGE``), else None.
+    Only in an AppImage install: another AppImage (a terminal, an editor) passes its own on."""
+    from nanoapp_core import updates
+
+    if updates.read_install(Path(sys.prefix)).kind != "appimage":
+        return None
+    path = os.environ.get("APPIMAGE", "")
+    return Path(path) if path and Path(path).is_file() else None
+
+
 def launcher() -> Path:
-    """What an icon starts: ``nanoapp-gui`` (no console on Windows) beside this interpreter, else
-    ``nanoapp`` there or on the PATH, else this interpreter itself (run with ``-m nanoapp``)."""
+    """What an icon starts: in an AppImage the .AppImage file itself (its mount moves on every start);
+    else ``nanoapp-gui`` (no console on Windows) beside this interpreter, else ``nanoapp`` there or on
+    the PATH, else this interpreter itself (run with ``-m nanoapp``)."""
+    image = _appimage()
+    if image is not None:
+        return image
     suffix = ".exe" if sys.platform == "win32" else ""
     folder = Path(sys.executable).parent
     scripts = [folder]

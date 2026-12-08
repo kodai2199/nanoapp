@@ -220,7 +220,7 @@ def test_read_install_defaults_to_tool(tmp_path: Path) -> None:
     assert read_install(tmp_path / "prefix") == Install("tool")
 
 
-@pytest.mark.parametrize("kind", ["tool", "zip", "brew", "aur", "winget"])
+@pytest.mark.parametrize("kind", ["tool", "zip", "appimage", "brew", "aur", "winget"])
 def test_read_install_reads_the_prefix_file(tmp_path: Path, kind: str) -> None:
     (tmp_path / "install.toml").write_text(f'kind = "{kind}"\n', encoding="utf-8")
     assert read_install(tmp_path) == Install(kind)
@@ -244,6 +244,7 @@ def test_read_install_unknown_or_broken_is_tool(tmp_path: Path, content: str) ->
 def test_how_to_update() -> None:
     assert how_to_update(Install("tool")) == ("self", "")
     assert how_to_update(Install("zip")) == ("page", "")
+    assert how_to_update(Install("appimage")) == ("page", "")
     assert how_to_update(Install("brew")) == ("command", "brew upgrade nanoapp")
     assert how_to_update(Install("aur")) == ("command", "yay -Syu nanoapp-bin")
     assert how_to_update(Install("winget")) == (

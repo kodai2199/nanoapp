@@ -33,7 +33,7 @@ _HEADER = "== update to {} =="
 _WAIT_SECONDS = 120
 _WHEELS = ("nanoapp", "nanoapp-core", "nanoapp-sdk")
 _REASON_LINES = 20
-_KINDS = ("tool", "zip", "brew", "aur", "winget")
+_KINDS = ("tool", "zip", "appimage", "brew", "aur", "winget")
 _COMMANDS = {
     "brew": "brew upgrade nanoapp",
     "aur": "yay -Syu nanoapp-bin",
@@ -59,7 +59,7 @@ class Release:
 
 @dataclasses.dataclass(frozen=True)
 class Install:
-    kind: str  # "tool" | "zip" | "brew" | "aur" | "winget"
+    kind: str  # "tool" | "zip" | "appimage" | "brew" | "aur" | "winget"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -229,11 +229,12 @@ def read_install(prefix: Path) -> Install:
 
 
 def how_to_update(install: Install) -> tuple[str, str]:
-    """``("self", "")``: the app updates itself; ``("page", "")``: the user downloads the new zip;
+    """``("self", "")``: the app updates itself; ``("page", "")``: the user downloads the new zip or
+    AppImage;
     ``("command", text)``: the user runs the package manager's command."""
     if install.kind in _COMMANDS:
         return "command", _COMMANDS[install.kind]
-    if install.kind == "zip":
+    if install.kind in ("zip", "appimage"):
         return "page", ""
     return "self", ""
 

@@ -73,6 +73,15 @@ ColumnLayout {
         first.forceActiveFocus(Qt.TabFocusReason)
     }
 
+    // A limit typed and not yet handed to the bench: the Confirm limits button shows.
+    readonly property bool limitsPending: {
+        for (let i = 0; i < limitRow.count; i++) {
+            if ((limitRow.itemAt(i) as BenchLimitField)?.pending)
+                return true
+        }
+        return false
+    }
+
     objectName: "memberRow"
     spacing: 0
     onMemberChanged: {
@@ -251,6 +260,22 @@ ColumnLayout {
                 code: field.shown.error
                 detail: field.shown.error !== "" ? Bench.errorDetail(root.entry.name, field.shown.name) : ""
                 warn: field.shown.text === "" && !root.entry.accepted
+            }
+        }
+        AppButton {
+            objectName: "confirmLimits"
+            // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
+            // field keeps it and is sent once, by the click.
+            focusPolicy: Qt.NoFocus
+            visible: root.limitsPending
+            enabled: !root.locked
+            text: qsTr("Confirm limits")
+            variant: "accent"
+            small: true
+            Layout.fillWidth: false
+            onClicked: {
+                for (let i = 0; i < limitRow.count; i++)
+                    (limitRow.itemAt(i) as BenchLimitField).send()
             }
         }
         AppButton {

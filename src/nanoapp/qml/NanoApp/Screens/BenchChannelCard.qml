@@ -26,6 +26,14 @@ AppChannelCard {
     readonly property alias warnButton: warnButton
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The channel has nothing to set (a lock-in's reading): its readings are named and scaled, and there is no Set row.
+    // A limit typed and not yet handed to the bench: the Confirm limits button shows.
+    readonly property bool limitsPending: {
+        for (let i = 0; i < limitRow.count; i++) {
+            if ((limitRow.itemAt(i) as BenchLimitField)?.pending)
+                return true
+        }
+        return false
+    }
     readonly property bool readOnly: entry.cannotSetWhy === "no-setting"
     // The role asks to be set without limits (the screen opens its warning).
     signal warnRequested(string role)
@@ -222,6 +230,22 @@ AppChannelCard {
                 detail: field.shown.error !== "" && field.owner ? Bench.errorDetail(field.owner.name, field.shown.name) : ""
                 warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
             }
+        }
+    }
+    AppButton {
+        objectName: "confirmLimits"
+        // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
+        // field keeps it and is sent once, by the click.
+        focusPolicy: Qt.NoFocus
+        visible: root.limitsPending
+        enabled: !root.locked
+        text: qsTr("Confirm limits")
+        variant: "accent"
+        small: true
+        Layout.fillWidth: false
+        onClicked: {
+            for (let i = 0; i < limitRow.count; i++)
+                (limitRow.itemAt(i) as BenchLimitField).send()
         }
     }
     AppLabel {

@@ -458,6 +458,10 @@
         <translation>Canale di %1</translation>
     </message>
     <message>
+        <source>Confirm limits</source>
+        <translation>Conferma i limiti</translation>
+    </message>
+    <message>
         <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
         <translation>Limiti di sicurezza: NanoApp rifiuta un esperimento che ne chiede di più.</translation>
     </message>
@@ -542,6 +546,10 @@
     <message>
         <source>Take %1 off</source>
         <translation>Togli %1</translation>
+    </message>
+    <message>
+        <source>Confirm limits</source>
+        <translation>Conferma i limiti</translation>
     </message>
     <message>
         <source>Work without limits…</source>

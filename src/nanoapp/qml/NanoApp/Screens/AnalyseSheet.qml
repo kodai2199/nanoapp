@@ -126,6 +126,8 @@ AppDialog {
     }
 
     property bool asking: false
+    // The key that opened the sheet (set before `ask`), while it is still held: its repeats are not text for the search.
+    property int heldKey: 0
 
     // Opens for the runs in `folders`.
     function ask(folders) {
@@ -167,7 +169,13 @@ AppDialog {
         onTextChanged: root.query = search.text
         onAccepted: root.activate()
         field.Keys.onPressed: event => {
-            if (event.key === Qt.Key_Up) {
+            // A key pressed again is no longer the one that opened the sheet.
+            const held = event.isAutoRepeat && event.key === root.heldKey
+            if (!event.isAutoRepeat)
+                root.heldKey = 0
+            if (held) {
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up) {
                 root.move(-1)
                 event.accepted = true
             } else if (event.key === Qt.Key_Down) {

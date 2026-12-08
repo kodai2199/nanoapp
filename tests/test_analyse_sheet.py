@@ -282,3 +282,41 @@ def test_with_three_hundred_analyses_installed_the_sheet_opens_in_under_200_ms(
         "Analysis 03-07",
         "Analysis 07-03",
     ]
+
+
+def test_shift_a_held_on_leaves_the_search_field_empty(
+    runs_screen: Make, install: Callable[..., None]
+) -> None:
+    """The key that opened the sheet repeats while it is held: the repeats are not text."""
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QGuiApplication, QKeyEvent
+    from PySide6.QtTest import QTest
+
+    install(**{SCENARIOS: [analysis("a:alpha", "Alpha")]})
+    screen = runs_screen(world)
+    click_row(screen, 0)
+    screen.wait(lambda: screen.focus_name() == "runTable", "the focus on list")
+    window = screen.shown.window
+    QTest.sendKeyEvent(QTest.KeyAction.Press, window, Qt.Key.Key_A, "A", SHIFT)
+    sheet_open(screen, "analyseSheet")
+    screen.wait(lambda: screen.focus_name() == "analyseSearchInput", "the search field")
+    for _ in range(3):
+        QGuiApplication.sendEvent(
+            window, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, SHIFT, "A", True)
+        )
+    QTest.sendKeyEvent(QTest.KeyAction.Release, window, Qt.Key.Key_A, "A", SHIFT)
+    screen.shown.settle()
+    assert screen.prop("analyseSearchInput", "text") == ""
+    screen.shown.type("fit")  # a key pressed afresh is text
+    assert screen.prop("analyseSearchInput", "text") == "fit"
+
+
+def test_shift_a_opens_the_sheet_with_an_empty_search_field(
+    runs_screen: Make, install: Callable[..., None]
+) -> None:
+    install(**{SCENARIOS: [analysis("a:alpha", "Alpha")]})
+    screen = runs_screen(world)
+    ask(screen)
+    assert screen.focus_name() == "analyseSearchInput"
+    assert screen.prop("analyseSearchInput", "text") == ""
+    assert sheet(screen).property("query") == ""

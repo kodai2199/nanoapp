@@ -175,9 +175,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     }
 
     // The Analyse sheet for `folders` (a run going has no table to read yet).
-    function askAnalyse(folders) {
+    function askAnalyse(folders, key) {
         if (folders.length === 0 || root.refuseGoing(folders))
             return
+        analyseSheet.heldKey = key ?? 0
         analyseSheet.ask(folders)
     }
 
@@ -1010,7 +1011,7 @@ parametersOn: probe.parametersFit
             Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
             event.accepted = true
         } else if (event.key === Qt.Key_A) {
-            root.askAnalyse(root.chosenFolders())
+            root.askAnalyse(root.chosenFolders(), Qt.Key_A)
             event.accepted = true
         } else if (event.key === Qt.Key_C && Runs.selection.length > 1) {
             root.askCompare()

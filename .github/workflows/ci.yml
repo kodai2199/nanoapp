@@ -879,7 +879,9 @@ jobs:
           $out = & (Join-Path $package.FullName 'python\python.exe') -m nanoapp --version
           $out
           if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
-          Invoke-Winget @('uninstall', '--manifest', 'winget-files', '--disable-interactivity')
+          # uninstall looks the package up in every source, and the msstore source cancels it until its
+          # agreements are accepted.
+          Invoke-Winget @('uninstall', '--manifest', 'winget-files', '--accept-source-agreements', '--disable-interactivity')
 
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, the
   # scripts, and each system's zip. The installers and the package managers' zips ride along; their files go

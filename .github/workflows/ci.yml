@@ -787,6 +787,25 @@ jobs:
             Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
             Repair-WinGetPackageManager -AllUsers
           }
+          # winget printed "Successfully installed" and then never returned on the runner. Its output goes to a
+          # file (no pipe a lingering child could hold open), the wait is bounded, and the processes still
+          # running are listed, so a hang names what stays.
+          function Invoke-Winget([string[]] $Arguments) {
+            $out = Join-Path $env:RUNNER_TEMP 'winget.txt'
+            $run = Start-Process -FilePath winget -ArgumentList $Arguments -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+            $null = $run.Handle  # keeps the exit code readable once it ends
+            $ended = $run.WaitForExit(300000)
+            Get-Content $out, "$out.err" -ErrorAction SilentlyContinue
+            "winget $($Arguments[0]) ended: $ended at $(Get-Date -Format o)"
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -notmatch '^(svchost|conhost|RuntimeBroker)\.exe$' } |
+              Sort-Object CreationDate | Select-Object -Last 20 ProcessId, ParentProcessId, Name, CreationDate, CommandLine |
+              Format-Table -AutoSize -Wrap | Out-String -Width 300
+            if (-not $ended) {
+              Stop-Process -Id $run.Id -Force -ErrorAction SilentlyContinue
+              throw "winget $($Arguments[0]) did not end in 5 minutes"
+            }
+            if ($run.ExitCode -ne 0) { throw "winget $($Arguments[0]) failed ($($run.ExitCode))" }
+          }
           winget --version
           $zip = (Get-ChildItem kind-zips\*.zip).FullName
           $folder = Split-Path $zip
@@ -809,8 +828,7 @@ jobs:
               "Defender exit: $LASTEXITCODE (0 clean, 2 threat found)"
             }
             winget settings --enable LocalArchiveMalwareScanOverride
-            winget install --manifest winget-files --accept-package-agreements --accept-source-agreements --disable-interactivity --ignore-local-archive-malware-scan
-            if ($LASTEXITCODE -ne 0) { throw "winget install failed ($LASTEXITCODE)" }
+            Invoke-Winget @('install', '--manifest', 'winget-files', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity', '--ignore-local-archive-malware-scan')
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           }
@@ -830,7 +848,7 @@ jobs:
           $out = & (Join-Path $package.FullName 'python\python.exe') -m nanoapp --version
           $out
           if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
-          winget uninstall --manifest winget-files --disable-interactivity
+          Invoke-Winget @('uninstall', '--manifest', 'winget-files', '--disable-interactivity')
 
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, the
   # scripts, and each system's zip. The installers and the package managers' zips ride along; their files go

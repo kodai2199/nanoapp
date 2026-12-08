@@ -30,7 +30,7 @@ to choose that user and see their projects; move between the cards with the arro
 ![Who is measuring](../assets/pictures/users.png)
 
 To come back to this screen, press <kbd>Esc</kbd> on the projects, press **Switch user**{.ui} beside **Open**{.ui}, or
-choose **Switch user**{.ui} in the finder (<kbd>Ctrl K</kbd>). The user you left is selected again.
+choose **Switch user**{.ui} in the finder (<kbd>Ctrl F</kbd>). The user you left is selected again.
 
 Once a user is chosen, and while you are not inside a project, the side bar lists every user under **Who is measuring?**{.ui}.
 Click a user, or move to one with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>↵</kbd>, to see their projects; it changes user
@@ -75,7 +75,7 @@ A project with no run yet shows the same cards as a checklist: **Set up the benc
 ![The Overview of a new project](../assets/pictures/overview-new.png)
 
 Cards are sorted by when you last opened them, and the card you used last is marked **Last opened**{.ui}. With many
-projects, press <kbd>/</kbd> and type in **Find a project**{.ui}; the cards that do not match go away. Press <kbd>Esc</kbd>
+projects, press <kbd>F3</kbd> and type in **Find a project**{.ui}; the cards that do not match go away. Press <kbd>Esc</kbd>
 to clear the filter.
 
 A project's own menu (the three dots, or a right click) has **Open**{.ui}, **Rename…**{.ui} (<kbd>F2</kbd>),

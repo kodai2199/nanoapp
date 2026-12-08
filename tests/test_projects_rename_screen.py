@@ -191,6 +191,6 @@ def test_f2_does_nothing_off_the_cards_and_in_a_project(
     app = start(start_app, tmp_path)
     app.key(Key.Key_Left)  # the side bar
     app.key(Key.Key_F2)
-    ctrl(app, Key.Key_K)
+    ctrl(app, Key.Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     assert not open_state(app, SHEET)

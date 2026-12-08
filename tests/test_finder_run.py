@@ -49,8 +49,8 @@ def names(screen: ExperimentsScreen) -> tuple[str, str, str]:
 
 
 def choose(screen: ExperimentsScreen, title: str) -> None:
-    """Ctrl+K, the words, Enter: as a person picks a command."""
-    screen.ctrl(Qt.Key.Key_K)
+    """Ctrl+F, the words, Enter: as a person picks a command."""
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type(title)
     screen.key(Qt.Key.Key_Return)

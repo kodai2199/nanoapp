@@ -10,7 +10,7 @@ import pytest
 
 from tests.key_support import ctrl_cap
 
-LABELS = ["ctrlK", "ctrlI", "ctrlE", "ctrlEnter", "ctrlShiftEnter", "ctrlPeriod", "ctrlN", "ctrlU",
+LABELS = ["ctrlF", "ctrlI", "ctrlE", "ctrlEnter", "ctrlShiftEnter", "ctrlPeriod", "ctrlN", "ctrlU",
           "ctrlComma", "ctrl1", "ctrl2", "ctrl3"]  # fmt: skip
 
 
@@ -29,7 +29,7 @@ def labels_on(show_window: Callable[..., Any], system: str | None) -> dict[str, 
 
 def test_on_macos_the_ctrl_keys_are_command(show_window: Callable[..., Any]) -> None:
     labels = labels_on(show_window, "osx")
-    assert labels["ctrlK"] == "⌘ K"
+    assert labels["ctrlF"] == "⌘ F"
     assert labels["ctrlEnter"] == "⌘ ↵"
     assert labels["ctrlShiftEnter"] == "⌘ Shift ↵"
     assert labels["ctrl2"] == "⌘ 2"
@@ -41,7 +41,7 @@ def test_on_the_other_systems_they_stay_ctrl(
     show_window: Callable[..., Any], system: str
 ) -> None:
     labels = labels_on(show_window, system)
-    assert labels["ctrlK"] == "Ctrl K"
+    assert labels["ctrlF"] == "Ctrl F"
     assert labels["ctrlComma"] == "Ctrl ,"
     assert labels["ctrl3"] == "Ctrl 3"
     assert all(text.startswith("Ctrl ") for text in labels.values())
@@ -59,5 +59,5 @@ def test_the_tests_name_the_ctrl_key_as_the_app_does(
     """The one helper the key-cap tests use says what `KeyLabels` shows on each system."""
     monkeypatch.setattr("sys.platform", platform)
     labels = labels_on(show_window, system)
-    assert ctrl_cap("K") == labels["ctrlK"]
+    assert ctrl_cap("F") == labels["ctrlF"]
     assert ctrl_cap("Shift \u21b5") == labels["ctrlShiftEnter"]

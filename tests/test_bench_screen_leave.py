@@ -105,7 +105,7 @@ def test_the_finder_choosing_another_project_goes_through_the_same_path(
     user = data_folder.user(bridges.shell.user)
     made = data_folder.project_folder(user, "other")
     bridges.projects.refresh()
-    screen.ctrl(Qt.Key.Key_K)
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type("other")
     screen.key(Qt.Key.Key_Return)

@@ -9,7 +9,7 @@ On macOS the <kbd>Ctrl</kbd> key is the Command key, and NanoApp shows it as <kb
 
 | Keys | What they do |
 |---|---|
-| <kbd>Ctrl K</kbd> | Open the finder: type to find a user, a project, a run or a command. <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>↵</kbd> goes, <kbd>Esc</kbd> closes. |
+| <kbd>Ctrl F</kbd> | Open the finder: type to find a user, a project, a run or a command. <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>↵</kbd> goes, <kbd>Esc</kbd> closes. |
 | <kbd>Ctrl ,</kbd> | Open **Settings**{.ui}. |
 | <kbd>F1</kbd> | Open **Help**{.ui}, with the keys of the screen you are on. |
 | <kbd>Esc</kbd> | Close the dialog or sheet that is open; otherwise go back one step. |
@@ -18,7 +18,7 @@ On macOS the <kbd>Ctrl</kbd> key is the Command key, and NanoApp shows it as <kb
 
 If no field has the focus and no dialog is open, typing a letter or a digit opens the finder with that character already in it.
 Inside a project, the digits <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> are the exception (see below), and so are the letters that
-a screen uses as keys, such as <kbd>/</kbd>, <kbd>A</kbd> and <kbd>D</kbd> below.
+a screen uses as keys, such as <kbd>A</kbd> and <kbd>D</kbd> below.
 
 Inside a project, these work on every section:
 
@@ -51,7 +51,7 @@ the Overview it reads **All projects**{.ui} and leaves the project at once.
 | <kbd>Ctrl N</kbd> | New project. |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
 | <kbd>↵</kbd> | Open the project. On a user in the side bar, show their projects. |
-| <kbd>/</kbd> | Go to **Find a project**{.ui}. |
+| <kbd>F3</kbd> | Go to **Find a project**{.ui}. |
 | <kbd>Esc</kbd> | Clear the filter; with no filter, switch user (back to **Who is measuring?**{.ui}). |
 | <kbd>F2</kbd> | Rename the project (it must not be open). |
 | <kbd>Del</kbd> | Move the project, or the user in the side bar, to the trash. NanoApp asks first. |
@@ -121,7 +121,7 @@ In the list of channels of a role it is the same.
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move between the rows. With <kbd>Shift</kbd>, select more than one. |
 | <kbd>↵</kbd> | Open the run. |
-| <kbd>/</kbd> | Go to **Filter runs**{.ui}. |
+| <kbd>F3</kbd> | Go to **Filter runs**{.ui}. |
 | <kbd>A</kbd> | Switch between **This project**{.ui} and **All projects**{.ui}. Only when no text field has the focus. |
 | <kbd>Ctrl A</kbd> | Select all the rows. |
 | <kbd>Shift A</kbd> | Analyse the selected runs (or the row you are on), or the open run: **Analyse…**{.ui}. See [Comparing and analysing runs](analyse.md#analyse). |

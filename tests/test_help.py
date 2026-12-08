@@ -123,7 +123,7 @@ def test_f1_opens_the_sheet_anywhere_and_the_focus_returns_to_where_it_was(
 def test_the_finder_has_a_help_command(start_app: Start, tmp_path: Path) -> None:
     Key, _ = keys()
     app = alice(start_app, tmp_path)
-    ctrl(app, Key.Key_K)
+    ctrl(app, Key.Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     app.type("help")
     app.wait_until(

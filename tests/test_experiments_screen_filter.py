@@ -55,11 +55,11 @@ def find_input(screen: ExperimentsScreen) -> str:
 
 
 def filter_for(screen: ExperimentsScreen, text: str) -> None:
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     screen.shown.type(text)
 
 
-def test_slash_focuses_the_field_and_typing_narrows_the_cards(
+def test_f3_focuses_the_field_and_typing_narrows_the_cards(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(FEW)
@@ -67,7 +67,7 @@ def test_slash_focuses_the_field_and_typing_narrows_the_cards(
     assert screen.one("experimentsFindInput").property("placeholderText") == (
         "Filter experiments"
     )
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     assert screen.focus_name() == "experimentsFindInput"
     screen.shown.type("res")
     screen.wait(lambda: screen.cards() == 1, "one card left")
@@ -156,7 +156,7 @@ def test_enter_and_down_in_the_field_go_to_the_first_match(
     screen.wait(lambda: screen.cards() == 3, "three left")
     screen.key(Qt.Key.Key_Down)
     assert screen.focus_name() == "experimentGrid"
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     assert screen.focus_name() == "experimentsFindInput"
     screen.key(Qt.Key.Key_Return)
     assert screen.focus_name() == "experimentGrid"
@@ -261,7 +261,7 @@ def test_a_hundred_and_fifty_experiments_load_and_filter_fast(
     # one keystroke of filter: `shown` and the grid follow. The clock stops when `shown` is told (the
     # QML bindings that feed the grid answered it before: they were connected first); what is left of
     # the key press after that (the text field's own work, the layout) is printed but not limited.
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     window = screen.shown.window
     told: list[float] = []
     screen.experiments.shownChanged.connect(lambda: told.append(time.perf_counter()))
@@ -338,3 +338,12 @@ def test_end_and_home_and_arrows_keep_the_current_card_in_view(
         assert screen.current() == (step - 1) * columns
         screen.wait(last_in_view, "in view going up")
     assert grid_view(screen)[3] < scrolled_down
+
+
+def test_the_slash_and_ctrl_k_do_nothing_here(experiments_screen: Make) -> None:
+    screen = experiments_screen(FEW)
+    before = screen.focus_name()
+    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
+    assert screen.focus_name() == before != "experimentsFindInput"
+    assert not screen.find("finder").property("opened")

@@ -194,14 +194,14 @@ def test_a_refused_trash_says_what_was_refused_and_the_focus_stays(
 
 def test_the_filter_narrows_the_list_and_esc_clears_it(runs_screen: Make) -> None:
     screen = runs_screen(mixed)
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     assert screen.focus_name() == "findInput"
     screen.shown.type("S6")
     screen.wait(lambda: screen.folder_names() == ["f-sim"], "one run left")
     assert screen.one("runsHeader").property("subtitle") == "1 of 7 runs"
     screen.key(Qt.Key.Key_Down)
     assert screen.focus_name() == "runTable"
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     screen.key(Qt.Key.Key_Escape)  # Esc clears the filter; the field keeps the focus
     screen.wait(lambda: len(screen.rows()) == 7, "the list is whole again")
     assert screen.runs.filter == ""
@@ -213,7 +213,7 @@ def test_a_filter_that_matches_nothing_says_so_and_offers_to_clear_it(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(mixed)
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     screen.shown.type("zzzz")
     screen.wait(lambda: screen.items("nothingFound"), "the empty state")
     assert screen.prop("nothingFound", "title") == "No run matches"
@@ -226,7 +226,7 @@ def test_a_filter_that_matches_nothing_says_so_and_offers_to_clear_it(
 
 def test_enter_in_the_filter_goes_down_to_the_rows(runs_screen: Make) -> None:
     screen = runs_screen(mixed)
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     screen.shown.type("S")
     screen.key(Qt.Key.Key_Return)
     assert screen.focus_name() == "runTable"
@@ -377,7 +377,7 @@ def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
     typing = []
     for _ in range(3):  # best of three: a slow runner stalls one try, not all
         if screen.focus_name() != "findInput":  # Esc keeps the focus in the field
-            screen.key(Qt.Key.Key_Slash)
+            screen.key(Qt.Key.Key_F3)
         begun = time.perf_counter()
         screen.shown.type("S99")
         typing.append(time.perf_counter() - begun)
@@ -637,3 +637,18 @@ def test_the_status_line_hint_for_trash_is_the_name_of_the_action(
     screen = runs_screen(mixed)
     hints = screen.one("statusLine").property("hints").toVariant()
     assert [h["label"] for h in hints if h["keys"] == ["Del"]] == ["move to trash"]
+
+
+def test_f3_goes_to_the_filter_and_the_slash_and_ctrl_k_do_nothing(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(mixed)
+    before = screen.focus_name()
+    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
+    assert screen.focus_name() == before != "findInput"
+    assert not screen.find("finder").property("opened")
+    screen.key(Qt.Key.Key_F3)
+    assert screen.focus_name() == "findInput"
+    screen.key(Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    screen.wait(lambda: screen.find("finder").property("opened"), "the finder")

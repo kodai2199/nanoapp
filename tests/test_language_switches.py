@@ -160,7 +160,7 @@ def test_the_finder_language_commands_update_the_pair(
     start_app: Start, tmp_path: Path
 ) -> None:
     app = start(start_app, tmp_path, SIX)
-    ctrl(app, keys()[0].Key_K)
+    ctrl(app, keys()[0].Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     app.type("Language: Port")
     app.settle()

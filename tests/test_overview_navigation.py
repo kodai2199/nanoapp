@@ -174,7 +174,7 @@ def test_the_overview_hints_name_esc_and_the_sections(
 def test_the_finder_goes_to_the_overview(start_app: Start, tmp_path: Path) -> None:
     app = opened(start_app, tmp_path)
     go_to(app, "runs")
-    ctrl(app, keys()[0].Key_K)
+    ctrl(app, keys()[0].Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     app.type("overview")
     results = lambda: app.find("finder").property("results").toVariant()  # noqa: E731

@@ -54,7 +54,7 @@ def reach(start_app: Start, tmp_path: Path, state: str) -> ShownApp:
         )
     )
     if state == "nothing":
-        app.key(Key.Key_Slash)
+        app.key(Key.Key_F3)
         app.type("zzzz")
         app.wait_until(
             lambda: app.find("startScreen").property("nothingFound") is True,
@@ -91,7 +91,7 @@ def open_overlay(app: ShownApp, name: str) -> None:
     elif name == "settingsSheet":
         ctrl(app, Key.Key_Comma)
     elif name == "finder":
-        ctrl(app, Key.Key_K)
+        ctrl(app, Key.Key_F)
     elif name == "menu":
         app.key(Key.Key_Menu)
     elif name == "removeProjectDialog":
@@ -120,10 +120,10 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
         app.key(Key.Key_Escape)
         app.wait_until(lambda: not app.opened("addInstrumentSheet"), "sheet closed")
     elif label == "find" and state == "start":
-        app.key(Key.Key_Slash)
+        app.key(Key.Key_F3)
         app.wait_until(lambda: app.focus_name() == "findInput", label)
     elif label == "find":
-        ctrl(app, Key.Key_K)
+        ctrl(app, Key.Key_F)
         app.wait_until(lambda: open_state(app, "finder"), label)
     elif label == "cards":
         first = app.focus_name()
@@ -216,9 +216,9 @@ def test_no_hinted_key_acts_behind_an_overlay(
         (Key.Key_N, "ctrl"),
         (Key.Key_U, "ctrl"),
         (Key.Key_Comma, "ctrl"),
-        (Key.Key_K, "ctrl"),
+        (Key.Key_F, "ctrl"),
         (Key.Key_Delete, None),
-        (Key.Key_Slash, None),
+        (Key.Key_F3, None),
         (Key.Key_Menu, None),
     ):
         if overlay == "menu" and key == Key.Key_Menu:
@@ -249,7 +249,7 @@ def test_a_text_field_never_triggers_a_shortcut_meant_for_the_lists(
     Key, _ = keys()
     app = reach(start_app, tmp_path, "start")
     if field == "findInput":
-        app.key(Key.Key_Slash)
+        app.key(Key.Key_F3)
     else:
         open_overlay(
             app,

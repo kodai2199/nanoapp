@@ -88,7 +88,7 @@ Entrambi sono nel menu della misura: fai clic destro su una riga, premi i tre pu
 
 ## Cercare tra i progetti {#search}
 
-**Filtra le misure**{.ui} (premi <kbd>/</kbd>) tiene le righe che corrispondono a quello che scrivi. Ogni parola che scrivi deve
+**Filtra le misure**{.ui} (premi <kbd>F3</kbd>) tiene le righe che corrispondono a quello che scrivi. Ogni parola che scrivi deve
 essere l'inizio di una parola nel nome della misura, nel campione, nell'esperimento, nelle note, nella data e nell'ora, nel
 progetto o nei parametri (i loro nomi, valori e unità). Quindi `S12`, `chip 4`, `vds 0.1` e `2026-05-21` trovano tutti delle
 misure. **Svuota il filtro**{.ui} mostra di nuovo tutto. Se niente corrisponde, la lista dice **Nessuna misura corrisponde**{.ui}.
@@ -98,7 +98,7 @@ dall'uno all'altro (quando nessun campo di testo ha il cursore). Con **Tutti i p
 **Progetto**{.ui} e contiene le misure di ogni progetto dell'utente, e il filtro le cerca tutte. Apri una misura di un altro
 progetto e la sua pagina dice in quale progetto si trova.
 
-<kbd>Ctrl K</kbd> apre un cercatore che elenca utenti, progetti, misure e comandi mentre scrivi. Scegli una misura e si apre in
+<kbd>Ctrl F</kbd> apre un cercatore che elenca utenti, progetti, misure e comandi mentre scrivi. Scegli una misura e si apre in
 **Tutti i progetti**{.ui}.
 
 ## Il cestino {#trash}

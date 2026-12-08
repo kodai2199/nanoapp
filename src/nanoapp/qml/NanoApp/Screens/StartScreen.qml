@@ -296,7 +296,7 @@ FocusScope {
                 field.maximumLength: 80
                 placeholderText: qsTr("Find a project")
                 clearLabel: qsTr("Clear the filter")
-                keys: [KeyLabels.slash]
+                keys: [KeyLabels.f3]
                 Layout.fillWidth: false
                 Layout.preferredWidth: Theme.findFieldWidth
                 onAccepted: root.focusMain()

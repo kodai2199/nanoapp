@@ -2,21 +2,21 @@ pragma Singleton
 import QtQuick
 
 // The label of each key, in one place: the menus, the status line and the cards show the same
-// caps in every language. Arrows, Enter and the slash are glyphs and stay as they are.
+// caps in every language. Arrows and Enter are glyphs and stay as they are.
 QtObject {
     // The system the labels are for; a test sets it to pretend another one. The app's Ctrl is the
     // Command key on macOS (Qt swaps the two there), so the caps say so.
     property string system: Qt.platform.os
     readonly property string ctrl: system === "osx" || system === "macos" ? "⌘" : qsTr("Ctrl")
     readonly property string enter: "↵"
-    readonly property string slash: "/"
     readonly property string l: qsTr("L")
     readonly property string shiftL: "Shift L"  // lint-ok: a key cap, not words
     readonly property string esc: qsTr("Esc")
     readonly property string del: qsTr("Del")
     readonly property string f2: "F2" // lint-ok: a key cap, not words
+    readonly property string f3: "F3" // lint-ok: a key cap, not words
     readonly property string alt: qsTr("Alt")
-    readonly property string ctrlK: ctrl + " K"  // lint-ok: a key cap, not words
+    readonly property string ctrlF: ctrl + " F"  // lint-ok: a key cap, not words
     readonly property string ctrlI: ctrl + " I"  // lint-ok: a key cap, not words
     readonly property string ctrlE: ctrl + " E"  // lint-ok: a key cap, not words
     readonly property string shiftA: "Shift A"  // lint-ok: a key cap, not words

@@ -372,3 +372,54 @@ def test_remove_unlinks_a_symlinked_macos_app_and_keeps_what_it_points_at(
     bundle.symlink_to(real, target_is_directory=True)
     assert shortcuts.remove(system="macos", folders=folders) == [bundle]
     assert not bundle.is_symlink() and real.is_dir()
+
+
+# --- AppImage -----------------------------------------------------------------------------------
+
+
+def _appimage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An AppImage's mount (install.toml says appimage) and the .AppImage file it came from."""
+    mount = tmp_path / ".mount_NanoApXYZ"
+    (mount / "app" / "bin").mkdir(parents=True)
+    (mount / "app" / "bin" / "nanoapp").write_text("", encoding="utf-8")
+    (mount / "install.toml").write_text('kind = "appimage"\n', encoding="utf-8")
+    monkeypatch.setattr(sys, "prefix", str(mount / "app"))
+    monkeypatch.setattr(sys, "executable", str(mount / "app" / "bin" / "python"))
+    image = tmp_path / "Apps dir" / "NanoApp-1.0.0-x86_64.AppImage"
+    image.parent.mkdir()
+    image.write_bytes(b"")
+    return image
+
+
+def test_an_appimage_starts_its_icons_from_the_appimage_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    image = _appimage(tmp_path, monkeypatch)
+    monkeypatch.setenv("APPIMAGE", str(image))
+    assert shortcuts.refusal() is None
+    assert shortcuts.launcher() == image
+    folders = linux_folders(tmp_path)
+    shortcuts.make(system="linux", launcher=shortcuts.launcher(), folders=folders)
+    text = (folders.menu / "nanoapp.desktop").read_text(encoding="utf-8")
+    exec_line = next(line for line in text.splitlines() if line.startswith("Exec="))
+    assert exec_line == f'Exec="{image.as_posix()}"'
+    assert ".mount_" not in exec_line
+
+
+def test_an_unpacked_appimage_is_refused_like_a_zip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _appimage(tmp_path, monkeypatch)
+    monkeypatch.delenv("APPIMAGE", raising=False)
+    assert "AppImage" in (shortcuts.refusal() or "")
+
+
+def test_an_appimage_variable_from_another_app_is_not_followed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = tmp_path / "Terminal.AppImage"
+    other.write_bytes(b"")
+    monkeypatch.setenv("APPIMAGE", str(other))
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "prefix"))
+    monkeypatch.setattr(shortcuts.shutil, "which", lambda name: "/usr/bin/nanoapp")
+    assert shortcuts.launcher() != other

@@ -1,6 +1,6 @@
 # Install and update
 
-NanoApp installs with one line, or with a file you double-click, or from a zip you unpack anywhere. Pick the way that suits the
+NanoApp installs with one line, or with a file you double-click, or from a zip you unpack anywhere (on Linux, also an AppImage). Pick the way that suits the
 computer. None of them needs administrator rights, and none changes anything outside your own folders.
 
 ## One line {#one-line}
@@ -60,6 +60,20 @@ network. It makes no icon (**Make the icons**{.ui} in [Doctor](settings.md#docto
 usual place, not in the zip. A new version is a new zip: the update line on the start screen points to the download instead of
 updating in place. A plugin you add from Git still needs Git and the network.
 
+## An AppImage, for Linux {#appimage}
+
+The release page has one more file for Linux: `NanoApp-<version>-x86_64.AppImage`. It is the Linux zip packed as a single file.
+Download it, make it executable (`chmod +x NanoApp-*-x86_64.AppImage`, or **Properties**, then **Allow executing as program** in
+the file manager) and double-click it or run it.
+
+It needs no installation rights and no network on the first start: Python, NanoApp and the environments of the plugins that ship
+with the app are inside. It mounts itself with FUSE, which most desktops have. Without FUSE, run
+`./NanoApp-<version>-x86_64.AppImage --appimage-extract-and-run`.
+
+It behaves like the zip: a new version is a new file, taken from the release page (the update line links there), and a plugin
+you add later gets its environment in `~/.local/share/nanoapp/envs`. Unlike the zip, it can make icons (see [The icons](#icons)).
+The instrument drivers (VISA, GPIB) come from the computer, as with the zip.
+
 ## winget, Homebrew and the AUR {#managers}
 
 If you use a package manager, it installs the same release as the zip:
@@ -81,6 +95,7 @@ The installers and the zips are not signed, so your system may stop you the firs
 - **macOS.** A file you downloaded does not open with a double-click. Right-click it (or hold <kbd>Ctrl</kbd> and click), choose
   **Open**, and confirm in the window that appears.
 - **Linux.** Most systems ask nothing. If the file does not run, make it executable (`chmod +x install-nanoapp.sh`) or run it with `sh`.
+  The AppImage needs `chmod +x` as well.
 
 ## The icons {#icons}
 
@@ -91,6 +106,9 @@ The install line makes the icon for you. To make it again, or if you installed w
 
 The icon is a Start-menu entry and a desktop icon on Windows, an app in `~/Applications` on macOS, and an entry in the applications
 menu on Linux. It starts NanoApp without a console window. `nanoapp --shortcuts remove` takes the icons away.
+
+The AppImage makes its icon too: `<the AppImage> --shortcuts` writes a menu entry that starts that .AppImage file. If you move or
+rename the file, the icon breaks: make the icons again.
 
 ## Update {#updating}
 
@@ -104,7 +122,8 @@ NanoApp asks the usual leaving question, closes, installs the new version and st
 What the line shows depends on how you installed:
 
 - Installed with the line or an installer: **Update**{.ui}, as above.
-- Installed from a zip: **Download**{.ui}, which opens the release page. Unzip the new one and use it from then on.
+- Installed from a zip, or as an AppImage: **Download**{.ui}, which opens the release page. Unzip the new zip, or download the
+  new AppImage, and use it from then on.
 - Installed with a package manager: the command to run (`winget upgrade kodai2199.NanoApp`, `brew upgrade nanoapp`, or your AUR helper on
   `nanoapp-bin`), in a box you can copy.
 
@@ -122,7 +141,7 @@ nanoapp --shortcuts remove
 uv tool uninstall nanoapp
 ```
 
-The first removes the icons; the second removes the app. For a zip, delete the folder; for a package manager, use its own
+The first removes the icons; the second removes the app. For a zip, delete the folder; for an AppImage, delete the file (and run `<the AppImage> --shortcuts remove` first if you made icons); for a package manager, use its own
 uninstall (`winget uninstall kodai2199.NanoApp`, `brew uninstall nanoapp`, `pacman -R nanoapp-bin`).
 
 Your [data folder](settings.md#data-folder) is never touched: users, projects and runs stay where they are.

@@ -347,7 +347,9 @@ def test_winget_manifests_render() -> None:
     assert "InstallerType: zip" in installer
     assert "NestedInstallerType: portable" in installer
     assert "RelativeFilePath: NanoApp.exe" in installer
-    assert "PortableCommandAlias: nanoapp" in installer
+    # NanoApp.exe finds its Python from its own path: winget puts the folder on PATH, no symlink alias.
+    assert "ArchiveBinariesDependOnPath: true" in installer
+    assert "PortableCommandAlias" not in installer
     assert "InstallerUrl: https://x/y.zip" in installer
     assert f"InstallerSha256: {SHA.upper()}" in installer
     for text in files.values():

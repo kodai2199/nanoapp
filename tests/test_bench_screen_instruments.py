@@ -227,7 +227,7 @@ def test_the_dashed_card_the_main_action_and_the_finder_open_the_sheet(
     screen.open_sheet("addInstrumentSheet")
     screen.key(Qt.Key.Key_Escape)
     until(lambda: not sheet.property("visible"), what="closing")
-    screen.ctrl(Qt.Key.Key_K)
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type("Add instrument")
     screen.key(Qt.Key.Key_Return)

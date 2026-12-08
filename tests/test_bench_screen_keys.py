@@ -105,7 +105,7 @@ def test_the_focus_is_usable_after_every_action(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
     for action in (
         lambda: screen.ctrl(Qt.Key.Key_I),
-        lambda: screen.ctrl(Qt.Key.Key_K),
+        lambda: screen.ctrl(Qt.Key.Key_F),
         lambda: screen.shown.click(screen.items("warnButton")[0]),
     ):
         action()
@@ -131,7 +131,7 @@ def press_hint(screen: Screen, label: str, section: str) -> None:
         screen.ctrl(Qt.Key.Key_I)
         screen.open_sheet("addInstrumentSheet")
     elif label == "find":
-        screen.ctrl(Qt.Key.Key_K)
+        screen.ctrl(Qt.Key.Key_F)
         screen.open_sheet("finder")
     elif label == "move":
         grid = shown.find("instrumentGrid")
@@ -272,7 +272,7 @@ def open_overlay(screen: Screen, name: str) -> None:
     if name == "addInstrumentSheet":
         screen.ctrl(Qt.Key.Key_I)
     elif name == "finder":
-        screen.ctrl(Qt.Key.Key_K)
+        screen.ctrl(Qt.Key.Key_F)
     elif name == "settingsSheet":
         screen.ctrl(Qt.Key.Key_Comma)
     elif name == "removeInstrumentDialog":
@@ -301,7 +301,7 @@ def test_with_an_overlay_open_no_key_acts_behind_it(
     project = screen.shown.bridges.shell.project
     for key, modifier in (
         (Qt.Key.Key_I, Qt.KeyboardModifier.ControlModifier),
-        (Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier),
+        (Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier),
         (Qt.Key.Key_Comma, Qt.KeyboardModifier.ControlModifier),
         (Qt.Key.Key_Delete, None),
         (Qt.Key.Key_Menu, None),

@@ -287,7 +287,7 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.wait(lambda: flow.runs.scope == "all", "all projects")
         flow.settle_list()
         flow.wait(lambda: len(flow.rows()) == 5, "every run of the user")
-        flow.key(Qt.Key.Key_Slash)
+        flow.key(Qt.Key.Key_F3)
         flow.wait(lambda: shown.focus_name() == "findInput", "the filter")
         shown.type("0.1")
         flow.wait(lambda: flow.runs.filter == "0.1", "the filter text")
@@ -355,7 +355,7 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         # 6. Back to the list, the finder finds it by its new name, Enter opens it here.
         flow.key(Qt.Key.Key_Escape)
         flow.wait(lambda: not flow.runs.opened.get("folder"), "back on the list")
-        flow.ctrl(Qt.Key.Key_K)
+        flow.ctrl(Qt.Key.Key_F)
         flow.wait(lambda: shown.find("finder").property("opened"), "the finder")
         shown.type(NEW_NAME.lower())
 

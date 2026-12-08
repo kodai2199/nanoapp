@@ -5,7 +5,7 @@ InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
 - RelativeFilePath: NanoApp.exe
-  PortableCommandAlias: nanoapp
+ArchiveBinariesDependOnPath: true
 Installers:
 - Architecture: x64
   InstallerUrl: @URL@

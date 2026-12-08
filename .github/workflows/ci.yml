@@ -778,6 +778,7 @@ jobs:
           grep -q 'kind = "brew"' "$(brew --prefix nanoapp)/libexec/install.toml"
       - name: winget validates and installs the manifests (Windows)
         if: runner.os == 'Windows'
+        timeout-minutes: 15
         shell: pwsh
         run: |
           if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
@@ -813,16 +814,20 @@ jobs:
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           }
-          # The alias lives in winget's links folder, which this session's PATH may not have yet.
-          $links = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
-          $env:PATH = "$links;$env:PATH"
+          # The manifest puts the package's folder on PATH (no symlink alias: NanoApp.exe finds its Python
+          # from its own path, and a symlink elsewhere breaks that). This session's PATH does not have it yet.
           $package = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter 'NanoApp*' | Select-Object -First 1
+          $env:PATH = "$($package.FullName);$env:PATH"
           # NanoApp.exe is a windowed program, so --version prints nothing there: its exit code, and the
-          # zip's own Python for the text.
-          $started = Start-Process -FilePath (Get-Command nanoapp).Source -ArgumentList '--version' -Wait -PassThru
-          if ($started.ExitCode -ne 0) { throw "nanoapp --version through the winget alias: exit $($started.ExitCode)" }
-          $python = Get-ChildItem (Join-Path $package.FullName 'app') -Recurse -Filter python.exe | Select-Object -First 1
-          $out = & $python.FullName -m nanoapp --version
+          # zip's own Python for the text. A launcher error is a message box nobody closes here, so the
+          # wait is bounded.
+          $started = Start-Process -FilePath (Get-Command nanoapp).Source -ArgumentList '--version' -PassThru
+          if (-not $started.WaitForExit(120000)) {
+            Stop-Process -Id $started.Id -Force -ErrorAction SilentlyContinue
+            throw 'nanoapp --version on PATH did not end in 2 minutes (a launcher error box?)'
+          }
+          if ($started.ExitCode -ne 0) { throw "nanoapp --version on PATH: exit $($started.ExitCode)" }
+          $out = & (Join-Path $package.FullName 'python\python.exe') -m nanoapp --version
           $out
           if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
           winget uninstall --manifest winget-files --disable-interactivity

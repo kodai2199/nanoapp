@@ -18,6 +18,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from nanoapp_core import updates
 
 REPO = Path(__file__).resolve().parent.parent
 SHA = "ab" * 32
@@ -335,6 +336,8 @@ def test_winget_manifests_render() -> None:
     files = manifests.render_winget("1.2.3", "https://x/y.zip", SHA)
     pid = manifests.PACKAGE_ID
     assert pid == f"{manifests.PUBLISHER}.NanoApp"
+    # the app's "update with" command names the same package
+    assert updates.WINGET_ID == pid
     assert sorted(files) == [
         f"{pid}.installer.yaml",
         f"{pid}.locale.en-US.yaml",

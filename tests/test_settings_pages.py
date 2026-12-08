@@ -768,12 +768,12 @@ def test_a_zip_install_gets_the_release_page_and_a_package_manager_its_command(
 
 
 def test_a_package_manager_install_shows_its_command_to_select(pages: Pages) -> None:
-    app = Releases(pages, ("command", "winget upgrade NanoApp")).open()
+    app = Releases(pages, ("command", "winget upgrade kodai2199.NanoApp")).open()
     section(app, "updates")
     assert not shown(app, "updateNow") and not shown(app, "settingsUpdatePage")
     field = app.find("settingsUpdateCommand")
     assert (
-        field.property("visible") and field.property("text") == "winget upgrade NanoApp"
+        field.property("visible") and field.property("text") == "winget upgrade kodai2199.NanoApp"
     )
     assert field.property("readOnly") is True
 

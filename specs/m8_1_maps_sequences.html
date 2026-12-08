@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.1 Maps, run sequences and a plugin index</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+  .mock { background:#f6f7f9; color:#1d2433; border-radius:10px; padding:18px; font-family: Inter, system-ui, sans-serif; font-size:14px; }
+  .mock .card2 { background:#fff; border:1px solid #dfe3ea; border-radius:10px; padding:14px; }
+  .mock .row { border:1px solid #dfe3ea; border-radius:8px; padding:8px 10px; display:flex; gap:8px; align-items:center; background:#fff; flex-wrap:wrap; }
+  .mock .muted { color:#5b6475; }
+  .mock .lbl { font-size:12px; color:#5b6475; margin-bottom:2px; }
+  .mock .field { border:1px solid #c9cfd9; border-radius:6px; padding:4px 8px; background:#fff; min-width:70px; display:inline-block; }
+  .mock .btn2 { border:1px solid #c9cfd9; border-radius:8px; padding:5px 12px; background:#fff; display:inline-flex; gap:8px; align-items:center; }
+  .mock .primary { background:#1f5ae0; color:#fff; border-color:#1f5ae0; }
+  .mock .seg { display:inline-flex; border:1px solid #c9cfd9; border-radius:6px; overflow:hidden; }
+  .mock .seg span { padding:3px 10px; }
+  .mock .seg .on { background:#1f5ae0; color:#fff; }
+  .mock .tag { background:#eef1f6; border-radius:999px; padding:1px 8px; font-size:12px; color:#5b6475; }
+  .mock .warn { color:#a15c00; }
+  .mock .x { margin-left:auto; color:#5b6475; }
+  .mock .grid-map { display:grid; grid-template-columns:repeat(10, 1fr); gap:1px; background:#dfe3ea; border:1px solid #dfe3ea; }
+  .mock .grid-map div { aspect-ratio: 1.6; background:#fff; }
+  .mock .dialog { background:#fff; border:1px solid #dfe3ea; border-radius:12px; box-shadow:0 10px 30px #0003; padding:18px; max-width:480px; }
+  pre.code { background:#1b1f27; color:#e6e9ef; border-radius:8px; padding:14px; font-size:12.5px; line-height:1.45; overflow-x:auto; }
+  pre.code .c { color:#8b95a7; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.1</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-outline">Draft for review · 2026-12-08</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.1 · Maps, run sequences and a plugin index</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Three things the roadmap took out of “Deliberately later” on 6 December: the old app’s gate and drain map as an experiment, drawn as a map while it fills; a series that keeps the outputs on between its runs and can step an instrument the experiment does not use (a transfer curve at each temperature); and a list of known plugins to install from in Settings, with no address typed.</p>
+  <p class="opacity-75 max-w-3xl">Needs M6.3 (hold points), M6.4 (maps, ending per role), M7 (Add from Git) and M8 (records, <code class="p">r.value</code>), all merged. Five questions at the end; each has a recommendation, and the plan is written once they are answered.</p>
+</header>
+
+<section class="space-y-4" id="today">
+  <h2 class="text-2xl font-bold">Today</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>Area</th><th>What the app does</th><th>What M8.1 needs</th></tr></thead>
+    <tbody>
+    <tr><th>Maps</th><td><code class="p">Map(x, y, z)</code> exists since M6.4: cells drawn as points arrive, in any order, linear, log or symmetric scale, exported to PNG. Only the simulated lock-in’s test experiment draws one. The first-party FET plugins (transfer curve, output curve) draw lines.</td><td>A gate and drain map on two source meters, as the old app measured it: I<sub>D</sub> and I<sub>G</sub> over a grid of V<sub>G</sub> and V<sub>DS</sub>.</td></tr>
+    <tr><th>Series</th><td><b>Add a series…</b> steps one parameter, or one setting of a picked role, over a list or a range; <b>Wait for me between runs</b> puts a hold point between each two runs (M6.3). Each run ends as its own form says: with <b>At the end: Hold</b> on a role, the next run that picks the channel starts from the held value (M6.4 F8), so a series of transfer curves with both roles on Hold already goes on without returning to zero. But the last run leaves the outputs on too, a stop or a failure leaves them held, and you must remember to set Hold on every role.</td><td>Outputs kept on between the runs of a series, and only there: zero after the last run, zero when the series is cut short (constitution rule on the safe state: “the one exception is a run sequence that asks to hold outputs between its own steps”).</td></tr>
+    <tr><th>Stepping</th><td>A series can only step what the experiment has in its form. A channel the experiment does not use (a heater, a cryostat set point, a second back gate) is set by hand on the bench between runs.</td><td>“A transfer curve at each temperature”: the queue sets that channel before each run, waits, and the run records the value.</td></tr>
+    <tr><th>Waiting</th><td>A hold point waits for you, and only for you. M6.3 left “a hold for a set time” to this milestone.</td><td>A wait of a set time between runs, so a set point can settle while nobody is there.</td></tr>
+    <tr><th>Plugins</th><td>Settings › Plugins adds a plugin from a folder or a Git address (M7). Nobody knows which addresses exist unless told.</td><td>A list of known plugins, searchable, installed with Enter.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-6" id="what">
+  <h2 class="text-2xl font-bold">What changes</h2>
+
+  <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="a">
+    <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">A</span>The gate and drain map</h3>
+    <p>A new first-party plugin, <b>gate-drain-map</b>, shipped with the app like the others, with one experiment, <b>Gate and drain map</b> (<i>Mappa gate e drain</i>). It needs no change to the SDK or the core: it is plugin code on M6.4.</p>
+    <ul class="list-disc pl-5 space-y-1">
+      <li><b>Roles</b>: gate and drain, two source meters, each with <b>At the end: Zero | Hold</b> as today.</li>
+      <li><b>Form</b>: Gate from, to, step; Drain from, to, step; Settling time; and the sweep order (Q1). Each row of the grid is one sweep of the inner axis at one value of the outer one.</li>
+      <li><b>Columns</b>: vg, vds, ids, ig, the same names as the transfer and output curves, so Compare and the analyses find them.</li>
+      <li><b>Plots</b>, from <code class="p">layout</code> since the grid comes from the form: a map of |I<sub>D</sub>| over V<sub>G</sub> and V<sub>DS</sub> on a log scale, a map of I<sub>G</sub> on a symmetric scale, and the family of transfer curves, I<sub>D</sub> against V<sub>G</sub> one curve per V<sub>DS</sub>. The maps fill cell by cell while the run goes, empty cells for the rest.</li>
+      <li><b>Before this run</b> (M6.4 F9): “21 × 41 = 861 points, about 4 min; gate from −20 V to 20 V, drain from 0 V to 2 V”. A map is the longest run the FET plugins make, so the count and the time are shown before it starts.</li>
+      <li><b>Check</b>: at most 100 000 points (the same bound M8 tested for an analysis’s input); a step that does not divide the span ends on the last whole step, as the transfer curve does.</li>
+    </ul>
+  </div>
+
+  <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="b">
+    <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">B</span>A series that keeps the outputs on</h3>
+    <p>The roadmap’s “run sequence” is a series, not a new thing with a new name: one name per concept (m6_words). <b>Add a series…</b> gets one checkbox, <b>Keep the outputs on between runs</b> (<i>Mantieni le uscite accese tra le misure</i>), off by default.</p>
+    <ul class="list-disc pl-5 space-y-1">
+      <li>With it, every role whose kind allows Hold ends held after each run of the series except the last; the next run starts from the held value, as a held channel already does. The roles’ own <b>At the end</b> choices are not touched: the series decides, and the queue row says “keeps the outputs on”.</li>
+      <li>After the last run every output goes to zero (Q3).</li>
+      <li>If a run of the series ends any other way than done (Stop, a failure, not safe), its outputs go to zero as for a run on its own, the series’ held channels with them, and the queue holds with the reason as today. Clear the queue, or leaving the app, with a series holding outputs zeroes them first and says so: nothing stays on because a series was cut short.</li>
+      <li>A hold point inside the series (yours, or Wait for me) keeps the outputs on while it waits, and the card says so in amber: “Outputs on: gate 1.20 V, drain 0.50 V”, with <b>Zero them</b> beside Continue.</li>
+      <li>The preview says it: “5 runs, outputs kept on between them, zero after the last”.</li>
+    </ul>
+  </div>
+
+  <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="c">
+    <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">C</span>Stepping an instrument the experiment does not use</h3>
+    <p>The series sheet’s <b>Parameter</b> list gains a second part, <b>On the bench</b>: every connected channel whose kind has a setting (a source meter’s level, a DC source, later a cryostat’s set point) and that no role of this experiment picks (Q2).</p>
+    <ul class="list-disc pl-5 space-y-1">
+      <li>Before each run of the series the queue sets that channel to the next value the way the bench sets a channel by hand: through its driver, walked at its limits, refused if it has none. Then it waits the series’ settling time (D), then starts the run.</li>
+      <li>The channel stays at its value during the run (no role binds it, so the run cannot touch it) and between runs; after the last run, or when the series is cut short, it goes to zero with the others.</li>
+      <li>Each run records the value it was measured at, under the channel’s role name on the bench (<i>heater = 1.50 V</i>), beside its parameters: <code class="p">r.value("heater")</code> finds it in an analysis, the queue row and Compare’s legend name it, and search finds it.</li>
+      <li>The limits of the bench hold for it as for any channel; a value outside them refuses the whole series when it is added, as a parameter out of range does.</li>
+    </ul>
+  </div>
+
+  <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="d">
+    <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">D</span>Waiting a set time</h3>
+    <p>M6.3’s hold point waits for you. It gets a second form, a <b>timed hold</b>: <i>Wait 5 min</i>, which counts down in its row and then goes on by itself (Q4).</p>
+    <ul class="list-disc pl-5 space-y-1">
+      <li>In the series sheet, <b>Between runs</b>: <b>Go on</b> (today’s default), <b>Wait for me</b> (today’s checkbox), <b>Wait</b> [5] min. Wait puts a timed hold between each two runs; with an instrument stepped (C) the wait comes after the instrument reaches its value, so it is the settling time.</li>
+      <li>On a run row’s ⋯ menu, <b>Wait before this run…</b> adds a timed hold anywhere in the queue.</li>
+      <li>While a timed hold counts down the queue reads “Waits 4:12 before run 3 of 5” with <b>Go on now</b> and <b>Hold here</b> (turns it into a hold that waits for you). The PC stays awake; Stop of the queue clears the wait like any hold.</li>
+      <li>A timed hold is not a reason to tell you (M6.3 D): the title reads <b>Waiting ·</b>, no notification.</li>
+    </ul>
+  </div>
+
+  <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="e">
+    <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">E</span>A plugin index</h3>
+    <p>Settings › Plugins gets a third way to add a plugin, beside Add from a folder and Add from Git: <b>Add from the list…</b> (<i>Aggiungi dall’elenco…</i>).</p>
+    <ul class="list-disc pl-5 space-y-1">
+      <li>An <b>index</b> is one JSON file at an address: for each plugin its name, a line in English and Italian, the Git address, the tag to install, the systems it supports, the SDK it needs, and what it brings (experiments, drivers, analyses by name). Where indexes live is Q5.</li>
+      <li>The list is searchable and works from the keyboard like Analyse…: typing filters by name, line and what it brings; each row says <i>Installed</i>, <i>Update to v0.3.0</i> or <i>Not made for this system</i>. Enter on a row installs it through M7’s Add from Git, with the same checks: no plugin code runs while adding, nothing half-installed when it fails.</li>
+      <li>The index is read when the list opens, with a 5 s timeout through the proxy, and kept in the settings folder: with no network the list shows the last copy and says from when. An index that cannot be read, or is not valid, is one readable line; the rest of the page works.</li>
+      <li>A plugin installed from the index is a Git plugin like any other afterwards (Update, Remove); the page says it came from the list.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="space-y-6" id="looks">
+  <h2 class="text-2xl font-bold">How it looks</h2>
+  <p class="max-w-3xl opacity-85">Sketches in the app’s colours, not pictures of the app: the real pictures are drawn by the picture tool once it is built.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <figure class="space-y-2 min-w-0">
+      <div class="mock space-y-3">
+        <div class="card2 space-y-2">
+          <div class="row"><b>|Ids| against Vg and Vds</b><span class="muted x">cell: Vg 2.0 V, Vds 0.6 V, Ids 3.1 µA</span></div>
+          <div class="grid-map">
+            <div style="background:#2a1a5e"></div><div style="background:#3b2a7a"></div><div style="background:#4f3b8f"></div><div style="background:#6a4fa0"></div><div style="background:#8a62a8"></div><div style="background:#ad76a6"></div><div style="background:#d08b98"></div><div style="background:#e9a585"></div><div style="background:#f6c67a"></div><div style="background:#fbe58a"></div>
+            <div style="background:#2a1a5e"></div><div style="background:#3b2a7a"></div><div style="background:#56408f"></div><div style="background:#7553a2"></div><div style="background:#9a69a9"></div><div style="background:#c07fa1"></div><div style="background:#e09590"></div><div style="background:#f2b47f"></div><div style="background:#f9d67f"></div><div style="background:#fcef95"></div>
+            <div style="background:#2a1a5e"></div><div style="background:#3d2b7c"></div><div style="background:#5b4392"></div><div style="background:#7e58a5"></div><div style="background:#a66ea8"></div><div></div><div></div><div></div><div></div><div></div>
+            <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+          </div>
+          <div class="muted">Writes: vg, vds, ids, ig</div>
+        </div>
+      </div>
+      <figcaption class="text-sm opacity-75">A. The map while it fills: two rows done, the third going, empty cells for the rest.</figcaption>
+    </figure>
+    <figure class="space-y-2 min-w-0">
+      <div class="mock space-y-3">
+        <div class="dialog space-y-3">
+          <b style="font-size:16px">Add a series</b>
+          <div><div class="lbl">Step</div><span class="field" style="min-width:260px">heater · smu2 · b (on the bench) ▾</span></div>
+          <div><div class="lbl">Values</div><span class="field" style="min-width:260px">0 : 2 : 0.5</span></div>
+          <div class="row" style="border:none;padding:0">☑ Keep the outputs on between runs</div>
+          <div><div class="lbl">Between runs</div><span class="seg"><span>Go on</span><span>Wait for me</span><span class="on">Wait</span></span> <span class="field" style="min-width:40px">5</span> min</div>
+          <div class="muted">5 runs, heater 0 V to 2 V; outputs kept on between them, zero after the last; waits 5 min before each</div>
+          <div class="flex gap-2 justify-end"><span class="btn2">Cancel</span><span class="btn2 primary">Add 5 runs</span></div>
+        </div>
+      </div>
+      <figcaption class="text-sm opacity-75">B, C and D in the series sheet: a channel on the bench stepped, outputs kept on, a timed wait.</figcaption>
+    </figure>
+    <figure class="space-y-2 min-w-0">
+      <div class="mock space-y-2">
+        <div class="row"><b>Queue</b><span class="tag">3 waiting</span><span class="muted x">keeps the outputs on</span></div>
+        <div class="row warn">Waits 4:12 before run 3 of 5 <span class="x"></span><span class="btn2">Go on now</span><span class="btn2">Hold here</span></div>
+        <div class="row"><b>3</b> Transfer curve <span class="muted">heater = 1.00 V</span><span class="x">⋯</span></div>
+        <div class="row muted">Wait 5 min ×</div>
+        <div class="row"><b>4</b> Transfer curve <span class="muted">heater = 1.50 V</span><span class="x">⋯</span></div>
+      </div>
+      <figcaption class="text-sm opacity-75">D. A timed hold counting down, and the next one in the list.</figcaption>
+    </figure>
+    <figure class="space-y-2 min-w-0">
+      <div class="mock space-y-2">
+        <div class="row"><b>Add from the list</b><span class="field x" style="min-width:180px">keith</span></div>
+        <div class="row"><b>Keithley 24xx and 26xx</b><span class="tag">driver</span><span class="muted">2400, 2420, 2612, 6430 over GPIB</span><span class="x">v0.2.0 · Install ↵</span></div>
+        <div class="row"><b>Lab FET extras</b><span class="tag">experiment</span><span class="muted">Pulsed transfer curve</span><span class="x">Installed</span></div>
+        <div class="muted">From the NanoApp list, read today 22:10</div>
+      </div>
+      <figcaption class="text-sm opacity-75">E. Add from the list; the entries are made up.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="space-y-4" id="requirements">
+  <h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto"><table class="table api">
+    <thead><tr><th>ID</th><th>Requirement</th><th>Checked by</th></tr></thead>
+    <tbody>
+    <tr><th>R1</th><td>Gate and drain map on the simulated source meter: the grid of the form, columns vg, vds, ids, ig, in the order of Q1; a map of |ids| (log) and of ig (symmetric) and a family of ids against vg by vds; the confirmation gives the count and an estimate of the time; more than 100 000 points is refused in the form.</td><td>Plugin tests on the simulated transistor</td></tr>
+    <tr><th>R2</th><td>The map fills while the run goes: after k points exactly k cells are drawn and the rest are empty; a stopped map keeps its cells and exports to PNG and CSV.</td><td>Run-screen and export tests</td></tr>
+    <tr><th>R3</th><td>Keep the outputs on: every run of the series but the last ends with each hold-capable role held; the next starts from the held value without passing through zero; after the last, every output is zero. The roles’ own At the end choices are unchanged in the form and the record says which ending the series used.</td><td>Core tests with real workers on the simulated meter</td></tr>
+    <tr><th>R4</th><td>Cut short: a run of the series that ends stopped, failed or not safe, Clear the queue, removing the series’ remaining runs, and leaving the app each bring every output the series held to zero and say so. No path leaves a channel held by a series that no longer has a run waiting.</td><td>Core tests, one per path</td></tr>
+    <tr><th>R5</th><td>Stepping a bench channel: only channels with a setting that no role of the experiment picks are offered; the value is set through the driver, at the bench’s limits, before each run; values outside the limits refuse the series when added; each run records the value under the channel’s role name, and <code class="p">r.value</code>, the queue row, Compare’s legend and search find it.</td><td>Core, record, analyses and bridge tests</td></tr>
+    <tr><th>R6</th><td>Timed holds: Wait n min between the runs of a series and Wait before this run… on a row; the row counts down; at zero the queue goes on by itself; Go on now and Hold here work; the PC stays awake; the title reads Waiting ·; no notification.</td><td>Queue tests with a fake clock; QML key tests</td></tr>
+    <tr><th>R7</th><td>The record keeps where a run of a series came from: the series’ step and value, whether it kept the outputs on, and what it started held (already kept: <code class="p">started_held</code>). Record format 3 is format 2 plus this; format 2 records read as runs of no series.</td><td>Record tests</td></tr>
+    <tr><th>R8</th><td>The plugin index: a file at an address, read with a 5 s timeout and kept for when the network is down; a list searchable from the keyboard; each entry’s state (installed, update, not for this system); Enter installs through M7’s Add from Git; an unreadable or invalid index is one line, never a broken page.</td><td>Core tests with a local index and a local bare Git repository; bridge and QML tests</td></tr>
+    <tr><th>R9</th><td>Done when, on the simulated source meter: a gate and drain map runs and is drawn as it fills; a series of five transfer curves at stepped VDS (and one stepping a third channel as a heater) runs with the outputs held between them and zero after; a plugin listed in the index installs with no address typed.</td><td>An end-to-end core test; trying it in the window is Giulio’s</td></tr>
+    <tr><th>R10</th><td>Every new text in English and Italian (table below); the guide’s Run an experiment, Plugins and Writing plugins pages say it, the map with a picture.</td><td>Translation and guide checks</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="under">
+  <h2 class="text-2xl font-bold">Under the hood</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>Plugin</b> (<code class="p">plugins/gate-drain-map</code>): standalone project with its lock file, on the SDK as it is; <code class="p">layout</code> gives the maps their xs and ys from the form; <code class="p">confirm</code> gives the summary. Added to the wheel’s shipped list and to CI’s plugin jobs like the others.</li>
+    <li><b>Core, runqueue.py</b>: each entry of a series remembers it (<code class="p">series_id</code>, its step, keep-on, between). <code class="p">add_series(..., keep_on=False, between="go" | "me" | ("wait", seconds), step=parameter | bench channel)</code>. A hold entry gains <code class="p">wait: float | None</code>. The queue overrides <code class="p">at_end</code> of the series’ requests to hold, the last one’s to zero, and owns the zeroing when a series is cut short.</li>
+    <li><b>Core, runcontrol and bench</b>: setting a bench channel before a run is the bench’s own set-by-hand path, called by the queue; the run gets the value as a new kind of request entry, <code class="p">conditions</code>, which the runner writes into the record.</li>
+    <li><b>Core, record.py</b>: format 3 adds <code class="p">series: {"id", "step", "value", "keep_on"} | null</code> and <code class="p">conditions: {name: {"value", "unit", "channel"}}</code>, both always present. <code class="p">analyses.value()</code> looks at columns, then parameters, then conditions.</li>
+    <li><b>Core, sources.py</b>: <code class="p">index.py</code> reads and caches an index (schema below) and maps each entry to its state against the installed sources; install is <code class="p">add_git(url, ref)</code>.</li>
+    <li><b>App</b>: SeriesDialog (step list with On the bench, keep-on checkbox, Between runs), AppQueueHold for a timed hold, the held-outputs line on the queue card, the Plugins page’s Add from the list sheet. No new page.</li>
+  </ul>
+<pre class="code"><span class="c"># an index: one JSON file</span>
+{"format": 1, "name": {"en": "NanoApp plugins", "it": "Plugin di NanoApp"},
+ "plugins": [
+  {"name": "keithley", "title": {"en": "Keithley 24xx and 26xx", "it": "Keithley 24xx e 26xx"},
+   "line": {"en": "2400, 2420, 2612, 6430 over GPIB", "it": "2400, 2420, 2612, 6430 via GPIB"},
+   "git": "https://github.com/…/nanoapp-keithley", "tag": "v0.2.0",
+   "systems": ["windows", "linux", "macos"], "sdk": "&gt;=0.7",
+   "brings": {"drivers": ["Keithley 2400"], "experiments": [], "analyses": []}}]}</pre>
+</section>
+
+<section class="space-y-4" id="not">
+  <h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-3xl">
+    <li>Waiting until a reading is steady (a temperature within 0.1 K for a minute): there is no thermometer kind yet; it comes with the first such driver (Q4 b would bring it in).</li>
+    <li>A real temperature controller or cryostat driver: C works with any channel that has a setting, and is tested with a third simulated source-meter channel.</li>
+    <li>Analyses of a map (a threshold for each row): the map’s columns are the transfer curve’s, so Threshold voltage already reads it if the rows are given as runs; nothing is built for it.</li>
+    <li>Series of series (VDS inside temperature) and saving the queue across a restart: still not saved (M6).</li>
+    <li>Publishing plugins to the index from the app, ratings, or plugins that update by themselves.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="italian">
+  <h2 class="text-2xl font-bold">The Italian</h2>
+  <p class="max-w-3xl">Kept to the app’s words: a run is a <i>misura</i>, the queue a <i>coda</i>, a series a <i>serie</i>, every hold an <i>attesa</i> (M6.3).</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Where</th><th>English</th><th>Italiano</th></tr></thead>
+    <tbody>
+      <tr><td>Experiment</td><td>Gate and drain map</td><td>Mappa gate e drain</td></tr>
+      <tr><td>Form</td><td>Sweep order: Same direction | Serpentine</td><td>Ordine: Stesso verso | A serpentina</td></tr>
+      <tr><td>Series sheet</td><td>Keep the outputs on between runs</td><td>Mantieni le uscite accese tra le misure</td></tr>
+      <tr><td>Series sheet</td><td>Between runs: Go on | Wait for me | Wait n min</td><td>Tra le misure: Prosegui | Attendimi | Attendi n min</td></tr>
+      <tr><td>Series sheet</td><td>On the bench</td><td>Sul banco</td></tr>
+      <tr><td>Preview</td><td>outputs kept on between them, zero after the last</td><td>uscite accese tra una e l’altra, azzerate dopo l’ultima</td></tr>
+      <tr><td>Queue</td><td>Waits 4:12 before run 3 of 5 · Go on now · Hold here</td><td>Attende 4:12 prima della misura 3 di 5 · Prosegui ora · Attendi qui</td></tr>
+      <tr><td>Queue card</td><td>Outputs on: gate 1.20 V · Zero them</td><td>Uscite accese: gate 1.20 V · Azzerale</td></tr>
+      <tr><td>Title</td><td>Waiting · NanoApp - %1</td><td>In attesa a tempo · NanoApp - %1</td></tr>
+      <tr><td>Plugins</td><td>Add from the list… · Installed · Update to %1 · Not made for this system</td><td>Aggiungi dall’elenco… · Installato · Aggiorna a %1 · Non fatto per questo sistema</td></tr>
+      <tr><td>Plugins</td><td>From the NanoApp list, read %1</td><td>Dall’elenco di NanoApp, letto %1</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-6" id="questions">
+  <h2 class="text-2xl font-bold">Questions</h2>
+
+  <form data-lavish-question="q1" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q1. In what order does the map visit the grid?</h3>
+    <p class="text-sm opacity-85">The old app’s code is not in this repository, so this is asked rather than copied. The gate is the inner axis in every option: each row is a transfer curve at one VDS, which the analyses already read.</p>
+    <label class="flex gap-2"><input type="radio" name="q1" value="a" class="radio radio-sm"><span><b>a. A choice in the form, Same direction by default</b> (recommended): every row sweeps the gate the same way, walked back between rows at the driver’s limits, so rows compare without hysteresis mixing in; Serpentine is there to save the walk back.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q1" value="b" class="radio radio-sm"><span><b>b. Same direction only</b>.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q1" value="c" class="radio radio-sm"><span><b>c. Serpentine only</b>, as the old lock-in map does.</span></label>
+    <textarea class="textarea w-full" placeholder="Note: anything the old map did that should stay (an inner drain axis, a sweep back per row, …)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+
+  <form data-lavish-question="q2" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q2. What can a series step?</h3>
+    <label class="flex gap-2"><input type="radio" name="q2" value="a" class="radio radio-sm"><span><b>a. A parameter, a role’s setting, or a bench channel the experiment does not use</b> (recommended): C above; one sheet, one more part in its list; “a transfer curve at each temperature” works as soon as a temperature driver exists.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q2" value="b" class="radio radio-sm"><span><b>b. Parameters and role settings only</b>, as today: B and D only; stepping a heater waits for its own experiment.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q2" value="c" class="radio radio-sm"><span><b>c. A sequence editor</b>: a new sheet of steps (set a channel, wait, run an experiment, repeat over values). More general, a new concept and a new screen.</span></label>
+    <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+
+  <form data-lavish-question="q3" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q3. After the last run of a series that keeps the outputs on</h3>
+    <label class="flex gap-2"><input type="radio" name="q3" value="a" class="radio radio-sm"><span><b>a. Every output to zero</b> (recommended): the constitution’s rule, the outputs are on only between the series’ own runs.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q3" value="b" class="radio radio-sm"><span><b>b. As the last run’s form says</b>: a role set to Hold stays held after the series too.</span></label>
+    <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+
+  <form data-lavish-question="q4" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q4. What can the queue wait for between runs?</h3>
+    <label class="flex gap-2"><input type="radio" name="q4" value="a" class="radio radio-sm"><span><b>a. For you, or a set time</b> (recommended): D above.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q4" value="b" class="radio radio-sm"><span><b>b. Also until a reading is steady</b> (a channel’s reading within a tolerance for a time, with a longest wait): needs a reading to watch, so only the source meter’s current until a thermometer kind exists.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q4" value="c" class="radio radio-sm"><span><b>c. For you only</b>, as today.</span></label>
+    <textarea class="textarea w-full" placeholder="Note (optional)"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+
+  <form data-lavish-question="q5" class="card bg-base-200 p-5 space-y-3">
+    <h3 class="font-semibold text-lg">Q5. Where do plugin indexes live?</h3>
+    <p class="text-sm opacity-85">Every first-party plugin already ships with the app, so an index lists plugins that live in their own repositories: the lab’s, or M9’s drivers if they go in one.</p>
+    <label class="flex gap-2"><input type="radio" name="q5" value="a" class="radio radio-sm"><span><b>a. One index, <code class="p">plugin-index.json</code> in this repository</b>, read from GitHub; entries added by pull request.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q5" value="b" class="radio radio-sm"><span><b>b. A list of index addresses in Settings, this repository’s first</b> (recommended): a lab adds its own index (a file in its own Git repository or on a share) beside ours, without asking us.</span></label>
+    <label class="flex gap-2"><input type="radio" name="q5" value="c" class="radio radio-sm"><span><b>c. Shipped inside the app</b>, updated with it: works offline, but a new plugin waits for a release.</span></label>
+    <textarea class="textarea w-full" placeholder="Note: plugins you already know should be listed"></textarea>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-sm">Queue answer</button><span data-state></span></div>
+  </form>
+</section>
+
+<section class="space-y-4" id="amendments">
+  <h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-12-08</td><td>First draft, for review: A to E, R1 to R10, Q1 to Q5.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+<script type="application/json" data-lavish-revisions>
+[{ "id": "r1", "label": "Version 0.1", "timestamp": "2026-12-08T23:30:00Z", "summary": "First draft: the gate and drain map, a series that keeps the outputs on and steps a bench channel, timed holds, a plugin index; Q1 to Q5" }]
+</script>
+<script>
+  function setState(el, text, ok) { el.textContent = text; el.className = "badge h-auto py-1 badge-soft " + (ok ? "badge-success" : "badge-warning"); }
+  document.querySelectorAll("form[data-lavish-question]").forEach((form) => {
+    const qid = form.dataset.lavishQuestion, state = form.querySelector("[data-state]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pick = form.querySelector("input[type=radio]:checked")?.value || "";
+      const note = form.querySelector("textarea").value.trim();
+      const answer = [pick, note && "note: " + note].filter(Boolean).join(" | ");
+      if (!answer) return setState(state, "Choose or type something first", false);
+      if (!window.lavish?.queuePrompt) return setState(state, "Lavish not connected", false);
+      window.lavish.queuePrompt(qid + ": " + answer, { tag: "choice", text: qid + ": " + answer, element: form, queueKey: qid, data: { question: qid, answer } });
+      setState(state, "Queued: " + answer, true);
+    });
+    form.addEventListener("input", () => { if (state.textContent.startsWith("Queued")) setState(state, "Changed, queue again", false); });
+  });
+</script>
+</body>
+</html>

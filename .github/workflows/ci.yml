@@ -857,7 +857,10 @@ jobs:
           }
           # The manifest puts the package's folder on PATH (no symlink alias: NanoApp.exe finds its Python
           # from its own path, and a symlink elsewhere breaks that). This session's PATH does not have it yet.
-          $package = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter 'NanoApp*' | Select-Object -First 1
+          # The folder is named after the package id (<publisher>.NanoApp_<source>): find it by its NanoApp.exe.
+          $package = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Recurse -Depth 1 -Filter NanoApp.exe | Select-Object -First 1).Directory
+          if (-not $package) { throw 'no NanoApp.exe under the WinGet Packages folder' }
+          "package folder: $($package.FullName)"
           $env:PATH = "$($package.FullName);$env:PATH"
           # NanoApp.exe is a windowed program, so --version prints nothing there: its exit code, and the
           # zip's own Python for the text. A launcher error is a message box nobody closes here, so the

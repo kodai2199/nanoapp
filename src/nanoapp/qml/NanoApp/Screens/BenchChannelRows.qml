@@ -22,11 +22,12 @@ ColumnLayout {
     readonly property real roleWidth: widest("roleWidth") // lint-ok: a property name, not shown
     readonly property real actionWidth: measure.implicitWidth
 
+    // Rounded up: the layout gives whole pixels, and a label 0.2 px short of its text elides it.
     function widest(name: string): real {
         let found = 0
         for (let i = 0; widthsRevision >= 0 && i < rowRepeater.count; i++)
             found = Math.max(found, rowRepeater.itemAt(i)?.[name] ?? 0)
-        return found
+        return Math.ceil(found)
     }
 
     objectName: "channelRows"

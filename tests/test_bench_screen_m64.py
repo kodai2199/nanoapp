@@ -419,3 +419,22 @@ def test_the_kinds_field_labels_word_readings_and_limits(bench_screen: Make) -> 
         "Largest jump",  # the kind gives no label to this one: the app's words
         "Wait between steps",
     ]
+
+
+def test_a_channels_kinds_are_whole_when_the_card_has_room(bench_screen: Make) -> None:
+    # "Source meter · Raw" measures 110.2 px: a column of the measured width, laid out in whole pixels, cut it to
+    # "Source meter · Ra…"
+    meter = fake.lockin(
+        name="smu1",
+        channels=("a", "b", "c"),
+        channel_kinds=tuple((name, ("SourceMeter", "Raw")) for name in "abc"),
+        kind_labels=(
+            ("SourceMeter", {"en": "Source meter", "it": "Source meter"}),
+            ("Raw", {"en": "Raw", "it": "Grezzo"}),
+        ),
+    )
+    view = fake.lists_view()
+    screen = ready(bench_screen, replace(view, instruments=(*view.instruments, meter)))
+    kinds = screen.items("channelKinds")
+    assert "Source meter · Raw" in [h.property("text") for h in kinds]
+    assert [h.property("text") for h in kinds if h.property("truncated")] == []

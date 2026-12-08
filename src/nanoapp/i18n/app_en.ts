@@ -458,6 +458,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Confirm limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -541,6 +545,10 @@
     </message>
     <message>
         <source>Take %1 off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

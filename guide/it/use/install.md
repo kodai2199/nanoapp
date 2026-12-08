@@ -1,6 +1,6 @@
 # Installare e aggiornare
 
-NanoApp si installa con una riga, o con un file su cui fai doppio clic, o da uno zip che estrai dove vuoi. Scegli il modo che
+NanoApp si installa con una riga, o con un file su cui fai doppio clic, o da uno zip che estrai dove vuoi (su Linux anche un AppImage). Scegli il modo che
 va meglio per quel computer. Nessuno richiede i diritti di amministratore e nessuno cambia niente fuori dalle tue cartelle.
 
 ## Una riga {#one-line}
@@ -61,6 +61,20 @@ crea nessuna icona (**Crea le icone**{.ui} in [Diagnostica](settings.md#doctor) 
 solito, non nello zip. Una nuova versione è un nuovo zip: la riga dell'aggiornamento nella schermata iniziale rimanda al download
 invece di aggiornare sul posto. Un plugin che aggiungi da Git ha ancora bisogno di Git e della rete.
 
+## Un AppImage, per Linux {#appimage}
+
+La pagina delle release ha un altro file per Linux: `NanoApp-<versione>-x86_64.AppImage`. È lo zip per Linux impacchettato in un
+solo file. Scaricalo, rendilo eseguibile (`chmod +x NanoApp-*-x86_64.AppImage`, oppure **Proprietà**, poi **Consenti l'esecuzione
+come programma** nel gestore file) e fai doppio clic, o eseguilo.
+
+Non servono i diritti per installare né la rete al primo avvio: dentro ci sono Python, NanoApp e gli ambienti dei plugin che
+arrivano con l'app. Si monta da solo con FUSE, che la maggior parte dei desktop ha. Senza FUSE, esegui
+`./NanoApp-<versione>-x86_64.AppImage --appimage-extract-and-run`.
+
+Si comporta come lo zip: una nuova versione è un nuovo file, da prendere nella pagina delle release (la riga dell'aggiornamento
+rimanda lì), e un plugin che aggiungi dopo ha il suo ambiente in `~/.local/share/nanoapp/envs`. A differenza dello zip, può creare
+le icone (vedi [Le icone](#icons)). I driver degli strumenti (VISA, GPIB) vengono dal computer, come con lo zip.
+
 ## winget, Homebrew e AUR {#managers}
 
 Se usi un gestore di pacchetti, installa la stessa release dello zip:
@@ -83,7 +97,7 @@ Gli installatori e gli zip non sono firmati, quindi il sistema può fermarti la 
 - **macOS.** Un file scaricato non si apre con il doppio clic. Fai clic destro (oppure tieni premuto <kbd>Ctrl</kbd> e fai clic),
   scegli **Apri** e conferma nella finestra che compare.
 - **Linux.** La maggior parte dei sistemi non chiede niente. Se il file non parte, rendilo eseguibile
-  (`chmod +x install-nanoapp.sh`) oppure eseguilo con `sh`.
+  (`chmod +x install-nanoapp.sh`) oppure eseguilo con `sh`. Anche l'AppImage vuole `chmod +x`.
 
 ## Le icone {#icons}
 
@@ -95,6 +109,9 @@ La riga di installazione crea l'icona per te. Per crearla di nuovo, o se hai ins
 
 L'icona è una voce nel menu Start e un'icona sul desktop in Windows, un'app in `~/Applications` in macOS e una voce nel menu delle
 applicazioni in Linux. Avvia NanoApp senza finestra di console. `nanoapp --shortcuts remove` toglie le icone.
+
+Anche l'AppImage crea la sua icona: `<l'AppImage> --shortcuts` scrive una voce di menu che avvia quel file .AppImage. Se sposti o
+rinomini il file, l'icona smette di funzionare: crea di nuovo le icone.
 
 ## Aggiornare {#updating}
 
@@ -109,7 +126,8 @@ interromperebbe. Altrimenti NanoApp fa la solita domanda di uscita, si chiude, i
 Che cosa mostra la riga dipende da come hai installato:
 
 - Installato con la riga o con un installatore: **Aggiorna**{.ui}, come sopra.
-- Installato da uno zip: **Scarica**{.ui}, che apre la pagina della release. Estrai il nuovo zip e usa quello da allora in poi.
+- Installato da uno zip, o come AppImage: **Scarica**{.ui}, che apre la pagina della release. Estrai il nuovo zip, o scarica il
+  nuovo AppImage, e usa quello da allora in poi.
 - Installato con un gestore di pacchetti: il comando da eseguire (`winget upgrade NanoApp`, `brew upgrade nanoapp`, o il tuo
   helper AUR su `nanoapp-bin`), in un riquadro che puoi copiare.
 
@@ -128,7 +146,7 @@ nanoapp --shortcuts remove
 uv tool uninstall nanoapp
 ```
 
-Il primo toglie le icone; il secondo toglie l'app. Per uno zip, cancella la cartella; per un gestore di pacchetti, usa la sua
+Il primo toglie le icone; il secondo toglie l'app. Per uno zip, cancella la cartella; per un AppImage, cancella il file (ed esegui prima `<l'AppImage> --shortcuts remove` se hai creato le icone); per un gestore di pacchetti, usa la sua
 disinstallazione (`winget uninstall NanoApp`, `brew uninstall nanoapp`, `pacman -R nanoapp-bin`).
 
 La tua [cartella dei dati](settings.md#data-folder) non viene mai toccata: utenti, progetti e misure restano dove sono.

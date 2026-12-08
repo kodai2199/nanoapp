@@ -33,7 +33,8 @@ The [release page](https://github.com/kodai2199/nanoapp/releases/latest) also ha
 - an installer to double-click, for whoever would rather not paste a line: `NanoApp-Setup.exe` (Windows),
   `Install-NanoApp-macos.zip` with `Install NanoApp.command` inside (macOS) and `install-nanoapp.sh` (Linux);
 - a zip per system (`NanoApp-<version>-windows.zip`, `-macos.zip`, `-linux.zip`) to unpack anywhere: it carries its own Python
-  and runs with no network.
+  and runs with no network;
+- on Linux, `NanoApp-<version>-x86_64.AppImage`: the same as the Linux zip in one file; `chmod +x` it and run it.
 
 The installers and zips are not signed: Windows shows "Windows protected your PC" (More info, Run anyway) and macOS asks
 you to right-click and choose Open the first time. Package managers: `winget install NanoApp` (Windows),

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M7 AppImage</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M7</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Addendum to M7 Install</span><span class="badge badge-outline">2026-12-08</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M7 · AppImage</h1>
+  <p class="text-xl opacity-90 max-w-3xl">A Linux user downloads one file, <code>NanoApp-&lt;version&gt;-x86_64.AppImage</code>, makes it executable and starts it. It is the Linux zip of <a class="link" href="m7_install.html">M7</a> (R12) packed as an AppImage: the same Python, app, plugin environments and uv.</p>
+  <p class="opacity-75 max-w-3xl">Serves A11 (installing never needs a terminal twice) and A12 (three systems). Chosen over Flatpak (Giulio, 8 Dec): Flatpak's sandbox hides the computer's VISA and GPIB drivers and fights the plugin environments the app builds at run time. <b>Done when</b> CI builds the AppImage from the Linux zip, starts it twice from two different read-only mount points and runs a plugin worker each time, and the release carries it.</p>
+</header>
+
+<section class="space-y-4" id="facts">
+  <h2 class="text-2xl font-bold">What the AppImage changes</h2>
+  <p>An AppImage is a squashfs image mounted <b>read-only</b> at a <b>new path on every start</b> (<code>/tmp/.mount_NanoApXXXXXX</code>). <code>$APPIMAGE</code> names the file itself, <code>$APPDIR</code> the mount.</p>
+  <p>The Linux zip already survives both: <code>build_zip.relocate</code> makes the interpreter symlinks relative and takes <code>home</code> out of every <code>pyvenv.cfg</code> (Python finds its standard library through the symlink), editable <code>.pth</code> lines are relative, and all bytecode is compiled at build time as <code>unchecked-hash</code>, so nothing is checked against its source and nothing is rewritten. The zip test already proves it writes nothing into its folder after a move. <code>repair_zip_envs</code> rewrites <code>home</code> only where one is present, which on Linux it never is.</p>
+</section>
+
+<section class="space-y-4" id="decisions">
+  <h2 class="text-2xl font-bold">Decisions</h2>
+  <ol class="list-decimal ml-6 space-y-3">
+    <li><b>Run in place from the mount.</b> AppRun runs the zip's own launcher (<code>$APPDIR/nanoapp</code>). Weighed against: copying the shipped environments once per version into <code>$XDG_DATA_HOME</code> (hundreds of MB per version, a cleanup duty, a first start that is slow); running workers on the mount's <code>python/bin/python</code> with an environment's site-packages put on the path (a second way to start a worker, kept in step with the first by hand); AppRun pointing a stable symlink at the mount (a shared mutable path two AppImages of different versions would fight over). None is needed: the tree is already relocatable and read-only safe.</li>
+    <li><b>Bytecode: the build-time compile, no <code>PYTHONDONTWRITEBYTECODE</code>.</b> Every <code>.py</code> in the tree has its unchecked <code>.pyc</code>; the mount is read-only besides, and a refused write is silent. The variable would be inherited by the workers of plugins the user adds outside the AppImage and slow each of their starts.</li>
+    <li><b><code>install.toml</code> says <code>kind = "appimage"</code>.</b> The app treats it as a zip for where the shipped environments are (<code>&lt;root&gt;/envs</code>, <code>_shipped.zip_root</code>), and as a download for updates: <code>how_to_update</code> gives <code>"page"</code>, the release page, where the user takes the new file. zsync updates are out of scope.</li>
+    <li><b>Icons point at <code>$APPIMAGE</code>.</b> Unlike a zip, an AppImage makes icons: the menu entry's <code>Exec=</code> is the .AppImage file's own path, never the mount. Without <code>$APPIMAGE</code> (the AppDir run by hand, extracted) it refuses as a zip does (Doctor's <code>zip-install</code>: it runs from where it was unpacked), the one-line reason naming the .AppImage file. A moved file needs <b>Make icons</b> again; the install guide says so.</li>
+    <li><b>Built from the Linux zip.</b> <code>build_installers.py appimage --zip FILE --out DIR</code> unpacks the zip into an AppDir, rewrites <code>install.toml</code>, adds <code>AppRun</code>, <code>nanoapp.desktop</code> (the AUR one), <code>nanoapp.svg</code> and <code>.DirIcon</code> (the brand mark), and runs <code>appimagetool</code> with the static type-2 runtime (<code>--runtime-file</code>; needs no libfuse2). Both tools are pinned by version and sha256 in the script; <code>build_installers.py appimage-tools --out DIR</code> fetches and checks them.</li>
+    <li><b>CI.</b> <code>packages-check</code> on Linux builds the AppImage from the zip artifact and runs <code>tests/test_appimage.py</code> on it (<code>NANOAPP_APPIMAGE_FILE</code>): <code>--version</code> through the runtime, then <code>--self-test</code> (a transfer curve on the simulated source meter, through plugin workers) from two mounts at once (<code>--appimage-mount</code>), each a different path; where FUSE cannot mount, from two extracted copies made read-only. The extracted run also checks that nothing is written into the tree. The release job attaches the AppImage and refuses a release without it.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="tests">
+  <h2 class="text-2xl font-bold">Tests</h2>
+  <ul class="list-disc ml-6 space-y-2">
+    <li>Core: <code>read_install</code> reads <code>appimage</code>; <code>how_to_update(Install("appimage"))</code> is <code>("page", "")</code>.</li>
+    <li>App: under <code>kind = "appimage"</code> <code>zip_root</code> and <code>envs_folder</code> name the image's root and its <code>envs</code>; <code>launcher()</code> is <code>$APPIMAGE</code> and the menu entry's <code>Exec</code> names it; without <code>$APPIMAGE</code> icons are refused.</li>
+    <li>Build: the AppImage's name; the AppDir holds the zip tree, <code>install.toml</code> with <code>appimage</code>, an executable <code>AppRun</code>, the desktop file and icons; <code>AppRun</code>, reached through a symlink from elsewhere, runs its own folder's <code>nanoapp</code> with the arguments.</li>
+    <li>Real image (<code>NANOAPP_APPIMAGE_TEST=1</code> or <code>NANOAPP_APPIMAGE_FILE</code>): as in Decision 6.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="out">
+  <h2 class="text-2xl font-bold">Not here</h2>
+  <ul class="list-disc ml-6 space-y-2">
+    <li>zsync delta updates and AppImageUpdate.</li>
+    <li>aarch64: the zip is built on x86_64 runners only.</li>
+    <li>Desktop integration on first start (asking to add icons): <b>Make icons</b> in Doctor and <code>nanoapp --shortcuts</code> do it.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -226,8 +226,10 @@ VIEWS: dict[str, View | AppView] = {
             "enter",
             "3",
             "menu",
+            "down",
+            "down",
             "enter",
-        ),  # the menu opens on Move: the rest acts on one run
+        ),  # the menu opens on Analyse, then Compare, then Move: the rest acts on one run
         "moveRunsSheet",
         runs="all-selected",
         height=800,
@@ -238,6 +240,8 @@ VIEWS: dict[str, View | AppView] = {
             "enter",
             "3",
             "menu",
+            "down",
+            "down",
             "enter",
             "wait:moveRunsSheet",
             "end",
@@ -530,7 +534,7 @@ def _build_sample(
     `fake_runs`: the last project of each person gets no runs here (`_runs_fake` writes its own)."""
     from dataclasses import replace
 
-    from nanoapp_core.record import write_json
+    from nanoapp_core.record import RECORD_FORMAT, write_json
     from nanoapp_core.datafolder import DataFolder
 
     data_folder = DataFolder(data)
@@ -552,7 +556,8 @@ def _build_sample(
                 run = folder / f"run-{number + 1}"
                 run.mkdir()
                 write_json(
-                    run / "run.json", {"format": 1, "started": started, "state": "done"}
+                    run / "run.json",
+                    {"format": RECORD_FORMAT, "started": started, "state": "done"},
                 )
 
 

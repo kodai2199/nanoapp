@@ -390,7 +390,6 @@ def _sentence(code: str, detail: tuple) -> str:
 @dataclass
 class _Held:
     worker: WorkerProcess
-    protocol: int
     stamp: str | None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -596,12 +595,6 @@ class FormCheck:
             environments.EnvironmentProblem,
         ) as exc:
             return {}, {"type": type(exc).__name__, "message": str(exc)}
-        if held.protocol < 3:  # a protocol 2 worker has no form or confirm
-            return (
-                {"problems": [], "layout": _fixed_layout(entry)}
-                if method == "form"
-                else {"lines": []}
-            ), None
         with held.lock:
             try:
                 answer = held.worker.request(
@@ -651,7 +644,7 @@ class FormCheck:
                     raise WorkerDied("the form check is closed")
                 slot.starting = worker  # `close` kills it without waiting
             try:
-                hello = worker.start(self._hello_timeout)
+                worker.start(self._hello_timeout)
                 worker.check_declared(entry.declared, timeout=self._hello_timeout)
             except BaseException:
                 _stop(worker)
@@ -660,7 +653,7 @@ class FormCheck:
                 with self._small:
                     if slot.starting is worker:
                         slot.starting = None
-            held = _Held(worker, hello.protocol, stamp)
+            held = _Held(worker, stamp)
             with self._small:
                 closed = self._closed
                 if not closed:

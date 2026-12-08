@@ -9,6 +9,7 @@ import threading
 from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk._control import Control
 from nanoapp_sdk._engine import Result, _roles_data, _run_error, bind, execute
+from nanoapp_sdk._simfet import FetModel, drain_current, gate_current
 from nanoapp_sdk._form import (
     PluginError,
     build_form,
@@ -18,6 +19,7 @@ from nanoapp_sdk._form import (
 )
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.analysis import AnalysisSpec, input_sets
 from nanoapp_sdk.experiment import ExperimentSpec
 from nanoapp_sdk.manifest import check_plugin
 from nanoapp_sdk.params import check_values
@@ -35,7 +37,14 @@ __all__ = [
 
 
 def run(
-    experiment, *, params=None, roles=None, limits=None, stop_after=None, at_end=None
+    experiment,
+    *,
+    params=None,
+    roles=None,
+    limits=None,
+    stop_after=None,
+    at_end=None,
+    runs=None,
 ):
     """Run an experiment to its end and return the result.
 
@@ -54,6 +63,23 @@ def run(
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
     argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"hold"``: how the run
     leaves it (see ``result.held``).
+
+    An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
+    {column: [numbers]}, "parameters": {...}, "sample": ..., "fields": {...}}`` (columns named as
+    the analysis names them, in SI units; all but ``columns`` optional) or the result of an
+    earlier ``testing.run`` of an experiment, whose points become the columns (so the
+    experiment's column names must be the analysis's). ``params`` are its parameters, and
+    ``result`` is the same object as for an experiment. ``fields`` are the values of the
+    analysis's ``remember="sample"`` parameters for that run: the function is called once
+    per set of runs with the same ``fields`` (and all the rows go to the one result).
+
+    >>> from nanoapp_sdk import Runs, analysis, testing
+    >>> @analysis(name="Peak", columns={"peak": "A"})
+    ... def peak(run, runs=Runs(ids="A")):
+    ...     for r in runs:
+    ...         run.emit(peak=max(r["ids"]))
+    >>> testing.run(peak, runs=[{"columns": {"ids": [1e-6, 3e-6, 2e-6]}}]).points
+    [{'peak': 3e-06}]
 
     Drivers are used as given: ``connect`` and ``disconnect`` are not called, and
     NanoApp's worker is not involved. For your own driver, build it and call
@@ -92,7 +118,17 @@ def run(
         >>> result.progress
         (3, 3)
     """
-    spec = _spec_of(experiment)
+    spec = _spec_of(experiment, runs is not None)
+    if isinstance(spec, AnalysisSpec):
+        return execute(
+            spec,
+            params,
+            {},
+            limits,
+            Control(),
+            stop_after=stop_after,
+            inputs=_input_runs(spec, runs),
+        )
     roles = _with_defaults(spec, roles)
     return execute(
         spec, params, roles, limits, Control(), stop_after=stop_after, at_end=at_end
@@ -297,13 +333,54 @@ class _Handle:
         return list(self._points)
 
 
-def _spec_of(experiment):
+def _spec_of(experiment, with_runs=False):
     spec = getattr(experiment, "__nanoapp__", None)
+    if isinstance(spec, AnalysisSpec):
+        if not with_runs:
+            raise ParameterError(
+                "an analysis needs the runs it reads: testing.run(analysis, runs=[...])"
+            )
+        return spec
     if not isinstance(spec, ExperimentSpec):
         raise TypeError(
             f"{experiment!r} is not an experiment: write @experiment(...) above the function"
         )
+    if with_runs:
+        raise TypeError(f"{experiment!r} is an experiment: runs= is for an @analysis")
     return spec
+
+
+def _input_runs(spec, runs):
+    """The ``input_sets`` of the ``runs`` of ``testing.run`` (see ``run``)."""
+    if not isinstance(runs, (list, tuple)):
+        raise ParameterError(
+            "an analysis needs runs=[...]: dicts with 'columns', or results of testing.run"
+        )
+    inputs = []
+    for number, item in enumerate(runs):
+        if hasattr(item, "points"):  # the result of an experiment's testing.run
+            item = {
+                "columns": {
+                    key: [point[key] for point in item.points]
+                    for key in (item.points[0] if item.points else {})
+                }
+            }
+        if not isinstance(item, dict):
+            raise ParameterError(
+                f"runs[{number}] must be a dict or a testing.run result; got {item!r}"
+            )
+        inputs.append(
+            {
+                "id": str(number + 1),
+                "name": item.get("name", f"run {number + 1}"),
+                "sample": item.get("sample"),
+                "fields": item.get("fields") or {},
+                "parameters": item.get("parameters") or {},
+                "units": dict(spec.runs.columns),
+                "columns": item.get("columns"),
+            }
+        )
+    return input_sets(spec.runs, inputs)
 
 
 _DEFAULT_CHANNELS = (
@@ -363,9 +440,13 @@ class SimSourceMeter(_kinds.SourceMeter):
     ``SimSourceMeter(seed=0, noise=1e-9)``: the noise on a current reading is repeatable
     from the seed; ``noise=0`` switches it off. ``voltages`` is the present voltage of
     each channel (``{"a": 0.0, "b": 0.0, "c": 0.0}`` at first) and ``history`` every
-    ``(channel, volts)`` it was asked for, in order. The drain current grows with the gate
-    voltage above a threshold and with the drain voltage; the gate current is a small
-    leak. The diode's current follows Shockley's law with a series resistance: about
+    ``(channel, volts)`` it was asked for, in order. The transistor is ``FET``, a
+    ``_simfet.FetModel`` with known values (``meter.FET = FetModel(...)`` changes them for one
+    meter): a square law above its threshold, an exponential below it (``ss`` volts per decade),
+    a threshold ``vth_forward`` while the gate rises and ``vth_backward`` while it falls, and a gate
+    current of ``gate_leak`` per volt. With a noise, the transistor's currents get a relative noise
+    of ``FET.noise``; ``noise`` itself is in amperes, for the diode. The diode's current follows
+    Shockley's law with a series resistance: about
     ``-IS`` in reverse, rising steeply from about 0.5 V to a milliampere near 0.7 V and bending to a straight line
     of slope ``1 / RS`` far above. ``query("*IDN?")`` answers a line starting with ``NanoApp,SimSourceMeter``; any
     other raw command is a ``ValueError``.
@@ -384,9 +465,7 @@ class SimSourceMeter(_kinds.SourceMeter):
         True
     """
 
-    THRESHOLD = 0.5  # volts of gate voltage below which the channel does not conduct
-    GAIN = 1.3e-7  # amperes per volt squared
-    LEAK = 1e-12  # amperes of gate current per volt
+    FET = FetModel()  # the transistor's true values; set ``meter.FET`` to change them
     IS = 1e-14  # amperes: the diode's saturation current, about its reverse current
     N = 1.0  # the diode's ideality factor, 1 for an ideal silicon junction
     VT = 0.02585  # volts: thermal voltage near 300 K
@@ -397,6 +476,7 @@ class SimSourceMeter(_kinds.SourceMeter):
         self.history = []
         self._noise = noise
         self._random = random.Random(seed)
+        self._rising = True  # the gate's last step direction, which picks the threshold
 
     def connect(self, address=None):
         return None
@@ -416,22 +496,31 @@ class SimSourceMeter(_kinds.SourceMeter):
 
     def set_voltage(self, channel, volts):
         volts = float(volts)
-        self.voltages[self._channel(channel)] = volts
+        if self._channel(channel) == "a":
+            if volts > self.voltages["a"]:
+                self._rising = True
+            elif volts < self.voltages["a"]:
+                self._rising = False
+        self.voltages[channel] = volts
         self.history.append((channel, volts))
 
     def measure_voltage(self, channel):
         return self.voltages[self._channel(channel)]
 
     def measure_current(self, channel):
+        fet = self.FET
         if self._channel(channel) == "a":
-            current = self.LEAK * self.voltages["a"]
+            current = gate_current(fet, self.voltages["a"])
         elif channel == "c":
             current = self._diode(self.voltages["c"])
         else:
-            overdrive = max(self.voltages["a"] - self.THRESHOLD, 0.0)
-            current = self.GAIN * overdrive**2 * math.tanh(self.voltages["b"] / 0.5)
+            vth = fet.polarity * (fet.vth_forward if self._rising else fet.vth_backward)
+            current = drain_current(fet, self.voltages["a"], self.voltages["b"], vth)
         if self._noise:
-            current += self._random.gauss(0.0, self._noise)
+            if channel == "c":
+                current += self._random.gauss(0.0, self._noise)
+            else:  # the transistor's noise is relative to its current
+                current *= 1.0 + self._random.gauss(0.0, fet.noise)
         return float(current)
 
     def _diode(self, volts):

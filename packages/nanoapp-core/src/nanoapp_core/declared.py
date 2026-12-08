@@ -1,10 +1,11 @@
-"""One shape for a plugin's generated block, whichever format wrote it.
+"""One shape for a plugin's generated block, plain data.
 
-A block is the plain data the SDK writes into a plugin's manifest (`Entry.declared`). Format 2
-describes a driver's kinds as data and says which kinds each channel plays; format 1 (no `format`
-key, plugins built with SDK 0.5) lists kind names and channel names. These functions read both
-into frozen records, and refuse a malformed block with a `ValueError` naming the entry and field.
-They never change the block: `worker.check_declared` compares the raw one.
+The block is what the SDK writes into a plugin's manifest (`Entry.declared`). It
+describes a driver's kinds (with their data) and the kinds each channel plays, an
+experiment's roles, and an analysis's input runs, columns, plots and parameters.
+The functions here read it into frozen records, and refuse a malformed block with a
+`ValueError` naming the entry and the field. They never change the block:
+`worker.check_declared` compares the raw one.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ _SHAPES = ("one", "optional", "list")
 
 @dataclass(frozen=True)
 class KindDecl:
-    """A kind as a driver declares it (format 2) or as the SDK knows it (format 1)."""
+    """A kind a driver declares."""
 
     name: str
     label: str | dict | None = None
@@ -112,16 +113,6 @@ def _where(block: dict) -> str:
     return f"{block.get('entry', '?')}"
 
 
-def format_of(block: dict) -> int:
-    """The block's format: 1 when it has none; a number other than 1 or 2 is refused."""
-    version = block.get("format", 1)
-    if type(version) is not int or version not in (1, 2):
-        raise ValueError(
-            f"{_where(block)}: format {version!r} is not one this core reads (1 or 2)"
-        )
-    return version
-
-
 def _strings(block: dict, where: str, value: object, what: str) -> tuple[str, ...]:
     if not isinstance(value, (list, tuple)) or not all(
         isinstance(item, str) for item in value
@@ -166,7 +157,7 @@ def _flag(block: dict, where: str, data: dict, what: str) -> bool:
 
 
 def _kind_decl(block: dict, data: object) -> KindDecl:
-    """A format 2 `Kind.describe()` dict."""
+    """A `Kind.describe()` dict."""
     if not isinstance(data, dict):
         raise ValueError(f"{_where(block)}: each of kinds must be a table")
     name = data.get("name")
@@ -211,17 +202,13 @@ def _kind_decl(block: dict, data: object) -> KindDecl:
     )
 
 
-def _sdk_kind(name: str) -> KindDecl:
-    """A format 1 kind: what the SDK knows under that name, else the name alone."""
-    try:
-        return _kind_decl({}, sdk_kinds.by_name(name).describe())
-    except LookupError, ValueError:
-        return KindDecl.named(name)
-
-
 def sdk_kind_label(name: str) -> str | dict | None:
-    """The label of a kind the SDK ships (as written: a text or one text per language), else None."""
-    return _sdk_kind(name).label
+    """The label of a kind the SDK ships (as written: text or one text per language),
+    else None."""
+    try:
+        return _kind_decl({}, sdk_kinds.by_name(name).describe()).label
+    except LookupError, ValueError:
+        return None
 
 
 def driver_kind_labels(plugins: Iterable[Plugin]) -> dict[str, str | dict]:
@@ -254,24 +241,16 @@ def driver_decl(block: dict) -> DriverDecl:
 
 
 def _read_driver(block: dict) -> DriverDecl:
-    version = format_of(block)
     raw_kinds = block.get("kinds", ())
     raw_channels = block.get("channels", ())
     if not isinstance(raw_kinds, (list, tuple)):
         raise ValueError(f"{_where(block)}: kinds must be a list")
     if not isinstance(raw_channels, (list, tuple)):
         raise ValueError(f"{_where(block)}: channels must be a list")
-    if version == 1:
-        names = _strings(block, "", raw_kinds, "kinds")
-        kinds = {name: _sdk_kind(name) for name in names}
-        channels = _strings(block, "", raw_channels, "channels")
-        return DriverDecl(kinds, {channel: names for channel in channels})
     kinds = {}
     for data in raw_kinds:
         if isinstance(data, str):
-            raise ValueError(
-                f"{_where(block)}: kinds must be tables in format 2, not names"
-            )
+            raise ValueError(f"{_where(block)}: kinds must be tables, not names")
         decl = _kind_decl(block, data)
         if decl.name in kinds:
             raise ValueError(f"{_where(block)}: kind {decl.name} is declared twice")
@@ -307,7 +286,6 @@ def role_decls(block: dict) -> tuple[RoleDecl, ...]:
 
 
 def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
-    version = format_of(block)
     roles = block.get("roles", ())
     if not isinstance(roles, (list, tuple)):
         raise ValueError(f"{_where(block)}: roles must be a list")
@@ -328,10 +306,7 @@ def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
             raise ValueError(f"{_where(block)}: {where} is declared twice")
         if not isinstance(kind, str) or not kind:
             raise ValueError(f"{_where(block)}: {where} has no kind")
-        if version == 1:
-            methods = _sdk_kind(kind).methods
-        else:
-            methods = _strings(block, where, item.get("methods", ()), "methods")
+        methods = _strings(block, where, item.get("methods", ()), "methods")
         shape = item.get("shape", "one")
         if not isinstance(shape, str) or shape not in _SHAPES:
             raise ValueError(
@@ -371,3 +346,101 @@ def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
             )
         )
     return tuple(found)
+
+
+@dataclass(frozen=True)
+class RunsDecl:
+    """The runs an analysis reads: the argument that receives them, how many, and the
+    columns it asks of each (name -> SI unit), some of which a run may lack."""
+
+    argument: str
+    min: int
+    max: int | None
+    columns: Mapping[str, str]
+    optional: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ColumnDecl:
+    """One column an analysis writes."""
+
+    name: str
+    unit: str
+    label: str | dict | None = None
+
+
+@dataclass(frozen=True)
+class AnalysisDecl:
+    """An analysis entry as its manifest block says it. An analysis has no roles and
+    no instruments: it reads finished runs. `columns` and `plots` are empty when a
+    `layout` function decides them while it runs."""
+
+    ref: str
+    name: str | dict
+    runs: RunsDecl
+    columns: tuple[ColumnDecl, ...] = ()
+    plots: tuple[Any, ...] = ()
+    parameters: tuple[dict, ...] = ()
+    layout: bool = False
+    check: bool = False
+    in_name: tuple[str, ...] = ()
+
+
+def analysis_decl(block: dict) -> AnalysisDecl:
+    """What an analysis block declares, defaults filled."""
+    name = block.get("name")
+    if not isinstance(name, (str, dict)):
+        raise ValueError(f"{_where(block)}: the analysis has no name")
+    runs = block.get("runs")
+    if not isinstance(runs, dict):
+        raise ValueError(f"{_where(block)}: runs must be a table")
+    argument = runs.get("argument")
+    if not isinstance(argument, str) or not argument:
+        raise ValueError(f"{_where(block)}: runs has no argument")
+    low, high = runs.get("min", 1), runs.get("max")
+    if type(low) is not int or low < 0:
+        raise ValueError(f"{_where(block)}: runs min must be a whole number")
+    if high is not None and (type(high) is not int or high < low):
+        raise ValueError(
+            f"{_where(block)}: runs max must be a whole number, not below min"
+        )
+    wanted = runs.get("columns")
+    if not isinstance(wanted, dict):
+        raise ValueError(f"{_where(block)}: runs columns must be a table")
+    units: dict[str, str] = {}
+    optional = []
+    for column, unit in wanted.items():
+        if isinstance(unit, dict):
+            if unit.get("optional"):
+                optional.append(column)
+            unit = unit.get("unit")
+        if not isinstance(unit, str):
+            raise ValueError(f"{_where(block)}: runs column {column} has no unit")
+        units[column] = unit
+    columns = block.get("columns", ())
+    if not isinstance(columns, (list, tuple)) or not all(
+        isinstance(c, dict) and isinstance(c.get("name"), str) for c in columns
+    ):
+        raise ValueError(f"{_where(block)}: columns must list tables with a name")
+    plots = block.get("plots", ())
+    if not isinstance(plots, (list, tuple)):
+        raise ValueError(f"{_where(block)}: plots must be a list")
+    parameters = block.get("parameters", ())
+    if not isinstance(parameters, (list, tuple)) or not all(
+        isinstance(p, dict) for p in parameters
+    ):
+        raise ValueError(f"{_where(block)}: parameters must list tables")
+    return AnalysisDecl(
+        ref=str(block.get("entry", "")),
+        name=name,
+        runs=RunsDecl(argument, low, high, units, tuple(optional)),
+        columns=tuple(
+            ColumnDecl(str(c["name"]), str(c.get("unit", "")), c.get("label"))
+            for c in columns
+        ),
+        plots=tuple(plots),
+        parameters=tuple(parameters),
+        layout=bool(block.get("layout", False)),
+        check=bool(block.get("check", False)),
+        in_name=_strings(block, "", block.get("in_name", ()), "in_name"),
+    )

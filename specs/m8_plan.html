@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8 plan</span><span class="badge badge-success">Version 1.1</span><span class="badge badge-outline">As built</span><span class="badge badge-outline">2026-12-07</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8 · The plan</h1>
+  <p class="text-xl opacity-90 max-w-3xl">How <a class="link" href="m8_analyses.html">M8 Analyses</a> (version 1.0, agreed) gets built: eight steps on <code class="p">m8-analyses</code>, in three waves, one pull request into master.</p>
+</header>
+
+<section class="space-y-3" id="summary"><h2 class="text-2xl font-bold">In one paragraph</h2>
+  <p class="max-w-4xl">First three pieces that touch separate files, side by side: the SDK's analysis declaration, the record's format 2, and the simulated transistor. Then, on those, the core that matches and runs analyses with Compare, the FET analyses plugin, and the experiments that feed it. Then the window: Analyse, Compare and the source card. The guide and a review of the whole branch close it. No step waits for CI: each runs its own tests and <code class="p">pytest --quick</code> locally (under 5 minutes); CI runs once on the pull request, and a CI failure goes to a separate session.</p>
+</section>
+
+<section class="space-y-3" id="who"><h2 class="text-2xl font-bold">Who does what</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Me:</b> each step's contract (<code class="p">/var/tmp/nanoapp-m8/step&lt;N&gt;.md</code>: interfaces, the tests to write first, done-when commands), merging the steps, the Italian, the commits.</li>
+    <li><b>Sonnet implementers:</b> one step each, in a worktree of its own, a status file, tests first; a fresh agent past about 150k tokens.</li>
+    <li><b>Sonnet reviewers:</b> after wave 2 and on the whole branch, read-only, findings to a file.</li>
+    <li><b>You:</b> try the window at the end of wave 3 (Analyse, Compare, a hysteresis plot). Nothing else.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="order"><h2 class="text-2xl font-bold">The order</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>Wave</th><th>Step</th><th>Files</th><th>Spec</th></tr></thead>
+    <tbody>
+      <tr><th>1</th><td><b>1 · SDK: analyses.</b> <code class="p">@analysis</code>, <code class="p">Runs(...)</code>, the input run objects (<code class="p">value</code>, <code class="p">segments</code>), <code class="p">Param(remember="sample")</code>, <code class="p">device</code> fields, <code class="p">Plot(directions=True)</code>, <code class="p">@experiment(analyses=)</code>, manifest <code class="p">sync</code>/<code class="p">check</code> for kind analysis, protocol 4 (<code class="p">start</code> with <code class="p">inputs</code>), the worker's analysis path, <code class="p">testing.run(analysis, runs=[...])</code>, <code class="p">python -m nanoapp_sdk run</code> on a folder of runs.</td><td><code class="p">packages/nanoapp-sdk</code> except <code class="p">testing.py</code>'s simulator</td><td>R3, R4, F3</td></tr>
+      <tr><th>1</th><td><b>2 · Core: record format 2.</b> <code class="p">Record</code>, <code class="p">Bench</code>, <code class="p">Inputs</code> in <code class="p">record.py</code>; the runner writes format 2; format 1 read as bench records; every reader moved to the common part; a test that fails if the writer, table, exporters, tidy, list or search read <code class="p">source</code>.</td><td><code class="p">record.py</code>, <code class="p">runner.py</code>, <code class="p">datafolder.py</code>, <code class="p">table.py</code>, <code class="p">export.py</code>, <code class="p">tidy.py</code>, the app's readers of <code class="p">instruments</code>/<code class="p">roles</code></td><td>R5</td></tr>
+      <tr><th>1</th><td><b>3 · The simulated transistor.</b> Square law above V<sub>th</sub>, exponential below with a set SS, V<sub>th</sub> shifted by sweep direction, gate leakage, n or p type, parameters public; the existing simulator tests keep passing.</td><td><code class="p">nanoapp_sdk/_simfet.py</code>, one hook in <code class="p">testing.SimSourceMeter</code></td><td>F4</td></tr>
+      <tr><th>2</th><td><b>4 · Core: analyses and Compare.</b> Matching from manifests (columns by unit, run counts), reading inputs from Parquet in SI with the chosen columns, running with no bench as a job, <code class="p">samples.json</code> per user, the record's <code class="p">inputs</code> source, links both ways, <code class="p">compare(runs)</code> and its PNG/CSV, directions in the PNG, <code class="p">python -m nanoapp_core analyse</code>.</td><td><code class="p">analyses.py</code>, <code class="p">samples.py</code>, <code class="p">compare.py</code>, <code class="p">runner.py</code>, <code class="p">export.py</code>, <code class="p">cli.py</code></td><td>R1, R2, R4–R8</td></tr>
+      <tr><th>2</th><td><b>5 · fet-analyses.</b> Threshold voltage (V<sub>th</sub>, SS, on/off, g<sub>m</sub>, ΔV<sub>th</sub>, μ when L, W, C<sub>ox</sub> are given), Transconductance and mobility curve, Output resistance, Gate leakage; numpy only; tests against the simulated transistor with the tolerances of R9.</td><td><code class="p">plugins/fet-analyses/</code></td><td>R9, methods</td></tr>
+      <tr><th>2</th><td><b>6 · The experiments.</b> Transfer curve: <code class="p">ig</code>, Sweep back, Cycles, <code class="p">Plot(directions=True)</code> for I<sub>D</sub> and I<sub>G</sub>, column names that analyses pre-pick, <code class="p">analyses=</code>. New <code class="p">output-curve</code> experiment. Manifests synced; shipped in the wheel like the others.</td><td><code class="p">plugins/transfer-curve/</code>, <code class="p">plugins/output-curve/</code>, the wheel list</td><td>R10</td></tr>
+      <tr><th>3</th><td><b>7 · The window.</b> Analyse… (<kbd>A</kbd>): the list, search, suggestions; the analysis form as the run form with column fields and sample fields; Compare (<kbd>C</kbd>); the run view's source card (instruments or input runs) and "Analyses of this run"; the analysis icon; directions in the live plot; Italian.</td><td><code class="p">src/nanoapp</code> bridges and QML</td><td>R1, R2, R6, R7</td></tr>
+      <tr><th>3</th><td><b>8 · Guide, review, as built.</b> "Comparing and analysing runs", "Writing an analysis", English and Italian; a review of the whole branch; the spec's As built.</td><td><code class="p">guide/</code>, specs</td><td>R11</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">Steps 1, 2 and 3 touch separate files and run at once. Step 4 needs 1 (protocol, manifests) and 2 (the record); 5 needs 1 and 3; 6 needs 1 and 3. Step 7 is written against step 4's bridge shapes with fakes, so it may start while 4 finishes. At most four agents at once.</p>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-zebra">
+    <thead><tr><th>#</th><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><th>D1</th><td>Inputs travel as JSON lists inside <code class="p">start</code> (no side files). A worker gets at most the columns the analysis named.</td><td>Simplest; 100 000 points × 3 columns parse in well under 2 s (R4). Revisit only if a test says otherwise.</td></tr>
+      <tr><th>D2</th><td>Column pre-pick: exact name, then case-insensitive name, then the name with <code class="p">_</code> removed, then the last choice for that experiment, then the first column of the unit. Units compared after prefixes are resolved (<code class="p">mA</code> fits <code class="p">"A"</code>).</td><td>Our plugins name columns <code class="p">vg</code>, <code class="p">vds</code>, <code class="p">ids</code>, <code class="p">ig</code>; nothing to tag.</td></tr>
+      <tr><th>D3</th><td><code class="p">Param(remember="sample")</code> values live in <code class="p">samples.json</code> in the user's folder, keyed by sample name then field name; a field's name is its identity across analyses (<code class="p">device.channel_length()</code> is named <code class="p">channel_length</code>).</td><td>Q1: per user.</td></tr>
+      <tr><th>D4</th><td>An analysis's record lands in the project of its first input run, named "&lt;analysis&gt; · &lt;n&gt; runs" (or the run's name for one run), with sample = the inputs' sample when they share one.</td><td>A result belongs where its data is.</td></tr>
+      <tr><th>D5</th><td>Protocol 4 is protocol 3 plus <code class="p">inputs</code> in <code class="p">start</code> and kind <code class="p">analysis</code> in <code class="p">hello</code>; the core accepts 3 and 4.</td><td>Existing plugin environments keep working until they update.</td></tr>
+      <tr><th>D6</th><td><code class="p">r.segments(col)</code> starts a new segment where the sign of the column's step changes, ignoring steps smaller than 1e-9 of the column's range; <code class="p">cycle</code> counts forward segments from 1.</td><td>Robust to repeated points at the turn.</td></tr>
+      <tr><th>D7</th><td>Compare lives in the core (data and PNG/CSV) and the window draws it with the run plot; legend: parameters whose values differ among the runs, else the run names.</td><td>One drawing path for runs, results and comparisons.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-3" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Every requirement R1 to R11 has its test, and each step's tests pass in its own run; <code class="p">pytest --quick</code> passes locally.</li>
+    <li>On the simulated source meter: a transfer curve swept there and back for two cycles at four V<sub>DS</sub>, Compare of the four, Threshold voltage on them with L, W, C<sub>ox</sub> typed once, the numbers within R9's tolerances, all from the window.</li>
+    <li>The pull request is open with auto-merge; CI runs once on it.</li>
+  </ul>
+</section>
+
+<section class="space-y-3" id="built"><h2 class="text-2xl font-bold">As built</h2>
+  <ul class="list-disc pl-5 space-y-1 max-w-4xl">
+    <li>All eight steps done on <code class="p">m8-analyses</code>, each in a worktree of its own with a status file; steps 4 and 7 ran as two contracts each (4a and 4b, 7a and 7b), and an agent that reached its limit was replaced by a fresh one that went on from the status file. The review after wave 2 found issues that were fixed (records need a complete source block, running runs are refused by offers and Compare, <code class="p">samples.json</code> keeps a damaged file); a review of the whole branch follows the guide.</li>
+    <li>Differs from the plan: step 3's simulator became <code class="p">_simfet.FetModel</code> with a smooth join of the square law and the exponential; the transfer curve steps 0.1 V by default, for enough swing. Analyse is <kbd>Shift A</kbd> (<kbd>A</kbd> switches scope); the form stays open with Stop until the result opens; plots reach the window as explicit curves and parts (<code class="p">BuiltPlot</code>'s curve feed); the core's <code class="p">RunSummary.kind</code> gives the list row its analysis icon. Protocol 3 and record format 1 are not read at all (D5 narrowed: the core accepts protocol 4 only), since nothing was released.</li>
+    <li>Beyond the plan: the function is called once for each set of runs whose sample fields agree (D3 extended), <code class="p">start</code>'s inputs carry <code class="p">"fields"</code>, and a <b>Compare</b> button sits beside <b>Analyse…</b>. Step 8 also fixed a test that staged the plugins into the real <code class="p">src/nanoapp/packages</code> (<code class="p">test_the_build_writes_the_base_url_it_is_given</code> built the checkout itself), which made <code class="p">test_bridges_register</code> fail on the next run; and the guide's own Python is run by <code class="p">tests/test_guide_snippets.py</code>.</li>
+    <li>Left for later: the spec's list under "Not in this milestone", the maps of M8.1, Parquet in the SDK's <code class="p">run --runs</code>, and trying the done-when flow in the window by hand. The pull request is not open yet; CI has not run.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

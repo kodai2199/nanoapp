@@ -108,7 +108,7 @@ ALLOWED: list[Allowed] = [
         "GitHub Actions `concurrency: group`",
     ),
     Allowed(
-        r"^(tests/test_guide\.py|tests/test_packaging\.py|tests/test_install_scripts\.py|tests/test_selftest\.py|packages/nanoapp-core/tests/test_updates_handover\.py|\.github/workflows/ci\.yml)$",
+        r"^(tests/test_guide\.py|tests/test_packaging\.py|tests/test_install_scripts\.py|tests/test_selftest\.py|packages/nanoapp-core/tests/test_updates_handover\.py|packages/nanoapp-core/tests/test_analyses_real\.py|\.github/workflows/ci\.yml)$",
         r"xdist_group|loadgroup|`--dist loadgroup`",
         "pytest-xdist's own words: `xdist_group` and `--dist loadgroup` keep tests on one worker",
     ),
@@ -177,8 +177,8 @@ ALLOWED: list[Allowed] = [
     # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
     # project sense of the word.
     Allowed(
-        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|__init__)\.py|public_names\.txt|"
-        r"tests/test_(params|settings|file_param|group_folded)\.py)$",
+        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|device|__init__)\.py|public_names\.txt|"
+        r"tests/test_(params|settings|file_param|group_folded|analysis_decl)\.py)$",
         r"(?i)group",
         "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
     ),
@@ -191,6 +191,11 @@ ALLOWED: list[Allowed] = [
         r"^packages/nanoapp-core/tests/plugins/lockin-sweep/(lockin_sweep\.py|pyproject\.toml)$",
         r"\bgroup\s*=",
         "a test plugin's parameter group: `Param(group=...)` and the manifest key `group` (M6.4 F10)",
+    ),
+    Allowed(
+        r"^plugins/fet-analyses/pyproject\.toml$",
+        r"\bgroup\s*=",
+        "the device fields' parameter group in the generated manifest: the key `group` (M6.4 F10)",
     ),
     Allowed(
         r"^packages/nanoapp-core/tests/test_lockin_sweep_labels\.py$",
@@ -206,6 +211,16 @@ ALLOWED: list[Allowed] = [
         r"^src/nanoapp/bridges/run\.py$",
         r"(?i)\bgroups?\b|_groups?\b|_group_name",
         "the form's parameter groups and the key `group` the Run bridge sends to QML (M6.4 F10)",
+    ),
+    Allowed(
+        r"^src/nanoapp/bridges/analyses\.py$",
+        r"(?i)\bgroups?\b|_groups?\b",
+        "the form's parameter groups, which the analysis form takes from the Run bridge (M8)",
+    ),
+    Allowed(
+        r"^src/nanoapp/qml/NanoApp/Screens/AnalyseForm\.qml$",
+        r"(?i)\bgroups?\b",
+        "the form's parameter groups, which the analysis form passes on from `Analyses.formFor` (M8)",
     ),
     Allowed(
         r"^src/nanoapp/bridges/experiments\.py$",

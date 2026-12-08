@@ -1,6 +1,6 @@
 """The form and confirm calls through the experiment's own worker (M6.4 D4, F5, F9, R6):
 problems on the right fields, the layout's columns, an author's check that raises or hangs,
-the protocol 2 fallback, worker reuse and no process left behind. Real test plugins."""
+the worker reuse and no process left behind. Real test plugins."""
 
 import hashlib
 import importlib.util
@@ -24,7 +24,6 @@ alive = rigs.alive
 FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
-OLD = "sdk05:old_sweep:old_sweep"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 INNER = {"use": "inner", "start": 0.0, "stop": 1.0, "points": 3}
@@ -285,16 +284,6 @@ def test_a_changed_environment_gets_a_new_worker(make, monkeypatch):
     monkeypatch.setattr(environments, "_fingerprint", lambda folder: "changed")
     assert check.form(request).ok
     assert check.pids() != [pid] and len(check.pids()) == 1
-
-
-def test_a_protocol_2_plugin_has_the_manifests_layout_and_no_confirm_lines(make):
-    check = make({"gate": ["sim:a"]})
-    request = Request(OLD, {"stop": 1.0})
-    form = check.form(request)
-    assert form.ok and form.problems == ()
-    assert [c["name"] for c in form.layout["columns"]] == ["vg", "i"]
-    assert check.confirm(request).lines == ()
-    assert check.form(Request(OLD, {"stop": "x"})).problems[0]["code"] == "not-a-number"
 
 
 def test_unknown_experiments_are_a_problem_not_a_crash(make):

@@ -746,8 +746,8 @@ def test_the_example_bench_runs_the_transfer_curve(env):
     assert code == 0, err
     header, points = rows(out)
     assert header.split()[0] == "vg"
-    assert len(points) == 81  # -20 V to 20 V in steps of 0.5 V
-    assert "done: 81 points" in err
+    assert len(points) == 401  # -20 V to 20 V in steps of 0.1 V
+    assert "done: 401 points" in err
 
 
 # how a run ended, and the exit code
@@ -831,7 +831,12 @@ def test_the_roadmap_example_saves_shows_exports_and_lists_the_transfer_curve(
     assert "vds" in folder.name  # the experiment lists vds for the name
     assert str(folder) in out
     exported = sorted(p.suffix for p in (folder / "exports").iterdir())
-    assert exported == [".csv", ".png"]  # the settings's default
+    assert exported == [
+        ".csv",
+        ".png",
+        ".png",
+        ".png",
+    ]  # the default: one image per plot
     assert all(str(p) in out for p in (folder / "exports").iterdir())
 
     code, out, err = cli_run(env, "show", folder)
@@ -1215,7 +1220,7 @@ def test_export_prints_every_file_written(env, tmp_path):
         (["show", "{tmp}"], "not a run"),
         (["export", "{tmp}", "--to", "csv"], "not a run"),
         (["export", "{run}", "--to", "docx"], "docx"),
-        (["show", "{newer}"], "newer"),
+        (["show", "{other}"], "another development version"),
         (["runs", "--data", "{tmp}", "--to", "docx", "--out", "x"], "docx"),
     ],
 )
@@ -1223,12 +1228,12 @@ def test_show_export_and_runs_errors_are_one_plain_line_and_exit_1(
     env, tmp_path, argv, words
 ):
     folder, _, _ = saved_run(env, tmp_path)
-    newer = tmp_path / "newer"
-    newer.mkdir()
+    other = tmp_path / "other"
+    other.mkdir()
     record = read_json(folder / RUN_FILE)
     record["format"] = 99
-    (newer / RUN_FILE).write_text(json.dumps(record), encoding="utf-8")
-    values = {"tmp": tmp_path / "plain", "run": folder, "newer": newer}
+    (other / RUN_FILE).write_text(json.dumps(record), encoding="utf-8")
+    values = {"tmp": tmp_path / "plain", "run": folder, "other": other}
     values["tmp"].mkdir()
     argv = [a.format(**values) for a in argv]
     code, out, err = cli_run(env, *argv)

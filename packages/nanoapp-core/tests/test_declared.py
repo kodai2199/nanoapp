@@ -1,4 +1,4 @@
-"""declared.py: one shape for a manifest block of format 1 and of format 2."""
+"""declared.py: one shape for a plugin's manifest block, whatever its kind of entry."""
 
 import pytest
 from nanoapp_sdk import kinds as sdk_kinds
@@ -37,18 +37,7 @@ def _driver2(**extra):
     return block
 
 
-def test_format_of_defaults_to_one():
-    assert declared.format_of({"kind": "driver"}) == 1
-    assert declared.format_of({"format": 2}) == 2
-
-
-@pytest.mark.parametrize("value", [3, 0, "2", True, None])
-def test_format_of_refuses_other_numbers(value):
-    with pytest.raises(ValueError, match="format"):
-        declared.format_of({"format": value})
-
-
-def test_driver_format_2_reads_kinds_and_channels():
+def test_driver_reads_kinds_and_channels():
     decl = declared.driver_decl(_driver2())
     assert list(decl.kinds) == ["SourceMeter", "LockIn"]
     assert decl.channels == {"a": ("SourceMeter", "LockIn"), "b": ("SourceMeter",)}
@@ -63,23 +52,6 @@ def test_driver_format_2_reads_kinds_and_channels():
     assert lockin.level == "frequency"
     assert lockin.whole_instrument is False
     assert decl.kinds["SourceMeter"].bound == "max_voltage"
-
-
-def test_driver_format_1_uses_the_sdk_kinds():
-    block = {
-        "entry": "m:D",
-        "kind": "driver",
-        "kinds": ["SourceMeter", "Odd"],
-        "channels": ["a", "b"],
-    }
-    decl = declared.driver_decl(block)
-    assert list(decl.kinds) == ["SourceMeter", "Odd"]
-    assert decl.kinds["SourceMeter"].setting == ("voltage", "V", "set_voltage")
-    assert decl.kinds["Odd"] == declared.KindDecl.named("Odd")
-    assert decl.channels == {
-        "a": ("SourceMeter", "Odd"),
-        "b": ("SourceMeter", "Odd"),
-    }
 
 
 def test_driver_without_kinds_or_channels():
@@ -136,7 +108,7 @@ def test_plays_with_per_channel_kinds_and_no_channel():
     assert decl.plays(None, "LockIn", []) is None
 
 
-def test_role_decls_format_2_fills_defaults():
+def test_role_decls_fills_defaults():
     block = {
         "entry": "m:e",
         "kind": "experiment",
@@ -168,20 +140,6 @@ def test_role_decls_format_2_fills_defaults():
     assert (lock.label, lock.help) == ("Lock", "h")
 
 
-def test_role_decls_format_1_takes_methods_from_the_sdk():
-    block = {
-        "entry": "m:e",
-        "kind": "experiment",
-        "roles": [
-            {"name": "out", "kind": "SourceMeter"},
-            {"name": "x", "kind": "Odd"},
-        ],
-    }
-    out, odd = declared.role_decls(block)
-    assert out.methods == tuple(sdk_kinds.SourceMeter.methods)
-    assert odd.methods == ()
-
-
 @pytest.mark.parametrize(
     "role, field",
     [
@@ -210,7 +168,7 @@ def test_sdk_kind_label_gives_the_label_of_a_shipped_kind_else_none():
 
 
 def driver_plugins(tmp_path, kinds):
-    """A found driver plugin declaring `kinds` (format 2), written into `tmp_path`."""
+    """A found driver plugin declaring `kinds`, written into `tmp_path`."""
     block = {
         "entry": "drv:Drv",
         "kind": "driver",

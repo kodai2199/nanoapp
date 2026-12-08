@@ -20,8 +20,15 @@ RunPickSetting 1.0 RunPickSetting.qml
 RunDetailsCard 1.0 RunDetailsCard.qml
 EditDetailsSheet 1.0 EditDetailsSheet.qml
 MoveRunsSheet 1.0 MoveRunsSheet.qml
+AnalyseSheet 1.0 AnalyseSheet.qml
+AnalyseForm 1.0 AnalyseForm.qml
 RunInstrumentsCard 1.0 RunInstrumentsCard.qml
+RunInputsCard 1.0 RunInputsCard.qml
+RunAnalysesCard 1.0 RunAnalysesCard.qml
+RunSourceCard 1.0 RunSourceCard.qml
 RunPlotCard 1.0 RunPlotCard.qml
+ComparePlotCard 1.0 ComparePlotCard.qml
+CompareView 1.0 CompareView.qml
 RunLogCard 1.0 RunLogCard.qml
 QueueCard 1.0 QueueCard.qml
 QueueTelling 1.0 QueueTelling.qml
@@ -53,6 +60,7 @@ BenchChannelRows 1.0 BenchChannelRows.qml
 singleton Messages 1.0 Messages.qml
 singleton BenchWords 1.0 BenchWords.qml
 singleton RunWords 1.0 RunWords.qml
+singleton AnalyseWords 1.0 AnalyseWords.qml
 singleton OverviewWords 1.0 OverviewWords.qml
 OverviewCard 1.0 OverviewCard.qml
 singleton ExperimentWords 1.0 ExperimentWords.qml

@@ -61,6 +61,188 @@
     </message>
 </context>
 <context>
+    <name>AnalyseForm</name>
+    <message numerus="yes">
+        <source>%1 · %n run(s)</source>
+        <translation>
+            <numerusform>%1 · %n&#xa0;misura</numerusform>
+            <numerusform>%1 · %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Colonne</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nessuna</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Sample %1</source>
+        <translation>Campione %1</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Analysing…</source>
+        <translation>Analisi in corso…</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Avvia</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseSheet</name>
+    <message>
+        <source>Suggested</source>
+        <translation>Suggerite</translation>
+    </message>
+    <message numerus="yes">
+        <source>Analyse %n run(s)</source>
+        <translation>
+            <numerusform>Analizza %n&#xa0;misura</numerusform>
+            <numerusform>Analizza %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search the analyses</source>
+        <translation>Cerca tra le analisi</translation>
+    </message>
+    <message>
+        <source>Clear the search</source>
+        <translation>Svuota la ricerca</translation>
+    </message>
+    <message>
+        <source>Analyses</source>
+        <translation>Analisi</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more</source>
+        <translation>
+            <numerusform>%n&#xa0;altra</numerusform>
+            <numerusform>%n&#xa0;altre</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Show %n more</source>
+        <translation>
+            <numerusform>Mostra %n&#xa0;altra</numerusform>
+            <numerusform>Mostra %n&#xa0;altre</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No analysis is installed.</source>
+        <translation>Nessuna analisi è installata.</translation>
+    </message>
+    <message>
+        <source>No analysis matches “%1”.</source>
+        <translation>Nessuna analisi corrisponde a «%1».</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseWords</name>
+    <message numerus="yes">
+        <source>needs at least %n run(s)</source>
+        <translation>
+            <numerusform>richiede almeno %n&#xa0;misura</numerusform>
+            <numerusform>richiede almeno %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>takes at most %n run(s)</source>
+        <translation>
+            <numerusform>accetta al massimo %n&#xa0;misura</numerusform>
+            <numerusform>accetta al massimo %n&#xa0;misure</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>needs a column in %1 for “%2”</source>
+        <translation>richiede una colonna in %1 per «%2»</translation>
+    </message>
+    <message>
+        <source>needs a column without unit for “%1”</source>
+        <translation>richiede una colonna senza unità per «%1»</translation>
+    </message>
+    <message>
+        <source>does not fit these runs</source>
+        <translation>non si adatta a queste misure</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more need columns these runs lack</source>
+        <translation>
+            <numerusform>%n&#xa0;altra richiede colonne che queste misure non hanno</numerusform>
+            <numerusform>%n&#xa0;altre richiedono colonne che queste misure non hanno</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>One of the runs is not there any more.</source>
+        <translation>Una delle misure non c’è più.</translation>
+    </message>
+    <message>
+        <source>This analysis does not fit these runs.</source>
+        <translation>Questa analisi non si adatta a queste misure.</translation>
+    </message>
+    <message>
+        <source>A field of the form is not right.</source>
+        <translation>Un campo del modulo non è corretto.</translation>
+    </message>
+    <message>
+        <source>An analysis is running: wait for it to end.</source>
+        <translation>Un’analisi è in corso: aspetta che finisca.</translation>
+    </message>
+    <message>
+        <source>The analysis could not start.</source>
+        <translation>L’analisi non è potuta partire.</translation>
+    </message>
+    <message>
+        <source>The analysis was stopped before it began.</source>
+        <translation>L’analisi è stata fermata prima di iniziare.</translation>
+    </message>
+    <message>
+        <source>The project folder cannot be written to.</source>
+        <translation>Non si può scrivere nella cartella del progetto.</translation>
+    </message>
+    <message>
+        <source>The system said: %1</source>
+        <translation>Il sistema ha risposto: %1</translation>
+    </message>
+    <message>
+        <source>The system refused.</source>
+        <translation>Il sistema ha rifiutato.</translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp.</source>
+        <translation>Qualcosa è andato storto dentro NanoApp.</translation>
+    </message>
+    <message>
+        <source>The analysis failed: %1</source>
+        <translation>L’analisi è fallita: %1</translation>
+    </message>
+    <message>
+        <source>choose a column</source>
+        <translation>scegli una colonna</translation>
+    </message>
+    <message>
+        <source>not a column of these runs</source>
+        <translation>non è una colonna di queste misure</translation>
+    </message>
+</context>
+<context>
     <name>AppLegend</name>
     <message>
         <source>Curves</source>
@@ -1054,6 +1236,64 @@
     <message>
         <source>%1: could not search</source>
         <translation>%1: ricerca non riuscita</translation>
+    </message>
+</context>
+<context>
+    <name>ComparePlotCard</name>
+    <message>
+        <source>Y axis</source>
+        <translation>Asse y</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Lineare</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>No points were saved</source>
+        <translation>Non è stato salvato nessun punto</translation>
+    </message>
+</context>
+<context>
+    <name>CompareView</name>
+    <message>
+        <source>Runs</source>
+        <translation>Misure</translation>
+    </message>
+    <message>
+        <source>Compare · %1 runs</source>
+        <translation>Confronto · %1 misure</translation>
+    </message>
+    <message>
+        <source>Compare runs</source>
+        <translation>Confronta misure</translation>
+    </message>
+    <message>
+        <source>All runs</source>
+        <translation>Tutte le misure</translation>
+    </message>
+    <message>
+        <source>Export PNG</source>
+        <translation>Esporta PNG</translation>
+    </message>
+    <message>
+        <source>Export CSV</source>
+        <translation>Esporta CSV</translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>Reading the runs…</source>
+        <translation>Lettura delle misure…</translation>
+    </message>
+    <message>
+        <source>These runs have no plot in common.</source>
+        <translation>Queste misure non hanno nessun grafico in comune.</translation>
     </message>
 </context>
 <context>
@@ -4081,6 +4321,17 @@
     </message>
 </context>
 <context>
+    <name>RunAnalysesCard</name>
+    <message>
+        <source>Analyses of this run</source>
+        <translation>Analisi di questa misura</translation>
+    </message>
+    <message>
+        <source>and %1 more</source>
+        <translation>e altre %1</translation>
+    </message>
+</context>
+<context>
     <name>RunBar</name>
     <message>
         <source>%1 · %2</source>
@@ -4174,6 +4425,25 @@
     <message>
         <source>Show more</source>
         <translation>Mostra altro</translation>
+    </message>
+</context>
+<context>
+    <name>RunInputsCard</name>
+    <message>
+        <source>Input runs</source>
+        <translation>Misure in ingresso</translation>
+    </message>
+    <message>
+        <source>No input run is recorded</source>
+        <translation>Nessuna misura in ingresso registrata</translation>
+    </message>
+    <message>
+        <source>In the trash</source>
+        <translation>Nel cestino</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>Non trovata</translation>
     </message>
 </context>
 <context>
@@ -4316,6 +4586,10 @@
     <message>
         <source>Show in the file manager</source>
         <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation>Analizza…</translation>
     </message>
     <message>
         <source>Edit details…</source>
@@ -4514,6 +4788,14 @@
         <translation>esportare l&apos;elenco</translation>
     </message>
     <message>
+        <source>compare the runs</source>
+        <translation>confrontare le misure</translation>
+    </message>
+    <message>
+        <source>export the comparison</source>
+        <translation>esportare il confronto</translation>
+    </message>
+    <message>
         <source>show it in the file manager</source>
         <translation>mostrarla nel gestore file</translation>
     </message>
@@ -4550,8 +4832,8 @@
         <translation>i suoi dati non si possono leggere</translation>
     </message>
     <message>
-        <source>it was written by a newer NanoApp</source>
-        <translation>è stata scritta da una versione più recente di NanoApp</translation>
+        <source>it was written by another development version of NanoApp</source>
+        <translation>è stata scritta da un&apos;altra versione di sviluppo di NanoApp</translation>
     </message>
     <message>
         <source>it is still being measured</source>
@@ -4582,12 +4864,28 @@
         <translation>il sistema ha rifiutato</translation>
     </message>
     <message>
+        <source>at least two runs are needed</source>
+        <translation>servono almeno due misure</translation>
+    </message>
+    <message>
+        <source>no runs are compared yet</source>
+        <translation>nessuna misura è ancora confrontata</translation>
+    </message>
+    <message>
         <source>that format is not known</source>
         <translation>formato non riconosciuto</translation>
     </message>
     <message>
         <source>this project does not offer its experiment</source>
         <translation>questo progetto non offre il suo esperimento</translation>
+    </message>
+    <message>
+        <source>these runs have no plot in common</source>
+        <translation>queste misure non hanno nessun grafico in comune</translation>
+    </message>
+    <message>
+        <source>it is being written</source>
+        <translation>è in corso di scrittura</translation>
     </message>
     <message>
         <source>something went wrong inside NanoApp</source>
@@ -4606,8 +4904,8 @@
         <translation>I dati della misura non si possono leggere.</translation>
     </message>
     <message>
-        <source>The run was written by a newer NanoApp.</source>
-        <translation>La misura è stata scritta da una versione più recente di NanoApp.</translation>
+        <source>The run was written by another development version of NanoApp.</source>
+        <translation>La misura è stata scritta da un&apos;altra versione di sviluppo di NanoApp.</translation>
     </message>
     <message>
         <source>The folder cannot be written to.</source>
@@ -4656,6 +4954,18 @@
     <message>
         <source>Something went wrong inside NanoApp.</source>
         <translation>Qualcosa è andato storto dentro NanoApp.</translation>
+    </message>
+    <message>
+        <source>%1 in %2 and in %3</source>
+        <translation>%1 in %2 e in %3</translation>
+    </message>
+    <message>
+        <source>no unit</source>
+        <translation>senza unità</translation>
+    </message>
+    <message>
+        <source>Plot %1 against %2 left out: not the same quantity (%3).</source>
+        <translation>Grafico %1 contro %2 escluso: non è la stessa grandezza (%3).</translation>
     </message>
     <message>
         <source>Could not %1: %2.</source>
@@ -4826,8 +5136,28 @@
         <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
+        <source>analyse</source>
+        <translation>analizza</translation>
+    </message>
+    <message>
+        <source>compare</source>
+        <translation>confronta</translation>
+    </message>
+    <message>
         <source>Not in this project</source>
         <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation>Analizza…</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Confronta</translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
+        <translation>Scegli due o più misure</translation>
     </message>
     <message>
         <source>Del moves the selected runs to the trash</source>

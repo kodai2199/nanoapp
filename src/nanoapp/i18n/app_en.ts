@@ -53,10 +53,192 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseForm</name>
+    <message numerus="yes">
+        <source>%1 · %n run(s)</source>
+        <translation>
+            <numerusform>%1 · %n run</numerusform>
+            <numerusform>%1 · %n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Columns</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Settings</translation>
+    </message>
+    <message>
+        <source>Sample %1</source>
+        <translation>Sample %1</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stop</translation>
+    </message>
+    <message>
+        <source>Analysing…</source>
+        <translation>Analysing…</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseSheet</name>
+    <message>
+        <source>Suggested</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Analyse %n run(s)</source>
+        <translation>
+            <numerusform>Analyse %n run</numerusform>
+            <numerusform>Analyse %n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search the analyses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear the search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more</source>
+        <translation>
+            <numerusform>%n more</numerusform>
+            <numerusform>%n more</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Show %n more</source>
+        <translation>
+            <numerusform>Show %n more</numerusform>
+            <numerusform>Show %n more</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No analysis is installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No analysis matches “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>AnalyseWords</name>
+    <message numerus="yes">
+        <source>needs at least %n run(s)</source>
+        <translation>
+            <numerusform>needs at least %n run</numerusform>
+            <numerusform>needs at least %n runs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>takes at most %n run(s)</source>
+        <translation>
+            <numerusform>takes at most %n run</numerusform>
+            <numerusform>takes at most %n runs</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>needs a column in %1 for “%2”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>needs a column without unit for “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>does not fit these runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more need columns these runs lack</source>
+        <translation>
+            <numerusform>%n more needs columns these runs lack</numerusform>
+            <numerusform>%n more need columns these runs lack</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>One of the runs is not there any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This analysis does not fit these runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A field of the form is not right.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An analysis is running: wait for it to end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The analysis could not start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The analysis was stopped before it began.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project folder cannot be written to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system said: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong inside NanoApp.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The analysis failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>choose a column</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not a column of these runs</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -250,7 +432,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Start</source>
@@ -261,7 +443,7 @@
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">None</translation>
     </message>
     <message>
         <source>Take %1 off</source>
@@ -305,7 +487,7 @@
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Stop</translation>
     </message>
     <message>
         <source>Set</source>
@@ -1057,6 +1239,64 @@
     </message>
 </context>
 <context>
+    <name>ComparePlotCard</name>
+    <message>
+        <source>Y axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation type="unfinished">Linear</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation type="unfinished">Log</translation>
+    </message>
+    <message>
+        <source>No points were saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CompareView</name>
+    <message>
+        <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare · %1 runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading the runs…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These runs have no plot in common.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>EditDetailsSheet</name>
     <message>
         <source>Edit details</source>
@@ -1076,7 +1316,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Save</source>
@@ -1147,7 +1387,7 @@
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Start</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -1159,7 +1399,7 @@
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Stop</translation>
     </message>
     <message>
         <source>Stop: outputs go to zero</source>
@@ -1412,7 +1652,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1568,7 +1808,7 @@
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">None</translation>
     </message>
     <message>
         <source>At the end</source>
@@ -2813,7 +3053,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -2945,7 +3185,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Create</source>
@@ -3079,14 +3319,14 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
 </context>
 <context>
     <name>InstrumentFieldDialog</name>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
 </context>
 <context>
@@ -3403,7 +3643,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Find a user, a project, a run or a command</source>
@@ -3439,7 +3679,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
 </context>
 <context>
@@ -3676,7 +3916,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Move</source>
@@ -3749,7 +3989,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
     <message>
         <source>Help</source>
@@ -3788,7 +4028,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Create</source>
@@ -3811,7 +4051,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Create</source>
@@ -3834,7 +4074,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Set limits</source>
@@ -4073,10 +4313,21 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Rename</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunAnalysesCard</name>
+    <message>
+        <source>Analyses of this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>and %1 more</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4104,7 +4355,7 @@
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Stop</translation>
     </message>
 </context>
 <context>
@@ -4173,6 +4424,25 @@
     </message>
     <message>
         <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunInputsCard</name>
+    <message>
+        <source>Input runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No input run is recorded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not found</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4315,6 +4585,10 @@
     </message>
     <message>
         <source>Show in the file manager</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4514,6 +4788,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>compare the runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>export the comparison</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>show it in the file manager</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4550,7 +4832,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>it was written by a newer NanoApp</source>
+        <source>it was written by another development version of NanoApp</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4582,11 +4864,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>at least two runs are needed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no runs are compared yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>that format is not known</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>this project does not offer its experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>these runs have no plot in common</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>it is being written</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4606,7 +4904,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The run was written by a newer NanoApp.</source>
+        <source>The run was written by another development version of NanoApp.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4655,6 +4953,18 @@
     </message>
     <message>
         <source>Something went wrong inside NanoApp.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 in %2 and in %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plot %1 against %2 left out: not the same quantity (%3).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4826,7 +5136,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>analyse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>compare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not in this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4938,7 +5268,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
 </context>
 <context>
@@ -4972,7 +5302,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Add</source>
@@ -5160,7 +5490,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Add</source>
@@ -5225,7 +5555,7 @@
     <name>SettingsSheet</name>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
     <message>
         <source>Close</source>
@@ -5781,7 +6111,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
     <message>
         <source>Clear the filter</source>
@@ -5928,7 +6258,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
     <message>
         <source>Close</source>

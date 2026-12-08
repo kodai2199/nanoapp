@@ -309,6 +309,26 @@ jobs:
         working-directory: plugins/iv-curve
         run: uv run --locked --python ${{ matrix.python }} pytest
 
+      # The output curve, the transfer curve's partner, tested the same way.
+      - name: Build output curve's own environment
+        working-directory: plugins/output-curve
+        run: uv sync --locked --python ${{ matrix.python }}
+      - name: Output curve's manifest matches
+        working-directory: plugins/output-curve
+        run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
+      - name: Output curve tests
+        working-directory: plugins/output-curve
+        run: uv run --locked --python ${{ matrix.python }} pytest
+      # The FET analyses plugin (numpy), tested the same way.
+      - name: Build FET analyses' own environment
+        working-directory: plugins/fet-analyses
+        run: uv sync --locked --python ${{ matrix.python }}
+      - name: FET analyses' manifest matches
+        working-directory: plugins/fet-analyses
+        run: uv run --locked --python ${{ matrix.python }} python -m nanoapp_sdk check
+      - name: FET analyses tests
+        working-directory: plugins/fet-analyses
+        run: uv run --locked --python ${{ matrix.python }} pytest
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -376,9 +396,9 @@ jobs:
           uv run python -m zipfile -l release-files/nanoapp-*.whl > wheel-files.txt
           grep -F 'nanoapp/guide/en/index.html' wheel-files.txt
           grep -F 'nanoapp/guide/it/use/bench.html' wheel-files.txt
-      - name: Wheel holds the four plugins, the SDK and the licence
+      - name: Wheel holds the plugins, the SDK and the licence
         run: |
-          for plugin in iv-curve sim-lock-in sim-source-meter transfer-curve; do
+          for plugin in fet-analyses iv-curve output-curve sim-lock-in sim-source-meter transfer-curve; do
             grep -F "nanoapp/plugins/$plugin/pyproject.toml" wheel-files.txt
             grep -F "nanoapp/plugins/$plugin/uv.lock" wheel-files.txt
             grep -F "nanoapp/plugins/$plugin/LICENSE" wheel-files.txt
@@ -458,11 +478,10 @@ jobs:
         run: |
           uv sync --locked
           uv run python scripts/build_release.py --out "$WHEELS_THIS"
-      # The base may predate the build script and shipped plugins: plain wheels will do, the update
-      # check needs a working base only.
+      # The base is built like this commit: the update check needs a working base.
       - name: Build the wheels of the base
         shell: bash
-        run: uv run python scripts/build_release.py --root "$RUNNER_TEMP/base" --plain --out "$WHEELS_BASE"
+        run: uv run python scripts/build_release.py --root "$RUNNER_TEMP/base" --out "$WHEELS_BASE"
       # uv is taken off the script's PATH, so the script installs uv itself (R1).
       - name: The script, on a machine with no uv (R1)
         shell: bash

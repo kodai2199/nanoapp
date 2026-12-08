@@ -1,0 +1,87 @@
+[project]
+name = "means"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk"]
+
+# test plugin: analyses of finished runs (a mean per run, one that breaks, one that is slow).
+# No dev group, so its environment needs no network.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
+
+[tool.nanoapp]
+entries = ["means:mean", "means:lengths", "means:breaks", "means:slow", "means:crashes"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "means:mean"
+kind = "analysis"
+format = 2
+name = { en = "Mean current", it = "Corrente media" }
+runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
+columns = [
+  { name = "run", unit = "" },
+  { name = "sample", unit = "" },
+  { name = "mean", unit = "A" },
+  { name = "vds", unit = "V" },
+]
+plots = [["run", "mean"]]
+parameters = [
+  { name = "scale", type = "float", default = 1.0, min = 0.0 },
+  { name = "length", type = "float", unit = "m", optional = true, remember = "sample" },
+]
+
+[[tool.nanoapp.declared]]
+entry = "means:lengths"
+kind = "analysis"
+format = 2
+name = "Lengths"
+runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A" } }
+columns = [
+  { name = "run", unit = "" },
+  { name = "length", unit = "m" },
+]
+plots = []
+parameters = [
+  { name = "length", type = "float", unit = "m", optional = true, remember = "sample" },
+]
+
+[[tool.nanoapp.declared]]
+entry = "means:breaks"
+kind = "analysis"
+format = 2
+name = "Breaks"
+runs = { argument = "runs", min = 1, columns = { vg = "V" } }
+columns = [
+  { name = "x", unit = "" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "means:slow"
+kind = "analysis"
+format = 2
+name = "Slow"
+runs = { argument = "runs", min = 1, columns = { vg = "V" } }
+columns = [
+  { name = "n", unit = "" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "means:crashes"
+kind = "analysis"
+format = 2
+name = "Crashes"
+runs = { argument = "runs", min = 1, columns = { vg = "V" } }
+columns = [
+  { name = "x", unit = "" },
+]
+plots = []
+parameters = []
+# <<< nanoapp

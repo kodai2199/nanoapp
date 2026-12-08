@@ -34,7 +34,7 @@ from nanoapp_core.live import (
     ZeroView,
 )
 from nanoapp_core.names import SystemFolders
-from nanoapp_core.record import write_json
+from nanoapp_core.record import RECORD_FORMAT, write_json
 
 
 @dataclass
@@ -52,7 +52,15 @@ class Set:
 def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
     """A run folder: just a ``run.json`` with a start time, as the core reads it."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / "run.json", {"format": 1, "started": started, "state": "done"})
+    write_json(
+        folder / "run.json",
+        {
+            "format": RECORD_FORMAT,
+            "source": {"bench": {}},
+            "started": started,
+            "state": "done",
+        },
+    )
     return folder
 
 

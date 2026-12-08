@@ -537,6 +537,9 @@ def _say(name: str, parts: tuple[str, str]) -> str:
 
 # --- several curves on one pair of axes (M6.4, D9) ---------------------------------------------------
 
+_SAME = (
+    1e-9  # relative: a step this small is no step (as the SDK's `InputRun.segments`)
+)
 MAX_CURVES = 24  # a family past this many curves folds the rest into one "others" curve
 _OTHERS = object()  # the key of that curve
 
@@ -552,9 +555,30 @@ def _number_text(value: object) -> str:
 
 
 class _Curve:
-    def __init__(self, key: object, feed: PlotFeed, y: str, colour: int) -> None:
+    """One drawn line. A curve that is drawn there and back is several of them (`parts`, the first is
+    the curve itself, the one with the legend entry): forward ones solid, backward ones dashed."""
+
+    def __init__(
+        self,
+        key: object,
+        feed: PlotFeed,
+        y: str,
+        colour: int,
+        *,
+        legend: bool = True,
+        dashed: bool = False,
+        cycle: int = 1,
+        text: str | None = None,
+    ) -> None:
         self.key, self.feed, self.y, self.colour = key, feed, y, colour
+        self.legend, self.dashed, self.cycle, self.text = legend, dashed, cycle, text
         self.distinct: set[object] = set()  # "others": the values folded into it
+        self.parts: list[_Curve] = [self]
+        # where a curve that arrives point by point turns (see `CurvesFeed._put`)
+        self.last: tuple[float, float] | None = None
+        self.sign = 0
+        self.cycles = 1
+        self.span = (math.inf, -math.inf)
 
 
 class CurvesFeed(QObject):
@@ -565,7 +589,13 @@ class CurvesFeed(QObject):
     `feed` is the first curve's (an empty one before any arrives); `series()` lists them as
     `{name, label, unit, colour, feed, value, others, count}` (`colour` is the index of the curve,
     -1 for "others"; `value` is the `by` value, None for a y column; `count` is how many values
-    "others" holds). `seriesChanged` follows a curve appearing.
+    "others" holds); each also says `legend` (False for the later parts of a curve drawn there and
+    back), `dashed` (a backward part) and `cycle` (1, 2 ...: the shade). `seriesChanged` follows a
+    curve or a part appearing.
+
+    With `directions` a curve that arrives point by point is cut where x turns round (as the SDK cuts a
+    run, `InputRun.segments`): forward parts solid, backward ones dashed, a cycle after the other. With
+    `explicit` no curve is made from the columns: `add_run` gives each one, parts and all (Compare).
     """
 
     seriesChanged = Signal()
@@ -580,9 +610,14 @@ class CurvesFeed(QObject):
         label: Callable[[str], str] | None = None,
         units: Mapping[str, str] | None = None,
         parent: QObject | None = None,
+        *,
+        directions: bool = False,
+        explicit: bool = False,
     ) -> None:
         super().__init__(parent)
         self.x, self.ys, self.by = x, list(ys), by
+        self.directions = directions
+        self._dirty = False  # a part appeared, or changed how it is drawn
         self._log = (log_x, log_y)
         self._label = label or (lambda name: name)
         self._units: Mapping[str, str] = units or {}
@@ -593,7 +628,7 @@ class CurvesFeed(QObject):
         self._spare: PlotFeed | None = self._new_feed(
             self.ys[0]
         )  # the first curve's, ready
-        if by is None:
+        if by is None and not explicit:
             for y in self.ys:
                 self._add(y, y)
 
@@ -627,13 +662,69 @@ class CurvesFeed(QObject):
             feed._axis_y = (names, units.pop() if len(units) == 1 else "")
         feed.axesChanged.emit()
 
-    def _add(self, key: object, y: str) -> _Curve:
+    def _add(self, key: object, y: str, text: str | None = None) -> _Curve:
         feed = self._spare or self._new_feed(y)
         self._name(feed, y)
-        curve = _Curve(key, feed, y, -1 if key is _OTHERS else len(self._curves))
+        shown = sum(1 for c in self._curves if c.legend)
+        curve = _Curve(key, feed, y, -1 if key is _OTHERS else shown, text=text)
         self._curves.append(curve)
         self._spare = None  # the spare is the first curve's feed: never without both
         return curve
+
+    def _add_part(
+        self, head: _Curve, dashed: bool, cycle: int, text: str | None = None
+    ) -> _Curve:
+        """A further part of the curve `head`: the same colour, no legend entry of its own."""
+        feed = self._new_feed(head.y)
+        part = _Curve(
+            head.key,
+            feed,
+            head.y,
+            head.colour,
+            legend=False,
+            dashed=dashed,
+            cycle=cycle,
+            text=head.text if text is None else text,
+        )
+        self._curves.append(part)
+        head.parts.append(part)
+        self._dirty = True
+        return part
+
+    def add_run(
+        self,
+        text: str,
+        colour: int,
+        xs: Sequence[float],
+        ys: Sequence[float],
+        parts: Sequence[tuple[bool, int, Sequence[int], int]],
+    ) -> None:
+        """One whole curve (Compare), labelled `text`, in palette slot `colour`, from its points and its
+        `parts` (backward?, cycle, row indices, group). A part starts at the last point of the one
+        before it when they are of one group, so the line stays whole; a plot that does not draw
+        directions gives `(False, 1, ...)` parts."""
+        key = len([c for c in self._curves if c.legend])
+        head: _Curve | None = None
+        before: tuple[int, Sequence[int]] | None = None
+        for backward, cycle, rows, group in parts or [(False, 1, range(len(xs)), 0)]:
+            px = [float(xs[i]) for i in rows]
+            py = [float(ys[i]) for i in rows]
+            if before is not None and before[0] == group and before[1]:
+                px.insert(0, float(xs[before[1][-1]]))
+                py.insert(0, float(ys[before[1][-1]]))
+            if head is None:
+                head = self._add(key, self.ys[0], text)
+                head.colour = colour
+                head.dashed, head.cycle = backward, cycle
+                part = head
+            else:
+                part = self._add_part(head, backward, cycle)
+            part.feed.append(px, py)
+            before = (group, rows)
+        if head is None:  # no points at all: the curve is still named
+            head = self._add(key, self.ys[0], text)
+            head.colour = colour
+        self.seriesChanged.emit()
 
     @property
     def feed(self) -> PlotFeed:
@@ -671,8 +762,9 @@ class CurvesFeed(QObject):
         """Add points by column (a saved run). A y column that is missing adds nothing."""
         xs = [_number(v) for v in columns.get(self.x, ())]
         if self.by is None:
-            for curve in self._curves:
-                curve.feed.append(xs, [_number(v) for v in columns.get(curve.y, ())])
+            for curve in [c for c in self._curves if c.legend]:
+                self._put(curve, xs, [_number(v) for v in columns.get(curve.y, ())])
+            self._told()
             return
         y = self.ys[0]
         ys = [_number(v) for v in columns.get(y, ())]
@@ -691,9 +783,49 @@ class CurvesFeed(QObject):
             bucket[1].append(xs[i])
             bucket[2].append(ys[i])
         for curve, cx, cy in buckets.values():
-            curve.feed.append(cx, cy)
+            self._put(curve, cx, cy)
         if len(self._curves) != before:
+            self._dirty = True
+        self._told()
+
+    def _told(self) -> None:
+        if self._dirty:
+            self._dirty = False
             self.seriesChanged.emit()
+
+    def _put(self, head: _Curve, xs: list[float], ys: list[float]) -> None:
+        """Add points to the curve `head`; with directions, at the end of its last part or of a new one
+        where x turns round (the turn point ends its part; the next part starts from it, so the line
+        stays whole)."""
+        if not self.directions:
+            head.feed.append(xs, ys)
+            return
+        part = head.parts[-1]
+        run_x: list[float] = []
+        run_y: list[float] = []
+        for x, y in zip(xs, ys):
+            if math.isfinite(x):
+                head.span = (min(head.span[0], x), max(head.span[1], x))
+                if head.last is not None:
+                    step = x - head.last[0]
+                    if abs(step) > _SAME * (head.span[1] - head.span[0]):
+                        now = 1 if step > 0 else -1
+                        if head.sign == 0:
+                            head.sign = now
+                            if now < 0:  # it began going back
+                                head.dashed, head.cycles, self._dirty = True, 0, True
+                        elif now != head.sign:
+                            head.sign = now
+                            if run_x:
+                                part.feed.append(run_x, run_y)
+                            head.cycles += 1 if now > 0 else 0
+                            part = self._add_part(head, now < 0, max(head.cycles, 1))
+                            run_x, run_y = [head.last[0]], [head.last[1]]
+                head.last = (x, y)
+            run_x.append(x)
+            run_y.append(y)
+        if run_x:
+            part.feed.append(run_x, run_y)
 
     def _curve_for(self, value: object, y: str) -> _Curve:
         found = self._by.get(value)
@@ -713,7 +845,9 @@ class CurvesFeed(QObject):
         out = []
         for curve in self._curves:
             others = curve.key is _OTHERS
-            if self.by is None:
+            if curve.text is not None:
+                label, value = curve.text, curve.key
+            elif self.by is None:
                 label, value = self._label(curve.y), None
             elif others:
                 label, value = "", None
@@ -729,6 +863,9 @@ class CurvesFeed(QObject):
                     "value": value,
                     "others": others,
                     "count": len(curve.distinct) if others else 1,
+                    "legend": curve.legend,
+                    "dashed": curve.dashed,
+                    "cycle": curve.cycle,
                 }
             )
         return out
@@ -762,6 +899,7 @@ class LineSpec(NamedTuple):
     by: str | None
     log_x: bool
     log_y: bool
+    directions: bool = False  # drawn there and back: forward solid, backward dashed
 
 
 class MapSpec(NamedTuple):
@@ -808,15 +946,16 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
             return None
         return MapSpec(x, y, z, scale, xs, ys, plot.get("label"))  # type: ignore[arg-type]
     log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
+    directions = bool(plot.get("directions"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
             return None
-        return LineSpec(x, [y], by, log_x, log_y)
+        return LineSpec(x, [y], by, log_x, log_y, directions)
     if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y)
+        return LineSpec(x, [y], None, log_x, log_y, directions)
     if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y)
+        return LineSpec(x, list(y), None, log_x, log_y, directions)
     return None
 
 
@@ -838,6 +977,7 @@ class BuiltPlot:
         language: str,
         parent: QObject,
         on_series: Callable[[], None] | None = None,
+        explicit: bool = False,
     ) -> None:
         self.spec, self.labels, self.units, self.language = (
             spec,
@@ -845,10 +985,10 @@ class BuiltPlot:
             units,
             language,
         )
-        self.group: CurvesFeed | None = None
+        self.curves: CurvesFeed | None = None
         self.map: MapFeed | None = None
         if isinstance(spec, LineSpec):
-            self.group = CurvesFeed(
+            self.curves = CurvesFeed(
                 spec.x,
                 spec.ys,
                 spec.by,
@@ -857,10 +997,12 @@ class BuiltPlot:
                 self._label,
                 units,
                 parent,
+                directions=spec.directions,
+                explicit=explicit,
             )
             if on_series is not None:
-                self.group.seriesChanged.connect(on_series)
-            self.feed: QObject = self.group.feed
+                self.curves.seriesChanged.connect(on_series)
+            self.feed: QObject = self.curves.feed
         else:
             self.map = MapFeed(spec.scale, spec.xs, spec.ys, parent)
             self._name_map()
@@ -879,8 +1021,8 @@ class BuiltPlot:
         self.map.zName, self.map.zUnit = self._label(spec.z), units.get(spec.z, "")
 
     def append_rows(self, rows: list[Mapping[str, object]]) -> None:
-        if self.group is not None:
-            self.group.append_rows(rows)
+        if self.curves is not None:
+            self.curves.append_rows(rows)
         elif self.map is not None:
             spec = self.spec
             assert isinstance(spec, MapSpec)
@@ -891,8 +1033,8 @@ class BuiltPlot:
             )
 
     def append_columns(self, columns: Mapping[str, Sequence[object]]) -> None:
-        if self.group is not None:
-            self.group.append_columns(columns)
+        if self.curves is not None:
+            self.curves.append_columns(columns)
         elif self.map is not None:
             spec = self.spec
             assert isinstance(spec, MapSpec)
@@ -905,8 +1047,8 @@ class BuiltPlot:
 
     def relabel(self, language: str) -> None:
         self.language = language
-        if self.group is not None:
-            self.group.relabel(self._label)
+        if self.curves is not None:
+            self.curves.relabel(self._label)
         elif self.map is not None:
             self._name_map()
 
@@ -920,8 +1062,8 @@ class BuiltPlot:
 
     def flush(self) -> None:
         """Bring the feeds up to date now (a saved run is drawn at once)."""
-        if self.group is not None:
-            for entry in self.group.series():
+        if self.curves is not None:
+            for entry in self.curves.series():
                 entry["feed"].flush()
         elif self.map is not None:
             self.map.flush()
@@ -946,17 +1088,18 @@ class BuiltPlot:
                 "series": [],
                 "map": {"x": spec.x, "y": spec.y, "z": spec.z, "scale": spec.scale},
             }
-        assert self.group is not None
+        assert self.curves is not None
         return {
             "title": self.title(),
             **self._title_parts(),
             "kind": "lines",
-            "feed": self.group.feed,
+            "feed": self.curves.feed,
             "logX": spec.log_x,
             "logY": spec.log_y,
-            "series": self.group.series(),
+            "directions": spec.directions,
+            "series": self.curves.series(),
             "map": {},
         }
 
     def delete(self) -> None:
-        (self.group or self.map).deleteLater()  # type: ignore[union-attr]
+        (self.curves or self.map).deleteLater()  # type: ignore[union-attr]

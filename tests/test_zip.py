@@ -22,7 +22,14 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 WINDOWS = sys.platform == "win32"
-SHIPPED = ["iv-curve", "sim-lock-in", "sim-source-meter", "transfer-curve"]
+SHIPPED = [
+    "fet-analyses",
+    "iv-curve",
+    "output-curve",
+    "sim-lock-in",
+    "sim-source-meter",
+    "transfer-curve",
+]
 needs_zip = pytest.mark.skipif(
     os.environ.get("NANOAPP_ZIP_TEST") != "1",
     reason="builds the whole zip (minutes): set NANOAPP_ZIP_TEST=1",

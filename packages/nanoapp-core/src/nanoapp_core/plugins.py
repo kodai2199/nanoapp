@@ -15,7 +15,7 @@ from pathlib import Path
 
 from nanoapp_sdk import manifest
 
-from nanoapp_core.declared import driver_decl, role_decls
+from nanoapp_core.declared import AnalysisDecl, analysis_decl, driver_decl, role_decls
 
 __all__ = ["Entry", "Plugin", "PluginNotFound", "current_system", "find", "resolve"]
 
@@ -25,7 +25,7 @@ _SYSTEMS = {
     "cygwin": "windows",
     "darwin": "macos",
 }
-_KINDS = ("experiment", "driver")
+_KINDS = ("experiment", "driver", "analysis")
 # what `find` already read: (folder, system) -> ((mtime_ns, size, hash) of its pyproject.toml,
 # the plugin or None when the folder is not one); a re-sync changes the file and so the stamp
 _cache: dict[tuple[Path, str], tuple[tuple[int, int, bytes], Plugin | None]] = {}
@@ -35,7 +35,7 @@ _SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated par
 
 @dataclass(frozen=True)
 class Entry:
-    """One experiment or driver a plugin offers, as its manifest declares it."""
+    """One experiment, driver or analysis a plugin offers, as its manifest declares it."""
 
     plugin: str
     ref: str
@@ -66,6 +66,16 @@ class Plugin:
     requires: tuple[Mapping[str, object], ...]
     problem: str | None
     warnings: tuple[str, ...]
+
+    @property
+    def analyses(self) -> tuple[AnalysisDecl, ...]:
+        """The analyses the plugin offers, as their blocks declare them. They are
+        entries of their own kind: never drivers, never experiments."""
+        return tuple(
+            analysis_decl(dict(entry.declared))
+            for entry in self.entries
+            if entry.kind == "analysis"
+        )
 
 
 class PluginNotFound(LookupError):
@@ -223,6 +233,8 @@ def _read(folder: Path, system: str) -> Plugin:
         try:
             if kind == "driver":
                 driver_decl(block)
+            elif kind == "analysis":
+                analysis_decl(block)
             else:
                 role_decls(block)
         except ValueError as error:

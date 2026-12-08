@@ -22,6 +22,7 @@ from nanoapp_sdk.cli import (
     _params,
 )
 
+from nanoapp_core import analyses
 from nanoapp_core import bench as bench_module
 from nanoapp_core import export as export_module
 from nanoapp_core import plugins as plugins_module
@@ -29,6 +30,9 @@ from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.bench import Bench, BenchError
 from nanoapp_core.instruments import State
 from nanoapp_core.plugins import PluginNotFound
+from nanoapp_core.record import Bench as RecordBench
+from nanoapp_core.record import Inputs
+from nanoapp_core.record import RecordFormatError, read_record
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runstate import RunState
 from nanoapp_core.settings import instruments_path
@@ -44,7 +48,7 @@ from nanoapp_core.runner import (
     _channel_text,
     _offered,
 )
-from nanoapp_core.table import RecordFormatError, StoredRun, open_run
+from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import User, DataFolder
 
 
@@ -74,6 +78,9 @@ def main(argv=None) -> int:
                                 exported (``--name T``, ``--sample T`` and ``--notes T`` go
                                 in the record); without ``--bench`` the bench is this PC's
                                 ``instruments.toml`` and the project's ``bench.toml``
+    ``analyse ANALYSIS RUN_FOLDER... [--set NAME=VALUE ...] [--map INPUT=COLUMN ...] [--name T]``
+        run an analysis on stored runs (no bench, no instrument), saved in the
+        project of the first run; Ctrl+C is Stop
     ``runs --data DIR [--user NAME] [--project PROJECT] [--to csv|feather --out FILE]``
                                 list the runs, newest first
     ``show RUN_FOLDER``         the record, the first points and the end of the log
@@ -104,6 +111,15 @@ def main(argv=None) -> int:
         if args.command == "bench":
             return _bench_command(
                 folders, args.bench, args.data, args.user, args.project, args.settings
+            )
+        if args.command == "analyse":
+            return _analyse(
+                folders,
+                args.analysis,
+                args.run_folders,
+                args.assignments,
+                args.maps,
+                args.name,
             )
         return _run(
             folders,
@@ -224,6 +240,35 @@ def _parser() -> _Parser:
     run.add_argument("--name", default="", help="with --data: the run's name")
     run.add_argument("--sample", default="", help="with --data: the sample")
     run.add_argument("--notes", default="", help="with --data: notes")
+    analyse = commands.add_parser(
+        "analyse",
+        parents=[common],
+        help="run an analysis on stored runs; the result is saved with the first run",
+    )
+    analyse.add_argument(
+        "analysis", help='a plugin name, or "plugin:module:object" to be exact'
+    )
+    analyse.add_argument(
+        "run_folders", nargs="+", metavar="RUN_FOLDER", help="the runs to read"
+    )
+    analyse.add_argument(
+        "--set",
+        dest="assignments",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="change a form value (repeatable)",
+    )
+    analyse.add_argument(
+        "--map",
+        dest="maps",
+        action="append",
+        default=[],
+        metavar="INPUT=COLUMN",
+        help="the run column an input column is read from (repeatable); "
+        "otherwise the one named like it, or the first of its unit",
+    )
+    analyse.add_argument("--name", help="the result's name")
     runs = commands.add_parser(
         "runs", help="list the runs of a data folder, newest first"
     )
@@ -862,6 +907,63 @@ def _report(result: RunResult, rows: int) -> int:
     return _EXIT_ABORTED if state is RunState.ABORTED else 1
 
 
+# analyse
+
+
+def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
+    try:
+        entry = plugins_module.resolve(
+            plugins_module.find(folders), analysis, "analysis"
+        )
+    except PluginNotFound as error:
+        raise Refused(str(error)) from None
+    spec = SimpleNamespace(parameters=entry.declared["parameters"])
+    files, assignments = _files(spec, assignments)
+    params = {**_params(spec, assignments), **files}
+    mapping = {}
+    for item in maps:
+        column, equals, source = item.partition("=")
+        if not (equals and column and source):
+            raise _CliError(f"--map needs input=column; got '{item}'")
+        mapping[column] = source
+    printer = _Printer(entry.declared.get("columns", ()))
+    runner = Runner(folders, Bench({}, {}), on_event=printer.event)
+    try:
+        with _CtrlC(runner) as ctrl_c:
+            try:
+                try:
+                    analyses.run_analysis(
+                        runner,
+                        analysis,
+                        [Path(folder) for folder in run_folders],
+                        params,
+                        mapping,
+                        name=name,
+                    )
+                except (OSError, ValueError) as error:  # a folder that is no run
+                    raise _CliError(str(error)) from None
+                except Refused as error:
+                    return _start_refused(error)
+            except KeyboardInterrupt:
+                if ctrl_c.gave_up:
+                    raise
+                print(
+                    "interrupted before the analysis started",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return _EXIT_ABORTED
+            result = _wait(runner)
+        runner.close()  # also delivers events still queued, rows included
+        printer.show_header()
+        code = _report(result, printer.rows)
+        if result.folder is not None:
+            print(f"run folder: {result.folder}", flush=True)
+        return code
+    finally:
+        runner.close()
+
+
 # runs, show, export
 
 
@@ -929,7 +1031,9 @@ def _open(folder) -> StoredRun:
 def _show(folder) -> int:
     run = _open(folder)
     record = run.record
-    experiment = record.get("experiment") or {}
+    found = read_record(record)
+    experiment = found.made_by
+    bench = found.source if isinstance(found.source, RecordBench) else RecordBench()
     user = record.get("user") or {}
     out = []
 
@@ -951,14 +1055,18 @@ def _show(folder) -> int:
     for item in record.get("parameters") or ():
         unit = f" {item['unit']}" if item.get("unit") else ""
         out.append(f"  {item['name']} = {item.get('value')}{unit}")
+    if isinstance(found.source, Inputs):
+        line("inputs", "")
+        for item in found.source.items:
+            out.append(f"  {item.name or item.run} ({item.folder})")
     line("roles", "")
-    for item in record.get("roles") or ():
+    for item in bench.roles:
         where = item["instrument"] + (
             f":{item['channel']}" if item.get("channel") else ""
         )
         out.append(f"  {item['name']} ({item['kind']}): {where}")
     line("instruments", "")
-    for item in record.get("instruments") or ():
+    for item in bench.instruments:
         identity = item.get("identity") or "identity not read"
         out.append(
             f"  {item['name']}: {item['plugin']} {item.get('version') or ''}, "
@@ -969,11 +1077,11 @@ def _show(folder) -> int:
     line("state", record.get("state"))
     if record.get("state") == "interrupted":
         out.append("interrupted: the app stopped before it ended")
-    safe = record.get("safe")
+    safe = bench.safe
     if safe is True:
         line("safe", "yes: the instruments were left at their safe state")
     elif safe is False:
-        why = "; ".join(_one_line(x) for x in record.get("not_safe") or ())
+        why = "; ".join(_one_line(x) for x in bench.not_safe)
         line("safe", f"NO: {why or 'the instruments were not made safe'}")
     else:
         line("safe", "not known")

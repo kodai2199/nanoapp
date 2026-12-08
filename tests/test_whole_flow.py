@@ -61,7 +61,10 @@ class Whole(Flow):
         for _ in range(20):
             if "Transfer curve" in self.text("mainButton"):
                 break
+            before = self.text("mainButton")
             self.key(Qt.Key.Key_Right)
+            if self.text("mainButton") == before:  # the end of a row: the next row
+                self.key(Qt.Key.Key_Down)
         assert "Transfer curve" in self.text("mainButton")
         self.wait(
             lambda: any(o["canStart"] for o in self.bridges.experiments.offers),
@@ -109,8 +112,9 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
             "Ready to configure",
         )
         # the plot is named from the plugin's column labels, in the app's language
-        titles = [str(i.property("text")) for i in flow.named("idleTitle")]
-        assert titles == ["Ids against Vg"]
+        (chooser,) = flow.named("plotChooser")
+        titles = [str(e["text"]) for e in chooser.property("model").toVariant()]
+        assert len(titles) == 3 and titles[0] == "Ids against Vg"
         labels = [str(i.property("text")) for i in flow.named("parameterLabel")]
         assert labels[:4] == [  # the plugin's labels, in English
             "Drain voltage Vds",
@@ -143,7 +147,12 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
             SLOW,
         )
         exports = folder / "exports"
-        assert sorted(p.name for p in exports.iterdir()) == ["points.csv", "vg-ids.png"]
+        assert sorted(p.name for p in exports.iterdir()) == [  # one picture per plot
+            "points.csv",
+            "vg-ids (2).png",
+            "vg-ids.png",
+            "vg-ig.png",
+        ]
         check_csv(exports / "points.csv")
 
         if again:

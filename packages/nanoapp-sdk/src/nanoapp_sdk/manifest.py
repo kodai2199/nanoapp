@@ -34,7 +34,7 @@ __all__ = [
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 SYSTEMS = ("windows", "linux", "macos")
-FORMAT = 2  # the format of the blocks written; a block without ``format`` is format 1
+FORMAT = 2  # the format of the blocks written and the only one read
 
 _KEYS = ("entries", "systems", "requires", "declared")
 _REQUIRES_KEYS = ("name", "why", "url")
@@ -87,11 +87,13 @@ def read(folder) -> dict:
     ``why`` and ``url``) and ``declared`` (a list, empty before the first sync).
     In each experiment block of ``declared``, ``plots`` holds a list ``[x, y]`` for a
     plain pair and a dict ``{"x", "y", "log_x"?, "log_y"?}`` for a plot with options
-    (only the true ones): read as written, so a manifest of SDK 0.4.0 has pairs only.
+    (only the true ones): read as written.
 
     ``ManifestError`` naming the key: no file, no ``[tool.nanoapp]``, ``entries`` missing,
     empty or not ``"module:object"`` text, an unknown system, a ``requires`` item without
-    ``name``, any unknown or misspelt key (in ``[tool.nanoapp]`` or in a ``requires`` item).
+    ``name``, any unknown or misspelt key (in ``[tool.nanoapp]`` or in a ``requires`` item), a
+    generated block without ``format`` or with a format other than ``FORMAT`` (out of date:
+    run ``python -m nanoapp_sdk sync``).
     The plugin's code is not imported.
 
     Example:
@@ -123,6 +125,22 @@ def read(folder) -> dict:
         >>> data["name"], data["entries"]
         ('demo', ['demo_plugin:demo'])
     """
+    path = _pyproject(folder)
+    data = _read_any(folder)
+    for block in data["declared"]:
+        version = block.get("format")
+        if type(version) is not int or version != FORMAT:
+            raise ManifestError(
+                f"{path}: the generated block {block.get('entry', '?')} is out of "
+                f"date (it has format {version!r}, this SDK writes "
+                f"{FORMAT}). {_ADVICE}"
+            )
+    return data
+
+
+def _read_any(folder) -> dict:
+    """``read`` without the check of the blocks' format: ``sync`` and ``load`` need
+    the author's part of an out-of-date file to rewrite it."""
     path = _pyproject(folder)
     try:
         with open(path, "rb") as handle:
@@ -188,16 +206,6 @@ def read(folder) -> dict:
     declared = nano.get("declared", [])
     if not isinstance(declared, list) or not all(isinstance(d, dict) for d in declared):
         raise ManifestError(f"{path}: 'declared' must be a list of tables")
-    for block in declared:
-        version = block.get("format", 1)
-        if type(version) is not int or version not in (1, 2):
-            raise ManifestError(
-                f"{path}: the generated block of {block.get('entry', '?')} has "
-                f"format {version!r}, which this SDK does not know (it reads formats "
-                "1 and 2); update nanoapp-sdk, or run 'python -m nanoapp_sdk sync' to "
-                "write the block again"
-            )
-
     project = data.get("project")
     project = project if isinstance(project, dict) else {}
     return {
@@ -224,15 +232,24 @@ def describe(entry: str, obj) -> dict:
     0), ``max`` (when set), ``at_end`` (when not the kind's own), ``settings`` (the
     parameters of ``each``), ``label`` and ``help``. A column is
     ``{"name", "unit", "label"?}``. A plot is the pair ``[x, y]``, or a table:
-    ``{"x", "y", "by"?, "log_x"?, "log_y"?}`` (``y`` a list for several curves; only the
-    true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
+    ``{"x", "y", "by"?, "log_x"?, "log_y"?, "directions"?}`` (``y`` a list for several
+    curves; only the true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
+
+    An experiment also has ``analyses`` (a list of analysis names, left out when empty)
+    right before ``parameters``.
+
+    An analysis: ``entry``, ``kind`` (``"analysis"``), ``format``, ``name``, ``runs``,
+    then ``columns``, ``plots``, ``layout``, ``check``, ``in_name`` and ``parameters`` as
+    for an experiment (no roles, no ``confirm``). ``runs`` is ``{"argument", "min",
+    "max"?, "columns"}``: ``columns`` maps each input column to its unit, or to
+    ``{"unit", "optional": true}`` when a run may lack it. A parameter may also hold
+    ``optional`` and ``remember`` (see ``nanoapp_sdk.params``).
 
     A driver: ``entry``, ``kind``, ``format``, ``name``, ``kinds`` (what
     ``Kind.describe()`` gives for each kind it plays) and ``channels``
     (``[{"name", "kinds": [kind names]}]``), then ``simulated`` and ``discover`` (each
-    ``true``, and left out when not: a driver that says neither has the block it always
-    had). Keys in that order. A manifest without ``format`` is format 1 and is read as
-    written.
+    ``true``, and left out when not: a driver that says neither has only the
+    keys above). Keys in that order.
 
     Example:
 
@@ -261,6 +278,28 @@ def describe(entry: str, obj) -> dict:
             ]
             block["plots"] = [_plot(plot) for plot in spec.plots]
         for key in ("layout", "check", "confirm"):
+            if getattr(spec, key) is not None:
+                block[key] = True
+        if spec.in_name:
+            block["in_name"] = list(spec.in_name)
+        if spec.analyses:
+            block["analyses"] = list(spec.analyses)
+        block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
+        return block
+    if spec.kind == "analysis":
+        block = {
+            "entry": entry,
+            "kind": "analysis",
+            "format": FORMAT,
+            "name": spec.name,
+            "runs": _runs(spec),
+        }
+        if spec.layout is None:
+            block["columns"] = [
+                _column(spec, n, unit) for n, unit in spec.columns.items()
+            ]
+            block["plots"] = [_plot(plot) for plot in spec.plots]
+        for key in ("layout", "check"):
             if getattr(spec, key) is not None:
                 block[key] = True
         if spec.in_name:
@@ -332,6 +371,19 @@ def _column(spec, name: str, unit: str) -> dict:
     return block
 
 
+def _runs(spec) -> dict:
+    """The input runs of an analysis written: argument, bounds and columns by unit."""
+    runs = spec.runs
+    block = {"argument": spec.runs_argument, "min": runs.min}
+    if runs.max is not None:
+        block["max"] = runs.max
+    block["columns"] = {
+        name: {"unit": unit, "optional": True} if name in runs.optional else unit
+        for name, unit in runs.columns.items()
+    }
+    return block
+
+
 def _plot(plot) -> list | dict:
     """A plot written: the pair ``[x, y]``, or a table of what it asks for."""
     if isinstance(plot, Map):
@@ -355,6 +407,8 @@ def _plot(plot) -> list | dict:
             block["log_x"] = True
         if plot.log_y:
             block["log_y"] = True
+        if plot.directions:
+            block["directions"] = True
         return block
     return [plot[0], plot[1]]
 
@@ -437,7 +491,7 @@ def load(folder) -> dict:
         'Demo'
     """
     path = _pyproject(folder)
-    entries = read(folder)["entries"]
+    entries = _read_any(folder)["entries"]
     root = Path(folder).resolve()
     saved_path = list(sys.path)
     saved_modules = dict(sys.modules)
@@ -470,9 +524,9 @@ def load(folder) -> dict:
                 )
             obj = getattr(module, name)
             kind = getattr(getattr(obj, "__nanoapp__", None), "kind", None)
-            if kind not in ("experiment", "driver"):
+            if kind not in ("experiment", "analysis", "driver"):
                 raise ManifestError(
-                    f"{path}: entry '{entry}' is neither an @experiment nor a @driver"
+                    f"{path}: entry '{entry}' is neither an @experiment, an @analysis nor a @driver"
                 )
             loaded_objects[entry] = obj
     finally:
@@ -577,7 +631,7 @@ def sync(folder) -> bool:
             text += eol
         new = (text + eol if text else "") + block
     else:
-        if read(folder)["declared"] == code:
+        if _read_any(folder)["declared"] == code:
             return False
         start, end = span
         new = text[:start] + block + text[end:]
@@ -779,13 +833,8 @@ def _lines(text: str) -> list:
 
 def _differences(entry: str, old: dict, new: dict) -> list:
     problems = []
-    if old.get("format", 1) != new.get("format", 1):  # the reason the rest differs
-        problems.append(
-            f"{entry}: written in manifest format {old.get('format', 1)}, "
-            f"the code gives format {new.get('format', 1)}"
-        )
     for key in dict.fromkeys([*old, *new]):
-        if old.get(key) == new.get(key) or key == "format":
+        if old.get(key) == new.get(key):
             continue
         if key != "parameters":
             problems.append(f"{entry}: {key} differs")

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
-from nanoapp_core.record import read_json
+from nanoapp_core.record import RECORD_FORMAT, read_json
 from PySide6.QtCore import QCoreApplication, QEvent
 
 from tests.bridges_support import until
@@ -91,6 +91,10 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         ],
         "exports": [],
         "interrupted": False,
+        # what the source card and "Analyses of this run" read (M8)
+        "kind": "experiment",
+        "inputs": [],
+        "analyses": [],
     }
     assert [line["text"] for line in project.runs.log] == ["started", "slow"]
     assert (
@@ -234,7 +238,7 @@ def test_a_damaged_table_is_refused_with_a_sentence_and_the_run_stays_listed(
     assert paths(project.runs.rows) == ["bad"]
 
 
-def test_a_record_of_a_newer_format_is_refused_as_such(rig) -> None:
+def test_a_record_of_another_format_is_refused_as_such(rig) -> None:
     project = rig()
     folder = quick_run(project.project / "new")
     data = read_json(folder / "run.json")
@@ -244,7 +248,10 @@ def test_a_record_of_a_newer_format_is_refused_as_such(rig) -> None:
     refused, _ = signals(project.runs)
     project.runs.open(str(folder))
     until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("open", "newer-format") and "newer" in refused[0][2]
+    assert (
+        refused[0][:2] == ("open", "other-format")
+        and "another development version" in refused[0][2]
+    )
 
 
 def test_a_damaged_log_line_in_the_middle_is_refused_and_a_torn_last_one_is_not(
@@ -518,13 +525,14 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
     project.runs.useValues(str(folder))
     until(lambda: wanted, what="the values")
-    assert wanted == [
-        (
-            "scenarios:scenarios:tagged",
-            {"vds": 0.1, "start": 0.0, "stop": 2.0},
-            "chip 9",
-        )
-    ]
+    (ref, values, sample, picks) = wanted[0]
+    assert len(wanted) == 1
+    assert (ref, values, sample) == (
+        "scenarios:scenarios:tagged",
+        {"vds": 0.1, "start": 0.0, "stop": 2.0},
+        "chip 9",
+    )
+    assert set(picks) == {"gate", "drain"}
 
 
 def test_use_values_of_a_run_outside_the_project_is_refused(
@@ -556,8 +564,13 @@ def _record_of_roles(limit_units: dict | None) -> dict:
         "source": {"max_level": 5.0, "max_voltage": 10.0, "max_frequency": 1000.0}
     }
     return {
-        "roles": [row],
-        "instruments": [{"name": "m", "simulated": False, "limits": limits}],
+        "format": RECORD_FORMAT,
+        "source": {
+            "bench": {
+                "roles": [row],
+                "instruments": [{"name": "m", "simulated": False, "limits": limits}],
+            }
+        },
     }
 
 

@@ -73,7 +73,8 @@ def test_the_png_export_hands_the_columns_labels_to_the_family_legend(
     record = {
         "run": "r1",
         "name": "S",
-        "experiment": {"name": "E"},
+        "made_by": {"kind": "experiment", "name": "E"},
+        "source": {"bench": {}},
         "columns": [
             {"name": "vg", "unit": "V", "label": {"en": "Gate", "it": "Gate it"}},
             {"name": "ids", "unit": "A"},

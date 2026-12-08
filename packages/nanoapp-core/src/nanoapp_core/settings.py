@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from nanoapp_core.record import RECORD_FORMAT, read_json, write_json
+from nanoapp_core.record import SETTINGS_FORMAT, read_json, write_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
@@ -246,28 +246,26 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     keep_damaged_copy(folder)  # what is about to be replaced is not lost
     data = {
-        "format": RECORD_FORMAT,
+        "format": SETTINGS_FORMAT,
         "data_folder": None
         if settings.data_folder is None
         else str(settings.data_folder),
         "last_user": settings.last_user,
         "window": None if settings.window is None else list(settings.window),
     }
-    if settings.language is not None:  # absent until chosen, as in older files
+    if settings.language is not None:  # absent until chosen
         data["language"] = settings.language
-    if (
-        settings.other_language is not None
-    ):  # absent until one is chosen, in older files
+    if settings.other_language is not None:  # absent until one is chosen
         data["other_language"] = settings.other_language
-    if settings.font != "inter":  # absent when it is the default, as in older files
+    if settings.font != "inter":  # absent when it is the default
         data["font"] = settings.font
-    if settings.simulated:  # absent when off, in older files
+    if settings.simulated:  # absent when off
         data["simulated"] = True
-    if not settings.queue_notifications:  # absent when on, in older files
+    if not settings.queue_notifications:  # absent when on
         data["queue_notifications"] = False
-    if settings.intro_seen:  # absent until seen, in older files
+    if settings.intro_seen:  # absent until seen
         data["intro_seen"] = True
-    if not settings.update_check:  # absent when on, in older files
+    if not settings.update_check:  # absent when on
         data["update_check"] = False
     write_json(folder / SETTINGS_FILE, data)
 

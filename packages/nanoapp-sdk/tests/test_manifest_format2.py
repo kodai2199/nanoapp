@@ -1,4 +1,4 @@
-"""M6.4 R13, D7: manifest format 2, kinds per channel, role shapes, and format 1 still read."""
+"""Manifest format 2: kinds per channel, role shapes, and an out-of-date manifest."""
 
 import tomllib
 
@@ -206,7 +206,7 @@ def test_the_written_text_reads_back_equal():
     assert text.splitlines()[0] == BEGIN and text.splitlines()[-1] == END
 
 
-# --- sync, check and format 1 ------------------------------------------------------------
+# --- sync and check of a manifest without format ------------------------------------------------------------
 
 AUTHOR = """\
 [project]
@@ -224,7 +224,7 @@ from nanoapp_sdk import experiment, kinds
 def demo(run, gate: kinds.SourceMeter):
     pass
 """
-FORMAT_1 = (
+NO_FORMAT = (
     AUTHOR
     + "\n"
     + BEGIN
@@ -253,16 +253,10 @@ def project(tmp_path, toml):
     return tmp_path
 
 
-def test_a_format_1_manifest_is_read_and_validated_as_written(tmp_path):
-    folder = project(tmp_path, FORMAT_1)
-    (block,) = manifest.read(folder)["declared"]
-    assert "format" not in block
-    assert block["roles"] == [{"name": "gate", "kind": "SourceMeter"}]
-    assert manifest.load(folder).keys() == {"demo_plugin:demo"}
-
-
-def test_check_calls_a_format_1_manifest_out_of_date_and_sync_rewrites_it(tmp_path):
-    folder = project(tmp_path, FORMAT_1)
+def test_check_calls_a_manifest_without_format_out_of_date_and_sync_rewrites_it(
+    tmp_path,
+):
+    folder = project(tmp_path, NO_FORMAT)
     problems = manifest.check(folder)
     assert any("format" in problem for problem in problems)
     assert any("sync" in problem for problem in problems)

@@ -43,6 +43,7 @@ FocusScope {
     signal copied(string text)
     signal editRequested
     signal moveRequested
+    signal analyseRequested
     signal trashRequested
 
     function focusMain(reason) {
@@ -114,6 +115,9 @@ FocusScope {
             event.accepted = true
         } else if (event.key === Qt.Key_F2 && !root.going) {
             root.editRequested()
+            event.accepted = true
+        } else if (event.key === Qt.Key_A && (event.modifiers & Qt.ShiftModifier) && !root.going) {
+            root.analyseRequested()
             event.accepted = true
         }
     }
@@ -258,8 +262,15 @@ FocusScope {
                         saved: root.saved
                         onNotesCommitted: text => Runs.setNotes(text)
                     }
-                    RunInstrumentsCard {
+                    RunSourceCard {
+                        kind: root.run.kind ?? ""
                         roles: root.roles
+                        inputs: root.run.inputs ?? []
+                        onInputOpened: folder => Runs.openLinked(folder)
+                    }
+                    RunAnalysesCard {
+                        analyses: root.run.analyses ?? []
+                        onOpenRequested: folder => Runs.openLinked(folder)
                     }
                 }
                 ColumnLayout {
@@ -293,6 +304,15 @@ FocusScope {
                             iconName: "folder"
                             small: true
                             onClicked: Runs.show("")
+                            }
+                            AppButton {
+                                objectName: "analyseButton"
+                                text: qsTr("Analyse…")
+                                iconName: "chart-line"
+                                small: true
+                                enabled: !root.going
+                                keys: [KeyLabels.shiftA]
+                                onClicked: root.analyseRequested()
                             }
                             AppButton {
                                 objectName: "editButton"

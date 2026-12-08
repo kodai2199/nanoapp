@@ -15,6 +15,7 @@ from typing import Any
 from PySide6.QtCore import QObject
 from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
+from nanoapp.bridges.analyses import Analyses
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext, log
 from nanoapp.bridges.doctor import Doctor
@@ -26,14 +27,17 @@ from nanoapp.bridges.notifier import Notifier
 from nanoapp.bridges.plugins import Plugins
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.updates import Updates
 from nanoapp.bridges.users import Users
+
 from nanoapp.plot import PlotFeed, register_type
 
 __all__ = [
+    "Analyses",
     "AppContext",
     "Bench",
     "Bridges",
@@ -82,6 +86,8 @@ class Bridges:
     plugins: Plugins | None = None
     doctor: Doctor | None = None
     updates: Updates | None = None
+    analyses: Analyses | None = None
+    compare: Compare | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
@@ -92,6 +98,10 @@ class Bridges:
             self.doctor.shutdown()
         if self.plugins is not None:
             self.plugins.shutdown()
+        if self.analyses is not None:
+            self.analyses.shutdown()
+        if self.compare is not None:
+            self.compare.shutdown()
         self.runs.shutdown()
         if run_wait is None:
             self.bench.shutdown()
@@ -154,6 +164,8 @@ _NAMES = (
     "Plugins",
     "Doctor",
     "Updates",
+    "Analyses",
+    "Compare",
 )
 
 
@@ -205,10 +217,15 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     plugins = Plugins(context, bench, experiments)
     doctor = Doctor(context, plugins)
     updates = Updates(context, bench)
+    analyses = Analyses(context, shell)
+    compare = Compare(context, shell)
     updates.gate = (
         run.gate
     )  # the update leaves through the same question as any way out
     _follow_tidying(projects, runs, finder, language)
+    analyses.finished.connect(
+        lambda *_: runs.reload()
+    )  # the result is a record in the list
     language.engine = engine
     for shown in (bench, runs, experiments, run, queue):  # the author texts they show
         language.languageChanged.connect(shown.relabel)
@@ -228,6 +245,8 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         plugins,
         doctor,
         updates,
+        analyses,
+        compare,
     )
     if engine is not None:
         _register_types()
@@ -250,6 +269,8 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     plugins,
                     doctor,
                     updates,
+                    analyses,
+                    compare,
                 ),
             )
         )

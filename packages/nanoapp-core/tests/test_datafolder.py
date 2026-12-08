@@ -41,13 +41,18 @@ def _warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 def _record(started: str = "2026-11-28T13:02:13.512+00:00", **fields: object) -> dict:
     record: dict = {
         "format": RECORD_FORMAT,
+        "source": {"bench": {}},
         "run": "r1",
         "name": "S12",
         "sample": "chip 4",
         "notes": "first try",
         "user": {"folder": "Giulio", "name": "Giulio"},
         "project": "Graphene FETs",
-        "experiment": {"plugin": "transfer-curve", "name": "Transfer curve"},
+        "made_by": {
+            "kind": "experiment",
+            "plugin": "transfer-curve",
+            "name": "Transfer curve",
+        },
         "parameters": [
             {"name": "vds", "value": 0.1, "unit": "V"},
             {"name": "n", "value": 3, "unit": None},
@@ -479,7 +484,7 @@ def test_runs_skips_a_broken_record_with_one_warning(
     (worse / RUN_FILE).write_text("[]", encoding="utf-8")
     nostart = user.folder / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": 1, "run": "x"})
+    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
 
     runs = datafolder.runs(user.folder)
 
@@ -533,7 +538,10 @@ def test_a_summary_keeps_the_experiments_name_as_recorded(
     user = datafolder.create_user("Giulio")
     names = {"en": "Transfer curve", "it": "Curva di trasferimento"}
     for folder, name in (("one", "Plain"), ("two", names)):
-        _make_run(user.folder / folder, experiment={"plugin": "p", "name": name})
+        _make_run(
+            user.folder / folder,
+            made_by={"kind": "experiment", "plugin": "p", "name": name},
+        )
     found = {s.folder.name: s for s in datafolder.runs(user.folder)}
     assert found["one"].experiment == "Plain"
     assert found["two"].experiment == names
@@ -629,7 +637,7 @@ def test_stats_counts_a_broken_record_and_warns_as_runs_does(
     (bad / RUN_FILE).write_text('{"run": ', encoding="utf-8")
     nostart = base / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": 1, "run": "x"})
+    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
     # A folder holding a run.json is a run, readable or not: it counts, with no start.
     assert datafolder.stats(base) == RunStats(3, "2026-11-28T13:02:13.512+00:00")
     assert len(_warnings(caplog)) == 2
@@ -838,7 +846,11 @@ def test_a_run_summary_names_the_experiment_entry_of_its_record(
     user = datafolder.create_user("Giulio")
     _make_run(
         user.folder / "a",
-        experiment={"entry": "tc:tc:curve", "name": "Transfer curve"},
+        made_by={
+            "kind": "experiment",
+            "entry": "tc:tc:curve",
+            "name": "Transfer curve",
+        },
     )
     _make_run(user.folder / "b")  # a record with no entry
     by_folder = {s.folder.name: s for s in datafolder.runs(user.folder)}

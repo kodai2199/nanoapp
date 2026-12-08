@@ -1,4 +1,4 @@
-"""M6 (SDK 0.5.0): what a driver's worker notes of a run and sends as ``run.readings``.
+"""M6: what a driver's worker notes of a run and sends as ``run.readings``.
 
 The unit tests drive ``_Readings`` with a fake clock and a recording ``notify``; the
 worker tests play the app core over the pipes, as ``test_worker.py`` does. Every wait is

@@ -799,7 +799,7 @@ class LiveBench:
         }
         self._shapes = shapes
         self._labels = labels
-        # an old file's one channel is the list's first, unless one experiment asks it alone
+        # a role's single channel in the file is the list's first, unless one experiment asks it alone
         for name in shapes.keys() - single:
             held = self._project.get(name)
             if held is not None and held.channel is not None and not held.channels:

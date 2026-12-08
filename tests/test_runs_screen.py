@@ -303,6 +303,8 @@ def test_the_menu_of_a_row_reaches_the_bridge(
     assert ids == [
         "open",
         "use",
+        "analyse",
+        "compare",
         "edit",
         "move",
         "csv",

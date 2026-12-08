@@ -125,7 +125,6 @@ def lockin_declared() -> dict[str, Any]:
     return {
         "entry": "lockin_sweep:lockin_sweep",
         "kind": "experiment",
-        "format": 2,
         "name": {"en": "Lock-in sweep", "it": "Sweep lock-in"},
         "roles": [
             {
@@ -336,7 +335,6 @@ def pulses_declared() -> dict[str, Any]:
     return {
         "entry": "gate_pulses:gate_pulses",
         "kind": "experiment",
-        "format": 2,
         "name": {"en": "Gate pulses", "it": "Impulsi di gate"},
         "roles": [],
         "layout": True,

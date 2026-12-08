@@ -33,7 +33,15 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
-from nanoapp_core.record import RecordError, RecordWriter, local_offset, now_iso
+from nanoapp_core.record import (
+    Input,
+    Inputs,
+    RecordError,
+    RecordWriter,
+    bench_changed,
+    local_offset,
+    now_iso,
+)
 from nanoapp_core.runstate import (
     FINAL,
     Change,
@@ -102,6 +110,9 @@ class Event:
 @dataclass(frozen=True)
 class Settings:
     hello_timeout: float = 20.0
+    start_timeout: float = (
+        60.0  # the `start` request, which carries an analysis's input runs
+    )
     stop_grace: float = 5.0  # how long an experiment may ignore Stop before its kill
     env: Mapping[str, object] = field(default_factory=dict)  # for environments.ensure
 
@@ -283,7 +294,7 @@ def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]
 
 
 def _start_roles(entry, run) -> dict:
-    """The `roles` a protocol 3 `start` carries: what each role is bound to, with each
+    """The `roles` a `start` carries: what each role is bound to, with each
     pick's settings as the request gave them (else the defaults of the role's settings)."""
     sent: dict = {}
     for item, bound in _picks(entry, run.roles):
@@ -376,6 +387,9 @@ class _Run:
             None  # the one whose run.begin was sent, unanswered
         )
         self.held = False  # the instruments are held for this run
+        # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
+        self.inputs: list[dict] | None = None
+        self.sources: list[Input] = []
         self.abandon = False  # the end was forced: kill the experiment before `safe`
         self.finisher: threading.Thread | None = None
         self.launching = threading.Lock()  # one start of the finisher at a time
@@ -607,6 +621,41 @@ class Runner:
         install a signal handler that sets a flag, and have another thread call `stop()`
         (the command line does).
         """
+        return self._start(
+            lambda: self._check(experiment, params, accept_no_limits, roles),
+            accept_no_limits,
+            held,
+            save,
+            tuple(confirmation),
+        )
+
+    def start_analysis(
+        self,
+        analysis: str,
+        params: Mapping[str, object] | None = None,
+        *,
+        inputs: Sequence[Mapping],
+        sources: Sequence[Input],
+        save: SaveTo,
+    ) -> str:
+        """Begin an analysis of finished runs; returns its id once the worker is going.
+
+        The runner path of `start` with no bench: no instrument is asked, held or made safe.
+        `inputs` is what `start` carries to the analysis (see `analyses.prepare`), `sources`
+        the record's `source.inputs`; the record is saved as `save` says (an analysis is
+        always saved). Stop, a crash, an error and a timeout end it as they end a run.
+        """
+        return self._start(
+            lambda: self._check_analysis(analysis, params),
+            False,
+            None,
+            save,
+            (),
+            (list(inputs), list(sources)),
+        )
+
+    def _start(self, check, accept_no_limits, held, save, confirmation, analysis=None):
+        """`start`'s body; `check` says what runs, `analysis` the inputs of an analysis."""
         pending: _Run | None = None
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
         with self._lock:
@@ -627,14 +676,14 @@ class Runner:
             self._stop_early = False
             previous = run
         try:
-            entry, bound, used, values, chosen = self._check(
-                experiment, params, accept_no_limits, roles
-            )
+            entry, bound, used, values, chosen = check()
             taken = self._take_over(bound, held or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
             pending.picks = chosen
-            pending.confirmation = tuple(confirmation)
+            pending.confirmation = confirmation
             pending.started_held = taken
+            if analysis is not None:
+                pending.inputs, pending.sources = analysis
             with self._lock:
                 self._folder = None
             if save is not None:
@@ -810,6 +859,19 @@ class Runner:
         ]
         return entry, roles, used, values, chosen
 
+    def _check_analysis(self, analysis, params):
+        """`_check` of an analysis: no roles, no bench, nothing touched."""
+        try:
+            entry = plugins.resolve(self.plugins, analysis, "analysis")
+        except PluginNotFound as exc:
+            raise Refused(str(exc)) from None
+        self._warn(entry.plugin, set())
+        try:
+            values = check_values(entry.declared["parameters"], dict(params or {}))
+        except ParameterError as exc:
+            raise Refused(str(exc)) from None
+        return entry, {}, [], values, {}
+
     def _allowed_endings(self, item, channel: str) -> tuple[str, ...]:
         """The endings the driver bound to `channel` declares for the role's kind."""
         try:
@@ -972,15 +1034,17 @@ class Runner:
         )
         run.worker = worker
         hello = worker.start(self._settings.hello_timeout)
-        self._update_record(run, "experiment", {"sdk": hello.sdk})
+        self._update_record(run, "made_by", {"sdk": hello.sdk})
         worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
-        sent = {}
-        if worker.protocol != 2:  # a protocol 2 worker binds the plain roles itself
-            sent["roles"] = _start_roles(entry, run)
+        sent = (
+            {"roles": _start_roles(entry, run)}
+            if run.inputs is None
+            else {"inputs": run.inputs}
+        )
         try:
             worker.request(
                 "start",
-                timeout=self._settings.hello_timeout,
+                timeout=self._settings.start_timeout,
                 run=run.id,
                 params=_wire(values),
                 **sent,
@@ -1176,7 +1240,8 @@ class Runner:
             "notes": save.notes,
             "user": dict(save.user),
             "project": save.project_name,
-            "experiment": {
+            "made_by": {
+                "kind": entry.kind,
                 "plugin": entry.plugin,
                 "version": plugin.version,
                 "entry": entry.ref,
@@ -1184,30 +1249,36 @@ class Runner:
                 "sdk": None,
             },
             "parameters": [],  # below, once the files are in the folder
-            "roles": self._record_roles(entry, run, kinds),
-            "started_held": list(run.started_held),
-            "instruments": run.instrument_rows,
             "columns": columns,
             "plots": plots,
             "in_name": in_name,
             "started": started,
             "offset": local_offset(),
-            "safe": None,
-            "not_safe": [],
             "error": None,
-            "no_limits": None,
             "app": {
                 "core": _core_version(),
                 "system": platform.system(),
                 "python": platform.python_version(),
             },
         }
+        bench = {
+            "roles": self._record_roles(entry, run, kinds),
+            "started_held": list(run.started_held),
+            "instruments": run.instrument_rows,
+            "safe": None,
+            "not_safe": [],
+            "no_limits": None,
+        }
+        if run.inputs is None:
+            record["source"] = {"bench": bench}
+        else:  # an analysis read runs: its source is them, no bench is described
+            record["source"] = {"inputs": Inputs(tuple(run.sources)).to_json()}
         if run.layout_run:
             record["layout"] = True
         if run.confirmation:
             record["confirmation"] = list(run.confirmation)
         if missing:
-            record["no_limits"] = {
+            bench["no_limits"] = {
                 "accepted": started,
                 "instruments": list(missing),
                 "text": _NO_LIMITS,
@@ -1310,14 +1381,16 @@ class Runner:
 
     def _record_instruments(self, run: _Run) -> None:
         """After connecting: put each instrument's identity and SDK in the record."""
-        if run.writer is None:
+        if run.writer is None or run.inputs is not None:
             return
         for row in run.instrument_rows:
             row["identity"] = self._instruments.status(row["name"]).identity
             row["sdk"] = self._instruments.sdk_version(row["name"])
             row["simulated"] = self._simulated(row["name"])
         try:
-            run.writer.update(instruments=run.instrument_rows)
+            run.writer.update(
+                source=bench_changed(run.writer.record, instruments=run.instrument_rows)
+            )
         except RecordError as exc:
             raise Refused(f"The run cannot be saved: {exc}.") from None
 
@@ -1451,13 +1524,26 @@ class Runner:
             if writer is None or run.record_closed:
                 return
             run.record_closed = True
+        # an analysis has no bench to close: its source stays as it was opened
+        closing = (
+            {}
+            if run.inputs is not None
+            else {
+                "source": bench_changed(
+                    writer.record,
+                    safe=safe,
+                    not_safe=list(not_safe),
+                    roles=_with_held(
+                        writer.record["source"]["bench"]["roles"], run.held_channels
+                    ),
+                )
+            }
+        )
         record = writer.close(
             state=state,
             ended=now_iso(),
-            safe=safe,
-            not_safe=list(not_safe),
+            **closing,
             error=error,
-            roles=_with_held(writer.record.get("roles", ()), run.held_channels),
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
@@ -1667,7 +1753,7 @@ class Runner:
     ) -> None:
         """The experiment reported how it ended."""
         detail = error if isinstance(error, Mapping) else None
-        if started is False:  # a protocol 2 worker sends none: it started
+        if started is False:  # the worker says it never got as far as starting
             run.never_started = True
         if state not in ("done", "aborted", "failed"):
             state = "failed"

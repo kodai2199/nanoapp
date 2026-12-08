@@ -14,6 +14,7 @@ from nanoapp_core.record import (
     LOG,
     RECORD_FORMAT,
     RUN_FILE,
+    Bench,
     RecordWriter,
     read_json,
     read_log,
@@ -39,8 +40,9 @@ RECORD = {
     "run": "r1",
     "name": "S12",
     "columns": COLUMNS,
+    "made_by": {"kind": "experiment"},
     "started": STARTED,
-    "safe": True,
+    "source": {"bench": Bench(safe=True).to_json()},
 }
 INTERRUPTED = (
     "The run was interrupted: the app stopped before it ended. "
@@ -286,7 +288,7 @@ def test_open_an_interrupted_run(tmp_path):
     assert stored.record["state"] == "interrupted"
     assert stored.record["ended"] == "2026-11-28T13:02:15.012+00:00"
     assert stored.record["points"] == 2
-    assert stored.record["safe"] is True
+    assert stored.record["source"]["bench"]["safe"] is True
     assert stored.table().num_rows == 2
     assert not (tmp_path / JOURNAL).exists()
     assert read_json(tmp_path / RUN_FILE) == stored.record
@@ -298,9 +300,9 @@ def test_open_an_interrupted_run(tmp_path):
 
 
 def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
-    record = {k: v for k, v in RECORD.items() if k != "safe"}
+    record = {**RECORD, "source": {"bench": Bench().to_json()}}
     make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
-    assert open_run(tmp_path).record["safe"] is None
+    assert open_run(tmp_path).record["source"]["bench"]["safe"] is None
 
 
 def test_interrupted_without_elapsed_ends_at_the_last_log_line(tmp_path):
@@ -386,14 +388,14 @@ def test_a_moved_folder_opens(tmp_path):
     assert stored.table().num_rows == 1
 
 
-def test_a_newer_format_is_refused(tmp_path):
+def test_another_format_is_refused(tmp_path):
     record = make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
     write_json(tmp_path / RUN_FILE, {**record, "format": 99})
     with pytest.raises(RecordFormatError) as error:
         open_run(tmp_path)
     assert str(error.value) == (
-        "This run was saved by a newer NanoApp (record format 99); "
-        f"this version reads format {RECORD_FORMAT}. Update NanoApp to open it."
+        "This run was written by another development version of NanoApp "
+        f"(record format 99); this version reads format {RECORD_FORMAT} only."
     )
 
 

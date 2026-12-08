@@ -34,6 +34,7 @@ import base64
 import binascii
 import hashlib
 import math
+import types
 import typing
 import unicodedata
 
@@ -183,7 +184,7 @@ TYPES = {"float": float, "int": int, "bool": bool, "str": str, "file": File}
 class Param:
     """One field of an experiment's form, written as the default of an argument.
 
-    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, group=, when=)``. The
+    ``Param(default, unit=, min=, max=, choices=, choice_labels=, label=, help=, group=, when=, remember=)``. The
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
@@ -191,6 +192,12 @@ class Param:
     or a ``Group`` (which can say the group starts folded). ``when=(other, value)`` (or
     ``(other, [values])``) shows the field only when the field called ``other`` has
     that value; a hidden field is neither checked nor recorded.
+
+    ``remember="sample"`` (an analysis field) asks the app to keep the value per sample
+    and fill it in next time; it appears in the plain data as ``"remember": "sample"``.
+    ``Param(None)`` with the annotation ``float | None`` (or ``int | None``, ``str |
+    None``) is an optional field: it has no default, takes ``None``, and the plain data
+    says ``"optional": true`` right after ``type``.
 
     A ``File`` parameter has no default: ``Param(suffixes=(".csv",), max_kb=512)``. The
     suffixes are lower-case and start with a dot; ``max_kb`` (default 512) is at most
@@ -221,6 +228,7 @@ class Param:
         help=None,
         group=None,
         when=None,
+        remember=None,
         suffixes=None,
         max_kb=None,
     ):
@@ -234,6 +242,8 @@ class Param:
         self.help = help
         self.group = group
         self.when = when
+        self.remember = remember
+        self._device = None  # set by ``nanoapp_sdk.device``: the one name it may take
         self.suffixes = suffixes
         self.max_kb = max_kb
 
@@ -248,11 +258,19 @@ class Param:
         that is not text; a ``when`` that is not ``(name, value)``; ``suffixes`` and
         ``max_kb`` of a File that are wrong.
         """
+        optional_type = _optional_of(annotation)
+        if optional_type is not None:
+            annotation = optional_type
         kind = next((key for key, t in TYPES.items() if annotation is t), None)
         if kind is None:
             raise DeclarationError(
                 f"argument '{name}': the type must be float, int, bool or str (or File, for a file), "
                 f"not {annotation!r}; write for example '{name}: float'"
+            )
+        if optional_type is not None and kind not in ("float", "int", "str"):
+            raise DeclarationError(
+                f"argument '{name}': only a float, int or str can be optional; "
+                f"write '{name}: float | None = Param(None)', not '{kind} | None'"
             )
 
         def refuse(key, problem):
@@ -281,8 +299,11 @@ class Param:
                 raise DeclarationError(f"argument '{name}': {error}") from None
         when = self._when(name, refuse)
         texts["folded"] = True if folded else None
-
+        if self.remember not in (None, "sample"):
+            refuse("remember", f'must be "sample" or left out; got {self.remember!r}')
         if kind == "file":
+            if self.remember is not None:
+                refuse("remember", "is not for a File parameter; remove remember=")
             return self._describe_file(name, texts, when, refuse)
         for key in ("suffixes", "max_kb"):
             if getattr(self, key) is not None:
@@ -302,7 +323,13 @@ class Param:
                 refuse(key, f"must be a {_describe_type(kind)}; got {value!r}")
             return float(value) if kind == "float" else value
 
-        default = convert("default", self.default)
+        if self.default is None and optional_type is None:
+            refuse(
+                "default",
+                f"None needs an optional annotation: write '{name}: {kind} | None'",
+            )
+        optional = optional_type is not None
+        default = None if self.default is None else convert("default", self.default)
         low = None if self.min is None else convert("min", self.min)
         high = None if self.max is None else convert("max", self.max)
         if low is not None and high is not None and low > high:
@@ -311,7 +338,7 @@ class Param:
             if not isinstance(self.choices, (list, tuple)) or not self.choices:
                 refuse("choices", "must be a non-empty list, for example [1, 2]")
             choices = [convert("choices", c) for c in self.choices]
-            if default not in choices:
+            if default is not None and default not in choices:
                 refuse("default", f"{default!r} is not one of the choices {choices}")
             choice_labels = self._choice_labels(choices, convert, refuse)
         else:
@@ -319,15 +346,16 @@ class Param:
             choice_labels = None
             if self.choice_labels is not None:
                 refuse("choice_labels", "needs choices; add choices= or remove it")
-        if low is not None and default < low:
+        if low is not None and default is not None and default < low:
             refuse("default", f"{default} is below min ({low})")
-        if high is not None and default > high:
+        if high is not None and default is not None and default > high:
             refuse("default", f"{default} is above max ({high})")
 
         spec = {"name": name, "type": kind}
         for key, value in (
             ("unit", self.unit),
             ("default", default),
+            ("optional", True if optional else None),
             ("min", low),
             ("max", high),
             ("choices", choices),
@@ -337,6 +365,7 @@ class Param:
             ("group", texts["group"]),
             ("folded", texts["folded"]),
             ("when", when),
+            ("remember", self.remember),
         ):
             if value is not None:
                 spec[key] = value
@@ -459,6 +488,15 @@ class Param:
         return spec
 
 
+def _optional_of(annotation):
+    """``T`` for the annotation ``T | None`` (or ``Optional[T]``), else None."""
+    if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
+        return None
+    args = typing.get_args(annotation)
+    rest = [a for a in args if a is not type(None)]
+    return rest[0] if len(args) == 2 and len(rest) == 1 else None
+
+
 def _kind_of(value, kind: str):
     """``kind`` if ``value`` is acceptable for that type (floats must be finite), else None."""
     if kind == "bool":
@@ -516,6 +554,8 @@ def check_value(spec: dict, value):
     name, kind = spec["name"], spec["type"]
     if kind == "file":
         return _check_file(spec, value)
+    if value is None and spec.get("optional"):
+        return None
     if _kind_of(value, kind) is None:
         raise ParameterError(
             f"parameter '{name}' must be a {_describe_type(kind)}; got {value!r}"
@@ -695,7 +735,7 @@ def check_values(specs, given: dict | None) -> dict:
         elif spec["type"] == "file":
             raise ParameterError(f"parameter '{name}' needs a file")
         else:
-            value = spec["default"]
+            value = spec.get("default")
         found[name] = (True, value)
         return found[name]
 

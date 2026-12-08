@@ -1,6 +1,7 @@
 """What a NanoApp plugin author imports. Standard library only."""
 
-from nanoapp_sdk import kinds
+from nanoapp_sdk import device, kinds
+from nanoapp_sdk.analysis import Runs, analysis
 from nanoapp_sdk.driver import driver
 from nanoapp_sdk.errors import Aborted, DeclarationError, LimitError, ParameterError
 from nanoapp_sdk.experiment import (
@@ -34,7 +35,10 @@ __all__ = [
     "Role",
     "RoleSpec",
     "Roles",
+    "Runs",
     "Settings",
+    "analysis",
+    "device",
     "driver",
     "experiment",
     "kinds",

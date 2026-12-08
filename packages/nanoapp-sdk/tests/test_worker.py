@@ -765,8 +765,13 @@ def test_the_sink_of_a_worker_sends_points_and_does_not_keep_them():
     assert events[-1] == ("point", {"n": 2, "elapsed": 0.5})
 
 
-def run_to_the_end(core, entry_params=None, run=1):
-    reply = core.request("start", run=run, params=entry_params or {})
+OUT = {
+    "out": {"channel": "", "kind": "SourceMeter"}
+}  # the one role most experiments ask
+
+
+def run_to_the_end(core, entry_params=None, run=1, roles=OUT):
+    reply = core.request("start", run=run, params=entry_params or {}, roles=roles)
     assert reply == {"started": True}
     return core.wait_notice("run.state")
 
@@ -796,11 +801,13 @@ def test_bad_parameters_are_refused_before_anything_happens(start):
     core.hello()
     core.on_call = Meter()
     with pytest.raises(RemoteError) as caught:
-        core.request("start", run=1, params={"top": "high"})
+        core.request("start", run=1, params={"top": "high"}, roles=OUT)
     assert caught.value.type == "ParameterError" and "top" in caught.value.message
     time.sleep(0.2)
     assert core.on_call.calls == [] and core.count("run.state") == 0
-    assert core.request("start", run=2, params={}) == {"started": True}  # still free
+    assert core.request("start", run=2, params={}, roles=OUT) == {
+        "started": True
+    }  # still free
 
 
 def test_stop_ends_the_run_as_aborted(start):
@@ -814,7 +821,7 @@ def test_stop_ends_the_run_as_aborted(start):
         return {"value": 0.0}
 
     core.on_call = answer
-    core.request("start", run=1, params={})
+    core.request("start", run=1, params={}, roles=OUT)
     assert seen.wait(WAIT)
     core.notify("run.stop", run=1)
     assert core.wait_notice("run.state") == {
@@ -836,7 +843,7 @@ def test_stale_notices_are_ignored(start):
         return {"value": 0.0}
 
     core.on_call = answer
-    core.request("start", run=1, params={})
+    core.request("start", run=1, params={}, roles=OUT)
     assert first.wait(WAIT)
     core.notify("run.stop", run=7)
     time.sleep(0.2)
@@ -919,7 +926,7 @@ def test_pause_holds_the_run_and_resume_goes_on_unchanged(start, folder):
         return meter(params)
 
     core.on_call = answer
-    core.request("start", run=1, params={})
+    core.request("start", run=1, params={}, roles=OUT)
     assert core.wait_notice("run.held", 0, lambda p: p["held"] is True)["run"] == 1
     while not arrivals.empty():
         arrivals.get()
@@ -937,7 +944,7 @@ def test_pause_holds_the_run_and_resume_goes_on_unchanged(start, folder):
 def test_a_division_by_zero_fails_at_the_authors_line(start, folder):
     core = start("exps:broken")
     core.hello()
-    state = run_to_the_end(core)
+    state = run_to_the_end(core, roles={})
     assert state["state"] == "failed"
     error = state["error"]
     assert error["type"] == "ZeroDivisionError"
@@ -959,10 +966,10 @@ def test_a_second_start_is_refused_and_print_goes_to_stderr(start):
         return {"value": 0.0}
 
     core.on_call = answer
-    core.request("start", run=1, params={})
+    core.request("start", run=1, params={}, roles=OUT)
     assert waiting.wait(WAIT)
     with pytest.raises(RemoteError) as caught:
-        core.request("start", run=2, params={})
+        core.request("start", run=2, params={}, roles=OUT)
     assert caught.value.type == "Busy"
     assert "hello from the experiment" in core.stderr
     core.close_input()  # the run is still waiting for the core: the worker leaves at once

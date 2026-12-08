@@ -124,6 +124,8 @@ In the list of channels of a role it is the same.
 | <kbd>/</kbd> | Go to **Filter runs**{.ui}. |
 | <kbd>A</kbd> | Switch between **This project**{.ui} and **All projects**{.ui}. Only when no text field has the focus. |
 | <kbd>Ctrl A</kbd> | Select all the rows. |
+| <kbd>Shift A</kbd> | Analyse the selected runs (or the row you are on), or the open run: **Analyse…**{.ui}. See [Comparing and analysing runs](analyse.md#analyse). |
+| <kbd>C</kbd> | Compare the selected runs, when two or more are selected. <kbd>Esc</kbd> goes back to the list. See [Compare](analyse.md#compare). |
 | <kbd>F2</kbd> | Edit the details of the run. |
 | <kbd>Del</kbd> | Move the run, or the selected runs, to the trash. NanoApp asks first. |
 | <kbd>Ctrl E</kbd> | In an open run, export it. |

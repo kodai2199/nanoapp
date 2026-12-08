@@ -16,6 +16,9 @@ FocusScope {
     property Item prevItem
     property Item nextItem
     readonly property bool opened: Runs.opened.folder !== undefined
+    // The runs side by side (C on a selection of two or more); empty when no comparison is open.
+    property var compareIds: []
+    readonly property bool comparing: root.compareIds.length > 0
     readonly property bool loading: Runs.loading && Runs.rows.length === 0
     readonly property bool noRuns: !Runs.loading && Runs.total === 0
     readonly property bool nothingFound: !Runs.loading && Runs.total > 0 && Runs.rows.length === 0
@@ -24,6 +27,7 @@ FocusScope {
     readonly property alias list: list
     readonly property alias findField: find
     readonly property alias view: view
+    readonly property alias compareView: compareView
     readonly property alias rowMenu: rowMenu
     readonly property var current: Runs.rows[list.currentIndex]
     // Columns of the list: a row's own width, or the header word when that is wider (never elided).
@@ -45,14 +49,16 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property real experimentColumn: probe.experimentColumn
     // One row for each kind of ending and each experiment: what the two probes below measure.
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
-    readonly property var experimentKinds: distinct(Runs.rows, row => row.experiment)
+    readonly property var experimentKinds: distinct(Runs.rows, row => row.kind + "|" + row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
-    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || view.overlayOpen
+    readonly property bool overlayOpen: rowMenu.opened || exportMenu.opened || trash.opened || editSheet.opened || moveSheet.opened || analyseSheet.opened || analyseForm.opened || view.overlayOpen
     readonly property alias editSheet: editSheet
     readonly property alias moveSheet: moveSheet
+    readonly property alias analyseSheet: analyseSheet
+    readonly property alias analyseForm: analyseForm
     readonly property alias scopeSwitch: scopeSwitch
-    readonly property Item firstItem: root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
-    readonly property Item lastItem: root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
+    readonly property Item firstItem: root.comparing ? compareView.firstItem : root.opened ? view.firstItem : header.firstLink ?? (exportButton.enabled ? exportButton : find)
+    readonly property Item lastItem: root.comparing ? compareView.lastItem : root.opened ? view.lastItem : root.showList ? table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : find
     // The run the list's selection follows through changes of the list (by its folder).
     property string currentFolder
     // Where the selection was: a list that is read again starts at the top, so this is what it goes back to.
@@ -67,6 +73,9 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     property string pendingExport
     readonly property string goingReason: qsTr("A run is going")
     readonly property var hints: {
+        if (root.comparing)
+            return [{ keys: [KeyLabels.esc], label: qsTr("back") },
+                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.opened)
             return [{ keys: [KeyLabels.esc], label: qsTr("back") },
                     { keys: [KeyLabels.ctrlE], label: qsTr("export") },
@@ -75,6 +84,8 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             return [{ keys: [KeyLabels.enter], label: qsTr("open") },
                     { keys: [KeyLabels.slash], label: qsTr("filter") },
                     { keys: ["A"], label: qsTr("all projects") },
+                    { keys: [KeyLabels.shiftA], label: qsTr("analyse") },
+                    { keys: ["C"], label: qsTr("compare") },
                     { keys: [KeyLabels.del], label: qsTr("move to trash") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         return [{ keys: [KeyLabels.slash], label: qsTr("filter") },
@@ -155,6 +166,21 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return true
     }
 
+    // The runs an action on the selection takes: the selected ones, else the run the list stands on.
+    function chosenFolders() {
+        if (Runs.selection.length > 0)
+            return Runs.selection
+        const row = Runs.rows[list.currentIndex]
+        return row ? [row.folder] : []
+    }
+
+    // The Analyse sheet for `folders` (a run going has no table to read yet).
+    function askAnalyse(folders) {
+        if (folders.length === 0 || root.refuseGoing(folders))
+            return
+        analyseSheet.ask(folders)
+    }
+
     function askMove(folders, projects) {
         if (root.refuseGoing(folders))
             return
@@ -209,7 +235,9 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], off: several, reason: several ? one : "", iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
             { id: "use", text: qsTr("Use these values"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
-            { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
+            { id: "analyse", text: qsTr("Analyse…"), keys: [KeyLabels.shiftA], off: busy, reason: busy ? run : "", iconName: "chart-line" }, // lint-ok: id analyse menu entry, not shown
+            { id: "compare", text: qsTr("Compare"), keys: ["C"], off: !several || busy, reason: !several ? qsTr("Choose two or more runs") : busy ? run : "" }, // lint-ok: id compare menu entry, not shown
+        { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
             { id: "move", text: qsTr("Move to project…"), off: busy, reason: busy ? run : "", iconName: "folder" },  // lint-ok: the id move of a menu entry, not shown
             { separator: true },
             { id: "csv", text: qsTr("Export as CSV"), off: several, reason: several ? one : "", iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
@@ -244,6 +272,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             Runs.useValues(row.folder)
         } else if (id === "edit") {
             root.askEdit(row)
+        } else if (id === "analyse") {
+            root.askAnalyse(root.targetsOf(root.menuIndex))
+        } else if (id === "compare") {
+            root.askCompare()
         } else if (id === "move") {
             root.askMove(root.targetsOf(root.menuIndex))
         } else if (id === "show") {
@@ -267,6 +299,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
 
     function focusMain(reason) {
         const how = reason ?? Qt.TabFocusReason
+        if (root.comparing) {
+            compareView.focusMain(how)
+            return true
+        }
         if (root.opened)
             return view.focusMain(how)
         if (root.showList) {
@@ -283,6 +319,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
 
     // Esc: from a run to the list, then a filter off; false when the screen has no step back (the project is left).
     function back() {
+        if (root.comparing) {
+            root.compareIds = []
+            return true
+        }
         if (root.opened) {
             view.commit()
             Runs.close()
@@ -307,6 +347,14 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     }
 
     onOpenedChanged: root.leftOpened()
+    // C: the selected runs side by side; the view is left by its own back.
+    function askCompare() {
+        if (Runs.selection.length < 2 || root.refuseGoing(Runs.selection))
+            return
+        root.compareIds = Runs.selection.slice()
+        Qt.callLater(root.focusMain)
+    }
+    onComparingChanged: if (!root.comparing) root.leftOpened()
     // A list that arrives (or empties) while nothing of this screen holds the focus: the screen takes it.
     function keepFocus() {
         const item = Window.window ? Window.window.activeFocusItem : null
@@ -315,7 +363,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             if (found === listPage)
                 inside = true
         }
-        if (root.visible && !root.opened && !inside)
+        if (root.visible && !root.opened && !root.comparing && !inside)
             root.focusMain()
     }
     onShowListChanged: Qt.callLater(root.keepFocus)
@@ -379,7 +427,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         ColumnLayout {
             id: listPage
             objectName: "runsList"
-            visible: !root.opened
+            visible: !root.opened && !root.comparing
             spacing: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -407,6 +455,14 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     enabled: root.showList
                     KeyNavigation.backtab: header.lastLink ?? root.prevItem
                     onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
+                }
+                AppButton {
+                    id: compareButton
+                    objectName: "compareButton"
+                    text: qsTr("Compare")
+                    large: true
+                    enabled: root.showList && Runs.selection.length > 1
+                    onClicked: root.askCompare()
                 }
                 AppButton {
                     id: mainButton
@@ -735,6 +791,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                                 width: list.width
                                 when: RunWords.when(modelData.when)
                                 experiment: modelData.experiment
+                                analysis: modelData.kind === "analysis"
                                 showProject: root.all
                                 projectName: modelData.project
                                 projectWidth: root.projectColumn
@@ -787,6 +844,16 @@ parametersOn: probe.parametersFit
                 Layout.fillHeight: true
             }
         }
+        CompareView {
+            id: compareView
+            visible: root.comparing
+            runIds: root.compareIds
+            prevItem: root.prevItem
+            nextItem: root.nextItem
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            onBack: root.compareIds = []
+        }
         RunView {
             id: view
             visible: root.opened
@@ -798,6 +865,7 @@ parametersOn: probe.parametersFit
             onEnterSidebar: root.enterSidebar()
             onEditRequested: root.askEdit()
             onMoveRequested: root.askMove([Runs.opened.folder], [Runs.opened.project])
+        onAnalyseRequested: root.askAnalyse([Runs.opened.folder])
             onTrashRequested: {
                 trash.folders = [Runs.opened.folder]
                 trash.label = view.crumbName
@@ -908,6 +976,7 @@ parametersOn: probe.parametersFit
                     required property var modelData
 
                     text: modelData.experiment
+                    leftPadding: modelData.kind === "analysis" ? Theme.iconTiny + Theme.space1 : 0
                 }
             }
         }
@@ -935,10 +1004,16 @@ parametersOn: probe.parametersFit
     // The names of the columns are the ones of AppRunRow; the keys of Tab, Home and the like are the table's.
     // A switches the scope when no field has the focus (a field takes the letter as its own); F2 asks for the details.
     Keys.onPressed: event => {
-        if (root.opened || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+        if (root.opened || root.comparing || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
             return
         if (event.key === Qt.Key_A && !(event.modifiers & Qt.ShiftModifier)) {
             Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
+            event.accepted = true
+        } else if (event.key === Qt.Key_A) {
+            root.askAnalyse(root.chosenFolders())
+            event.accepted = true
+        } else if (event.key === Qt.Key_C && Runs.selection.length > 1) {
+            root.askCompare()
             event.accepted = true
         }
     }
@@ -986,5 +1061,31 @@ parametersOn: probe.parametersFit
     }
     MoveRunsSheet {
         id: moveSheet
+    }
+    AnalyseSheet {
+        id: analyseSheet
+        // the form of the analysis chosen; the sheet stays, with the reason, when it is refused.
+        onChosen: item => {
+            const back = analyseSheet.previousFocus
+            const keyboard = analyseSheet.keyboard
+            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard))
+                analyseSheet.close()
+            else
+                analyseSheet.error = analyseForm.error
+        }
+    }
+    AnalyseForm {
+        id: analyseForm
+    }
+    // The result of an analysis opens like a run does.
+    Connections {
+        target: Analyses
+        function onFinished(folder, state, error) {
+            if (folder === "")
+                return
+            root.compareIds = [] // a Compare left open would show under the result
+            Runs.openLinked(folder) // saved in the project of the first run read, not always this one
+            root.goTo("runs") // lint-ok: a section code, not shown
+        }
     }
 }

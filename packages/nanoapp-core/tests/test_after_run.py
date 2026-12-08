@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from matplotlib.figure import Figure
 from nanoapp_core.export import after_run, export
-from nanoapp_core.record import RecordWriter
+from nanoapp_core.record import Bench, RecordWriter
 from nanoapp_core.table import open_run, seal
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
@@ -28,14 +28,14 @@ def make(folder: Path, *, plots, instruments=None) -> Path:
     record = {
         "run": "r1",
         "name": "S12",
-        "experiment": {"name": "Transfer curve"},
+        "made_by": {"kind": "experiment", "name": "Transfer curve"},
         "columns": COLUMNS,
         "plots": plots,
         "started": STARTED,
-        "safe": True,
+        "source": {"bench": Bench(safe=True).to_json()},
     }
     if instruments is not None:
-        record["instruments"] = instruments
+        record["source"]["bench"]["instruments"] = instruments
     folder.mkdir(parents=True)
     writer = RecordWriter(folder, record)
     writer.points(POINTS)
@@ -76,7 +76,7 @@ def test_a_kind_that_fails_is_a_sentence_and_a_log_line(tmp_path) -> None:
     lines = (folder / "log.jsonl").read_text(encoding="utf-8").splitlines()
     assert any(json.loads(line)["message"] == text for line in lines)
     after = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    assert (after["state"], after["safe"]) == (before["state"], before["safe"])
+    assert (after["state"], after["source"]) == (before["state"], before["source"])
 
 
 def test_a_folder_that_is_not_a_run_never_raises(tmp_path) -> None:
@@ -146,7 +146,7 @@ def test_the_title_says_simulated_when_any_instrument_is(tmp_path, figures) -> N
     for name, instruments, expected in (
         ("a", both, True),
         ("b", [{"name": "smu1", "simulated": False}], False),
-        ("c", [{"name": "smu1"}], False),  # an older record says nothing
+        ("c", [{"name": "smu1"}], False),  # no flag, not simulated
         ("d", None, False),
     ):
         folder = make(tmp_path / name, plots=plots, instruments=instruments)

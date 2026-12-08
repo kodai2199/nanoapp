@@ -1,0 +1,118 @@
+[project]
+name = "fet-analyses"
+version = "0.1.0"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.6.0", "numpy>=2"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# A plugin is a project of its own, not a package to install and not a member of
+# the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../packages/nanoapp-sdk", editable = true }
+
+# Keeps pytest from climbing to the repository's own settings.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["fet_analyses:threshold_voltage", "fet_analyses:transconductance", "fet_analyses:output_resistance", "fet_analyses:gate_leakage"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "fet_analyses:threshold_voltage"
+kind = "analysis"
+format = 2
+name = { en = "Threshold voltage", it = "Tensione di soglia" }
+runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
+columns = [
+  { name = "run", unit = "" },
+  { name = "vds", unit = "V" },
+  { name = "direction", unit = "" },
+  { name = "cycle", unit = "" },
+  { name = "regime", unit = "" },
+  { name = "vth", unit = "V" },
+  { name = "vext", unit = "V" },
+  { name = "ss", unit = "mV/dec" },
+  { name = "on_off", unit = "" },
+  { name = "i_on", unit = "A" },
+  { name = "i_off", unit = "A" },
+  { name = "gm_max", unit = "S" },
+  { name = "mu_lin", unit = "cm2/Vs" },
+  { name = "mu_sat", unit = "cm2/Vs" },
+  { name = "dvth", unit = "V" },
+]
+plots = [{ x = "vds", y = "vth", by = "direction" }, ["vds", "ss"]]
+parameters = [
+  { name = "window", type = "int", default = 5, min = 3, max = 51, label = { en = "Fit window (points)", it = "Finestra del fit (punti)" }, help = { en = "How many points each straight-line fit of the slope uses.", it = "Quanti punti usa ogni fit lineare della pendenza." } },
+  { name = "regime", type = "str", default = "auto", choices = ["auto", "linear", "saturation"], label = { en = "Regime", it = "Regime" }, help = { en = "Auto picks linear when Vds is small against the gate overdrive.", it = "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate." } },
+  { name = "channel_length", type = "float", unit = "m", optional = true, label = { en = "Channel length", it = "Lunghezza del canale" }, group = "Device", remember = "sample" },
+  { name = "channel_width", type = "float", unit = "m", optional = true, label = { en = "Channel width", it = "Larghezza del canale" }, group = "Device", remember = "sample" },
+  { name = "oxide_capacitance", type = "float", unit = "F/m2", optional = true, label = { en = "Oxide capacitance", it = "Capacità dell'ossido" }, group = "Device", remember = "sample" },
+]
+
+[[tool.nanoapp.declared]]
+entry = "fet_analyses:transconductance"
+kind = "analysis"
+format = 2
+name = { en = "Transconductance and mobility", it = "Transconduttanza e mobilità" }
+runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
+columns = [
+  { name = "run", unit = "" },
+  { name = "vds", unit = "V" },
+  { name = "direction", unit = "" },
+  { name = "cycle", unit = "" },
+  { name = "vg", unit = "V" },
+  { name = "gm", unit = "S" },
+  { name = "mu", unit = "cm2/Vs" },
+]
+plots = [
+  { x = "vg", y = "gm", by = "run", directions = true },
+  { x = "vg", y = "mu", by = "run", directions = true },
+]
+parameters = [
+  { name = "window", type = "int", default = 5, min = 3, max = 51, label = { en = "Fit window (points)", it = "Finestra del fit (punti)" }, help = { en = "How many points each straight-line fit of the slope uses.", it = "Quanti punti usa ogni fit lineare della pendenza." } },
+  { name = "channel_length", type = "float", unit = "m", optional = true, label = { en = "Channel length", it = "Lunghezza del canale" }, group = "Device", remember = "sample" },
+  { name = "channel_width", type = "float", unit = "m", optional = true, label = { en = "Channel width", it = "Larghezza del canale" }, group = "Device", remember = "sample" },
+  { name = "oxide_capacitance", type = "float", unit = "F/m2", optional = true, label = { en = "Oxide capacitance", it = "Capacità dell'ossido" }, group = "Device", remember = "sample" },
+]
+
+[[tool.nanoapp.declared]]
+entry = "fet_analyses:output_resistance"
+kind = "analysis"
+format = 2
+name = { en = "Output resistance", it = "Resistenza di uscita" }
+runs = { argument = "runs", min = 1, columns = { vds = "V", ids = "A", vg = "V" } }
+columns = [
+  { name = "run", unit = "" },
+  { name = "vg", unit = "V" },
+  { name = "ron", unit = "ohm" },
+]
+plots = [
+  { x = "vg", y = "ron", log_y = true },
+]
+parameters = [
+  { name = "range", type = "float", default = 0.1, min = 0.01, max = 0.5, label = { en = "Fraction of the VDS range", it = "Frazione dell'intervallo di VDS" }, help = { en = "The first part of the drain sweep the slope is read over.", it = "La prima parte dello sweep del drain su cui si legge la pendenza." } },
+]
+
+[[tool.nanoapp.declared]]
+entry = "fet_analyses:gate_leakage"
+kind = "analysis"
+format = 2
+name = { en = "Gate leakage", it = "Perdita di gate" }
+runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", ig = "A" } }
+columns = [
+  { name = "run", unit = "" },
+  { name = "vds", unit = "V" },
+  { name = "ig_max", unit = "A" },
+  { name = "ratio", unit = "" },
+]
+plots = [["vds", "ig_max"]]
+parameters = []
+# <<< nanoapp

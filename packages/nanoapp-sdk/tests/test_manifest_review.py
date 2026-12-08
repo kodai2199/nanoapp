@@ -1,4 +1,4 @@
-"""Review fixes: a format-1 block reports the format first; an unknown format is refused."""
+"""A block of any format but the current one is refused, and named."""
 
 import pytest
 
@@ -48,16 +48,10 @@ def test_format_is_public():
     assert "FORMAT" in manifest.__all__
 
 
-def test_a_format_1_block_puts_the_format_difference_first(tmp_path):
-    problems = manifest.check(project(tmp_path, ""))
-    assert problems[0].startswith("demo_plugin:demo:")
-    assert "format 1" in problems[0] and "format 2" in problems[0]
-    assert problems[-1].count("sync")
-
-
 @pytest.mark.parametrize(
     ("value", "shown"),
     [
+        ("1", "1"),
         ("3", "3"),
         ("0", "0"),
         ("true", "True"),
@@ -66,25 +60,31 @@ def test_a_format_1_block_puts_the_format_difference_first(tmp_path):
         ("-1", "-1"),
     ],
 )
-def test_read_refuses_an_unknown_format_and_names_it(tmp_path, value, shown):
+def test_read_refuses_another_format_and_names_it(tmp_path, value, shown):
     folder = project(tmp_path, f"format = {value}\n")
     with pytest.raises(ManifestError) as caught:
         manifest.read(folder)
     message = str(caught.value)
-    assert "format" in message and "demo_plugin:demo" in message
-    assert shown in message
-    assert "1" in message and "2" in message
+    assert "out of date" in message and "demo_plugin:demo" in message
+    assert shown in message and "sync" in message
 
 
-@pytest.mark.parametrize("value", ["1", "2"])
-def test_read_accepts_format_1_and_2(tmp_path, value):
-    folder = project(tmp_path, f"format = {value}\n")
-    assert manifest.read(folder)["declared"][0].get("format") == int(value)
+def test_read_refuses_a_block_without_format(tmp_path):
+    with pytest.raises(ManifestError, match="out of date.*None.*sync"):
+        manifest.read(project(tmp_path, ""))
 
 
-def test_check_reports_an_unknown_format_as_one_problem(tmp_path):
-    problems = manifest.check(project(tmp_path, "format = 9\n"))
-    assert len(problems) == 1 and "format" in problems[0] and "9" in problems[0]
+def test_read_accepts_the_current_format(tmp_path):
+    folder = project(tmp_path, f"format = {manifest.FORMAT}\n")
+    assert manifest.read(folder)["declared"][0]["format"] == manifest.FORMAT
+
+
+def test_check_reports_another_format_as_one_problem_and_sync_rewrites_it(tmp_path):
+    folder = project(tmp_path, "format = 9\n")
+    problems = manifest.check(folder)
+    assert len(problems) == 1 and "out of date" in problems[0] and "9" in problems[0]
+    assert manifest.sync(folder) is True
+    assert manifest.check(folder) == []
 
 
 BAD_KIND = """\

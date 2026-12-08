@@ -943,7 +943,7 @@ class Run(Bridge):
         experiments.on_listed = self._resolve_wanted
         experiments.offersChanged.connect(self._offers_changed)
         experiments.loadingChanged.connect(self._loading_moved)
-        runs.valuesWantedWithRoles.connect(self.useValuesWithRoles)
+        runs.valuesWanted.connect(self.useValuesWithRoles)
         self._hub.subscribe(self._control_moved)
         self._hub.on_changing = self._leave_refresh
         closing = getattr(bench, "closingChanged", None)

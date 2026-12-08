@@ -19,6 +19,7 @@ QtObject {
     readonly property string ctrlK: ctrl + " K"  // lint-ok: a key cap, not words
     readonly property string ctrlI: ctrl + " I"  // lint-ok: a key cap, not words
     readonly property string ctrlE: ctrl + " E"  // lint-ok: a key cap, not words
+    readonly property string shiftA: "Shift A"  // lint-ok: a key cap, not words
     readonly property string h: "H"  // lint-ok: a key cap, not words
     readonly property string ctrlH: ctrl + " H"  // lint-ok: a key cap, not words
     readonly property string ctrlEnter: ctrl + " ↵"

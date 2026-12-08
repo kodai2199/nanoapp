@@ -17,7 +17,14 @@ import pytest
 pytestmark = pytest.mark.xdist_group("packaging")
 
 REPO = Path(__file__).resolve().parent.parent
-SHIPPED = ["iv-curve", "sim-lock-in", "sim-source-meter", "transfer-curve"]
+SHIPPED = [
+    "fet-analyses",
+    "iv-curve",
+    "output-curve",
+    "sim-lock-in",
+    "sim-source-meter",
+    "transfer-curve",
+]
 # What a plugin needs next to its sources to run, and what must stay behind.
 NEEDED = ["pyproject.toml", "uv.lock", "LICENSE"]
 LEFT_OUT = (".venv", "__pycache__", ".pytest_cache", "tests")
@@ -95,7 +102,7 @@ def test_the_wheel_holds_no_environment_cache_or_test_of_a_plugin(
             assert not parts[-1].endswith(".pyc"), name
 
 
-def test_the_wheel_holds_only_the_four_plugins(wheel: zipfile.ZipFile):
+def test_the_wheel_holds_only_the_shipped_plugins(wheel: zipfile.ZipFile):
     folders = {
         n.split("/")[2]
         for n in wheel.namelist()

@@ -555,7 +555,7 @@ def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> N
     screen.runs.valuesWanted.connect(lambda *a: wanted.append(a))
     screen.shown.click(screen.one("useButton"))
     screen.wait(lambda: wanted, "the values asked for")
-    experiment, values, sample = wanted[0]
+    experiment, values, sample, _picks = wanted[0]
     assert experiment == "scenarios:scenarios:tagged"
     assert dict(values) == {"vds": 0.1, "start": 0.0, "stop": 2.0}
     assert sample == "chip 4"
@@ -635,7 +635,7 @@ def test_focus_starts_on_use_values_and_tab_walks_the_page_in_reading_order(
     screen = opened(runs_screen, "r-failed")
     assert screen.focus_name() == "useButton"
     walked = [screen.focus_name()]
-    for _ in range(12):
+    for _ in range(13):
         screen.key(Qt.Key.Key_Tab)
         walked.append(screen.focus_name())
     assert walked == [
@@ -646,6 +646,7 @@ def test_focus_starts_on_use_values_and_tab_walks_the_page_in_reading_order(
         "copyDetailsButton",
         "exportButton",
         "showButton",
+        "analyseButton",
         "editButton",
         "moveButton",
         "trashButton",
@@ -824,11 +825,12 @@ def long_runs(project: Path) -> None:
         )
         path = project / folder / "run.json"
         record = json.loads(path.read_text(encoding="utf-8"))
-        record["roles"][0]["name"] = "G" * 60
-        record["roles"][0]["channel"] = "C" * 60
-        for role in record["roles"]:
+        bench = record["source"]["bench"]
+        bench["roles"][0]["name"] = "G" * 60
+        bench["roles"][0]["channel"] = "C" * 60
+        for role in bench["roles"]:
             role["instrument"] = "M" * 60
-        record["instruments"][0]["name"] = "M" * 60
+        bench["instruments"][0]["name"] = "M" * 60
         path.write_text(json.dumps(record), encoding="utf-8")
 
 

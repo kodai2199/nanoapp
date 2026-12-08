@@ -40,6 +40,7 @@ from nanoapp_sdk._engine import (
     bind,
     held_state,
     play,
+    play_sets,
 )
 from nanoapp_sdk._form import (
     PluginError,
@@ -52,6 +53,7 @@ from nanoapp_sdk._form import (
     run_layout,
 )
 from nanoapp_sdk._text import plain
+from nanoapp_sdk.analysis import input_sets
 from nanoapp_sdk._protocol import (
     PROTOCOL,
     Channel,
@@ -132,7 +134,11 @@ def _make(entry, out, source):
         return _DriverWorker(entry, obj, out, source)
     if kind == "experiment":
         return _ExperimentWorker(entry, obj, out, source)
-    raise TypeError(f"entry '{entry}' is neither an @experiment nor a @driver")
+    if kind == "analysis":
+        return _AnalysisWorker(entry, obj, out, source)
+    raise TypeError(
+        f"entry '{entry}' is neither an @experiment, an @analysis nor a @driver"
+    )
 
 
 def _where(exc: BaseException) -> str | None:
@@ -1158,18 +1164,7 @@ class _ExperimentWorker(_Worker):
         if self._started:
             raise Busy("this worker serves one run, and it has started")
         spec = self._obj.__nanoapp__
-        values = check_values(spec.parameters, params.get("params"))
-        roles = params.get("roles")
-        if roles is None:  # a core that sends none: plain required roles, as before
-            roles = {
-                role.name: {"channel": "", "kind": role.kind.__name__}
-                for role in spec.roles
-                if role.shape == "one"
-            }
-        if not isinstance(roles, dict):
-            raise ParameterError("'roles' must be an object")
-        form = build_form(spec, values, roles)
-        plan = _plan(spec, roles, form)
+        values, form, plan = self._arrange(spec, params)
         layout = self._vet(spec, form)
         self._started = True
         self._run_id = run
@@ -1181,6 +1176,15 @@ class _ExperimentWorker(_Worker):
         )
         self._writer.after_reply(thread.start)  # nothing is sent before the reply
         return {"started": True}
+
+    def _arrange(self, spec, params) -> tuple:
+        """``(values, form, plan)`` of a ``start``; ``plan`` is what ``_ports`` turns to ports."""
+        values = check_values(spec.parameters, params.get("params"))
+        roles = params.get("roles")
+        if not isinstance(roles, dict):
+            raise ParameterError("'roles' must be an object")
+        form = build_form(spec, values, roles)
+        return values, form, _plan(spec, roles, form)
 
     def _vet(self, spec, form):
         """Run ``check`` and ``layout`` as the form does, before any instrument is touched.
@@ -1334,29 +1338,7 @@ class _ExperimentWorker(_Worker):
         points.start()
         watcher.start()
         try:
-            by_role = {}
-            for role, kind, argument, pick in plan:
-                by_role.setdefault(role, []).append(
-                    Port(
-                        kind,
-                        _Named(argument),
-                        control,
-                        self._carrier(run, argument, control),
-                        settings=pick.settings,
-                        channel=pick.channel,
-                        at_end=pick.at_end,
-                    )
-                )
-            play(
-                spec,
-                values,
-                arrange(spec, by_role),
-                control,
-                sink,
-                result,
-                form=form,
-                layout=layout,
-            )
+            self._play(spec, values, form, layout, plan, run, control, sink, result)
         except BaseException as exc:  # a fault of the SDK itself, not of the author
             result.state, result.error = "failed", _run_error(exc)
         watcher.end()
@@ -1369,6 +1351,35 @@ class _ExperimentWorker(_Worker):
             error=error,
             started=result.started,
         )
+
+    def _play(self, spec, values, form, layout, plan, run, control, sink, result):
+        play(
+            spec,
+            values,
+            self._ports(run, spec, plan, control),
+            control,
+            sink,
+            result,
+            form=form,
+            layout=layout,
+        )
+
+    def _ports(self, run, spec, plan, control) -> dict:
+        """What the function gets by name besides ``run`` and the parameters."""
+        by_role = {}
+        for role, kind, argument, pick in plan:
+            by_role.setdefault(role, []).append(
+                Port(
+                    kind,
+                    _Named(argument),
+                    control,
+                    self._carrier(run, argument, control),
+                    settings=pick.settings,
+                    channel=pick.channel,
+                    at_end=pick.at_end,
+                )
+            )
+        return arrange(spec, by_role)
 
     def _carrier(self, run, argument, control):
         def carry(method, args):
@@ -1386,3 +1397,36 @@ class _ExperimentWorker(_Worker):
         control = self._control
         if control is not None and self._run_id == params.get("run"):
             self._act(getattr(control, action))
+
+
+class _AnalysisWorker(_ExperimentWorker):
+    """An analysis: the experiment's run path, the finished runs handed in place of ports.
+
+    ``start`` carries ``inputs`` (see ``_protocol``); no roles, no instrument, no ``confirm``.
+    The function is called once per set of runs whose sample fields agree; ``values``,
+    ``form``, ``layout`` and ``plan`` are lists with one item per call.
+    """
+
+    kind = "analysis"
+
+    def __init__(self, entry, obj, out, source):
+        super().__init__(entry, obj, out, source)
+        del self._handlers["confirm"]
+
+    def _arrange(self, spec, params) -> tuple:
+        given = params.get("params")
+        if given is not None and not isinstance(given, dict):
+            raise ParameterError("'params' must be an object")
+        values, forms, plan = [], [], []
+        for fields, runs in input_sets(spec.runs, params.get("inputs")):
+            values.append(check_values(spec.parameters, {**(given or {}), **fields}))
+            forms.append(build_form(spec, values[-1], {}))
+            plan.append(runs)
+        return values, forms, plan
+
+    def _vet(self, spec, form):
+        return [super(_AnalysisWorker, self)._vet(spec, each) for each in form]
+
+    def _play(self, spec, values, form, layout, plan, run, control, sink, result):
+        sets = list(zip(values, form, layout, plan))
+        play_sets(spec, sets, control, sink, result)

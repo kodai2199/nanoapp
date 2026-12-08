@@ -148,7 +148,7 @@ tolto una voce per modificarla e non si è potuta rimettere; aggiungila di nuovo
 | NanoApp dice | Che cosa significa e che cosa fare |
 |---|---|
 | "I dati della misura non si possono leggere." | Il file della misura è danneggiato. La cartella c'è ancora: aprila con **Mostra nel gestore file**{.ui}. |
-| "La misura è stata scritta da una versione più recente di NanoApp." | Aggiorna NanoApp. |
+| "La misura è stata scritta da un'altra versione di sviluppo di NanoApp." | Questa versione non la legge. Aprila con la versione che l'ha scritta; la sua cartella resta com'è. |
 | "Nella cartella non si può scrivere." | Controlla i permessi e lo spazio libero della cartella dei dati. |
 | "La misura non è più nell’elenco." | È stata spostata o rimossa fuori da NanoApp. Ora la lista è aggiornata. |
 | "Una misura è in corso: non si può modificare finché non termina." | Aspetta che la misura finisca. |

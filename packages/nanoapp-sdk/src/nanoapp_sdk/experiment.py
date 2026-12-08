@@ -73,6 +73,8 @@ class Plot:
     curves on one plot, with a legend. ``by`` (keyword only) names a column and draws one
     curve of ``y`` for each value of it (``Plot("bias", "I", by="gate")``, a family of
     curves); it cannot go with a list ``y``, and it is neither ``x`` nor ``y``.
+    ``directions`` (keyword only, ``False`` by default) asks for one curve per sweep
+    direction, drawn apart.
 
     Example:
 
@@ -95,6 +97,7 @@ class Plot:
     log_x: bool = field(default=False, kw_only=True)
     log_y: bool = field(default=False, kw_only=True)
     by: str | None = field(default=None, kw_only=True)
+    directions: bool = field(default=False, kw_only=True)
 
     def __post_init__(self):
         if isinstance(self.y, list):
@@ -107,6 +110,8 @@ class Plot:
         )
         if self.by is not None:
             text += f", by={self.by!r}"
+        if self.directions:
+            text += ", directions=True"
         return text + ")"
 
 
@@ -321,6 +326,7 @@ class ExperimentSpec:
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: it returns the columns and plots
     confirm: object = None  # confirm(form), if given
+    analyses: tuple = ()  # names of the analyses this experiment suggests
 
     @property
     def log_columns(self) -> frozenset:
@@ -399,6 +405,7 @@ def experiment(
     check=None,
     layout=None,
     confirm=None,
+    analyses=(),
 ):
     """Mark a function as an experiment and return it unchanged, with ``__nanoapp__`` set.
 
@@ -428,6 +435,9 @@ def experiment(
     of the run's folder; each must be a parameter of the function (not a ``File``), and
     none may be listed twice. A ``when`` of a parameter must name another parameter, and
     its values must fit that parameter.
+
+    ``analyses`` lists the names of the analyses this experiment suggests
+    (``analyses=("Threshold voltage",)``); the app offers them for its runs.
 
     Every mistake raises ``DeclarationError`` when the file is loaded. The message starts
     with the file name and the function's line (``transfer.py:12``), names the argument
@@ -562,27 +572,8 @@ def experiment(
             )
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
-        if isinstance(in_name, str) or not isinstance(in_name, (list, tuple)):
-            refuse(
-                f'in_name must be a tuple of parameter names such as ("vds",); got {in_name!r}'
-            )
-        listed = []
-        types_of = {p["name"]: p["type"] for p in parameters}
-        for item in in_name:
-            names = list(types_of)
-            if item not in types_of:
-                refuse(
-                    f"in_name '{item}' is not a parameter of the function "
-                    f"(parameters: {', '.join(names) or 'none'})"
-                )
-            if types_of[item] == "file":
-                refuse(
-                    f"in_name '{item}' is a File, which cannot go into a folder's "
-                    "name; name a number, text or yes/no parameter"
-                )
-            if item in listed:
-                refuse(f"in_name lists '{item}' twice")
-            listed.append(item)
+        listed = _check_in_name(in_name, parameters, refuse)
+        listed_analyses = _check_analyses(analyses, refuse)
         func.__nanoapp__ = ExperimentSpec(
             name=text,
             func=func,
@@ -595,10 +586,53 @@ def experiment(
             check=check,
             layout=layout,
             confirm=confirm,
+            analyses=tuple(listed_analyses),
         )
         return func
 
     return decorate
+
+
+def _check_in_name(in_name, parameters, refuse) -> list:
+    """The ``in_name`` parameter names, right, or ``refuse(message)``."""
+    if isinstance(in_name, str) or not isinstance(in_name, (list, tuple)):
+        refuse(
+            f'in_name must be a tuple of parameter names such as ("vds",); got {in_name!r}'
+        )
+    listed = []
+    types_of = {p["name"]: p["type"] for p in parameters}
+    for item in in_name:
+        names = list(types_of)
+        if item not in types_of:
+            refuse(
+                f"in_name '{item}' is not a parameter of the function "
+                f"(parameters: {', '.join(names) or 'none'})"
+            )
+        if types_of[item] == "file":
+            refuse(
+                f"in_name '{item}' is a File, which cannot go into a folder's "
+                "name; name a number, text or yes/no parameter"
+            )
+        if item in listed:
+            refuse(f"in_name lists '{item}' twice")
+        listed.append(item)
+    return listed
+
+
+def _check_analyses(analyses, refuse) -> list:
+    """The analysis names ``analyses`` lists, right, or ``refuse(message)``."""
+    if isinstance(analyses, str) or not isinstance(analyses, (list, tuple)):
+        refuse(
+            f'analyses must be a tuple of analysis names such as ("Threshold voltage",); got {analyses!r}'
+        )
+    listed = []
+    for item in analyses:
+        if not isinstance(item, str) or not item.strip():
+            refuse(f"analyses must list analysis names (non-empty texts); got {item!r}")
+        if item in listed:
+            refuse(f"analyses lists '{item}' twice")
+        listed.append(item)
+    return listed
 
 
 def _takes_form(func) -> bool:
@@ -669,7 +703,7 @@ def _check_plots(plots, columns, refuse) -> list:
                         f"plot {pair!r}: y must be a column name or a flat list of "
                         f"column names, not {item!r}; write y=['a', 'b']"
                     )
-            for flag in ("log_x", "log_y"):
+            for flag in ("log_x", "log_y", "directions"):
                 if not isinstance(getattr(plot, flag), bool):
                     refuse(
                         f"plot {pair!r}: {flag} must be True or False; "
@@ -727,7 +761,11 @@ def _check_plots(plots, columns, refuse) -> list:
             if plot.by == plot.x or plot.by in curves:
                 refuse(f"plot {pair!r}: by must be a column other than x and y")
         keeps = isinstance(plot, Plot) and (
-            plot.log_x or plot.log_y or plot.by is not None or isinstance(plot.y, tuple)
+            plot.log_x
+            or plot.log_y
+            or plot.by is not None
+            or plot.directions
+            or isinstance(plot.y, tuple)
         )
         if (plot if keeps else pair) in plot_list:
             refuse(f"plot {pair!r} is listed twice; give each plot once")

@@ -290,7 +290,7 @@ def test_a_value_for_no_parameter_is_refused(run_set: RunSet) -> None:
 def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     form(run_set)
     run_set.base.shell.setSection("runs")
-    run_set.runs.valuesWantedWithRoles.emit(
+    run_set.runs.valuesWanted.emit(
         REF, {"vds": 0.3, "n": 4, "junk": 1, "tag": None}, "S9", {}
     )
     assert run_set.base.shell.section == "experiments"

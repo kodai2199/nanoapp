@@ -29,6 +29,8 @@ NAMES = (
     "Plugins",
     "Doctor",
     "Updates",
+    "Analyses",
+    "Compare",
 )
 
 

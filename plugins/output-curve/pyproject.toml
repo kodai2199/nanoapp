@@ -1,0 +1,58 @@
+[project]
+name = "output-curve"
+version = "0.1.0"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.6.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# A plugin is a project of its own, not a package to install and not a member of
+# the app's workspace. Inside this repository it takes the SDK from the folder beside it.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../packages/nanoapp-sdk", editable = true }
+
+# Keeps pytest from climbing to the repository's own settings.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["output_curve:output_curve"]
+
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "output_curve:output_curve"
+kind = "experiment"
+format = 2
+name = { en = "Output curve", it = "Curva di uscita" }
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vds", unit = "V", label = { en = "Vds", it = "Vds" } },
+  { name = "vg", unit = "V", label = { en = "Vg", it = "Vg" } },
+  { name = "ids", unit = "A", label = { en = "Ids", it = "Ids" } },
+  { name = "ig", unit = "A", label = { en = "Ig", it = "Ig" } },
+]
+plots = [
+  { x = "vds", y = "ids", by = "vg" },
+  { x = "vds", y = "ig", by = "vg" },
+]
+check = true
+in_name = ["gate_voltages"]
+analyses = ["Output resistance"]
+parameters = [
+  { name = "vds_start", type = "float", unit = "V", default = 0.0, min = -40.0, max = 40.0, label = { en = "Drain from", it = "Drain da" } },
+  { name = "vds_stop", type = "float", unit = "V", default = 20.0, min = -40.0, max = 40.0, label = { en = "Drain to", it = "Drain a" } },
+  { name = "vds_step", type = "float", unit = "V", default = 0.5, min = 0.001, label = { en = "Drain step", it = "Passo del drain" } },
+  { name = "gate_voltages", type = "str", default = "0, 5, 10, 15, 20", label = { en = "Gate voltages", it = "Tensioni di gate" }, help = { en = "Gate voltages, in volts, separated by commas: one drain sweep for each.", it = "Tensioni di gate, in volt, separate da virgole: uno sweep del drain per ciascuna." } },
+  { name = "settle", type = "float", unit = "s", default = 0.02, min = 0.0, label = { en = "Settling time", it = "Tempo di assestamento" } },
+]
+# <<< nanoapp

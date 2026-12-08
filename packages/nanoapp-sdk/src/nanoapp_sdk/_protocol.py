@@ -4,68 +4,82 @@ One JSON object per line (UTF-8), in three shapes: a request ``{"id", "method",
 "params"}``, a reply ``{"id", "result"}`` or ``{"id", "error"}``, and a notice
 ``{"method", "params"}`` that is never answered. Private: not part of the plugin API.
 
-The methods are the keys of ``_handlers`` in ``_worker.py``. The protocol version is 2,
-and 0.4.0 of the SDK adds a request to it without changing the version: ``discover``,
-a driver worker's search for instruments, with no parameters, answered
-``{"found": [{"address", "description"}]}``. A worker that lacks it answers
-``UnknownMethod``.
+The methods are the keys of ``_handlers`` in ``_worker.py``. The protocol has one version,
+``PROTOCOL``: the worker's ``hello`` says it, and the core refuses a worker that says another
+(the plugin's environment must then be rebuilt with the current SDK).
 
-0.5.0 adds a notice, again at version 2: ``run.readings``, sent by a driver worker during
-a run (between ``run.begin`` and ``run.end``) as ``{"run": <id>, "readings": [{"kind",
-"channel", "set", "read", "age"}]}``. ``kind`` is the kind class's name, ``channel`` the
-channel (``None`` for a whole-instrument kind), ``set`` is ``{quantity: value}`` for what
-the kind declares as its ``setting`` (or ``{}``), ``read`` the same for its ``readings``,
-and ``age`` the seconds since the binding was last set or read, by the worker's clock.
-The list holds only the bindings that changed since the previous notice; at most four
-notices a second per worker (the latest values win), and one last notice after ``safe``
-and before ``run.end`` is answered. The worker makes no call to the driver for it. A
-core that does not know the notice ignores it.
+A driver worker answers ``discover``, its search for instruments, with no parameters:
+``{"found": [{"address", "description"}]}``. A worker that lacks it answers ``UnknownMethod``.
+During a run (between ``run.begin`` and ``run.end``) a driver worker sends the notice
+``run.readings`` as ``{"run": <id>, "readings": [{"kind", "channel", "set", "read",
+"age"}]}``. ``kind`` is the kind class's name, ``channel`` the channel (``None`` for a
+whole-instrument kind), ``set`` is ``{quantity: value}`` for what the kind declares as its
+``setting`` (or ``{}``), ``read`` the same for its ``readings``, and ``age`` the seconds since
+the binding was last set or read, by the worker's clock. The list holds only the bindings that
+changed since the previous notice; at most four notices a second per worker (the latest values
+win), and one last notice after ``safe`` and before ``run.end`` is answered. The worker makes
+no call to the driver for it. In a driver worker ``bind`` items may carry ``"at_end"``, and
+the reply to ``safe`` may carry ``"held": {binding: {"value", "unit"}}`` beside ``"results"``:
+the channels left as they are (only when something is held).
 
-0.6.0 makes the protocol version 3. An experiment worker answers, any number of times and
-with or without a run (before ``start``, during it or after it, on the request thread):
-``form`` with ``{"params": {...}, "roles": {...}}`` -> ``{"problems": [{"field", "message"}],
-"layout": {"columns", "plots"} | null}``, the author's ``check`` and ``layout`` for these values
-and picked channels (``message`` is text or a language dict); a parameter or a pick that does
-not fit comes back as a problem on its field (``"top"``, ``"gate"``, ``"sources[1].value"``),
-and an exception of the author's own code as ``{"problems": [], "layout": null, "error":
-{"type", "message", "file", "line"}}``. ``confirm`` with the same params -> ``{"lines": [...]}``
-(text or language dicts), or ``{"lines": [], "error": {...}}`` likewise. ``roles`` is
-``{role: null | pick | [pick, ...]}``, a pick being ``{"channel": text, "kind": text,
-"settings": {...}}``. ``start`` takes the same ``roles`` (a pick may add ``"binding"``, the name
-the core routes ``kind.call`` by, ``"role"`` or ``"role[i]"``, and ``"at_end"``, ``"zero"``
-or ``"hold"``); without ``roles`` (a protocol 2 core) it binds the plain required roles as
-before. When the experiment has a ``layout``, the worker sends one notice before the first
-point, ``run.layout`` with ``{"run": <id>, "columns": [{"name", "unit", "label"?}],
-"plots": [...]}`` in the manifest's shapes. In a driver worker ``bind`` items may carry
-``"at_end"``, and the reply to ``safe`` may carry ``"held": {binding: {"value", "unit"}}``
-beside ``"results"``: the channels left as they are (only when something is held).
+An experiment worker answers, any number of times and with or without a run (before
+``start``, during it or after it, on the request thread): ``form`` with ``{"params": {...},
+"roles": {...}}`` -> ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} |
+null}``, the author's ``check`` and ``layout`` for these values and picked channels
+(``message`` is text or a language dict); a parameter or a pick that does not fit comes back
+as a problem on its field (``"top"``, ``"gate"``, ``"sources[1].value"``), and an exception of
+the author's own code as ``{"problems": [], "layout": null, "error": {"type", "message",
+"file", "line"}}``. ``confirm`` with the same params -> ``{"lines": [...]}`` (text or language
+dicts), or ``{"lines": [], "error": {...}}`` likewise. ``roles`` is ``{role: null | pick |
+[pick, ...]}``, a pick being ``{"channel": text, "kind": text, "settings": {...}}``. ``start``
+takes the same ``roles`` (a pick may add ``"binding"``, the name the core routes ``kind.call``
+by, ``"role"`` or ``"role[i]"``, and ``"at_end"``, ``"zero"`` or ``"hold"``); an experiment's
+``start`` without ``roles`` is refused. When the experiment has a ``layout``, the worker sends
+one notice before the first point, ``run.layout`` with ``{"run": <id>, "columns": [{"name",
+"unit", "label"?}], "plots": [...]}`` in the manifest's shapes.
 
-Review fixes to protocol 3 (same version). An error reply may carry ``"data"`` (JSON) beside
-``type``, ``message`` and ``where``. Time limits: the author's ``check``, ``layout`` and
-``confirm`` run on a thread of their own, one at a time, and a ``form`` or ``confirm`` that
-takes longer than 5 s is answered as the plugin's error (``{"type": "Timeout", "message":
-"check took longer than 5 s", "file", "line"}``, the file and line of the author's function),
-never left hanging. While one is still running, a new ``form`` or ``confirm`` is answered at
-once with the same shape of error (``type`` "Busy", "the previous check is still running"),
-not queued. ``describe``, ``start`` and ``shutdown`` are answered all the while, and
-``shutdown`` ends the process even then. ``form`` lists every parameter and pick problem
-(not only the first, each on the field at fault, a pick whose ``kind`` is not its role's
-included); ``check`` runs only when there are none, but ``layout`` is still given when it can
-be computed (``null`` when parameters are at fault, or it fails for the problems listed).
-``confirm`` answers ``{"lines": [...]}``, or ``{"lines": [], "problems": [{"field",
-"message"}]}`` (``form``'s shape) when parameters or picks do not fit, or ``{"lines": [],
-"error": {...}}`` when the author's code fails or overruns; a pick's ``"at_end"`` reaches it
-as ``pick.at_end`` (the pick's own, else the role's first ending). ``start`` runs ``check``
-(and ``layout`` when declared) first, under the same limit and before any instrument call;
-a problem, the author's error or an overrun refuses it with an error reply whose ``data`` is
-``{"problems": [...]}`` (plus ``"error": {...}`` for the author's error), and two bindings
-with one name are refused with ``ParameterError``. At the end of input (the core has gone)
-every binding is made safe, ``"hold"`` included, since only the core remembers a hold; the
-worker says so on standard error.
-The final ``run.state`` notice of an experiment worker also carries ``"started": true|false``:
-whether the experiment function was called (false when the layout was refused or raised
-first), so a core can skip making channels safe for a run that never touched them; a
-``start`` refused by ``check`` or ``layout`` sends no notice at all.
+An error reply may carry ``"data"`` (JSON) beside ``type``, ``message`` and ``where``. Time
+limits: the author's ``check``, ``layout`` and ``confirm`` run on a thread of their own, one
+at a time, and a ``form`` or ``confirm`` that takes longer than 5 s is answered as the
+plugin's error (``{"type": "Timeout", "message": "check took longer than 5 s", "file",
+"line"}``, the file and line of the author's function), never left hanging. While one is
+still running, a new ``form`` or ``confirm`` is answered at once with the same shape of error
+(``type`` "Busy", "the previous check is still running"), not queued. ``describe``, ``start``
+and ``shutdown`` are answered all the while, and ``shutdown`` ends the process even then.
+``form`` lists every parameter and pick problem (not only the first, each on the field at
+fault, a pick whose ``kind`` is not its role's included); ``check`` runs only when there are
+none, but ``layout`` is still given when it can be computed (``null`` when parameters are at
+fault, or it fails for the problems listed). ``confirm`` answers ``{"lines": [...]}``, or
+``{"lines": [], "problems": [{"field", "message"}]}`` (``form``'s shape) when parameters or
+picks do not fit, or ``{"lines": [], "error": {...}}`` when the author's code fails or
+overruns; a pick's ``"at_end"`` reaches it as ``pick.at_end`` (the pick's own, else the
+role's first ending). ``start`` runs ``check`` (and ``layout`` when declared) first, under the
+same limit and before any instrument call; a problem, the author's error or an overrun
+refuses it with an error reply whose ``data`` is ``{"problems": [...]}`` (plus ``"error":
+{...}`` for the author's error), and two bindings with one name are refused with
+``ParameterError``. At the end of input (the core has gone) every binding is made safe,
+``"hold"`` included, since only the core remembers a hold; the worker says so on standard
+error. The final ``run.state`` notice of an experiment worker also carries ``"started":
+true|false``: whether the experiment function was called (false when the layout was refused
+or raised first), so a core can skip making channels safe for a run that never touched them;
+a ``start`` refused by ``check`` or ``layout`` sends no notice at all.
+
+The ``hello`` of a worker started on an ``@analysis`` says ``"kind": "analysis"``. Its
+``start`` has no ``roles`` and carries ``"inputs"`` in their place, the runs the person
+picked: ``[{"id", "name", "sample", "parameters": {name: value}, "units": {column: SI unit},
+"fields": {name: value}, "columns": {analysis column: [numbers]}}]``, each column in SI units
+and named as the analysis names it (the core maps the run's columns), an optional one left
+out when the run has none. ``"fields"`` (always there, ``{}`` when the analysis has none) holds
+the values of the analysis's ``remember="sample"`` parameters for the run's sample, which
+differ from sample to sample; the top-level ``params`` keep the other settings. The worker
+calls the analysis once per set of runs whose ``fields`` are the same (sets in first-seen
+order), with ``fields`` merged over ``params``; the rows, plots and log of all calls are the
+one result. It refuses a ``start`` (``ParameterError``) whose inputs miss a needed column or
+``fields``, differ in a column's length, or hold a set (all the runs when there is one)
+fewer than ``Runs(min=)`` or more than ``Runs(max=)``; with several sets the message names
+the samples. The
+rest is an experiment's: ``run.points``, ``run.log``, ``run.progress``, ``run.layout``,
+``run.state``, ``run.stop`` and ``form`` (an analysis has no ``confirm``: ``UnknownMethod``).
 """
 
 import json
@@ -75,7 +89,7 @@ import time
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
-PROTOCOL = 3
+PROTOCOL = 4
 
 
 class ProtocolError(Exception):

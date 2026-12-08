@@ -1,8 +1,8 @@
 """F25, the author's way (M6 step 10, part A): copy the first-party `plugins/transfer-curve`
 into a temporary plugin folder given through the app's context, change its `@experiment`
-declaration (a default and a maximum, a new parameter, a second Plot), run
+declaration (a default and a maximum, a new parameter, a fourth Plot), run
 `python -m nanoapp_sdk sync` in the copy's own environment, `Experiments.reload()`: the page
-shows the field and the limit, the plot chooser has two entries and a run records the new
+shows the field and the limit, the plot chooser has four entries and a run records the new
 parameter. No file but the plugin's one source file is edited (the manifest is written by sync).
 
 Real workers; the environments are built offline from the workspace's SDK."""
@@ -66,16 +66,15 @@ def edit(path: Path, old: str, new: str) -> None:
 
 
 def author_changes(copy: Path) -> None:
-    """(a) a default, a maximum and a new parameter; (b) a second Plot. One file."""
+    """(a) a default, a maximum and a new parameter; (b) a fourth Plot. One file."""
     source = copy / "transfer_curve.py"
-    edit(source, "import Column, Param,", "import Column, Param, Plot,")
     edit(
         source,
-        'plots=[("vg", "ids")]',
-        'plots=[("vg", "ids"), Plot("vg", "ids", log_y=True)]',
+        '        Plot("vg", "ig", directions=True),\n    ],',
+        '        Plot("vg", "ig", directions=True),\n        Plot("vg", "ig", log_y=True),\n    ],',
     )
     edit(source, "        0.1,\n", "        0.2,\n")
-    edit(source, "        max=1,\n", "        max=0.5,\n")
+    edit(source, "        max=40,\n", "        max=0.5,\n")
     edit(
         source,
         '        label={"en": "Settling time", "it": "Tempo di assestamento"},\n    ),\n',
@@ -141,7 +140,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.wait(lambda: offer(shown) is not None, "the offer of the copy")
     first = offer(shown)
     assert first is not None
-    assert names(first)[-1] == "settle" and len(first.plots) == 1
+    assert names(first)[-1] == "settle" and len(first.plots) == 3
 
     # The author's changes, then sync in the plugin's own environment, then reload.
     author_changes(copy)
@@ -159,14 +158,14 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         "the new parameter offered",
     )
     now = offer(shown)
-    assert now is not None and len(now.plots) == 2
+    assert now is not None and len(now.plots) == 4
     by_name = {p["name"]: p for p in now.parameters}
     assert (
         by_name["offset"]["label"] == "Gate offset" and by_name["offset"]["unit"] == "V"
     )
     assert by_name["vds"]["default"] == 0.2 and by_name["vds"]["max"] == 0.5
 
-    # The page: the new field with its label, the new default, the limit, two plots.
+    # The page: the new field with its label, the new default, the limit, four plots.
     flow.open_transfer_curve()
     flow.wait(
         lambda: flow.text("stateTag") == "Ready to configure", "Ready to configure"
@@ -177,6 +176,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         "Gate from",
         "Gate to",
         "Gate step",
+        "\xa0",  # the Sweep back box carries its own words
         "Settling time",
         "Gate offset",
     ]
@@ -190,11 +190,11 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
         ]
         for f in fields
     ]
-    assert units == [["V"], ["V"], ["V"], ["V"], ["s"], ["V"]], units
-    assert len(fields) == 6 and str(fields[0].property("text")) == "0.2"
+    assert units == [["V"], ["V"], ["V"], ["V"], ["Sweep back"], ["s"], ["V"]], units
+    assert len(fields) == 7 and str(fields[0].property("text")) == "0.2"
     chooser = flow.named("plotChooser")
     assert chooser and chooser[0].property("visible")
-    assert len(chooser[0].property("model").toVariant()) == 2
+    assert len(chooser[0].property("model").toVariant()) == 4
 
     flow.tab_name("parameterInput")
     flow.type_over("0.9")  # over the new maximum
@@ -216,6 +216,7 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     for text in ("0", "2", "0.5"):
         flow.key(Qt.Key.Key_Tab)
         flow.type_over(text)
+    flow.key(Qt.Key.Key_Tab)  # the Sweep back box
     flow.key(Qt.Key.Key_Tab)  # settle
     flow.key(Qt.Key.Key_Tab)  # the new field
     flow.type_over("0.3")

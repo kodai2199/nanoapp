@@ -434,8 +434,8 @@ def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
     ]
     assert len(records) == 8
     assert {r["state"] for r in records} == {"done", "aborted", "failed", "running"}
-    assert any(r["safe"] is False for r in records)
-    assert any(r["instruments"][0]["simulated"] for r in records)
+    assert any(r["source"]["bench"]["safe"] is False for r in records)
+    assert any(r["source"]["bench"]["instruments"][0]["simulated"] for r in records)
     with pytest.raises(FileExistsError):  # nothing is removed to make room
         _runs_fake.write(project, "list")
     assert len(list(project.glob("run-*"))) == 8

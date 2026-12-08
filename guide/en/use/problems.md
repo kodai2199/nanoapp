@@ -142,7 +142,7 @@ again.
 | NanoApp says | What it means and what to do |
 |---|---|
 | "The record of the run cannot be read." | The run's file is damaged. The folder is still there: open it with **Show in the file manager**{.ui}. |
-| "The run was written by a newer NanoApp." | Update NanoApp. |
+| "The run was written by another development version of NanoApp." | This version cannot read it. Open it with the version that wrote it; its folder is left as it is. |
 | "The folder cannot be written to." | Check the permissions and the free space of the data folder. |
 | "The run is not in the list any more." | It was moved or removed outside NanoApp. The list is up to date now. |
 | "A run is going: it cannot be changed until it ends." | Wait for the run to end. |

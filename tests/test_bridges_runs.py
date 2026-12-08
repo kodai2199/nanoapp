@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges import runs as runs_module
-from nanoapp_core.record import write_json
+from nanoapp_core.record import RECORD_FORMAT, write_json
 
 from tests.bridges_support import until
 from tests.runs_support import paths, quick_run, stamp
@@ -63,6 +63,7 @@ def test_a_row_has_every_field(rig) -> None:
         "project": "g",
         "when": stamp(0),
         "experiment": "Transfer curve",
+        "kind": "experiment",
         "name": "S12",
         "sample": "chip 4",
         "parameters": "vds = 0.1 V, n = 3",
@@ -154,7 +155,12 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     (project.project / "old").mkdir()
     write_json(
         project.project / "old" / "run.json",
-        {"format": 1, "started": stamp(2), "state": "done"},
+        {
+            "format": RECORD_FORMAT,
+            "source": {"bench": {}},
+            "started": stamp(2),
+            "state": "done",
+        },
     )
     project.reload()
     (row,) = project.runs.rows

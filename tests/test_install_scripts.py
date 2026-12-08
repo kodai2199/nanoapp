@@ -234,7 +234,14 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     with zipfile.ZipFile(app) as wheel:
         files = set(wheel.namelist())
     assert "nanoapp/guide/en/index.html" in files
-    for plugin in ("iv-curve", "sim-lock-in", "sim-source-meter", "transfer-curve"):
+    for plugin in (
+        "fet-analyses",
+        "iv-curve",
+        "output-curve",
+        "sim-lock-in",
+        "sim-source-meter",
+        "transfer-curve",
+    ):
         assert f"nanoapp/plugins/{plugin}/pyproject.toml" in files
     assert "nanoapp/packages/nanoapp-sdk/pyproject.toml" in files
 
@@ -243,17 +250,20 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
 def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
     if shutil.which("uv") is None:
         pytest.skip("uv is needed")
+    # From a copy: the build stages the plugins and the SDK into the tree it is run from.
+    staged = REPO / "src" / "nanoapp" / "packages"
+    before = staged.exists()
+    copy = _copy_of_the_checkout(tmp_path)
     out = tmp_path / "files"
     base = "https://github.com/kodai2199/nanoapp/releases/download/v9.9.9"
     done = _run(
         [
             sys.executable,
-            str(REPO / "scripts" / "build_release.py"),
+            str(copy / "scripts" / "build_release.py"),
             "--out",
             str(out),
             "--base-url",
             base + "/",
-            "--plain",
         ],
         timeout=600,
     )
@@ -263,6 +273,7 @@ def test_the_build_writes_the_base_url_it_is_given(tmp_path: Path) -> None:
     for row, prefix in zip(rows, ("nanoapp-", "nanoapp_core-", "nanoapp_sdk-")):
         assert row.split(" @ ")[1].startswith(f"{base}/{prefix}")
         assert re.search(r"-py3-none-any\.whl#sha256=[0-9a-f]{64}$", row)
+    assert staged.exists() == before  # the checkout's own tree is left as it was
 
 
 @pytest.mark.xdist_group("install")
@@ -324,7 +335,7 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     # No script left a temporary folder behind.
     assert not list((home / "tmp").glob("nanoapp-install.*"))
 
-    # The installed package holds what the build staged: the four plugins and the guide.
+    # The installed package holds what the build staged: the six plugins and the guide.
     python = home / "tools" / "nanoapp" / "bin" / "python"
     probe = (
         "import json, pathlib, nanoapp, nanoapp._shipped as shipped\n"
@@ -339,7 +350,9 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     assert seen.returncode == 0, seen.stdout + seen.stderr
     found = json.loads(seen.stdout)
     assert found["plugins"] == [
+        "fet-analyses",
         "iv-curve",
+        "output-curve",
         "sim-lock-in",
         "sim-source-meter",
         "transfer-curve",

@@ -38,7 +38,14 @@ from nanoapp_core.datafolder import (
     _resolved,
     is_run,
 )
-from nanoapp_core.record import RUN_FILE, read_json, write_json
+from nanoapp_core.record import (
+    RUN_FILE,
+    RecordFormatError,
+    check_format,
+    read_json,
+    read_record,
+    write_json,
+)
 
 __all__ = [
     "NAME_LIMIT",
@@ -96,8 +103,7 @@ def _line(text: str, what: str) -> str:
 
 def _folder_name_of(record: Mapping, name: str) -> str:
     """The folder name of a run as ``names.run_folder_name`` makes it, for ``name``."""
-    experiment = record.get("experiment")
-    experiment = experiment if isinstance(experiment, Mapping) else {}
+    made_by = read_record(record).made_by
     values = {
         str(item["name"]): item
         for item in record.get("parameters") or ()
@@ -113,7 +119,7 @@ def _folder_name_of(record: Mapping, name: str) -> str:
     )
     return names.run_folder_name(
         started,
-        names.plain_text(experiment.get("name")) or str(experiment.get("plugin", "")),
+        names.plain_text(made_by.get("name")) or str(made_by.get("plugin", "")),
         name,
         chosen,
     )
@@ -139,6 +145,10 @@ def _read_record(folder: Path) -> dict:
         raise Refused(
             "unreadable", f"{folder}: the record is not a JSON object.", folder
         )
+    try:
+        check_format(record)
+    except RecordFormatError as error:
+        raise Refused("unreadable", f"{folder}: {error}", folder) from None
     return record
 
 
@@ -218,7 +228,7 @@ def edit_run(
     sample = _line(sample, "sample")
     notes = str(notes)
     if record.get("state") == "running":  # not active, so left unfinished
-        from nanoapp_core.table import RecordFormatError, open_run
+        from nanoapp_core.table import open_run
 
         try:
             record = open_run(folder).record

@@ -204,6 +204,11 @@ QtObject {
             return qsTr("export the run")
         case "exportList":
             return qsTr("export the list")
+        case "compare":
+            return qsTr("compare the runs")
+        case "exportPng":
+        case "exportCsv":
+            return qsTr("export the comparison")
         case "show":
             return qsTr("show it in the file manager")
         case "trash":
@@ -229,8 +234,8 @@ QtObject {
             return qsTr("it is not in this project any more")
         case "unreadable":
             return qsTr("its record cannot be read")
-        case "newer-format":
-            return qsTr("it was written by a newer NanoApp")
+        case "other-format":
+            return qsTr("it was written by another development version of NanoApp")
         case "in-run":
             return qsTr("it is still being measured")
         case "no-run":
@@ -242,9 +247,18 @@ QtObject {
         case "os-error":
             return detail !== "" ? qsTr("the system said: %1").arg(detail) : qsTr("the system refused")
         case "invalid":
-            return qsTr("that format is not known")
+            // Compare says what it lacked in `detail`; the export formats say nothing
+            return detail === "fewer than two runs" ? qsTr("at least two runs are needed")
+                : detail === "nothing compared" ? qsTr("no runs are compared yet")
+                : qsTr("that format is not known")
         case "not-here":
             return qsTr("this project does not offer its experiment")
+        case "nothing-shared":
+            return qsTr("these runs have no plot in common")
+        case "refused":
+            return detail
+        case "busy":
+            return qsTr("it is being written")
         default:
             return qsTr("something went wrong inside NanoApp")
         }
@@ -259,8 +273,8 @@ QtObject {
             return qsTr("A run is going: it cannot be changed until it ends.")
         case "unreadable":
             return qsTr("The record of the run cannot be read.")
-        case "newer-format":
-            return qsTr("The run was written by a newer NanoApp.")
+        case "other-format":
+            return qsTr("The run was written by another development version of NanoApp.")
         case "not-writable":
             return qsTr("The folder cannot be written to.")
         case "os-error":
@@ -283,6 +297,16 @@ QtObject {
         default:
             return qsTr("Something went wrong inside NanoApp.")
         }
+    }
+
+    // One note of a comparison (a plot the core left out, `Compare.notes` item): its sentence, in the
+    // language of the window when the core gave the facts, else the core's own sentence.
+    function compareNote(note) {
+        if (!note.parts || note.parts.length === 0)
+            return note.text
+        const quantities = note.parts.map(part => qsTr("%1 in %2 and in %3").arg(part.name)
+            .arg(part.a !== "" ? part.a : qsTr("no unit")).arg(part.b !== "" ? part.b : qsTr("no unit")))
+        return qsTr("Plot %1 against %2 left out: not the same quantity (%3).").arg(note.y).arg(note.x).arg(quantities.join("; "))
     }
 
     function refusal(action, code, detail) {
@@ -351,7 +375,8 @@ QtObject {
 
     // What a finished action says (nothing for the ones that show themselves).
     function done(action, detail) {
-        return action === "export" || action === "exportList" ? qsTr("Exported: %1").arg(fileName(detail)) : ""
+        return action === "export" || action === "exportList" || action === "exportPng" || action === "exportCsv"
+            ? qsTr("Exported: %1").arg(fileName(detail)) : ""
     }
 
     // "2026-11-29 14:02": a stamp as the lists show it, in local time.

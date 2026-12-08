@@ -158,7 +158,9 @@ def test_tools_already_there_and_whole_are_not_fetched_again(
 
     tool, runtime = build_installers.fetch_appimage_tools(tmp_path, fetch=fetch)
     assert tool.read_bytes() == b"appimagetool" and runtime.read_bytes() == b"runtime"
-    assert tool.stat().st_mode & stat.S_IXUSR
+    assert (
+        WINDOWS or tool.stat().st_mode & stat.S_IXUSR
+    )  # Windows has no executable bit
     build_installers.fetch_appimage_tools(tmp_path, fetch=fetch)
     assert len(asked) == 2
 

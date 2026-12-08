@@ -861,8 +861,13 @@ jobs:
           $env:PATH = "$($package.FullName);$env:PATH"
           # NanoApp.exe is a windowed program, so --version prints nothing there: its exit code, and the
           # zip's own Python for the text. A launcher error is a message box nobody closes here, so the
-          # wait is bounded.
-          $started = Start-Process -FilePath (Get-Command nanoapp).Source -ArgumentList '--version' -PassThru
+          # wait is bounded. -NoNewWindow starts it with CreateProcess: through the shell (the default) the
+          # start itself blocked, as on a security prompt for a downloaded file, before any wait began.
+          $exe = (Get-Command nanoapp).Source
+          "nanoapp on PATH: $exe at $(Get-Date -Format o)"
+          Get-Content $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue
+          $started = Start-Process -FilePath $exe -ArgumentList '--version' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'nanoapp.txt') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'nanoapp.err')
+          $null = $started.Handle  # keeps the exit code readable once it ends
           if (-not $started.WaitForExit(120000)) {
             Stop-Process -Id $started.Id -Force -ErrorAction SilentlyContinue
             throw 'nanoapp --version on PATH did not end in 2 minutes (a launcher error box?)'

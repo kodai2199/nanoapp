@@ -269,6 +269,7 @@ def test_dismiss_with_nothing_offered_does_nothing(kit: Kit) -> None:
         (None, "self", ""),
         ('kind = "tool"\n', "self", ""),
         ('kind = "zip"\n', "page", ""),
+        ('kind = "appimage"\n', "page", ""),
         ('kind = "brew"\n', "command", "brew upgrade nanoapp"),
         (
             'kind = "winget"\n',

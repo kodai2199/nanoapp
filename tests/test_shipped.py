@@ -164,3 +164,16 @@ def test_outside_a_zip_install_the_environments_are_left_alone(
     finally:
         environments.reset_outside()
     assert cfg.read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("kind", ["zip", "appimage"])
+def test_a_zip_or_an_appimage_keeps_its_prepared_environments_inside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+):
+    root = tmp_path / "mount"
+    (root / "app").mkdir(parents=True)
+    (root / "install.toml").write_text(f'kind = "{kind}"\n', encoding="utf-8")
+    monkeypatch.setattr("sys.prefix", str(root / "app"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    assert _shipped.zip_root() == root
+    assert _shipped.envs_folder() == root / "envs"

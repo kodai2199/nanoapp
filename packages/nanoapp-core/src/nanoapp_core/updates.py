@@ -25,7 +25,7 @@ from datetime import date
 from pathlib import Path
 
 REPO = "kodai2199/nanoapp"
-WINGET_ID = "NanoApp"  # settled with the winget manifest in step 8
+WINGET_ID = "kodai2199.NanoApp"  # scripts/package_manifests.py PACKAGE_ID; tests/test_packages.py checks they agree
 RELEASES_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 _TAG = re.compile(r"v[0-9]+(\.[0-9]+)*")
 _VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")

@@ -23,9 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_installers  # noqa: E402
 from build_installers import PACKAGING, REPO, fill  # noqa: E402
 
-# The one place the winget publisher is written: PackageIdentifier is "<PUBLISHER>.NanoApp". Giulio
-# picks it before the first submission to winget-pkgs; once published it cannot change.
-PUBLISHER = "NanoApp"
+# The one place the winget publisher is written: PackageIdentifier is "<PUBLISHER>.NanoApp", chosen by Giulio
+# before the first submission to winget-pkgs; once published it cannot change.
+PUBLISHER = "kodai2199"
 PACKAGE_ID = f"{PUBLISHER}.NanoApp"
 GITHUB = "kodai2199/nanoapp"
 

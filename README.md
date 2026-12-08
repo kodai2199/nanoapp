@@ -37,7 +37,7 @@ The [release page](https://github.com/kodai2199/nanoapp/releases/latest) also ha
 - on Linux, `NanoApp-<version>-x86_64.AppImage`: the same as the Linux zip in one file; `chmod +x` it and run it.
 
 The installers and zips are not signed: Windows shows "Windows protected your PC" (More info, Run anyway) and macOS asks
-you to right-click and choose Open the first time. Package managers: `winget install NanoApp` (Windows),
+you to right-click and choose Open the first time. Package managers: `winget install kodai2199.NanoApp` (Windows),
 `brew install kodai2199/nanoapp/nanoapp` then `nanoapp --shortcuts` (macOS), the AUR package `nanoapp-bin` (Arch Linux).
 The guide's page "Install and update" (`guide/en/use/install.md`) says more, with updating and uninstalling.
 

@@ -228,7 +228,7 @@ def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
     for dialog, opener in (
         ("newProjectDialog", lambda: ctrl(app, Key.Key_N)),
         ("settingsSheet", lambda: ctrl(app, Key.Key_Comma)),
-        ("finder", lambda: ctrl(app, Key.Key_K)),
+        ("finder", lambda: ctrl(app, Key.Key_F)),
     ):
         opener()
         app.wait_until(lambda dialog=dialog: open_state(app, dialog), dialog)
@@ -339,7 +339,7 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     ]
     assert [h["keys"] for h in hints][2:] == [
         [ctrl_cap("N")],
-        ["/"],
+        ["F3"],
         ["Del"],
         ["Esc"],
     ]
@@ -351,7 +351,7 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     app.wait_until(lambda: open_state(app, "newProjectDialog"), "Ctrl+N")
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.focus_name() == "projectGrid", "focus back on the cards")
-    app.key(Key.Key_Slash)
+    app.key(Key.Key_F3)
     app.wait_until(lambda: app.focus_name() == "findInput", "the find field")
     app.key(Key.Key_Down)
     app.wait_until(lambda: app.focus_name() == "projectGrid", "down to the cards")
@@ -439,7 +439,7 @@ def test_focus_is_never_lost_after_an_action(
     if state == "project":
         app.key(Key.Key_Return)
         wait_project(app, "Curves")
-    for press in (lambda: ctrl(app, Key.Key_K), lambda: app.key(Key.Key_Escape),
+    for press in (lambda: ctrl(app, Key.Key_F), lambda: app.key(Key.Key_Escape),
                   lambda: ctrl(app, Key.Key_Comma), lambda: app.key(Key.Key_Escape)):  # fmt: skip
         press()
         # a closing sheet hands focus back when its transition ends, which a slow runner reaches late
@@ -455,8 +455,8 @@ def test_the_finder_opens_with_ctrl_k_and_by_typing_and_goes_to_a_project(
     Key, _ = keys()
     populate(tmp_path / "data")
     app = start_app()
-    ctrl(app, Key.Key_K)
-    app.wait_until(lambda: open_state(app, "finder"), "Ctrl+K")
+    ctrl(app, Key.Key_F)
+    app.wait_until(lambda: open_state(app, "finder"), "Ctrl+F")
     app.key(Key.Key_Escape)
     app.wait_until(lambda: not open_state(app, "finder"), "Esc closes")
     app.key(Key.Key_N)  # typing a letter on the cards starts it
@@ -476,7 +476,7 @@ def test_the_finder_goes_to_a_user_and_runs_a_command(
     populate(tmp_path / "data")
     app = start_app()
     app.bridges.shell.chooseUser("Alice")
-    ctrl(app, Key.Key_K)
+    ctrl(app, Key.Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     app.type("carla")
     app.wait_until(
@@ -485,7 +485,7 @@ def test_the_finder_goes_to_a_user_and_runs_a_command(
     )
     app.key(Key.Key_Return)
     app.wait_until(lambda: app.bridges.shell.user == "Carla", "Carla is chosen")
-    ctrl(app, Key.Key_K)
+    ctrl(app, Key.Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder again")
     app.type("dark")
     app.wait_until(
@@ -507,7 +507,7 @@ def test_a_project_gone_since_the_finder_listed_it_says_so(
     Key, _ = keys()
     populate(tmp_path / "data")
     app = start_app()
-    ctrl(app, Key.Key_K)
+    ctrl(app, Key.Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     app.type("noise")
     app.wait_until(
@@ -677,7 +677,7 @@ def test_the_filter_narrows_shows_nothing_found_and_escape_clears_it(
     Key, _ = keys()
     populate(tmp_path / "data")
     app = start_app()
-    app.key(Key.Key_Slash)
+    app.key(Key.Key_F3)
     app.wait_until(lambda: app.focus_name() == "findInput", "the field")
     app.type("noi")
     app.wait_until(lambda: titles(app) == ["Noise"], "narrowed")
@@ -1024,3 +1024,36 @@ def test_a_widened_font_paints_nothing_outside_the_frame(
                 item.objectName()
             )
     assert app.warnings == []
+
+
+# --- find keys: Ctrl F and F3, not Ctrl K and the slash ---------------------------------------------
+
+
+def test_ctrl_f_opens_the_finder_and_ctrl_k_does_nothing(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.wait_until(lambda: app.focus_name() == "projectGrid", "the cards")
+    ctrl(app, Key.Key_K)
+    app.settle()
+    assert not open_state(app, "finder")
+    assert app.focus_name() == "projectGrid"
+    ctrl(app, Key.Key_F)
+    app.wait_until(lambda: open_state(app, "finder"), "the finder")
+
+
+def test_f3_goes_to_the_find_field_of_the_start_and_the_slash_does_not(
+    start_app: Start, tmp_path: Path
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.wait_until(lambda: app.focus_name() == "projectGrid", "the cards")
+    app.key(Key.Key_Slash)
+    app.settle()
+    assert app.focus_name() == "projectGrid"
+    assert not open_state(app, "finder")
+    app.key(Key.Key_F3)
+    app.wait_until(lambda: app.focus_name() == "findInput", "the find field")

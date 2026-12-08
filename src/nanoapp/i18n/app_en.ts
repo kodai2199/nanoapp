@@ -2480,6 +2480,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ctrl F</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Your runs are kept in a folder of your own.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3129,10 +3133,6 @@
     </message>
     <message>
         <source>Find</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ctrl K</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

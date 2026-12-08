@@ -205,7 +205,7 @@ COMMANDS = [
 
 def run_command(screen: Screen, title: str) -> None:
     """Run a command of the finder as a person does: open it, type the title, Enter."""
-    screen.ctrl(Qt.Key.Key_K)
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type(title)
     screen.shown.settle()

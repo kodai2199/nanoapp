@@ -11,7 +11,7 @@ Del, e <kbd>Spazio</kbd> per la barra spaziatrice.
 
 | Tasti | Che cosa fanno |
 |---|---|
-| <kbd>Ctrl K</kbd> | Apre il cercatore: scrivi per trovare un utente, un progetto, una misura o un comando. <kbd>↑</kbd> <kbd>↓</kbd> scelgono, <kbd>↵</kbd> va, <kbd>Esc</kbd> chiude. |
+| <kbd>Ctrl F</kbd> | Apre il cercatore: scrivi per trovare un utente, un progetto, una misura o un comando. <kbd>↑</kbd> <kbd>↓</kbd> scelgono, <kbd>↵</kbd> va, <kbd>Esc</kbd> chiude. |
 | <kbd>Ctrl ,</kbd> | Apre le **Impostazioni**{.ui}. |
 | <kbd>F1</kbd> | Apre **Aiuto**{.ui}, con i tasti della schermata in cui ti trovi. |
 | <kbd>Esc</kbd> | Chiude la finestra o il pannello aperto; altrimenti torna indietro di un passo. |
@@ -20,7 +20,7 @@ Del, e <kbd>Spazio</kbd> per la barra spaziatrice.
 
 Se nessun campo ha il cursore e nessuna finestra è aperta, scrivere una lettera o una cifra apre il cercatore con quel carattere
 già dentro. Dentro un progetto, le cifre <kbd>1</kbd>, <kbd>2</kbd> e <kbd>3</kbd> sono l'eccezione (vedi sotto), e lo sono anche
-le lettere che una schermata usa come tasti, come <kbd>/</kbd>, <kbd>A</kbd> e <kbd>D</kbd> qui sotto.
+le lettere che una schermata usa come tasti, come <kbd>A</kbd> e <kbd>D</kbd> qui sotto.
 
 Dentro un progetto, questi funzionano in ogni sezione:
 
@@ -53,7 +53,7 @@ Panoramica dice **Tutti i progetti**{.ui} e lascia subito il progetto.
 | <kbd>Ctrl N</kbd> | Nuovo progetto. |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le schede. |
 | <kbd>↵</kbd> | Apre il progetto. Su un utente nella barra laterale, mostra i suoi progetti. |
-| <kbd>/</kbd> | Va a **Cerca un progetto**{.ui}. |
+| <kbd>F3</kbd> | Va a **Cerca un progetto**{.ui}. |
 | <kbd>Esc</kbd> | Toglie il filtro; senza filtro, cambia utente (torna a **Chi sta misurando?**{.ui}). |
 | <kbd>F2</kbd> | Rinomina il progetto (non deve essere aperto). |
 | <kbd>Canc</kbd> | Sposta nel cestino il progetto, o l'utente nella barra laterale. NanoApp chiede prima conferma. |
@@ -123,7 +123,7 @@ Nella lista dei canali di un ruolo è lo stesso.
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> | Si spostano tra le righe. Con <kbd>Shift</kbd>, ne selezionano più di una. |
 | <kbd>↵</kbd> | Apre la misura. |
-| <kbd>/</kbd> | Va a **Filtra le misure**{.ui}. |
+| <kbd>F3</kbd> | Va a **Filtra le misure**{.ui}. |
 | <kbd>A</kbd> | Passa da **Questo progetto**{.ui} a **Tutti i progetti**{.ui}. Solo quando nessun campo di testo ha il cursore. |
 | <kbd>Ctrl A</kbd> | Seleziona tutte le righe. |
 | <kbd>Shift A</kbd> | Analizza le misure selezionate (o la riga su cui sei), o la misura aperta: **Analizza…**{.ui}. Vedi [Confrontare e analizzare le misure](analyse.md#analyse). |

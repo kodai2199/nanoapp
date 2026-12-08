@@ -54,7 +54,7 @@ def runs_of(app: ShownApp) -> list[dict]:
 
 def ask(app: ShownApp, text: str) -> None:
     Key, _ = keys()
-    ctrl(app, Key.Key_K)
+    ctrl(app, Key.Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     app.type(text)
     app.wait_until(lambda: len(runs_of(app)) > 0, f"a run for {text!r}")
@@ -68,7 +68,7 @@ def test_the_finder_names_runs_in_its_prompt_and_shows_them_with_a_run_icon_and_
     start_app: Start, tmp_path: Path
 ) -> None:
     app = start(start_app, tmp_path)
-    ctrl(app, keys()[0].Key_K)
+    ctrl(app, keys()[0].Key_F)
     app.wait_until(lambda: open_state(app, "finder"), "the finder")
     assert (
         app.find("finder").property("placeholderText")

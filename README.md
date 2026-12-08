@@ -102,7 +102,7 @@ uv run nanoapp
 
 
 Keys, all shown in the status line when they apply: Enter opens the chosen project, the arrows move between the side bar
-and the cards, Ctrl+K (or just typing) finds a project, a user or a command, `/` goes to the find field, Ctrl+N makes a
+and the cards, Ctrl+F (or just typing) finds a project, a user or a command, `F3` goes to the find field, Ctrl+N makes a
 project, Ctrl+U a user, Delete moves the chosen project or user to the trash (after asking; nothing is deleted), the Menu key
 (or a right click, or the three dots) opens the menu of a card or a user, Esc goes back one step and Ctrl+, opens the
 settings. Single keys never act while you type in a text field.

@@ -136,7 +136,7 @@ def way_project(screen: ExperimentsScreen) -> None:
     data_folder = screen.shown.context.data_folder
     data_folder.project_folder(data_folder.user(bridges.shell.user), "other")
     bridges.projects.refresh()
-    screen.ctrl(Qt.Key.Key_K)
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type("other")
     screen.key(Qt.Key.Key_Return)
@@ -146,7 +146,7 @@ def way_user(screen: ExperimentsScreen) -> None:
     bridges = screen.shown.bridges
     screen.shown.context.data_folder.create_user("Second Person")
     bridges.users.refresh()
-    screen.ctrl(Qt.Key.Key_K)
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type("Second Person")
     screen.key(Qt.Key.Key_Return)
@@ -302,7 +302,7 @@ def test_keys_behind_the_sheet_do_nothing(experiments_screen: Make) -> None:
     screen = going(experiments_screen, "running")
     way_escape(screen)
     shown_sheet(screen)
-    for key in (Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_K):
+    for key in (Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_F):
         screen.key(key)
     screen.key(Qt.Key.Key_2)
     assert sheet(screen).property("opened") is True

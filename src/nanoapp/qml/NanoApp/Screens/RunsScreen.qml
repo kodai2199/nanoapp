@@ -82,13 +82,13 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.showList)
             return [{ keys: [KeyLabels.enter], label: qsTr("open") },
-                    { keys: [KeyLabels.slash], label: qsTr("filter") },
+                    { keys: [KeyLabels.f3], label: qsTr("filter") },
                     { keys: ["A"], label: qsTr("all projects") },
                     { keys: [KeyLabels.shiftA], label: qsTr("analyse") },
                     { keys: ["C"], label: qsTr("compare") },
                     { keys: [KeyLabels.del], label: qsTr("move to trash") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        return [{ keys: [KeyLabels.slash], label: qsTr("filter") },
+        return [{ keys: [KeyLabels.f3], label: qsTr("filter") },
                 { keys: ["1", "2", "3"], label: qsTr("sections") }]
     }
     // Where the focus is (a hint for the tests): "view" when a run is opened, else "list".
@@ -489,7 +489,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     field.maximumLength: 80
                     placeholderText: qsTr("Filter runs")
                     clearLabel: qsTr("Clear the filter")
-                    keys: [KeyLabels.slash]
+                    keys: [KeyLabels.f3]
                     Layout.fillWidth: false
                     Layout.preferredWidth: Theme.findFieldWidth
                     onTextChanged: if (Runs.filter !== text) Runs.filter = text

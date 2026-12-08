@@ -79,9 +79,9 @@ VIEWS: dict[str, View | AppView] = {
     "start": AppView("full"),
     "start-empty": AppView("empty"),
     "start-noprojects": AppView("noprojects"),
-    "start-filter-none": AppView("full", ("slash", "set:findInput=zzz")),
+    "start-filter-none": AppView("full", ("f3", "set:findInput=zzz")),
     "project": AppView("full", ("enter",)),
-    "finder": AppView("full", ("ctrl+k",), "finder"),
+    "finder": AppView("full", ("ctrl+f",), "finder"),
     "card-menu": AppView("full", ("menu",), "menu"),
     "user-menu": AppView("full", ("focus:userRow", "menu"), "menu"),
     "section-menu": AppView(
@@ -101,7 +101,7 @@ VIEWS: dict[str, View | AppView] = {
     "remove-user": AppView("full", ("left", "delete"), "removeUserDialog"),
     "finder-query": AppView("full", ("type:n",), "finder"),
     "finder-runs": AppView(
-        "full", ("ctrl+k", "wait:finder", "type:S19"), "finder", runs="list"
+        "full", ("ctrl+f", "wait:finder", "type:S19"), "finder", runs="list"
     ),
     "rename-project": AppView(
         "full",
@@ -200,9 +200,7 @@ VIEWS: dict[str, View | AppView] = {
     "runs": AppView("full", ("enter", "3"), runs="list"),
     "runs-empty": AppView("full", ("enter", "3"), runs="empty"),
     "runs-loading": AppView("full", ("enter", "3"), runs="loading"),
-    "runs-filter-none": AppView(
-        "full", ("enter", "3", "slash", "type:zzz"), runs="list"
-    ),
+    "runs-filter-none": AppView("full", ("enter", "3", "f3", "type:zzz"), runs="list"),
     "runs-menu": AppView(
         "full", ("enter", "3", "row:2", "menu"), "runMenu", runs="list"
     ),
@@ -406,7 +404,7 @@ def _run_views() -> dict[str, AppView]:
             views[name] = view(state, "pick:sources:1:use=inner", "none:meter")
         else:
             views[name] = view(state)
-    views["experiments-filter"] = view("list", "slash", "type:res")
+    views["experiments-filter"] = view("list", "f3", "type:res")
     views["series"] = view(
         "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
     )
@@ -654,9 +652,9 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         keys = {
             "n": Qt.Key.Key_N,
             "u": Qt.Key.Key_U,
-            "k": Qt.Key.Key_K,
+            "f": Qt.Key.Key_F,
             ",": Qt.Key.Key_Comma,
-            "slash": Qt.Key.Key_Slash,
+            "f3": Qt.Key.Key_F3,
             "left": Qt.Key.Key_Left,
             "right": Qt.Key.Key_Right,
             "menu": Qt.Key.Key_Menu,

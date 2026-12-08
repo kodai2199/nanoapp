@@ -2480,6 +2480,10 @@
         <translation>Un progetto con un nome troppo lungo per stare su una riga della scheda</translation>
     </message>
     <message>
+        <source>Ctrl F</source>
+        <translation>Ctrl F</translation>
+    </message>
+    <message>
         <source>Your runs are kept in a folder of your own.</source>
         <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
     </message>
@@ -3130,10 +3134,6 @@
     <message>
         <source>Find</source>
         <translation>Cerca</translation>
-    </message>
-    <message>
-        <source>Ctrl K</source>
-        <translation>Ctrl K</translation>
     </message>
     <message>
         <source>Choices, steps and settings</source>

@@ -3,6 +3,7 @@
 uv run python scripts/build_installers.py scripts --out DIR [--version V]
 uv run python scripts/build_installers.py windows --out DIR [--version V]
 uv run python scripts/build_installers.py kind-zip --zip FILE --kind brew|aur|winget --out DIR
+uv run python scripts/build_installers.py appimage --zip FILE --out DIR [--tools DIR]
 
 `scripts` writes `Install NanoApp.command` (macOS), `Install-NanoApp-macos.zip` (the same file in a zip that
 keeps its executable bit) and `install-nanoapp.sh` (Linux): install.sh with the release's version as its default. `windows` writes `NanoApp-Setup.exe`, made by IExpress (Windows only):
@@ -14,11 +15,18 @@ running installer still wins.
 that ships it (`kind = "brew"`, "aur" or "winget"), so the app knows who updates it. Modes and links are
 kept as `build_zip.extract` keeps them. Homebrew takes the macOS zip, the AUR the Linux one and winget the
 Windows one.
+
+`appimage` packs the Linux zip as `NanoApp-<version>-x86_64.AppImage` (Linux only; specs/m7_appimage.html): the
+zip's folder with `install.toml` saying `kind = "appimage"`, an `AppRun` that starts its launcher, and the
+desktop file and icon. appimagetool and the static type-2 runtime are downloaded to `--tools` (default
+`<out>/appimage-tools`) and checked against the sha256 pinned here; a file already there and whole is kept.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import os
 import re
 import shutil
 import stat
@@ -27,8 +35,13 @@ import sys
 import tempfile
 import time
 import tomllib
+import urllib.request
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_zip  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 PACKAGING = REPO / "packaging"
@@ -41,6 +54,25 @@ SHELL_NAME = "install-nanoapp.sh"
 COMMAND_ZIP_NAME = "Install-NanoApp-macos.zip"
 SETUP_NAME = "NanoApp-Setup.exe"
 SCRIPT_NAME = "install.ps1"
+# The static type-2 runtime needs no libfuse2. Pinned (url, sha256), like wingetcreate in ci.yml.
+APPIMAGE_TOOLS: dict[str, tuple[str, str]] = {
+    "appimagetool": (
+        "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage",
+        "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
+    ),
+    "runtime": (
+        "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+        "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+    ),
+}
+APPDIR_NAME = "NanoApp.AppDir"
+APPRUN = """#!/bin/sh
+# NanoApp's AppImage: the Linux zip's folder, mounted read-only at a new place on each start.
+# It runs as it is from there (specs/m7_appimage.html): nothing is copied, nothing written.
+here=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+exec "$here/nanoapp" "$@"
+"""
+_LINUX_ZIP = re.compile(r"NanoApp-(?P<version>.+)-linux-x86_64\.zip")
 _PLACEHOLDER = re.compile(r"@[A-Z0-9_]+@")
 
 
@@ -208,6 +240,96 @@ def rewrite_kind(source: Path, target: Path, kind: str) -> None:
         raise SystemExit(f"{source} has no install.toml at its top")
 
 
+def appimage_name(zip_name: str) -> str:
+    """``NanoApp-1.2.3-linux-x86_64.zip`` becomes ``NanoApp-1.2.3-x86_64.AppImage``."""
+    found = _LINUX_ZIP.fullmatch(zip_name)
+    if not found:
+        raise ValueError(f"{zip_name} is not a Linux x86_64 zip")
+    return f"NanoApp-{found['version']}-x86_64.AppImage"
+
+
+def _download(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=120) as reply:
+        return reply.read()
+
+
+def fetch_appimage_tools(
+    out: Path, fetch: Callable[[str], bytes] = _download
+) -> tuple[Path, Path]:
+    """Download appimagetool and the runtime into ``out``; returns (appimagetool, runtime).
+
+    A file already there with the pinned sha256 is kept. One that fails the check stops the build and is not kept.
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for url, sha256 in APPIMAGE_TOOLS.values():
+        path = out / url.rsplit("/", 1)[1]
+        if not (
+            path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256
+        ):
+            data = fetch(url)
+            got = hashlib.sha256(data).hexdigest()
+            if got != sha256:
+                path.unlink(missing_ok=True)
+                raise SystemExit(f"{url}: sha256 is {got}, expected {sha256}")
+            path.write_bytes(data)
+        path.chmod(0o755)
+        paths.append(path)
+    return paths[0], paths[1]
+
+
+def build_appdir(archive: Path, appdir: Path, root: Path = REPO) -> Path:
+    """Unpack the Linux zip ``archive`` into ``appdir`` with what an AppImage needs besides; returns it."""
+    shutil.rmtree(appdir, ignore_errors=True)
+    build_zip.extract(archive, appdir)
+    (appdir / "install.toml").write_text(
+        'kind = "appimage"\n', encoding="utf-8", newline="\n"
+    )
+    mark = root / "src" / "nanoapp" / "brand" / "mark.svg"
+    shutil.copyfile(PACKAGING / "aur" / "nanoapp.desktop", appdir / "nanoapp.desktop")
+    shutil.copyfile(mark, appdir / "nanoapp.svg")
+    shutil.copyfile(mark, appdir / ".DirIcon")
+    run = appdir / "AppRun"
+    run.write_text(APPRUN, encoding="utf-8", newline="\n")
+    run.chmod(0o755)
+    return appdir
+
+
+def build_appimage(
+    archive: Path, out: Path, *, appimagetool: Path, runtime: Path
+) -> Path:
+    """Pack the Linux zip ``archive`` as an AppImage in ``out`` (Linux only); returns it."""
+    if not sys.platform.startswith("linux"):
+        raise SystemExit("an AppImage is made on Linux")
+    name = appimage_name(archive.name)
+    version = name.removeprefix("NanoApp-").removesuffix("-x86_64.AppImage")
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / name
+    target.unlink(missing_ok=True)
+    appdir = build_appdir(archive.resolve(), out / APPDIR_NAME)
+    # No FUSE needed to build: appimagetool is itself an AppImage.
+    env = {
+        **os.environ,
+        "ARCH": "x86_64",
+        "VERSION": version,
+        "APPIMAGE_EXTRACT_AND_RUN": "1",
+    }
+    command = [
+        str(appimagetool.resolve()),
+        "--runtime-file",
+        str(runtime.resolve()),
+        "--no-appstream",
+        str(appdir),
+        str(target),
+    ]
+    done = subprocess.run(command, env=env, check=False)
+    if done.returncode != 0:
+        raise SystemExit(done.returncode)
+    shutil.rmtree(appdir)
+    return target
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -220,7 +342,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--zip", type=Path, required=True, dest="archive")
     sub.add_argument("--kind", choices=sorted(KINDS), required=True)
     sub.add_argument("--out", type=Path, required=True)
+    sub = commands.add_parser("appimage")
+    sub.add_argument("--zip", type=Path, required=True, dest="archive")
+    sub.add_argument("--out", type=Path, required=True)
+    sub.add_argument("--tools", type=Path, help="default: <out>/appimage-tools")
     args = parser.parse_args(argv)
+    if args.command == "appimage":
+        tool, runtime = fetch_appimage_tools(args.tools or args.out / "appimage-tools")
+        print(
+            build_appimage(args.archive, args.out, appimagetool=tool, runtime=runtime)
+        )
+        return 0
     if args.command == "kind-zip":
         args.out.mkdir(parents=True, exist_ok=True)
         target = args.out / kind_zip_name(args.archive.name, args.kind)

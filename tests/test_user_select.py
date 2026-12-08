@@ -224,7 +224,7 @@ def test_escape_the_button_and_the_finder_come_back_with_that_user_highlighted(
     elif way == "button":
         app.click(app.find("switchUserButton"))
     else:
-        ctrl(app, Key.Key_K)
+        ctrl(app, Key.Key_F)
         app.wait_until(lambda: open_state(app, "finder"), "the finder")
         app.type("switch user")
         app.wait_until(
@@ -247,7 +247,7 @@ def test_a_typed_filter_is_cleared_by_escape_before_the_user_is_left(
     Key = keys()[0]
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    app.key(Key.Key_Slash)
+    app.key(Key.Key_F3)
     app.wait_until(lambda: app.focus_name() == "findInput", "the find field")
     app.type("no")
     app.wait_until(lambda: app.find("startScreen").property("query") == "no", "typed")

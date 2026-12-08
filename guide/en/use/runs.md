@@ -79,7 +79,7 @@ Both are in the run's menu: right-click a row, press the three dots, or press th
 
 ## Search across projects {#search}
 
-**Filter runs**{.ui} (press <kbd>/</kbd>) keeps the rows that match what you type. Each word you type must be the start of a word in
+**Filter runs**{.ui} (press <kbd>F3</kbd>) keeps the rows that match what you type. Each word you type must be the start of a word in
 the run's name, sample, experiment, notes, date and time, project, or parameters (their names, values and units). So `S12`, `chip 4`,
 `vds 0.1` and `2026-05-21` all find runs. **Clear the filter**{.ui} shows everything again. If nothing matches, the list says
 **No run matches**{.ui}.
@@ -88,7 +88,7 @@ Beside the filter are two buttons, **This project**{.ui} and **All projects**{.u
 the focus). With **All projects**{.ui} the list gets a **Project**{.ui} column and holds the runs of every project of the user,
 and the filter searches them all. Open a run from another project and its page says which project it is in.
 
-<kbd>Ctrl K</kbd> opens a finder that lists users, projects, runs and commands as you type. Choose a run and it opens in
+<kbd>Ctrl F</kbd> opens a finder that lists users, projects, runs and commands as you type. Choose a run and it opens in
 **All projects**{.ui}.
 
 ## The trash {#trash}

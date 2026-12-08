@@ -37,11 +37,11 @@ FocusScope {
     readonly property var hints: root.showList
         ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
            { keys: [KeyLabels.enter], label: qsTr("open") },
-           { keys: [KeyLabels.slash], label: qsTr("filter") },
+           { keys: [KeyLabels.f3], label: qsTr("filter") },
            { keys: ["1", "2", "3"], label: qsTr("sections") }].concat(
                root.current && root.current.problem !== "" ? [{ keys: ["D"], label: qsTr("details") }] : [])
         : root.hasOffers
-        ? [{ keys: [KeyLabels.slash], label: qsTr("filter") },
+        ? [{ keys: [KeyLabels.f3], label: qsTr("filter") },
            { keys: ["1", "2", "3"], label: qsTr("sections") }]
         : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
     // The last refusal, as a sentence.
@@ -267,7 +267,7 @@ FocusScope {
             field.maximumLength: 80
             placeholderText: qsTr("Filter experiments")
             clearLabel: qsTr("Clear the filter")
-            keys: [KeyLabels.slash]
+            keys: [KeyLabels.f3]
             Layout.fillWidth: false
             Layout.preferredWidth: Theme.findFieldWidth
             Layout.bottomMargin: Theme.space4

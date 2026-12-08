@@ -23,7 +23,7 @@ The sheet has five sections, chosen with the buttons at its top: **General**{.ui
 | **After each run also write**{.ui} | Two switches, **CSV**{.ui} and **PNG**{.ui}, both on for a new user. When on, NanoApp writes that file by itself each time a run ends, into the run's `exports` folder. Kept for each user. |
 | **Queue**{.ui} | **Tell me when the queue holds or ends**{.ui}, on at first. It sends a notification when the queue waits or ends (see [When you are away from the window](run.md#queue-tells)). Off, the window title and the taskbar still change. |
 
-The sun and moon switch at the bottom of the side bar is a shortcut for **Light**{.ui} and **Dark**{.ui}. The finder (<kbd>Ctrl K</kbd>) also
+The sun and moon switch at the bottom of the side bar is a shortcut for **Light**{.ui} and **Dark**{.ui}. The finder (<kbd>Ctrl F</kbd>) also
 has commands for all three appearances.
 
 **Simulated instruments** belongs to the computer, not to one user or one project. Changing it reopens the bench of an open project.
@@ -116,7 +116,7 @@ The side bar has a switch **Language**{.ui} too, at the bottom. It holds two lan
 chose. Before you have chosen one it holds **IT**{.ui}, or, if there is no Italian, the first other language the app has. Press one to
 change language. If the app has only English, the switch holds only **EN**{.ui}.
 
-Choosing a language in Settings, or with the finder (<kbd>Ctrl K</kbd>, then **Language: Italiano**, for example), puts it on the
+Choosing a language in Settings, or with the finder (<kbd>Ctrl F</kbd>, then **Language: Italiano**, for example), puts it on the
 switch. With three or more languages the switch still shows two; pick the others in Settings.
 
 When you press **Open guide**{.ui} in **Help**{.ui}, the guide opens in the language of the app. If the guide has no page in that

@@ -400,7 +400,7 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
     for sheet, opener in (
         ("addInstrumentSheet", lambda: screen.ctrl(Qt.Key.Key_I)),
         ("settingsSheet", lambda: screen.ctrl(Qt.Key.Key_Comma)),
-        ("finder", lambda: screen.ctrl(Qt.Key.Key_K)),
+        ("finder", lambda: screen.ctrl(Qt.Key.Key_F)),
     ):
         opener()
         screen.open_sheet(sheet)

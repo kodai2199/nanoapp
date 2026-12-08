@@ -73,7 +73,7 @@ def test_the_keys_one_two_three_switch_the_section(runs_screen: Make) -> None:
 
 def test_a_section_key_typed_into_a_field_is_text(runs_screen: Make) -> None:
     screen = runs_screen(lambda project: write_runs(project, 3))
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     assert screen.focus_name() == "findInput"
     screen.shown.type("2")
     assert screen.section() == "runs"
@@ -87,7 +87,7 @@ def test_ctrl_and_a_digit_change_the_section_from_a_text_field(
     runs_screen: Make, key: Qt.Key, name: str
 ) -> None:
     screen = runs_screen(lambda project: write_runs(project, 3))
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     assert screen.focus_name() == "findInput"
     screen.ctrl(key)
     screen.wait(lambda: screen.section() == name, f"section {name}")
@@ -98,7 +98,7 @@ def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
-    screen.ctrl(Qt.Key.Key_K)
+    screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
     screen.shown.type("go to")
     screen.wait(
@@ -121,7 +121,7 @@ def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:
         ("go to experiments", "experiments"),
         ("go to the bench", "bench"),
     ):
-        screen.ctrl(Qt.Key.Key_K)
+        screen.ctrl(Qt.Key.Key_F)
         screen.open_sheet("finder")
         screen.shown.type(query)
         screen.wait(

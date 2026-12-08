@@ -32,7 +32,7 @@ frecce. Per aggiungere un'altra persona, premi la scheda **Nuovo utente**{.ui} o
 ![Chi sta misurando](../assets/pictures/users.png)
 
 Per tornare a questa schermata premi <kbd>Esc</kbd> sui progetti, premi **Cambia utente**{.ui} accanto a **Apri**{.ui}, oppure
-scegli **Cambia utente**{.ui} nel cercatore (<kbd>Ctrl K</kbd>). L'utente che hai lasciato è di nuovo selezionato.
+scegli **Cambia utente**{.ui} nel cercatore (<kbd>Ctrl F</kbd>). L'utente che hai lasciato è di nuovo selezionato.
 
 Dopo aver scelto un utente, e finché non sei dentro un progetto, la barra laterale elenca tutti gli utenti sotto
 **Chi sta misurando?**{.ui}. Fai clic su un utente, oppure spostati su uno con <kbd>↑</kbd> <kbd>↓</kbd> e premi <kbd>↵</kbd>,
@@ -78,7 +78,7 @@ Un progetto senza misure mostra le stesse schede come una lista di passi: **Prep
 ![La Panoramica di un progetto nuovo](../assets/pictures/overview-new.png)
 
 Le schede sono ordinate per data dell'ultima apertura, e l'ultima che hai usato porta l'etichetta **Ultimo aperto**{.ui}. Con
-molti progetti, premi <kbd>/</kbd> e scrivi in **Cerca un progetto**{.ui}: le schede che non corrispondono spariscono. Premi
+molti progetti, premi <kbd>F3</kbd> e scrivi in **Cerca un progetto**{.ui}: le schede che non corrispondono spariscono. Premi
 <kbd>Esc</kbd> per togliere il filtro.
 
 Il menu di un progetto (i tre puntini, oppure il clic destro) ha **Apri**{.ui}, **Rinomina…**{.ui} (<kbd>F2</kbd>),

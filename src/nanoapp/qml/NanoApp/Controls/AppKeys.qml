@@ -3,7 +3,7 @@ import QtQuick
 import NanoApp.Theme
 
 // Key caps in a row, one cap per entry: `AppKeys { keys: ["Ctrl ,", "\u21b5"] }` draws two. A chord is
-// written with spaces inside one entry ("Ctrl K"); arrows are separate entries.
+// written with spaces inside one entry ("Ctrl F"); arrows are separate entries.
 Row {
     id: root
 

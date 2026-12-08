@@ -58,7 +58,7 @@ FocusScope {
         return false
     }
     readonly property var hints: {
-        const find = { keys: [KeyLabels.ctrlK], label: qsTr("find") }
+        const find = { keys: [KeyLabels.ctrlF], label: qsTr("find") }
         const projects = { keys: [KeyLabels.esc], label: qsTr("overview") }
         const add = { keys: [KeyLabels.ctrlI], label: qsTr("add instrument") }
         const tab = { keys: [KeyLabels.tab], label: qsTr("next field") }

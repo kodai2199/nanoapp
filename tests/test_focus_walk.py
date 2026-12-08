@@ -178,7 +178,7 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     press(Key.Key_Left, "left to the side bar")
     press(Key.Key_Right, "right to the cards")
     # The finder: by key, to a project, by typing, closed.
-    ctrl(Key.Key_K, "Ctrl+K")
+    ctrl(Key.Key_F, "Ctrl+F")
     opened("finder", "the finder opens")
     app.type("Noise")
     app.key(Key.Key_Return)
@@ -190,14 +190,14 @@ def walk(app: ShownApp, folder_opened: list[Path], round_: int) -> None:
     opened("finder", "typing opens the finder")
     cancel("finder")
     # The finder runs a command (a new project dialog), then cancel.
-    ctrl(Key.Key_K, "Ctrl+K again")
+    ctrl(Key.Key_F, "Ctrl+F again")
     opened("finder", "the finder opens again")
     app.type("new project")
     app.key(Key.Key_Return)
     opened("newProjectDialog", "the finder ran New project")
     cancel("newProjectDialog")
     # The find field of the start.
-    press(Key.Key_Slash, "the find field")
+    press(Key.Key_F3, "the find field")
     app.type("zzz")
     check(app, "nothing found")
     press(Key.Key_Escape, "clear the filter")
@@ -436,7 +436,7 @@ def test_the_focus_is_always_usable_walking_the_bench_and_its_overlays(
         good(f"Shift+Tab {step}")
     for name, open_it in (
         ("addInstrumentSheet", lambda: screen.ctrl(Qt.Key.Key_I)),
-        ("finder", lambda: screen.ctrl(Qt.Key.Key_K)),
+        ("finder", lambda: screen.ctrl(Qt.Key.Key_F)),
         ("settingsSheet", lambda: screen.ctrl(Qt.Key.Key_Comma)),
     ):
         screen.focus_on(app.find("instrumentGrid"))

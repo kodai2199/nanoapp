@@ -24,7 +24,7 @@ Il pannello ha cinque sezioni, che scegli con i pulsanti in alto: **Generale**{.
 | **Coda**{.ui} | **Avvisami quando la coda si mette in attesa o finisce**{.ui}, acceso all’inizio. Manda una notifica quando la coda aspetta o finisce (vedi [Quando non sei davanti alla finestra](run.md#queue-tells)). Spento, il titolo della finestra e la barra delle applicazioni cambiano lo stesso. |
 
 L'interruttore con il sole e la luna in fondo alla barra laterale è una scorciatoia per **Chiaro**{.ui} e **Scuro**{.ui}. Anche
-il cercatore (<kbd>Ctrl K</kbd>) ha i comandi per tutti e tre gli aspetti.
+il cercatore (<kbd>Ctrl F</kbd>) ha i comandi per tutti e tre gli aspetti.
 
 **Strumenti simulati** appartiene al computer, non a un utente né a un progetto. Cambiarlo riapre il banco di un progetto aperto.
 Se uno strumento è lontano da zero volt, NanoApp lo porta prima a zero.
@@ -120,7 +120,7 @@ Anche la barra laterale ha un interruttore **Lingua**{.ui}, in fondo. Contiene d
 hai scelto. Prima che tu ne abbia scelta una contiene **IT**{.ui} oppure, se non c'è l'italiano, la prima altra lingua che l'app
 ha. Premine una per cambiare lingua. Se l'app ha solo l'inglese, l'interruttore contiene solo **EN**{.ui}.
 
-Scegliere una lingua nelle Impostazioni, o con il cercatore (<kbd>Ctrl K</kbd>, poi **Lingua: Italiano**, per esempio), la mette
+Scegliere una lingua nelle Impostazioni, o con il cercatore (<kbd>Ctrl F</kbd>, poi **Lingua: Italiano**, per esempio), la mette
 sull'interruttore. Con tre o più lingue l'interruttore ne mostra comunque due; scegli le altre nelle Impostazioni.
 
 Quando premi **Apri la guida**{.ui} in **Aiuto**{.ui}, la guida si apre nella lingua dell'app. Se la guida non ha una pagina in

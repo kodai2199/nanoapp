@@ -166,7 +166,7 @@ def test_the_scope_switch_and_key_a_change_the_list_and_a_field_keeps_its_letter
     screen.key(Qt.Key.Key_A)
     screen.wait(lambda: screen.runs.scope == "project", "and back")
     # a filter field takes the letter for itself
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     screen.wait(lambda: screen.focus_name() == "findInput", "the filter")
     screen.key(Qt.Key.Key_A)
     assert screen.runs.filter == "a"
@@ -299,7 +299,7 @@ def test_the_keys_extend_select_all_and_esc_clears_before_it_goes_back(
     assert drawn_selected(screen) == ["S3"]  # the cursor row still shows where it is
     assert screen.shown.bridges.shell.section == "runs"  # the first Esc only cleared
     # a filter goes after the selection
-    screen.key(Qt.Key.Key_Slash)
+    screen.key(Qt.Key.Key_F3)
     screen.shown.type("S")
     screen.wait(lambda: screen.runs.filter == "S", "the filter")
     screen.key(Qt.Key.Key_Return)  # down to the rows

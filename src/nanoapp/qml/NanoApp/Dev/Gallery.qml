@@ -209,7 +209,7 @@ Item {
                             AppSearchField {
                                 placeholderText: qsTr("Find a project")
                                 clearLabel: qsTr("Clear")
-                                keys: ["/"]
+                                keys: ["F3"] // lint-ok: a key cap, not words
                                 Layout.fillWidth: false
                                 Layout.preferredWidth: Theme.findFieldWidth
                             }
@@ -254,7 +254,7 @@ Item {
                             { keys: ["←", "→", "↑", "↓"], label: qsTr("move") },
                             { keys: ["↵"], label: qsTr("open") },
                             { keys: [qsTr("Ctrl N")], label: qsTr("new project") },
-                            { keys: ["/"], label: qsTr("find") },
+                            { keys: ["F3"], label: qsTr("find") }, // lint-ok: a key cap, not words
                             { keys: ["Del"], label: qsTr("move to trash") }
                         ]
                         Layout.fillWidth: true
@@ -463,7 +463,7 @@ Item {
                     AppSearchField {
                         placeholderText: qsTr("Find")
                         clearLabel: qsTr("Clear")
-                        keys: [qsTr("Ctrl K")]
+                        keys: [qsTr("Ctrl F")]
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignBottom
                     }

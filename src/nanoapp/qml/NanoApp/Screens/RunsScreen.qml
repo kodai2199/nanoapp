@@ -82,13 +82,13 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.showList)
             return [{ keys: [KeyLabels.enter], label: qsTr("open") },
-                    { keys: [KeyLabels.slash], label: qsTr("filter") },
+                    { keys: [KeyLabels.f3], label: qsTr("filter") },
                     { keys: ["A"], label: qsTr("all projects") },
                     { keys: [KeyLabels.shiftA], label: qsTr("analyse") },
                     { keys: ["C"], label: qsTr("compare") },
                     { keys: [KeyLabels.del], label: qsTr("move to trash") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        return [{ keys: [KeyLabels.slash], label: qsTr("filter") },
+        return [{ keys: [KeyLabels.f3], label: qsTr("filter") },
                 { keys: ["1", "2", "3"], label: qsTr("sections") }]
     }
     // Where the focus is (a hint for the tests): "view" when a run is opened, else "list".
@@ -175,9 +175,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     }
 
     // The Analyse sheet for `folders` (a run going has no table to read yet).
-    function askAnalyse(folders) {
+    function askAnalyse(folders, key) {
         if (folders.length === 0 || root.refuseGoing(folders))
             return
+        analyseSheet.heldKey = key ?? 0
         analyseSheet.ask(folders)
     }
 
@@ -488,7 +489,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
                     field.maximumLength: 80
                     placeholderText: qsTr("Filter runs")
                     clearLabel: qsTr("Clear the filter")
-                    keys: [KeyLabels.slash]
+                    keys: [KeyLabels.f3]
                     Layout.fillWidth: false
                     Layout.preferredWidth: Theme.findFieldWidth
                     onTextChanged: if (Runs.filter !== text) Runs.filter = text
@@ -1010,7 +1011,7 @@ parametersOn: probe.parametersFit
             Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
             event.accepted = true
         } else if (event.key === Qt.Key_A) {
-            root.askAnalyse(root.chosenFolders())
+            root.askAnalyse(root.chosenFolders(), Qt.Key_A)
             event.accepted = true
         } else if (event.key === Qt.Key_C && Runs.selection.length > 1) {
             root.askCompare()

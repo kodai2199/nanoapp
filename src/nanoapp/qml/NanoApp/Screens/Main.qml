@@ -768,7 +768,7 @@ ApplicationWindow {
                 return
             const ctrl = event.modifiers & Qt.ControlModifier
             event.accepted = true
-            if (ctrl && event.key === Qt.Key_K)
+            if (ctrl && event.key === Qt.Key_F)
                 win.openFinder("")
             else if (ctrl && event.key === Qt.Key_Comma)
                 settings.open()
@@ -786,11 +786,11 @@ ApplicationWindow {
                 win.askNewProject()
             else if (ctrl && event.key === Qt.Key_U && !win.inProject)
                 win.askNewUser()
-            else if (event.key === Qt.Key_Slash && !ctrl && !win.inProject && start.findField.visible)
+            else if (event.key === Qt.Key_F3 && !ctrl && !win.inProject && start.findField.visible)
                 start.focusFind()
-            else if (event.key === Qt.Key_Slash && !ctrl && win.inProject && Shell.section === "runs" && !runsScreen.opened)
+            else if (event.key === Qt.Key_F3 && !ctrl && win.inProject && Shell.section === "runs" && !runsScreen.opened)
                 runsScreen.focusFind()
-            else if (event.key === Qt.Key_Slash && !ctrl && win.inProject && Shell.section === "experiments" && !win.showsExperimentPage)
+            else if (event.key === Qt.Key_F3 && !ctrl && win.inProject && Shell.section === "experiments" && !win.showsExperimentPage)
                 experiments.focusFind()
             else if (event.key === Qt.Key_Escape && !win.inProject && start.query !== "") {
                 start.clearFilter()
@@ -1005,22 +1005,22 @@ ApplicationWindow {
                             { keys: [KeyLabels.del], label: qsTr("move to trash") }]
                 if (win.blocked)
                     return [{ keys: [KeyLabels.ctrlComma], label: qsTr("settings") },
-                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
+                            { keys: [KeyLabels.ctrlF], label: qsTr("find") }]
                 if (start.welcome)
                     return [{ keys: [KeyLabels.ctrlU], label: qsTr("new user") },
-                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
+                            { keys: [KeyLabels.ctrlF], label: qsTr("find") }]
                 if (start.noProjects)
                     return [{ keys: [KeyLabels.ctrlN], label: qsTr("new project") },
                             { keys: [KeyLabels.ctrlU], label: qsTr("new user") },
                             { keys: [KeyLabels.esc], label: qsTr("switch user") },
-                            { keys: [KeyLabels.ctrlK], label: qsTr("find") }]
+                            { keys: [KeyLabels.ctrlF], label: qsTr("find") }]
                 if (start.nothingFound)
                     return [{ keys: [KeyLabels.esc], label: qsTr("clear the filter") },
                             { keys: [KeyLabels.ctrlN], label: qsTr("new project") }]
                 return [{ keys: KeyLabels.arrows, label: qsTr("move") },
                         { keys: [KeyLabels.enter], label: qsTr("open") },
                         { keys: [KeyLabels.ctrlN], label: qsTr("new project") },
-                        { keys: [KeyLabels.slash], label: qsTr("find") },
+                        { keys: [KeyLabels.f3], label: qsTr("find") },
                         { keys: [KeyLabels.del], label: qsTr("move to trash") },
                         { keys: [KeyLabels.esc], label: qsTr("switch user") }]
             }

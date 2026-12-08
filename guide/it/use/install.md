@@ -67,7 +67,7 @@ Se usi un gestore di pacchetti, installa la stessa release dello zip:
 
 | Sistema | Comando |
 |---|---|
-| Windows | `winget install NanoApp` |
+| Windows | `winget install kodai2199.NanoApp` |
 | macOS | `brew install kodai2199/nanoapp/nanoapp`, poi `nanoapp --shortcuts` per l'icona |
 | Arch Linux | il pacchetto AUR `nanoapp-bin`, con il tuo helper AUR |
 
@@ -110,7 +110,7 @@ Che cosa mostra la riga dipende da come hai installato:
 
 - Installato con la riga o con un installatore: **Aggiorna**{.ui}, come sopra.
 - Installato da uno zip: **Scarica**{.ui}, che apre la pagina della release. Estrai il nuovo zip e usa quello da allora in poi.
-- Installato con un gestore di pacchetti: il comando da eseguire (`winget upgrade NanoApp`, `brew upgrade nanoapp`, o il tuo
+- Installato con un gestore di pacchetti: il comando da eseguire (`winget upgrade kodai2199.NanoApp`, `brew upgrade nanoapp`, o il tuo
   helper AUR su `nanoapp-bin`), in un riquadro che puoi copiare.
 
 Se un aggiornamento non riesce, NanoApp rimette la versione vecchia e lo dice; **Mostra il registro**{.ui} apre quello che è
@@ -129,6 +129,6 @@ uv tool uninstall nanoapp
 ```
 
 Il primo toglie le icone; il secondo toglie l'app. Per uno zip, cancella la cartella; per un gestore di pacchetti, usa la sua
-disinstallazione (`winget uninstall NanoApp`, `brew uninstall nanoapp`, `pacman -R nanoapp-bin`).
+disinstallazione (`winget uninstall kodai2199.NanoApp`, `brew uninstall nanoapp`, `pacman -R nanoapp-bin`).
 
 La tua [cartella dei dati](settings.md#data-folder) non viene mai toccata: utenti, progetti e misure restano dove sono.

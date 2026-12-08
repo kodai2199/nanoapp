@@ -66,7 +66,7 @@ If you use a package manager, it installs the same release as the zip:
 
 | System | Command |
 |---|---|
-| Windows | `winget install NanoApp` |
+| Windows | `winget install kodai2199.NanoApp` |
 | macOS | `brew install kodai2199/nanoapp/nanoapp`, then `nanoapp --shortcuts` for the icon |
 | Arch Linux | the AUR package `nanoapp-bin`, with your AUR helper |
 
@@ -105,7 +105,7 @@ What the line shows depends on how you installed:
 
 - Installed with the line or an installer: **Update**{.ui}, as above.
 - Installed from a zip: **Download**{.ui}, which opens the release page. Unzip the new one and use it from then on.
-- Installed with a package manager: the command to run (`winget upgrade NanoApp`, `brew upgrade nanoapp`, or your AUR helper on
+- Installed with a package manager: the command to run (`winget upgrade kodai2199.NanoApp`, `brew upgrade nanoapp`, or your AUR helper on
   `nanoapp-bin`), in a box you can copy.
 
 If an update fails, NanoApp puts the old version back and says so; **Show the log**{.ui} opens what happened. The same install
@@ -123,6 +123,6 @@ uv tool uninstall nanoapp
 ```
 
 The first removes the icons; the second removes the app. For a zip, delete the folder; for a package manager, use its own
-uninstall (`winget uninstall NanoApp`, `brew uninstall nanoapp`, `pacman -R nanoapp-bin`).
+uninstall (`winget uninstall kodai2199.NanoApp`, `brew uninstall nanoapp`, `pacman -R nanoapp-bin`).
 
 Your [data folder](settings.md#data-folder) is never touched: users, projects and runs stay where they are.

@@ -4,6 +4,7 @@ once it has let go, not at the next bench signal."""
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 
 from nanoapp import _run_fake as run_fake
@@ -105,3 +106,45 @@ def test_the_line_of_a_run_being_finished_has_no_link_to_that_run(
     names = [str(h.property("text")) for h in screen.items("experimentName")]
     assert screen.action(names.index("Resistance over time")) == ""
 
+
+def test_the_list_follows_the_page_when_a_read_was_out_as_the_core_let_go(
+    experiments_screen: Make,
+) -> None:
+    """A read of the offers started before the release says "a run is going" and is slow: the
+    page's check, which the same release asks for, clears the list at once, and the late read
+    does not bring the blocker back."""
+    other = other_while_ending(experiments_screen)
+    screen = other.screen
+    control = screen.seams.controls[-1]
+    experiments = screen.shown.bridges.experiments
+    until(lambda: codes(other) == ["run-active"], what="the offers end")
+    until(lambda: not experiments.launching("reload"), what="no read out")
+    entered, gate = threading.Event(), threading.Event()
+    real = control.offers
+
+    def slow() -> list:
+        found = real()  # as the core stood when the read began
+        entered.set()
+        gate.wait(30)
+        return found
+
+    control.offers = slow
+    try:
+        experiments.reload()
+        until(entered.is_set, what="the read out")
+        let_go(other)
+        until(lambda: screen.texts("startLine") == [], timeout=10, what="the page line")
+        until(
+            lambda: codes(other) == [""],
+            timeout=10,
+            what="the offers, with the read out",
+        )
+        screen.shown.click(screen.one("backButton"))
+        until(lambda: screen.cards() > 0, what="the list")
+        until(lambda: card_status(screen) == "Ready", timeout=10, what="the card")
+    finally:
+        gate.set()
+    until(lambda: not experiments.launching("reload"), what="the late read over")
+    screen.shown.settle()
+    assert codes(other) == [""]
+    assert card_status(screen) == "Ready"

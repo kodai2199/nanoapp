@@ -1659,6 +1659,9 @@ class Run(Bridge):
             }
         else:
             blocker = {}
+        if not self.busy and not any(b.code == "run-active" for b in blockers):
+            # the core let the control go: the offers read while it held it say so no more
+            self._experiments.control_free()
         # what is wrong with the form itself: a run going (or the bench moving) passes with the run
         own = blocker
         # a run going moves the outputs itself: they are zero again when the form's turn comes

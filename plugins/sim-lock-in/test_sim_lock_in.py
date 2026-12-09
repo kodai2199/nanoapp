@@ -59,7 +59,7 @@ def test_the_manifest_matches_the_code():
 
 
 def test_the_manifest_declares_the_kinds_and_the_channels():
-    declared = manifest.read(".")["declared"][0]
+    declared = manifest._read(".")["declared"][0]
     assert [k["name"] for k in declared["kinds"]] == [
         "LockIn",
         "FrequencySource",

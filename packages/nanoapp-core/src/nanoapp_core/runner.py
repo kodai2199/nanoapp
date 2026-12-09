@@ -21,16 +21,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk._form import _check_each
-from nanoapp_sdk.params import File, check_values, file_name_problem
 from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.manifest import KindSpec
+from nanoapp_sdk.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
-from nanoapp_core.errors import Refused, StoppedBeforeStart
-from nanoapp_core.declared import KindDecl, driver_decl, role_decls
 from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
@@ -239,7 +239,7 @@ def _offered(item, bench) -> list[tuple[str, str | None]]:
 def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
     """`(declared role, its binding names)` for the roles an experiment is run with."""
     found = []
-    for item in role_decls(entry.declared):
+    for item in entry.spec.roles if entry.kind == "experiment" else ():
         if item.shape == "list":
             bound = []
             while f"{item.name}[{len(bound)}]" in roles:
@@ -307,7 +307,7 @@ class _Run:
             set()
         )  # instruments the runner sent a call of this run to
         # experiment argument -> (the bound driver's declaration of the kind, its ending)
-        self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
+        self.kind_decls: dict[str, tuple[KindSpec, str | None]] = {}
         # binding name -> the request's pick, settings and ending checked (empty: defaults)
         self.picks: dict[str, Chosen] = {}
         # the lines the user confirmed (the request's `confirmation`), as written
@@ -732,20 +732,20 @@ class Runner:
         warned: set[str] = set()
         self._warn(entry.plugin, warned)
         try:
-            values = check_values(entry.declared["parameters"], dict(params or {}))
+            values = check_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(str(exc)) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
         chosen: dict[str, Chosen] = {}
         if picked is None:
-            for item in role_decls(entry.declared):
+            for item in entry.spec.roles:
                 for name, (instrument, channel) in _bench_targets(item, bench):
                     self._refuse_absent(name)
                     self._check_pick(item, name, instrument, channel, warned)
                     roles[name] = (instrument, channel)
         else:
-            decls = role_decls(entry.declared)
+            decls = entry.spec.roles
             offered = {item.name: _offered(item, bench) for item in decls}
             found, problems = check_roles(
                 decls,
@@ -824,7 +824,7 @@ class Runner:
             raise Refused(str(exc)) from None
         self._warn(entry.plugin, set())
         try:
-            values = check_values(entry.declared["parameters"], dict(params or {}))
+            values = check_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(str(exc)) from None
         return entry, {}, [], values, {}
@@ -833,12 +833,10 @@ class Runner:
         """The endings the driver bound to `channel` declares for the role's kind."""
         try:
             driver = self._bench.instruments[channel.partition(":")[0]].driver
-            offer = driver_decl(
-                plugins.resolve(self.plugins, driver, "driver").declared
-            )
-        except KeyError, PluginNotFound, ValueError:
+            offer = plugins.resolve(self.plugins, driver, "driver").spec
+        except KeyError, PluginNotFound:
             return ("zero", "keep")  # `_check_pick` says what is wrong with the binding
-        decl = offer.kinds.get(item.kind)
+        decl = offer.kind_named(item.kind)
         return decl.at_end if decl is not None else ()
 
     def _check_pick(
@@ -861,10 +859,7 @@ class Runner:
                 f"The role '{name}' points at instrument {instrument}: {exc}"
             ) from None
         self._warn(driver_entry.plugin, warned)
-        try:
-            offer = driver_decl(driver_entry.declared)
-        except ValueError as exc:
-            raise Refused(f"The driver {driver} is damaged: {exc}") from None
+        offer = driver_entry.spec
         miss = offer.plays(channel, kind, item.methods)
         if miss is not None:
             if miss.code == "unknown-channel":
@@ -992,7 +987,7 @@ class Runner:
         run.worker = worker
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "made_by", {"sdk": hello.sdk})
-        worker.check_declared(entry.declared, timeout=self._settings.hello_timeout)
+        worker.check_declared(entry.spec, timeout=self._settings.hello_timeout)
         sent = (
             {"roles": _start_roles(entry, run)}
             if run.inputs is None
@@ -1150,14 +1145,14 @@ class Runner:
         missing: Sequence[str],
     ) -> None:
         """Make the run folder and its run.json; refuse the run if that fails."""
-        declared = entry.declared
-        units = {p["name"]: p.get("unit", "") for p in declared["parameters"]}
+        spec = entry.spec
+        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
         # a parameter its `when` hides is not in `values`: it is not recorded (R14)
-        shown = [p["name"] for p in declared["parameters"] if p["name"] in values]
-        in_name = [n for n in declared.get("in_name", ()) if n in values]
+        shown = [p["name"] for p in spec.parameters if p["name"] in values]
+        in_name = [n for n in spec.in_name if n in values]
         folder_name = names.run_folder_name(
             datetime.now(),
-            names.plain_text(declared.get("name")) or entry.ref,
+            names.plain_text(entry.name) or entry.ref,
             save.name,
             [(n, _shown_value(values[n]), units[n]) for n in in_name],
         )
@@ -1183,13 +1178,16 @@ class Runner:
                 }
             )
         started = now_iso()
-        run.layout_run = "columns" not in declared
+        run.layout_run = spec.layout
         if run.layout_run:  # the worker's `run.layout` notice brings them
             columns: list = []
             plots: list = []
         else:
-            columns = [*declared["columns"], {"name": "elapsed", "unit": "s"}]
-            plots = [_plot_json(plot) for plot in declared.get("plots", ())]
+            columns = [
+                *(c.to_data() for c in spec.columns),
+                {"name": "elapsed", "unit": "s"},
+            ]
+            plots = [_plot_json(plot) for plot in spec.plots]
         record = {
             "run": run.id,
             "name": save.name,
@@ -1202,7 +1200,7 @@ class Runner:
                 "plugin": entry.plugin,
                 "version": plugin.version,
                 "entry": entry.ref,
-                "name": declared.get("name"),
+                "name": entry.name,
                 "sdk": None,
             },
             "parameters": [],  # below, once the files are in the folder
@@ -1250,9 +1248,7 @@ class Runner:
             ) from None
         run.folder = folder
         try:
-            record["parameters"] = self._record_parameters(
-                declared, values, shown, folder
-            )
+            record["parameters"] = self._record_parameters(spec, values, shown, folder)
             run.writer = RecordWriter(folder, record)
         except BaseException as exc:
             # nothing else is in the folder this run made: take it away again
@@ -1274,10 +1270,10 @@ class Runner:
             self._core_line(run, "warning", _NO_LIMITS)
 
     @staticmethod
-    def _record_parameters(declared, values, shown, folder: Path) -> list[dict]:
+    def _record_parameters(spec, values, shown, folder: Path) -> list[dict]:
         """The parameters the run used; each file is copied to `inputs/` first (F7) and
         recorded with the hash of the bytes written."""
-        specs = {p["name"]: p for p in declared["parameters"]}
+        specs = {p["name"]: p for p in spec.parameters}
         taken: set[str] = set()
         rows = []
         for name in shown:
@@ -1944,7 +1940,7 @@ class Runner:
         entry,
         roles: Mapping[str, tuple[str, str | None]],
         picks: Mapping[str, Chosen] | None = None,
-    ) -> dict[str, tuple[KindDecl, str | None]]:
+    ) -> dict[str, tuple[KindSpec, str | None]]:
         """Each role's kind as its bound driver declares it, and how the role ends.
 
         The ending is the role's own `at_end` or else the kind's first one; None when the
@@ -1955,10 +1951,8 @@ class Runner:
             for name in bound:
                 instrument, _channel = roles[name]
                 driver = self._bench.instruments[instrument].driver
-                offer = driver_decl(
-                    plugins.resolve(self.plugins, driver, "driver").declared
-                )
-                decl = offer.kinds.get(item.kind)
+                offer = plugins.resolve(self.plugins, driver, "driver").spec
+                decl = offer.kind_named(item.kind)
                 if decl is None:
                     continue
                 pick = (picks or {}).get(name)

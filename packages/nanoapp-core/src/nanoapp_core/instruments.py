@@ -19,7 +19,7 @@ from nanoapp_sdk._protocol import RemoteError
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound
+from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -518,7 +518,7 @@ class Instruments:
                 slot.conn = conn
             conn.worker.start(self._hello_timeout)
             self._open_or_fail(attempt)
-            conn.worker.check_declared(entry.declared, timeout=self._hello_timeout)
+            conn.worker.check_declared(entry.spec, timeout=self._hello_timeout)
             self._open_or_fail(
                 attempt
             )  # the last look before the instrument is touched

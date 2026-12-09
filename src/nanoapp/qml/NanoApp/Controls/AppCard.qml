@@ -10,6 +10,10 @@ Rectangle {
     property string title
     // Space between the heading and the content, and between content items.
     property int spacing: Theme.space2
+    // Room between the frame and the content.
+    property real padding: Theme.space4
+    // True: the content column is as high as the card (a child with `Layout.fillHeight` grows).
+    property bool stretched: false
     // False: the card draws its own heading, `title` only names it.
     property bool headed: title !== "" || actionRow.children.length > 0
     property alias headingName: heading.objectName
@@ -17,7 +21,7 @@ Rectangle {
     property alias actions: actionRow.data
     default property alias content: column.data
 
-    implicitHeight: column.implicitHeight + Theme.space4 * 2
+    implicitHeight: column.implicitHeight + padding * 2
     implicitWidth: Theme.cardMinWidth
     radius: Theme.radiusLarge
     color: Theme.surfaceCard
@@ -31,9 +35,10 @@ Rectangle {
 
     ColumnLayout {
         id: column
-        x: Theme.space4
-        y: Theme.space4
-        width: parent.width - Theme.space4 * 2
+        x: root.padding
+        y: root.padding
+        width: parent.width - root.padding * 2
+        height: root.stretched ? parent.height - root.padding * 2 : implicitHeight
         spacing: root.spacing
 
         RowLayout {

@@ -25,11 +25,11 @@ REF = "lockin-sweep:lockin_sweep:lockin_sweep"
 FOLDERS = [HERE / "plugins", HERE.parents[2] / "plugins"]
 
 
-def _declared():
+def _spec():
     for plugin in plugins.find(FOLDERS):
         for entry in plugin.entries:
             if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == REF:
-                return entry.declared
+                return entry.spec
     raise AssertionError("lockin-sweep not found")
 
 
@@ -42,11 +42,11 @@ class Control(base.FakeControl):
         self.lines = ("Sources go to 1 V",)
         self.confirm_raises = None
 
-    def declared(self, ref):
-        return _declared() if ref == REF else None
+    def spec(self, ref):
+        return _spec() if ref == REF else None
 
     def offers(self):
-        block = _declared()
+        spec = _spec()
         return [
             Offer(
                 REF,
@@ -55,7 +55,7 @@ class Control(base.FakeControl):
                 "1",
                 Path("."),
                 (),
-                tuple(block["parameters"]),
+                spec.parameters,
                 {},
                 (),
                 (),
@@ -293,9 +293,9 @@ def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
 def test_the_control_gives_the_manifest_the_queue_reads_roles_from():
     control = RunControl(object(), FOLDERS, save=None, exports=lambda: [])
     try:
-        block = control.declared(REF)
-        assert [r["name"] for r in block["roles"]][:2] == ["lockin", "sources"]
-        assert control.declared("nothing:nothing:nothing") is None
+        found = control.spec(REF)
+        assert [r.name for r in found.roles][:2] == ["lockin", "sources"]
+        assert control.spec("nothing:nothing:nothing") is None
     finally:
         control.close()
 

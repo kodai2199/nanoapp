@@ -532,8 +532,8 @@ def _build_sample(
     `fake_runs`: the last project of each person gets no runs here (`_runs_fake` writes its own)."""
     from dataclasses import replace
 
-    from nanoapp_core.record import RECORD_FORMAT, write_json
     from nanoapp_core.datafolder import DataFolder
+    from nanoapp_core.record import RECORD_FORMAT, write_json
 
     data_folder = DataFolder(data)
     for name, projects in _SAMPLE.items():
@@ -845,6 +845,8 @@ def _draw_steps(
     problems: list[str],
     inspect: Callable[[Any, Any, Callable[[], int]], None] | None = None,
 ):  # noqa: ANN202
+    from nanoapp_core.names import SystemFolders
+    from nanoapp_core.settings import AppSettings
     from PySide6.QtCore import QObject
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
@@ -852,8 +854,6 @@ def _draw_steps(
     from nanoapp import _run_fake, _runs_fake
     from nanoapp.app import I18N_DIR, create
     from nanoapp.bridges import AppContext
-    from nanoapp_core.names import SystemFolders
-    from nanoapp_core.settings import AppSettings
 
     data = work / "data"
     if view.sample == "warning":
@@ -1405,11 +1405,10 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
     from PySide6.QtQml import QQmlEngine
     from PySide6.QtQuickControls2 import QQuickStyle
 
+    from nanoapp import fonts
     from nanoapp.app import I18N_DIR, QML_DIR
     from nanoapp.icons import IconProvider
     from nanoapp.plot import register_type
-
-    from nanoapp import fonts
 
     QStandardPaths.setTestModeEnabled(True)
     register_type()  # the gallery makes plot feeds in QML

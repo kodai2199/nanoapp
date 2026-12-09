@@ -14,10 +14,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_sdk import manifest
-
-from nanoapp_core.declared import AnalysisDecl, analysis_decl, driver_decl, role_decls
+from nanoapp_sdk.manifest import AnalysisSpec, DriverSpec, ExperimentSpec, RoleSpec
 
 __all__ = [
+    "ExperimentSpec",  # the types the app reads an entry by: it imports the core only
+    "RoleSpec",
     "PluginEntry",
     "Plugin",
     "PluginNotFound",
@@ -32,7 +33,6 @@ _SYSTEMS = {
     "cygwin": "windows",
     "darwin": "macos",
 }
-_KINDS = ("experiment", "driver", "analysis")
 # what `find` already read: (folder, system) -> ((mtime_ns, size, hash) of its pyproject.toml,
 # the plugin or None when the folder is not one); a re-sync changes the file and so the stamp
 _cache: dict[tuple[Path, str], tuple[tuple[int, int, bytes], Plugin | None]] = {}
@@ -46,19 +46,26 @@ class PluginEntry:
 
     plugin: str
     ref: str
-    kind: str
-    name: str | Mapping[str, str]  # as written: a text, or one text per language
-    declared: Mapping[str, object]
+    spec: ExperimentSpec | DriverSpec | AnalysisSpec
+
+    @property
+    def kind(self) -> str:
+        return self.spec.kind
+
+    @property
+    def name(self) -> str | Mapping[str, str]:
+        """As written: text, or one text per language."""
+        return self.spec.name
 
     @property
     def simulated(self) -> bool:
-        """A driver that only pretends to be an instrument (absent from the manifest unless true)."""
-        return bool(self.declared.get("simulated", False))
+        """A driver that only pretends to be an instrument."""
+        return isinstance(self.spec, DriverSpec) and self.spec.simulated
 
     @property
     def can_discover(self) -> bool:
-        """A driver that can list the instruments it finds (absent from the manifest unless true)."""
-        return bool(self.declared.get("discover", False))
+        """A driver that lists the instruments it finds."""
+        return isinstance(self.spec, DriverSpec) and self.spec.discover
 
 
 @dataclass(frozen=True)
@@ -75,14 +82,10 @@ class Plugin:
     warnings: tuple[str, ...]
 
     @property
-    def analyses(self) -> tuple[AnalysisDecl, ...]:
+    def analyses(self) -> tuple[AnalysisSpec, ...]:
         """The analyses the plugin offers, as their blocks declare them. They are
         entries of their own kind: never drivers, never experiments."""
-        return tuple(
-            analysis_decl(dict(entry.declared))
-            for entry in self.entries
-            if entry.kind == "analysis"
-        )
+        return tuple(entry.spec for entry in self.entries if entry.kind == "analysis")
 
 
 class PluginNotFound(LookupError):
@@ -208,48 +211,36 @@ def _is_plugin(folder: Path) -> bool:
 
 def _read(folder: Path, system: str) -> Plugin:
     try:
-        data = manifest.read(folder)
+        found = manifest.Manifest.read(folder)
     except manifest.ManifestError as error:
         return Plugin(folder.name, "", folder, (), (), (), str(error), ())
-    name = str(data["name"]) or folder.name
-    version = str(data["version"])
-    systems = tuple(data["systems"])
-    requires = tuple(data["requires"])
+    name = found.name or folder.name
+    systems = found.systems
     warnings = ()
     if system not in systems:
         warnings = (f"{name} is not declared for {system}; it may not work here",)
 
     def unusable(problem: str) -> Plugin:
-        return Plugin(name, version, folder, (), systems, requires, problem, warnings)
+        return Plugin(
+            name, found.version, folder, (), systems, found.requires, problem, warnings
+        )
 
-    blocks = {b.get("entry"): b for b in data["declared"]}
     entries = []
-    for ref in data["entries"]:
-        block = blocks.get(ref)
-        if block is None:
+    for ref in found.entries:
+        spec = found.spec(ref)
+        if spec is None:
             return unusable(
                 f"{folder / 'pyproject.toml'}: {ref} is not in the generated part. "
                 + _SYNC.format(folder=folder)
             )
-        kind, title = block.get("kind"), block.get("name")
-        if kind not in _KINDS or not isinstance(title, (str, dict)):
-            return unusable(
-                f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged. "
-                + _SYNC.format(folder=folder)
-            )
-        try:
-            if kind == "driver":
-                driver_decl(block)
-            elif kind == "analysis":
-                analysis_decl(block)
-            else:
-                role_decls(block)
-        except ValueError as error:
-            return unusable(
-                f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged "
-                f"({error}). " + _SYNC.format(folder=folder)
-            )
-        entries.append(PluginEntry(name, ref, kind, title, block))
+        entries.append(PluginEntry(name, ref, spec))
     return Plugin(
-        name, version, folder, tuple(entries), systems, requires, None, warnings
+        name,
+        found.version,
+        folder,
+        tuple(entries),
+        systems,
+        found.requires,
+        None,
+        warnings,
     )

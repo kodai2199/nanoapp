@@ -11,9 +11,11 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import cli, environments, formcheck, plugins
 from nanoapp_core.bench import Bench
-from nanoapp_core.plugins import PluginEntry, Plugin
+from nanoapp_core.plugins import Plugin
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
+from nanoapp_sdk.manifest import RoleSpec
+from tests.entry_support import experiment_entry
 
 HERE = Path(__file__).resolve().parent
 WAIT = 10.0
@@ -27,8 +29,7 @@ _spec.loader.exec_module(m64)
 
 def fake_plugin(folder, name="p", refs=("m:a", "m:b")):
     folder.mkdir(parents=True, exist_ok=True)
-    decl = {"name": "X", "parameters": [], "columns": [], "plots": []}
-    entries = tuple(PluginEntry(name, ref, "experiment", ref, decl) for ref in refs)
+    entries = tuple(experiment_entry(entry=ref, plugin=name) for ref in refs)
     return Plugin(name, "1", folder, entries, (), (), None, ())
 
 
@@ -211,23 +212,17 @@ def test_a_confirmation_with_a_malformed_problem_is_a_refusal():
     assert refused.value.problems[""][0] == "confirm-error"
 
 
-ENTRY = SimpleNamespace(
-    declared={
-        "name": "X",
-        "entry": "m:x",
-        "parameters": [],
-        "columns": [],
-        "roles": [
-            {
-                "name": "src",
-                "kind": "source",
-                "methods": ["a"],
-                "shape": "list",
-                "settings": [{"name": "level", "type": "float", "unit": "V"}],
-            },
-            {"name": "gate", "kind": "source", "methods": ["a"], "shape": "one"},
-        ],
-    }
+ENTRY = experiment_entry(
+    roles=(
+        RoleSpec(
+            "src",
+            "source",
+            ("a",),
+            shape="list",
+            settings=({"name": "level", "type": "float", "unit": "V"},),
+        ),
+        RoleSpec("gate", "source", ("a",), shape="one"),
+    ),
 )
 BENCH = Bench({}, {"gate": ("sim", "a")}, {"src": [("sim", "a"), ("sim", "b")]}, {})
 

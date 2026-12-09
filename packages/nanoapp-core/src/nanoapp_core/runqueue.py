@@ -20,14 +20,14 @@ import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
+from nanoapp_sdk._form import _check_each
+
 from nanoapp_core import awake
-from nanoapp_core.declared import role_decls
 from nanoapp_core.errors import Blocker, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk._form import _check_each
 
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
@@ -237,9 +237,9 @@ class RunQueue:
         ask = getattr(self._control, "confirm", None)
         if ask is None:
             return ()
-        look = getattr(self._control, "declared", lambda ref: None)
-        declared = look(request.experiment)
-        if declared is not None and not declared.get("confirm"):
+        look = getattr(self._control, "spec", lambda ref: None)
+        spec = look(request.experiment)
+        if spec is not None and not spec.confirm:
             return ()
         try:
             answer = ask(request)
@@ -284,11 +284,11 @@ class RunQueue:
         """`(spec, problem)` of a pick's setting named `role[i].setting`: unknown-setting,
         not-picked, hidden (its `when` does not hold in the request as it stands)."""
         role, index, setting = _SETTING.match(target).groups()
-        look = getattr(self._control, "declared", lambda ref: None)
-        declared = look(request.experiment)
+        look = getattr(self._control, "spec", lambda ref: None)
+        found = look(request.experiment)
         decl = None
-        if declared is not None:
-            decl = next((r for r in role_decls(declared) if r.name == role), None)
+        if found is not None:
+            decl = next((r for r in found.roles if r.name == role), None)
         spec = None
         if decl is not None and (decl.shape == "list") == (index is not None):
             spec = next((s for s in decl.settings if s["name"] == setting), None)
@@ -698,10 +698,10 @@ class RunQueue:
 
     def _decls(self, ref: str) -> dict:
         """The experiment's roles by name (for the units of settings); {} when unknown."""
-        look = getattr(self._control, "declared", None)
+        look = getattr(self._control, "spec", None)
         try:
-            declared = look(ref) if look is not None else None
-            return {r.name: r for r in role_decls(declared)} if declared else {}
+            found = look(ref) if look is not None else None
+            return {r.name: r for r in found.roles} if found else {}
         except Exception:
             return {}
 

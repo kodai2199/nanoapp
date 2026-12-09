@@ -2,16 +2,15 @@
 
 import base64
 import hashlib
-from types import SimpleNamespace
-
 from nanoapp_core import experiments
+from tests.entry_support import experiment_entry
 
 CSV = b"0.0\n1.0\n"
 
 
 def entry(**spec):
     spec = {"name": "f", "type": "file", "suffixes": [".csv"], "max_kb": 1, **spec}
-    return SimpleNamespace(declared={"parameters": [spec]})
+    return experiment_entry(spec)
 
 
 def value(data=CSV, name="v.csv", **more):

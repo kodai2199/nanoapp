@@ -3,7 +3,7 @@
 import pytest
 from nanoapp_sdk import kinds as sdk_kinds, manifest
 
-from nanoapp_core import bench, errors, experiments, plugins
+from nanoapp_core import bench, errors, experiments
 from nanoapp_core.live import (
     BenchView,
     Choice,
@@ -14,6 +14,8 @@ from nanoapp_core.live import (
 )
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.errors import Refused
+from nanoapp_sdk.manifest import spec_from_data
+from tests.entry_support import entry_of
 
 LEVEL = {
     "name": "DCSource",
@@ -122,9 +124,7 @@ def test_a_channel_the_driver_does_not_have_is_refused(start):
 
 
 def test_blockers_name_the_missing_methods():
-    entry = plugins.PluginEntry(
-        "exp", "exp:run", "experiment", "Exp", experiment_block(["set_level", "level"])
-    )
+    entry = entry_of(spec_from_data(experiment_block(["set_level", "level"])), "exp")
     bound = role(name="src", kind="DCSource", kind_methods=("set_level",))
     found = experiments.blockers(entry, view(roles=[bound]), prepared=lambda _: True)
     assert found == (
@@ -204,14 +204,14 @@ class _Say:
 
 
 def _zeroed(decls, roles, begun):
-    from nanoapp_core.declared import KindDecl
+    from nanoapp_sdk.manifest import KindSpec
     from nanoapp_core.runner import _Run
 
     run = _Run("r", roles, list(begun))
     run.begun = list(begun)
     run.live = True  # a run whose experiment started
     run.kind_decls = {
-        arg: (KindDecl(**data) if isinstance(data, dict) else data, ending)
+        arg: (KindSpec(**data) if isinstance(data, dict) else data, ending)
         for arg, (data, ending) in decls.items()
     }
     say = _Say()
@@ -252,7 +252,7 @@ def test_log_zero_says_the_zero_and_unit_of_each_setting():
 
 def test_a_live_kind_comes_from_the_drivers_declaration():
     from nanoapp_core import live
-    from nanoapp_core.declared import driver_decl
+    from nanoapp_sdk.manifest import spec_from_data
 
     block = {
         "entry": "drv:Drv",
@@ -275,8 +275,8 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
         ],
         "channels": [{"name": "a", "kinds": ["Gen"]}],
     }
-    kind = live._kind(driver_decl(block).kinds["Gen"])
-    assert kind.limits == (("max_frequency", "Hz"), ("max_step", ""))
+    kind = spec_from_data(block).kind_named("Gen")
+    assert kind.limit_pairs == (("max_frequency", "Hz"), ("max_step", ""))
     assert kind.setting == ("frequency", "Hz", "set_frequency")
     assert (kind.bound, kind.zero, kind.at_end) == (
         "max_frequency",
@@ -294,8 +294,8 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
     assert live._below_output(kind, "max_frequency", 50.0, 60.0)
     assert not live._below_output(kind, "max_voltage", 5.0, 60.0)
     # A kind with no bound is never bounded; one with no setting cannot be set by hand.
-    bare = live._kind(
-        driver_decl(dict(block, kinds=[{"name": "Gen", "methods": []}])).kinds["Gen"]
-    )
+    bare = spec_from_data(
+        dict(block, kinds=[{"name": "Gen", "methods": []}])
+    ).kind_named("Gen")
     assert live._beyond(bare, {"max_voltage": 1.0}, 5.0) is None
     assert bare.setting is None

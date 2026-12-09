@@ -12,11 +12,6 @@ Module {
             Parameter { name: "arg2"; type: "QString" }
             Parameter { name: "arg3"; type: "QString" }
         }
-        Signal {
-            name: "failed"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-        }
     }
     Component {
         name: "Shell"

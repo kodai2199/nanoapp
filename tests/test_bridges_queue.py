@@ -449,3 +449,37 @@ def test_edit_of_an_experiment_that_is_gone_keeps_the_entry(
     assert seen == [("edit", "unknown-experiment", ["plug:mod:gone"])]
     assert queue_set.fake.called("take") == []
     assert queue_set.queue.waiting == 1
+
+
+# A form that cannot run is not lined up; a run going, or the bench moving, passes.
+
+
+def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
+    queue_set: QueueSet,
+) -> None:
+    control = ready(queue_set)
+    run = queue_set.rs.run
+    seen = refusals(queue_set.queue)
+    control.blockers = (
+        Blocker("run-active", ("Sweep",)),
+        Blocker("bench-busy", ()),
+        Blocker("missing-role", ("probe", "SourceMeter")),
+    )
+    run.setName("a")
+    until(lambda: run.ownBlocker.get("code"), what="the form's own blocker")
+    assert run.blocker["code"] == "run-active"
+    assert run.ownBlocker["code"] == "missing-role"
+    queue_set.queue.add()
+    queue_set.queue.addSeries("vds", "1:2:1")
+    assert seen == [
+        ("add", "missing-role", ["probe", "SourceMeter"]),
+        ("addSeries", "missing-role", ["probe", "SourceMeter"]),
+    ]
+    assert queue_set.fake.called("add") == []
+    control.blockers = (Blocker("run-active", ("Sweep",)), Blocker("bench-busy", ()))
+    run.setName("b")
+    until(lambda: run.ownBlocker == {}, what="nothing of the form's own in the way")
+    assert run.blocker["code"] == "run-active"
+    done = dones(queue_set.queue)
+    queue_set.queue.add()
+    until(lambda: done, what="the entry added")

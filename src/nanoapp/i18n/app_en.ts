@@ -1462,6 +1462,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Run several, one after the other</source>
         <translation type="unfinished"></translation>
     </message>

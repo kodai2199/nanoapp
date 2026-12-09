@@ -1462,6 +1462,10 @@
         <translation>Aggiungi alla coda</translation>
     </message>
     <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation>In coda: parte al termine di %1</translation>
+    </message>
+    <message>
         <source>Run several, one after the other</source>
         <translation>Ne fa partire diverse, una dopo l&apos;altra</translation>
     </message>

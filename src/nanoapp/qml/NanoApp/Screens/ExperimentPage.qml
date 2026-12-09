@@ -65,9 +65,15 @@ FocusScope {
     }
     // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
     readonly property bool canPause: root.runState === "running" || root.runState === "paused"
-    readonly property bool blocked: root.blocker.code !== undefined
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.blocker, root.parameters),
-        action: ExperimentWords.startAction(root.blocker) }) : ({ text: "", action: "" })
+    // What is wrong with this form itself (a run going elsewhere passes): it cannot be queued either.
+    readonly property bool queueable: Run.ownBlocker.code === undefined
+    // The reason the line gives: while another experiment runs, the form's own one before "a run is going".
+    readonly property var lineBlocker: root.elsewhere && !root.queueable ? Run.ownBlocker : root.blocker
+    readonly property bool blocked: root.lineBlocker.code !== undefined
+    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters),
+        action: ExperimentWords.startAction(root.lineBlocker) }) : ({ text: "", action: "" })
+    // This experiment already waits in the queue (a form just added, or an earlier one).
+    readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref)
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
@@ -527,8 +533,9 @@ FocusScope {
                 // Another experiment runs: Start waits for its end, and this is the way on.
                 AppLabel {
                     objectName: "startWaitLine"
-                    visible: root.elsewhere
-                    text: qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
+                    visible: root.elsewhere && root.queueable
+                    text: root.queuedHere ? qsTr("Queued: starts when %1 ends").arg(Run.runExperiment)
+                        : qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
                     role: "detail"
                     color: Theme.textSecondary
                     horizontalAlignment: Text.AlignRight
@@ -541,6 +548,7 @@ FocusScope {
                     id: queueNextButton
                     objectName: "queueNextButton"
                     visible: root.elsewhere
+                    enabled: root.queueable
                     text: qsTr("Add to queue")
                     variant: "accent"
                     large: true
@@ -642,7 +650,7 @@ FocusScope {
                 }
                 RowLayout {
                     objectName: "startLineRow"
-                    visible: root.blocked && !root.going && !(root.elsewhere && root.blocker.code === "run-active")
+                    visible: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
                     spacing: Theme.space2
                     Layout.alignment: Qt.AlignRight
                     Layout.maximumWidth: Theme.cardMinWidth
@@ -779,7 +787,9 @@ FocusScope {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
 
+                            // while another experiment runs, the one above is the way on: not two of them
                             ColumnLayout {
+                                visible: !root.elsewhere
                                 spacing: Theme.space1
                                 width: Math.min(moreRuns.width, Math.max(addToQueueButton.implicitWidth, Math.floor((moreRuns.width - moreRuns.spacing) / 2)))
 
@@ -787,6 +797,7 @@ FocusScope {
                                     id: addToQueueButton
                                     objectName: "addToQueueButton"
                                     text: qsTr("Add to queue")
+                                    enabled: root.queueable
                                     keys: [KeyLabels.ctrlShiftEnter]
                                     onClicked: root.addToQueue()
                                 }

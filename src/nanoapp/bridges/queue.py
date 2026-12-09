@@ -438,6 +438,12 @@ class Queue(Bridge):
         if request is None:
             self._refuse(action, "no-experiment")
             return None
+        own = self._run.ownBlocker
+        if own.get(
+            "code"
+        ):  # a form that cannot run is not lined up to wait for a bench it will not get
+            self._refuse(action, str(own["code"]), list(own.get("detail") or ()))
+            return None
         changing = self._hub.changing_for(request)
         if changing:
             self._refuse(action, "plugin-changing", [changing])

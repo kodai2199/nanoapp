@@ -257,7 +257,7 @@ def test_the_roles() -> None:
             {"name": "current", "value": "48.3", "unit": "nA", "set": False},
         ],
         "readingsSi": [
-            {"name": "voltage", "value": "100", "unit": "mV", "label": ""},
+            {"name": "voltage", "value": "0.100", "unit": "V", "label": ""},
             {"name": "current", "value": "48.3", "unit": "nA", "label": ""},
         ],
         "readAt": stamp,
@@ -563,7 +563,7 @@ def test_while_a_run_has_the_bench_the_set_reading_is_what_the_run_sent() -> Non
         "unit": "V",
         "set": True,
     }
-    assert lent["readingsSi"][0]["value"] == "1.50"
+    assert lent["readingsSi"][0]["value"] == "1.500"
     assert lent["readings"][1] == free["readings"][1], "the measured one stays"
     assert lent["output"] == free["output"]
     unset = convert(blank_view(roles=(replace(held, output=None),), lent=True), {}, {})

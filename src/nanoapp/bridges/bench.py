@@ -196,7 +196,11 @@ def _role(
         )
     scaled = []
     for item in role.readings:
-        value, shown = reading_parts(shown_value(item), item.unit, fixed_volts=False)
+        # a channel with a setting says volts as the headline does ("0.207 V"); one with
+        # nothing to set (a lock-in's reading) scales ("1.20 mV")
+        value, shown = reading_parts(
+            shown_value(item), item.unit, fixed_volts=role.setting is not None
+        )
         scaled.append(
             {
                 "name": item.name,

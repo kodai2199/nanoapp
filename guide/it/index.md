@@ -40,7 +40,7 @@ Come nasce una misura:
 
 ```mermaid
 flowchart LR
-  exp[Esperimento]:::plugin --> val[Valori]
+  exp[Esperimento]:::plugin --> val[Parametri]
   val -- Avvia --> run[Misura]:::made
   val -- Aggiungi alla coda --> que[Coda]:::queue --> run
   bench[Banco di misura]:::project --> run

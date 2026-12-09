@@ -162,7 +162,8 @@ def _ending(run, name: str) -> dict:
 def _brought_to_zero(run: _Run) -> list[tuple[str, KindSpec, str]]:
     """`(argument, kind declaration, ending)` of each setting the safe state brought to zero:
     the roles that end at zero, and those that end by keeping the channel on when the run did
-    not keep it (a failed run's safe state zeroes it)."""
+    not keep it (a failed run's safe state zeroes it). A lost instrument counts: starting it
+    again (`_recover`) zeroed its outputs."""
     return [
         (argument, decl, held[1])
         for argument, (owner, _channel) in run.roles.items()
@@ -173,7 +174,6 @@ def _brought_to_zero(run: _Run) -> list[tuple[str, KindSpec, str]]:
             or (held[1] == "keep" and argument not in run.kept_channels)
         )
         and owner in run.safe_targets()
-        and owner not in run.lost_names
     ]
 
 
